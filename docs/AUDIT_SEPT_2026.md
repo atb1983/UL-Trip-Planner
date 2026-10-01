@@ -1571,6 +1571,10 @@ Both panels announce the same sentence (`✅ "<name>" saved as a custom activity
 coordination, and the flat pair is device-local — `AGENTS.md` §4.3's canonical adapter
 (`TripDialedStorage`) is not used on either write.
 
+*Established:* the write sites, the keys, and the reader order. *Suspected:* which answer is
+authoritative — that is the decision PR-SEP-13 takes, and it determines whether the designer's JSON
+becomes the store or the flat pair does.
+
 **Resolved — landed (§25.13).** The designer's JSON is the store; the flat pair is a migration source
 and is retired once the document lands. `js/custom-activity.mjs` owns the fact, the write, the
 migration and a frozen `window.CustomActivity` bridge; all three writers and all seven readers go
@@ -1590,8 +1594,6 @@ Two things were found while landing it that the finding did not name:
   so migrating onto the document would have made the user's custom activity the one part of this
   feature that survived a sign-out on a shared device. `js/storage.tests.js` caught the first half of
   the fix (its own list must be mirrored in `src/auth/Login.html`); both sides are now listed.
-
-
 
 #### D21 — the plugin's second panel is not in the ownership contract
 
@@ -1614,6 +1616,8 @@ not declare — the rest are settings and shell panels (`preferences`, `profile`
 contract and which are drift is the stage-5 sweep (§7.9, item 1); this one is filed here because it
 is also a writer in D20.
 
+*Established* from source (count reproduced by script).
+
 **Resolved — landed (§25.13).** Declared, deliberately: `custom-activity-pack` is now in
 `fixtures/plugin-surfaces.json5` beside `activities-config`. Both panels remain valid entry points to
 the activity's configuration — the user request was to fix the duplicate *writer*, not to remove a
@@ -1621,8 +1625,6 @@ panel — so the declaration is the fix, and the invariant it protects is that n
 activity. `npm run audit:widget-plugins` covers the fixture ↔ widget-catalogue consistency; the
 fixture ↔ *registration* check is the follow-up recorded in §25.13 (the other 13 undeclared ids are
 the stage-5 sweep, and this one was filed here only because it was half of D20).
-
-
 
 **Protect — do not break these while fixing the above**
 
@@ -1679,6 +1681,9 @@ src/views/widgets/WidgetRegistry.mjs:953-957
   if (typeof mountFn !== 'function') { missing.push(name); continue; }
 ```
 
+*Established* from source. The `missing` array is returned to the caller and never inspected, which
+is why this has survived: the failure is silent by construction.
+
 **Resolved — landed (§25.14). Removed, not implemented**, on the evidence the spec asked for:
 
 - The data seam already exists. `UserStatsRepository.computeFromLogs()` already computes
@@ -1707,7 +1712,6 @@ seam (`audit:console` bans bare console), called from both mount paths. It delib
 clear the slot or fold into `skipped`, unlike the sibling not-in-profile / plugin-disabled branches:
 those own a slot that *should* be empty, whereas this one must not become a way to blank a card
 holding live content.
-
 
 The same profile lists carry one more unregistered name — `'Map'` — but its Active-Trip slot is
 hidden by design (`ActiveTripView.mjs:1376`, `display:none`; the Route Map tool owns that surface),
@@ -1799,6 +1803,10 @@ export). The registry's `dependsOn`/re-mount path may make it redundant — the 
 no `dependsOn` (`src/views/widgets/WidgetCatalogue.mjs`, `registerMeta('Achievements')`), which is
 why the redundancy is not obvious.
 
+*Established:* the API has no caller. *Suspected:* whether that costs anything — cheap to settle
+with one live probe (complete a trip that unlocks a badge, watch the dashboard card). Either answer
+produces a one-line fix: delete the dead API, or call it from the unlock path.
+
 **Resolved — landed (§25.14). The premise is wrong, and the "delete the dead API" branch would have
 removed a working affordance.** The caller is *constructed*, not named:
 
@@ -1833,7 +1841,6 @@ rather than assigning `undefined`. Mutation-proved 6/6 by `.freebuff/mutate-achi
 
 The spec's "Protect" note below is honoured and now testable: the widget still reads badges through
 the repository and computes nothing itself.
-
 
 **Protect — do not break these while fixing the above**
 
@@ -4870,6 +4877,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-93** → §25.93 | The strategy menu borrowed the page's text tokens while painting its own hardcoded background, so two tiers sat under the AA floor in all 17 colour tints — and it marked the wrong rows | D120 (C5) | medium | PR-SEP-90 |
 | **PR-SEP-94** → §25.94 | Four surfaces caption the pack's list and were synchronised by a canvas re-mount, so a change with no write behind it moved one of them and left the rest frozen | D121 (C1, C5) | medium | PR-SEP-93 |
 | **PR-SEP-95** → §25.95 | A pack surface could describe a mode switch that had already happened, and two strategy toasts named modes in bare English the dictionary had already translated | D122 (C5, C7) | medium | PR-SEP-93 |
+| **PR-SEP-96** → §25.96 | The doc set was a pile rather than an inventory: two files whose whole content was "this moved", one work item split across five files, and a manifest naming a document that had been retired | D123 (C1, C5) | medium | PR-SEP-93 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -6110,6 +6118,22 @@ disagree can be fixed deliberately.
     asks for, and the first run of the detector reported all of them.
 
 **✅ LANDED `8565913f`.** One owner through a frozen `window.CardToggle` bridge, loaded explicitly by `index-shell.html` because the Briefing mounts on pages that load no gear widget — a bridge that exists only when an unrelated consumer happened to be loaded is not a bridge. The re-render's manual `wasExpanded` click is DELETED, not bypassed: with the key re-applying the state, the click inverted a correct state and the card sprang open on every signal.
+
+54. **The doc set was a pile, not an inventory, and its own rule was already written (D123).** 78 tracked docs and
+    ~40,200 lines, of which `docs/AUDIT_SEPT_2026.md` alone was 17,850 (44%). Inside the pile: **two files whose entire
+    content was a pointer** — `docs/gear-checklist-pack-consistency-audit.md` (13 lines) and
+    `docs/gear-surface-inventory.md` (15 lines), each kept alive only by two source comments and one audit's *Related*
+    line; and **one work item split across five files**, `pr-ipg-1.md` … `pr-ipg-5.md` (193 lines), nothing referencing any
+    of them, so the same change could go stale five times instead of once. None of that is carelessness — it is what
+    happens when consolidation is manual and nothing measures the result, which is why it survived months while every
+    other boundary in this repo grew a gate. The measure that decided the shape: of 39 analysed docs, **28 are fully
+    anchored to live code paths** (5,947 lines), 11 have at least a third of their named paths deleted (2,380), and one is
+    fully stale. The rule was already on file — §22, 2026-09-29, when eight `pr-sep-*.md` files were absorbed the same way:
+    *a stub is kept only while a document outside this one links to it*. It had been applied once, past one domain, and
+    never made mechanical. §25.96 applies it across the doc set and ships `audit:doc-inventory`, so the pile cannot
+    rebuild silently: the root cause was never the writing, it was that **`docs/roadmap-status.json5` — the only
+    machine-readable inventory — named a document that had been retired**, and nothing noticed, so "what exists" was a
+    claim rather than a measurement.
 
 ## 19. How to re-run this audit
 
@@ -9995,8 +10019,6 @@ Registration/removal plan for the shim: the only reader of the flat pair is
 document has shipped for one release, at which point `readLegacy` and `retireLegacy` are deleted
 together and the two `LEGACY_*` constants with them.
 
-
-
 #### Deployment
 
 Client-only; the designer and the two panels must ship together, or a save from one overwrites the
@@ -10034,7 +10056,6 @@ repointed at the owner: `MapPanel.tests.js`, `route-importer.tests.js` and
 `SavedRoutesPanel.tests.js` each asserted the literal `customActivityName` appears in the source
 (i.e. that the reader read the flat key), and `panel-content.tests.js` asserted the panel's own
 `_packSet(CUSTOM_PACK_NAME_KEY, …)` calls — it was pinning the second writer D20 counts.
-
 
 #### Rollback
 
@@ -10123,6 +10144,10 @@ Any new Trends copy would need EN + ES keys; the removal branch needs none. No e
 
 #### Data, storage and migration
 
+None. Removing the id means an existing `td_widget_visibility` entry for it becomes unknown, which
+`WidgetPersistence.load()`'s canonical filter drops (the PR-SEP-26 mechanism) — the PR asserts it
+rather than assuming it.
+
 **That assumption is wrong, and the honest version is recorded here rather than papered over.**
 `_loadVis()` (`src/widgets/widget-persistence.mjs:126-132`) parses `td_widget_visibility` and seeds
 defaults for enabled widgets, but it never filters the parsed map — there is **no canonical filter**.
@@ -10147,6 +10172,26 @@ safe to add blind, because retired dashboard widgets have historically persisted
 - **The silence**, in both mount paths, through one `_warnUnresolvableWidget` method.
 - **D24 — nothing was deleted and nothing was called.** The caller was found to be constructed.
 
+#### Validation
+
+`node src/views/widgets/WidgetRegistry.tests.js` (225 assertions; the new derived sweep resolves
+every profile entry against the real registrations and convention mounts),
+`node src/views/widgets/WidgetActionMenu.tests.js` (64), `node src/views/widgets/AchievementsWidget.tests.js`,
+`src/widgets/ids.tests.js`, `src/widgets/retired-dashboard-widgets.tests.js`,
+`node --max-old-space-size=8192 src/views/ActiveTripView.tests.js`,
+`npm run audit:widget-plugins`, `npm run audit:console`, `npm run audit:dead-source`,
+`npm run build`, `npm run check:public-freshness`.
+
+Mutation-proved **10/10** by `.freebuff/mutate-widget-slot-resolution.mjs` and **6/6** by
+`.freebuff/mutate-achievements-refresh-hook.mjs`, each in a temp copy of the tree. Three of the ten
+were anti-no-op mutations that **disable the detector's own corpus** (every `setProfile` call, every
+`WidgetRegistry.register` call site, every fixture `slot:` key) — without the floors those read as a
+clean tree. The first version of that prover scored a **crash** as "caught" and three "blind spots"
+that were really crashes; both the prover and the assertions are now null-safe, and a crash is
+labelled `!` rather than counted as a clean catch.
+
+`ActiveTripView.tests.js` reports 2030/5 here and 2030/5 at `HEAD` — the 5 are a peer's in-flight
+Active-Trip side-stack work (`at-side-collapsible`, gear category card), unrelated and unchanged.
 
 #### Deployment
 
@@ -18008,3 +18053,355 @@ Revert `GearPackWidget.mjs` and the gate (`scripts/audit-pack-mode-copy.mjs` + i
 entries) and rebuild. Nothing persisted changes. Reverting the gate alone restores §18 D122; reverting the label
 change alone re-introduces two vocabularies for one mode, which is the thing the gate's static half was written to
 forbid.
+
+### 25.96 PR-SEP-96: The doc set was a pile rather than an inventory, and the rule that prevents it was already written
+
+**New** · medium · series index: §17 · **spec: §25.96** · fixes §18 **D123** · follows PR-SEP-93.
+
+User request: *"analyse teh docs we have in the app are all those neccesary? can we consolidate or remove some?"*
+
+#### The measure, and the shape the answer took
+
+78 tracked documents, ~40,200 lines, one of which (`docs/AUDIT_SEPT_2026.md`, 17,850 lines) was **44%** of all
+doc lines — a concentration that makes any "read the docs" instruction a lie by omission. Naming a path inside a document
+and asking whether that path still exists separates the set cleanly:
+
+| bucket | docs | lines |
+|---|---|---|
+| fully anchored to live code paths | 28 | 5,947 |
+| ≥⅓ of named paths deleted | 11 | 2,380 |
+| fully stale (every named path gone) | 1 (`assets/fonts/README.md`) | — |
+
+So the answer was not "delete half the docs": 28 of them are load-bearing and stay. It was **three structural fixes plus a
+gate**, applied to the part of the pile that was demonstrably not carrying weight.
+
+#### What moved, and why nothing was lost
+
+| tier | before | after |
+|---|---|---|
+| 1 — tombstones | `docs/gear-checklist-pack-consistency-audit.md` (13 lines) + `docs/gear-surface-inventory.md` (15), each entirely "this moved to §24" | `docs/archive/`, each with a header naming what absorbed it |
+| 2 — one work item, five files | `pr-ipg-1.md` … `pr-ipg-5.md` (193 lines), **nothing referencing any of them** | `docs/archive/pr-ipg-remove-ipgeolocation-dependency.md` — 232 lines: all five bodies verbatim + a status table |
+| 3 — migration notes | `src/views/ActiveTripView.migration.md`, `src/views/DashboardView.migration.md` (naming 5 and 4 since-deleted paths) | `docs/archive/`, with headers |
+
+`docs/` went from **64 files to 57 live + 6 archived**. The line count did not fall — the consolidation moved content and
+added headers and a measured status table rather than deleting prose, and it **deleted no spec**: a migration note names
+five paths that no longer exist, so keeping it in `src/views/` was actively misleading, and §22 says a stub lives only
+while something links to it.
+
+Tier 1 required repointing **three** inbound links first — `src/panels/PitchGuidePanel.mjs`, `src/views/widgets/
+GearPackRender.mjs` and the *Related* line in `docs/widget-session-isolation-audit-2026-09.md` — because archiving
+before repointing is exactly how a consolidation ships dangling references. Two of those three were the **only** things
+keeping 28 lines of "this moved" alive, which is the §22 rule's counterfactual, measured.
+
+The folded status table is a finding, not bookkeeping: all five `pr-ipg` items shipped, and **#5 shipped by repurposing
+the four `setlocation.reverseLookup.*` keys to Weather wording**, which its own spec permitted. That is the kind of fact
+five separate files cannot hold and one record can.
+
+#### The gate: `audit:doc-inventory`
+
+`scripts/audit-doc-inventory.mjs` (in `check:all`/`check:gates`) — the §22 sentence plus the three ways the same pile
+rebuilds itself:
+
+| kind | severity | the failure it exists for |
+|---|---|---|
+| `dangling-manifest` | HARD | a path named in `docs/roadmap-status.json5` that does not exist — the **motivating defect**: the manifest's own header still called a retired markdown roadmap "the human-readable view" |
+| `archived-but-referenced` | HARD (source only) | SOURCE citing a document under `docs/archive/`. The archive is allowed to reference itself |
+| `unreferenced-tombstone` | HARD, no baseline | a doc declaring itself moved/absorbed/superseded that nothing links any more. No baseline, because the correct answer is zero |
+| `orphan-growth` | baseline, growth only | a doc nothing references **and** that names no live path — the baseline started at **one** (`docs/free-poi-apis.md`) and is now **empty**, because this record links it |
+| `stale-baseline` / `baseline-drift` | HARD | a baselined orphan that got linked (delete it), a baseline whose count no longer matches |
+| `floor` / `probe-missing` | HARD | anti-no-op: below 60 documents, or a named probe missing, is a FAILURE and not a quieter pass |
+
+Current verdict on the live tree: **67 doc(s) + 6 archived, 2,106 source files, 0 orphans against a baseline of 0** —
+exit 0. The one orphan the gate's first run found, `docs/free-poi-apis.md`, was this section naming it: recording
+where the known orphans live is what makes them reachable, so the baseline emptied itself, which is the intended
+direction of travel for a growth-only list.
+
+#### Six bugs this gate grew, and why each is in the code as a comment
+
+1. **It read the whole tree** — every tracked file (3,200+, binaries included) and the 2.1 MB audit, re-splitting bodies
+   per document: an OOM crash. Fixed with a text-extension allowlist, a 4 MB read cap, and one precomputed
+   provenance-blanked haystack per file.
+2. **30 of its first 48 findings were not documents** — Python site-packages under `.venv`, a CocoaPods acknowledgements
+   file, a Playwright error-context. `SKIP_DIRS` plus a dot-directory skip with an explicit `.github` exception — hiding
+   `.github` made the gate report a **live** file as missing, because the manifest legitimately cites
+   `.github/workflows/security.yml`.
+3. **Two false-positive tombstones** — a bare `moved|removed|no longer` pattern flagged `docs/weather-map-removal.md`
+   (a retrospective *about* a removed widget) and `docs/trip-dialer-companion-mockup-review.md` (whose **mockup** was
+   removed). `TOMBSTONE_RE` is now self-reference-only.
+4. **Provenance needs `absorbed`/`moved`** — otherwise the gate reported the very source comments the consolidation had
+   just repointed.
+5. **The baseline healed its own findings.** The baseline file *lists* the orphan paths, so writing it gave every orphan an
+   inbound reference: the next run reported **zero** orphans and `stale-baseline` then demanded the entries be deleted. Fixed
+   with `SELF_REFERENCE_EXEMPT`, pinned by a test.
+6. **"Anchored" meant "names any path", not "names a path that EXISTS"** — so a doc whose every named path had been
+   deleted counted as anchored, i.e. precisely the document that misleads.
+
+#### The one the mutation harness found: provenance is correct in a doc and wrong in a source
+
+`docs/archive/` is a **drawer, not a namespace**. Nothing outside it may name a path inside it — but the check that
+enforces that blanks *provenance prose* first, because a historical note must not resurrect a retired document as "still
+linked". A source comment reading `// superseded by docs/archive/x.md` is a **stale citation wearing the exact prose shape
+the blanker removes**, and the first version of the check could not see it (M2 survived). The rule is now that **source
+text is counted raw while document text stays blanked** — an asymmetry that is a decision rather than an accident, and it
+cost three citations: the two repointed source comments and one audit *Related* line named the archived file in a
+provenance clause, which is honest prose that nonetheless points a reader into the drawer. They now cite §24 and describe
+the archived file without naming a path in it.
+
+#### Verification
+
+- `audit:doc-inventory` clean on the live tree, idempotent on a second run.
+- `scripts/audit-doc-inventory.tests.js` — **28/28** — every rule against **fixture corpora**, never the live tree (§6.5),
+  including the honest corpus asserted to produce **zero** findings, the two measured false-positive tombstones, the
+  baseline self-reference, and a doc naming only dead paths still counting as an orphan.
+- Mutation-proved **8/8** (`.freebuff/mutate-doc-inventory.mjs`, restored by **sha256-conditional** undo so a peer who
+  saved inside the probe window keeps their change): the motivating dangling manifest path, an archived-but-referenced
+  citation, an unreferenced tombstone, a baseline naming the orphan it no longer lists, a deleted required probe, and the
+  tree asserted clean afterwards.
+- `docs/roadmap-status.json5`'s header now states that the markdown roadmap is **RETIRED provenance** rather than
+  "the human-readable view" — the sentence that made the manifest look checked while nothing checked it.
+
+#### Rollback
+
+Revert the gate (`scripts/audit-doc-inventory.mjs`, its test, `scripts/doc-inventory-baseline.json` and the three
+`package.json` entries) to restore §18 D123; the consolidation itself is `git revert`-able per file — nothing persisted
+changes, and every archived document keeps its pointer to what absorbed it.
+
+---
+
+### §25.97 — The landing page's six screenshots are now the app, and the page is gated on saying so
+
+The screenshot section of `src/views/Landing.html` carried six **hand-drawn inline `<svg>` mockups** (Phase 108 PR-N)
+under a comment that said to replace them with real screenshots *"when available"*, and a matching
+`audit:landing` comment that called the section "Screenshots Placeholder". A drawing is a claim about the UI, and a
+claim that nothing can check is a claim that rots. **Four of the six had already rotted**, measured against the
+surfaces the app actually renders (`.freebuff/landing-surface-facts.cjs`):
+
+| Tile | What the mockup claimed | What the app renders |
+|---|---|---|
+| Gear Optimizer | "gear list with weight totals and category color-coding" | a **temperature × activity coverage matrix** — 45% coverage, 101 cells checked, weakest category, per-category bars |
+| Crew | "crew member cards, **shared gear list**, total weight" | member cards + active counts + group weight; **no shared gear list exists** |
+| Trip Journal | "entry card with **photo, text, mood rating, tags, and conditions snapshot**" | a **ten-section day log** with readiness, moments, and a synthesis of rating/mood, distance, gear delta, hydration, nutrition |
+| Skyline | "moon phase visualization, sun arc, celestial timeline" | daylight length, sunrise / solar-noon / sunset, and the moon phase — the moon and the sun arc are real, the *timeline* was a drawing |
+
+The captions' two `screenshots.*` i18n keys were fine; it was the **accessible names** (and the pictures) that had
+drifted. All six are now photographs of the running app, and the four drifted names were rewritten **from each
+surface's own rendered output**, not from the drawing they replace.
+
+#### How an authenticated capture was obtained — no invented session
+
+The app redirects anonymous visitors to `/login.html`, which needs the request-time legacy template pipeline, so
+`/index.html` 404s in a browser tab. The repo already solves this: **`e2e/harness.mjs`** serves the REAL built
+`public/` and stubs `/api/auth/check` with a Pro demo user precisely so the shell mounts — its own header calls
+itself "a LOGGED-IN SHELL CONTRACT fixture, by design". Every `.freebuff/*.cjs` probe that screenshots the app boots
+it. This work reuses that route rather than inventing a fixture.
+
+Two entry points exist and the difference is not cosmetic — measured in `.freebuff/landing-capture-mounts.cjs`, one
+per id on a fresh page, because measuring them in sequence conflates *"does not mount"* with *"does not REPLACE"*:
+
+- **Registered panels** (`crew`, `gear-optimizer`) mount via `globalRightInspector.mountPanel(id)`.
+  `globalShowPanel(id)` routes through InspectorSlot's Active-Trip branch first and, for these ids, left
+  `_activePanelId` **null with nothing painted**.
+- **Bridge-only ids** (`forecast` → `ForecastFull`) are not registered panels at all; InspectorSlot.mjs:1240-1256
+  resolves `{Name}Full` from `WidgetRegistry` **inside `globalShowPanel`**, so `mountPanel` alone leaves them
+  unmounted.
+- **`journal` is bridge-only too**, which is not obvious: `registerPanel('journal'` appears **nowhere** in `src/`
+  and is absent from all **41** `registerPanel()` calls in the built bundle, yet a pristine page already lists it.
+  `.freebuff/journal-resolution.cjs` confirms why — boot itself runs `globalShowPanel`, and the bridge then registers
+  the id permanently with `_isBridge: true`. The capture probe and the gate both classify it as `bridge`, so the two
+  cannot disagree about how a surface is reached.
+- **`SkylineFull` does not exist.** `src/views/widgets/SkylineFullWidget.mjs` is included by nothing, so
+  `WidgetRegistry.has('SkylineFull')` measures **false**. The real Skyline surface is the dashboard card.
+
+#### Framing is PLACED, not assumed — three measurably wrong framings
+
+A tile is `aspect-ratio: 16 / 10`. Taking the top of a surface was wrong (ink — the share of pixels brighter than
+background — was **5%** for gear-optimizer and **3%** for journal: the frame caught header chrome and padding).
+Toggling the sheet's own ⛶ **fullscreen** control was worse: the pane stretches to 1440px but its content does not,
+so a centred window fell in the empty margin and ink fell to **1%** and **0%**. A first 1-D row-scan was
+non-discriminating because every dark row carries baseline gradient energy, and an absolute depth penalty swamped the
+signal (per-row energy is ~1e-3).
+
+What shipped: the surface is probed once and the **16:10 window with the most edge energy is chosen across BOTH
+axes** through a summed-area table, measured in-page on a canvas — no image library (this repo has none), and the
+pixels scored are the exact pixels written. Two units bugs were found and fixed by that measurement: `bestWindow`
+returns image pixels at `deviceScaleFactor: 2`, and adding them raw to CSS-space coordinates pushed four clips past
+the viewport, which Playwright **silently clamped** — four tiles shipped 884/886/838/832px wide instead of 958 while
+every frame still *logged* as 16:10. The conversion now happens inside the page, and the frame width is a multiple
+of 16 so `h = w·10/16` is exact at every step: **all six ship 640×400, verified.**
+
+#### Two substitutes, both of the same kind
+
+The harness's gear rows are named `E2E Item 1..14`, and its demo user is `E2E Demo` — honest for a fixture, unusable
+in a marketing image. Rather than edit the **shared** harness other specs read, the probe intercepts two responses and
+lets the app render what they describe: `getGearLibraryFull` returns a realistic library in the same contract shape
+(the real handler resolves an **ARRAY**), and `/api/auth/check` returns the same demo-user shape with a human
+`displayName`. `CrewPanel._getSelfProfile` prefers the identity over `td_user_profile`, so seeding localStorage alone
+still painted "E2E Demo" as the crew's own member. Nothing is painted in by hand.
+
+#### The gate
+
+`audit:landing` gained the mirror image of `plugin-missing`. The failure mode is no longer "the drawing is wrong" but
+**"the app renames the surface and the photo keeps advertising it"**, so each tile declares **how its subject is
+reached** and the gate re-derives it from the app's sources: `panel` → `registerPanel('<id>')`, `bridge` → a
+`{Name}FullWidget.mjs` that **actually calls `WidgetRegistry.register`** (existence alone must not pass — that is
+exactly the `SkylineFull` state), `widget` → a `data-widget="<Name>"` slot, `canvas` → `#shell-canvas`. Findings:
+`screenshot-unresolved`, `screenshot-missing`, `screenshot-unknown`, `screenshot-drawing` (a tile that reverts to an
+inline drawing), `screenshot-src`, `screenshot-alt`, `screenshot-label`, plus a floor of 6.
+
+The `canvas` route is the one **not keyed by the tile name** — the shell has a single canvas, so its evidence is the
+element's existence and it would pass for any key. That limitation is stated in the source and pinned by a self-test
+asserting both the positive and the "canvas is gone" negative; the other three routes are asserted to fail closed on
+an unknown key.
+
+The six accessible names also moved **into the i18n dict** (`screenshots.alt.*`, EN + ES). They had to: `role="img"`
+on the figure makes the subtree presentational, so the `<figcaption>` is not announced and **the `aria-label` is the
+only thing a screen reader announces per tile** — leaving it English-only would describe a Spanish page's screenshot
+in English. `data-i18n-aria-label` was already the page's established mechanism (`locale.switch` uses it), and
+`audit-landing` already collected those keys, so the `i18n-missing` rule covers them with no new rule. Verified live:
+the six names and captions switch to Spanish with the locale toggle.
+
+#### Verification
+
+- `audit:landing` — `21 app plugin(s), 20 advertised, 20 listed + 6 tiles; 5 basic / 15 pro; 185 i18n key(s)
+  (en 185 / es 185); 6 screenshot tile(s), all resolved against the app`, exit 0.
+- `scripts/audit-landing.tests.js` — **34/34** (was 21). Every new rule against **fixture corpora**, never the live
+  tree (§6.5), each removing exactly one thing: retired panel, unregistered bridge module, removed widget slot,
+  uncommitted capture, deleted tile, reverted drawing (both the no-`<img>` and img-plus-drawing shapes), missing
+  accessible name, missing `alt`, off-path `src`, undeclared surface, and the floor. Two of those tests were
+  themselves wrong on first run and are now annotated: a `.*\n` mutation silently matched nothing because the target
+  line is last in the fixture (**the test passed for the wrong reason**), and the no-`<img>` drawing is caught before
+  its key is knowable, so that finding carries the label, not a key.
+- `src/views/Landing.ux.tests.js` — **17/17** (unchanged), incl. "all `<img>` have alt" — a check that had been
+  passing on an **empty** set, since the page had no `<img>` tags at all.
+- `npx vite build` → `public/landing.html` 153.99 kB (was 178.06 kB: **−24 kB** of hand-drawn SVG).
+- `check:public-freshness` OK — 484/484 pairs. The captures live in `src/assets/landing/`, which the existing
+  `{ from: 'src/assets', to: 'public/assets', mode: 'tree' }` rule already mirrors byte-identically, so **no map or
+  vite-config change was needed**.
+- `check:inline-scripts` 135 files / 243 scripts parse; `audit:html-orphans` clean; `audit:dead-source` no growth
+  (its one HIGH finding, `src/components/PackingDashboard.html`, is baselined pre-existing debt and untouched here);
+  `check:mirror-pairs` OK; `eslint` on both audit files clean; `npm run lint` **0 errors**, the same 4 pre-existing
+  warnings.
+- Rendered: 6/6 tiles load at `object-fit: cover`, tile aspect measured **1.600** at both 340px (292×183) and 1400px
+  (3×2 grid, 371×232), effective DPR 1.73; the accessibility tree exposes all six as `image` nodes with their full
+  descriptive names.
+- Payload: **1.0 MB → 124 KB.** `sips` cannot write WebP (its `--formats` table lists
+  `org.webmproject.webp` with no `Writable` marker), so Chromium's `canvas.toDataURL('image/webp', 0.82)` encodes
+  it — no new dependency. If the encoder ever refuses it returns a PNG data URI, and the probe keeps the PNG rather
+  than writing a mislabelled file.
+
+#### Notes / follow-ups
+
+- **`cursor: pointer` was removed from `.screenshot-tile`.** The tiles are not links or buttons; the pointer implied
+  an affordance the markup does not offer. Verified `cursor: auto` on the rendered tiles.
+- **The Weather Forecast tile shows the app's own "⚠️ DEMO DATA" badge**, and that is honest: `_isWeatherDemo()`
+  (`ForecastFullWidget.mjs:1094-1109`) is driven by `PluginKeyAvailability.computeStatus('weather')`, so a keyless
+  account sees demo weather **in production too** — the harness did not cause it. Worth resolving against the hero
+  stat "**0** API keys needed", which the capture now puts next to a warning that asks for one. Left as-is: changing
+  the badge is an app decision, and hiding it here would make the screenshot lie.
+- `SkylineFullWidget.mjs` remains **dead source** (included by nothing, `has('SkylineFull')` false). It is not part of
+  this change and stays for `audit:dead-source` to hold against.
+- Re-capturing is `node .freebuff/landing-screenshots.cjs` (writes `.freebuff/shots/*.webp`; copy into
+  `src/assets/landing/`). It needs `public/` built, boots `e2e/harness.mjs` on port 4994, and reports every target's
+  rendered text beside its file — so a capture of an **empty state** is visible in the log rather than shipped.
+
+### §25.98 — The landing page's copy claims are gated against the app, after a third false one
+
+`audit:landing` could count things. It could not read a **sentence**. The plugin list is a number that agrees with
+the catalogue, the key count agrees across locales, the six tiles resolve to real surfaces — but the marketing copy's
+non-numeric claims ("imports CSV", "no API key required", "no gear splitting") are claims about **behaviour**, and a
+copy edit can make one false while every number stays put.
+
+**The third false claim.** `features.crew.desc` read, in EN and ES: *"an activity profile per member … activity-level
+calorie and water maths"*. `CrewPanel` stores `memberId / type / name / imgUrl / email / role / emoji / weight /
+isActive / sortOrder / petSize / notes` and nothing else. The only `activityProfile` in the tree belongs to the **TRIP**
+(`SponsorPresenter.mjs`), which is how the sentence survived review: the word exists, on a different subject. Rewritten
+to what the panel actually holds — role, emoji, avatar, body and pet weights, notes, position — plus the one action it
+really has (*open the trip designer with the whole crew attached*, verified in `_planCrewTrip`:
+`globalShellMode.set('designing')` → `globalMountTripDesignerView`). The markup fallback was updated with it, and the
+ES typo `laCrew` went with the rewrite.
+
+#### The gate: four claims over eight evidence predicates
+
+Each claim locates its sentence in the dict (`copyKeys`), states the phrase that makes it the claim it is about
+(`requiresPhrase`), names the predicates that must hold for it to be **true** (`evidence`), and lists phrases the app
+does **not** support and which therefore must never reappear (`forbids`).
+
+| Claim | Evidence predicates |
+|---|---|
+| `gear-importer-format` | `gear-importer-csv-only`, `gear-named-importers` |
+| `map-needs-no-key` | `map-keyless`, `ors-key-optional` |
+| `crew-roster-only` | `crew-member-fields`, `crew-has-no-activity-profile`, `crew-opens-designer` |
+| `weather-keyless-live-not-promised` | `weather-is-key-gated` |
+
+Findings: `claim-copy-missing`, `claim-reworded`, `claim-evidence-missing`, `claim-evidence-error`,
+`claim-unsupported`, `claim-forbidden`, `claim-probe-missing`, `claim-evidence-floor`.
+
+Three of those are **negative predicates** — `crew-has-no-activity-profile` fails when `CrewPanel` *gains*
+`activityProfile` / `kcal` / `waterNeed` / `gearSplit`. That is deliberate: a new real capability is exactly the moment
+the copy becomes allowed to say so, and the gate reporting is how a human finds out, rather than the sentence quietly
+becoming true by luck.
+
+**The scope limitation, stated.** The forbidden phrases are **English-only**, and are matched over the markup **and
+both dict blocks**. So an English sentence pasted into the Spanish dict is caught (the realistic hand-translation
+slip), and a *newly authored* false sentence in Spanish is not — that needs a second per-language phrase list, which
+this gate cannot keep honest. `i18n-missing` keeps the locales in step so a sentence at least cannot exist in one
+language and not the other. Recorded in the source and pinned by a self-test, so the covered half cannot be mistaken
+for the whole.
+
+**Floors.** `CLAIM_FLOOR` holds each evidence subject to a minimum **size** (`config` 4000, `crew` 2000,
+`importer`/`gearData` 400, `forecast`/`shell` 4000) and the crew member fields to a minimum **count** (6). This is the
+difference between "the map needs no key" and "I could not find the map config": a subject that moved fails loudly
+instead of matching a stub it half-remembers.
+
+#### Four bugs the self-tests found in the gate itself
+
+1. **`weather-is-key-gated` only checked the gate EXISTED.** A body rewritten to always answer "live" would still
+   satisfy it — and that is precisely the change that makes keyless live weather **real**, i.e. the one that must
+   *unblock* that copy rather than forbid it forever. It now reads the verdict out of the function's own body (can it
+   return a demo answer?) and requires the render path to **branch** on it. The mutation row that found this was
+   written to fail and did not.
+2. **Two branches were unreachable.** `claim-evidence-missing` (a claim naming a predicate that does not exist) and
+   `claim-probe-missing` (a predicate no claim reaches) both required editing the module's own constants. `COPY_CLAIMS`
+   and `CLAIM_EVIDENCE` are now injectable (`opts.claims` / `opts.evidence`), and each is asserted — the drop-a-claim
+   case is the quietest way this audit could go blind.
+3. **`faq.a4` was declared as the gear claim's copy key.** `faq.a4` is the **offline** answer; the CSV one is
+   `faq.a3`. The gate did not fire — the key exists in both locales and makes no claim — so only a test that requires
+   every declared `copyKey` to be **rendered by the fixture** and present in both blocks exposed it.
+4. **The mutation harness could not inject anything.** `readClaimSources` keyed its override map by **path** while
+   testing `p in opts`, so every override was ignored and **11 of 18 mutations reported "no findings at all"** — a
+   harness indistinguishable from a failing gate. It is keyed by short name now, with a self-test that pins it.
+
+#### Verification
+
+- `audit:landing` — `4 copy claim(s) over 8 evidence predicate(s)`, exit 0, alongside the unchanged
+  `20 listed + 6 tiles … 185 i18n key(s) (en 185 / es 185)`.
+- `scripts/audit-landing.tests.js` — **47/47** (was 34). Fixture-based throughout (§6.5): **four** forbidden-phrase
+  faults (EN dict, ES dict, markup, and absence from the honest corpus), **fifteen** single-fact evidence removals —
+  one row per way each of the eight predicates can be broken — plus `claim-copy-missing`, `claim-reworded`, both
+  floors, a stranded predicate, a claim naming a missing predicate, a predicate that throws, the
+  "the rules describe a real corpus" cross-check, and the `readClaimSources` regression.
+- `.freebuff/mutate-landing-claims.mjs` — **18/18 detected**, re-run after the weather predicate was tightened.
+- Rendered both locales of the **built** page: `node .freebuff/landing-copy-render.cjs` reads
+  `public/landing.html` through the shared harness and flips `td_locale`. Crew renders
+  *"Keep the roster honest: a role, emoji and avatar per person, body and pet weights, notes and position — then open
+  the trip designer with the whole crew already attached."* / *"Mantén la lista honesta: … y abre el diseñador de ruta
+  con todo el grupo ya vinculado."* No forbidden phrase survives render. The probe re-declares the forbidden list
+  rather than importing the gate's, so it cannot report "clean" if that list is ever emptied.
+- `npx vite build` → `public/landing.html` 157.19 kB; `check:public-freshness` OK 484/484; `check:inline-scripts`
+  135 files / 243 scripts parse; `audit:html-orphans` clean; `eslint` on both audit files clean.
+
+#### Notes / follow-ups
+
+- **The weather claim is a real tension, not a gate artefact.** The hero stat says "**0** API keys needed" and the
+  forecast tile shows the app's own "⚠️ DEMO DATA" badge, because `_isWeatherDemo()` is driven by
+  `PluginKeyAvailability.computeStatus('weather')` — so weather is the one plugin the page cannot honestly call
+  keyless. The gate now forbids promising keyless *live* weather while encoding the reason. Deciding what the page
+  should say about it is an app decision, not this gate's.
+- Two test rows were wrong before the gate was, and are now annotated in place rather than deleted: a credential
+  placed on a bare provider name (the predicate scans **URLs**, so it never claimed to catch that), and a "neutered
+  gate" row that could not fail until the predicate was tightened.
+- **Scope boundary.** These four claims cover the capability sentences that were found false or were one refactor away
+  from it. The rest of the page (pricing, the 100%-free line, security/storage wording) is not backed by a predicate,
+  and adding a fifth claim is a deliberate act — a claim whose evidence nobody can measure is a claim that only looks
+  checked. `requiresPhrase` is English-only for the same reason `forbids` is: the rule reads the **English** sentence
+  to confirm it is still making the claim it is supposed to make.

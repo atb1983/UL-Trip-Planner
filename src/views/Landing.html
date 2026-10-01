@@ -307,7 +307,11 @@
     }
     .hero-title {
       font-family: var(--font-display);
-      font-size: 56px;
+      /* Fluid instead of fixed: the fixed 56px became 44px at ≤968px and stayed
+         there all the way to 375px, where it filled a 327px column and wrapped
+         the headline across three lines. clamp() lets the type follow the
+         viewport, and the two endpoints are the values that already existed. */
+      font-size: clamp(34px, 6.2vw, 56px);
       font-weight: 900;
       line-height: 1.1;
       letter-spacing: -1.5px;
@@ -335,14 +339,12 @@
     /* Phase 108 PR-N: Removed the .app-stores / .store-badge CSS
        (was 1.1 in ux_audit.md). The App Store + Google Play badges
        linked to "#" with an alert("coming soon!") — actively eroding
-       visitor trust. The codebase has no PWA manifest.json or
-       service worker, so a beforeinstallprompt install flow is out
-       of scope. The replacement is the .hero-web-hint below — a
-       subtle informational label, not a competing CTA. The hero's
-       existing .hero-actions styling (margin-bottom: 16px) plus the
-       .hero-web-hint's own margin (10px) give the same visual spacing
-       the app-stores section used to provide, so the rest of the
-       hero doesn't shift up. */
+       visitor trust, and by then untrue: the app DOES ship a service
+       worker with a precached shell and a measured offline boot (see
+       AGENTS.md §1.2's offline family), so the store badges were
+       advertising a download that did not exist while the real
+       install path — "add to home screen" — went unmentioned. The
+       replacement is the .hero-web-hint below, which now says so. */
 
     /* Phase 108 PR-N: "Web app" hint — replaces the removed App Store
        badges. Small, low-opacity text that sits below the primary
@@ -355,10 +357,10 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text-secondary);
-      opacity: 0.55;
+      opacity: 0.72;
       margin-top: 10px;
       letter-spacing: 0.2px;
     }
@@ -375,6 +377,53 @@
       height: 1px;
       background: linear-gradient(90deg, transparent, var(--border));
       margin-right: 4px;
+    }
+
+    /* ── Hero proof strip ────────────────────────────────────────────────
+       Four numbers a skeptic actually asks for, in the order they ask them.
+       Every value is pinned to fixtures/plugin-surfaces.json5 by
+       `npm run audit:landing`: the plugin count is COUNTED from the app's
+       catalogue, not typed here, so this strip cannot advertise a number the
+       app stopped having. `role="list"` + `role="listitem"` keeps it a list for
+       assistive tech (a row of <div>s reads as four unlabelled spans). */
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      justify-content: start;
+      gap: 28px;
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      list-style: none;
+      max-width: 520px;
+    }
+    .hero-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hero-stat-num {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.5px;
+      color: var(--sponsor-accent);
+    }
+    .hero-stat-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      opacity: 0.8;
+      white-space: nowrap;
+    }
+    @media (max-width: 560px) {
+      /* Four columns of "free plugins" do not fit a 327px column; two rows of two
+         keeps every number legible instead of shrinking all four. */
+      .hero-stats {
+        grid-template-columns: repeat(2, auto);
+        gap: 18px 32px;
+      }
     }
 
     /* Phase 109 PR-N: Hero CTA hierarchy (was 1.3 in ux_audit.md).
@@ -597,7 +646,9 @@
     }
     .section-header h2 {
       font-family: var(--font-display);
-      font-size: 40px;
+      /* Same fluid rule as .hero-title: section headings were a flat 40px at
+         every width, measured 40px inside a 327px column on a 375px phone. */
+      font-size: clamp(26px, 4.4vw, 40px);
       font-weight: 800;
       letter-spacing: -1px;
       margin-bottom: 16px;
@@ -870,8 +921,12 @@
       .hero-badge {
         justify-content: center;
       }
-      .hero-title {
-        font-size: 44px;
+      /* No fixed .hero-title size here any more: it is a clamp() on the base
+         rule, and a fixed 44px override at this breakpoint is what left the
+         headline at 44px all the way down to a 375px phone. */
+      .hero-stats {
+        justify-content: center;
+        max-width: none;
       }
       .about-grid {
         grid-template-columns: 1fr;
@@ -1022,7 +1077,6 @@
       border-radius: 16px;
       overflow: hidden;
       transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
-      cursor: pointer;
       aspect-ratio: 16 / 10;
       display: block;
     }
@@ -1031,10 +1085,16 @@
       border-color: var(--border-hover);
       box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(var(--accent-rgb), 0.15) inset;
     }
-    .screenshot-tile-svg {
+    /* The captures are exactly 16:10, matching the tile's aspect-ratio, so
+       `cover` never crops. It is kept as a guard anyway: the moment a capture
+       and the tile disagree, `cover` fills the card rather than letterboxing
+       it, which is what the old inline <svg> did by stretching. */
+    .screenshot-tile-img {
       display: block;
       width: 100%;
       height: 100%;
+      object-fit: cover;
+      object-position: top center;
     }
     .screenshot-overlay {
       position: absolute;
@@ -1069,17 +1129,23 @@
     .sponsors {
       background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.06) 0%, transparent 80%);
     }
+    /* The sponsor block measured 862px tall at 1440px — the tallest section on
+       the page, for four dashed placeholders and one mailto. It is the last
+       thing a hiker scrolls past before the CTA, so it now spends its height on
+       the ask (a horizontal card) instead of on air. */
+    .sponsors.section-pad { padding: 64px 0; }
+    .sponsors .section-header { margin-bottom: 36px; }
     .sponsor-marquee {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-bottom: 32px;
+      gap: 14px;
+      margin-bottom: 22px;
     }
     .sponsor-slot {
       background: linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0.05) 100%);
       border: 1px dashed rgba(255, 255, 255, 0.15);
       border-radius: 12px;
-      padding: 24px 16px;
+      padding: 16px 14px;
       text-align: center;
       font-size: 12px;
       font-weight: 700;
@@ -1088,22 +1154,22 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: all 0.3s ease;
       position: relative;
       overflow: hidden;
     }
+    /* The shimmer was a 3s infinite sweep on all four slots at once. It carried
+       no information (the slots are placeholders, not live ads), it was the only
+       thing on the page moving while a reader scanned the copy, and it is the
+       exact pattern that makes `prefers-reduced-motion` a band-aid. The static
+       gradient keeps the slots legible without the treadmill. */
     .sponsor-slot::before {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(120deg, transparent 0%, rgba(59, 130, 246, 0.08) 50%, transparent 100%);
-      animation: sponsor-shimmer 3s ease-in-out infinite;
+      background: linear-gradient(120deg, transparent 0%, rgba(59, 130, 246, 0.07) 50%, transparent 100%);
       pointer-events: none;
-    }
-    @keyframes sponsor-shimmer {
-      0%, 100% { transform: translateX(-100%); }
-      50% { transform: translateX(100%); }
     }
     .sponsor-slot:hover {
       border-color: rgba(59, 130, 246, 0.35);
@@ -1112,7 +1178,7 @@
       transform: translateY(-2px);
     }
     .sponsor-slot-icon {
-      font-size: 22px;
+      font-size: 20px;
       filter: grayscale(0.4) opacity(0.7);
     }
     @media (max-width: 768px) {
@@ -1121,8 +1187,8 @@
     .sponsor-cta-card {
       background: linear-gradient(135deg, rgba(17, 25, 40, 0.9) 0%, rgba(10, 15, 30, 0.95) 100%);
       border: 1px solid rgba(52, 152, 219, 0.35);
-      border-radius: 24px;
-      padding: 40px;
+      border-radius: 20px;
+      padding: 26px 28px;
       text-align: center;
       position: relative;
       overflow: hidden;
@@ -1146,30 +1212,28 @@
       letter-spacing: 1px;
       padding: 6px 16px;
       border-radius: 100px;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
     .sponsor-cta-icon {
-      font-size: 40px;
-      margin-bottom: 14px;
+      font-size: 34px;
+      margin-bottom: 10px;
       display: inline-block;
-      animation: sponsor-cta-bounce 2.5s ease-in-out infinite;
     }
-    @keyframes sponsor-cta-bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
-    }
+    /* The perpetual 2.5s bounce is gone with the shimmer: two endless
+       animations on a placeholder card, in a section whose only job is to be
+       scrolled past. */
     .sponsor-cta-title {
       font-family: var(--font-display);
-      font-size: 28px;
+      font-size: 24px;
       font-weight: 800;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       color: #fff;
     }
     .sponsor-cta-desc {
       color: var(--text-secondary);
-      font-size: 15px;
+      font-size: 14.5px;
       max-width: 540px;
-      margin: 0 auto 22px;
+      margin: 0 auto 18px;
       line-height: 1.6;
     }
     .sponsor-cta-btn {
@@ -1368,6 +1432,23 @@
     .plugins-browse-toggle .chev { transition: transform 0.2s ease; color: var(--text-secondary); font-size: 12px; }
     .plugins-browse[open] .plugins-browse-toggle { border-bottom-color: var(--border); }
     .plugins-browse[open] .plugins-browse-toggle .chev { transform: rotate(180deg); }
+    /* Group headings inside the expanded catalogue — "Basic" and "Pro" are two
+       different promises, and a 20-row flat list made the reader do the sorting.
+       A real <p> (not a div) so it is announced; the list itself stays a list. */
+    .plugins-browse-group {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      opacity: 0.75;
+      margin: 18px 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .plugins-browse-group:first-of-type {
+      margin-top: 4px;
+    }
     .plugins-browse-list {
       margin: 0;
       padding: 6px 22px 14px;
@@ -1609,11 +1690,64 @@
       z-index: 99999;
       line-height: 1.4;
     }
+    /* ── Touch targets (AGENTS.md §5.2: 44×44px unless documented) ────────
+       Measured at 1440px and at 375px: eight interactive elements were shorter
+       than 44px — the nav links at 18px, the footer links at 16px, the locale
+       switch at 24px, and the auth-bridge "Stay on this page" button at 14px.
+       Desktop pointers never notice; a thumb does, and 16px is below every
+       guideline including WCAG 2.5.8's 24px floor. Padding (not font-size) is
+       what changes here, so the type scale is untouched. */
+    @media (max-width: 968px), (pointer: coarse) {
+      .nav-links a,
+      .footer-links a,
+      .locale-switch,
+      .nav-lang-badge,
+      .auth-bridge-skip {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+      /* The burger is the ONLY way into the nav below 968px, and it measured
+         26px tall — the smallest tap target on the page and the one a thumb
+         actually has to hit first. Padding grows the box, not the bars. */
+      .menu-toggle {
+        min-width: 44px;
+        min-height: 44px;
+        justify-content: center;
+        padding: 10px;
+      }
+      .logo,
+      .footer-logo {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .footer-links a,
+      .locale-switch {
+        padding: 6px 2px;
+      }
+      .nav-links a {
+        padding: 4px 2px;
+      }
+      /* A FAQ row is a tap target for "open the answer", not just a label. */
+      .faq-item summary,
+      .plugins-browse-toggle {
+        min-height: 44px;
+        align-items: center;
+      }
+      .plugin-line,
+      .plugin-tile-showcase {
+        /* Rows are not controls, but they are read as cards; 44px of padding
+           keeps the tap target honest if a row ever becomes one. */
+        min-height: 44px;
+      }
+    }
     /* WCAG 2.3.3 (Animation from Interactions) — disable non-essential
        animations + transitions + smooth-scroll for users who request
        reduced motion (vestibular-disorder accessibility). Currently
-       impacts the page's @keyframes: sponsor-shimmer, bmc-wobble,
-       sponsor-cta-bounce, float-blob, spin-slow, fadeInUp, float.
+       impacts the page's @keyframes: bmc-wobble, float-blob, spin-slow,
+       fadeInUp, float. (sponsor-shimmer and sponsor-cta-bounce were removed
+       from the sponsor block rather than merely disabled here.)
        See ARCHITECTURE.md §17.1 row 17. */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -1679,7 +1813,15 @@
     }
   </style>
 </head>
-<body><a href="#main-content" class="skip-to-content" style="position: absolute; top: -100px; left: 0; background: var(--accent, #3498db); color: #fff; padding: 12px 18px; z-index: 100000; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 0 0 8px 0; transition: top 0.2s;">Skip to main content</a>
+<!-- The inline skip-link that used to sit directly on <body> is GONE. The page
+     carried TWO of them: this one (position:absolute; top:-100px, with a
+     `:focus` rule that only lived in a one-line <style> further down) and the
+     `.skip-link` below, which has the real off-screen-until-:focus-visible
+     behaviour in the stylesheet. The consequence was measurable, not cosmetic:
+     a keyboard user tabbed to a link that stayed at top:-100px — permanently
+     invisible AND permanently in the tab order — before reaching the real one.
+     One skip link, one owner. -->
+<body>
   <!-- Landing → app bridge: brief branded handoff shown when a returning,
        already-authenticated user lands on the marketing shell. The overlay
        is visibility:hidden + pointer-events:none by default, so it never
@@ -1694,7 +1836,6 @@
       <button type="button" class="auth-bridge-skip" id="auth-bridge-skip" data-i18n="bridge.skip">Stay on this page</button>
     </div>
   </div>
-  <style>.skip-to-content:focus { top: 0 !important; outline: 3px solid #f39c12; outline-offset: 2px; }</style>
   
   <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1). Hidden until focused via :focus-visible, then appears top-left per the standard pattern. Matches the SkipLink.mjs runtime-mount used by Dialog.html — the 4 standalone pages don't import the module (deployed via GAS, not Vite), so the link + CSS is inlined here. -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -1741,11 +1882,15 @@
         <!-- Phase 54 ✅ REUSABLE LANGUAGE BADGE — sits next to the BMC + sponsor
              badges in every page's nav-actions / auth-banner-right / floating
              cluster. Uses the same data-locale-target="toggle" click delegation
-             as the footer locale-switch button on Landing itself (the
-             delegated listener is registered below in the inline <script>).
+             as the footer locale-switch button on Landing itself (the delegated
+             listener is registered in the inline script block at the end of the
+             body). NOTE: this comment used to contain the literal four characters
+             `<script>`; with only two real closing tags in the file, any scanner
+             that pairs `<script…</script>` naively swallowed 49 KB of markup —
+             hero included — into "script" and reported the page clean. Say
+             "script block" in prose here.
              The labels re-read because we render `locale.current | locale.target`
-             as a literal pipe so the user sees the toggle target at a glance;
--->
+             as a literal pipe so the user sees the toggle target at a glance. -->
       
         <button type="button" class="nav-lang-badge" data-locale-target="toggle"
           data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
@@ -1775,14 +1920,22 @@
         </div>
         <h1 id="h-hero" class="hero-title"><span data-i18n="hero.title1">Your Backpack,</span> <br><span data-i18n="hero.title2">Fully Dialed.</span></h1>
         <p class="hero-subtitle" data-i18n="hero.subtitle">Plan trips, dial in your pack, and launch with confidence. Weather windows, gear optimization,
-          celestial tracking, and mission-control readiness \u2014 all in one free workspace.</p>
+          celestial tracking, and mission-control readiness &mdash; all in one free workspace.</p>
         <div class="hero-actions">
           <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
        
-        <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app — works on any device with a modern browser</div>
-        
+        <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app &mdash; installs to your home screen and boots offline</div>
+        <!-- The hero's proof strip. Every number here is counted from
+             src/components/PluginCatalog.generated.html by `npm run audit:landing`,
+             so "20 free plugins" cannot outlive the catalogue it describes. -->
+        <ul class="hero-stats" role="list">
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">20</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">0</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys needed</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat3.num">2</span><span class="hero-stat-label" data-i18n="hero.stat3.label">free modes</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat4.num">100%</span><span class="hero-stat-label" data-i18n="hero.stat4.label">offline-ready</span></li>
+        </ul>
       </div>
       <div class="hero-graphic">
         <div class="mockup-card">
@@ -1841,53 +1994,90 @@
             <span class="feature-icon-emoji" aria-hidden="true">🤖</span>
           </div>
           <h3 data-i18n="features.dialer.title">Trip Dialer</h3>
-          <p data-i18n="features.dialer.desc">Adaptive mission control for every outing. Departure-readiness radar, proactive trail suggestions,
-            and a pre-trip checklist that knows when you&rsquo;re really ready.</p>
+          <p data-i18n="features.dialer.desc">Adaptive mission control for every outing: a departure-readiness radar, proactive trail
+            suggestions, a pre-trip checklist, plus the tactical warnings and rotating tips that go with them.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <span class="feature-icon-emoji" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6"></circle><path d="M8 3.4V2"></path><path d="M3.4 8H2"></path><path d="M4.7 4.7 3.8 3.8"></path><path d="M13 20h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 20h5z"></path></svg>️</span>
+            <span class="feature-icon-emoji" aria-hidden="true">🧭</span>
           </div>
-          <h3 data-i18n="features.weather.title">Weather Window</h3>
-          <p data-i18n="features.weather.desc">Multi-day forecasts with hourly atmospheric conditions, elevation-aware trends, solar data, and wind
-            tracking for the exact window you&rsquo;re hiking.</p>
+          <h3 data-i18n="features.designer.title">Trip Designer &amp; Routes</h3>
+          <p data-i18n="features.designer.desc">Draw the trip, not just the list. Pull in a GPX or KML route, save the ones you love, and
+            read the elevation profile, water sources, and trail POIs before you commit a weekend.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <span class="feature-icon-emoji" aria-hidden="true">🌤️</span>
+          </div>
+          <h3 data-i18n="features.weather.title">Weather, Warnings &amp; Hydration</h3>
+          <p data-i18n="features.weather.desc">Multi-day windows with hourly conditions, solar data and wind, plus freeze, lightning and
+            severe-weather alerts &mdash; and a hydration &amp; nutrition plan that adapts to the activity you picked.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <span class="feature-icon-emoji" aria-hidden="true">🌍</span>
+          </div>
+          <h3 data-i18n="features.map.title">In-App Map &amp; Elevation</h3>
+          <p data-i18n="features.map.desc">A real map with overlays, saved routes, nearby trail POIs and elevation profiles &mdash; and no
+            API key required for any of it.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
             <span class="feature-icon-emoji" aria-hidden="true">🎒</span>
           </div>
           <h3 data-i18n="features.gear.title">Gear Closet &amp; Optimizer</h3>
-          <p data-i18n="features.gear.desc">Catalog your gear, calculate base weight instantly, and let the optimizer show exactly how much
-            you could save with lighter picks.</p>
+          <p data-i18n="features.gear.desc">Import a CSV from PackWizard or LighterPack, watch base weight update live, then switch the
+            pack between Comfort and Ultralight and see exactly what each swap saves.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <span class="feature-icon-emoji" aria-hidden="true">🛡️</span>
+            <span class="feature-icon-emoji" aria-hidden="true">⛺</span>
           </div>
-          <h3 data-i18n="features.insights.title">Trip Insights &amp; Trail Tips</h3>
-          <p data-i18n="features.insights.desc">Tactical warnings, gear-logic advice, and safety highlights — plus rotating ultralight tips to
-            keep your pack honest.</p>
+          <h3 data-i18n="features.pitch.title">Pitch Guide</h3>
+          <p data-i18n="features.pitch.desc">A campsite simulator, not a guess: wind exposure, ground and surface scenarios, staking
+            advice, and a score you can compare between the two spots you actually liked.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <span class="feature-icon-emoji" aria-hidden="true">🌙</span>
+            <span class="feature-icon-emoji" aria-hidden="true">🌌</span>
           </div>
-          <h3 data-i18n="features.sky.title">Skyline &amp; Celestial</h3>
-          <p data-i18n="features.sky.desc">Skyline &amp; sun-curve timelines, lunar phases, and celestial events — so night-hiking itineraries and
-            stargazing nights land exactly when the sky cooperates.</p>
+          <h3 data-i18n="features.sky.title">Sky &amp; Celestial</h3>
+          <p data-i18n="features.sky.desc">Skyline sun curves, lunar phases and orbital data, night-hike advisories, and a scanner for
+            meteor showers, eclipses, planetary alignments, and near-Earth objects.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <span class="feature-icon-emoji" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg></span>
+            <span class="feature-icon-emoji" aria-hidden="true">👥</span>
           </div>
-          <h3 data-i18n="features.map.title">Map, Crew &amp; Journal</h3>
-          <p data-i18n="features.map.desc">Plan with an in-app map, coordinate shared gear across your crew, and log every adventure in a
-            journal that remembers.</p>
+          <h3 data-i18n="features.crew.title">Crew &amp; Adventure Team</h3>
+          <p data-i18n="features.crew.desc">Keep the roster honest: a role, emoji and avatar per person, body and pet weights, notes and
+            position &mdash; then open the trip designer with the whole crew already attached.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <span class="feature-icon-emoji" aria-hidden="true">📓</span>
+          </div>
+          <h3 data-i18n="features.journal.title">Journal, Stats &amp; Achievements</h3>
+          <p data-i18n="features.journal.desc">Day-by-day entries with moods and highlights, lifetime distance and elevation, and
+            milestones that keep score across every trip you have logged.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <span class="feature-icon-emoji" aria-hidden="true">📴</span>
+          </div>
+          <h3 data-i18n="features.offline.title">Offline, Export &amp; Share</h3>
+          <p data-i18n="features.offline.desc">The app installs to your home screen and boots with no signal: trips, gear and journal stay
+            readable. Exports go out as CSV, PDF or JPG, and any trip renders as a shareable card.</p>
         </div>
       </div>
     </div>
   </section>
-  <!-- Plugin Showcase — quick preview of the 6 most compelling surfaces -->
+  <!-- Plugin Showcase — the 6 flagships. Chosen for coverage, not taste: the
+       six must span BOTH tiers (Basic is what a new user sees first) and must
+       include the surface a hiker asks about first — the map. `audit:landing`
+       pins every name, tier and count against
+       src/components/PluginCatalog.generated.html, so this hand-written list
+       cannot drift from the app again. -->
   <section class="section-pad plugins-showcase" role="region" aria-labelledby="h-plugins">
     <div class="container">
       <div class="section-header">
@@ -1907,13 +2097,13 @@
         </article>
         <article class="plugin-tile-showcase" role="listitem" aria-label="Detailed Forecast plugin — Basic tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6"></circle><path d="M8 3.4V2"></path><path d="M3.4 8H2"></path><path d="M4.7 4.7 3.8 3.8"></path><path d="M13 20h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 20h5z"></path></svg>️</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🌤️</div>
             <div>
               <div class="plugin-tile-name"><span data-i18n="plugins.weather.name">Detailed Forecast</span></div>
               <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.weather.desc">Hourly atmospheric conditions, solar data, and wind tracking.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.weather.desc">Hourly atmospheric conditions, solar data, wind, and a hydration &amp; nutrition plan.</p>
         </article>
         <article class="plugin-tile-showcase" role="listitem" aria-label="Trip Insights plugin — Basic tier">
           <div class="plugin-tile-header">
@@ -1925,60 +2115,93 @@
           </div>
           <p class="plugin-tile-desc" data-i18n="plugins.insightsTile.desc">Tactical warnings, gear-logic advice, and safety highlights.</p>
         </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Lunar Forecast plugin — Pro tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="In-App Map plugin — Pro tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🌙</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🌍</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.lunar.name">Lunar Forecast</span></div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.mapTile.name">In-App Map</span></div>
               <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.lunar.desc">Moon phases, orbital data, and night-hike advisories.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.mapTile.desc">Keyless map tiles with overlays, saved routes, trail POIs and elevation profiles.</p>
         </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Sky Map plugin — Pro tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Celestial Outlook plugin — Pro tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🌌</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🔭</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.sky.name">Sky Map</span></div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.celestialTile.name">Celestial Outlook</span></div>
               <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.sky.desc">Interactive night-sky timelines, star transits, and stargazing guides.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.celestialTile.desc">Near-Earth objects, meteor showers, eclipses, and planetary alignments.</p>
         </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Gear Manager plugin — Pro tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Pitch Guide plugin — Pro tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🎒</div>
+            <div class="plugin-tile-icon" aria-hidden="true">⛺</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.gearTile.name">Gear Manager</span></div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.pitchTile.name">Pitch Guide</span></div>
               <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.gearTile.desc">Gear Closet, pack optimizer, and weight tracking in one extension.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.pitchTile.desc">Wind-optimized tent placement, camp conditions, and campsite scoring.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- Browse all plugins — the showcase spotlights 6; the full free
-       catalogue is bigger. Phase: user request to make the "20+ Plugins"
-       claim tangible. An expandable list with one line per plugin (name,
-       tier badge, one-line desc) — reuses the same plugin ids/labels as the
-       widget gallery catalogue so the landing stays in sync. -->
+  <!-- Browse all plugins — the showcase spotlights 6; the full free catalogue is
+       every one of them. This list is hand-written prose (the app's own catalogue
+       is generated from fixtures/plugin-surfaces.json5), which is exactly how it
+       drifted: it had fallen four plugins behind, including the map. Names, tiers
+       and the count are now pinned to src/components/PluginCatalog.generated.html
+       by `npm run audit:landing`, so a new plugin in the app fails this gate
+       until the landing page says something true about it.
+       The ONE deliberate exclusion is `sponsorslideshow`: it is a monetization
+       surface, not a feature, and a marketing page listing "Sponsor Slideshow"
+       among its free tools reads as an ad for an ad. -->
   <section class="section-pad plugins-catalogue" role="region" aria-labelledby="h-plugins-full">
     <div class="container">
       <div class="section-header boxed-head">
         <h2 id="h-plugins-full"><span data-i18n="plugins.full.title">The Full Free Plugin Catalogue</span></h2>
-        <p data-i18n="plugins.full.subtitle">Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.</p>
+        <p data-i18n="plugins.full.subtitle">20 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 15, and the switch lives in Settings &mdash; no paywall, no upgrade prompt.</p>
       </div>
       <details class="plugins-browse" id="plugins-browse">
-        <summary class="plugins-browse-toggle" data-i18n="plugins.full.toggle"><span>Browse every plugin</span> <span class="chev" aria-hidden="true">▾</span></summary>
+        <summary class="plugins-browse-toggle"><span data-i18n="plugins.full.toggle">Browse every plugin</span> <span class="chev" aria-hidden="true">▾</span></summary>
+        <p class="plugins-browse-group" data-i18n="plugins.full.basicGroup">Basic &mdash; on for every account</p>
         <ul class="plugins-browse-list" role="list">
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">✨</span>
-            <span class="plugin-line-name" data-i18n="plugins.idea.name">Inspiration &amp; Discovery</span>
-            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.idea.desc">Featured trail picks, seasonal ideas, and curated hike suggestions.</span>
+            <span class="plugin-line-icon" aria-hidden="true">🤖</span>
+            <span class="plugin-line-name" data-i18n="plugins.tripDialer.name">Trip Dialer</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.tripDialer.desc">Mission control, trail suggestions, and a departure-readiness radar for every outing.</span>
           </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🌤️</span>
+            <span class="plugin-line-name" data-i18n="plugins.weather.name">Detailed Forecast</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.weather.desc">Multi-day and hourly conditions, solar data, wind, and hydration &amp; nutrition.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🛡️</span>
+            <span class="plugin-line-name" data-i18n="plugins.insights.name">Trip Insights</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.insights.desc">Tactical warnings, gear-logic advice, safety highlights, and the trip safety score.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">💡</span>
+            <span class="plugin-line-name" data-i18n="plugins.tips.name">Travel Tips</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.tips.desc">Rotating ultralight and safety advice that keeps your pack honest.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📜</span>
+            <span class="plugin-line-name" data-i18n="plugins.history.name">Trip &amp; Search History</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.history.desc">Every completed trip and coordinate search, with activity and stats.</span>
+          </li>
+        </ul>
+        <p class="plugins-browse-group" data-i18n="plugins.full.proGroup">Pro &mdash; one free switch away</p>
+        <ul class="plugins-browse-list" role="list">
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">⛺</span>
             <span class="plugin-line-name" data-i18n="plugins.pitch.name">Pitch Guide</span>
@@ -1992,28 +2215,58 @@
             <span class="plugin-line-desc" data-i18n="plugins.celestial.desc">Near-Earth objects, meteor showers, eclipses, and planetary alignments.</span>
           </li>
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">📍</span>
-            <span class="plugin-line-name" data-i18n="plugins.locations.name">Locations</span>
+            <span class="plugin-line-icon" aria-hidden="true">🌙</span>
+            <span class="plugin-line-name" data-i18n="plugins.lunar.name">Lunar Forecast</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.locations.desc">Save multiple home bases and reverse-geocode without an API key.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.lunar.desc">Moon phases, orbital data, and night-hike advisories.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🌌</span>
+            <span class="plugin-line-name" data-i18n="plugins.sky.name">Sky Map</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.sky.desc">Interactive night-sky timelines, star transits, and stargazing guides.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🌟</span>
+            <span class="plugin-line-name" data-i18n="plugins.locations.name">Favourite Locations</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.locations.desc">Save multiple home bases; reverse-geocode any coordinate with no API key.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🧭</span>
+            <span class="plugin-line-name" data-i18n="plugins.discovery.name">Discovery</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.discovery.desc">Explore nearby places, landmarks, and curated trip inspiration.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🌍</span>
+            <span class="plugin-line-name" data-i18n="plugins.map.name">In-App Map</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.map.desc">Keyless map tiles with overlays, saved routes, trail POIs, and elevation profiles.</span>
           </li>
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">🎒</span>
             <span class="plugin-line-name" data-i18n="plugins.gear.name">Gear Manager</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.gear.desc">Gear closet, packing lists, weight tracking, and the pack optimizer.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.gear.desc">Gear Closet, pack optimizer, Comfort/Ultralight, and weight tracking.</span>
           </li>
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">🛡️</span>
-            <span class="plugin-line-name" data-i18n="plugins.insights.name">Trip Insights</span>
-            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
-            <span class="plugin-line-desc" data-i18n="plugins.insights.desc">Tactical warnings, advisories, and the trip safety score.</span>
+            <span class="plugin-line-icon" aria-hidden="true">👥</span>
+            <span class="plugin-line-name" data-i18n="plugins.crew.name">Adventure Team</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.crew.desc">Crew roster with roles, body and pet weights, and a profile per member.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🏃</span>
+            <span class="plugin-line-name" data-i18n="plugins.activities.name">Activities Customisation</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.activities.desc">Pick your activities, set a custom intensity, and tune the visible options.</span>
           </li>
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">📊</span>
-            <span class="plugin-line-name" data-i18n="plugins.lifetime.name">Lifetime Stats</span>
+            <span class="plugin-line-name" data-i18n="plugins.lifetime.name">Stats</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.lifetime.desc">Cumulative trip distance, elevation, and lifetime adventure metrics.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.lifetime.desc">Cumulative distance, elevation, and lifetime adventure metrics.</span>
           </li>
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">🏆</span>
@@ -2022,34 +2275,22 @@
             <span class="plugin-line-desc" data-i18n="plugins.achievements.desc">Milestones and adventure goals tracked across your trips.</span>
           </li>
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">📜</span>
-            <span class="plugin-line-name" data-i18n="plugins.history.name">History</span>
-            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
-            <span class="plugin-line-desc" data-i18n="plugins.history.desc">Timeline of completed trips with activity and stats.</span>
-          </li>
-          <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">📓</span>
             <span class="plugin-line-name" data-i18n="plugins.journal.name">Trip Journal</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.journal.desc">Trip notes, reminders, and a trail log for every adventure.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.journal.desc">Day-by-day notes, moods, highlights, and a trail log for every adventure.</span>
           </li>
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">👥</span>
-            <span class="plugin-line-name" data-i18n="plugins.crew.name">Adventure Team</span>
+            <span class="plugin-line-icon" aria-hidden="true">📡</span>
+            <span class="plugin-line-name" data-i18n="plugins.network.name">Network Control</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.crew.desc">Coordinate crew, split gear, and share trip logistics.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.network.desc">Gate data fetches to Wi-Fi only and watch live bandwidth usage.</span>
           </li>
           <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">🏃</span>
-            <span class="plugin-line-name" data-i18n="plugins.activities.name">Activities</span>
+            <span class="plugin-line-icon" aria-hidden="true">🔔</span>
+            <span class="plugin-line-name" data-i18n="plugins.notifications.name">Notifications</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
-            <span class="plugin-line-desc" data-i18n="plugins.activities.desc">Activity-specific packing profiles and per-activity rules.</span>
-          </li>
-          <li class="plugin-line" role="listitem">
-            <span class="plugin-line-icon" aria-hidden="true">🚶</span>
-            <span class="plugin-line-name" data-i18n="plugins.tripDialer.name">Trip Dialer</span>
-            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
-            <span class="plugin-line-desc" data-i18n="plugins.tripDialer.desc">Pre-trip checklist and departure readiness for every outing.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.notifications.desc">Celestial events, weather advisories, water ahead, and trip-day reminders.</span>
           </li>
         </ul>
       </details>
@@ -2064,7 +2305,7 @@
     <div class="container">
       <div class="section-header">
         <h2 id="h-tiers"><span data-i18n="tiers.title">Two Free Modes, Your Call</span></h2>
-        <p data-i18n="tiers.subtitle">Trip Dialed ships with every feature unlocked. Switch between user modes any time — no paywall, no upgrade prompt.</p>
+        <p data-i18n="tiers.subtitle">Trip Dialed ships with every feature unlocked. Basic shows 5 plugins, Pro surfaces the other 15 &mdash; one switch in Settings, no paywall, no upgrade prompt.</p>
       </div>
       <div class="tiers-grid">
         <article class="tier-card basic" aria-labelledby="tier-basic-title">
@@ -2073,9 +2314,9 @@
           <p class="tier-tagline" data-i18n="tiers.basic.tagline">Perfect for hikers who want to plan, not configure.</p>
           <ul class="tier-features" role="list">
             <li role="listitem"><span data-i18n="tiers.basic.f1">Trip Dialer mission control + departure readiness</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window + hourly forecast timeline</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window, hourly timeline + hydration &amp; nutrition</span></li>
             <li role="listitem"><span data-i18n="tiers.basic.f3">Trip Insights warnings + Travel Tips cards</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f4">Trip history + activity tracking</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f4">Trip &amp; search history with activity and stats</span></li>
           </ul>
         </article>
         <article class="tier-card pro" aria-labelledby="tier-pro-title">
@@ -2084,10 +2325,11 @@
           <p class="tier-tagline" data-i18n="tiers.pro.tagline">For experts who want every setting, every plugin, every override.</p>
           <ul class="tier-features" role="list">
             <li role="listitem"><span data-i18n="tiers.pro.f1">Everything in Basic, plus:</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f2">Sky Map, Lunar Forecast, Celestial Outlook</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f3">In-App Map with OpenRouteService foot-hiking</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f4">Gear Closet + Pack Optimizer + weight tracking</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f5">Adventure Team, Trip Journal, Lifetime Stats &amp; Achievements</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f2">Trip Designer routes, In-App Map, elevation profiles &amp; trail POIs</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f3">Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f4">Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f5">Discovery, Favourite Locations, Adventure Team, Trip Journal</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f6">Stats, Achievements, Notifications + Wi-Fi-only data control</span></li>
           </ul>
         </article>
       </div>
@@ -2112,317 +2354,57 @@
       </div>
     </div>
   </section>
-  <!-- Screenshots Placeholder — visual proof of the experience -->
+  <!-- Screenshots — real captures of the app -->
   <section class="section-pad screenshots" role="region" aria-labelledby="h-screenshots">
     <div class="container">
       <div class="section-header">
         <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
         <p data-i18n="screenshots.subtitle">Real surfaces from the app — dashboard, mission control, weather window, and more.</p>
       </div>
-      <!-- Phase 108 PR-N: 6 detailed SVG product mockups replacing old placeholder rectangles.
-           Uses actual design tokens; shows realistic UI (dashboard, gear, weather, crew, etc.).
-           Replace with real screenshots when available. -->
+      <!-- These six tiles used to be hand-drawn SVG mockups (Phase 108 PR-N),
+           with a comment saying to replace them with real screenshots "when
+           available". They are now photographs of the running app, each
+           captured through the e2e harness against the built public/ tree —
+           see .freebuff/landing-screenshots.cjs. A drawing drifts: the mockups
+           advertised a "moon phase visualization, sun arc, celestial timeline"
+           for Skyline while the widget has always rendered daylight length,
+           sunrise/solar-noon/sunset and the moon phase. `npm run audit:landing`
+           now fails if a tile names a surface the app no longer resolves, so a
+           tile can no longer quietly describe something that is not there. -->
       <div class="screenshot-grid">
-        <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard — dashboard with greeting, action buttons, and active mission card">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b0f19"/>
-            <!-- Top bar: brand + 3 status badges (matches dashboard header) -->
-            <rect x="12" y="10" width="60" height="14" rx="3" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
-            <text x="42" y="20" font-family="Sora" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800" letter-spacing="0.3">TRIP DIALED</text>
-            <circle cx="252" cy="17" r="3.5" fill="#3b82f6"/>
-            <circle cx="266" cy="17" r="3.5" fill="#10b981"/>
-            <circle cx="280" cy="17" r="3.5" fill="#f59e0b"/>
-            <circle cx="294" cy="17" r="3.5" fill="#4a5568"/>
-            <circle cx="308" cy="17" r="3.5" fill="#4a5568"/>
-            <!-- Greeting (matches globalUpdateDashboardDynamicGreeting) -->
-            <text x="160" y="50" font-family="Sora" font-size="13" fill="#fff" text-anchor="middle" font-weight="900" letter-spacing="0.5">GOOD MORNING, SCOUT</text>
-            <text x="160" y="62" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.5)" text-anchor="middle">Wildflowers are out — fresh trail ideas near you.</text>
-            <!-- Primary action button (NEW TRIP) -->
-            <rect x="40" y="74" width="240" height="26" rx="6" fill="#3b82f6"/>
-            <text x="160" y="91" font-family="Sora" font-size="10" fill="#fff" text-anchor="middle" font-weight="900" letter-spacing="0.8">🆕  NEW TRIP</text>
-            <!-- Secondary action (HISTORY) -->
-            <rect x="40" y="106" width="240" height="20" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
-            <text x="160" y="120" font-family="Sora" font-size="9" fill="#fff" text-anchor="middle" font-weight="700" letter-spacing="0.5">📜  HISTORY  ·  3</text>
-            <!-- Active mission summary card -->
-            <rect x="16" y="136" width="288" height="50" rx="8" fill="rgba(17,25,40,0.7)" stroke="rgba(59,130,246,0.25)"/>
-            <rect x="26" y="146" width="64" height="30" rx="4" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
-            <text x="58" y="160" font-family="Inter" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800" letter-spacing="0.5">YOSEMITE</text>
-            <text x="58" y="170" font-family="Sora" font-size="8" fill="#fff" text-anchor="middle" font-weight="700">May 12–15</text>
-            <text x="100" y="156" font-family="Sora" font-size="9" fill="#fff" font-weight="700">3 days · Hiking</text>
-            <text x="100" y="168" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.5)">2 crew · 70kg pack</text>
-            <text x="100" y="180" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.4)">Starting in 2D 4h</text>
-            <circle cx="278" cy="161" r="12" fill="rgba(46,204,113,0.2)" stroke="#10b981" stroke-width="1.2"/>
-            <text x="278" y="165" font-family="Sora" font-size="10" fill="#10b981" text-anchor="middle" font-weight="900">87</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.dashboard" aria-label="Trip Dashboard — departure countdown, an active trip summary with distance and duration, resume and plan actions, and the widget grid">
+          <img class="screenshot-tile-img" src="assets/landing/dashboard.webp" alt="" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.dashboard">Trip Dashboard</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Gear Optimizer — gear list with weight totals and category color-coding">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b0f19"/>
-            <defs>
-              <linearGradient id="gearWeightGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#3b82f6"/>
-                <stop offset="100%" stop-color="#10b981"/>
-              </linearGradient>
-            </defs>
-            <!-- Header: title + total weight -->
-            <text x="16" y="18" font-family="Sora" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">GEAR OPTIMIZER</text>
-            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">4.2 / 5.0 kg</text>
-            <!-- Search bar -->
-            <rect x="16" y="26" width="288" height="16" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-            <text x="24" y="37" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.3)">🔍  Search gear…</text>
-            <!-- Gear rows: packed (green check) -->
-            <rect x="16" y="48" width="288" height="20" rx="4" fill="rgba(46,204,113,0.08)" stroke="rgba(46,204,113,0.25)"/>
-            <rect x="22" y="54" width="9" height="9" rx="1.5" fill="rgba(46,204,113,0.3)" stroke="#10b981" stroke-width="0.8"/>
-            <path d="M 24 58.5 L 26.5 61 L 29 56" stroke="#10b981" stroke-width="1.2" fill="none" stroke-linecap="round"/>
-            <text x="38" y="62" font-family="Inter" font-size="8" fill="#fff" font-weight="600">Zpacks Duplex Tent</text>
-            <text x="298" y="62" font-family="Inter" font-size="8" fill="#10b981" text-anchor="end" font-weight="700">525g</text>
-            <!-- Packed (blue check) -->
-            <rect x="16" y="72" width="288" height="20" rx="4" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
-            <rect x="22" y="78" width="9" height="9" rx="1.5" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="0.8"/>
-            <path d="M 24 82.5 L 26.5 85 L 29 80" stroke="#3b82f6" stroke-width="1.2" fill="none" stroke-linecap="round"/>
-            <text x="38" y="86" font-family="Inter" font-size="8" fill="#fff" font-weight="600">EE Quilt 20°</text>
-            <text x="298" y="86" font-family="Inter" font-size="8" fill="#3b82f6" text-anchor="end" font-weight="700">610g</text>
-            <!-- Unpacked (yellow) -->
-            <rect x="16" y="96" width="288" height="20" rx="4" fill="rgba(241,196,15,0.08)" stroke="rgba(241,196,15,0.25)"/>
-            <rect x="22" y="102" width="9" height="9" rx="1.5" fill="rgba(241,196,15,0.3)" stroke="#f1c40f" stroke-width="0.8"/>
-            <text x="38" y="110" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.7)" font-weight="600">Starlight Stove</text>
-            <text x="298" y="110" font-family="Inter" font-size="8" fill="#f1c40f" text-anchor="end" font-weight="700">87g</text>
-            <!-- Unpacked (neutral) -->
-            <rect x="16" y="120" width="288" height="20" rx="4" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)"/>
-            <rect x="22" y="126" width="9" height="9" rx="1.5" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.3)" stroke-width="0.8"/>
-            <text x="38" y="134" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.5)" font-weight="600">Smartwater 1.5L</text>
-            <text x="298" y="134" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end" font-weight="600">37g</text>
-            <!-- Weight distribution bar -->
-            <rect x="16" y="150" width="288" height="6" rx="3" fill="rgba(255,255,255,0.05)"/>
-            <rect x="16" y="150" width="230" height="6" rx="3" fill="url(#gearWeightGrad)"/>
-            <!-- UL target marker -->
-            <rect x="241" y="148" width="2" height="10" fill="#f1c40f"/>
-            <text x="16" y="172" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">BASE WEIGHT</text>
-            <text x="304" y="172" font-family="Inter" font-size="7" fill="#10b981" text-anchor="end" font-weight="800">UL CLASS ✓</text>
-            <!-- Pack all CTA -->
-            <rect x="16" y="178" width="288" height="14" rx="3" fill="rgba(39,174,96,0.2)" stroke="rgba(39,174,96,0.4)"/>
-            <text x="160" y="188" font-family="Sora" font-size="7" fill="#2ecc71" text-anchor="middle" font-weight="800" letter-spacing="0.5">🎒  PACK ALL REMAINING (8 items · 312g)</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.gearOpt" aria-label="Gear Optimizer — a temperature-by-activity coverage matrix derived from your gear closet, showing overall coverage and the gaps it found">
+          <img class="screenshot-tile-img" src="assets/landing/gear-optimizer.webp" alt="" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.gearOpt">Gear Optimizer</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Weather Forecast — 5-day forecast cards, current temperature, hourly curve, conditions">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b0f19"/>
-            <!-- Header -->
-            <text x="16" y="18" font-family="Sora" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">WEATHER WINDOW</text>
-            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">Yosemite Valley</text>
-            <!-- Current temp hero -->
-            <text x="16" y="50" font-family="Sora" font-size="26" fill="#fff" font-weight="900">18°</text>
-            <text x="52" y="40" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.5)">PARTLY CLOUDY</text>
-            <text x="52" y="50" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)">Feels like 16°</text>
-            <text x="52" y="60" font-family="Inter" font-size="7" fill="#2ecc71" font-weight="700">↑ 22° / ↓ 12°</text>
-            <!-- 5-day forecast cards -->
-            <g font-family="Inter" font-size="7" fill="rgba(255,255,255,0.6)" text-anchor="middle">
-              <rect x="16" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-              <text x="42" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">MON</text>
-              <text x="42" y="102" font-size="13">☀️</text>
-              <text x="42" y="116" font-weight="800" fill="#fff" font-size="9">20°</text>
-              <rect x="72" y="72" width="52" height="50" rx="5" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
-              <text x="98" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">TUE</text>
-              <text x="98" y="102" font-size="13">⛅</text>
-              <text x="98" y="116" font-weight="800" fill="#fff" font-size="9">22°</text>
-              <rect x="128" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-              <text x="154" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">WED</text>
-              <text x="154" y="102" font-size="13"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg>️</text>
-              <text x="154" y="116" font-weight="800" fill="#fff" font-size="9">15°</text>
-              <rect x="184" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-              <text x="210" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">THU</text>
-              <text x="210" y="102" font-size="13"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg>️</text>
-              <text x="210" y="116" font-weight="800" fill="#fff" font-size="9">12°</text>
-              <rect x="240" y="72" width="52" height="50" rx="5" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
-              <text x="266" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">FRI</text>
-              <text x="266" y="102" font-size="13">⛅</text>
-              <text x="266" y="116" font-weight="800" fill="#fff" font-size="9">19°</text>
-            </g>
-            <!-- Conditions strip -->
-            <text x="16" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">WIND</text>
-            <text x="44" y="142" font-family="Inter" font-size="7" fill="#60a5fa" font-weight="700">12 km/h NW</text>
-            <text x="110" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">RAIN</text>
-            <text x="138" y="142" font-family="Inter" font-size="7" fill="#f1c40f" font-weight="700">40% Wed</text>
-            <text x="190" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">SUN</text>
-            <text x="216" y="142" font-family="Inter" font-size="7" fill="#f59e0b" font-weight="700">6h 42m</text>
-            <text x="264" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">UV</text>
-            <text x="284" y="142" font-family="Inter" font-size="7" fill="#e67e22" font-weight="700">6 High</text>
-            <!-- Hourly temp curve -->
-            <rect x="16" y="150" width="288" height="42" rx="4" fill="rgba(255,255,255,0.02)"/>
-            <polyline points="30,178 54,174 78,168 102,162 126,164 150,170 174,176 198,180 222,178 246,172 270,166 294,160" stroke="#60a5fa" stroke-width="1.5" fill="none" opacity="0.8"/>
-            <circle cx="160" cy="165" r="2" fill="#60a5fa"/>
-            <text x="22" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">6a</text>
-            <text x="86" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">12p</text>
-            <text x="160" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">3p</text>
-            <text x="248" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">6p</text>
-            <text x="298" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)" text-anchor="end">9p</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.weather" aria-label="Weather Forecast — a five-day window, the current temperature with its conditions, day telemetry, an hourly readout and a temperature trend curve">
+          <img class="screenshot-tile-img" src="assets/landing/forecast.webp" alt="" loading="lazy" decoding="async">
+
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Window</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Skyline &amp; Sun Curve — moon phase visualization, sun arc, celestial timeline">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b1021"/>
-            <!-- Star field -->
-            <circle cx="40" cy="30" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="80" cy="50" r="0.6" fill="#fff" opacity="0.4"/>
-            <circle cx="130" cy="20" r="1" fill="#fff" opacity="0.7"/>
-            <circle cx="200" cy="40" r="0.6" fill="#fff" opacity="0.5"/>
-            <circle cx="250" cy="25" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="290" cy="55" r="0.6" fill="#fff" opacity="0.4"/>
-            <circle cx="60" cy="80" r="0.6" fill="#fff" opacity="0.5"/>
-            <circle cx="110" cy="70" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="180" cy="85" r="0.6" fill="#fff" opacity="0.4"/>
-            <circle cx="240" cy="75" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="280" cy="90" r="0.6" fill="#fff" opacity="0.5"/>
-            <circle cx="30" cy="120" r="0.6" fill="#fff" opacity="0.4"/>
-            <circle cx="90" cy="130" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="150" cy="125" r="0.6" fill="#fff" opacity="0.4"/>
-            <circle cx="220" cy="140" r="0.8" fill="#fff" opacity="0.6"/>
-            <circle cx="270" cy="130" r="0.6" fill="#fff" opacity="0.4"/>
-            <!-- Header -->
-            <text x="16" y="18" font-family="Sora" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">SKYLINE &amp; SUN</text>
-            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">79% illumination</text>
-            <!-- Moon: waning gibbous -->
-            <circle cx="160" cy="80" r="28" fill="rgba(220,220,255,0.9)"/>
-            <circle cx="150" cy="78" r="26" fill="#0b1021" opacity="0.4"/>
-            <circle cx="145" cy="70" r="2" fill="rgba(180,180,200,0.5)"/>
-            <circle cx="168" cy="88" r="1.5" fill="rgba(180,180,200,0.5)"/>
-            <circle cx="155" cy="92" r="1" fill="rgba(180,180,200,0.5)"/>
-            <text x="160" y="84" font-family="Inter" font-size="6" fill="#1a1a2e" text-anchor="middle" font-weight="800" opacity="0.7">WANING GIBBOUS</text>
-            <!-- Timeline card -->
-            <rect x="16" y="120" width="288" height="72" rx="6" fill="rgba(17,25,40,0.6)" stroke="rgba(255,255,255,0.08)"/>
-            <text x="24" y="134" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">CELESTIAL TIMELINE</text>
-            <!-- Sun arc -->
-            <path d="M 30 178 Q 160 150 290 178" stroke="#f59e0b" stroke-width="1.5" fill="none" opacity="0.6"/>
-            <circle cx="160" cy="150" r="2.5" fill="#fbbf24"/>
-            <text x="30" y="188" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">6:12a</text>
-            <text x="290" y="188" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">8:24p</text>
-            <!-- Sun + moon rows -->
-            <text x="22" y="148" font-family="Inter" font-size="7">🌅</text>
-            <text x="32" y="148" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Sunrise 6:12a</text>
-            <text x="22" y="160" font-family="Inter" font-size="7">🌙</text>
-            <text x="32" y="160" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Moonrise 9:47p</text>
-            <text x="178" y="148" font-family="Inter" font-size="7">☀️</text>
-            <text x="188" y="148" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Solar noon 1:18p</text>
-            <text x="178" y="160" font-family="Inter" font-size="7">🌑</text>
-            <text x="188" y="160" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Moonset 8:12a</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.sky" aria-label="Skyline &amp; Sun Curve — daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset">
+          <img class="screenshot-tile-img" src="assets/landing/skyline.webp" alt="" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Skyline &amp; Sun Curve</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Crew Coordination — crew member cards, shared gear list, total weight">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b0f19"/>
-            <!-- Header -->
-            <text x="16" y="18" font-family="Sora" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">CREW · 3 MEMBERS</text>
-            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(59,130,246,0.9)" text-anchor="end" font-weight="700">+ Invite</text>
-            <!-- Crew member 1 -->
-            <g>
-              <rect x="16" y="28" width="140" height="48" rx="6" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.3)"/>
-              <circle cx="36" cy="50" r="12" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="1.2"/>
-              <text x="36" y="54" font-family="Sora" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">A</text>
-              <text x="56" y="44" font-family="Sora" font-size="9" fill="#fff" font-weight="700">Alex</text>
-              <text x="56" y="54" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Lead · 70kg</text>
-              <text x="56" y="64" font-family="Inter" font-size="6" fill="#3b82f6" font-weight="700">12 items · 2.1kg</text>
-              <text x="150" y="44" font-family="Inter" font-size="9" fill="rgba(59,130,246,0.8)" text-anchor="end" font-weight="800">★</text>
-            </g>
-            <!-- Crew member 2 -->
-            <g>
-              <rect x="164" y="28" width="140" height="48" rx="6" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.3)"/>
-              <circle cx="184" cy="50" r="12" fill="rgba(16,185,129,0.3)" stroke="#10b981" stroke-width="1.2"/>
-              <text x="184" y="54" font-family="Sora" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">B</text>
-              <text x="204" y="44" font-family="Sora" font-size="9" fill="#fff" font-weight="700">Sam</text>
-              <text x="204" y="54" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Crew · 65kg</text>
-              <text x="204" y="64" font-family="Inter" font-size="6" fill="#10b981" font-weight="700">8 items · 1.4kg</text>
-            </g>
-            <!-- Crew member 3 -->
-            <g>
-              <rect x="16" y="84" width="140" height="48" rx="6" fill="rgba(241,196,15,0.12)" stroke="rgba(241,196,15,0.3)"/>
-              <circle cx="36" cy="106" r="12" fill="rgba(241,196,15,0.3)" stroke="#f1c40f" stroke-width="1.2"/>
-              <text x="36" y="110" font-family="Sora" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">C</text>
-              <text x="56" y="100" font-family="Sora" font-size="9" fill="#fff" font-weight="700">Jordan</text>
-              <text x="56" y="110" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Crew · 72kg</text>
-              <text x="56" y="120" font-family="Inter" font-size="6" fill="#f1c40f" font-weight="700">10 items · 1.8kg</text>
-            </g>
-            <!-- Shared gear card -->
-            <g>
-              <rect x="164" y="84" width="140" height="48" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
-              <text x="172" y="96" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">SHARED GEAR</text>
-              <text x="172" y="108" font-family="Inter" font-size="7" fill="#fff" font-weight="600">Cook Kit</text>
-              <text x="296" y="108" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">All 3</text>
-              <text x="172" y="120" font-family="Inter" font-size="7" fill="#fff" font-weight="600">Water Filter</text>
-              <text x="296" y="120" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">A + B</text>
-            </g>
-            <!-- Crew total -->
-            <rect x="16" y="142" width="288" height="44" rx="6" fill="rgba(17,25,40,0.5)" stroke="rgba(255,255,255,0.08)"/>
-            <text x="26" y="156" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">CREW TOTAL</text>
-            <text x="26" y="172" font-family="Sora" font-size="14" fill="#fff" font-weight="900">5.3 kg</text>
-            <text x="26" y="182" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">3 people · 30 items</text>
-            <text x="296" y="156" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">AVG / PERSON</text>
-            <text x="296" y="172" font-family="Sora" font-size="14" fill="#2ecc71" text-anchor="end" font-weight="900">1.77 kg</text>
-            <text x="296" y="182" font-family="Inter" font-size="6" fill="#2ecc71" text-anchor="end" font-weight="700">UL CLASS ✓</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.crew" aria-label="Crew Coordination — crew member cards with role and active state, explorers and pets, and the total weight of the group">
+          <img class="screenshot-tile-img" src="assets/landing/crew.webp" alt="" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.crew">Crew Coordination</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Trip Journal — entry card with photo, text, mood rating, tags, and conditions snapshot">
-          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0b0f19"/>
-            <!-- Header -->
-            <text x="16" y="18" font-family="Sora" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">JOURNAL</text>
-            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">May 14 · Day 3</text>
-            <!-- Entry card -->
-            <rect x="16" y="28" width="288" height="164" rx="10" fill="rgba(17,25,40,0.7)" stroke="rgba(59,130,246,0.2)"/>
-            <!-- Title -->
-            <text x="26" y="46" font-family="Sora" font-size="11" fill="#fff" font-weight="800">Summit Day at Half Dome</text>
-            <text x="26" y="56" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">Yosemite Valley · 27.4km · 6h 42m</text>
-            <!-- Photo placeholder -->
-            <rect x="26" y="64" width="96" height="58" rx="6" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
-            <!-- Stylized mountain icon inside photo -->
-            <path d="M 36 110 L 56 84 L 68 96 L 78 78 L 96 110 Z" fill="rgba(255,255,255,0.4)"/>
-            <circle cx="110" cy="74" r="4" fill="rgba(255,221,0,0.6)"/>
-            <text x="74" y="120" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="middle">📸  PHOTO</text>
-            <!-- Text lines -->
-            <text x="132" y="76" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Started 5:30a from the valley.</text>
-            <text x="132" y="86" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Cables were crowded but the</text>
-            <text x="132" y="96" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">view from the subdome was</text>
-            <text x="132" y="106" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">absolutely worth it. The cables</text>
-            <text x="132" y="116" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">descent had me shaking...</text>
-            <!-- Mood rating -->
-            <text x="132" y="132" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">VIBE</text>
-            <g font-size="11">
-              <text x="146" y="133" fill="rgba(255,255,255,0.2)">😴</text>
-              <text x="160" y="133" fill="rgba(255,255,255,0.2)">😐</text>
-              <text x="174" y="133">🤩</text>
-              <text x="188" y="133">🤩</text>
-              <text x="202" y="133">🤩</text>
-            </g>
-            <!-- Tags -->
-            <rect x="26" y="132" width="44" height="14" rx="7" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
-            <text x="48" y="142" font-family="Inter" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800">SUMMIT</text>
-            <rect x="74" y="132" width="38" height="14" rx="7" fill="rgba(46,204,113,0.15)" stroke="rgba(46,204,113,0.3)"/>
-            <text x="93" y="142" font-family="Inter" font-size="6" fill="#5eead4" text-anchor="middle" font-weight="800">CLEAR</text>
-            <rect x="116" y="132" width="48" height="14" rx="7" fill="rgba(241,196,15,0.15)" stroke="rgba(241,196,15,0.3)"/>
-            <text x="140" y="142" font-family="Inter" font-size="6" fill="#fbbf24" text-anchor="middle" font-weight="800">CRAMPON</text>
-            <!-- Conditions snapshot -->
-            <rect x="26" y="154" width="268" height="28" rx="4" fill="rgba(0,0,0,0.3)" stroke="rgba(255,255,255,0.05)"/>
-            <text x="34" y="166" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">CONDITIONS</text>
-            <text x="34" y="177" font-family="Inter" font-size="7" fill="#fff" font-weight="600">☀️ 18°  ·  8km/h NW  ·  0mm</text>
-            <text x="200" y="166" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">DISTANCE</text>
-            <text x="200" y="177" font-family="Inter" font-size="7" fill="#fff" font-weight="600">27.4 km  ·  6h 42m</text>
-            <text x="286" y="166" font-family="Inter" font-size="6" fill="#2ecc71" font-weight="800" text-anchor="end">EPIC</text>
-            <text x="286" y="177" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">trip ✓</text>
-          </svg>
+        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.journal" aria-label="Trip Journal — a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day">
+          <img class="screenshot-tile-img" src="assets/landing/journal.webp" alt="" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.journal">Trip Journal</span>
           </figcaption>
@@ -2442,7 +2424,7 @@
           <div class="step-number">1</div>
           <h3 data-i18n="howItWorks.step1.title">Sign Up &amp; Get Started</h3>
           <p data-i18n="howItWorks.step1.desc">Create a free account and pick your workspace mode. A starter gear closet and home location are
-            ready for you immediately \u2014 no setup, no spreadsheet imports required.</p>
+            ready for you immediately &mdash; no setup, no spreadsheet imports required.</p>
         </div>
         <div class="step-card">
           <div class="step-number">2</div>
@@ -2453,7 +2435,7 @@
         <div class="step-card">
           <div class="step-number">3</div>
           <h3 data-i18n="howItWorks.step3.title">Launch &amp; Log</h3>
-          <p data-i18n="howItWorks.step3.desc">Check your mission-control readiness, weather window, and sky forecast before you go \u2014 then log
+          <p data-i18n="howItWorks.step3.desc">Check your mission-control readiness, weather window, and sky forecast before you go &mdash; then log
             the adventure in your journal when you&rsquo;re back.</p>
         </div>
       </div>
@@ -2478,18 +2460,26 @@
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q3">Can I import my existing gear list?</summary>
-          <p data-i18n="faq.a3">Yes. The Gear Closet imports CSV and JSON \u2014 including exports from PackWizard and LighterPack.
-            New accounts also get a ready-made starter closet covering all activities and temperatures.</p>
+          <p data-i18n="faq.a3">Yes. The Gear Closet imports CSV &mdash; the format PackWizard, LighterPack and your own
+            spreadsheet all export &mdash; with a guided importer that maps the columns for you. New accounts also get a
+            ready-made starter closet covering all activities and temperatures.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q4">Does it work offline?</summary>
-          <p data-i18n="faq.a4">Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts
-            and celestial data need an internet connection to refresh.</p>
+          <p data-i18n="faq.a4">Yes. Trip Dialed installs to your home screen and boots with no signal: your trips, gear, checklist and
+            journal are cached on the device, so the whole workspace still opens in the backcountry. Fresh forecasts, celestial
+            events and map tiles need a connection to refresh.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q5">Will my data be there tomorrow?</summary>
           <p data-i18n="faq.a5">Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching
             devices or clearing your browser cache won&rsquo;t lose anything.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="faq.q6">Do I need API keys for the map?</summary>
+          <p data-i18n="faq.a6">No. Map tiles, elevation and place lookup are keyless, so the map, saved routes and campsite data work
+            out of the box. A free OpenRouteService key is optional &mdash; add one only if you want foot-hiking route
+            <em>lines</em> drawn on the map.</p>
         </details>
       </div>
     </div>
@@ -2602,61 +2592,79 @@
         'plugins.dialer.name': 'Trip Dialer',
         'plugins.dialer.desc': 'Mission control, proactive trail suggestions, and departure-readiness radar.',
         'plugins.weather.name': 'Detailed Forecast',
-        'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind tracking.',
+        'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, wind, and a hydration & nutrition plan.',
         'plugins.insightsTile.name': 'Trip Insights',
         'plugins.insightsTile.desc': 'Tactical warnings, gear-logic advice, and safety highlights.',
-        'plugins.lunar.name': 'Lunar Forecast',
-        'plugins.lunar.desc': 'Moon phases, orbital data, and night-hike advisories.',
-        'plugins.sky.name': 'Sky Map',
-        'plugins.sky.desc': 'Interactive night-sky timelines, star transits, and stargazing guides.',
-        'plugins.gearTile.name': 'Gear Manager',
-        'plugins.gearTile.desc': 'Gear Closet, pack optimizer, and weight tracking in one extension.',
+        'plugins.mapTile.name': 'In-App Map',
+        'plugins.mapTile.desc': 'Keyless map tiles with overlays, saved routes, trail POIs and elevation profiles.',
+        'plugins.celestialTile.name': 'Celestial Outlook',
+        'plugins.celestialTile.desc': 'Near-Earth objects, meteor showers, eclipses, and planetary alignments.',
+        'plugins.pitchTile.name': 'Pitch Guide',
+        'plugins.pitchTile.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
         'plugins.full.title': 'The Full Free Plugin Catalogue',
-        'plugins.full.subtitle': 'Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.',
+        'plugins.full.subtitle': '20 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 15 \u2014 and the switch lives in Settings, with no paywall and no upgrade prompt.',
         'plugins.full.toggle': 'Browse every plugin',
-        'plugins.idea.name': 'Inspiration & Discovery',
-        'plugins.idea.desc': 'Featured trail picks, seasonal ideas, and curated hike suggestions.',
+        'plugins.full.basicGroup': 'Basic \u2014 on for every account',
+        'plugins.full.proGroup': 'Pro \u2014 one free switch away',
+        // The catalogue below is one line per plugin, in the app's own tiers.
+        // `npm run audit:landing` fails when a name, a tier, or the count
+        // disagrees with src/components/PluginCatalog.generated.html.
         'plugins.pitch.name': 'Pitch Guide',
         'plugins.pitch.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
         'plugins.celestial.name': 'Celestial Outlook',
         'plugins.celestial.desc': 'Near-Earth objects, meteor showers, eclipses, and planetary alignments.',
-        'plugins.locations.name': 'Locations',
-        'plugins.locations.desc': 'Save multiple home bases and reverse-geocode without an API key.',
+        'plugins.lunar.name': 'Lunar Forecast',
+        'plugins.lunar.desc': 'Moon phases, orbital data, and night-hike advisories.',
+        'plugins.sky.name': 'Sky Map',
+        'plugins.sky.desc': 'Interactive night-sky timelines, star transits, and stargazing guides.',
+        'plugins.locations.name': 'Favourite Locations',
+        'plugins.locations.desc': 'Save multiple home bases; reverse-geocode any coordinate with no API key.',
+        'plugins.discovery.name': 'Discovery',
+        'plugins.discovery.desc': 'Explore nearby places, landmarks, and curated trip inspiration.',
+        'plugins.map.name': 'In-App Map',
+        'plugins.map.desc': 'Keyless map tiles with overlays, saved routes, trail POIs, and elevation profiles.',
         'plugins.gear.name': 'Gear Manager',
-        'plugins.gear.desc': 'Gear closet, packing lists, weight tracking, and the pack optimizer.',
+        'plugins.gear.desc': 'Gear Closet, pack optimizer, Comfort/Ultralight, and weight tracking.',
         'plugins.insights.name': 'Trip Insights',
-        'plugins.insights.desc': 'Tactical warnings, advisories, and the trip safety score.',
-        'plugins.lifetime.name': 'Lifetime Stats',
-        'plugins.lifetime.desc': 'Cumulative trip distance, elevation, and lifetime adventure metrics.',
+        'plugins.insights.desc': 'Tactical warnings, gear-logic advice, safety highlights, and the trip safety score.',
+        'plugins.tips.name': 'Travel Tips',
+        'plugins.tips.desc': 'Rotating ultralight and safety advice that keeps your pack honest.',
+        'plugins.lifetime.name': 'Stats',
+        'plugins.lifetime.desc': 'Cumulative distance, elevation, and lifetime adventure metrics.',
         'plugins.achievements.name': 'Achievements',
         'plugins.achievements.desc': 'Milestones and adventure goals tracked across your trips.',
-        'plugins.history.name': 'History',
-        'plugins.history.desc': 'Timeline of completed trips with activity and stats.',
+        'plugins.history.name': 'Trip & Search History',
+        'plugins.history.desc': 'Every completed trip and coordinate search, with activity and stats.',
         'plugins.journal.name': 'Trip Journal',
-        'plugins.journal.desc': 'Trip notes, reminders, and a trail log for every adventure.',
+        'plugins.journal.desc': 'Day-by-day notes, moods, highlights, and a trail log for every adventure.',
         'plugins.crew.name': 'Adventure Team',
-        'plugins.crew.desc': 'Coordinate crew, split gear, and share trip logistics.',
-        'plugins.activities.name': 'Activities',
-        'plugins.activities.desc': 'Activity-specific packing profiles and per-activity rules.',
+        'plugins.crew.desc': 'Crew roster with roles, body and pet weights, and a profile per member.',
+        'plugins.activities.name': 'Activities Customisation',
+        'plugins.activities.desc': 'Pick your activities, set a custom intensity, and tune the visible options.',
+        'plugins.network.name': 'Network Control',
+        'plugins.network.desc': 'Gate data fetches to Wi-Fi only and watch live bandwidth usage.',
+        'plugins.notifications.name': 'Notifications',
+        'plugins.notifications.desc': 'Celestial events, weather advisories, water ahead, and trip-day reminders.',
         'plugins.tripDialer.name': 'Trip Dialer',
-        'plugins.tripDialer.desc': 'Pre-trip checklist and departure readiness for every outing.',
+        'plugins.tripDialer.desc': 'Mission control, trail suggestions, and a departure-readiness radar for every outing.',
         'tiers.title': 'Two Free Modes, Your Call',
-        'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Switch between user modes any time \u2014 no paywall, no upgrade prompt.',
+        'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Basic shows 5 plugins, Pro surfaces the other 15 \u2014 one switch in Settings, no paywall, no upgrade prompt.',
         'tiers.basic.badge': '\ud83d\udfe2 BASIC',
         'tiers.basic.title': 'Sensible Defaults, Ready to Go',
         'tiers.basic.tagline': 'Perfect for hikers who want to plan, not configure.',
         'tiers.basic.f1': 'Trip Dialer mission control + departure readiness',
-        'tiers.basic.f2': 'Weather window + hourly forecast timeline',
+        'tiers.basic.f2': 'Weather window, hourly timeline + hydration & nutrition',
         'tiers.basic.f3': 'Trip Insights warnings + Travel Tips cards',
-        'tiers.basic.f4': 'Trip history + activity tracking',
+        'tiers.basic.f4': 'Trip & search history with activity and stats',
         'tiers.pro.badge': '\u2b50 PRO',
         'tiers.pro.title': 'Fully Customizable, Bring Your Own',
         'tiers.pro.tagline': 'For experts who want every setting, every plugin, every override.',
         'tiers.pro.f1': 'Everything in Basic, plus:',
-        'tiers.pro.f2': 'Sky Map, Lunar Forecast, Celestial Outlook',
-        'tiers.pro.f3': 'In-App Map with OpenRouteService foot-hiking',
-        'tiers.pro.f4': 'Gear Closet + Pack Optimizer + weight tracking',
-        'tiers.pro.f5': 'Adventure Team, Trip Journal, Lifetime Stats & Achievements',
+        'tiers.pro.f2': 'Trip Designer routes, In-App Map, elevation profiles & trail POIs',
+        'tiers.pro.f3': 'Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking',
+        'tiers.pro.f4': 'Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook',
+        'tiers.pro.f5': 'Discovery, Favourite Locations, Adventure Team, Trip Journal',
+        'tiers.pro.f6': 'Stats, Achievements, Notifications + Wi-Fi-only data control',
         'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
         'bmc.title': 'If Trip Dialed Helps You Plan Better Adventures\u2026',
         'bmc.desc': 'Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.',
@@ -2668,14 +2676,25 @@
         'locale.target': 'Español',
         'screenshots.title': 'A Glimpse of the Interface',
         'screenshots.subtitle': 'Real surfaces from the app \u2014 dashboard, mission control, weather window, and more.',
-        'screenshots.tag.placeholder': 'PLACEHOLDER',
         'screenshots.dashboard': 'Trip Dashboard',
         'screenshots.gearOpt': 'Gear Optimizer',
         'screenshots.weather': 'Weather Window',
         'screenshots.sky': 'Skyline & Sun Curve',
         'screenshots.crew': 'Crew Coordination',
         'screenshots.journal': 'Trip Journal',
-        'sponsors.badge': 'Sponsor Us',
+        // Accessible names for the six real captures. These live in the dict
+        // (not as literals in aria-label) because role="img" on the figure
+        // hides the <figcaption> from assistive tech: the aria-label IS the
+        // only thing a screen reader announces for each tile, so leaving it
+        // English-only would describe a Spanish page's screenshot in English.
+        // Written from each surface's own rendered text (.freebuff/
+        // landing-surface-facts.cjs), not from the mockups these replaced.
+        'screenshots.alt.dashboard': 'Trip Dashboard \u2014 departure countdown, an active trip summary with distance and duration, resume and plan actions, and the widget grid',
+        'screenshots.alt.gearOpt': 'Gear Optimizer \u2014 a temperature-by-activity coverage matrix derived from your gear closet, showing overall coverage and the gaps it found',
+        'screenshots.alt.weather': 'Weather Forecast \u2014 a five-day window, the current temperature with its conditions, day telemetry, an hourly readout and a temperature trend curve',
+        'screenshots.alt.sky': 'Skyline & Sun Curve \u2014 daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset',
+        'screenshots.alt.crew': 'Crew Coordination \u2014 crew member cards with role and active state, explorers and pets, and the total weight of the group',
+        'screenshots.alt.journal': 'Trip Journal \u2014 a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day',
         'sponsors.title': 'Your Logo Could Be Here',
         'sponsors.subtitle': 'Trip Dialed reaches a high-intent audience of active ultralight hikers. Sponsor placements are open now \u2014 claim a slot.',
         'sponsors.slot.yourLogo': 'YOUR LOGO',
@@ -2689,7 +2708,6 @@
         // i18nDict contract (no nested traversal). The walker picks these up on
         // the next i18n.apply() call; no DOM markup changes are required beyond
         // the data-i18n wrappers in the body above.
-        'nav.home': 'Home',
         'nav.features': 'Features',
         // Phase 108 PR-N: new nav anchors (were referenced by the
         // Phase 108 nav reordering — ux_audit.md 1.7). The user-facing
@@ -2709,10 +2727,21 @@
         'hero.subtitle': 'Plan trips, dial in your pack, and launch with confidence. Weather windows, gear optimization, celestial tracking, and mission-control readiness \u2014 all in one free workspace.',
         'hero.launch': 'Launch Web App',
         'hero.learn': 'Learn More',
+        // The hero proof strip. `hero.stat1.num` is COUNTED from the app's
+        // plugin catalogue by `npm run audit:landing`, so it cannot advertise a
+        // number the app stopped having.
+        'hero.stat1.num': '20',
+        'hero.stat1.label': 'free plugins',
+        'hero.stat2.num': '0',
+        'hero.stat2.label': 'API keys needed',
+        'hero.stat3.num': '2',
+        'hero.stat3.label': 'free modes',
+        'hero.stat4.num': '100%',
+        'hero.stat4.label': 'offline-ready',
         'bridge.title': 'Welcome back',
         'bridge.sub': 'Taking you to your trip planner…',
         'bridge.skip': 'Stay on this page',
-        'hero.webHint': '🌐 Web app — works on any device with a modern browser',
+        'hero.webHint': '🌐 Web app \u2014 installs to your home screen and boots offline',
         'mockup.title': 'Trip Dialer · Mission Control',
         'mockup.readiness': 'Departure Ready',
         'mockup.weather': 'Weather Window · 18° · Partly Cloudy',
@@ -2722,17 +2751,25 @@
         'features.title': 'Engineered for the Trail',
         'features.subtitle': 'A full planning workspace for backpackers — mission control, weather windows, gear optimization, and trail intelligence in one place.',
         'features.dialer.title': 'Trip Dialer',
-        'features.dialer.desc': 'Adaptive mission control for every outing. Departure-readiness radar, proactive trail suggestions, and a pre-trip checklist that knows when you\u2019re really ready.',
-        'features.weather.title': 'Weather Window',
-        'features.weather.desc': 'Multi-day forecasts with hourly atmospheric conditions, elevation-aware trends, solar data, and wind tracking for the exact window you\u2019re hiking.',
+        'features.dialer.desc': 'Adaptive mission control for every outing: a departure-readiness radar, proactive trail suggestions, a pre-trip checklist, plus the tactical warnings and rotating tips that go with them.',
+        'features.designer.title': 'Trip Designer & Routes',
+        'features.designer.desc': 'Draw the trip, not just the list. Pull in a GPX or KML route, save the ones you love, and read the elevation profile, water sources, and trail POIs before you commit a weekend.',
+        'features.weather.title': 'Weather, Warnings & Hydration',
+        'features.weather.desc': 'Multi-day windows with hourly conditions, solar data and wind, plus freeze, lightning and severe-weather alerts \u2014 and a hydration & nutrition plan that adapts to the activity you picked.',
+        'features.map.title': 'In-App Map & Elevation',
+        'features.map.desc': 'A real map with overlays, saved routes, nearby trail POIs and elevation profiles \u2014 and no API key required for any of it.',
         'features.gear.title': 'Gear Closet & Optimizer',
-        'features.gear.desc': 'Catalog your gear, calculate base weight instantly, and let the optimizer show exactly how much you could save with lighter picks.',
-        'features.insights.title': 'Trip Insights & Trail Tips',
-        'features.insights.desc': 'Tactical warnings, gear-logic advice, and safety highlights — plus rotating ultralight tips to keep your pack honest.',
-        'features.sky.title': 'Skyline & Celestial',
-        'features.sky.desc': 'Skyline & sun-curve timelines, lunar phases, and celestial events — so night-hiking itineraries and stargazing nights land exactly when the sky cooperates.',
-        'features.map.title': 'Map, Crew & Journal',
-        'features.map.desc': 'Plan with an in-app map, coordinate shared gear across your crew, and log every adventure in a journal that remembers.',
+        'features.gear.desc': 'Import a CSV from PackWizard or LighterPack, watch base weight update live, then switch the pack between Comfort and Ultralight and see exactly what each swap saves.',
+        'features.pitch.title': 'Pitch Guide',
+        'features.pitch.desc': 'A campsite simulator, not a guess: wind exposure, ground and surface scenarios, staking advice, and a score you can compare between the two spots you actually liked.',
+        'features.sky.title': 'Sky & Celestial',
+        'features.sky.desc': 'Skyline sun curves, lunar phases and orbital data, night-hike advisories, and a scanner for meteor showers, eclipses, planetary alignments, and near-Earth objects.',
+        'features.crew.title': 'Crew & Adventure Team',
+        'features.crew.desc': 'Keep the roster honest: a role, emoji and avatar per person, body and pet weights, notes and position \u2014 then open the trip designer with the whole crew already attached.',
+        'features.journal.title': 'Journal, Stats & Achievements',
+        'features.journal.desc': 'Day-by-day entries with moods and highlights, lifetime distance and elevation, and milestones that keep score across every trip you have logged.',
+        'features.offline.title': 'Offline, Export & Share',
+        'features.offline.desc': 'The app installs to your home screen and boots with no signal: trips, gear and journal stay readable. Exports go out as CSV, PDF or JPG, and any trip renders as a shareable card.',
         'howItWorks.title': 'How It Works',
         'howItWorks.subtitle': 'Three steps from planning to trailhead. No spreadsheet fatigue.',
         'howItWorks.step1.title': 'Sign Up & Get Started',
@@ -2748,11 +2785,13 @@
         'faq.q2': 'Do I need an account?',
         'faq.a2': 'To save your trips, sync across devices, and share with crew, yes. Account creation takes about 30 seconds and you can sign in with Google or email.',
         'faq.q3': 'Can I import my existing gear list?',
-        'faq.a3': 'Yes. The Gear Closet imports CSV and JSON \u2014 including exports from PackWizard and LighterPack. New accounts also get a ready-made starter closet covering all activities and temperatures.',
+        'faq.a3': 'Yes. The Gear Closet imports CSV \u2014 the format PackWizard, LighterPack and your own spreadsheet all export \u2014 with a guided importer that maps the columns for you. New accounts also get a ready-made starter closet covering all activities and temperatures.',
         'faq.q4': 'Does it work offline?',
-        'faq.a4': 'Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts and celestial data need an internet connection to refresh.',
+        'faq.a4': 'Yes. Trip Dialed installs to your home screen and boots with no signal: your trips, gear, checklist and journal are cached on the device, so the whole workspace still opens in the backcountry. Fresh forecasts, celestial events and map tiles need a connection to refresh.',
         'faq.q5': 'Will my data be there tomorrow?',
         'faq.a5': 'Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching devices or clearing your browser cache won\u2019t lose anything.',
+        'faq.q6': 'Do I need API keys for the map?',
+        'faq.a6': 'No. Map tiles, elevation and place lookup are keyless, so the map, saved routes and campsite data work out of the box. A free OpenRouteService key is optional \u2014 add one only if you want foot-hiking route <em>lines</em> drawn on the map.',
         'cta.title': 'Ready to Trip Dialed?',
         'cta.desc': 'Start building your optimal gear list today. Access all tools completely free on the web or on your mobile device.',
         'cta.cta': 'Create Your Free Account',
@@ -2769,61 +2808,76 @@
         'plugins.dialer.name': 'Planificador de Viaje',
         'plugins.dialer.desc': 'Centro de mando, sugerencias de ruta y radar de preparaci\u00f3n para la salida.',
         'plugins.weather.name': 'Pron\u00f3stico Detallado',
-        'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares y seguimiento del viento.',
+        'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares, viento y un plan de hidrataci\u00f3n y nutrici\u00f3n.',
+        'plugins.mapTile.name': 'Mapa en la App',
+        'plugins.mapTile.desc': 'Teselas de mapa sin clave, con capas, rutas guardadas, POIs de sendero y perfiles de elevaci\u00f3n.',
+        'plugins.celestialTile.name': 'Perspectiva Celeste',
+        'plugins.celestialTile.desc': 'Objetos cercanos a la Tierra, lluvias de meteoros, eclipses y alineaciones planetarias.',
+        'plugins.pitchTile.name': 'Gu\u00eda de Campamento',
+        'plugins.pitchTile.desc': 'Colocaci\u00f3n de tienda optimizada contra el viento, condiciones y puntuaci\u00f3n del campamento.',
         'plugins.insightsTile.name': 'Informaci\u00f3n del Viaje',
         'plugins.insightsTile.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo y aspectos destacados de seguridad.',
         'plugins.lunar.name': 'Pron\u00f3stico Lunar',
         'plugins.lunar.desc': 'Fases lunares, datos orbitales y avisos para rutas nocturnas.',
         'plugins.sky.name': 'Mapa del Cielo',
         'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
-        'plugins.gearTile.name': 'Gestor de Equipo',
-        'plugins.gearTile.desc': 'Armario de equipo, optimizador de carga y seguimiento de peso en una sola extensi\u00f3n.',
         'plugins.full.title': 'El Cat\u00e1logo Completo de Plugins Gratuitos',
-        'plugins.full.subtitle': 'Cada plugin de abajo es gratis y opcional. El modo Pro muestra los avanzados; los usuarios B\u00e1sico pueden cambiar de modo cuando quieran en Ajustes.',
+        'plugins.full.subtitle': '20 plugins opcionales, todos gratis. El modo B\u00e1sico muestra 5; Pro desbloquea los otros 15 \u2014 y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.',
+        'plugins.full.basicGroup': 'B\u00e1sico \u2014 activo en toda cuenta',
+        'plugins.full.proGroup': 'Pro \u2014 a un cambio gratis de distancia',
         'plugins.full.toggle': 'Explorar todos los plugins',
-        'plugins.idea.name': 'Inspiraci\u00f3n y Descubrimiento',
-        'plugins.idea.desc': 'Rutas destacadas, ideas de temporada y sugerencias de excursiones.',
+        'plugins.discovery.name': 'Descubrimiento',
+        'plugins.discovery.desc': 'Explora lugares cercanos, hitos e inspiraci\u00f3n de viaje seleccionada.',
         'plugins.pitch.name': 'Gu\u00eda de Campamento',
         'plugins.pitch.desc': 'Colocaci\u00f3n de tienda optimizada contra el viento, condiciones y puntuaci\u00f3n del campamento.',
         'plugins.celestial.name': 'Perspectiva Celeste',
         'plugins.celestial.desc': 'Objetos cercanos a la Tierra, lluvias de meteoros, eclipses y alineaciones planetarias.',
-        'plugins.locations.name': 'Ubicaciones',
-        'plugins.locations.desc': 'Guarda varias bases y realiza geocodificaci\u00f3n inversa sin clave API.',
+        'plugins.locations.name': 'Ubicaciones Favoritas',
+        'plugins.locations.desc': 'Guarda varias bases; geocodifica inversamente cualquier coordenada sin clave API.',
+        'plugins.map.name': 'Mapa en la App',
+        'plugins.map.desc': 'Teselas de mapa sin clave con capas, rutas guardadas, POIs de sendero y perfiles de elevaci\u00f3n.',
+        'plugins.tips.name': 'Consejos de Viaje',
+        'plugins.tips.desc': 'Consejos rotativos de ultraligero y seguridad para que tu carga no te enga\u00f1e.',
+        'plugins.network.name': 'Control de Red',
+        'plugins.network.desc': 'Restringe las descargas a solo Wi-Fi y vigila el uso de ancho de banda en vivo.',
+        'plugins.notifications.name': 'Notificaciones',
+        'plugins.notifications.desc': 'Eventos celestes, avisos meteorol\u00f3gicos, agua por delante y recordatorios del d\u00eda de salida.',
         'plugins.gear.name': 'Gestor de Equipo',
-        'plugins.gear.desc': 'Cl\u00f3set de equipo, listas de empaque, seguimiento de peso y el optimizador de carga.',
+        'plugins.gear.desc': 'Armario de equipo, optimizador de carga, Comfort/Ultralight y seguimiento de peso.',
         'plugins.insights.name': 'Informaci\u00f3n del Viaje',
-        'plugins.insights.desc': 'Advertencias t\u00e1cticas, avisos y la puntuaci\u00f3n de seguridad del viaje.',
-        'plugins.lifetime.name': 'Estad\u00edsticas de por vida',
-        'plugins.lifetime.desc': 'Distancia total, elevaci\u00f3n y m\u00e9tricas de aventura acumuladas.',
+        'plugins.insights.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo, aspectos de seguridad y la puntuaci\u00f3n de seguridad del viaje.',
+        'plugins.lifetime.name': 'Estad\u00edsticas',
+        'plugins.lifetime.desc': 'Distancia y elevaci\u00f3n acumuladas, y m\u00e9tricas de aventura de por vida.',
         'plugins.achievements.name': 'Logros',
         'plugins.achievements.desc': 'Hitos y metas de aventura registrados en tus viajes.',
-        'plugins.history.name': 'Historial',
-        'plugins.history.desc': 'Cronolog\u00eda de viajes completados con actividad y estad\u00edsticas.',
+        'plugins.history.name': 'Historial de Viajes y B\u00fasquedas',
+        'plugins.history.desc': 'Cada viaje completado y cada b\u00fasqueda de coordenadas, con actividad y estad\u00edsticas.',
         'plugins.journal.name': 'Diario de Viaje',
-        'plugins.journal.desc': 'Notas, recordatorios y una bit\u00e1cora de sendero para cada aventura.',
+        'plugins.journal.desc': 'Notas d\u00eda a d\u00eda, estados de \u00e1nimo, momentos destacados y un registro de sendero por aventura.',
         'plugins.crew.name': 'Equipo de Aventura',
-        'plugins.crew.desc': 'Coordina al equipo, reparte el equipo y comparte la log\u00edstica del viaje.',
-        'plugins.activities.name': 'Actividades',
-        'plugins.activities.desc': 'Perfiles de empaque por actividad y reglas por actividad.',
+        'plugins.crew.desc': 'Lista de equipo con roles, pesos corporales y de mascota, y un perfil por miembro.',
+        'plugins.activities.name': 'Personalizaci\u00f3n de Actividades',
+        'plugins.activities.desc': 'Elige tus actividades, define una intensidad personalizada y ajusta las opciones visibles.',
         'plugins.tripDialer.name': 'Planificador de Viaje',
-        'plugins.tripDialer.desc': 'Lista previa al viaje y preparaci\u00f3n para la salida de cada salida.',
+        'plugins.tripDialer.desc': 'Centro de mando, sugerencias de ruta y radar de preparaci\u00f3n para la salida en cada aventura.',
         'tiers.title': 'Dos Modos Gratis, T\u00fa Decides',
-        'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. Cambia de modo cuando quieras \u2014 sin muros de pago ni mensajes de upgrade.',
+        'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. B\u00e1sico muestra 5 plugins, Pro desbloquea los otros 15 \u2014 un cambio en Ajustes, sin muro de pago ni mensajes de upgrade.',
         'tiers.basic.badge': '\ud83d\udfe2 B\u00c1SICO',
         'tiers.basic.title': 'Ajustes Sensatos, Listo Para Salir',
         'tiers.basic.tagline': 'Para excursionistas que quieren planificar, no configurar.',
         'tiers.basic.f1': 'Centro de mando de viaje + preparaci\u00f3n para la salida',
-        'tiers.basic.f2': 'Ventana meteorol\u00f3gica + l\u00ednea temporal horaria',
+        'tiers.basic.f2': 'Ventana meteorol\u00f3gica, l\u00ednea temporal horaria + hidrataci\u00f3n y nutrici\u00f3n',
         'tiers.basic.f3': 'Avisos de Informaci\u00f3n del Viaje + tarjetas de Consejos de Viaje',
-        'tiers.basic.f4': 'Historial de viajes + seguimiento de actividades',
+        'tiers.basic.f4': 'Historial de viajes y b\u00fasquedas con actividad y estad\u00edsticas',
         'tiers.pro.badge': '\u2b50 PRO',
         'tiers.pro.title': 'Totalmente Personalizable, Trae Lo Tuyo',
         'tiers.pro.tagline': 'Para expertos que quieren cada ajuste, cada plugin, cada override.',
         'tiers.pro.f1': 'Todo lo del modo B\u00e1sico, adem\u00e1s:',
-        'tiers.pro.f2': 'Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
-        'tiers.pro.f3': 'Mapa en la app con rutas a pie (OpenRouteService)',
-        'tiers.pro.f4': 'Armario de Equipo + Optimizador de Carga + seguimiento de peso',
-        'tiers.pro.f5': 'Equipo de Aventura, Diario de Viaje, Estad\u00edsticas y Logros',
+        'tiers.pro.f2': 'Rutas del Trip Designer, mapa en la app, perfiles de elevaci\u00f3n y POIs de sendero',
+        'tiers.pro.f3': 'Armario de equipo, optimizador de carga, Comfort/Ultralight y seguimiento de peso',
+        'tiers.pro.f4': 'Campamentos de la Gu\u00eda de Campamento + Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
+        'tiers.pro.f5': 'Descubrimiento, Ubicaciones Favoritas, Equipo de Aventura, Diario de Viaje',
+        'tiers.pro.f6': 'Estad\u00edsticas, Logros, Notificaciones + control de datos solo Wi-Fi',
         'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
         'bmc.title': 'Si Trip Dialed Te Ayuda a Planificar Mejores Aventuras\u2026',
         'bmc.desc': 'Considera apoyar la pr\u00f3xima actualizaci\u00f3n con un caf\u00e9. Cada contribuci\u00f3n financia cuotas de APIs, tiempo del servidor y la base de datos de equipo.',
@@ -2833,14 +2887,18 @@
         'locale.target': 'English',
         'screenshots.title': 'Un Vistazo a la Interfaz',
         'screenshots.subtitle': 'Superficies reales de la app \u2014 panel, centro de mando, ventana meteorol\u00f3gica y m\u00e1s.',
-        'screenshots.tag.placeholder': 'PLACEHOLDER',
         'screenshots.dashboard': 'Panel de Viaje',
         'screenshots.gearOpt': 'Optimizador de Equipo',
         'screenshots.weather': 'Ventana Meteorol\u00f3gica',
         'screenshots.sky': 'L\u00ednea del Cielo y Curva Solar',
         'screenshots.crew': 'Coordinaci\u00f3n de Equipo',
         'screenshots.journal': 'Diario de Viaje',
-        'sponsors.badge': 'Patroc\u00ednanos',
+        'screenshots.alt.dashboard': 'Panel de Viaje \u2014 cuenta atr\u00e1s hasta la salida, resumen del viaje activo con distancia y duraci\u00f3n, acciones de continuar y planificar, y la rejilla de widgets',
+        'screenshots.alt.gearOpt': 'Optimizador de Equipo \u2014 matriz de cobertura por temperatura y actividad calculada a partir de tu armario de equipo, con la cobertura total y los huecos detectados',
+        'screenshots.alt.weather': 'Pron\u00f3stico del tiempo \u2014 ventana de cinco d\u00edas, temperatura actual con sus condiciones, telemetr\u00eda del d\u00eda, lectura horaria y curva de tendencia de temperatura',
+        'screenshots.alt.sky': 'L\u00ednea del Cielo y Curva Solar \u2014 duraci\u00f3n de la luz del d\u00eda, horas de salida y puesta del sol, mediod\u00eda solar y la fase lunar actual con salida y puesta de la luna',
+        'screenshots.alt.crew': 'Coordinaci\u00f3n de Equipo \u2014 fichas de miembros con rol y estado activo, exploradores y mascotas, y el peso total del grupo',
+        'screenshots.alt.journal': 'Diario de Viaje \u2014 registro diario de diez secciones con una puntuaci\u00f3n de preparaci\u00f3n, y una s\u00edntesis de la valoraci\u00f3n, el \u00e1nimo, la distancia, el cambio de equipo, la hidrataci\u00f3n y la nutrici\u00f3n del d\u00eda',
         'sponsors.title': 'Tu Logo Podr\u00eda Estar Aqu\u00ed',
         'sponsors.subtitle': 'Trip Dialed llega a una audiencia muy espec\u00edfica de senderistas ultraligeros. Las plazas de patrocinio est\u00e1n abiertas ahora \u2014 reserva la tuya.',
         'sponsors.slot.yourLogo': 'TU LOGO',
@@ -2854,7 +2912,6 @@
         // "Clase" can read as a school classroom). Brand-name product strings
         // (Zpacks Duplex Tent, Enlightened Equipment Quilt) stay as English in
         // the source — proper nouns, not translated.
-        'nav.home': 'Inicio',
         'nav.features': 'Funciones',
         // Phase 108 PR-N: Spanish counterparts of the new nav anchors
         // added in the en block above. Natural es-ES phrasing
@@ -2875,7 +2932,15 @@
         'bridge.title': 'Bienvenido de nuevo',
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
-        'hero.webHint': '🌐 Aplicación web — funciona en cualquier dispositivo con un navegador moderno',
+        'hero.webHint': '🌐 App web \u2014 se instala en tu pantalla de inicio y funciona sin conexi\u00f3n',
+        'hero.stat1.num': '20',
+        'hero.stat1.label': 'plugins gratis',
+        'hero.stat2.num': '0',
+        'hero.stat2.label': 'claves API necesarias',
+        'hero.stat3.num': '2',
+        'hero.stat3.label': 'modos gratis',
+        'hero.stat4.num': '100%',
+        'hero.stat4.label': 'listo sin conexi\u00f3n',
         'mockup.title': 'Planificador de Viaje · Centro de Mando',
         'mockup.readiness': 'Preparado Para Salir',
         'mockup.weather': 'Ventana Meteorol\u00f3gica · 18° · Parcialmente Nublado',
@@ -2885,17 +2950,25 @@
         'features.title': 'Diseñado para el Sendero',
         'features.subtitle': 'Un espacio de planificaci\u00f3n completo para mochileros \u2014 centro de mando, ventanas meteorol\u00f3gicas, optimizaci\u00f3n de equipo e inteligencia de ruta en un solo lugar.',
         'features.dialer.title': 'Planificador de Viaje',
-        'features.dialer.desc': 'Centro de mando adaptativo para cada salida. Radar de preparaci\u00f3n, sugerencias proactivas de ruta y una lista previa al viaje que sabe cu\u00e1ndo est\u00e1s listo de verdad.',
-        'features.weather.title': 'Ventana Meteorol\u00f3gica',
-        'features.weather.desc': 'Pron\u00f3sticos de varios d\u00edas con condiciones horarias, tendencias seg\u00fan elevaci\u00f3n, datos solares y seguimiento del viento para la ventana exacta en la que caminas.',
+        'features.dialer.desc': 'Centro de mando adaptativo para cada salida: radar de preparaci\u00f3n, sugerencias de ruta, lista previa al viaje, m\u00e1s las advertencias t\u00e1cticas y los consejos rotativos que los acompa\u00f1an.',
+        'features.designer.title': 'Trip Designer y Rutas',
+        'features.designer.desc': 'Dibuja el viaje, no solo la lista. Importa una ruta GPX o KML, guarda las que te gusten y lee el perfil de elevaci\u00f3n, las fuentes de agua y los POIs del sendero antes de comprometer un fin de semana.',
+        'features.weather.title': 'Meteorolog\u00eda, Avisos e Hidrataci\u00f3n',
+        'features.weather.desc': 'Ventanas de varios d\u00edas con condiciones horarias, datos solares y viento, m\u00e1s avisos de heladas, rayos y tormentas \u2014 y un plan de hidrataci\u00f3n y nutrici\u00f3n que se adapta a la actividad que elegiste.',
         'features.gear.title': 'Armario de Equipo y Optimizador',
-        'features.gear.desc': 'Cataloga tu equipo, calcula el peso base al instante y deja que el optimizador muestre exactamente cu\u00e1nto podr\u00edas ahorrar con opciones m\u00e1s ligeras.',
-        'features.insights.title': 'Informaci\u00f3n del Viaje y Consejos de Ruta',
-        'features.insights.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo y aspectos de seguridad \u2014 m\u00e1s consejos ultraligeros rotativos para mantener tu carga honesta.',
-        'features.sky.title': 'L\u00ednea del Cielo y Eventos Celestes',
-        'features.sky.desc': 'Cronolog\u00edas de l\u00ednea del cielo y curva solar, fases lunares y eventos celestes \u2014 para que las rutas nocturnas y las noches de estrellas coincidan con un cielo que coopera.',
-        'features.map.title': 'Mapa, Equipo y Diario',
-        'features.map.desc': 'Planifica con un mapa integrado, coordina el equipo compartido con tu grupo y registra cada aventura en un diario que lo recuerda todo.',
+        'features.gear.desc': 'Importa un CSV de PackWizard o LighterPack, mira el peso base actualizarse en vivo y luego alterna la carga entre Comfort y Ultralight para ver exactamente lo que ahorra cada cambio.',
+        'features.pitch.title': 'Gu\u00eda de Campamento',
+        'features.pitch.desc': 'Un simulador de campamento, no una suposici\u00f3n: exposici\u00f3n al viento, escenarios de terreno y superficie, consejos de anclaje y una puntuaci\u00f3n para comparar los dos lugares que de verdad te gustaron.',
+        'features.sky.title': 'Cielo y Eventos Celestes',
+        'features.sky.desc': 'Curvas solares del cielo, fases lunares y datos orbitales, avisos para rutas nocturnas y un esc\u00e1ner de lluvias de meteoros, eclipses, alineaciones planetarias y objetos cercanos a la Tierra.',
+        'features.map.title': 'Mapa en la App y Elevaci\u00f3n',
+        'features.map.desc': 'Un mapa de verdad con capas, rutas guardadas, POIs cercanos del sendero y perfiles de elevaci\u00f3n \u2014 y sin necesidad de ninguna clave API.',
+        'features.crew.title': 'Equipo y Equipo de Aventura',
+        'features.crew.desc': 'Mant\u00e9n la lista honesta: un rol, emoji y avatar por persona, pesos corporales y de mascota, notas y posici\u00f3n \u2014 y abre el dise\u00f1ador de ruta con todo el grupo ya vinculado.',
+        'features.journal.title': 'Diario, Estad\u00edsticas y Logros',
+        'features.journal.desc': 'Entradas d\u00eda a d\u00eda con estados de \u00e1nimo y momentos destacados, distancia y elevaci\u00f3n de por vida, y logros que llevan la cuenta de cada viaje que has registrado.',
+        'features.offline.title': 'Sin Conexi\u00f3n, Exportar y Compartir',
+        'features.offline.desc': 'La app se instala en tu pantalla de inicio y arranca sin se\u00f1al: viajes, equipo y diario se siguen leyendo. Las exportaciones salen en CSV, PDF o JPG, y cualquier viaje se convierte en una tarjeta para compartir.',
         'howItWorks.title': 'C\u00f3mo Funciona',
         'howItWorks.subtitle': 'Tres pasos, de la planificaci\u00f3n al sendero. Sin fatiga de hojas de c\u00e1lculo.',
         'howItWorks.step1.title': 'Reg\u00edstrate y Empieza',
@@ -2911,11 +2984,13 @@
         'faq.q2': '¿Necesito una cuenta?',
         'faq.a2': 'Para guardar tus viajes, sincronizar entre dispositivos y compartir con el grupo, sí. Crearla lleva unos 30 segundos y puedes entrar con Google o email.',
         'faq.q3': '¿Puedo importar mi lista de equipo?',
-        'faq.a3': 'Sí. El Armario de Equipo importa CSV y JSON \u2014 incluidos los archivos de PackWizard y LighterPack. Las cuentas nuevas también reciben un armario inicial listo para usar que cubre todas las actividades y temperaturas.',
+        'faq.a3': 'Sí. El Armario de Equipo importa CSV \u2014 el formato que exportan PackWizard, LighterPack y tu propia hoja de c\u00e1lculo \u2014 con un importador guiado que asigna las columnas por ti. Las cuentas nuevas también reciben un armario inicial listo para usar que cubre todas las actividades y temperaturas.',
         'faq.q4': '¿Funciona sin conexión?',
-        'faq.a4': 'Tus listas de equipo y datos de viaje se guardan en caché local, así que funcionan sin conexión. Los pronósticos y datos celestes requieren internet para actualizarse.',
+        'faq.a4': 'Sí. Trip Dialed se instala en tu pantalla de inicio y arranca sin se\u00f1al: tus viajes, equipo, lista de verificaci\u00f3n y diario quedan en cach\u00e9 en el dispositivo, así que todo el espacio de trabajo sigue abriendo en la monta\u00f1a. Los pronósticos frescos, los eventos celestes y las teselas del mapa necesitan conexi\u00f3n para actualizarse.',
         'faq.q5': '¿Mis datos seguirán ahí mañana?',
         'faq.a5': 'Sí. Viajes, equipo y grupo se guardan en tu cuenta con copia de seguridad en el servidor. Cambiar de dispositivo o borrar la caché del navegador no perderá nada.',
+        'faq.q6': '¿Necesito claves API para el mapa?',
+        'faq.a6': 'No. Las teselas del mapa, la elevaci\u00f3n y la b\u00fasqueda de lugares no usan clave, así que el mapa, las rutas guardadas y los datos de campamento funcionan desde el primer momento. Una clave gratuita de OpenRouteService es opcional: a\u00f1\u00e1dela solo si quieres dibujar l\u00edneas de ruta a pie en el mapa.',
         'cta.title': '¿Listo para Trip Dialed?',
         'cta.desc': 'Empieza hoy a construir tu lista de equipo óptima. Accede a todas las herramientas gratis en la web o en tu móvil.',
         'cta.cta': 'Crea Tu Cuenta Gratis',
@@ -2948,7 +3023,7 @@
           // SAFETY: only safe because every translation is hardcoded by
           // us in this same file. Never load translations from a network
           // source — `innerHTML` below would execute any attacker-controlled
-          // <script> tag embedded in the value.
+          // script tag embedded in the value.
           if (typeof v === 'string' && v.indexOf('<') !== -1) {
             el.innerHTML = v;
           } else {
