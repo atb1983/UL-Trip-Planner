@@ -3200,8 +3200,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       : (currentStrategy === 'ultralight'
         ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight')
         : _tGp('widget.gearpack.strategy.recommended', 'Recommended'));
-    var pcModeIco = currentStrategy === 'manual' ? '\uD83D\uDCCB'
-      : (currentStrategy === 'ultralight' ? '\uD83E\uDDB8' : '\u2728');
+    // Chrome icons are inline SVG from the shared UL_ICONS registry, never
+    // hand-inlined glyphs: a text-default pictograph asks the platform for an
+    // emoji no ordinary text font carries, and audit:emoji-presentation fails a
+    // migrated one sitting alone between > and <. These three were literals —
+    // and the ultralight glyph was U+1F6B8 (a pedestrian crossing sign), which
+    // is not an icon for "ultralight" at all. Same three names the strategy
+    // popover rows use, so the chip and the popover cannot disagree.
+    var pcModeIco = _gpModalIcon(currentStrategy === 'manual' ? 'svgPencil'
+      : (currentStrategy === 'ultralight' ? 'svgScale' : 'svgLayers'), 'gp-strat-chip-ico');
     // Row 2 keeps ONE chip, and it is the no-forecast warning: the mode is no
     // longer repeated there, and a warning is a different claim from a label.
     var pcChip = pcNoWx
@@ -3229,15 +3236,24 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // of plain buttons, so a screen reader heard three modes with no
     // indication which was on. The chip + `⋯` holds one line (55px) from 360px
     // and the modes are a real radiogroup (engine doc §16.4–16.5).
-    var stratRadio = function (mode, label, hint) {
+    var stratRadio = function (mode, label, hint, iconName) {
       var off = !hasWeather && mode !== 'manual';
       return '<button type="button" class="gp-strat-radio' + (currentStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
         + ' role="radio" aria-checked="' + (currentStrategy === mode ? 'true' : 'false') + '"'
         + ' tabindex="' + (currentStrategy === mode ? '0' : '-1') + '"'
         + ' data-gp-strategy="' + mode + '"'
         + (off ? ' aria-disabled="true"' : '')
-        + '><span class="gp-strat-radio-t">' + _esc(label) + '</span>'
+        + '>' + _gpModalIcon(iconName, 'gp-strat-radio-ico')
+        + '<span class="gp-strat-radio-body">'
+        + '<span class="gp-strat-radio-t">' + _esc(label) + '</span>'
         + '<span class="gp-strat-radio-h">' + _esc(hint) + '</span>'
+        + '</span>'
+        // "Your pack" is the BASE state, so it carries NO switch pill: a switch
+        // means "this overlay is showing", and its absence means "nothing is
+        // overlaid". It is still a role="radio" with aria-checked, so the
+        // selected state is announced exactly as the other two are — only the
+        // visual affordance differs.
+        + (mode === 'manual' ? '' : '<span class="gp-strat-radio-sw" aria-hidden="true"></span>')
         + (off ? '<span class="gp-strat-radio-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
         + '</button>';
     };
@@ -3254,7 +3270,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         + ' aria-haspopup="dialog" aria-expanded="false" aria-controls="gp-strat-pop"'
         + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '"'
         + ' title="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '">'
-        + '<span class="gp-strat-chip-ico" aria-hidden="true">' + pcModeIco + '</span>'
+        + pcModeIco
         + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
         + '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>'
         + '</button>' +
@@ -3264,34 +3280,17 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           '<div class="gp-strat-group" role="radiogroup"' +
           ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '">' +
             stratRadio('manual',
-              _tGp('widget.gearpack.strategy.manual', 'Manual'),
-              _tGp('widget.gearpack.strategy.manualHint', 'Your own pack. Starts empty, no suggestions \u2014 weather is advisory only.')) +
+              _tGp('widget.gearpack.strategy.manual', 'Your pack'),
+              _tGp('widget.gearpack.strategy.manualHint', 'Your own pack. Starts empty, no suggestions \u2014 weather is advisory only.'),
+              'svgPencil') +
             stratRadio('recommended',
-              _tGp('widget.gearpack.strategy.recommended', 'Recommended'),
-              _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer.")) +
+              _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'),
+              _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
+              'svgLayers') +
             stratRadio('ultralight',
-              _tGp('widget.gearpack.strategy.ultralight', 'Ultralight'),
-              _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.')) +
-          '</div>' +
-          // PR-GP-2: the verb. Membership only, and never a tick.
-          '<div class="gp-strat-acts">' +
-            '<button type="button" class="gp-strat-act" data-gp-strat-apply="1"'
-            + (currentStrategy === 'manual' ? ' aria-disabled="true"' : '') + '>'
-            + '<span class="gp-strat-act-t">' + _esc(_tGp('widget.gearpack.strategy.apply', 'Apply to my checklist')) + '</span>'
-            + '<span class="gp-strat-act-h">' + _esc(
-                currentStrategy === 'manual'
-                  ? _tGp('widget.gearpack.strategy.applyNoneInManual',
-                      'Nothing to apply — Manual is your own list, so the trip has no missing set to add.')
-                  : _tGpFormat('widget.gearpack.strategy.applyHint',
-                      'Adds the {n} items this trip is missing. They land unpacked — tick them as they go in the bag.',
-                      { n: stratMissingCount })) + '</span>'
-            + '</button>' +
-            (_hasPackPreApply()
-              ? '<button type="button" class="gp-strat-act" data-gp-strat-undo="1">'
-                + '<span class="gp-strat-act-t">' + _esc(_tGp('widget.gearpack.strategy.undo', 'Undo last apply')) + '</span>'
-                + '<span class="gp-strat-act-h">' + _esc(_tGp('widget.gearpack.strategy.undoHint', 'Put the checklist back the way it was before the last apply.')) + '</span>'
-                + '</button>'
-              : '') +
+              _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight'),
+              _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
+              'svgScale') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -3785,23 +3784,6 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         if (e.stopPropagation) e.stopPropagation();
         try { _setGearMode(stratKey); } catch (_) {}
         _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
-        return;
-      }
-
-      // Apply / Undo (PR-GP-2). Both are USER-PRESSED writers, which is the
-      // whole distinction from a mode switch: Apply adds the engine's missing
-      // set UNPACKED, Undo restores the checklist captured before it.
-      var stratApplyBtn = e.target.closest('[data-gp-strat-apply]');
-      if (stratApplyBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        if (stratApplyBtn.getAttribute('aria-disabled') === 'true') return;
-        _applyStrategyToChecklist(slotEl, props, currentStrategy, strategyMissing);
-        return;
-      }
-      var stratUndoBtn = e.target.closest('[data-gp-strat-undo]');
-      if (stratUndoBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        _undoStrategyApply(slotEl, props);
         return;
       }
 
@@ -5816,16 +5798,20 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
       // old segments explained themselves only in a `title` hover.
       '.gp-strat-radio--off { opacity:0.55; } ' +
+      // Row layout for the icon + switch affordances. The row stays a
+      // role="radio" in a radiogroup — one-of-three, both toggles off = "Your
+      // pack" — so only the VISUAL is switch-like; two mutually exclusive
+      // aria-pressed switches could not express that base state, and would
+      // break the roving tabindex this control already uses.
+      '.gp-strat-radio { display:flex; align-items:flex-start; gap:7px; } ' +
+      '.gp-strat-radio-ico { flex:none; display:inline-flex; margin-top:1px; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--accent,#06b6d4); } ' +
+      '.gp-strat-radio-sw { flex:none; width:26px; height:15px; margin:2px 0 0 auto; position:relative; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); } ' +
+      '.gp-strat-radio-sw::after { content:""; position:absolute; top:1px; left:1px; width:11px; height:11px; border-radius:50%; background:rgba(255,255,255,0.35); transition:transform .15s ease, background .15s ease; } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-sw { background:rgba(6,182,212,0.30); border-color:rgba(6,182,212,0.55); } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-sw::after { transform:translateX(11px); background:#7dd3fc; } ' +
+      '.gp-strat-radio-body { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-radio--off .gp-strat-radio-note { font-size:8.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
-      // PR-GP-2: the Apply / Undo rows. `aria-disabled` carries the Manual
-      // case and the row still explains itself in words.
-      '.gp-strat-acts { display:flex; flex-direction:column; gap:4px; margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.10); } ' +
-      '.gp-strat-act { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.34); } ' +
-      '.gp-strat-act:hover { background:rgba(6,182,212,0.22); } ' +
-      '.gp-strat-act:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
-      '.gp-strat-act-t { font-size:11.5px; font-weight:800; color:#7dd3fc; } ' +
-      '.gp-strat-act-h { font-size:9.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-strat-act[aria-disabled="true"] { opacity:0.55; cursor:default; } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize

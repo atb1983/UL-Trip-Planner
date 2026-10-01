@@ -604,8 +604,10 @@ export class WeatherService {
     }
 
     const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
+    // The DEMO scenario is resolved per label (unchanged): it is a presentation
+    // choice, and `_hashLocation` already gives an unnamed place the same
+    // deterministic answer it always had.
     const locKey = name ? name.toLowerCase().trim() : 'unknown';
-    const cacheKey = 'ws_' + locKey;
 
     // Single source of truth: when the provider is disabled (no API key) use
     // WeatherDemoState for scenario resolution. When the caller explicitly
@@ -615,8 +617,34 @@ export class WeatherService {
       mockScenario = WeatherDemoState.getDemoScenario(locKey);
     }
 
+    // The cache key is the PLACE, never its label.
+    //
+    // This cache is one instance per server process, shared by every user and
+    // every surface, and the provider is asked with COORDINATES — so keying on
+    // `name` served the wrong place's weather in two shapes, both measured on
+    // this class:
+    //   • an UNNAMED payload (the Conditions envelope fetches one forecast per
+    //     route cell as `{ lat, lon }`) took `locKey = 'unknown'`, so four
+    //     different coordinates produced ONE provider fetch and four identical
+    //     answers — the trip's whole-route coldest/warmest (and the hazards
+    //     and gear derived from it) was one place repeated;
+    //   • a SHARED label collapsed unrelated places: Madrid and Tokyo both
+    //     named 'My Location' (or 'Current Location', or a home sentinel)
+    //     returned Madrid's forecast for both, for the whole TTL.
+    // 3-decimal coordinates (~110 m) are the precision the provider's own
+    // geocode / air / daily-16 caches already round to, so a place reached
+    // from two surfaces at two precisions now shares ONE entry instead of
+    // missing on formatting alone.
+    const placeKey = (lat !== null && lon !== null)
+      ? (Number(lat).toFixed(3) + ',' + Number(lon).toFixed(3))
+      : (name ? String(name).toLowerCase().trim() : '');
+    // No label and no coordinates is not a place: never read or write a shared
+    // entry for it (that key WAS the collision above).
+    const scenarioSuffix = (weatherMode === 'mock' || this._provider.disabled) ? '_' + mockScenario : '';
+    const cacheKey = placeKey ? ('ws_' + placeKey + scenarioSuffix) : null;
+
     let data;
-    if (!forceRefresh && (data = this._cache.get(cacheKey))) {
+    if (cacheKey && !forceRefresh && (data = this._cache.get(cacheKey))) {
       data = JSON.parse(data);
     } else {
       let rawData = this._provider.fetch(searchSource, mockScenario);
@@ -629,7 +657,7 @@ export class WeatherService {
       // so consumers (demo badges / _demoReason) read the same fields.
       data.isDemo = !!(this._provider.disabled || weatherMode === 'mock');
       data.demoScenario = mockScenario;
-      if (weatherMode !== 'mock') {
+      if (cacheKey && weatherMode !== 'mock') {
         this._cache.put(cacheKey, JSON.stringify(data), _weatherCacheTtl());
       }
     }

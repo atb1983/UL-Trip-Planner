@@ -9,6 +9,11 @@
  */
 import { resolveText } from '../../i18n-bridge.mjs';
 import { readForecast } from '../../offline-readiness.mjs';
+// The declared client cache policy — the ONE registry for a method's TTL. The
+// fetch below mirrors its payload into the sibling entry the prefill and the
+// Offline & freshness card read, and that mirror must carry the SAME declared
+// TTL as the entry it copies (never a second, hand-written number).
+import { ttlFor } from '../../rpc-cache-policy.mjs';
 
 globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
@@ -377,55 +382,84 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     // have been answered — the card says the fetch failed rather than silently
     // re-stating the guidance the user just acted on.
     if (!args) { failForecast('no-place'); settleForecast(); return null; }
-    return window.cachedRpc('getCurrentWeather', args, 'live', false, { forceRefresh: !!forceRefresh })
+    // ONE call carries both halves of the forecast.
+    //
+    // This seam used to fire `getCurrentWeather` and then a second
+    // `getWeatherForecast` purely to merge `days[]` onto the payload — because
+    // the current-weather shape is flattened and deliberately omits the day
+    // rows. But the FORECAST payload already holds everything the card needs:
+    // `current` (the very object getCurrentWeather flattens into its top level)
+    // and `days`. So the second call bought no fact the first did not carry, and
+    // cost a round trip per location — and TWO provider calls on every ↻ Refresh,
+    // because forceRefresh bypasses the server cache for both.
+    //
+    // `tdMapWeatherToPreviewShape` re-shapes it to the FLAT payload every
+    // consumer of `__tdLastWeatherData` and the inspector's forecast-glance
+    // cells reads (temp / feel / wind / humidity / rain / uvi / condition /
+    // sunrise… plus days), so the contract those surfaces hold is unchanged.
+    //
+    // No `ttl` override on the call: the DECLARED policy for the weather reads
+    // (6h, js/rpc-cache-policy.mjs) is what keeps the forecast available offline.
+    var FC_METHOD = 'getWeatherForecast';
+    return window.cachedRpc(FC_METHOD, args, 'live', false, { forceRefresh: !!forceRefresh })
       .then(function (res) {
+      var flat = null;
       if (res && typeof res === 'object' && !res.error) {
+        flat = (typeof tdMapWeatherToPreviewShape === 'function')
+          ? tdMapWeatherToPreviewShape(res, (typeof tdEnvSelectedLocLabel === 'function')
+              ? tdEnvSelectedLocLabel(state) : '')
+          : null;
+      }
+      // The payload must carry a real current reading: a shape without one is
+      // not a forecast for this place, and publishing it would blank the card
+      // it was fetched for (the honest half of the old `res && !res.error`
+      // check, which accepted `{}` and published an empty payload).
+      if (flat && typeof flat.temp === 'number') {
         window.__tdForecastError = null;
-        tdSetRealForecastCells(inspRoot, res);
+        tdSetRealForecastCells(inspRoot, flat);
         // Update source pill to show it's real data.
         var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
         if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
-        // Store for use by the Environment Preview card.
-        window.__tdLastWeatherData = res;
-        if (res && typeof res === 'object') {
-          res._fetchedAt = Date.now();
-          // Honest age: a cache hit or the offline fallback resolves through
-          // this same handler, and stamping the wall clock made a 5h-old
-          // payload read "Updated just now" (user request: the card must be
-          // able to say the forecast is outdated). The store entry's own ts is
-          // the truth; a fresh network answer was just written with ts ≈ now,
-          // so anything appreciably older came from the device copy.
-          try {
-            var storeRead = readForecast(_rpcArgs || locPayload);
-            if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
-              res._storeTs = storeRead.ts;
-            }
-          } catch (_) { /* age enrichment is best-effort */ }
-        }
+        // Honest age: a cache hit or the offline fallback resolves through this
+        // same handler, and stamping the wall clock made a 5h-old payload read
+        // "Updated just now" (user request: the card must be able to say the
+        // forecast is outdated). The store entry's own ts is the truth — and the
+        // entry is the one THIS call read (the method just called), not the
+        // sibling the mirror below is written under, whose ts is this fetch by
+        // construction and would report "just now" for a cache-served payload.
+        try {
+          var storeRead = readForecast(args, { method: FC_METHOD });
+          if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
+            flat._storeTs = storeRead.ts;
+          }
+        } catch (_) { /* age enrichment is best-effort */ }
+        flat._fetchedAt = Date.now();
+        // Store for use by the Environment Preview card. `days` rides along, so
+        // the multi-day window aggregate (user request: every Conditions metric
+        // as a range) is stated by THIS one repaint instead of waiting for a
+        // second call to land.
+        window.__tdLastWeatherData = flat;
+        // Mirror the same payload into the `getCurrentWeather` entry — the one
+        // `tdPrefillForecastForLocation` reads to make a location/day swap
+        // instant (user request: no delay, no flickering), and the one the
+        // Offline & freshness card measures for THIS place. ONE RPC therefore
+        // keeps ONE entry per place per method and no reader is starved by the
+        // consolidation. A local write, never a second call, under THAT method's
+        // own declared TTL so the mirror cannot outlive the entry it copies.
+        try {
+          var mirrorTtl = ttlFor('getCurrentWeather');
+          if (mirrorTtl && window.AppCache && typeof window.AppCache.put === 'function') {
+            window.AppCache.put('getCurrentWeather', args, flat, mirrorTtl);
+          }
+        } catch (_) { /* best-effort — the forecast entry still serves the swap */ }
         // Update throttling bookkeeping.
         window.__tdForecastOrigin = locKey;
         window.__tdForecastFetchTime = now;
-        // Refresh the env card with real temperature.
+        // Refresh the env card with real temperature AND the day window.
         tdRefreshEnvironmentPreview(null, state, envCard);
         // Keep the 🛡️ Recommended departure in step with the fresh forecast.
         tdRefreshRecommendedWithWeather(state);
         emitWeatherUpdated();
-        // Enrich with per-day window data (user request: multi-day trips
-        // show every Conditions metric as a range): getCurrentWeather has
-        // no days[], so fire the forecast RPC and merge its days[] onto
-        // the stored payload — best-effort, never blocks the current render.
-        // Same ARGS as the current-weather call — the two payloads must describe
-        // the same place, and `_rpcArgs` is the object the fetch actually used.
-        window.cachedRpc('getWeatherForecast', _rpcArgs || locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
-          .then(function (fc) {
-            if (fc && typeof fc === 'object' && !fc.error && Array.isArray(fc.days) && fc.days.length
-                && window.__tdLastWeatherData) {
-              window.__tdLastWeatherData.days = fc.days;
-              tdRefreshEnvironmentPreview(null, state, envCard);
-              emitWeatherUpdated();
-            }
-          })
-          .catch(function () { /* best-effort — current payload still renders */ });
       }
         settleForecast();
       })

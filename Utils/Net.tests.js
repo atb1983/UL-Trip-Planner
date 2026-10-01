@@ -6,7 +6,8 @@
  * parsing logic, and error handling without requiring network access
  * (except for the optional live-integration tests which self-skip).
  */
-import { httpFetch } from './Net.mjs';
+import fs from 'fs';
+import { httpFetch, redactUrl } from './Net.mjs';
 
 const assert = (condition, message) => {
   if (!condition) {
@@ -147,5 +148,42 @@ if (networkAvailable) {
     console.log('  (info: httpbin network request timed out or failed, continuing)');
   }
 }
+
+// ═══ redactUrl — no credential reaches a log line ════════════════════════
+//
+// The error path used to print the WHOLE url. The live weather provider's url
+// carries the user's OpenWeatherMap key as `appid=<key>`, so every failed fetch
+// wrote a stored credential into the server log. AGENTS §3.1/§3.4: user-supplied
+// provider keys are never exposed. These assertions are what makes the fix
+// unfalsifiable rather than a line someone can quietly drop.
+(function () {
+  const cases = [
+    ['https://api.openweathermap.org/data/2.5/weather?lat=1&lon=2&appid=SECRETKEY&units=metric', 'appid'],
+    ['https://example.com/data?api_key=SECRETKEY&q=x', 'api_key'],
+    ['https://example.com/data?key=SECRETKEY', 'key'],
+    ['https://example.com/data?token=SECRETKEY', 'token'],
+    ['https://example.com/data?access_token=SECRETKEY', 'access_token'],
+  ];
+  cases.forEach(function (pair) {
+    const out = redactUrl(pair[0]);
+    assert(out.indexOf('SECRETKEY') === -1, pair[1] + ' value never survives: ' + out);
+    assert(out.indexOf(pair[1] + '=[redacted]') !== -1, pair[1] + ' keeps its NAME for diagnostics: ' + out);
+  });
+  const owm = redactUrl('https://api.openweathermap.org/data/2.5/weather?lat=40.4&lon=-3.7&appid=SECRETKEY&units=metric');
+  assert(owm.indexOf('lat=40.4') !== -1 && owm.indexOf('lon=-3.7') !== -1 && owm.indexOf('units=metric') !== -1,
+    'the non-secret params survive — that is what makes the log useful: ' + owm);
+  assert(redactUrl('https://example.com/plain') === 'https://example.com/plain',
+    'a URL with no query is unchanged');
+  assert(redactUrl('') === '' && redactUrl(undefined) === '' && redactUrl(null) === '',
+    'no URL / undefined / null never invents a secret or throws');
+  assert(/\?key=\[redacted\]#frag/.test(redactUrl('https://example.com/data?key=SECRETKEY#frag')),
+    'a fragment is preserved and does not swallow the masking');
+  // The CALL SITE, not just the helper: a reverted log line is a re-leaked key.
+  const src = fs.readFileSync(new URL('./Net.mjs', import.meta.url), 'utf8');
+  assert(/Local sync fetch failed for \$\{redactUrl\(url\)\}/.test(src),
+    'the error log routes the url through redactUrl');
+  assert(!/Local sync fetch failed for \$\{url\}/.test(src),
+    'the raw-url log line is gone');
+})();
 
 console.log('Utils/Net.tests.js: all tests passed');

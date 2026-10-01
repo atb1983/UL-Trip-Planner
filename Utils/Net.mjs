@@ -34,6 +34,37 @@
  */
 import { execFileSync } from 'child_process';
 
+/**
+ * A URL with its SECRET query values masked, for logs.
+ *
+ * The error path below used to print the whole URL. For the live weather
+ * provider that URL is
+ * `https://api.openweathermap.org/data/2.5/weather?lat=..&lon=..&appid=<KEY>`
+ * — so every failed fetch wrote the user's OpenWeatherMap key into the server
+ * log, which is precisely what AGENTS §3.1/§3.4 forbid (user-supplied provider
+ * keys are encrypted at rest and must never be exposed). The rest of the URL
+ * is kept because it is what makes the log line useful.
+ */
+export function redactUrl(url) {
+  const s = String(url == null ? '' : url);
+  const q = s.indexOf('?');
+  if (q < 0) return s;
+  const head = s.slice(0, q);
+  const tail = s.slice(q + 1);
+  const hash = tail.indexOf('#');
+  const query = hash < 0 ? tail : tail.slice(0, hash);
+  const frag = hash < 0 ? '' : tail.slice(hash);
+  const secret = /^(appid|api_?key|key|token|access_?token|secret|sig|signature)$/i;
+  const masked = query.split('&').map((pair) => {
+    if (!pair) return pair;
+    const eq = pair.indexOf('=');
+    if (eq < 0) return pair;
+    const name = pair.slice(0, eq);
+    return secret.test(decodeURIComponent(name)) ? (name + '=[redacted]') : pair;
+  });
+  return head + '?' + masked.join('&') + frag;
+}
+
 export function httpFetch(url, options = {}) {
   const args = ['-s', '-i', '-L'];
   // GAS's `muteHttpExceptions: true` maps to `curl` continuing past
@@ -74,7 +105,9 @@ export function httpFetch(url, options = {}) {
     // Mirror server/gas-shim.js's curlFetch error path: log the url
     // and message at error level, then rethrow so the caller's
     // try/catch can degrade gracefully.
-    console.error(`Local sync fetch failed for ${url}:`, e.message);
+    // REDACTED: this URL carries the provider key in its query string (see
+    // redactUrl), and a credential belongs in no log line.
+    console.error(`Local sync fetch failed for ${redactUrl(url)}:`, e.message);
     throw e;
   }
 }

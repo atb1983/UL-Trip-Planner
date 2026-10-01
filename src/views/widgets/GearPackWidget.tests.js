@@ -5804,6 +5804,24 @@ async function runTests() {
   vm.runInContext(stripEsm(mjsSrc), sbEs.sandbox);
   const slotEs = buildMockSlot();
   sbEs.sandbox.window.mountGearPackWidget(slotEs);
+  // The chip's own icon is a control's own icon, so it is inline SVG from the
+  // shared UL_ICONS registry rather than a hand-inlined glyph. These were string
+  // literals — and the ultralight one was U+1F6B8, a pedestrian crossing sign,
+  // which is not an icon for "ultralight". A registry lookup is what makes this
+  // assertable: a literal would render the same in every locale and could never
+  // be told apart from the correct path.
+  tester.assert(/class="gp-strat-chip-ico"[^>]*>\s*<svg class="ul-ico-svg"/.test(slotEs._innerHTML),
+    'the mode chip icon is inline SVG from UL_ICONS, not a glyph literal');
+  const sbNoIco = buildSandbox({ storage: {
+    'td_gear_pack_strategy': 'manual',
+    'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+  }, noUiIcons: true });
+  vm.runInContext(stripEsm(mjsSrc), sbNoIco.sandbox);
+  const slotNoIco = buildMockSlot();
+  sbNoIco.sandbox.window.mountGearPackWidget(slotNoIco);
+  tester.assert(slotNoIco._innerHTML.indexOf('gp-strat-chip-ico') === -1,
+    '...and it degrades to nothing before the registry loads (no empty icon span)');
+
   tester.assert(/gp-strat-chip-lbl">Tu mochila</.test(slotEs._innerHTML),
     'the mode chip label comes from the dictionary, not a hardcoded literal '
       + '(a Spanish locale renders the Spanish label)');
@@ -5897,161 +5915,6 @@ async function runTests() {
   // The spec is explicit that no Undo control may ship before the restore path
   // is pinned by a test that fails without it, so the restore is asserted
   // here against the real storage, not against a mock.
-  await tester.group('PR-GP-2: Apply adds the missing set unpacked, and Undo restores it', (t) => {
-    function applySandbox(extra) {
-      const storage = Object.assign({
-        // PR-GP-3: this group's subject is the MISSING set, which only the
-        // recommended union produces - so the mode is stated once here, and a
-        // case may still override it (sbM below asks for manual on purpose).
-        'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
-      }, extra || {});
-      const sb = buildSandbox({ storage: storage });
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      return sb;
-    }
-
-    // 1. The control is in the popover, and its hint states the engine's count
-    //    rather than a locally built number.
-    const sbA = applySandbox();
-    const slotA = buildMockSlot();
-    sbA.sandbox.window.mountGearPackWidget(slotA);
-    const applyBtn = /<button[^>]*data-gp-strat-apply="1"[^>]*>/.exec(slotA._innerHTML);
-    t.assert(!!applyBtn, 'the popover carries Apply');
-    t.assert(!!applyBtn && !/aria-disabled/.test(applyBtn[0]),
-      'and it is enabled when the mode has a missing set');
-    t.assert(/Adds the \d+ items this trip is missing/.test(slotA._innerHTML),
-      'its hint states the count, and says they land unpacked');
-
-    // 2. Manual has NO missing set by design (engine doc §16.2), so the row is
-    //    disabled AND says why — never a dead `0`.
-    const sbM = applySandbox({ 'td_gear_pack_strategy': 'manual' });
-    const slotM = buildMockSlot();
-    sbM.sandbox.window.mountGearPackWidget(slotM);
-    const manualApply = /<button[^>]*data-gp-strat-apply="1"[^>]*>/.exec(slotM._innerHTML);
-    t.assert(!!manualApply && /aria-disabled="true"/.test(manualApply[0]),
-      'in manual the Apply row is aria-disabled');
-    t.assert(/Nothing to apply \u2014 Manual is your own list/.test(slotM._innerHTML)
-      || /Manual is your own list/.test(slotM._innerHTML),
-      'and it states the reason in words rather than showing a dead 0');
-
-    // 3. THE behaviour assertion: Apply lands the items UNPACKED. The whole
-    //    point of the verb is that membership is the user's to accept and the
-    //    tick stays theirs — a tick here is the auto-pack it exists to avoid.
-    const sbB = buildSandbox({ storage: {
-        // PR-GP-3: stated, not inherited from the default.
-        'td_gear_pack_strategy': 'recommended',
-      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
-    } });
-    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
-    const slotB = buildMockSlot();
-    sbB.sandbox.window.mountGearPackWidget(slotB);
-    // The engine's missing set, read off the rows the card ACTUALLY rendered —
-    // so "the added set equals the missing set" is checked against the list,
-    // not against a fixture someone typed.
-    // The names are read off the RENDERED card, so they arrive HTML-escaped
-    // ("Map &amp; Compass"); the checklist key is the real one, so the set is
-    // compared unescaped. Comparing the escaped form would fail on any gear
-    // name carrying an ampersand.
-    const unescAttr = (v) => String(v).replace(/&amp;/g, '&').replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-    const missingBefore = (slotB._innerHTML.match(/data-gp-missing="([^"]+)"/g) || [])
-      .map(function (r) { return unescAttr(/data-gp-missing="([^"]+)"/.exec(r)[1]); });
-    t.assert(missingBefore.length > 0,
-      'the fixture really does have a missing set (got ' + missingBefore.length + ' rows)');
-    // Click Apply through the card's own handler.
-    const clickAct = (slot, which) => slot._card.fire('click', {
-      stopPropagation() {}, preventDefault() {},
-      target: {
-        closest: (sel) => (sel && sel.indexOf('strat-' + which) !== -1
-          ? { getAttribute: () => null } : null),
-      },
-    });
-    clickAct(slotB, 'apply');
-    const afterApply = sbB.sandbox._getPackedState ? sbB.sandbox._getPackedState() : null;
-    t.assert(!!afterApply, 'the checklist is readable after Apply');
-    const presentAfter = sbB.sandbox._checklistPresentSet
-      ? sbB.sandbox._checklistPresentSet(afterApply) : {};
-    const addedNames = Object.keys(presentAfter);
-    t.assert(addedNames.length > 0,
-      'Apply added checklist MEMBERSHIP (rows now present)');
-    // `presentAfter` is a NORMALIZED key set (the canonical `_normGearName`
-    // rule), so the display names are normalized the same way before comparing
-    // — otherwise every name with a space would read as absent.
-    const normKey = sbB.sandbox._normGearName;
-    t.assert(missingBefore.every(function (n) { return !!presentAfter[normKey(n)]; }),
-      'and the added set is the engine\'s MISSING set, item for item (missing: '
-        + missingBefore.join(', ') + ')');
-    t.assert(addedNames.length === missingBefore.length,
-      'nothing beyond the missing set was added (added ' + addedNames.length
-        + ', missing ' + missingBefore.length + ')');
-    // "Ticked" must be asked through the CANONICAL query (`_packedKeySet`),
-    // not by indexing the raw map: `addedNames` are normalized keys while
-    // `afterApply` is the raw {name: bool} map, so a raw index would be
-    // undefined for every row and the assertion would pass no matter what
-    // Apply wrote. (Found by mutating `unpacked: true` → `false`: the tick
-    // assertion passed under the mutant until it was rewritten this way.)
-    const tickedAfter = sbB.sandbox._packedKeySet(afterApply);
-    const tickedNames = addedNames.filter(function (n) { return !!tickedAfter[n]; });
-    t.assert(tickedNames.length === 0,
-      '...and NOT ONE of them is ticked — the tick stays the user (ticked: '
-        + JSON.stringify(tickedNames) + ')');
-
-    // 4. Idempotent: applying twice adds no duplicate and reports nothing.
-    const sbC = buildSandbox({ storage: {
-        // PR-GP-3: stated, not inherited from the default.
-        'td_gear_pack_strategy': 'recommended',
-      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
-    } });
-    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
-    const slotC = buildMockSlot();
-    sbC.sandbox.window.mountGearPackWidget(slotC);
-    const clickApply = function () {
-      slotC._card.fire('click', {
-        stopPropagation() {}, preventDefault() {},
-        target: {
-          closest: (sel) => (sel && sel.indexOf('strat-apply') !== -1
-            ? { getAttribute: () => null } : null),
-        },
-      });
-    };
-    clickApply();
-    const once = JSON.stringify(sbC.sandbox._getPackedState());
-    clickApply();
-    t.assert(JSON.stringify(sbC.sandbox._getPackedState()) === once,
-      'applying twice is idempotent — no duplicate row, no second write');
-
-    // 5. Undo restores the PRIOR checklist EXACTLY, including an unticked row
-    //    the user had added on purpose (the reason the pre-apply map keeps
-    //    `false` entries and not just the ticked ones).
-    const sbD = buildSandbox({ storage: {
-        // PR-GP-3: stated, not inherited from the default.
-        'td_gear_pack_strategy': 'recommended',
-      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
-      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Camp Mug': false }),
-    } });
-    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
-    const slotD = buildMockSlot();
-    sbD.sandbox.window.mountGearPackWidget(slotD);
-    const before = JSON.stringify(sbD.sandbox._getPackedState());
-    clickAct(slotD, 'apply');
-    t.assert(JSON.stringify(sbD.sandbox._getPackedState()) !== before,
-      'precondition: Apply changed the checklist');
-    clickAct(slotD, 'undo');
-    const restored = sbD.sandbox._getPackedState();
-    t.assert(JSON.stringify(restored) === before,
-      'Undo restores the checklist byte-for-byte, unticked rows included (before '
-        + before + ' → after ' + JSON.stringify(restored) + ')');
-    t.assert(restored['Camp Mug'] === false,
-      'and a row the user added but left unticked is not dropped by the restore');
-  });
-
-  // ── PR-GP-6/7/8 + GP-9: the closet hand-off ─────────────────────────────
-  //   The launch was already covered; the OUTCOME was not. The launch site's
-  //   comment promises three things (adopt the ghost name, delete the ghost
-  //   entry, carry the flags) and "a promise in a comment is what the audit's
-  //   §11.2 records three separate times as the failure mode" — so the five
-  //   facts of inventory §11.4 are asserted here against the real seams.
   await tester.group('PR-GP-6/7/8: the closet hand-off is self-addressing and gated', (t) => {
     const sb = buildSandbox({ storage: {
         // PR-GP-3: stated, not inherited from the default.
@@ -6619,9 +6482,26 @@ async function runTests() {
     t.assert(m0.indexOf('role="radiogroup"') !== -1
       && (m0.match(/role="radio"/g) || []).length === 3,
       'the three modes are a radiogroup of three radios');
-    t.assert(/gp-strat-radio-t">Manual</.test(m0) && /gp-strat-radio-t">Recommended</.test(m0)
-      && /gp-strat-radio-t">Ultralight</.test(m0),
-      'radio labels match the optimizer vocabulary exactly');
+    // The popover rows are ACTIONS, so they read as imperatives. The optimizer's
+    // chip states the mode as a NOUN and still reads "Recommended" /
+    // "Ultralight" via `panel.gearOptimizer.mode*` — a deliberate divergence for
+    // now, because "Strategy: Show Recommendations" is not a sentence anyone
+    // wants. The STORED values stay manual|recommended|ultralight, so both
+    // surfaces still agree on WHICH mode is set; only the wording differs.
+    t.assert(/gp-strat-radio-t">Your pack</.test(m0) && /gp-strat-radio-t">Show Recommendations</.test(m0)
+      && /gp-strat-radio-t">Show Ultralight</.test(m0),
+      'popover rows read as actions: Your pack / Show Recommendations / Show Ultralight');
+    // _gpModalIcon wraps as `<span class="..." aria-hidden="true"><svg …>`, so
+    // the svg is not adjacent to the class name.
+    t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 3,
+      'all three rows carry a UL_ICONS svg (not a glyph literal)');
+    t.assert((m0.match(/class="gp-strat-radio-sw"/g) || []).length === 2,
+      'exactly TWO rows carry a switch pill — the two overlays');
+    const manualRow = /data-gp-strategy="manual"[\s\S]*?<\/button>/.exec(m0);
+    t.assert(!!manualRow && manualRow[0].indexOf('gp-strat-radio-sw') === -1,
+      'the BASE row (Your pack) carries NO switch pill — it is the absence of an overlay');
+    t.assert(m0.indexOf('data-gp-strat-apply') === -1 && m0.indexOf('data-gp-strat-undo') === -1,
+      'the popover is a VIEW selector: no Apply, no Undo');
     t.assert((m0.match(/gp-strat-radio-h">/g) || []).length === 3,
       'and each mode states what it does to the list in one line');
     t.assert((m0.match(/aria-checked="true"/g) || []).length === 1,
@@ -12696,28 +12576,6 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
       'choosing Manual writes it too (got "'
         + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
-
-    // 3. Apply, which the old exemption swallowed before its own handler.
-    const sbApply = buildSandbox({ storage: {
-      'td_gear_pack_strategy': 'recommended',
-      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
-    } });
-    vm.runInContext(stripEsm(mjsSrc), sbApply.sandbox);
-    const slotA = buildMockSlot();
-    sbApply.sandbox.window.mountGearPackWidget(slotA);
-    const cardA = node('at-card', {}, null);
-    const popA = node('gp-strat-pop', { id: 'gp-strat-pop' }, cardA);
-    popA.hidden = false; popA.style = {};
-    slotA._els['#gp-strat-pop'] = popA;
-    slotA._els['#gp-strat-trigger'] = node('', { 'data-gp-strat-menu': '1' }, cardA);
-    const before = JSON.stringify(sbApply.sandbox._getPackedState());
-    slotA._card.fire('click', {
-      target: node('gp-strat-act', { 'data-gp-strat-apply': '1' }, popA),
-      stopPropagation() {}, preventDefault() {},
-    });
-    t.assert(JSON.stringify(sbApply.sandbox._getPackedState()) !== before,
-      'Apply inside the popover reaches its handler (before ' + before + ' → after '
-      + JSON.stringify(sbApply.sandbox._getPackedState()) + ')');
 
     // 4. …and the outside-click dismissal still works, which is what the
     //    reordering must NOT have broken.

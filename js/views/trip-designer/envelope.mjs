@@ -15,9 +15,13 @@
  * with the other TripDesigner modules' short helper names.
  */
 
-// Grid cell for dedupe (~0.25° ≈ 27 km). Close helpers collapse to one
-// reading, so a 40-waypoint route never costs 40 forecast calls.
-var TD_ENV_CELL_DEG = 0.25;
+// Reuse radius (km): readings within this distance share ONE forecast fetch.
+// The provider answers with one place's weather, and 50 km is the bound within
+// which that is honestly the same weather for a trip; beyond it a node can
+// differ by a real amount (coast vs inland, valley vs ridge), so it is fetched
+// separately. This is what keeps a 40-waypoint route from costing 40 calls
+// without pretending two distant places share a forecast.
+var TD_ENV_REUSE_KM = 50;
 // Envelope samples (evenly spread along the route). A handful is enough to
 // catch regional variation + the worst case; more would not change the range.
 var TD_ENV_MAX_SAMPLES = 5;
@@ -29,6 +33,17 @@ var TD_ENV_DEFAULT_PACE_KMH = 4;
 // it is counted out-of-range and the envelope falls back to seasonal normals
 // rather than extending the last known day (which would be a fabrication).
 var TD_ENV_FORECAST_HORIZON_DAYS = 16;
+// Lead time (whole days from now) at which a reading stops being something to
+// PACK for and becomes something to WATCH.
+//
+// This is the second axis of trust, and the one the card used to conflate with
+// age: a day-14 forecast fetched a minute ago is FRESH and still unreliable,
+// while a day-2 forecast fetched 9 hours ago is stale and still the best number
+// that exists. Provider skill (and therefore whether a change would actually
+// change a decision) falls off with distance, so past this horizon a reading
+// stays on the card's advisory hazard list but must not silently rewrite the
+// gear checklist — re-fetching a far day buys freshness, not accuracy.
+var TD_ENV_ACTIONABLE_LEAD_DAYS = 5;
 // Canonical hazard thresholds. Keep in sync with TD_WT_HAZ in environment.mjs
 // and WT_HAZ in WeatherTimelineWidget.mjs (the single weather-hazard engine).
 var TD_ENV_HAZ = {
@@ -75,11 +90,69 @@ function _tdEnvCumulativeKm(wps) {
   return out;
 }
 
-/** Grid-cell dedupe key for a coordinate. */
-globalThis.tdTripEnvelopeCellKey = function tdTripEnvelopeCellKey(lat, lon) {
+/**
+ * Stable identity for a coordinate: the point's OWN coordinates as a string.
+ * This is the client cache key and the RPC argument, so it must be exactly
+ * reproducible for the same trip — and it is, because envelope samples are
+ * picked from real waypoints (never interpolated), and a waypoint's stored
+ * lat/lon does not move. It deliberately does NOT snap to a grid: a snapped
+ * key would have thrown away the marker's true position in the request.
+ */
+globalThis.tdTripEnvelopePointKey = function tdTripEnvelopePointKey(lat, lon) {
   var la = _tdEnvNum(lat), lo = _tdEnvNum(lon);
   if (la == null || lo == null) return '';
-  return Math.round(la / TD_ENV_CELL_DEG) + ',' + Math.round(lo / TD_ENV_CELL_DEG);
+  return la + ',' + lo;
+};
+
+/**
+ * Cluster samples that can share ONE forecast fetch (the user's rule: reuse
+ * unless the places are more than TD_ENV_REUSE_KM apart).
+ *   [{ key, lat, lon, members: [sampleIndex, ...] }]
+ *
+ * Greedy in travel order, each cluster keyed to its FIRST member's exact
+ * coordinates — never a running centre, and never a chain: two 40 km hops must
+ * not collapse a 90 km route into one reading, so membership is always tested
+ * against the anchor, not against the previous sample. A cluster's anchor is
+ * therefore deterministic for a given trip, which is what makes the fetch and
+ * the cache entry reproducible.
+ *
+ * At the fetch budget every further sample joins its NEAREST cluster instead of
+ * being dropped: an unread sample is a hazard nobody saw, and "this reading is
+ * shared" is a label a surface can state.
+ */
+globalThis.tdTripEnvelopeClusters = function tdTripEnvelopeClusters(samples, opts) {
+  opts = opts || {};
+  var km = _tdEnvNum(opts.reuseKm) != null ? opts.reuseKm : TD_ENV_REUSE_KM;
+  var max = Math.max(1, opts.max || TD_ENV_MAX_SAMPLES);
+  var list = Array.isArray(samples) ? samples : [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i];
+    if (!s || _tdEnvNum(s.lat) == null || _tdEnvNum(s.lon) == null) continue;
+    var joined = false;
+    for (var c = 0; c < out.length; c++) {
+      if (_tdEnvHaversineKm(out[c].lat, out[c].lon, s.lat, s.lon) <= km) {
+        out[c].members.push(i);
+        joined = true;
+        break;
+      }
+    }
+    if (joined) continue;
+    if (out.length >= max) {
+      var best = 0, bestD = Infinity;
+      for (var n = 0; n < out.length; n++) {
+        var d = _tdEnvHaversineKm(out[n].lat, out[n].lon, s.lat, s.lon);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      out[best].members.push(i);
+      continue;
+    }
+    out.push({
+      key: globalThis.tdTripEnvelopePointKey(s.lat, s.lon),
+      lat: s.lat, lon: s.lon, members: [i]
+    });
+  }
+  return out;
 };
 
 /**
@@ -157,6 +230,43 @@ globalThis.tdTripEnvelopeNamedNodes = function tdTripEnvelopeNamedNodes(state, o
 };
 
 /**
+ * Whole days from NOW to trip day `dayIndex` — how far ahead the reading is.
+ * Returns null when the trip has no usable start date (then no reading can be
+ * dated, and callers must not filter on a guess).
+ */
+globalThis.tdTripEnvelopeLeadDays = function tdTripEnvelopeLeadDays(state, dayIndex) {
+  if (!state) return null;
+  var startMs = Date.parse(state.startDate || '');
+  if (!isFinite(startMs)) return null;
+  var di = _tdEnvNum(dayIndex);
+  if (di == null) di = 0;
+  var dayMs = startMs + di * 86400000;
+  return Math.max(0, Math.floor((dayMs - Date.now()) / 86400000));
+};
+
+/**
+ * 'actionable' | 'watch' for one trip day — the lead-time tier. A reading is
+ * actionable while its day is close enough that a change in it would still
+ * change a decision; past that it is worth WATCHING and worth stating, but not
+ * worth re-packing for.
+ *
+ * An undateable trip returns 'actionable': when the lead time cannot be
+ * measured at all, the reading stays in the band the gear is built from —
+ * over-preparing is the safe side of this question.
+ */
+globalThis.tdTripEnvelopeLeadTier = function tdTripEnvelopeLeadTier(state, dayIndex) {
+  var lead = globalThis.tdTripEnvelopeLeadDays(state, dayIndex);
+  if (lead == null) return 'actionable';
+  var horizon = (typeof TD_ENV_ACTIONABLE_LEAD_DAYS === 'number') ? TD_ENV_ACTIONABLE_LEAD_DAYS : 5;
+  return (lead <= horizon) ? 'actionable' : 'watch';
+};
+
+/** The ONE owner of the actionable lead-time horizon (read by the gear pack). */
+globalThis.tdTripEnvelopeActionableLeadDays = function tdTripEnvelopeActionableLeadDays() {
+  return (typeof TD_ENV_ACTIONABLE_LEAD_DAYS === 'number') ? TD_ENV_ACTIONABLE_LEAD_DAYS : 5;
+};
+
+/**
  * The ETA day index for a point at distKm. The trip's duration is spread
  * evenly across the route distance, so a point half way along a 4-day trip is
  * read on day 2 — not today. Returns 0 for single-day trips.
@@ -221,24 +331,43 @@ globalThis.tdTripEnvelopeHazards = function tdTripEnvelopeHazards(reading, thres
 
 /**
  * Fold (sample, day) entries into the trip envelope. An entry is
- *   { reading|null, dayIndex, distKm, lat, lon, name, cellKey }
+ *   { reading|null, dayIndex, distKm, lat, lon, name, clusterKey, sharedWith }
  * A null reading means the sample's ETA was past the forecast horizon; it is
  * counted in outOfRange and contributes nothing else (never fabricated).
+ *
+ * `clusters` (distinct forecasts fetched) and `shared` (places reading a
+ * forecast that is not their own) are DERIVED from the entries here, not
+ * stamped on by the fetch — so a re-anchored envelope keeps them true.
  */
 globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, thresholds) {
   entries = Array.isArray(entries) ? entries : [];
   var lows = [], highs = [], winds = [], rains = [], hums = [];
-  var outOfRange = 0, contributed = 0, maxDay = 0;
+  // The same readings, restricted to the ACTIONABLE lead-time tier — the band
+  // the gear checklist is built from (see TD_ENV_ACTIONABLE_LEAD_DAYS).
+  var aLows = [], aHighs = [], aWinds = [], aRains = [];
+  var outOfRange = 0, contributed = 0, maxDay = 0, shared = 0, clusters = 0;
+  var actionable = 0, aMaxDay = 0;
+  var seenClusters = {};
   for (var i = 0; i < entries.length; i++) {
     var e = entries[i] || {};
     maxDay = Math.max(maxDay, _tdEnvNum(e.dayIndex) || 0);
+    if (_tdEnvNum(e.sharedWith) > 0) shared++;
+    var ck = e.clusterKey ? String(e.clusterKey) : '';
+    if (ck && !seenClusters[ck]) { seenClusters[ck] = true; clusters++; }
+    // An entry stamped 'watch' is a far-day reading: it stays in the whole-trip
+    // range and in the hazard list (so nothing is hidden), and is deliberately
+    // absent from the actionable band the packing list is built from. An entry
+    // with NO tier counts as actionable — an unmeasurable lead time must not be
+    // the reason a cold night leaves the checklist.
+    var act = (e.tier !== 'watch');
     var r = e.reading;
     if (!r) { outOfRange++; continue; }
+    if (act) { actionable++; aMaxDay = Math.max(aMaxDay, _tdEnvNum(e.dayIndex) || 0); }
     var any = false;
-    if (_tdEnvNum(r.low) != null) { lows.push(r.low); any = true; }
-    if (_tdEnvNum(r.high) != null) { highs.push(r.high); any = true; }
-    if (_tdEnvNum(r.wind) != null) { winds.push(r.wind); any = true; }
-    if (_tdEnvNum(r.rain) != null) { rains.push(r.rain); any = true; }
+    if (_tdEnvNum(r.low) != null) { lows.push(r.low); if (act) aLows.push(r.low); any = true; }
+    if (_tdEnvNum(r.high) != null) { highs.push(r.high); if (act) aHighs.push(r.high); any = true; }
+    if (_tdEnvNum(r.wind) != null) { winds.push(r.wind); if (act) aWinds.push(r.wind); any = true; }
+    if (_tdEnvNum(r.rain) != null) { rains.push(r.rain); if (act) aRains.push(r.rain); any = true; }
     if (_tdEnvNum(r.humidity) != null) hums.push(r.humidity);
     if (any) contributed++;
   }
@@ -258,6 +387,22 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
     days: maxDay + 1,
     samples: contributed,
     outOfRange: outOfRange,
+    // How many separate forecasts this covers, and how many places read one
+    // that is not their own. Stated on the card so "two nodes, one forecast"
+    // is visible rather than implied (see tdTripEnvelopeSummary).
+    clusters: clusters,
+    shared: shared,
+    // The actionable lead-time tier: what the trip's own near days ask for,
+    // which is what the gear checklist is built from. `lo`/`hi` above stay the
+    // WHOLE trip (far days included) so the advisory surfaces lose nothing.
+    actionable: {
+      lo: aLows.length ? Math.min.apply(null, aLows) : null,
+      hi: aHighs.length ? Math.max.apply(null, aHighs) : null,
+      wind: aWinds.length ? Math.max.apply(null, aWinds) : null,
+      rain: aRains.length ? Math.max.apply(null, aRains) : null,
+      days: aMaxDay + 1,
+      entries: actionable
+    },
     hazards: [],
     // Per-sample readings are carried so a surface can RE-ANCHOR the envelope
     // (drop the days already walked) without refetching — see
@@ -386,6 +531,19 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
     forecast: 'Forecast', mixed: 'Forecast + normals',
     normals: 'Seasonal normals', complete: 'Trip complete'
   };
+  // The actionable (near-window) band, and whether the whole-trip range is
+  // wider than it — the far days disagree with the near ones, which is exactly
+  // when a reader needs to know WHICH range the packing list was built from.
+  var act = env.actionable || null;
+  var actLo = (act && act.lo != null) ? act.lo : null;
+  var actHi = (act && act.hi != null) ? act.hi : null;
+  var hasAct = (actLo != null || actHi != null);
+  var actText = hasAct
+    ? ((actLo != null ? Math.round(actLo) : '—') + '–' + (actHi != null ? Math.round(actHi) : '—') + '°C')
+    : '';
+  var farWider = hasAct && actLo != null && actHi != null
+    && env.lo != null && env.hi != null
+    && (env.lo < actLo || env.hi > actHi);
   return {
     tempText: tempText,
     windText: windText,
@@ -394,6 +552,19 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
     basisLabel: t('designer.env.envelope.basis.' + basis, basisFallback[basis] || basisFallback.forecast),
     reanchored: env.reanchored === true,
     reanchoredLabel: t('designer.env.envelope.reanchored', 'remaining route'),
+    // The gear checklist's band: the near-window readings only.
+    actionableLo: actLo,
+    actionableHi: actHi,
+    actionableText: actText,
+    actionableEntries: (act && act.entries) || 0,
+    farWider: farWider,
+    nearLabel: t('designer.env.envelope.near', 'near days {range}').replace('{range}', actText),
+    // Label for the reuse rule: how many places are reading a forecast that is
+    // another place's. 0 (the common case) renders nothing at all.
+    shared: env.shared || 0,
+    sharedLabel: t('designer.env.envelope.reused', '{n} nearby places share one forecast')
+      .replace('{n}', String(env.shared || 0)),
+    clusters: env.clusters || 0,
     daysText: t('designer.env.envelope.days', '{n}-day trip').replace('{n}', String(env.days || 1)),
     outOfRange: env.outOfRange || 0,
     samples: env.samples || 0

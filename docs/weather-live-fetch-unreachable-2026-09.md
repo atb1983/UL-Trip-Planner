@@ -1,7 +1,49 @@
 # Live weather is unreachable from the browser — 2026-09
 
-**Status:** OPEN, not fixed. Documented deliberately at the user's request so the
-next session starts from the measurement instead of re-deriving it.
+**Status: RESOLVED (superseded) — the finding was real, and the fix is a
+transport change, not a browser one.** Both delegation seams this document
+traces are now installed server-side, in `server/server.js`:
+
+```js
+// :116 — the live provider ALWAYS read this, and nothing had installed it, so
+//        a user WITH a stored key still got scenario-shaped mock data.
+globalThis.getApiKey = envKeyGetApiKey;      // Utils/EnvKey.mjs (ALS-aware)
+// :120 — the 500/empty shell this document is about.
+globalThis.httpFetch = envHttpFetch;         // Utils/Net.mjs
+```
+
+So the live read is reachable, and it is reachable **from the server**: the
+browser calls `/api/rpc` → the `weather` domain handler → `WeatherService` →
+the provider, which resolves `httpFetch` in the Node process where the seam
+exists. The "browser never makes the call" framing still holds — the browser
+never should, which is the point of the RPC boundary.
+
+Two consequences that belong to the NEXT reader of this pipeline:
+
+1. **The cache is process-wide and keyed by place — that matters more than it
+   looks.** `WeatherService` is one instance per process
+   (`ServiceRegistry.getWeatherService()`), shared by every user, and its key
+   was `'ws_' + (name || 'unknown')` while the provider was asked with
+   COORDINATES. An unnamed payload therefore collapsed every route cell onto one
+   entry, and a shared label (`'My Location'`) collapsed unrelated places — for
+   the whole TTL. Fixed in the same change as this note: the key is the place's
+   coordinates (~110 m precision, the same rounding the provider's own caches
+   use), the demo scenario rides the key so a mock answer can never be served to
+   a live caller, and a payload with neither name nor coordinates is never
+   cached at all. See `src/services/WeatherService.tests.mjs`.
+2. **`Utils/Net.mjs` is still a legacy curl transport.** It carries a bounded
+   `--max-time` and a 10 MB `maxBuffer`, so the two headline safety properties
+   exist — but AGENTS §4.5 prefers `server/external-http.js` (bounded timeout,
+   size cap, **redacted URL logging**, idempotent-only retries). Its error path
+   did log the **whole URL**, which for the weather provider carries
+   `appid=<user key>`: the credential went into the server log on every failed
+   fetch. Now masked by `redactUrl()` (and pinned by `Utils/Net.tests.js`).
+   Migrating the provider to `server/external-http.js` is the remaining
+   follow-up — the transport is sync by design, which is why it was not folded
+   into the async helper in this change.
+
+**Original finding, kept because the measurement is still the explanation of
+why the seam exists:**
 
 **Question this answers:** *"Is it possible to get the weather using coordinates?"*
 — the API contract says yes, and the answer in the app is **no**. Not for some

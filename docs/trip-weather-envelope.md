@@ -51,6 +51,35 @@ dayIndex = floor((alongRouteKm / paceKmh) / 24)
 The sample is read from the forecast **for that day**, so a week-long trip is
 correct rather than today's weather projected forward.
 
+### Lead time — the second axis of trust
+
+The card has always tracked **age** (how long since we fetched). It said nothing
+about **lead time** (how far the day is from now), and the two are not the same
+question:
+
+| Reading | Age | Lead | Trustworthy? |
+|---|---|---|---|
+| tomorrow, fetched a minute ago | fresh | 1 day | yes |
+| tomorrow, fetched 9 hours ago | stale | 1 day | yes — still the best number that exists |
+| day 14, fetched a minute ago | fresh | 14 days | **no** |
+
+Re-fetching a far day buys freshness, not accuracy. So each entry is stamped
+with a tier by `tdTripEnvelopeLeadTier(state, dayIndex)`:
+
+- `actionable` — inside `TD_ENV_ACTIONABLE_LEAD_DAYS` (5). This is what the gear
+  checklist is built from.
+- `watch` — past it. The reading stays in the whole-trip range, in the hazard
+  list and on the card; it just does not choose the gear.
+
+An **undateable** trip (no usable `startDate`) returns `actionable`: an
+unmeasurable lead time must never be the reason a cold night leaves the
+checklist. Entries with no `tier` field count as actionable for the same reason.
+
+The horizon number has exactly one owner — `TD_ENV_ACTIONABLE_LEAD_DAYS` in
+`envelope.mjs`, exposed as `tdTripEnvelopeActionableLeadDays()`, which the gear
+pack *asks* rather than re-declaring (the two-source weather bugs all came from
+a second copy of a rule).
+
 ### Aggregation
 
 `tdTripEnvelopeAggregate(entries)` folds `(sample, day)` readings into:
@@ -64,6 +93,10 @@ correct rather than today's weather projected forward.
   days,                         // number of distinct trip days covered
   samples,                      // number of samples that contributed
   outOfRange,                   // samples whose ETA is past the forecast horizon
+  // the actionable lead-time tier — the SAME readings, near days only:
+  actionable: { lo, hi, wind, rain, days, entries },
+  clusters,                     // distinct forecasts fetched
+  shared,                       // places reading a forecast that is not their own
   hazards: [{ key, icon, level, min, max }],
   basis,                        // 'forecast' | 'mixed' | 'normals' | 'complete'
   entries,                      // per-sample readings (for tdTripEnvelopeRemaining)
@@ -71,18 +104,74 @@ correct rather than today's weather projected forward.
 }
 ```
 
+`lo`/`hi` stay the WHOLE trip (far days included) so the advisory surfaces lose
+nothing; `actionable` is the narrower band the packing list is built from.
+`clusters` and `shared` are **derived** from the entries, so a re-anchored
+envelope keeps them true.
+
 Hazard keys (`freeze`, `heat`, `wind`, `rain`) use the canonical thresholds in
 `js/views/trip-designer/envelope.mjs` (`TD_ENV_HAZ`), which are kept in sync with
 `TD_WT_HAZ` in `environment.mjs` and `WT_HAZ` in `WeatherTimelineWidget.mjs`.
 
-### Cost
+### What pins the two rules that matter most
 
-- **Dedupe by grid cell** (`tdTripEnvelopeCellKey`, 0.25° ≈ 27 km): close helper
-  points collapse to one reading. Nearby waypoints share the same cell.
-- **Bounded fetch**: one `getWeatherForecast` call per *unique cell* (≤ the
-  sample cap), all through the existing cached RPC path (server-owned provider
-  calls, `ttl`-cached). A 40-waypoint route still costs at most a handful of
-  requests, and repeated visits cost none.
+`TripDesignerView.tests.js` carries an **end-to-end** group for the junction
+these two rules meet at: it mounts a week-long, five-location trip starting in
+three days, lets the designer publish its own envelope from a stubbed forecast
+(one cell per place, a −9 °C cold snap on the last day), and then loads the REAL
+`GearPackCore.mjs` into its own vm context **over the designer's `window`** to ask
+what band the pack would choose. It asserts all four facts at once: the whole-trip
+range keeps the cold snap, the hazards and the warning list carry it as an
+advisory, the card names the near-window band, and the pack packs for the near
+days. Mutation-proved in both halves — remove the lead-time tier and **9**
+assertions fail (the pack reads −9 °C); make the pack read `env.lo`/`env.hi`
+instead of `env.actionable` and the **3** junction assertions fail.
+
+### Cost — reuse, and reuse that is stated
+
+The unit of reuse is a **cluster**, not a grid cell. `tdTripEnvelopeClusters()`
+groups samples within `TD_ENV_REUSE_KM` (50 km) of a cluster's **anchor** and the
+cluster is fetched once, at the anchor's own coordinates.
+
+- **Anchored, never chained.** Membership is tested against the anchor, not the
+  previous sample: two 40 km hops must not collapse a 90 km route into one
+  reading. Cluster keys are therefore deterministic for a trip, which is what
+  makes the fetch and its cache entry reproducible.
+- **The key is the point's own coordinates** (`tdTripEnvelopePointKey`), never a
+  snapped grid cell — a snapped key would throw away the marker's true position
+  in the request, and it would not match the entry the fetch writes.
+- **Reuse is labelled.** An entry carries `sharedWith` / `sharedFrom`, and the
+  card's footnote states "{n} nearby places share one forecast" — a range built
+  from one place's weather looks identical to one built from four, so the card
+  has to say which it is.
+- **Bounded fetch**: one `getWeatherForecast` call per cluster (≤ the sample
+  cap), through the existing cached RPC path. A 40-waypoint route costs at most
+  a handful of requests, and repeating a visit costs none.
+
+### Coverage, and what a refresh fetches
+
+"Does the place I am looking at have a forecast" and "has the TRIP got one for
+every route cell it reads" are different facts — the shown place can be fresh
+while three route cells have nothing. `tdEnvTripForecastCoverage(state)` answers
+the second, per cell:
+
+- `fresh` — a device copy inside its declared TTL;
+- `stale` — a copy that expired or aged out;
+- `missing` — nothing on the device;
+- `gaps` — stale + missing: exactly what a refresh has to fetch, and nothing more.
+
+A trip wholly past the forecast horizon is **complete**, not a gap: no fetch can
+answer it, and a control that can only fail is not a control. The coverage
+measures the SAME params the envelope fetch sends (`tdEnvForecastCellParams`),
+so the thing measured is the thing written.
+
+The card has ONE refresh control, so it refreshes the trip: `tdEnvRefreshTripForecast`
+fetches the gaps plus the shown place (through the card's own path, which owns the
+mirror write and the freshness stamp), then recomputes the envelope — and because
+the gap fetch has just written every cell, that recompute costs **no further
+network call**. Pressing it twice costs nothing the second time. The control's
+label/visibility/disabled state are re-derived on every paint from the freshness
+state and the coverage; the click wiring owns only what a click does.
 
 ### Beyond the forecast horizon
 
@@ -101,9 +190,11 @@ a map weather layer was explicitly ruled out of scope.
 
 | Surface | What it shows |
 |---|---|
-| Trip Designer Conditions card (`#td-env-envelope`) | the trip envelope strip: `lo–hi°C · wind · hazard chips` |
+| Trip Designer Conditions card (`#td-env-envelope`) | the trip envelope strip: `lo–hi°C · wind · basis · out-of-range · shared reuse · near-day band` |
+| Conditions card header chip (`#td-env-stale-badge`) | the card's ONE refresh control: visible for a stale shown payload **or** trip-wide coverage gaps, and its click refreshes the trip |
 | Deployed-trip handoff (`td_shell_designer_draft.tripEnvelope`) | the envelope is persisted so downstream cards can reuse it without refetching |
 | Conditions Preview (briefing panel) | reuses the same card template + envelope strip |
+| Gear Pack (`_getWeather` in `GearPackCore.mjs`) | the checklist's band: the envelope's `actionable` half, unioned with the place-based sources |
 
 ## API
 
@@ -112,7 +203,12 @@ Pure, testable (`globalThis`, bundled with the other Trip Designer helpers):
 - `tdTripEnvelopeSamples(state, opts)` — evenly-spaced envelope samples.
 - `tdTripEnvelopeNamedNodes(state, opts)` — start + destination + typed POIs.
 - `tdTripEnvelopeEtaDay(state, distKm, paceKmh)` — ETA day index.
-- `tdTripEnvelopeCellKey(lat, lon)` — grid-cell dedupe key.
+- `tdTripEnvelopePointKey(lat, lon)` — the stable per-point identity (the
+  cluster key AND the RPC argument).
+- `tdTripEnvelopeClusters(samples, opts)` — the 50 km reuse clusters.
+- `tdTripEnvelopeLeadDays(state, dayIndex)` — whole days from now to that trip day.
+- `tdTripEnvelopeLeadTier(state, dayIndex)` — `'actionable'` | `'watch'`.
+- `tdTripEnvelopeActionableLeadDays()` — the horizon, for other modules to ask.
 - `tdTripEnvelopeAggregate(entries, thresholds)` — the envelope object; also
   carries `entries` (the per-sample readings) so a surface can re-anchor.
 - `tdTripEnvelopeHazards(reading, thresholds)` — hazard rows for one reading.
@@ -126,8 +222,16 @@ Pure, testable (`globalThis`, bundled with the other Trip Designer helpers):
 
 Integration (needs the RPC cache, lives in `environment.mjs`):
 
-- `tdEnvFetchTripEnvelope(state, opts)` — bounded multi-cell fetch + aggregate,
+- `tdEnvFetchTripEnvelope(state, opts)` — bounded cluster fetch + aggregate,
   stored on `window.__tdTripEnvelope`.
+- `tdEnvForecastCellParams(lat, lon)` — the ONE params shape for a route cell
+  (deliberately not `tdEnvLocCacheParams`, which keys a PLACE by coords *and*
+  name; measuring that shape would report every cell missing).
+- `tdEnvTripForecastCoverage(state)` — fresh / stale / missing per cluster.
+- `tdEnvTripForecastNeedsRefresh(state)` — the ↻ gate (false with no transport,
+  so the control is never a dead click).
+- `tdEnvRefreshTripForecast(canvasEl, state)` — fetch the gaps + the shown place,
+  recompute, re-derive; resolves to the coverage measured AFTER.
 
 ## Scenario catalogue
 
@@ -149,8 +253,9 @@ the strip is redundant with the card and may stay hidden. **Show:** the latest
 forecast.
 
 **S2 — Start + destination, starting now.** Two nodes, same day. One batched
-call (usually one grid cell, sometimes two). **Show:** the envelope over both
-points for today; per-node detail for each.
+call when the nodes are within the 50 km reuse radius, two when they are not.
+**Show:** the envelope over both points for today; per-node detail for each, with
+the shared reading labelled when the nodes reused one forecast.
 
 **S3 — Start + destination, starting in 2 weeks.** The trip window is past the
 ~16-day horizon. **Fetch:** nothing useful — do not fabricate. **Show:** an
@@ -294,8 +399,11 @@ instead of being recomputed from `routeId`.
 
 1. **Check-in vs GPS by default** — recommend manual check-in as authoritative,
    GPS as a *suggestion* only (S10).
-2. **Auto-refresh horizon window** — refresh on app open + reconnect, or also on
-   a background interval while the active trip is open?
+2. **Auto-refresh horizon window** — *resolved for the manual path:* a refresh
+   fetches the **coverage gap** (missing + stale cells, plus the shown place),
+   never the whole trip, so the question of when to re-fetch is answerable
+   without a schedule. Still open: whether an app-open / reconnect event should
+   trigger that same gap refresh automatically for a deployed trip.
 3. **Expedition (>16 d)** — cap the envelope at the horizon and show normals for
    the rest, or withhold the envelope entirely for the far segment?
 4. **Deviation without check-in** — if the user is clearly off-route (GPS) but
