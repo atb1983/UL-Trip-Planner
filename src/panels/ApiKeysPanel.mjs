@@ -189,9 +189,6 @@ function _apiKeysUpdateSummary(slotEl) {
 function _apiKeysUpdateCardStatus(slotEl, keyName) {
   var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
   var configured = !!(statusMap[keyName] && statusMap[keyName].configured);
-  // TEMP DIAGNOSTIC (user report: valid key never sticks) — badge flip decision.
-  console.error('[api-key:diag] update card status', keyName, 'configured=' + configured,
-    '| cacheHasKey=' + Object.prototype.hasOwnProperty.call(statusMap, keyName));
   var status = slotEl.querySelector('[data-api-config-status="' + keyName + '"]');
   if (!status) return;
   status.classList.toggle('is-configured', configured);
@@ -218,13 +215,6 @@ function _apiKeysMount(slotEl, props) {
   }
   slotEl.innerHTML = _apiKeysBuildHtml(props || {});
   _apiKeysUpdateSummary(slotEl);
-  // TEMP DIAGNOSTIC (user report: valid key never sticks) — what the panel sees at open.
-  try {
-    var _ks = (typeof window !== 'undefined' && window.__apiKeyStatus) || null;
-    console.error('[api-key:diag] panel mounted | __apiKeyStatus keys=' +
-      (_ks ? Object.keys(_ks).length : 'null') +
-      ' | openweather=' + JSON.stringify(_ks && _ks.openweather ? { configured: _ks.openweather.configured } : null));
-  } catch (_e) { /* diag only */ }
 
   // Opening from a plugin key cell (e.g. ⚠️) passes focusKey. The matching
   // card already carries .is-focused — bring it into view so the user lands
@@ -270,11 +260,6 @@ function _apiKeysMount(slotEl, props) {
       _apiKeysSetValidation(slotEl, keyName, input.value);
       if (timers[keyName]) clearTimeout(timers[keyName]);
       timers[keyName] = setTimeout(function () {
-        // TEMP DIAGNOSTIC (user report: valid key never sticks) — remove with the rest
-        // of the [api-key:diag] logs once the cause is found. Length only, never the key.
-        console.error('[api-key:diag] persist debounce fired for', keyName,
-          'inputLen=' + String(input.value || '').length,
-          'bridgePersist=' + (bridge && typeof bridge.persist === 'function' ? 'yes' : 'NO'));
         _apiKeysPersistAndRefresh(slotEl, bridge, keyName, input.value);
       }, 600);
     });

@@ -1667,11 +1667,11 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
       if (hourStrip) detailHtml += hourStrip;
     }
     if (detailHtml) {
-      html += '<button type="button" class="atf-cond-more" id="atf-cond-more" aria-expanded="true" aria-controls="atf-cond-detail"'
+      html += '<button type="button" class="atf-cond-more" id="atf-cond-more" aria-expanded="false" aria-controls="atf-cond-detail"'
         + ' aria-label="' + _esc(_t('widget.activeTrip.conditions.detailAria', 'Collapse or expand the conditions detail')) + '"'
         + ' title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">'
         + '<span class="atf-cond-more-lbl">' + _esc(_t('widget.activeTrip.conditions.detail', 'Conditions detail')) + '</span>'
-        + '<span class="atf-cond-more-chev" aria-hidden="true">▾</span>'
+        + '<span class="atf-cond-more-chev" aria-hidden="true">▸</span>'
       + '</button>'
       + '<div class="atf-cond-detail" id="atf-cond-detail">' + detailHtml + '</div>';
     }
@@ -1987,7 +1987,15 @@ function _wireAtfCondDetail(slotEl) {
     if (!card || typeof card.querySelector !== 'function') return;
     var btn = card.querySelector('.atf-cond-more');
     if (!btn) return;
-    var expanded = true;
+    // COLLAPSED BY DEFAULT (user request). The detail is a SECOND, inner level
+    // under the card: the readings a user came for are the metric grid, sun row
+    // and hourly strip, and the region also carries the "Conditions detail"
+    // caption row. Opening the card used to open the detail with it, so the card
+    // arrived already tall. The STORED value still wins in both directions — the
+    // key and its persistence are unchanged, only the answer for "no key yet"
+    // flips from expanded to collapsed. The markup ships `aria-expanded="false"`
+    // and a ▸ chevron to match, so the pre-hydration paint agrees with it.
+    var expanded = false;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var stored = window.localStorage.getItem(ATF_COND_DETAIL_KEY);
@@ -3126,6 +3134,14 @@ function mountActiveTripFull(slotEl, props) {
           // the tabs so a multi-day trip can be read day by day. Mirrors
           // the JournalFullWidget day pills; active pill narrows the
           // Conditions card to that day (see the pill wiring below).
+          // Trip Dialer companion card (user request): the same readiness card
+          // the Briefing side panel shows — phase pill, readiness bar, pillar
+          // radar, top blocker and departs/crew/gear telemetry. It reads as the
+          // pane's SUMMARY, so it sits ABOVE the Conditions card below rather
+          // than after it (user request): "what's holding me back" belongs
+          // before the readings it is holding you back from.
+          (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
+
           // Conditions card lives in a dedicated slot so a late weather
           // fill (e.g. after an app restart, when the bridge kicks its
           // async fetch) can re-render the card in place once real data
@@ -3133,11 +3149,6 @@ function mountActiveTripFull(slotEl, props) {
           // panel is reopened. The card renders in every state: pre-trip
           // hazards, LIVE sun/hourly enrichment, and a completed-trip recap.
           (wxEnabled ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
-
-          // Trip Dialer companion card (user request): the same readiness card
-          // the Briefing side panel shows — phase pill, readiness bar, pillar
-          // radar, top blocker and departs/crew/gear telemetry.
-          (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
 
           // NOTE: no separate "Next Waypoint" card here (user request) — it is
           // folded into the Trip Status card at the top of this pane, so the
