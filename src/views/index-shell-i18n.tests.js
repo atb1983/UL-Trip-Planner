@@ -33,24 +33,38 @@ const endIdx = shell.indexOf(END_MARK, startIdx);
 if (startIdx === -1 || endIdx === -1) {
   throw new Error('index-shell.html: globalReapplyI18n locale-flip block not found (did the i18n seam change?)');
 }
-// Close the assignment: `window.globalReapplyI18n = function () { ... };`
-const closeIdx = shell.indexOf('};', endIdx);
-if (closeIdx === -1) {
-  throw new Error('index-shell.html: could not locate the end of the globalReapplyI18n assignment');
+// The pass body ends with the closing brace of `_globalReapplyI18nPass`, which
+// is a plain `}` at the same indent — NOT the `};` that closes the
+// `window.globalReapplyI18n = function () {` wrapper above it.
+const passEndIdx = shell.indexOf('\n    }', endIdx);
+if (passEndIdx === -1) {
+  throw new Error('index-shell.html: could not locate the end of the globalReapplyI18n pass body');
 }
-const block = shell.slice(startIdx, closeIdx + 2);
+const block = shell.slice(startIdx, passEndIdx + '\n    }'.length);
 
 function buildSandbox(initialLocale) {
   const calls = {
     applied: [],
     dashArranges: 0,
     atArranges: 0,
+    passes: 0,
   };
   let currentLocale = initialLocale;
+  // `reentrant` makes the arrange seams call back into globalReapplyI18n,
+  // which is the cycle that shipped: globalArrangeDashboardWidgets reaches
+  // globalUpdateCanvasTools, which re-entered the walker to translate the
+  // category pills it had just injected. Measured on the built app at ~1,400
+  // nested passes and a 38.8s frame gap per language switch.
   const sandboxWindow = {
     i18nDict: {},
-    globalArrangeDashboardWidgets: () => { calls.dashArranges++; },
-    globalArrangeActiveTripWidgets: () => { calls.atArranges++; },
+    globalArrangeDashboardWidgets: () => {
+      calls.dashArranges++;
+      if (calls.reentrant) sandboxWindow.globalReapplyI18n();
+    },
+    globalArrangeActiveTripWidgets: () => {
+      calls.atArranges++;
+      if (calls.reentrant) sandboxWindow.globalReapplyI18n();
+    },
   };
   const sandbox = {
     window: sandboxWindow,
@@ -116,6 +130,72 @@ const assert = (cond, label) => {
   t.setLocale('en');
   t.reapply();
   assert(t.calls.dashArranges === 2 && t.calls.atArranges === 2, 'each real flip (en→es→en) re-arranges both grids');
+}
+
+// 5. THE CYCLE. An arrange seam that re-enters globalReapplyI18n (the shipped
+//    globalUpdateCanvasTools/atUpdateCanvasTools pill rebuild did exactly this)
+//    must NOT start another pass. Without the re-entrancy guard the pass count
+//    grows without bound: ~1,400 nested passes and a 38.8s frame gap per
+//    language switch on the built app.
+{
+  const t = buildSandbox('en');
+  t.reapply();                       // boot walk
+  t.calls.applied.length = 0;
+  t.setLocale('es');
+  t.calls.reentrant = true;
+  t.reapply();                       // the flip, with both seams calling back
+  assert(t.calls.applied.length === 1,
+    'a locale flip runs the walker exactly ONCE even when the arrange seams re-enter it (got '
+      + t.calls.applied.length + ')');
+  assert(t.calls.applied[0] === 'es', 'the single pass applies the new locale');
+  assert(t.calls.dashArranges === 1 && t.calls.atArranges === 1,
+    'the re-entrant call does not re-run the arrange fan-out either');
+}
+
+// 6. The guard must not leak: a routine re-walk after a re-entrant one still
+//    works, so a swallowed early-return cannot silently disable translation.
+{
+  const t = buildSandbox('en');
+  t.reapply();
+  t.setLocale('es');
+  t.calls.reentrant = true;
+  t.reapply();
+  t.calls.applied.length = 0;
+  t.calls.reentrant = false;
+  t.reapply();                       // routine same-locale re-walk afterwards
+  assert(t.calls.applied.length === 1 && t.calls.applied[0] === 'es',
+    'the guard releases after the pass completes (a later re-walk still walks)');
+}
+
+// 7. Guard state is released even when the pass THROWS — otherwise one failed
+//    walk would permanently disable i18n for the session.
+{
+  const calls = { applied: [] };
+  let locale = 'en';
+  let boom = true;
+  const w = {
+    i18nDict: {},
+    globalArrangeDashboardWidgets: () => {},
+    globalArrangeActiveTripWidgets: () => {},
+  };
+  const sb = {
+    window: w,
+    TD_ATTR_BRIDGE_DICT: { en: {}, es: {} },
+    applyI18nBridge: () => {
+      if (boom) { boom = false; throw new Error('walk failed'); }
+      calls.applied.push('ok');
+    },
+    tdGetLocale: () => locale,
+    document: {},
+  };
+  vm.createContext(sb);
+  vm.runInContext(block, sb);
+  let threw = false;
+  try { w.globalReapplyI18n(); } catch (e) { threw = true; }
+  assert(threw, 'a failing walk propagates its error');
+  w.globalReapplyI18n();              // must not be short-circuited by a stale guard
+  assert(calls.applied.length === 1,
+    'the guard is released when the pass throws (i18n is not permanently disabled)');
 }
 
 console.log('index-shell-i18n.tests.js: locale-flip widget re-render contract passed');

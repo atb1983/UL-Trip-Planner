@@ -986,6 +986,55 @@ async function runTests() {
     t.assert(activeTripHint.hidden === false, 'active trip → hint shown once hydrated');
   });
 
+  // Regression (user report): the hero hint printed the crew's raw MEMBER IDS
+  // — "hike · __self__" — because it read `draft.crew` as if it were copy.
+  // A draft's crew is a comma-separated id list, and the canonical chip row
+  // painted DIRECTLY above the hint already states it properly ("Solo" /
+  // "N people" via TripSummaryChips.formatCrew), so the teaser must ask that
+  // one formatter — re-deriving a label here is how an id reached the screen.
+  // Asked at CALL time (the include order is fixed but the paint is not), and
+  // with no chip row there is nothing to tease: the part is dropped, never
+  // printed as an id.
+  await tester.group('Hero chips hint: the crew half asks the chip row, never prints a member id', (t) => {
+    const runHintText = (draft, chips) => {
+      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+      sb.sandbox.window.TripSummaryChips = chips;
+      if (draft) sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountDashboardView(sb.canvas);
+      const el = sb.canvas.querySelector('#dw-chips-hint-text');
+      return el === null ? null : String(el.textContent || '');
+    };
+
+    const soloDraft = { origin: 'PCT', activity: 'hike', startDate: '2026-08-20T06:00', crew: '__self__' };
+
+    const soloText = runHintText(soloDraft, { syncChips: function () {}, formatCrew: function () { return 'Solo'; } });
+    t.assert(soloText !== null && soloText.indexOf('Solo') !== -1,
+      "the hint carries the chip row's own crew label (got " + JSON.stringify(soloText) + ')');
+    t.assert(soloText !== null && soloText.indexOf('__self__') === -1,
+      'the raw member id never reaches the hint (got ' + JSON.stringify(soloText) + ')');
+
+    const groupDraft = { origin: 'PCT', activity: 'hike', startDate: '2026-08-20T06:00', crew: '__self__,sam,alex' };
+    const groupText = runHintText(groupDraft, { syncChips: function () {}, formatCrew: function () { return '3 people'; } });
+    t.assert(groupText !== null && groupText.indexOf('3 people') !== -1,
+      'a multi-person crew teases as the count (got ' + JSON.stringify(groupText) + ')');
+    t.assert(groupText !== null && groupText.indexOf('__self__') === -1 && groupText.indexOf('sam') === -1,
+      'and never as any of its ids (got ' + JSON.stringify(groupText) + ')');
+
+    // No chip-row formatter on the bridge → the part is omitted, not printed.
+    const bareText = runHintText(soloDraft, { syncChips: function () {} });
+    t.assert(bareText !== null && bareText.indexOf('__self__') === -1,
+      'with no chip-row formatter the crew part is dropped, not printed as an id (got ' + JSON.stringify(bareText) + ')');
+    t.assert(bareText !== null && bareText.indexOf('hike') !== -1,
+      'and the activity half still paints (got ' + JSON.stringify(bareText) + ')');
+
+    // No crew at all → the hint never grows a third segment.
+    const noCrewText = runHintText({ origin: 'PCT', activity: 'hike', startDate: '2026-08-20T06:00' },
+      { syncChips: function () {}, formatCrew: function () { return 'Solo'; } });
+    t.assert(noCrewText !== null && noCrewText.indexOf('Solo') === -1,
+      'a draft with no crew never grows a crew segment (got ' + JSON.stringify(noCrewText) + ')');
+  });
+
   // Regression (user report): the dashboard hero chip row read "⚡ Quick Trip ·
   // 14h" for an overnight plan. The dashboard handed the canonical row its
   // LENGTH but not its SHAPE, so the shared component could only read the
@@ -1501,6 +1550,68 @@ async function runTests() {
       t.assert(customize !== null, 'customize button exists');
       t.assert(/ul-cta/.test(sb.canvas._innerHTML || ''), 'customize button uses standard ul-cta modifier');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  // Group — the filter pills resolve their own labels, and the language-switch
+  // CYCLE is gone.
+  //
+  // globalUpdateCanvasTools is reached from globalArrangeDashboardWidgets,
+  // which the shell's i18n re-apply calls on a locale flip. It used to call
+  // globalReapplyI18n() back to translate the pills it had just injected, which
+  // closed a cycle with no convergence condition — measured on the built app at
+  // ~1,400 nested passes and a 38.8s frame gap per language switch. The labels
+  // are now resolved at build time, so the nested call is gone AND the pills
+  // are still correct in the active locale.
+  //
+  // Source-level here on purpose: this suite's canvas mock renders no
+  // `[data-widget-cat]` slots, so the builder legitimately produces zero pills
+  // and there is no behaviour to observe. The identical Active Trip copy of
+  // this logic — same CAT_META shape, same builder, same removed edge — is
+  // exercised for real in ActiveTripView.tests.js group 34b, which does supply
+  // slots. What matters here is that THIS file keeps the same shape and does
+  // not grow the edge back.
+  await tester.group('category pills resolve their label at build time (no nested re-apply cycle)', (t) => {
+    // Bound each slice to its own function body, and strip comments before the
+    // NEGATIVE assertions — both functions' comments name the call they no
+    // longer make ("No atReapplyI18n() here on purpose"), which a raw substring
+    // check would read as the edge still being present.
+    const stripComments = (s) => s
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
+    const bounds = (src, name) => {
+      const start = src.indexOf(name);
+      if (start === -1) return null;
+      const rest = src.slice(start + name.length);
+      const end = rest.indexOf('\nfunction ');
+      return start + name.length + (end === -1 ? rest.length : end);
+    };
+
+    const atSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+    const bStart = mjsSrc.indexOf('function globalUpdateCanvasTools');
+    const bEnd = bounds(mjsSrc, 'function globalUpdateCanvasTools');
+    const aStart = atSrc.indexOf('function atUpdateCanvasTools');
+    const aEnd = bounds(atSrc, 'function atUpdateCanvasTools');
+    t.assert(bStart !== -1 && bEnd > bStart, 'globalUpdateCanvasTools located in source (precondition)');
+    t.assert(aStart !== -1 && aEnd > aStart, 'atUpdateCanvasTools located in ActiveTripView.mjs (precondition)');
+
+    const dashFn = stripComments(mjsSrc.slice(bStart, bEnd));
+    const atFn = stripComments(atSrc.slice(aStart, aEnd));
+
+    t.assert(/window\.globalT\s*\(\s*meta\.i18nKey\s*\)/.test(dashFn),
+      'the pill label is resolved through window.globalT at BUILD time');
+    t.assert(dashFn.indexOf('globalReapplyI18n') === -1,
+      'globalUpdateCanvasTools does NOT re-enter globalReapplyI18n (the cycle edge is gone)');
+    t.assert(/<span data-i18n="'\s*\+\s*meta\.i18nKey\s*\+\s*'"/.test(dashFn),
+      'the [data-i18n] hook is retained so the document walker still owns the string');
+
+    // The Active Trip twin must stay in step — a divergence here is how the
+    // bug got written twice in the first place.
+    t.assert(/window\.globalT\s*\(\s*meta\.i18nKey\s*\)/.test(atFn),
+      'ActiveTripView.atUpdateCanvasTools resolves its pill label at build time too');
+    t.assert(atFn.indexOf('atReapplyI18n()') === -1,
+      'ActiveTripView.atUpdateCanvasTools does NOT re-enter the walker (cycle edge gone)');
+    t.assert(/<span data-i18n="'\s*\+\s*meta\.i18nKey\s*\+\s*'"/.test(atFn),
+      'ActiveTripView keeps the [data-i18n] hook on its pill label span');
   });
 
   await tester.group('canvas control alignment contract: shared height, focus, and responsive overflow stay canonical', (t) => {
