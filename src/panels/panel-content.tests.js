@@ -482,6 +482,20 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const gearKitSrc = readSrc(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
     vm.runInContext(stripEsm(gearKitSrc), sandbox, { filename: 'GearKit.mjs' });
   }
+  // Inject the ONE owner of the custom activity (js/custom-activity.mjs) whenever
+  // the loaded module consumes it. The panels and the designer read the definition
+  // through this module's frozen bridge (it is the only writer of the fact, and an
+  // inlined include cannot import — PR-SEP-91), so a sandbox that seeds
+  // localStorage WITHOUT running the real module leaves the bridge undefined and
+  // every panel answers its no-bridge branch. That is what these tests did: they
+  // kept a hand-seeded 'customActivityName' and then asserted a pill that the
+  // owner would never produce, and a delete that removed keys the owner no longer
+  // writes. Running the REAL owner (same pattern as GearKit above) is what makes
+  // these assertions about the shipped behaviour rather than about the mock.
+  if (src.indexOf('CustomActivity') !== -1) {
+    const caSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'custom-activity.mjs'), 'utf8');
+    vm.runInContext(stripEsm(caSrc), sandbox, { filename: 'custom-activity.mjs' });
+  }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) whenever
   // the loaded module consumes it — the optimizer renders the SAME dialog the
   // Gear Pack shows on row hover (user request), so tests exercise the real
@@ -3781,17 +3795,27 @@ async function runTests() {
       'clearing empties the field and returns focus for a fresh name');
     t.assert(packCss.indexOf('.td-custom-input-clear') !== -1, 'clear button has panel-scoped CSS');
 
-    // Save persists both keys (through the shared _packSet helper).
-    t.assert(pack.indexOf("_packSet(CUSTOM_PACK_NAME_KEY, name)") !== -1
-      && pack.indexOf("_packSet(CUSTOM_PACK_INTENSITY_KEY, intensityVal)") !== -1,
-      'save persists name + intensity to the canonical keys');
+    // Save persists through the ONE writer. This assertion USED to pin the panel's
+    // own `_packSet(CUSTOM_PACK_NAME_KEY, …)` calls — i.e. it pinned the second
+    // writer that D20 counted, and it went green against a panel saving into a
+    // store the designer never read. It is now pinned the other way round: the panel
+    // has no key constants and no storage writes of its own, because it has no
+    // store. That is the only shape in which two config panels cannot disagree.
+    t.assert(/CustomActivity\.save\s*\(\s*name\s*,/.test(pack),
+      'save persists name + intensity through the one writer');
+    t.assert(pack.indexOf('CUSTOM_PACK_NAME_KEY') === -1 && pack.indexOf('CUSTOM_PACK_INTENSITY_KEY') === -1,
+      'the panel keeps no storage-key constants of its own (it owns no store)');
+    t.assert(!/localStorage\s*\.\s*setItem\s*\(/.test(pack),
+      'the panel writes no storage key directly (every write goes through the owner)');
 
-    // Remove: confirmation via the shared danger dialog, then clears keys.
+    // Remove: confirmation via the shared danger dialog, then clears through the
+    // SAME writer with an empty name. Clearing is deliberately not a second code
+    // path: a clear that removed only the canonical document would leave a legacy
+    // reader reporting the activity the user had just deleted.
     t.assert(pack.indexOf("window.globalShowConfirmDialogV2") !== -1, 'remove uses the canonical confirm dialog');
     t.assert(pack.indexOf("type: 'danger'") !== -1, 'remove confirm uses the danger token');
-    t.assert(pack.indexOf("_packRemove(CUSTOM_PACK_NAME_KEY)") !== -1
-      && pack.indexOf("_packRemove(CUSTOM_PACK_INTENSITY_KEY)") !== -1,
-      'confirming remove clears customActivityName + customIntensity');
+    t.assert(/CustomActivity\.save\s*\(\s*null\s*\)/.test(pack),
+      'confirming remove clears through the one writer (both key families go together)');
 
     // The panel is registered with the right inspector.
     t.assert(shell.indexOf("registerPanel('custom-activity-pack', window.CustomActivityPackPanel)") !== -1,

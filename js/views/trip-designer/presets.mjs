@@ -318,11 +318,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   });
   if (tdActivityAvailable('custom')) {
     var customDef = tdLoadCustomActivity();
-    var customName = (customDef && (customDef.name || '').trim())
-      || ((typeof window !== 'undefined' && window.localStorage)
-        ? String(window.localStorage.getItem('customActivityName') || '').trim()
-        : '')
-      || 'Custom Activity';
+    // The owner's read, which also migrates a legacy-only device on first use. The
+    // flat-key fallback this replaces was the third reader that could answer from a
+    // store the writer had already stopped updating (D20).
+    var customName = (customDef && (customDef.name || '').trim()) || 'Custom Activity';
     suggestions.push({
       id: 'custom-activity', icon: '✏️', name: customName,
       desc: customName + ' · 2d · 8km', activity: 'custom',

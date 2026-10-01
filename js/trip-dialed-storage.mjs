@@ -167,8 +167,17 @@
     'td_widget_collapsed',
     'td_widget_groupby',
     // Custom activity pack (ActivitiesConfigPanel / CustomActivityPackPanel
-    // / Trip Designer): name + intensity + per-activity enable toggles
-    // (activity_<label>) — user-defined data that must not cross accounts
+    // / Trip Designer): the canonical document (js/custom-activity.mjs) plus the
+    // legacy flat pair it migrates off, and the per-activity enable toggles
+    // (activity_<label>) — user-defined data that must not cross accounts.
+    //
+    // The canonical document was MISSING from this list while the legacy pair was
+    // in it, so the migration made the user's custom activity the one part of this
+    // feature that was no longer account-scoped: on a shared device it outlived a
+    // sign-out and was handed to the next account. It is listed for the same reason
+    // as the pair beside it — and it is the value actually read after the migration,
+    // so it is the one that matters.
+    'td_custom_activity',
     'customActivityName',
     'customIntensity',
     // transient auth/login flags

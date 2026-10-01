@@ -141,8 +141,14 @@ function syncFileReader(loadFn) {
     assert(t, /function _activityOptions/.test(SRC)
       && /getItem\('plugin_activities'\) === 'false'/.test(SRC),
       'activity picker is gated on the Activities Customisation extension');
-    assert(t, /activity_' \+ m\.toggle/.test(SRC) && /customActivityName/.test(SRC),
-      'picker options honor activity_<Label> toggles + the saved custom activity');
+// The custom-activity half of this assertion used to name the legacy flat key
+    // (customActivityName) — i.e. it pinned the reader to the STORE, which is how a
+    // picker kept offering an activity the writer had already renamed (D20). It is
+    // repinned to the owner, because the intent was always 'honours the saved custom
+    // activity', and the store was never the point.
+  assert(t, /activity_' \+ m\.toggle/.test(SRC) && /CustomActivity\.read/.test(SRC)
+      && !/getItem\('customActivityName'\)/.test(SRC),
+      'picker options honor activity_<Label> toggles + the saved custom activity (via the ONE owner)');
     assert(t, /function _activityPickerHtml/.test(SRC)
       && /data-import-activity/.test(SRC) && /role="radiogroup"/.test(SRC),
       'review card renders an activity pill radiogroup');

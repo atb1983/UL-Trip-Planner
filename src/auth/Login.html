@@ -1674,9 +1674,14 @@
       'td_widget_visibility', 'td_widget_order',
       'td_widget_view', 'td_widget_category', 'td_widget_sort', 'td_widget_collapsed', 'td_widget_groupby',
       // Custom activity pack (ActivitiesConfigPanel / CustomActivityPackPanel
-      // / Trip Designer): name + intensity + per-activity enable toggles
-      // (activity_<label>) — user-defined data that must not cross accounts
-      'customActivityName', 'customIntensity',
+      // / Trip Designer): the canonical document (js/custom-activity.mjs) plus the
+      // legacy flat pair it migrates off, and the per-activity enable toggles
+      // (activity_<label>) — user-defined data that must not cross accounts.
+      //
+      // The canonical document belongs here for the same reason as the pair beside
+      // it: it is what is actually read after the migration, so a sign-out that
+      // missed it would hand the next account the previous user's custom activity.
+      'td_custom_activity', 'customActivityName', 'customIntensity',
       // transient auth/login flags + the shared API cache
       'show_dashboard_on_load', 'td_signed_in_once', 'has_seen_welcome_message', '__app_cache'
     ];

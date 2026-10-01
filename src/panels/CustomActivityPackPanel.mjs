@@ -1,8 +1,9 @@
 /** Shared custom activity pack inspector panel. */
 // Persistence contract shared across the Trip Designer + ActivitiesConfigPanel:
-// a custom activity is stored under customActivityName + customIntensity.
-var CUSTOM_PACK_NAME_KEY = 'customActivityName';
-var CUSTOM_PACK_INTENSITY_KEY = 'customIntensity';
+// the custom activity is ONE store with ONE writer — js/custom-activity.mjs, reached
+// through its frozen `window.CustomActivity` bridge. This panel neither reads nor
+// writes any key itself; the legacy flat pair it used to own belongs to that module,
+// which also owns the one-way migration off them.
 
 var CUSTOM_PACK_INTENSITY_META = {
   low: { label: 'LOW', flavor: '🐢 Gentle' },
@@ -10,23 +11,22 @@ var CUSTOM_PACK_INTENSITY_META = {
   high: { label: 'HIGH', flavor: '🏃 Hard' }
 };
 
-function _packGet(key) {
-  try { return window.localStorage.getItem(key) || ''; } catch (_) { return ''; }
+// The ONE reader (js/custom-activity.mjs), through its frozen bridge — this panel is
+// an INLINED include and cannot `import` (PR-SEP-91). Resolved AT CALL TIME.
+//
+// This used to read the two flat keys directly, which after the migration is not a
+// shortcut but a bug: the writer clears the flat pair, so a panel still reading it
+// would report "no custom activity" immediately after a successful save.
+function _packCurrent() {
+  if (typeof window === 'undefined' || !window.CustomActivity
+      || typeof window.CustomActivity.read !== 'function') return null;
+  return window.CustomActivity.read();
 }
-function _packSet(key, val) {
-  try { window.localStorage.setItem(key, String(val)); } catch (_) { /* private mode */ }
-}
-function _packRemove(key) {
-  try { window.localStorage.removeItem(key); } catch (_) { /* private mode */ }
-}
-
-// Normalize a stored intensity onto the low|mod|high scale.
-function _packNormalizeIntensity(val) {
-  var map = { rest: 'low', easy: 'low', moderate: 'mod', hard: 'high', extreme: 'high' };
-  var s = (map[val] || val || '').trim();
-  if (s !== 'low' && s !== 'mod' && s !== 'high') s = 'mod';
-  return s;
-}
+// `_packSet` / `_packRemove` are DELETED, not merely unused. They were the second
+// writer D20 describes, and they survived the migration as dead code — which is the
+// more dangerous form, because the next editor sees a ready-made storage helper in
+// this file and the duplicate writer is one line away from coming back. The only
+// writer of this fact is `window.CustomActivity.save` (js/custom-activity.mjs).
 
 // Escape the user-controlled name for safe HTML output at the boundary.
 function _packEscapeHtml(value) {
@@ -88,12 +88,7 @@ function _packIntensityPills(active) {
   }).join('');
 }
 
-/** Current saved custom activity, or null when none exists. */
-function _packCurrent() {
-  var name = _packGet(CUSTOM_PACK_NAME_KEY).trim();
-  if (!name) return null;
-  return { name: name, intensity: _packNormalizeIntensity(_packGet(CUSTOM_PACK_INTENSITY_KEY)) };
-}
+
 
 /** Toast via the canonical surface helper when available. */
 function _packToast(msg, type) {
@@ -106,7 +101,7 @@ function CustomActivityPackPanelMount(slotEl) {
   if (!slotEl) return;
   var current = _packCurrent();
   var hasCustom = !!current;
-  var nameValue = current ? current.name : _packGet(CUSTOM_PACK_NAME_KEY);
+  var nameValue = current ? current.name : '';
   var intensity = current ? current.intensity : 'mod';
 
   slotEl.innerHTML =
@@ -159,7 +154,9 @@ function CustomActivityPackPanelMount(slotEl) {
     });
   }
 
-  // Save → persist to customActivityName / customIntensity.
+  // Save → the ONE writer. There is deliberately no local key write: this panel and
+  // ActivitiesConfigPanel both offered to save a custom activity, and each writing its
+  // own copy is how a rename from one became invisible to the other (D20).
   function commitSave() {
     var name = nameInput ? nameInput.value.trim() : '';
     if (!name) {
@@ -169,16 +166,27 @@ function CustomActivityPackPanelMount(slotEl) {
     }
     var activeOpt = intensityGroup ? intensityGroup.querySelector('.td-int-opt.td-active') : null;
     var intensityVal = activeOpt ? activeOpt.getAttribute('data-intensity') : 'mod';
-    _packSet(CUSTOM_PACK_NAME_KEY, name);
-    _packSet(CUSTOM_PACK_INTENSITY_KEY, intensityVal);
+    // The ONE writer (js/custom-activity.mjs). This panel used to write the same two
+    // flat keys as ActivitiesConfigPanel, so the duplicate writer D20 describes was
+    // this line and the other. Resolved AT CALL TIME: an INLINED include cannot
+    // `import` (PR-SEP-91), so it goes through the frozen bridge.
+    if (typeof window !== 'undefined' && window.CustomActivity
+        && typeof window.CustomActivity.save === 'function') {
+      window.CustomActivity.save(name, intensityVal);
+    }
     _packToast('✅ ' + name + ' saved as a custom activity.', 'success');
     // Collapse into the saved pill view.
     CustomActivityPackPanelMount(slotEl);
   }
 
   function doRemove() {
-    _packRemove(CUSTOM_PACK_NAME_KEY);
-    _packRemove(CUSTOM_PACK_INTENSITY_KEY);
+    // Clearing goes through the ONE writer, so the legacy flat pair goes with the
+    // canonical document. Removing only the document would leave a legacy reader
+    // still reporting the activity the user just removed.
+    if (typeof window !== 'undefined' && window.CustomActivity
+        && typeof window.CustomActivity.save === 'function') {
+      window.CustomActivity.save(null);
+    }
     _packToast('Custom activity removed.', 'success');
     CustomActivityPackPanelMount(slotEl);
   }

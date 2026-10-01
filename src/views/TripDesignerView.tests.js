@@ -790,8 +790,27 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // The ONE owner of the custom activity (js/custom-activity.mjs). The designer's
+  // `tdLoadCustomActivity` / `tdSaveCustomActivity` are thin delegates onto it, so a
+  // sandbox without the owner answers "no custom activity defined" for every case —
+  // and these tests seed `td_custom_activity` in localStorage expecting it to be
+  // restored.
+  //
+  // Run into the EXISTING sandbox context, from a script compiled ONCE. The first
+  // attempt used `loadModuleIntoWindow`, which builds a second vm context per call —
+  // and this suite builds hundreds of sandboxes, so the suite died of heap
+  // exhaustion rather than an assertion. The owner only needs `window` and the
+  // built-ins, all of which `sb` already carries.
+  customActivityScript.runInContext(sb);
   return { sandbox: sb, canvas: canvas, win: win, localStorage: localStorageMock };
 }
+
+// The ONE owner of the custom activity, compiled once and run into every sandbox
+// (see the note at its injection point). Compiled once because this suite builds
+// hundreds of sandboxes.
+const customActivityScript = new vm.Script(stripEsm(fs.readFileSync(
+  path.join(REPO_ROOT, 'js', 'custom-activity.mjs'), 'utf8')),
+  { filename: 'custom-activity.mjs' });
 
 // The REAL GlobalLocationStore source, injected into the sandbox: the home-label
 // seams under test are read off the shipped module, so a stub cannot be made to

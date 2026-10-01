@@ -1258,7 +1258,6 @@ globalThis._tdPickerField = null;
 globalThis._tdPickerApi = null;
 globalThis._tdPickerEscapeBound = false;
 globalThis._tdRoutePickerEscapeBound = false;
-globalThis.TD_CUSTOM_ACTIVITY_KEY = 'td_custom_activity';
 globalThis.TD_WHEN_SEGMENTS = ['now', 'today', 'tomorrow', '+2'];
 globalThis.TD_WHEN_DEFAULTS = {
   now:     { durationDays: 1, label: 'RIGHT NOW' },

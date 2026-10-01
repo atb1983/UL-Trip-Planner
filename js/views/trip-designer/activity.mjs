@@ -33,17 +33,14 @@ globalThis.tdActivityStorageLabel = function tdActivityStorageLabel(activityId) 
 
 globalThis.tdHasCustomActivity = function tdHasCustomActivity() {
   var custom = tdLoadCustomActivity();
-  if (custom && (custom.name || '').trim()) return true;
-  if (typeof window === 'undefined' || !window.localStorage) return false;
-  try {
-    return !!(window.localStorage.getItem('customActivityName') || '').trim();
-  } catch (_) { return false; }
+  return !!(custom && (custom.name || '').trim());
 };
 
 globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
   // Custom-activity chips require the activities customization plugin to be
-  // ON (user request): a stale customActivityName in storage must not
-  // surface a custom-activity chip when customization is unavailable.
+  // ON (user request): a stale saved custom activity must not surface a
+  // custom-activity chip when customization is unavailable. `tdHasCustomActivity`
+  // asks the ONE owner, so "stale" now has one definition rather than one per store.
   if (activityId === 'custom') return tdIsPluginEnabled('activities') && tdHasCustomActivity();
   var label = tdActivityStorageLabel(activityId);
   if (!label) return true;
@@ -113,26 +110,30 @@ globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNa
   } catch (_) { return []; }
 };
 
+// The canonical document lives in js/custom-activity.mjs, which also owns the
+// one-way migration off the legacy flat pair. Reading it here directly is what made
+// the designer the one surface that saw a different answer from the two panels
+// (D20): it consulted the JSON and never the flat keys, while they consulted the
+// flat keys and never the JSON.
 globalThis.tdLoadCustomActivity = function tdLoadCustomActivity() {
+  if (typeof window !== 'undefined' && window.CustomActivity
+      && typeof window.CustomActivity.read === 'function') {
+    return window.CustomActivity.read();
+  }
   if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    var raw = window.localStorage.getItem(TD_CUSTOM_ACTIVITY_KEY);
-    if (!raw) return null;
-    var parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    return {
-      name: typeof parsed.name === 'string' ? parsed.name : '',
-      intensity: typeof parsed.intensity === 'string' ? parsed.intensity : ''
-    };
-  } catch (_) { return null; }
+  // No owner loaded (a bridge-less context). Report nothing rather than guessing:
+  // this function's callers write the value back, so a guess becomes a new store.
+  return null;
 };
 
+// ONE writer, shared with both config panels. The designer's copy of the store
+// is gone: it is the third writer D20 counted, and the only one that had no
+// counterpart to disagree with — which is why the drift was invisible here.
 globalThis.tdSaveCustomActivity = function tdSaveCustomActivity(name, intensity) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(TD_CUSTOM_ACTIVITY_KEY,
-      JSON.stringify({ name: name || '', intensity: intensity || '' }));
-  } catch (_) { /* storage unavailable — best-effort */ }
+  if (typeof window !== 'undefined' && window.CustomActivity
+      && typeof window.CustomActivity.save === 'function') {
+    window.CustomActivity.save(name, intensity);
+  }
 };
 
 globalThis.tdRenderCustomActivityOpt = function tdRenderCustomActivityOpt(canvasEl) {
@@ -188,13 +189,10 @@ globalThis.tdApplyCustomActivity = function tdApplyCustomActivity(canvasEl, name
 // trip state, and falls back to a real activity so a trip never dangles on
 // activity='custom' with no definition.
 globalThis.tdDeleteCustomActivity = function tdDeleteCustomActivity(canvasEl) {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.removeItem(TD_CUSTOM_ACTIVITY_KEY);
-      window.localStorage.removeItem('customActivityName');
-      window.localStorage.removeItem('customIntensity');
-    } catch (_) { /* storage unavailable — best-effort */ }
-  }
+  // Through the ONE writer, so the legacy flat pair goes with the document. This
+  // block was a FOURTH place the two key families were listed side by side, and it
+  // is the reason the legacy keys survived the migration at all.
+  tdSaveCustomActivity(null);
   // tdFirstAvailableActivity already excludes 'custom' once the definition
   // is gone, so the trip lands on a real profile (walk/hike/run/cycle).
   var fallback = (typeof tdFirstAvailableActivity === 'function')

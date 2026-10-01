@@ -1867,6 +1867,20 @@
     // have been loaded is not a bridge.
     import '/js/card-toggle.mjs';
 
+    // The ONE owner of the user's custom activity (js/custom-activity.mjs): one
+    // store, one writer, one answer. Loaded here for the same reason
+    // card-toggle.mjs is — ActivitiesConfigPanel, CustomActivityPackPanel,
+    // GearOptimizerPanel, HistoryPanel, MapPanel, SavedRoutesPanel and
+    // GearEditDialog are all INLINED includes that cannot `import` (the build
+    // strips an inlined include's import lines; `npm run audit:inlined-imports`),
+    // so they reach it through its frozen `window.CustomActivity` bridge.
+    //
+    // The widget modules import it directly, and `tdLoadCustomActivity` /
+    // `tdSaveCustomActivity` in the trip designer are now thin delegates onto the
+    // same functions — so this is the ONE writer of the fact, not a second store
+    // the legacy flat pair happens to mirror.
+    import '/js/custom-activity.mjs';
+
     import '/js/widgets/TripHistoryWidget.mjs';
     import '/js/widgets/LunarPhaseWidget.mjs';
     import '/js/widgets/GearClosetWidget.mjs';

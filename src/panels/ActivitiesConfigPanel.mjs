@@ -12,9 +12,10 @@
  *
  * Enforces the "at least one activity must remain enabled" rule (mirrors the
  * legacy Preferences handler). Also surfaces the Custom activity entry (name +
- * intensity) persisted to the same customActivityName / customIntensity keys the
- * Trip Designer stepper reads — so it works end-to-end without opening the
- * designer view.
+ * intensity) held by the ONE owner (js/custom-activity.mjs) that the Trip Designer
+ * stepper reads too — so it works end-to-end without opening the designer view. It
+ * used to persist to its own flat keys while the designer persisted to a JSON
+ * document, so a save here was invisible there (D20).
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -24,8 +25,14 @@ var ACTIVITIES_CONFIG_PANEL_ID = 'activities-config';
 
 function _activitiesConfigBuildBodyHtml() {
   var activities = (typeof window !== 'undefined' && window.UNIFIED_ACTIVITIES) || [];
-  var customName = (typeof localStorage !== 'undefined') ? (localStorage.getItem('customActivityName') || '') : '';
-  var customIntensity = (typeof localStorage !== 'undefined') ? (localStorage.getItem('customIntensity') || '') : '';
+  // The saved definition, through the ONE owner (js/custom-activity.mjs) via its
+  // frozen bridge — this panel is an INLINED include and cannot `import`
+  // (PR-SEP-91), and it is also the owner-adjacent writer, so reading the raw legacy
+  // pair here meant the panel could render a definition it had just cleared.
+  var _custom = (typeof window !== 'undefined' && window.CustomActivity
+    && typeof window.CustomActivity.read === 'function') ? window.CustomActivity.read() : null;
+  var customName = _custom ? String(_custom.name || '') : '';
+  var customIntensity = _custom ? String(_custom.intensity || '') : '';
 
   var rows = activities.map(function (act) {
     var checked = localStorage.getItem('activity_' + act.label) !== 'false';
@@ -169,10 +176,15 @@ function activitiesConfigPanelMount(slotEl) {
   if (customDelBtn && customForm && customPill) {
     customDelBtn.addEventListener('click', function () {
       var doDelete = function () {
-        try {
-          localStorage.removeItem('customActivityName');
-          localStorage.removeItem('customIntensity');
-        } catch (_) {}
+        // The ONE writer (js/custom-activity.mjs). Clearing through it is what
+        // removes the legacy flat pair as well — removing only the canonical
+        // document would leave a legacy reader still reporting the activity the
+        // user just deleted. Resolved AT CALL TIME: this panel is an INLINED
+        // include and cannot `import` (PR-SEP-91), so it goes through the bridge.
+        if (typeof window !== 'undefined' && window.CustomActivity
+            && typeof window.CustomActivity.save === 'function') {
+          window.CustomActivity.save(null);
+        }
         if (typeof globalShowToast === 'function') {
           globalShowToast('Custom activity deleted.', 'success');
         }
@@ -238,10 +250,12 @@ function activitiesConfigPanelMount(slotEl) {
       if (nameInput) nameInput.focus();
       return;
     }
-    try {
-      localStorage.setItem('customActivityName', name);
-      localStorage.setItem('customIntensity', intensity);
-    } catch (_) {}
+    // The ONE writer (js/custom-activity.mjs) — the other panel and the trip
+    // designer call the same function, so a save from any of them is the same fact.
+    if (typeof window !== 'undefined' && window.CustomActivity
+        && typeof window.CustomActivity.save === 'function') {
+      window.CustomActivity.save(name, intensity);
+    }
     if (typeof globalShowToast === 'function') {
       globalShowToast('✅ ' + name + ' saved as a custom activity.', 'success');
     }

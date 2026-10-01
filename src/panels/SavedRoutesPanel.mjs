@@ -332,8 +332,16 @@
         '<span class="sr-import-act-name">' + _esc(_actLabel(k)) + '</span>' +
         '</button>';
     }
+    // The ONE owner (js/custom-activity.mjs) via its frozen bridge — an INLINED
+    // include cannot `import` (PR-SEP-91). This read the legacy flat key, which
+    // the writer no longer maintains, so the route importer's activity picker could
+    // offer a custom activity the config panels had already renamed (D20).
     var customName = '';
-    if (typeof localStorage !== 'undefined') customName = String(localStorage.getItem('customActivityName') || '').trim();
+    if (typeof window !== 'undefined' && window.CustomActivity
+        && typeof window.CustomActivity.read === 'function') {
+      var _customDef = window.CustomActivity.read();
+      if (_customDef) customName = String(_customDef.name || '').trim();
+    }
     if (customName) {
       var cactive = current === 'custom';
       items += '<button type="button" class="sr-import-act-opt"' + (cactive ? ' active' : '') + ' data-route-activity-opt="custom" role="radio" aria-checked="' + (cactive ? 'true' : 'false') + '" title="' + _esc(customName) + '" aria-label="' + _esc(customName) + '">' +

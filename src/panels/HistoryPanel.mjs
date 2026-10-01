@@ -179,15 +179,20 @@ function _historyPanelActivityBuckets(trips) {
  *  value capitalized (legacy entries may carry free-form labels). */
 function _historyPanelActivityLabel(key, raw) {
   if (key === 'custom') {
-    try {
-      var customRaw = window && window.localStorage && window.localStorage.getItem('td_custom_activity');
-      if (customRaw) {
-        var parsed = JSON.parse(customRaw);
-        if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
-      }
-      var legacy = window && window.localStorage && window.localStorage.getItem('customActivityName');
-      if (legacy && String(legacy).trim()) return String(legacy).trim();
-    } catch (_) {}
+    // The ONE owner (js/custom-activity.mjs), reached through its frozen bridge —
+    // this panel is an INLINED include and cannot `import` (PR-SEP-91). Read at
+    // CALL TIME.
+    //
+    // This block consulted BOTH stores in order, which is the shape that hid D20:
+    // a two-store reader is self-consistent, so the drift between the stores was
+    // invisible from here while a single-store reader (the designer) saw a
+    // different answer. The owner resolves the precedence, including the migration
+    // off the legacy pair.
+    if (typeof window !== 'undefined' && window.CustomActivity
+        && typeof window.CustomActivity.read === 'function') {
+      var custom = window.CustomActivity.read();
+      if (custom && String(custom.name || '').trim()) return String(custom.name).trim();
+    }
     return 'Custom';
   }
   if (key === 'walk') return 'Walk';
