@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack Load Map — how to fill the backpack (mockup)</title>
+<style>
+  /* Self-contained mockup: the app's own tokens (src/styles/styles/_tokens.css),
+     copied here so this file renders standalone. Nothing here ships. */
+  :root {
+    --bg: #0b0f19; --card: #111a2e; --surface-2: #0f1624;
+    --accent: #06b6d4; --accent-purple: #a78bfa;
+    --success: #10b981; --text-success: #34d399;
+    --warning: #f59e0b; --text-warning: #fbbf24;
+    --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+    --border-strong: rgba(255,255,255,0.12); --border: rgba(255,255,255,0.07);
+    --surface: rgba(255,255,255,0.05);
+    --radius-sm: 8px; --radius: 12px; --radius-lg: 16px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px 64px;
+    background: radial-gradient(1200px 600px at 20% -10%, #14203a 0%, var(--bg) 60%);
+    color: var(--text-primary);
+    font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; font-family: Sora, Inter, sans-serif; }
+  h1 + p { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; max-width: 980px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+       color: var(--text-tertiary); margin: 30px 0 10px; font-weight: 700; }
+  .note { color: var(--text-tertiary); font-size: 12.5px; max-width: 980px; margin: 0 0 18px; }
+  .note code { background: var(--surface); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card {
+    background: var(--card); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden;
+  }
+  .btn {
+    min-height: 44px; padding: 0 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong); background: var(--surface);
+    color: var(--text-primary); font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .btn:hover { background: rgba(255,255,255,0.09); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-primary {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    font-weight: 600;
+  }
+  .btn-new {
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    color: #7dd3fc; font-weight: 650;
+  }
+  .btn-new::after {
+    content: "NEW"; position: absolute; top: -8px; right: -6px;
+    font-size: 8.5px; letter-spacing: .09em; font-weight: 800;
+    color: #06202a; background: var(--accent);
+    padding: 1px 4px; border-radius: 4px;
+  }
+  .mock-ico { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* ── The mock Gear Checklist footer, showing WHERE the button lives ── */
+  .mock-footer {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    background: rgba(255,255,255,.02); padding: 12px 14px; max-width: 900px;
+  }
+  .mock-footer .spacer { flex: 1; }
+  .mock-footer .cap { width: 100%; font-size: 11px; color: var(--text-tertiary); letter-spacing: .06em; text-transform: uppercase; }
+
+  /* ── The Load Map dialog ── */
+  .plm {
+    max-width: 980px; margin: 0 auto;
+    background: var(--card); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .plm-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 16px; border-bottom: 1px solid var(--border);
+  }
+  .plm-title { font-family: Sora, Inter, sans-serif; font-weight: 650; font-size: 15px; }
+  .plm-pack {
+    font-size: 11px; color: #7dd3fc; background: rgba(6,182,212,.12);
+    border: 1px solid rgba(6,182,212,.32); border-radius: 999px; padding: 2px 9px;
+  }
+  .plm-close {
+    margin-left: auto; width: 44px; height: 44px; border-radius: var(--radius-sm);
+    background: none; border: 0; color: var(--text-secondary); font-size: 15px; cursor: pointer;
+  }
+  .plm-close:hover { background: rgba(255,255,255,.07); color: var(--text-primary); }
+  .plm-sub {
+    padding: 9px 16px; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 8px 16px;
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .plm-sub b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .plm-body {
+    display: grid; gap: 0; grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  }
+  .plm-left { padding: 14px 14px 16px; border-right: 1px solid var(--border); }
+  .plm-right { padding: 14px 16px 16px; }
+  .plm-cap { margin: 0 0 8px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-tertiary); font-weight: 700; }
+  .plm-fig { display: block; width: 100%; height: auto; }
+  .plm-fig text { font-family: Inter, system-ui, sans-serif; }
+
+  /* Distribution bar */
+  .dist { margin-top: 14px; }
+  .dist-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border-strong); }
+  .dist-seg { height: 100%; }
+  .dist-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding: 0; list-style: none; }
+  .dist-legend li { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+  .dist-dot { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+  .dist-legend b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+  /* Checks */
+  .checks { margin-top: 16px; padding: 0; list-style: none; }
+  .checks li {
+    display: flex; gap: 9px; align-items: flex-start;
+    padding: 8px 10px; border-radius: var(--radius-sm);
+    font-size: 12.5px; color: var(--text-secondary);
+    border: 1px solid var(--border); margin-bottom: 6px;
+  }
+  .checks li.ok { border-color: rgba(16,185,129,.30); background: rgba(16,185,129,.06); }
+  .checks li.warn { border-color: rgba(245,158,11,.34); background: rgba(245,158,11,.07); color: var(--text-warning); }
+  .checks .ck { flex: none; font-weight: 800; }
+  .checks li.ok .ck { color: var(--text-success); }
+  .checks li.warn .ck { color: var(--text-warning); }
+  .checks b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+  /* Rules */
+  .rules { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .rules ol { margin: 0; padding: 0; list-style: none; counter-reset: rule; }
+  .rules li {
+    counter-increment: rule; position: relative;
+    padding: 6px 0 6px 30px; font-size: 12.5px; color: var(--text-secondary);
+  }
+  .rules li::before {
+    content: counter(rule); position: absolute; left: 0; top: 6px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border: 1px solid rgba(6,182,212,.4); color: #7dd3fc;
+    font-size: 10.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .rules b { color: var(--text-primary); }
+
+  /* State variants */
+  .state-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .state-card {
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    background: rgba(255,255,255,.02); padding: 16px; text-align: center;
+  }
+  .state-card .empty-t { font-weight: 650; font-size: 13px; margin: 10px 0 4px; }
+  .state-card .empty-s { color: var(--text-tertiary); font-size: 12px; max-width: 34ch; margin: 0 auto; }
+  .state-ico { width: 40px; height: 40px; margin: 0 auto; color: var(--text-tertiary); }
+
+  /* i18n switch (mockup only) */
+  .i18n-switch {
+    position: fixed; top: 14px; right: 16px; z-index: 10;
+    display: flex; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden;
+    background: var(--surface-2);
+  }
+  .i18n-switch button {
+    background: none; border: 0; color: var(--text-tertiary); font: inherit;
+    font-size: 11.5px; font-weight: 700; padding: 7px 13px; min-height: 44px; cursor: pointer;
+  }
+  .i18n-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: #7dd3fc; }
+</style>
+</head>
+<body>
+
+<div class="i18n-switch" role="group" aria-label="Mockup language">
+  <button type="button" data-lang="en" aria-pressed="true">EN</button>
+  <button type="button" data-lang="es" aria-pressed="false">ES</button>
+</div>
+
+<h1 data-i18n="title">Pack Load Map — how to fill the backpack</h1>
+<p data-i18n="lede">A read-only popup from the Gear Checklist that shows <b>where each packed item should go</b> — simulated from the user's real checklist (packed rows, real weights) and the real backpack from the closet (name, capacity, comfort load). Nothing is invented: the only new logic is a pure zone-assignment function over data the app already owns.</p>
+
+<h2>1 · The button — Gear Checklist footer, beside Summary</h2>
+<p class="note">One entry point, in the modal the user is already in. The Backpack Advisory card above it already answers <i>how full</i> and <i>how heavy</i>; this answers <i>how to distribute</i>. In the real build the icon is a <code>UL_ICONS</code> inline SVG (chrome icons are never glyphs), and the string is <code>widget.gearpack.loadmap.open</code> with an ES value in <code>js/i18n-dict.mjs</code>.</p>
+<div class="mock-footer" role="group" aria-label="Mock Gear Checklist footer">
+  <span class="cap">Gear Checklist · Edit Pack · footer</span>
+  <button type="button" class="btn">Pack All</button>
+  <button type="button" class="btn">Unpack All</button>
+  <button type="button" class="btn">Summary</button>
+  <button type="button" class="btn btn-new" data-i18n="open">🗺 Load Map</button>
+  <span class="spacer"></span>
+  <button type="button" class="btn btn-primary">Done</button>
+</div>
+
+<h2>2 · The popup — anatomy on the left, the pack on the right</h2>
+<p class="note">Sample trip: a 2-night autumn hike. Every row below is a real item from the fixture vocabulary (<code>GearKit</code> suggestions + closet items), and the pack is a real closet backpack: <b>Kestrel 48 · 48 L · ~14 kg comfort load</b>. Worn items and consumables are excluded — the map packs exactly what the Packed Items Summary counts as “In Bag”.</p>
+
+<div class="plm" role="dialog" aria-modal="true" aria-label="Pack Load Map">
+  <div class="plm-head">
+    <span class="plm-title" data-i18n="title">Pack Load Map</span>
+    <span class="plm-pack">🎒 Kestrel 48 · 48 L</span>
+    <button type="button" class="plm-close" aria-label="Close">✕</button>
+  </div>
+  <div class="plm-sub">
+    <span><b>10.5 kg</b> <span data-i18n="carried">carried</span></span>
+    <span><b>75%</b> <span data-i18n="ofComfort">of the 14 kg comfort load</span></span>
+    <span><b>19</b> <span data-i18n="placed">items placed</span></span>
+  </div>
+
+  <div class="plm-body">
+    <!-- LEFT: the anatomic view — the pack seen through the body -->
+    <div class="plm-left">
+      <p class="plm-cap" data-i18n="onBack">On your back</p>
+      <svg class="plm-fig" viewBox="0 0 240 360" role="img" aria-label="Anatomic view: the pack zones mapped onto the back, with the load path to hips and shoulders">
+        <!-- the pack, with its three zones, seen through the body -->
+        <path d="M60,72 Q60,56 80,56 L160,56 Q180,56 180,72 L180,236 Q180,266 148,268 L92,268 Q60,266 60,236 Z"
+              fill="rgba(255,255,255,0.045)" stroke="rgba(255,255,255,0.14)"/>
+        <!-- zones -->
+        <rect x="61" y="57"  width="118" height="52" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.30)" stroke-dasharray="3 3"/>
+        <rect x="61" y="109" width="118" height="82" fill="rgba(6,182,212,0.10)"    stroke="rgba(6,182,212,0.34)"/>
+        <rect x="61" y="191" width="118" height="75" fill="rgba(16,185,129,0.08)"  stroke="rgba(16,185,129,0.28)" stroke-dasharray="3 3"/>
+        <!-- the body, translucent, over the pack -->
+        <circle cx="120" cy="30" r="16" fill="rgba(248,250,252,0.10)" stroke="rgba(248,250,252,0.45)"/>
+        <path d="M88,58 Q120,44 152,58 L158,92 Q150,130 142,170 Q136,205 132,232 L126,258 Q120,272 112,272 L104,272 Q98,272 94,258 L90,232 Q86,205 80,170 Q72,130 66,92 Z"
+              fill="rgba(248,250,252,0.07)" stroke="rgba(248,250,252,0.45)"/>
+        <!-- arms -->
+        <path d="M66,92 Q56,140 54,200" fill="none" stroke="rgba(248,250,252,0.35)" stroke-width="9" stroke-linecap="round"/>
+        <path d="M174,92 Q184,140 186,200" fill="none" stroke="rgba(248,250,252,0.35)" stroke-width="9" stroke-linecap="round"/>
+        <!-- spine -->
+        <line x1="120" y1="56" x2="120" y2="276" stroke="rgba(248,250,252,0.30)" stroke-dasharray="1 5" stroke-width="2"/>
+        <g stroke="rgba(248,250,252,0.30)" stroke-width="1.5">
+          <line x1="114" y1="70"  x2="126" y2="70"/><line x1="114" y1="88"  x2="126" y2="88"/>
+          <line x1="114" y1="106" x2="126" y2="106"/><line x1="114" y1="124" x2="126" y2="124"/>
+          <line x1="114" y1="142" x2="126" y2="142"/><line x1="114" y1="160" x2="126" y2="160"/>
+          <line x1="114" y1="178" x2="126" y2="178"/><line x1="114" y1="196" x2="126" y2="196"/>
+          <line x1="114" y1="214" x2="126" y2="214"/><line x1="114" y1="232" x2="126" y2="232"/>
+        </g>
+        <!-- shoulder straps -->
+        <path d="M74,60 Q120,46 166,60 L164,76 Q120,62 76,76 Z" fill="rgba(6,182,212,0.22)" stroke="rgba(6,182,212,0.5)"/>
+        <!-- hip belt -->
+        <rect x="52" y="230" width="136" height="26" rx="10" fill="rgba(167,139,250,0.20)" stroke="rgba(167,139,250,0.5)"/>
+        <rect x="28" y="233" width="26" height="20" rx="6" fill="rgba(167,139,250,0.12)" stroke="rgba(167,139,250,0.4)"/>
+        <rect x="186" y="233" width="26" height="20" rx="6" fill="rgba(167,139,250,0.12)" stroke="rgba(167,139,250,0.4)"/>
+        <!-- load-path arrows -->
+        <line x1="146" y1="150" x2="128" y2="150" stroke="#7dd3fc" stroke-width="2" marker-end="url(#arrC)"/>
+        <line x1="96"  y1="243" x2="104" y2="262" stroke="#c4b5fd" stroke-width="2" marker-end="url(#arrP)"/>
+        <line x1="144" y1="243" x2="136" y2="262" stroke="#c4b5fd" stroke-width="2" marker-end="url(#arrP)"/>
+        <defs>
+          <marker id="arrC" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#7dd3fc"/></marker>
+          <marker id="arrP" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#c4b5fd"/></marker>
+        </defs>
+        <!-- zone labels with leader lines -->
+        <g font-size="10" fill="#c4b5fd">
+          <line x1="181" y1="83"  x2="196" y2="83"  stroke="rgba(167,139,250,0.4)"/>
+          <text x="198" y="80">TOP</text><text x="198" y="91" font-weight="700" fill="#f8fafc">1.1 kg</text>
+          <line x1="181" y1="150" x2="196" y2="150" stroke="rgba(6,182,212,0.4)"/>
+          <text x="198" y="147" fill="#7dd3fc">CORE</text><text x="198" y="158" font-weight="700" fill="#f8fafc">5.5 kg</text>
+          <line x1="181" y1="228" x2="196" y2="228" stroke="rgba(16,185,129,0.4)"/>
+          <text x="198" y="225" fill="#6ee7b7">BOTTOM</text><text x="198" y="236" font-weight="700" fill="#f8fafc">1.7 kg</text>
+        </g>
+        <!-- anatomy captions -->
+        <g font-size="9" fill="#64748b">
+          <text x="8" y="66">shoulders ≈25%</text>
+          <text x="8" y="248">hips ≈70%</text>
+          <text x="126" y="118" fill="#7dd3fc">between the shoulder blades,</text>
+          <text x="126" y="129" fill="#7dd3fc">tight to the spine</text>
+          <text x="100" y="300" fill="#64748b">T4–L2 · the load rides the body's centre</text>
+          <text x="104" y="330" fill="#64748b">vertebrae: T1 … L4</text>
+        </g>
+      </svg>
+
+      <!-- distribution bar -->
+      <div class="dist">
+        <p class="plm-cap" data-i18n="distribution">Load distribution</p>
+        <div class="dist-bar" role="img" aria-label="Load distribution: core 52%, bottom 16%, top 11%, side pockets 9%, hip belt 5%, strapped 5%, lid 2%">
+          <span class="dist-seg" style="width:52%; background:#22d3ee"></span>
+          <span class="dist-seg" style="width:16%; background:#34d399"></span>
+          <span class="dist-seg" style="width:11%; background:#a78bfa"></span>
+          <span class="dist-seg" style="width:9%;  background:#f59e0b"></span>
+          <span class="dist-seg" style="width:5%;  background:#c4b5fd"></span>
+          <span class="dist-seg" style="width:5%;  background:#64748b"></span>
+          <span class="dist-seg" style="width:2%;  background:#94a3b8"></span>
+        </div>
+        <ul class="dist-legend">
+          <li><span class="dist-dot" style="background:#22d3ee"></span>Core <b>5.5 kg · 52%</b></li>
+          <li><span class="dist-dot" style="background:#34d399"></span>Bottom <b>1.7 kg · 16%</b></li>
+          <li><span class="dist-dot" style="background:#a78bfa"></span>Top <b>1.1 kg · 11%</b></li>
+          <li><span class="dist-dot" style="background:#f59e0b"></span>Side <b>1.0 kg · 9%</b></li>
+          <li><span class="dist-dot" style="background:#c4b5fd"></span>Hip belt <b>0.5 kg · 5%</b></li>
+          <li><span class="dist-dot" style="background:#64748b"></span>Strapped <b>0.5 kg · 5%</b></li>
+          <li><span class="dist-dot" style="background:#94a3b8"></span>Lid <b>0.2 kg · 2%</b></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- RIGHT: the pack cross-section, every real item placed -->
+    <div class="plm-right">
+      <p class="plm-cap" data-i18n="inside">Inside the pack</p>
+      <svg class="plm-fig" viewBox="0 0 280 330" role="img" aria-label="Pack cross-section: nineteen items placed in the bottom, core, top, lid, hip belt and side pocket zones">
+        <defs>
+          <pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="rgba(255,255,255,0.03)"/>
+            <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.10)" stroke-width="2"/>
+          </pattern>
+        </defs>
+        <!-- lid pocket -->
+        <rect x="72" y="6" width="136" height="34" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
+        <text x="78" y="20" font-size="9" fill="#64748b" letter-spacing="1">LID · 0.2 kg</text>
+        <g font-size="9.5" fill="#f8fafc">
+          <rect x="78" y="24" width="58" height="13" rx="4" fill="rgba(148,163,184,0.18)"/>
+          <text x="82" y="33">Map · 120 g</text>
+          <rect x="140" y="24" width="58" height="13" rx="4" fill="rgba(148,163,184,0.18)"/>
+          <text x="144" y="33">Sunscreen · 90 g</text>
+        </g>
+        <!-- body -->
+        <path d="M62,50 L218,50 L212,252 Q211,270 193,270 L87,270 Q69,270 68,252 Z"
+              fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)"/>
+        <!-- the edge that faces the back -->
+        <rect x="62" y="50" width="12" height="202" fill="url(#hatch)"/>
+        <text x="68" y="155" font-size="8.5" fill="#64748b" transform="rotate(-90 68 155)" text-anchor="middle">against your back</text>
+        <!-- zone separators + labels -->
+        <line x1="76" y1="132" x2="214" y2="132" stroke="rgba(255,255,255,0.10)" stroke-dasharray="4 4"/>
+        <line x1="76" y1="206" x2="214" y2="206" stroke="rgba(255,255,255,0.10)" stroke-dasharray="4 4"/>
+        <g font-size="9" font-weight="700">
+          <text x="196" y="64"  fill="#c4b5fd">TOP · 1.1 kg</text>
+          <text x="196" y="146" fill="#7dd3fc">CORE · 5.5 kg</text>
+          <text x="196" y="220" fill="#6ee7b7">BOTTOM · 1.7 kg</text>
+        </g>
+        <!-- TOP zone chips -->
+        <g font-size="9.5" fill="#f8fafc">
+          <rect x="80"  y="58"  width="110" height="20" rx="5" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.35)"/>
+          <text x="86" y="71">Rain Shell</text><text x="178" y="71" text-anchor="end" fill="#94a3b8">300 g</text>
+          <rect x="80"  y="82"  width="110" height="20" rx="5" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.35)"/>
+          <text x="86" y="95">Down Parka</text><text x="178" y="95" text-anchor="end" fill="#94a3b8">450 g</text>          <rect x="80" y="106" width="110" height="20" rx="5" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.35)"/>
+          <text x="86" y="119">First Aid</text><text x="178" y="119" text-anchor="end" fill="#94a3b8">250 g</text>
+        </g>
+        <!-- (headlamp + repair share the top zone's last row) -->
+        <g font-size="9.5" fill="#f8fafc">
+          <rect x="80"  y="106" width="53" height="20" rx="5" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.35)"/>
+          <text x="84" y="119">Headlamp</text><text x="128" y="119" text-anchor="end" fill="#94a3b8">60 g</text>
+          <rect x="137" y="106" width="53" height="20" rx="5" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.35)"/>
+          <text x="141" y="119">Repair</text><text x="185" y="119" text-anchor="end" fill="#94a3b8">80 g</text>
+        </g>
+        <!-- CORE zone chips -->
+        <g font-size="9.5" fill="#f8fafc">
+          <rect x="80" y="140" width="118" height="20" rx="5" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.4)"/>
+          <text x="86" y="153">Food · 3 days</text><text x="192" y="153" text-anchor="end" fill="#94a3b8">2.3 kg</text>
+          <rect x="80" y="164" width="118" height="20" rx="5" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.4)"/>
+          <text x="86" y="177">Tent 2P</text><text x="192" y="177" text-anchor="end" fill="#94a3b8">1.8 kg</text>
+          <rect x="80" y="188" width="58" height="20" rx="5" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.4)"/>
+          <text x="84" y="201">Reservoir</text><text x="132" y="201" text-anchor="end" fill="#94a3b8">1 L</text>
+          <rect x="142" y="188" width="56" height="20" rx="5" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.4)"/>
+          <text x="146" y="201">Cook Kit</text><text x="192" y="201" text-anchor="end" fill="#94a3b8">400 g</text>
+        </g>
+        <!-- BOTTOM zone chips -->
+        <g font-size="9.5" fill="#f8fafc">
+          <rect x="80" y="212" width="118" height="20" rx="5" fill="rgba(16,185,129,0.13)" stroke="rgba(16,185,129,0.35)"/>
+          <text x="86" y="225">Sleeping Bag</text><text x="192" y="225" text-anchor="end" fill="#94a3b8">780 g</text>
+          <rect x="80" y="236" width="58" height="20" rx="5" fill="rgba(16,185,129,0.13)" stroke="rgba(16,185,129,0.35)"/>
+          <text x="84" y="249">Pad</text><text x="132" y="249" text-anchor="end" fill="#94a3b8">450 g</text>
+          <rect x="142" y="236" width="56" height="20" rx="5" fill="rgba(16,185,129,0.13)" stroke="rgba(16,185,129,0.35)"/>
+          <text x="146" y="249">Camp Shoes</text><text x="192" y="249" text-anchor="end" fill="#94a3b8">350 g</text>
+          <rect x="80" y="258" width="58" height="20" rx="5" fill="rgba(16,185,129,0.13)" stroke="rgba(16,185,129,0.35)"/>
+          <text x="84" y="271">Socks</text><text x="132" y="271" text-anchor="end" fill="#94a3b8">90 g</text>
+        </g>
+        <!-- side pockets -->
+        <rect x="12" y="118" width="42" height="92" rx="9" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
+        <text x="18" y="132" font-size="8.5" fill="#64748b" letter-spacing="1">SIDE</text>
+        <rect x="24" y="140" width="18" height="52" rx="6" fill="rgba(245,158,11,0.16)" stroke="rgba(245,158,11,0.45)"/>
+        <text x="33" y="170" font-size="9" fill="#fbbf24" text-anchor="middle" transform="rotate(-90 33 170)">1 L</text>
+        <rect x="226" y="118" width="42" height="92" rx="9" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
+        <text x="232" y="132" font-size="8.5" fill="#64748b" letter-spacing="1">SIDE</text>
+        <text x="247" y="166" font-size="9" fill="#94a3b8" text-anchor="middle">empty</text>
+        <!-- trekking poles, strapped outside -->
+        <line x1="222" y1="258" x2="246" y2="306" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-linecap="round"/>
+        <line x1="232" y1="258" x2="256" y2="306" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-linecap="round"/>
+        <text x="224" y="322" font-size="8.5" fill="#64748b">poles · 480 g</text>
+        <!-- hip belt -->
+        <rect x="40" y="280" width="200" height="26" rx="10" fill="rgba(167,139,250,0.16)" stroke="rgba(167,139,250,0.45)"/>
+        <text x="48" y="296" font-size="9" fill="#c4b5fd" letter-spacing="1">HIP BELT · 0.5 kg</text>
+        <rect x="96" y="285" width="56" height="16" rx="5" fill="rgba(167,139,250,0.12)" stroke="rgba(167,139,250,0.35)"/>
+        <text x="100" y="296" font-size="9" fill="#f8fafc">Snacks 300 g</text>
+        <rect x="156" y="285" width="56" height="16" rx="5" fill="rgba(167,139,250,0.12)" stroke="rgba(167,139,250,0.35)"/>
+        <text x="160" y="296" font-size="9" fill="#f8fafc">Phone 180 g</text>
+      </svg>
+
+      <!-- checks -->
+      <ul class="checks">
+        <li class="ok"><span class="ck">✓</span><span><b>Core carries 5.5 kg (52%)</b> — the heaviest zone sits between your shoulder blades, tight to the spine. Guide: 40–55%.</span></li>
+        <li class="ok"><span class="ck">✓</span><span><b>Top holds 1.1 kg (11%)</b> — well under the ~25% top-heavy guide, so the pack will not pull you backwards.</span></li>
+        <li class="ok"><span class="ck">✓</span><span><b>10.5 kg carried vs the Kestrel 48's ~14 kg comfort load</b> — 75%, inside its envelope.</span></li>
+        <li class="warn"><span class="ck">!</span><span><b>1 L rides in a side pocket</b> — 1 kg at the pack's edge adds sway even with the reservoir in the core. Move it inside on technical terrain.</span></li>
+      </ul>
+
+      <!-- rules -->
+      <div class="rules">
+        <p class="plm-cap" data-i18n="rules">The five rules</p>
+        <ol>
+          <li><b data-i18n="r1">Heavy in the middle.</b> <span data-i18n="r1s">40–55% of the load between the shoulder blades, tight to the spine — the body carries weight there best.</span></li>
+          <li><b data-i18n="r2">Light and bulky low.</b> <span data-i18n="r2s">The sleep system and camp-only gear ballast the pack without raising the centre of gravity.</span></li>
+          <li><b data-i18n="r3">The top is for the trail.</b> <span data-i18n="r3s">Rain, warmth, first aid — what you reach for while moving, never more than ~25% of the load.</span></li>
+          <li><b data-i18n="r4">Hips do the work.</b> <span data-i18n="r4s">70–80% of the load transfers through the hip belt to your pelvis; snacks, phone and camera ride it.</span></li>
+          <li><b data-i18n="r5">Water low and central.</b> <span data-i18n="r5s">1 L = 1 kg. A reservoir against your back beats bottles on the sides — less sway, better balance.</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3 · States</h2>
+<div class="state-grid">
+  <div class="state-card">
+    <svg class="state-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6">
+      <rect x="9" y="8" width="22" height="26" rx="6"/><path d="M9 16 h22 M15 8 v8 M25 8 v8"/>
+    </svg>
+    <p class="empty-t" data-i18n="emptyT">Nothing packed yet</p>
+    <p class="empty-s" data-i18n="emptyS">Mark items in the checklist and the map shows where each one goes — with the real weights.</p>
+  </div>
+  <div class="state-card">
+    <svg class="state-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6">
+      <circle cx="20" cy="20" r="13"/><path d="M20 13 v8 M20 26 v.5"/>
+    </svg>
+    <p class="empty-t" data-i18n="noBpT">No backpack in the closet</p>
+    <p class="empty-s" data-i18n="noBpS">The map needs the pack itself — add a backpack (with capacity and comfort load) and the silhouette sizes to it.</p>
+  </div>
+  <div class="state-card">
+    <svg class="state-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M8 30 L16 10 L24 22 L30 14 L34 30 Z"/><path d="M8 34 h26"/>
+    </svg>
+    <p class="empty-t" data-i18n="overT">Over the comfort load</p>
+    <p class="empty-s" data-i18n="overS">The load-path bars turn red zone by zone, so the user sees WHICH zone to lighten — not just that the pack is heavy.</p>
+  </div>
+</div>
+
+<h2>4 · Implementation notes (proposal)</h2>
+<p class="note">
+<b>Read-only, like the advice card — it reads, it never computes a mutation.</b>
+The population is the same one the Packed Items Summary already counts as “In Bag” (<code>_packSummaryModel</code>):
+packed, not worn, not consumable. Weights come from <code>gearRowWeight</code> (recorded weight, else
+<code>GearKit.estimatedWeight(name, layerClass)</code> — the engine's answer, so the map can never disagree with a
+recommendation row). The backpack is the closet pack found by <code>_isCarryItem</code>, carrying its real
+<code>capacityL</code> and <code>comfortWeightG</code>; ghost (not-in-closet) rows still appear, flagged like the
+advisory flags them. The zone assignment is ONE pure function — <code>assignPackZone(item, { layer, weightG, isConsumable, isWorn })</code> —
+over the existing layer vocabulary (<code>bag</code>/<code>pad</code> → bottom, <code>food</code>/<code>stove</code>/<code>cookware</code>/<code>tent</code>/<code>filter</code> → core,
+<code>shell</code>/<code>first</code>/<code>light</code>/<code>nav</code>/<code>sun</code>/<code>repair</code> → top (the lid pocket included), small <code>acc</code>/snacks/phone → hip belt,
+<code>bottle</code> → side pockets, poles → strapped), unit-tested like GearPackCore's pure seams.
+Suggested home: <code>src/views/widgets/GearLoadMapWidget.mjs</code>, rendered through the shared dialog pattern
+(<code>role="dialog"</code>, focus trap, ESC, 44 px close), i18n keys <code>widget.gearpack.loadmap.*</code> EN+ES in <code>js/i18n-dict.mjs</code>.
+No new storage, no new writes. A future “Auto-pack” would go through the ONE mutation seam
+(<code>gearPackChecklistMutation</code>) — deliberately not proposed here.
+</p>
+<p class="note">
+<b>Honesty of copy:</b> the rules are widely used trail guidance, stated as guides with ranges (40–55%, ~25%, 70–80%),
+not medical claims; the checks are computed from the user's own weights, and an item with no recorded weight and no
+catalog match estimates 0 g and says so rather than guessing. All item names are escaped at the output boundary
+(<code>textContent</code>/<code>_esc</code>) — the SVG chips are generated markup.
+</p>
+
+<script>
+  /* Mockup-only EN/ES switch: demonstrates the i18n contract (every user-facing
+     string has both locales). The real build resolves these from js/i18n-dict.mjs. */
+  var I18N = {
+    en: {
+      title: 'Pack Load Map — how to fill the backpack',
+      lede: 'A read-only popup from the Gear Checklist that shows where each packed item should go — simulated from the user\u2019s real checklist (packed rows, real weights) and the real backpack from the closet (name, capacity, comfort load). Nothing is invented: the only new logic is a pure zone-assignment function over data the app already owns.',
+      open: '\uD83D\uDDFA Load Map', carried: 'carried', ofComfort: 'of the 14 kg comfort load', placed: 'items placed',
+      onBack: 'On your back', inside: 'Inside the pack', distribution: 'Load distribution', rules: 'The five rules',
+      r1: 'Heavy in the middle.', r1s: '40–55% of the load between the shoulder blades, tight to the spine — the body carries weight there best.',
+      r2: 'Light and bulky low.', r2s: 'The sleep system and camp-only gear ballast the pack without raising the centre of gravity.',
+      r3: 'The top is for the trail.', r3s: 'Rain, warmth, first aid — what you reach for while moving, never more than ~25% of the load.',
+      r4: 'Hips do the work.', r4s: '70–80% of the load transfers through the hip belt to your pelvis; snacks, phone and camera ride it.',
+      r5: 'Water low and central.', r5s: '1 L = 1 kg. A reservoir against your back beats bottles on the sides — less sway, better balance.',
+      emptyT: 'Nothing packed yet', emptyS: 'Mark items in the checklist and the map shows where each one goes — with the real weights.',
+      noBpT: 'No backpack in the closet', noBpS: 'The map needs the pack itself — add a backpack (with capacity and comfort load) and the silhouette sizes to it.',
+      overT: 'Over the comfort load', overS: 'The load-path bars turn red zone by zone, so the user sees WHICH zone to lighten — not just that the pack is heavy.'
+    },
+    es: {
+      title: 'Mapa de carga — cómo llenar la mochila',
+      lede: 'Un popup de solo lectura desde la lista de equipo que muestra dónde va cada objeto preparado — simulado desde tu lista real (objetos preparados, pesos reales) y la mochila real del armario (nombre, capacidad, carga cómoda). Nada se inventa: la única lógica nueva es una función pura de asignación de zona sobre datos que la app ya posee.',
+      open: '\uD83D\uDDFA Mapa de carga', carried: 'de carga', ofComfort: 'de la carga cómoda de 14 kg', placed: 'objetos colocados',
+      onBack: 'Sobre tu espalda', inside: 'Dentro de la mochila', distribution: 'Distribución de carga', rules: 'Las cinco reglas',
+      r1: 'Lo pesado, en el centro.', r1s: 'El 40–55% de la carga entre los omóplatos, pegado a la columna — el cuerpo soporta mejor el peso ahí.',
+      r2: 'Lo ligero y voluminoso, abajo.', r2s: 'El sistema de sueño y el equipo de campamento lastran la mochila sin subir el centro de gravedad.',
+      r3: 'Arriba es para el sendero.', r3s: 'Lluvia, abrigo, botiquín — lo que necesitas mientras caminas, nunca más del ~25% de la carga.',
+      r4: 'Las caderas hacen el trabajo.', r4s: 'El 70–80% de la carga se transfiere por el cinturón de cadera a la pelvis; snacks, móvil y cámara van ahí.',
+      r5: 'El agua, baja y centrada.', r5s: '1 L = 1 kg. Una bolsa de hidratación contra la espalda vence a las botellas de los lados — menos balanceo, mejor equilibrio.',
+      emptyT: 'Nada preparado todavía', emptyS: 'Marca objetos en la lista y el mapa muestra dónde va cada uno — con los pesos reales.',
+      noBpT: 'Sin mochila en el armario', noBpS: 'El mapa necesita la propia mochila — añade una mochila (con capacidad y carga cómoda) y la silueta se ajusta a ella.',
+      overT: 'Por encima de la carga cómoda', overS: 'Las barras de carga se ponen rojas zona por zona, para ver QUÉ zona aligerar — no solo que la mochila pesa.'
+    }
+  };
+  var switchBtns = document.querySelectorAll('.i18n-switch button');
+  for (var i = 0; i < switchBtns.length; i++) {
+    switchBtns[i].addEventListener('click', function () {
+      var lang = this.getAttribute('data-lang');
+      var dict = I18N[lang] || I18N.en;
+      var nodes = document.querySelectorAll('[data-i18n]');
+      for (var j = 0; j < nodes.length; j++) {
+        var k = nodes[j].getAttribute('data-i18n');
+        if (dict[k] != null) nodes[j].textContent = dict[k];
+      }
+      document.documentElement.lang = lang;
+      for (var m = 0; m < switchBtns.length; m++) {
+        switchBtns[m].setAttribute('aria-pressed', String(switchBtns[m] === this));
+      }
+    });
+  }
+</script>
+</body>
+</html>
