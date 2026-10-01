@@ -151,6 +151,13 @@
   .pop-acts { padding: 11px 13px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
   .pop-note { padding: 0 13px 11px; color: var(--text-tertiary); font-size: 11px; }
 
+  /* The card STATES the active mode; it does not own a control for it. The
+     strategy selector lives in the pack and nowhere else — one control, one
+     owner. A caption cannot be mistaken for a switch or a chip. */
+  .mode-cap { margin: 0 0 10px; font-size: 11.5px; color: var(--text-tertiary); }
+  .mode-cap-k { text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
+  .mode-cap-hint { color: var(--text-tertiary); }
+
   /* Collapsible head. Stands in for the app's ONE shared toggle
      (js/card-toggle.mjs -> .br-card-toggle, styled by one rule set in
      src/styles/styles/_panel-primitives.css). Per that contract: aria-expanded
@@ -271,13 +278,8 @@ rows, so it is available in <em>every</em> mode.</p>
     </div>
     <div class="card-body">
 
-      <button type="button" class="chip" id="gp-strat-trigger-demo"
-              aria-haspopup="dialog" aria-expanded="false"
-              aria-label="Pack strategy: Recommended" title="Pack strategy: Recommended">
-        <span aria-hidden="true">🎒</span>
-        <span>Recommended</span>
-        <span class="chev" aria-hidden="true">▾</span>
-      </button>
+      <p class="mode-cap"><span class="mode-cap-k">Showing</span> Recommended
+        <span class="mode-cap-hint">— change this in the pack</span></p>
 
       <div class="advice wx-picks" style="margin-top:11px">
         <div class="advice-h">
@@ -317,7 +319,10 @@ rows, so it is available in <em>every</em> mode.</p>
           <span class="advice-t">Switching to Ultralight would save 180 g</span>
           <span class="save">−180 g</span>
         </div>
-        <p class="tiny" style="margin:0">Two swaps cover the whole difference.</p>
+        <p class="tiny" style="margin:0">
+          Two swaps cover the whole difference. Ultralight itself is set in the
+          pack — <button type="button" class="link" style="min-height:0;padding:0">open the pack</button>.
+        </p>
         <ul class="swap">
           <li>
             <span class="drop">UL Canister Stove</span>
@@ -354,11 +359,8 @@ rows, so it is available in <em>every</em> mode.</p>
         <span>Based on fallback conditions — live weather is unavailable.</span>
       </div>
 
-      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false"
-              aria-label="Pack strategy: Recommended" title="Pack strategy: Recommended">
-        <span aria-hidden="true">🎒</span><span>Recommended</span>
-        <span class="chev" aria-hidden="true">▾</span>
-      </button>
+      <p class="mode-cap"><span class="mode-cap-k">Showing</span> Recommended
+        <span class="mode-cap-hint">— change this in the pack</span></p>
 
       <div class="advice wx-picks" style="margin-top:11px">
         <div class="advice-h">
@@ -433,11 +435,7 @@ boxes is the failure mode this session already produced twice (a fabricated
       <span class="card-sub">All set</span>
     </div>
     <div class="card-body">
-      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false" aria-label="Pack strategy: Ultralight"
-              title="Pack strategy: Ultralight">
-        <span aria-hidden="true">🎒</span><span>Ultralight</span>
-        <span class="chev" aria-hidden="true">▾</span>
-      </button>
+      <p class="mode-cap"><span class="mode-cap-k">Showing</span> Ultralight</p>
       <div class="empty">
         <div class="empty-t">Nothing worth swapping</div>
         <p class="empty-s">
@@ -691,34 +689,31 @@ section inside that render, and is never computed from a half-ticked checklist.
 
 <h2>Notes</h2>
 <p class="note">
-<strong>Toggle semantics.</strong> The rows read as switches but are
+<strong>No strategy pill in this card.</strong> The card states which mode it is
+answering ("Showing Recommended") and never offers a selector. The strategy
+control lives in the pack and nowhere else — one control, one owner. A card that
+both reports the mode and lets you change it is two sources of truth wearing one
+card, and the mode's own answer is already the card's body, so a selector inside
+it duplicates what the content says. Suggestions point at the pack instead.
+</p>
+<p class="note">
+<strong>Toggle semantics.</strong> The popover rows read as switches but are
 <code>role="radio"</code> in a <code>radiogroup</code>, because the state is
-one-of-three and both toggles off means Manual. Two mutually exclusive
-<code>aria-pressed</code> switches would announce as two independent switches, and
-"turning one on silently turns the other off" is not expressible — nor is Manual,
-if both can be off. ARIA describes the interaction; CSS describes the look. See
-<code>docs/gear-pack-card-audit-spec-2026-09.md</code> §9.3.
+one-of-three and both toggles off means Your pack. Two mutually exclusive
+<code>aria-pressed</code> switches would announce as two independent switches,
+and "turning one on silently turns the other off" is not expressible — nor is
+Your pack, if both can be off. See the audit spec §9.3.
 </p>
 <p class="note">
 <strong>Where Undo went.</strong> Removed from the popover, <em>moved to the
-card</em> (last card above). <code>_restorePackPreApply</code> is one-shot — it
-deletes <code>snap.preApply</code> so a second Undo cannot replay a stale map — and
-it is the only recovery from a bulk write. The card's "Add all to checklist"
-<em>drops items</em>, so deleting the recovery instead of moving it would make one
-mis-tap destroy a hand-built pack. Spec §9.4.
+card</em>. <code>_restorePackPreApply</code> is one-shot and is the only recovery
+from a bulk write; "Add all to checklist" drops items, so deleting the recovery
+instead of moving it would make one mis-tap destroy a hand-built pack. Spec §9.4.
 </p>
 <p class="note">
-<p class="note">
-<strong>Base state plus one overlay.</strong> "Your pack" is not a third peer — it
-is the <em>absence</em> of an overlay, which is exactly why it gets no switch pill.
-A switch means "this overlay is showing"; no switch means nothing is overlaid. Both
-switches off plus the plain row highlighted reads as Your pack. The stored value
-stays <code>manual</code>: a <strong>label</strong> change only, with no migration,
-because a user data key is never renamed for a wording preference.
-</p>
 <strong>Persisted already.</strong> The selection writes
 <code>td_gear_pack_strategy</code> via <code>_setGearMode</code>
-(<code>GearPackCore.mjs:1626</code>), read by <code>_gearMode</code> (":1611"), which
-already carries a rename alias (<code>balanced → recommended</code>). No new key, no
-migration.
+(<code>GearPackCore.mjs:1626</code>), read by <code>_gearMode</code> (":1611"),
+which already carries a rename alias (<code>balanced → recommended</code>). No new
+key, no migration.
 </p>

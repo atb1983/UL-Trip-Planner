@@ -150,9 +150,11 @@ Mode-aware, per the mode's own semantics:
    `map[name] === true` read reports a ticked item as unpacked whenever the
    stored key is decorated or case-variant. Two surfaces carried that bug.
    Enforced by `npm run audit:gear-storage-ownership`.
-7. **One strategy owner.** Both the chip and the card write through
-   `_gearMode()`; neither keeps a private copy. *Verify:* changing the mode in
-   either surface repaints the other.
+7. **One strategy control, in the pack only.** The card **states** the active mode
+   ("Showing Recommended") and never offers a selector; it reads `_gearMode()` and
+   never writes it. The pack's chip is the only control. *Verify:* no
+   `role="radio"` / `aria-checked` / mode-setter anywhere in the card, and the card
+   repaints when the mode changes in the pack.
 8. **Collapse is the shared toggle.** `wireCardToggle` + `.br-card-toggle`, own
    key `td_pack_advice_expanded`, **missing key = expanded**, wired on every
    build, never re-wired over a patched card. A second owner or local CSS copy
@@ -227,9 +229,13 @@ recovery is the one-shot Undo (§9.4), which is what makes immediate acceptable.
 Worth re-testing on a real 16-item checklist; if it proves twitchy, the confirm
 dialog already exists.
 
-**7.3 Two strategy controls — DECIDED: keep both.** The chip stays in the pack and the
-card also changes the mode: one writer (`_gearMode`), two controls. Each must
-reflect a change made in the other — see invariant 7.
+**7.3 Strategy control — DECIDED: the pack only, no pill in the card.** An earlier
+answer had two controls (chip in the pack, chip in the card) writing one value;
+that is now reversed. The card states the mode and never sets it. A card that both
+reports the mode and offers a selector is two sources of truth in one surface, and
+the mode's answer is already the card's own body — a selector inside it duplicates
+what the content says. Suggestions point at the pack instead ("Ultralight would save
+180 g" links to the pack's control). See invariant 7.
 
 ## 8. Reviewer sign-off
 
@@ -301,6 +307,17 @@ the icons are hand-inlined emoji where the standing rule asks for `UL_ICONS` SVG
 family). It is the same row this work restyles, so folding it in is cheap — but it
 is **pre-existing debt**, recorded here rather than silently absorbed into the
 card's diff.
+
+### 9.1d No strategy pill in the card
+
+The card carries **no** strategy selector. It states which mode it is answering
+("Showing Recommended") as a plain caption and links out to the pack for changes.
+
+This supersedes the earlier "the chip lives in the new card" decision. What tipped
+it: the mode's answer is already the card's body, so a selector inside the card
+repeats its own content, and a control that both reports and sets is two sources of
+truth in one surface. The card remains the only **writer** of pack changes; it just
+does not own the strategy control.
 
 ### 9.2 Removed controls
 
