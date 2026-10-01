@@ -751,6 +751,11 @@ function _injectActiveTripStyles() {
     '.atf-cond-more-lbl { font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }' +
     '.atf-cond-more-chev { font-size:10px; line-height:1; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-detail { margin-top:8px; }' +
+    // The no-payload state. Sized like the card's other body blocks so the head
+    // + body keep the card's rhythm rather than collapsing to a bare line.
+    '.atf-cond-empty { padding:10px 12px; text-align:center; }' +
+    '.atf-cond-empty-msg { font-size:11px; color:var(--text-secondary, #94a3b8); }' +
+    '.atf-cond-empty-hint { margin-top:4px; font-size:10px; color:var(--text-tertiary, #64748b); }' +
     // The Conditions head's ↻. Sized and spaced like the head's other controls
     // (`br-card-toggle` is a 22×22 chevron in the same row), and it is a sibling
     // of the day label — not a child of it — so clicking it cannot be read as a
@@ -1428,7 +1433,46 @@ function _atfCondRefreshHtml(draft) {
 
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
   try {
-    if (!wData || typeof wData !== 'object') return '';
+    // NO PAYLOAD IS A STATE, NOT AN ABSENCE. This used to `return ''`, which left
+    // `[data-atf-cond-slot]` at zero characters: the Conditions section simply
+    // vanished from the pane — no heading, no explanation, nothing to tap.
+    // Measured on the served app: with the demo provider answering (no key) the
+    // card rendered 2164 chars; with a key CONFIGURED and the live fetch not yet
+    // landed (or failed), `getWeatherData` answers null and the whole card
+    // disappeared — the section you configured an API key FOR. The pane still
+    // reserves the slot, so the user is left looking at a gap.
+    //
+    // So the card renders its head and says which of the two it is: a fetch in
+    // flight is a loading state, a settled-with-nothing fetch is unavailable,
+    // and the hint names the two things that actually cause it. The ↻ rides in
+    // the head when one is possible, so the empty state is also the way back.
+    if (!wData || typeof wData !== 'object') {
+      var atfLoading = (typeof window !== 'undefined' && window.__tdForecastFetched === false);
+      var atfEmpty = '<div class="atf-cond-empty">'
+        + '<div class="atf-cond-empty-msg">'
+        + _esc(_t(
+          atfLoading ? 'widget.activeTrip.conditions.loading' : 'widget.activeTrip.conditions.unavailable',
+          atfLoading ? 'Fetching conditions for this trip…' : 'Conditions are not available for this trip right now.'
+        ))
+        + '</div>'
+        + (atfLoading ? '' : '<div class="atf-cond-empty-hint">'
+          + _esc(_t('widget.activeTrip.conditions.unavailableHint',
+            'Check your connection or your weather API key, then refresh.')) + '</div>')
+        + '</div>';
+      return '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
+        + '<div class="atf-card-head">'
+        + '<span class="atf-card-title"><span class="atf-chip">🌤️</span> '
+        + _esc(_t('widget.activeTrip.conditions.title', 'Conditions')) + '</span>'
+        + '<span class="atf-cond-head-right">'
+        + _atfCondRefreshHtml(draft)
+        + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="'
+        + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="'
+        + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
+        + '</span>'
+        + '</div>'
+        + atfEmpty
+        + '</div>';
+    }
     var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
     var days = Array.isArray(wData.days) ? wData.days : [];
     // Per-day narrowing (user request 2026-09): when a day pill is active,
@@ -1730,7 +1774,18 @@ function _atfDeployOrReview() {
 // are unacknowledged. Same real seams as the full card.
 function _atfConditionsCompactHtml(draft, wData, state) {
   try {
-    if (!wData || typeof wData !== 'object') return '';
+    // Same defect as the full card, same fix: a payload that never arrived is a
+    // STATE, not an absence. `return ''` made this strip vanish silently instead
+    // of saying it has nothing.
+    if (!wData || typeof wData !== 'object') {
+      var atfCompactLoading = (typeof window !== 'undefined' && window.__tdForecastFetched === false);
+      return '<div class="atf-cond-compact atf-cond-empty"><span class="atf-cond-empty-msg">'
+        + _esc(_t(
+          atfCompactLoading ? 'widget.activeTrip.conditions.loading' : 'widget.activeTrip.conditions.unavailable',
+          atfCompactLoading ? 'Fetching conditions for this trip…' : 'Conditions are not available for this trip right now.'
+        ))
+        + '</span></div>';
+    }
     var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
     var days = Array.isArray(wData.days) ? wData.days : [];
     var startDay = _atfForecastStartDay(days, draft);
