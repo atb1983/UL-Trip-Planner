@@ -3708,6 +3708,39 @@ async function runTests() {
     }
   });
 
+  // A payload that never arrived is a STATE. Both AT conditions renderers used
+  // to `return ''` on a null payload, which left the section EMPTY rather than
+  // absent-looking-by-design: measured on the served app, `[data-atf-cond-slot]`
+  // went to 0 characters and `data-atf-card="conditions"` disappeared entirely
+  // whenever the live fetch had not landed (or failed) — i.e. exactly when the
+  // user had configured a weather key and was waiting for it.
+  await tester.group('Conditions: a missing payload renders a state, not nothing', (t) => {
+    const strip = (s2) => s2.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
+    t.assert(!/if \(!wData \|\| typeof wData !== 'object'\) return '';/.test(mjsSrc),
+      'no renderer returns an empty string for a missing payload');
+    const card = strip(mjsSrc.slice(mjsSrc.indexOf('function _atfConditionsCardHtml')));
+    t.assert(/widget\.activeTrip\.conditions\.unavailable/.test(card),
+      'the card states that conditions are unavailable');
+    t.assert(/widget\.activeTrip\.conditions\.loading/.test(card),
+      'and distinguishes a fetch in flight from one that settled with nothing');
+    t.assert(/data-atf-card="conditions"/.test(card.slice(0, 2600)),
+      'the empty state still emits the card + its head, so the section is present');
+    t.assert(/_atfCondRefreshHtml\(draft\)/.test(card.slice(0, 2600)),
+      'and carries the ↻, so the empty state is also the way back');
+    t.assert(/widget\.activeTrip\.conditions\.unavailableHint/.test(card),
+      'the hint names what to check (connection / API key)');
+
+    // Both new strings need both locales.
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const k of ['widget.activeTrip.conditions.loading',
+      'widget.activeTrip.conditions.unavailable',
+      'widget.activeTrip.conditions.unavailableHint']) {
+      const en = dict.indexOf("'" + k + "': '");
+      t.assert(en !== -1, k + ' has an entry');
+      t.assert(dict.indexOf("'" + k + "': '", en + 1) !== -1, k + ' has a SECOND entry (the es block)');
+    }
+  });
+
   return tester.report();
 }
 
