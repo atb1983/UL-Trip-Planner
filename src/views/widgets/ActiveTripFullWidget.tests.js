@@ -3182,28 +3182,37 @@ async function runTests() {
       'one stylesheet rule hides the whole region');
 
     // ── (c) The control itself: ▾/▸, aria-expanded, its OWN key ──────────
-    t.assert(cond.chev.textContent === '▾' && cond.more.getAttribute('aria-expanded') === 'true',
-      'the detail starts expanded (▾) — a missing key means expanded elsewhere too');
-    t.assert(!cond.classes['atf-cond-detail-collapsed'],
-      'nothing is collapsed on first paint');
+    // COLLAPSED BY DEFAULT (user request). This flipped from "a missing key
+    // means expanded" — the detail is a SECOND, inner level, and opening the
+    // card used to open it too, so the card arrived already tall. The KEY and
+    // its persistence are unchanged; only the no-key-yet answer flipped, and the
+    // shipped markup agrees (▸ + aria-expanded="false") so the pre-hydration
+    // paint matches what the wirer will decide.
+    t.assert(cond.chev.textContent === '▸' && cond.more.getAttribute('aria-expanded') === 'false',
+      'the detail starts COLLAPSED (▸) — a missing key now means collapsed');
+    t.assert(cond.classes['atf-cond-detail-collapsed'] === true,
+      'the region is collapsed on first paint');
     t.assert(typeof cond.handlers['more:click'] === 'function', 'the detail row is wired');
     cond.handlers['more:click']({ stopPropagation: function () {} });
-    t.assert(cond.chev.textContent === '▸' && cond.more.getAttribute('aria-expanded') === 'false'
-      && cond.classes['atf-cond-detail-collapsed'] === true,
-      'clicking collapses the region (▸ + the card class)');
-    t.assert(run.sb.storage['td_atf_cond_details_expanded'] === '0',
-      'the detail collapse persists under its own key');
+    t.assert(cond.chev.textContent === '▾' && cond.more.getAttribute('aria-expanded') === 'true'
+      && !cond.classes['atf-cond-detail-collapsed'],
+      'clicking EXPANDS the region (▾ + the card class cleared)');
+    t.assert(run.sb.storage['td_atf_cond_details_expanded'] === '1',
+      'the detail expansion persists under its own key');
     t.assert(run.sb.storage['td_atf_cond_card_expanded'] === undefined,
       'the card-level key is untouched by the detail control');
     cond.handlers['more:click']({ stopPropagation: function () {} });
-    t.assert(cond.chev.textContent === '▾' && !cond.classes['atf-cond-detail-collapsed'],
-      'a second click restores the region');
+    t.assert(cond.chev.textContent === '▸' && cond.classes['atf-cond-detail-collapsed'] === true,
+      'a second click collapses it again');
 
     // The card control is a different level and moves nothing here: collapsing
     // the CARD hides its children by style, it must not rewrite the detail key.
+    // Compared against the value the detail control actually left, rather than
+    // a hardcoded one — the invariant is "untouched", not "a particular value".
+    const detailKeyBefore = run.sb.storage['td_atf_cond_details_expanded'];
     cond.handlers['card:click']({ stopPropagation: function () {} });
     t.assert(run.sb.storage['td_atf_cond_card_expanded'] === '0'
-      && run.sb.storage['td_atf_cond_details_expanded'] === '1',
+      && run.sb.storage['td_atf_cond_details_expanded'] === detailKeyBefore,
       'collapsing the card leaves the detail key alone (two independent levels)');
 
     // ── (d) A persisted collapse re-applies on the next mount ────────────
@@ -3739,6 +3748,42 @@ async function runTests() {
       t.assert(en !== -1, k + ' has an entry');
       t.assert(dict.indexOf("'" + k + "': '", en + 1) !== -1, k + ' has a SECOND entry (the es block)');
     }
+  });
+
+  // Three fixes from the reported markup. The pane ORDER one is pinned as a
+  // source assertion on purpose: the companion card only renders when the
+  // tripDialer plugin + its bridge are present, so a DOM-order assertion would
+  // pass vacuously on any page where it is absent — which is exactly the shape
+  // of bug this repo keeps hitting.
+  await tester.group('AT pane: companion card above Conditions; detail collapsed by default', (t) => {
+    const iComp = mjsSrc.indexOf("'<div class=\"atf-companion-host\">'");
+    const iCond = mjsSrc.indexOf("'<div data-atf-cond-slot>'");
+    t.assert(iComp !== -1 && iCond !== -1, 'both blocks are emitted by this pane');
+    t.assert(iComp < iCond,
+      'the Trip Dialer companion card is emitted ABOVE the Conditions slot (user request)');
+
+    // COLLAPSED BY DEFAULT, and the shipped markup agrees with the wirer so the
+    // pre-hydration paint matches what the wirer decides.
+    t.assert(/aria-expanded="false" aria-controls="atf-cond-detail"/.test(mjsSrc),
+      'the detail row ships aria-expanded="false"');
+    const mark = mjsSrc.slice(mjsSrc.indexOf('class="atf-cond-more"'), mjsSrc.indexOf('class="atf-cond-more"') + 700);
+    t.assert(mark.indexOf(">\u25B8<") !== -1 || mark.indexOf('▸') !== -1,
+      'and ships the ▸ chevron that matches a collapsed region');
+    const wire = mjsSrc.slice(mjsSrc.indexOf('function _wireAtfCondDetail'), mjsSrc.indexOf('function _wireAtfCardToggles'));
+    t.assert(/var expanded = false;/.test(wire),
+      'a missing key now means COLLAPSED (user request)');
+    t.assert(/ATF_COND_DETAIL_KEY/.test(wire) && /stored !== '0'/.test(wire),
+      'the stored key still wins in BOTH directions — only the no-key answer flipped');
+
+    // The leftover [api-key:diag] traces were TEMP DIAGNOSTIC console.error
+    // calls; the user reported them as red console errors on a HEALTHY key
+    // (configured=true). Debug traces must not paint the console red.
+    const apiKeys = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'panels', 'ApiKeysPanel.mjs'), 'utf8');
+    t.assert(apiKeys.indexOf('[api-key:diag]') === -1,
+      'ApiKeysPanel carries no [api-key:diag] trace left');
+    t.assert(apiKeys.indexOf('TEMP DIAGNOSTIC') === -1,
+      'and no TEMP DIAGNOSTIC scaffolding');
   });
 
   return tester.report();
