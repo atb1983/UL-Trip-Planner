@@ -30,7 +30,7 @@ import { _getGhostPacked, _ghostWeight, _readConfirmState, _persistConfirm, gear
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
-import { _buildPackSummaryModalHtml, _wirePackSummaryActions } from '/js/widgets/GearPackRender.mjs';
+import { _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard } from '/js/widgets/GearPackRender.mjs';
 // Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
 // is THIS card's target (base pack weight, carry only) — it used to be a local
 // 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
@@ -98,15 +98,44 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return closet;
   }
 
+  // Ghost-packed NOT-IN-CLOSET items (td_gear_packed_missing) as `_ghost` rows.
+  //
+  // This is ONE rule for two callers, and it has to be one: the pack's own
+  // summary overlay is handed the CANVAS list (which already carries ghost rows)
+  // while this card's summary is handed `_getGearItems()` (the universe, which
+  // does not) — so the same dialog dropped packed rows depending on who opened
+  // it (user report: "I have elements packed but I don't see them in the
+  // summary"). A name already backed by a row is never added twice, so a list
+  // that already carries the ghost is unchanged.
+  function _withGhostRows(items) {
+    var out = Array.isArray(items) ? items.slice() : [];
+    var seen = {};
+    var i;
+    for (i = 0; i < out.length; i++) {
+      seen[_normGearName((out[i] && (out[i].name || out[i].item || out[i]._name)) || '')] = 1;
+    }
+    var ghostMap = {};
+    try { ghostMap = _getGhostPacked() || {}; } catch (_) {}
+    for (var gk in ghostMap) {
+      if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
+      var gKey = _normGearName(gk);
+      if (!gKey || seen[gKey]) continue;
+      seen[gKey] = 1;
+      var gd = ghostMap[gk];
+      // The shared seam, for the same reason as the Category card: a 0 g
+      // placeholder must not read as 0 g here while the other card knows better.
+      out.push({ name: gk, item: gk, _name: gk, category: gd && gd.cat, weight: _ghostWeight(gd, gk), _ghost: true });
+    }
+    return out;
+  }
+
   // The weight card's item list = planned trip gear UNION the owned closet
   // (when a plan exists), deduped by normalized name — the SAME resolution
   // GearPackWidget._getGearItems uses. Before this, the card only read
   // window.lastApiResult.totalList, a Plan-Trip dashboard global; on the
   // Active Trip view it is absent, so a fully-packed pack rendered as "Pack
-  // is empty" (user report). With no plan the closet is the list.
-  // Ghost-packed NOT-IN-CLOSET items (td_gear_packed_missing) are injected
-  // as _ghost rows (skipping any name already backed by a real row) so a
-  // ghost-only pack still computes its weight and isn't flagged empty.
+  // is empty" (user report). With no plan the closet is the list, plus the
+  // ghost rows every summary needs.
   function _getItems() {
     try {
       var items = [];
@@ -124,18 +153,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         seen[key] = 1;
         items.push(closet[ci]);
       }
-      var ghostMap = _getGhostPacked();
-      for (var gk in ghostMap) {
-        if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
-        var gKey = _normGearName(gk);
-        if (!gKey || seen[gKey]) continue;
-        seen[gKey] = 1;
-        var gd = ghostMap[gk];
-        // The shared seam, for the same reason as the Category card: a 0 g
-        // placeholder must not read as 0 g here while the other card knows better.
-        items.push({ name: gk, item: gk, weight: _ghostWeight(gd, gk), _ghost: true });
-      }
-      return items;
+      return _withGhostRows(items);
     } catch (_) {}
     return [];
   }
@@ -254,10 +272,14 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     try {
       if (typeof document === 'undefined' || !document.createElement || !document.body) return;
       // The shared builder keys rows by _name (the pack's checklist shape) —
-      // the weight card's items use name/item, so stamp the key first.
+      // the weight card's items use name/item, so stamp the key first. Every
+      // PACKED row has to be in this list or the dialog silently omits it, so a
+      // ghost-packed placeholder is merged in here too (`_withGhostRows`), not
+      // only on the path that built the list itself.
       var stamped = [];
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
+      var rows = _withGhostRows(Array.isArray(items) ? items : []);
+      for (var i = 0; i < rows.length; i++) {
+        var it = rows[i];
         if (!it) continue;
         stamped.push(it._name ? it : Object.assign({}, it, { _name: it.name || it.item || '' }));
       }
@@ -274,6 +296,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // Gear Pack checklist and the optimizer's own summary use, so this
       // surface is not a third design for the same dialog.
       _wirePackSummaryActions(ov, { title: 'Packed Items Summary' });
+      // The Category Distribution card — the same `.gc-card` the Gear Checklist
+      // used to dock in its side column, now docked in the summary it belongs to.
+      // Mounted on OPEN (this overlay is created per open), so the card's
+      // no-rebuild paths are never asked to survive a repaint they cannot see.
+      _mountSummaryCategoryCard(ov);
       ov.addEventListener('click', function (e) {
         if (!e) return;
         var t = e.target;
@@ -288,6 +315,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 
   function _closePackSummary() {
+    if (_gwSummaryOv) {
+      // The dock's teardown is the widget's own documented unmount, so its
+      // per-slot memo does not outlive the node it describes.
+      _unmountSummaryCategoryCard(_gwSummaryOv);
+    }
     if (_gwSummaryOv && _gwSummaryOv.parentNode) {
       try { _gwSummaryOv.parentNode.removeChild(_gwSummaryOv); } catch (_) {}
     }

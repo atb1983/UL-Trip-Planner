@@ -286,9 +286,18 @@ function renderGearPackEditFooter(footEl, context) {
   // request an emoji, and `npm run audit:emoji-presentation` fails on the bare
   // form. Every other glyph here is Emoji_Presentation by default and owes no
   // selector.
+  // An empty CHECKLIST is not an empty LIST. In an auto mode the list on screen
+  // is the recommendation set, so "No items in your checklist yet" sat under six
+  // packable rows with every bulk action disabled (user report, switching manual
+  // → "Show Recommendations": the progress card "is not updated"). The packable
+  // count is already computed above from the VISIBLE rows, so the status line
+  // states what is actually on screen; the checklist is honestly empty either way
+  // — this says both, where the old line said one and hid the other.
   var progressStatus = '<span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + (hasChecklist
     ? esc(tFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: shownPacked, total: shownTotal, pct: shownPct }))
-    : esc(t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet')));
+    : (visibleNames.length > 0
+      ? esc(tFormat('widget.gearpack.modal.progressEmptyList', 'Nothing packed yet \u2014 {n} items listed', { n: visibleNames.length }))
+      : esc(t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet'))));
   var emptyHint = t('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
   var disabledAttrs = function (disabled) {
     return disabled
@@ -581,7 +590,7 @@ function createGearPackEditModalController(adapter) {
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
         '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || 'Pack breakdown') + '">' +
-          '<div data-gp-em-weight></div><div data-gp-em-advisory></div><div data-gp-em-category></div>' +
+          '<div data-gp-em-weight></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
         '</aside>' +
       '</div>' +
       '<footer class="gp-em-foot"></footer>';
