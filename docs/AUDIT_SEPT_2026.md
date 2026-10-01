@@ -1022,10 +1022,10 @@ family, not uniformly.
 | D13 | `tripDialer` | C5 | medium | The rule engine and its dismissal store exist twice | PR-SEP-9 ✅ |
 | D14 | `tripDialer` (store owned by `tips`) | C1, C6 | high | `td_tips_viewed` has no writer, so "never opened Tips" can never clear | PR-SEP-10 ✅ |
 | D15 | `tripDialer` | C1, C5 | high | Badges are counted in a dialect `AchievementRepository` does not write, so the rule never fires | PR-SEP-10 ✅ |
-| D16 | `insights` | C9 | medium | The plugin's only sidebar surface is rendered by nothing | PR-SEP-11 |
-| D17 | `insights` | C4, C5 | high | Two `globalShowPanel` implementations; the Active Trip one is installed last | PR-SEP-11 |
-| D18 | `insights` | C5 | low | The full panel carries a second copy of the pitch scorers and a fallback advisory engine | PR-SEP-11 |
-| D19 | `adventureTeam` | C3, C2 | high | A crew write the server rejects is announced as saved | PR-SEP-12 |
+| D16 | `insights` | C9 | medium | The plugin's only sidebar surface is rendered by nothing | PR-SEP-11 ✅ |
+| D17 | `insights` | C4, C5 | high | Two `globalShowPanel` implementations; the Active Trip one is installed last | PR-SEP-11 ✅ |
+| D18 | `insights` | C5 | low | The full panel carries a second copy of the pitch scorers and a fallback advisory engine | PR-SEP-11 ✅ |
+| D19 | `adventureTeam` | C3, C2 | high | A crew write the server rejects is announced as saved | PR-SEP-12 ✅ |
 | D20 | `activities` | C4, C2 | medium | One custom activity, two writers inside the plugin, a third store in the designer | PR-SEP-13 |
 | D21 | `activities` | C9 | low | The plugin's second panel is not in the ownership contract | PR-SEP-13 |
 | D22 | `lifetime` | C9 | medium | `slot-trends-at` is a declared widget surface with no widget | PR-SEP-14 |
@@ -1333,6 +1333,11 @@ was not remembered; the fixture, the catalogue and the sidebar disagree, and not
 `data-panel-name="insights"` element the AT-25 surface names, and the FullWidget bridge resolves
 `globalShowPanel('insights')`; the missing piece is only the way in.
 
+> **✅ RESOLVED — PR-SEP-11 (D16).** Shipped `9b23d84d`. The declared `insights` surface now has its way
+> in: `RailMounts.mjs:350` carries the Smart Insights tab, and the Active Trip mounts its FullWidget at
+> `at-insp-insights` (`ActiveTripView.mjs:9428`). The panel itself was always sound — the finding was only
+> that nothing rendered it.
+
 #### D17 — two `globalShowPanel` implementations, and the Active Trip one is installed last
 
 **Severity** high · **Class** C4, C5 · **PR-SEP-11**
@@ -1371,6 +1376,15 @@ falls into "show the first inline panel", depending on which implementation is i
 does substitute a first panel. *Suspected:* which one is installed at a given moment — that depends
 on module evaluation order (both live in the shell's module block), and it is the one live check
 PR-SEP-11 must make before choosing the merge direction.
+
+> **✅ RESOLVED — PR-SEP-11 (D17).** Shipped `9b23d84d`. `TripDialedBridge.register()` is a plain
+> `window[name] = value`, so the id has one slot and two writers, and index-shell.html's include order made
+> the Active Trip copy win. The AT's routing is now an explicit BRANCH inside the shell's implementation
+> (`src/shell/InspectorSlot.mjs:1167`) and `ActiveTripView.mjs` no longer assigns the global at all. The
+> defect was a correctness bug, not a style one: the AT copy had no WidgetRegistry FullWidget bridge, so for
+> an id that matched nothing it substituted `keys[0]` — the FIRST inline panel — and `pitch` / `journal`
+> are ids only the bridge can open, so after entering an Active Trip a rail click could land on an
+> unrelated panel. `shell.tests.js` 1142/0.
 
 #### D18 — the full panel carries a second copy of the pitch scorers
 
@@ -1463,6 +1477,11 @@ with local caches `crew_explorers_list` and `crew_partners_list` (both registere
 **Job** — plan: the roster and its weights feed readiness (`crewCount`) and the pack's companion
 weight.
 
+> **✅ RESOLVED — PR-SEP-11 (D18).** Shipped `a56bc4ed`. The six scorers have one owner,
+> `src/views/widgets/insightsPitchScoring.mjs`, so the score the widget's advisory derives and the score the
+> full panel reports are the same computation. `insights-pitch-scoring-one-owner.tests.js` 5/0,
+> `InsightsFullWidget.tests.js` 33/0, `InsightsWidget.tests.js` 80/0.
+
 #### D19 — a crew write the server rejects is announced as saved
 
 **Severity** high · **Class** C3, C2 · **PR-SEP-12**
@@ -1515,6 +1534,18 @@ fixture's surface lists for this plugin.
 
 **Job** — the plugin configures which activity profiles the rest of the app may offer: the
 per-activity toggles and the user's one custom activity.
+
+> **✅ RESOLVED — PR-SEP-12.** Shipped `d8ab948b`. `_persistMember`, `_deleteServerMember` and
+> `_persistOrder` now await the RPC and report what happened: the three `callback(true)` catch arms are
+> gone, replaced by `_writeOutcome(false, 'offline' | 'server-rejected' | 'unavailable')`. A refused write
+> is **queued** rather than lost — the crew family is an upsert by `memberId`, so replay can never
+> duplicate — and the three kinds (`crew.save`, `crew.delete`, `crew.reorder`) are declared in
+> `js/offline-outbox.mjs:54-56`. A refused DELETE restores the row, so the roster keeps agreeing with the
+> server rather than showing a member that is not there.
+> `CrewPanel.write-outcome.tests.js` covers all of it — including a mutation case that restores the old
+> `callback(true)` catch and asserts the refusal is then reported as success (7/0), and
+> `CrewPanel.tests.js` 32/0. The property that mattered is the *absence* of a success callback on a
+> failed write: a localStorage save is a cache, not an oracle.
 
 #### D20 — one custom activity, two writers inside the plugin, a third store in the designer
 
@@ -4669,8 +4700,8 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-8** → §25.8 | The closet stops maintaining a mirror that does not exist, and merges what it is sent | D9, D11 (C9, C5) | medium | — |
 | **PR-SEP-9** → §25.9 | One gear count and one dismissal store in the Trip Dialer — **D12 landed `3f3edc70`, D13 landed (one rule table, one owner)** | D12, D13 (C4, C5) | medium ✅ | — |
 | **PR-SEP-10** → §25.10 | The dialer's borrowed facts are read in their owner's shape — **landed** | D14, D15 (C1, C5) | high ✅ | — |
-| **PR-SEP-11** → §25.11 | One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer | D16, D17, D18 (C9, C4, C5) | high | — |
-| **PR-SEP-12** → §25.12 | A rejected crew write stops being reported as saved | D19 (C3, C2) | high | — |
+| **PR-SEP-11** → §25.11 | One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer **— landed `9b23d84d + a56bc4ed`** | D16, D17, D18 (C9, C4, C5) | high ✅ | — |
+| **PR-SEP-12** → §25.12 | A rejected crew write stops being reported as saved **— landed `d8ab948b`** | D19 (C3, C2) | high ✅ | — |
 | **PR-SEP-13** → §25.13 | One custom activity, one writer, one store | D20, D21 (C4, C9) | medium | — |
 | **PR-SEP-14** → §25.14 | The Trends surface gets a widget or goes | D22, D24 (C9) | medium | — |
 | **PR-SEP-15** → §25.15 | One trip-distance accessor, one trip-count reconciliation, and the registry/fixture mirror check | D23, D25, D26 (C4, C5, C9) | medium | — |
@@ -4751,6 +4782,8 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack **— landed `6c59e2f3`** | D117 (C5) | low ✅ | PR-SEP-73 |
 | **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing **— landed `331ba2c9`** | D118 (C3, C7) | high ✅ | PR-SEP-60 |
 | **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix **— landed `8565913f`** | D119 (C1, C5) | high ✅ | PR-SEP-91 |
+| **PR-SEP-93** → §25.93 | The strategy menu borrowed the page's text tokens while painting its own hardcoded background, so two tiers sat under the AA floor in all 17 colour tints — and it marked the wrong rows | D120 (C5) | medium | PR-SEP-90 |
+| **PR-SEP-94** → §25.94 | Four surfaces caption the pack's list and were synchronised by a canvas re-mount, so a change with no write behind it moved one of them and left the rest frozen | D121 (C1, C5) | medium | PR-SEP-93 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -9543,7 +9576,7 @@ predicate than a third copy of it.
 
 ### 25.11 PR-SEP-11: One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer
 
-**Fixes** audit §7.2 **D16, D17, D18** (C9, C4, C5) · **high** · no dependencies · series index: §17 · **spec: §25.11**.
+**Fixes** audit §7.2 **D16, D17, D18** (C9, C4, C5) · **high** · no dependencies · series index: §17 · **spec: §25.11** · **landed `9b23d84d` (D16, D17) + `a56bc4ed` (D18)**.
 
 #### Scope
 
@@ -9658,7 +9691,7 @@ the only finding in the batch whose symptom a user can hit by clicking a rail ta
 
 ### 25.12 PR-SEP-12: A rejected crew write stops being reported as saved
 
-**Fixes** audit §7.4 **D19** (C3, C2) · **high** · no dependencies · series index: §17 · **spec: §25.12**.
+**Fixes** audit §7.4 **D19** (C3, C2) · **high** · no dependencies · series index: §17 · **spec: §25.12** · **landed `d8ab948b`**.
 
 #### Scope
 
