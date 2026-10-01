@@ -103,6 +103,22 @@
   }
   .acts { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
 
+  /* Collapsible head. Stands in for the app's ONE shared toggle
+     (js/card-toggle.mjs -> .br-card-toggle, styled by one rule set in
+     src/styles/styles/_panel-primitives.css). Per that contract: aria-expanded
+     tracks the state, the glyph flips, and state persists under the card's OWN
+     td_*_expanded key where a MISSING key means EXPANDED. */
+  .pc-head {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    min-height: 44px; padding: 12px 14px;
+    background: none; border: 0; border-bottom: 1px solid var(--border);
+    color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
+  }
+  .pc-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pc-head .chev { margin-left: auto; transition: transform .15s ease; }
+  .pc-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+  .pc-collapsed .card-head { display: none; }
+
   /* Weather-triggered additions. TWO tiers, because the engine has two:
      the requirement ladder ("Needed") and the advisory-only triggers
      ("Suggested"). Collapsing them would overstate the plan — only the rain and
@@ -392,6 +408,119 @@ inline on the category header instead, visible in every mode.
     <div style="padding:0 12px 12px"><div class="gbar" style="width:17%; background:#34d399"></div></div>
   </div>
 </div>
+
+<h2>5 · One card, three modes — the mode decides what help you need</h2>
+<p class="note">
+This is the part that makes the card coherent rather than a feature list. The
+strategy mode already determines what is left for a card to say:
+<strong>Manual</strong> means you chose every item, so the only useful help is
+swaps. <strong>Recommended</strong> is a <em>list</em> — it deliberately writes
+nothing — so the help is "show me". <strong>Ultralight</strong> rebuilds the pack,
+so the help is "accept it". The card mirrors the chip's own semantics rather than
+inventing a second set of rules.
+</p>
+
+<div class="grid">
+
+  <div class="card">
+    <button type="button" class="pc-head" aria-expanded="true">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">Manual · 2 swaps</span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="card-body">
+      <p class="tiny" style="margin:0 0 10px">
+        You picked every item yourself, so these are the only trades available.
+      </p>
+      <div class="advice">
+        <div class="advice-h">
+          <span class="advice-t">2 swaps would save 180 g</span>
+          <span class="save">−180 g</span>
+        </div>
+        <ul class="swap">
+          <li><span class="drop">UL Canister Stove</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="add">Soak Container</span>
+              <button type="button" class="btn btn-mini">Swap</button></li>
+          <li><span class="drop">2.5 L Water Bag</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="add">Compact Stove</span>
+              <button type="button" class="btn btn-mini">Swap</button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="pc-head" aria-expanded="true">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">Recommended</span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="card-body">
+      <div class="advice" style="border-color:rgba(255,255,255,.10);
+              background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));">
+        <div class="advice-h"><span class="advice-t">6 items recommended for this trip</span></div>
+        <p class="tiny" style="margin:0">
+          Showing these does <strong>not</strong> change your pack — it only lists
+          what the engine suggests, so you can decide.
+        </p>
+        <div class="acts">
+          <button type="button" class="btn btn-primary">Show recommendations</button>
+        </div>
+      </div>
+      <p class="tiny" style="margin:11px 0 0">
+        2 of the 6 are items you already own.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="pc-head" aria-expanded="true">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">Ultralight</span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="card-body">
+      <div class="advice">
+        <div class="advice-h">
+          <span class="advice-t">Ultralight rebuilds your pack at 2.9 kg</span>
+          <span class="save">−600 g</span>
+        </div>
+        <p class="tiny" style="margin:0">
+          One lightest pick per layer. This <strong>replaces</strong> your current
+          checklist — 4 items would be dropped.
+        </p>
+        <ul class="swap">
+          <li><span class="tier tier-opt">Drops</span><span class="drop">2.5 L Water Bag</span></li>
+          <li><span class="tier tier-opt">Drops</span><span class="drop">Down Parka</span></li>
+        </ul>
+        <div class="acts">
+          <button type="button" class="btn btn-primary">Add all to checklist</button>
+          <button type="button" class="btn">Preview first</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card pc-collapsed">
+    <button type="button" class="pc-head" aria-expanded="false">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">6 recommendations</span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+  </div>
+
+</div>
+
+<p class="note" style="margin-top:12px">
+Last card is the <strong>collapsed</strong> state — the user opts out of the whole
+thing and it costs one 44px row. Per the shared toggle's contract the state lives
+in the card's own <code>td_pack_advice_expanded</code> key and a
+<strong>missing key means expanded</strong>, so the card is useful on first sight
+and a returning user who closed it stays closed. It must be wired on every build
+and never re-wired over a patched card.
+</p>
 
 <h2>4 · Where Category Distribution goes</h2>
 <p class="note">
