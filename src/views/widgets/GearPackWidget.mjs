@@ -2062,7 +2062,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // ── A bulk pack mutation repaints the SIDE STACK ─────────────────────────
   // A pack has three cards stating it: the pack canvas, the modal's own aside
   // (weight + category + advisory) and the Active Trip side stack
-  // (`#at-side-weight-content` / `#at-side-category-content`). They repaint
+  // (`#at-side-weight-content`). They repaint
   // through DIFFERENT paths, and the bulk actions only had two of the three.
   //
   // Measured: a row checkbox repaints all of them — it re-mounts the canvas and
@@ -2082,10 +2082,6 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     try {
       var wSlot = document.getElementById('at-side-weight-content');
       if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
-    } catch (_) {}
-    try {
-      var cSlot = document.getElementById('at-side-category-content');
-      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
     } catch (_) {}
   }
 
@@ -4628,27 +4624,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         return;
       }
 
-      // Category group header click: toggle collapse AND trigger bidirectional side-panel highlight
-      var grpH = e.target.closest('.gp-group-h');
-      if (grpH && !e.target.closest('.gp-pack-btn') && !e.target.closest('[data-gp-focus-qa]')) {
-        var grp = grpH.closest('.gp-group');
-        if (grp) {
-          var catKey = grp.getAttribute('data-gp-cat') || '';
-          if (catKey && typeof document !== 'undefined') {
-            try {
-              var sideCatRow = document.querySelector('#at-side-category-content [data-gc-cat="' + catKey + '"]') ||
-                               document.querySelector('#at-side-category-content [data-gc-cat^="' + catKey.split(' ')[0] + '"]');
-              if (sideCatRow) {
-                sideCatRow.classList.add('gc-row-highlight');
-                setTimeout(function () { sideCatRow.classList.remove('gc-row-highlight'); }, 1400);
-                if (typeof sideCatRow.scrollIntoView === 'function') {
-                  sideCatRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-              }
-            } catch (_) {}
-          }
-        }
-      }
+      // The `.gp-group-h` click used to ALSO flash + scroll the matching row in
+      // the Active Trip canvas's Category Distribution card (the "bidirectional
+      // side-panel highlight"). That card only ever lived on the canvas — the
+      // pack summary modal renders its own copy through `[data-gp-em-category]` —
+      // so with the canvas copy removed the selector could never resolve again,
+      // and a swallowed `catch` would have made that invisible. The group's own
+      // collapse is NOT here: it is the `[data-gp-toggle]` handler above, which
+      // owns the `gp-collapsed` class and its chevron.
 
       // Subcategory add (data-gp-add-sub on an EMPTY sub's chip) → jump to
       // the quick-add-from-closet search prefilled with the subcategory, so

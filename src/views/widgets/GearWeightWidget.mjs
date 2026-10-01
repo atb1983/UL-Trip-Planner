@@ -621,10 +621,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
     } catch (_) {}
     try {
-      var cSlot = document.getElementById('at-side-category-content');
-      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
-    } catch (_) {}
-    try {
       var gpSlot = document.getElementById('slot-gearpack-at');
       if (gpSlot && window.mountGearPackWidget) {
         // No progressHost (user request): the pack progress stays in the

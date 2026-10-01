@@ -2154,11 +2154,12 @@ async function runTests() {
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
       },
     });
-    // The side stack's two hosts, so the id lookups the repaint performs resolve.
-    const sideCat = buildMockSlot();
+    // The side stack's weight host, so that id lookup resolves. The CATEGORY host
+    // is deliberately absent: the Active Trip canvas's Category Distribution card
+    // was removed — the pack summary modal renders the only copy, through
+    // `[data-gp-em-category]` — and the side stack's category repaint went with it.
     const sideWt = buildMockSlot();
     const md = buildModalDoc({
-      'at-side-category-content': sideCat,
       'at-side-weight-content': sideWt,
     });
     sb.sandbox.document = md.document;
@@ -2201,20 +2202,16 @@ async function runTests() {
     t.assert(statedItems(modalCat.innerHTML) === packedCount(),
       'the modal\'s own category card agrees with the pack (it is refreshed by the footer handler) — '
         + statedItems(modalCat.innerHTML) + ' vs ' + packedCount());
-    t.assert(statedItems(sideCat.innerHTML) === packedCount(),
-      'and the SIDE STACK\'s category card with the same number ('
-        + statedItems(sideCat.innerHTML) + ' vs ' + packedCount() + ')');
     t.assert(statedItems(sideWt.innerHTML) === packedCount(),
       'the weight card shares the repaint — it is the same fact stated in grams');
 
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
 
     t.assert(packedCount() === 0, 'precondition: Unpack All cleared the pack');
-    t.assert(statedItems(modalCat.innerHTML) === 0 && statedItems(sideCat.innerHTML) === 0
-      && statedItems(sideWt.innerHTML) === 0,
+    t.assert(statedItems(modalCat.innerHTML) === 0 && statedItems(sideWt.innerHTML) === 0,
       'Unpack All repaints them back to 0 — a cleared pack is not described by the'
         + ' numbers it had while full ('
-        + [statedItems(modalCat.innerHTML), statedItems(sideCat.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
+        + [statedItems(modalCat.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
   });
 
   await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
