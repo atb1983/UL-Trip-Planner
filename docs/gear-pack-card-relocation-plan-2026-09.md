@@ -209,7 +209,7 @@ one-selector `closest` mock cannot.
 
 Verified in source while starting the implementation:
 
-- `GearPackCore.mjs:1817` `_recTier()` carries the engine's own contract:
+- `GearPackCore.mjs:1819` `_recTier()` carries the engine's own contract:
   *"ONE vocabulary, owned by GearKit: `recommended` | `optional`. A present pick
   carries `recommended: true` only when it is the definitive answer for that band,
   so a pick without the flag IS the engine's suggestion for that layer."*
