@@ -4,7 +4,7 @@
 
 **Scope:** the surfaces that preview a *session* rather than draw a map — the Trip History card ("recent trips"), the Gear Pack family, and the Journal family. The map surfaces were audited separately in `docs/map-preview-consistency-audit-2026-09.md`, which established the same rule for previews (`a preview is cleaned before it is shown`: no previous route, layer or marker may survive into the next open).
 
-**Related:** `docs/map-preview-consistency-audit-2026-09.md`, `docs/journal-surface-consistency-audit.md`, `docs/gear-checklist-pack-consistency-audit.md`, `docs/widget-mini-state-contract.md`, `docs/god-file-decomposition-plan.md`.
+**Related:** `docs/map-preview-consistency-audit-2026-09.md`, `docs/journal-surface-consistency-audit.md`, `docs/widget-mini-state-contract.md`, `docs/god-file-decomposition-plan.md`, and `docs/AUDIT_SEPT_2026.md` §24 (the checklist & gear pack consistency audit, which absorbed the former standalone checklist audit on 2026-09-29).
 
 > **The one-sentence summary:** the map bug was one instance of a general shape — a *page-level singleton* (module state, or one DOM node) holding a *per-session* fact — and the same shape existed in three non-map surfaces: the gear pack's last-mounted surface impersonating "the" pack, the trip-history card reading its own previous render, and the journal letting a browse of an **archived** trip write into the **live** one. All nine reachable instances (S1–S9) are fixed; one structural gap and one deliberate preference remain, both listed below.
 

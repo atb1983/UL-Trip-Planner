@@ -1,5 +1,9 @@
 # DashboardView — Migration Companion (current → data-driven design)
 
+> **Archived 2026-10-01**, moved here from `src/views/DashboardView.migration.md`. Same reasoning as
+> the ActiveTripView companion: a migration note's reader is the person doing the migration, and
+> this one named 14 repo paths of which 4 are already gone. Nothing referenced this file.
+
 > `src/views/DashboardView.mjs` (+ `src/views/DashboardView.html`) as they exist
 > today and how an AI agent should migrate the view to the shared preload-store
 > model so it reads real, warmed data instead of re-fetching per mount.

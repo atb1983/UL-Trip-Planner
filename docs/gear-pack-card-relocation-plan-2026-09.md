@@ -1,13 +1,41 @@
 # Gear pack card relocation + pack advice card — plan (2026-09)
 
-**Status:** PLANNED, nothing implemented. No source file has been changed for
-this work. This document exists so the next session starts from the verified
-shape instead of re-deriving it — the shape changed twice while reading the code
-(see §2), and both earlier readings were wrong.
+**Status:** IMPLEMENTED (2026-09). The distribution has left the Active Trip side
+stack, the pack advice card has shipped, and the placement this document argues
+for below was corrected ONE MORE TIME during implementation. §0 states the shape
+that exists and every divergence in this document; read it before trusting any
+line after it. The rest is kept as the derivation that led there.
 
-**Agreed in conversation:** the Category Distribution card leaves the Active Trip
-side stack for the **Edit Pack modal's Summary segment**, and a new "pack advice"
-card takes its place on the canvas.
+**Agreed in conversation, as finally implemented:** the Category Distribution card
+leaves the Active Trip side stack for the **🎒 Packed Items Summary**, and the new
+"pack advice" card takes its place in the **Edit Pack modal's side column** — the
+dock the distribution used to hold inside that modal.
+
+---
+
+## 0. What shipped, and every place this plan was wrong
+
+The plan's own §2 records three readings of the target; the implementation needed
+a fourth. Stated plainly, because a stale plan is worse than no plan:
+
+| this plan proposed | what shipped |
+|---|---|
+| the distribution moves into the modal's **`summary` segment** | it moves into the **🎒 Packed Items Summary** — `GearPackRender._buildPackSummaryModalHtml`'s dock `[data-gp-summary-category]`, mounted/unmounted with that modal by `_mountSummaryCategoryCard` / `_unmountSummaryCategoryCard`, keeping `GearCategoryWidget` itself |
+| the advice card takes the distribution's place **on the Active Trip canvas** | it takes the dock the distribution held **inside the checklist modal** (`[data-gp-em-advice]`), in the **Edit Pack segment only** |
+| the card offers **weather-triggered additions** (Needed / Suggested, per-item Add) | not shipped. The card lists the engine's own `_strategyModeDelta` `dropped` / `added`, one row per item with its own weight — a card that must not invent a second plan vocabulary |
+| a per-swap **Swap** button, and "Tapping a swap APPLIES it" | not shipped. The engine returns two LISTS, not pairs; pairing them would assert an equivalence it never made. The one write is a bulk apply, offered in **Ultralight only**, behind a `_setPackPreApply` snapshot |
+| the card offers "**Show recommendations**" as a CTA | not shipped. The `recommended` state reads as a caption + note and writes nothing (the standing rule is kept: nothing about `recommended` writes) |
+| the **strategy chip moves into the card** (decision 9 below) | superseded by spec §9.1d, which the mockup and the card both implement: the card carries **no** selector, and the chip stays in the checklist canvas — which is the SAME modal, so the control is on screen anyway |
+| step 6: a permanent share on the `.gp-group-h` category header | **not shipped.** The old cross-panel highlight is deleted; the inline share is still an open follow-up |
+| the card is collapsible under `td_pack_advice_expanded` via the one shared toggle | shipped as decided (`js/card-toggle.mjs` → `wireCardToggle`), re-wired on every paint because the card is rebuilt from `innerHTML` |
+| new i18n keys "in the per-card shape" | shipped as `widget.gearPack.advice.*` (EN + ES), reusing `widget.gearPack.delta.drops` / `.adds` for the row tags and `widget.gearpack.strategy.*` for the mode labels |
+
+The two mistakes worth carrying forward: (1) a plan's "where it goes" line is the
+least reliable part of it — both §2 and spec §3.7 were written from a code read
+that was already stale, and the third correction was found only by writing the
+mount code; (2) "promote, don't reinvent" was right about the DATA and wrong about
+the PRESENTATION — promoting `_strategyModeDelta` does not license drawing swap
+pairs or weather rows it never returned.
 
 ---
 
@@ -51,18 +79,39 @@ The Summary segment **is `GearPackWidget`, rendered read-only.** So the card
 becomes a *section inside the read-only summary render*, not a second widget
 instance mounted into a host `<div>`.
 
+**Reading 4 — the shape that shipped, and the last correction.** Reading 3 is right
+that `summary` is not a separate surface. It is still not where the distribution
+belongs, for two reasons that only show up when writing the mount:
+
+- The `summary` segment renders through `GearPackWidget`'s own mode branch, so a
+distribution "section inside that render" would be a second mount seam living
+beside the summary modal the user actually opens — `GearPackRender`'s
+`_buildPackSummaryModalHtml`, ONE builder with two live hosts (the widget's
+`[data-gp-summary-overlay]` and the weight card's `.gw-summary-overlay`). The
+distribution goes there: one dock, mounted and unmounted with that modal, keeping
+the existing `GearCategoryWidget` module instead of a second rendering of the same
+figures.
+- The advice card belongs to the **checklist modal** (`.gp-em`), not to the Active
+  Trip canvas. Docking it where the distribution used to sit in that modal's side
+  column puts "the pack" and "the advice about the pack" on one screen, with the
+  strategy chip already rendering in that same modal's checklist canvas — which is
+  what makes spec §9.1d's "one control, one owner" a single screen rather than two
+  surfaces that have to link to each other.
+
 ## 3. The highlight is dropped — for the right reason
 
 The bidirectional highlight (`GearPackWidget.mjs:4640-4657`): clicking a category
 group header (`.gp-group-h`) also adds `.gc-row-highlight` for 1400 ms and calls
 `scrollIntoView` on the matching row in `#at-side-category-content`.
 
-- **Scroll:** drops because both cards are on the same screen. Scrolling a modal
-  to reach a row already visible is a regression.
-- **Highlight:** drops because the card now lives in a **different mode of the
-  same widget**. The click fires from the *editing* list; the row does not exist
-  in `summary` mode. The alternatives are "drop it" or "switch the user to
-  Summary and flash a row", and the second is worse than the first.
+- **Scroll:** drops because it was scrolling a modal to reach a row that another
+  card was showing on the canvas — and after Reading 4 the two are in different
+  overlays entirely, so there is no shared scroll container to reach across.
+- **Highlight:** drops because the card now lives in a **different surface**. The
+  click fires from the *editing* list; the distribution renders in the Packed
+  Items Summary, where that row does not exist at all. The alternatives are "drop
+  it" or "open the summary and flash a row", and the second is worse than the
+  first — it would move the user out of the list they were editing.
 
 Deleting it is a real loss of the "I clicked *Clothing* → what share is that?"
 link, but the cross-surface flash was a poor answer anyway: transient, and aimed
@@ -72,6 +121,15 @@ at a surface the user often could not see. See §5 for the replacement.
 
 Steps 1–5 are the move. Step 6 is the replacement and is deliberately separable
 so a regression in either is attributable.
+
+**Against the shipped tree:** 1 landed in `GearPackRender`'s shared summary builder
+rather than in the modal's `summary` segment (Reading 4) — the dock, the mount pair
+and the print-sheet rule are there; 2–5 shipped as written (no
+`at-side-category-content` reference survives in `src/` outside test fixtures); 6
+did **not** ship and is still open; 7's tests were updated, and the assertions that
+named the modal-side category host now assert the advice dock that replaced it. The
+two coupled repaints (3, 4) were dropped with the canvas host, and the card's
+numbers now arrive with the summary modal itself, which is built fresh on every open.
 
 | # | file | change |
 |---|---|---|
@@ -194,9 +252,14 @@ button, so the card must not offer one that does.
 The chip (`.gp-strat-chip` / `#gp-strat-trigger`) is currently inside the pack
 widget, which is where strategies are chosen. If its home becomes the advice card,
 then anyone inside the pack who wants to switch strategy has to leave the pack.
-The advice card sits in the AT side stack, so this is a real discoverability
-regression unless the two stay adjacent or the card is also reachable from the
-pack. One control, one home — but the home has to be where the decision is made.
+
+**As shipped, this concern is dissolved rather than answered:** decision 9 below
+was reversed by spec §9.1d, so the chip never moved. The card states the mode it is
+answering as a caption and owns no selector, and because the card docks inside the
+CHECKLIST MODAL, the chip that does own the mode renders in the checklist canvas of
+that same modal. The user can read the advice, reach the control, and see the rows
+it acts on without leaving the surface — one control, one owner, one screen.
+
 
 Also carry over the known fragility: the strategy popover's outside-click
 dismissal previously sat *between* the trigger and its own contents' handlers, so
@@ -233,7 +296,29 @@ labels were invented before this was checked.
 Both labels need EN + ES i18n keys, and the mapping belongs in one place so the
 card, the pack badges and the optimizer cannot drift.
 
-## 6. Working notes
+## 6. The card moved to the modal dock — and what that made visible
+
+The advice card lives in the Edit Pack modal's side column, so it is a **caption
+for the modal's list**, and that framing changed two contracts this plan did not
+anticipate:
+
+- **One notify seam, not a refresh per mutation.** The modal footer counts the
+  rows the canvas renders, but a canvas-side list change (a strategy switch, a
+  row tick, a quick add) re-mounts the canvas alone. `controller.refresh()` was
+  reached from the footer's own buttons and the card's repaint and from nowhere
+  else, so the footer kept captioning the list as it was when the modal opened —
+  the reported "No items in your checklist yet" + disabled bulk actions + 0 badge
+  under seventeen rows. The fix is `_gpNotifyEditPackModalListChanged(slotEl)` in
+  the canvas re-mount, guarded by `_gpInEditPackModalRender` so the controller's
+  own render cannot re-enter it (one open = one companion pass).
+- **The card had to earn its place in the dock.** Two additions, both from the
+  same report: while nothing is packed the empty copy is replaced by category
+  starter chips (see spec §9.1e), and the note that punted Ultralight to the
+  Strategy chip is replaced by a real shortcut that delegates through the host
+  (§9.1d-amended). Both are *actions*; a companion card that can only describe is
+  the reason it read as filler next to the weight card.
+
+## 7. Working notes
 
 - `src/views/ActiveTripView.html` sits next to another session's uncommitted work
   in the shared checkout. Touch only the `at-side-category-content` host and its

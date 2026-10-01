@@ -515,9 +515,11 @@ function _pgIsShelterItem(item) {
 }
 
 // Packed state from the canonical checklist map (`td_gear_checklist`,
-// documented in docs/gear-checklist-pack-consistency-audit.md: a key's
-// PRESENCE means in the checklist, `=== true` means packed). The legacy
-// array shape is healed the way every pack surface heals it.
+// documented in `docs/AUDIT_SEPT_2026.md` §24 — the checklist & gear pack
+// consistency audit, which absorbed the standalone checklist audit in 2026-09
+// (that file is in `docs/archive/`; cite this section, not the drawer): a key's
+// PRESENCE means in the checklist, `=== true` means packed).
+// The legacy array shape is healed the way every pack surface heals it.
 function _pgPackedNameSet() {
   var packed = {};
   try {

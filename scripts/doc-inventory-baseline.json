@@ -1,0 +1,4 @@
+{
+  "_comment": "Baseline of documents nothing references and that name no live repo path. Managed by scripts/audit-doc-inventory.mjs --update. Fails on GROWTH only: a migration lowers this list and never breaks the build; run --update after a deliberate reduction.",
+  "orphans": []
+}
