@@ -154,4 +154,26 @@ export function wireCardToggle(root, opts) {
   } catch (_) { return false; }
 }
 
+// ── The bridge for INLINED consumers ───────────────────────────────────────
+// A file that is INLINED by an include directive cannot `import` (the build
+// strips those lines — `npm run audit:inlined-imports`), so an inlined panel has
+// no way to reach this module except through `window`. This is the same
+// sanctioned pattern the other shared modules use (API, GearKit, ConditionsPreview…),
+// registered in `scripts/window-namespace-repo-baseline.json`.
+//
+// The object is FROZEN and carries the same function references as the exports,
+// so a bridged consumer and an importing one cannot diverge — there is one
+// implementation, two ways to reach it.
+//
+// Assigned unconditionally (not guarded on the module having run) because the
+// consumer must resolve it AT CALL TIME: an inlined panel's mount can precede
+// this module's evaluation, and a guard read once at include time is exactly the
+// evaluation-time coupling `audit:include-order` measures.
+if (typeof window !== 'undefined') {
+  window.CardToggle = Object.freeze({
+    cardToggleButtonHtml: cardToggleButtonHtml,
+    wireCardToggle: wireCardToggle,
+  });
+}
+
 

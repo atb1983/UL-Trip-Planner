@@ -4741,6 +4741,8 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-89** → §25.89 | Deleting a source left its built copy live in `public/` forever, and nothing watched tracked source for the same drift | D116 (C5) | high | PR-SEP-81 |
 | **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack | D117 (C5) | low | PR-SEP-73 |
 | **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing | D118 (C3, C7) | high | PR-SEP-60 |
+| **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing | D118 (C3, C7) | high | PR-SEP-60 |
+| **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix | D119 (C1, C5) | high | PR-SEP-91 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -5696,6 +5698,38 @@ disagree can be fixed deliberately.
 
 
 ## 19. How to re-run this audit
+49. **An inlined include cannot `import`, and three documents said otherwise (D118).** `server/build-legacy-pipeline.js`
+    strips every `import` line out of an `.mjs` include that is INLINED, on purpose (some included files carry Node
+    built-ins). `AGENTS.md` §8, `js/card-toggle.mjs`'s header and this ledger's §24.11.2 **#5** all asserted the
+    opposite and used it to close work — "no legacy copies remain … see, `MapPanel.mjs` in the same block already has
+    three `import`s". **The cited file is not inlined**: it is a real `<script type="module" src>` at
+    `index-shell.html:1627`. Measured by doing exactly what the documents prescribed: the new import passed the panel's
+    whole suite (**121/0**) and `npm run build` exited **0**, and shipped a bundle in which `wireCardToggle` does not
+    exist. No signal anywhere — the suite reads the source, the build's strip is intentional, and the only symptom is a
+    `ReferenceError` in a browser. `MapPanel.mjs` is the proof: `getPoiStore` appears **zero** times in the artifact.
+    **An inlined include and a module script can share a document and load by completely different mechanisms, so "other
+    files here import" is not evidence about an inlined file.** `audit:inlined-imports` now measures the distinction from
+    `index-shell.html` itself and failed on its first run against a live instance: `active-trip/calculations.mjs` imports
+    `isPluginEnabled` and only resolves because `state.mjs` is included one line above it declaring the same top-level
+    name — an order dependency wearing an import's clothes, recorded rather than fixed.
+
+50. **The Briefing card's collapse ran on a private copy that never persisted, and the workaround built for it
+    outlived the capability it worked around (D119).** `BriefingPanel.mjs` carried its own implementation of the
+    shared collapsible-card toggle. The two were not equivalent, and the difference was the whole feature: the copy
+    had **no storage key**, so a collapse was in memory only, and `_brRefreshTripDialerCard` — which re-renders the
+    card on every trip / gear / confirm signal — brought it back expanded. The user collapsed the card, the app agreed,
+    and the next heartbeat undid it. The panel compensated by reading the old button's `aria-expanded` and **clicking
+    the new one** to re-collapse. Migrating the copy to the shared owner (§25.91, D118) therefore required deleting
+    that workaround too, because the owner's key re-applies the state itself and the click **inverted** a state that
+    was already correct — the card sprang open on every signal, a defect neither mechanism owned. **A workaround for a
+    missing capability must be removed when the capability arrives**, or the two mechanisms fight over one fact. The
+    route was measured, not assumed: 6 of the 7 names the panel reads from its module block were already `window.`-guarded,
+    so moving the file to a module script would have bought nothing and broken 11 bare `_isPluginEnabled` reads; the
+    sanctioned route is a frozen `window.CardToggle` bridge, loaded explicitly by `index-shell.html` because the Briefing
+    mounts on pages that load no gear widget and the bridge would otherwise be `undefined` there — **a bridge that exists
+    only when an unrelated consumer happened to be loaded is not a bridge**. Mutation-proved in a real browser against the
+    served shell: 5 of 12 checks fail on the copy, 0 on the bridge.
+
 49. **An inlined include cannot `import`, and three documents said otherwise (D118).** `server/build-legacy-pipeline.js`
     strips every `import` line out of an `.mjs` include that is INLINED, on purpose (some included files carry Node
     built-ins). `AGENTS.md` §8, `js/card-toggle.mjs`'s header and this ledger's §24.11.2 **#5** all asserted the
@@ -7238,7 +7272,7 @@ verification that backs each one.
 | 2 — raw writer in Trip Dialer | **FIXED** | `markAllGearPacked` no longer persists the key. It calls `gearPackChecklistProgress.setPacked(name)`, a new write half of the existing allowlisted bridge, backed by the Core `set` primitive — which sets the packed flag **without flipping it** (a bulk action that toggled would unpack the rows it was applied to twice), keeps the used-state and ghost map in step, and announces `td:gear-closet-changed` itself. `TripDialerWidget.tests.js`: **654 passed, 0 failed** (was 650/4 while the harness had no bridge). |
 | 3 — `clearTripScoped` over-promise | **FIXED** | It now does what its name says: ghost map + worn split, both owner-side. |
 | 4 — SKIPping mockup gate | **OPEN** | `audit:mockup-parity:gear-pack` still names `proposal/gear_pack_concept_v3.html`, which is not in the checkout, while `proposal/gear-pack-v2.html` exists. Repointing needs the entry's `renames` map re-derived against v2 — that is a real piece of work, not a path edit, so it is left recorded rather than half-done. |
-| 5 — "cannot import" claim | **CORRECTED, AND THE CORRECTION WAS WRONG** | `_wireBrCardToggle` is deleted, but the conclusion drawn from it was not. It read: the copy was dead code, so `BriefingPanel.mjs` can simply `import { wireCardToggle }` — refuted by "`MapPanel.mjs` in the same block already has three imports". **Both halves fail, for a reason nobody checked:** an `.mjs` file INLINED by an include directive has its `import` lines stripped by `server/build-legacy-pipeline.js` (deliberately — some included files carry Node built-ins), and `MapPanel.mjs` is **not inlined**: it is a real `<script type="module" src="/js/panels/MapPanel.mjs">` (`index-shell.html:1627`). Measured by attempting the migration: the new import passed the panel's whole suite (**121/0**) and `npm run build` exited **0**, and produced a bundle in which `wireCardToggle` does not exist. The work was reverted. **`BriefingPanel.mjs` therefore keeps one live private copy**, whose two call sites mean it is not dead code, and whose real gap is that it does not persist: collapsing the Trip Prep companion card is undone by the next `_brRefreshTripDialerCard`. Migrating it needs a module-script load or a `window.*` bridge — a deliberate change. `npm run audit:inlined-imports` (new, in `check:all`/`check:gates`) now measures inlined-vs-module-script per file from `index-shell.html` and fails on growth, including a baselined file gaining *another* import. It immediately found one live instance: `src/views/active-trip/calculations.mjs` imports `isPluginEnabled`, whose binding only resolves because `state.mjs` is included one line above it in the same block and declares the same top-level name — an order dependency recorded, not fixed. AGENTS.md §8 and `js/card-toggle.mjs`'s header are corrected to the measured truth. |
+| 5 — "cannot import" claim | **FIXED, AND THE CORRECTION IT REPLACED WAS WRONG** | `_wireBrCardToggle` is deleted; `BriefingPanel.mjs`'s LIVE private copy (`_brWireTripDialerToggle`, two call sites) is now migrated to the shared owner through a **sanctioned `window.CardToggle` bridge** — an inlined include cannot `import`, and the bridge is the same pattern `API` / `GearKit` / `ConditionsPreview` use. The owner is loaded by an explicit `import '/js/card-toggle.mjs'` in `index-shell.html`, because the Briefing panel mounts on pages that load no gear widget and the bridge would otherwise be `undefined` there with the toggle silently never wiring. The card persists under its own `td_trip_dialer_companion_expanded`, which the private copy never did. **A third change was needed and is the one worth remembering:** `_brRefreshTripDialerCard` restored the collapse by reading the old button's `aria-expanded` and CLICKING the new one — a workaround for a copy that had no key. With the owner, the key re-applies the state itself, so the click INVERTED a correct state and the card sprang open on every signal. The workaround is deleted, not bypassed. `BriefingPanel.tests.js` **126/0**; `.freebuff/bp-togglet-persist.cjs` drives the SERVED shell's real panel and fails 5 of 12 checks against the private copy, 0 against the bridge. |
 | 6 — ownership gate red | **PARTIALLY FIXED** | The four WRITERS were the target. `GearPackWidget` (mode key → new `GearPackCore._setGearMode`) and `TripDialerWidget` (checklist → the bridge) are **done**, so the gate now reports **16 non-owner files and TWO writers** instead of 17 and four. `js/views/trip-designer/wiring.mjs` and `ActiveTripView.mjs` were attempted and **reverted**: both suites' sandboxes publish no `gearPackChecklistProgress` bridge, so the owner-side call silently did nothing and their assertions failed (`TripDesignerView.tests.js` 2701/1 → 2700/2; `ActiveTripView.tests.js` "deployed mount seeds an empty live checklist"). Migrating them needs those two sandboxes taught to publish the bridge first — `TripDialerWidget.tests.js` `buildSandbox` now shows the pattern — and the reason is recorded in-file at both call sites so it is not re-attempted blind. |
 
 **Also still open from the same review:** `js/views/trip-designer/wiring.mjs` and `src/views/ActiveTripView.mjs` remain declared baseline writers, and the ownership gate stays red on them by design until the sandbox work above lands.
@@ -16413,3 +16447,151 @@ Remove `audit:inlined-imports` from `check:all`/`check:gates` to stop gating, an
 its baseline. No product behaviour changes here: this adds measurement and corrects documentation. The
 `BriefingPanel` migration is a separate, deliberate change (a module-script load, or a `window.*` bridge)
 and was reverted rather than shipped.
+
+### 25.91 PR-SEP-91: An inlined include cannot `import`, and three documents said otherwise
+
+**New** · high · series index: §17 · **spec: §25.91** · fixes §18 **D118**, and corrects §24.11.2 **#5**.
+
+#### The defect
+
+`server/build-legacy-pipeline.js:596-601` strips every `import` line out of an `.mjs` file that is
+**inlined** by an include directive, while keeping its `export` keywords. That is deliberate and correct:
+some included files carry Node built-ins (`import { execFileSync } from 'child_process'`) that would
+crash the browser.
+
+Three documents asserted the opposite, and the assertion was load-bearing on a false premise:
+
+- `AGENTS.md` §8: *"No legacy copies remain … it now calls `wireCardToggle` like every other surface …
+  both files are inlined inside the single `<script type="module">` block at `index-shell.html:1531`, and
+  `MapPanel.mjs` in the same block already has three `import`s."*
+- `js/card-toggle.mjs`'s own header repeated it, and concluded the duplication was *"dead code rather than
+  a trade"*.
+- `docs/AUDIT_SEPT_2026.md` §24.11.2/§24.11.3 recorded the deletion as **PARTLY FIXED** on the strength of
+  *"it had no call site anywhere in the repo"*.
+
+#### Measured, by doing the migration the documents prescribed
+
+Adding `import { wireCardToggle } from '/js/card-toggle.mjs'` to `BriefingPanel.mjs`:
+
+- its suite passed — **121/0**;
+- `npm run build` exited **0**;
+- and the built `public/index.html` contains **no** `wireCardToggle` binding at all. The header comment
+  survived; the import did not. `MapPanel.mjs` has the same fate, which is the tell: `getPoiStore` and
+  `PoiStore.mjs` appear **zero** times in the bundle.
+
+**Why the cited refutation never worked:** `MapPanel.mjs` is **not inlined**. It is a real
+`<script type="module" src="/js/panels/MapPanel.mjs">` (`index-shell.html:1627`), as are
+`GearCategoryWidget.mjs` and `ActiveTripFullWidget.mjs` (real `import '/js/widgets/…'` lines). An inlined
+include and a module script can share a document and load by entirely different mechanisms — so *"other
+files in this block import"* is not evidence about an inlined file at all. A file's ability to import is
+decided by **how it is loaded**, not by which block it sits in.
+
+The work was reverted. `BriefingPanel.mjs` keeps one live private copy, and it is not the harmless thing
+the documents called it: it has two call sites, and it does **not persist**, so collapsing the Trip Prep
+companion card is undone by the next signal-driven `_brRefreshTripDialerCard`.
+
+#### The gate
+
+`scripts/audit-inlined-imports.mjs` (in `check:all`/`check:gates`) classifies each `.mjs` include from
+`index-shell.html` itself — an `<?!= include('…') ?>` directive is inlined, a `<script type="module" src>`
+is not — then reports every import an inlined include will lose. Growth fails; a reduction is progress. The
+baseline records the **count per file**, not just the name, because a file-keyed baseline cannot see a
+known offender gaining a second copy — the same hole `audit:coordinate-pair-ownership` documents.
+
+**It found a live instance on its first run:** `src/views/active-trip/calculations.mjs` imports
+`isPluginEnabled`, and its binding only resolves because `src/views/active-trip/state.mjs` is included
+**one line above it** in the same block, where `export function isPluginEnabled` becomes a shared
+top-level `function`. That is an order dependency masquerading as an import — the same family as
+`check:include-names` — and moving or deleting that include turns it into a `ReferenceError`. Recorded in
+the baseline with its cause, deliberately not fixed here.
+
+Mutation-proved: adding a second import to the baselined file fails; removing the import passes; an
+unrelated new offender fails.
+
+#### Why it is high, and why it is silent
+
+The failure mode has no signal. The import is stripped by a step whose comment says stripping is intended,
+the suite runs the **source** (where the import is present), and the build succeeds. The only symptom is a
+`ReferenceError` in a browser, at the first call, on a page that otherwise renders. Three gates already
+exist over this same boundary and none of them looked: `check:include-names` parses the BUILT shell for
+duplicate top-level names, `audit:include-order` measures evaluation-time coupling, and
+`check:public-freshness` compares content. The question none of them asked was whether a file's declared
+imports will still exist in the artifact.
+
+#### Rollback
+
+Remove `audit:inlined-imports` from `check:all`/`check:gates` to stop gating, and delete the script and
+its baseline. No product behaviour changes here: this adds measurement and corrects documentation. The
+`BriefingPanel` migration is a separate, deliberate change (a module-script load, or a `window.*` bridge)
+and was reverted rather than shipped.
+
+### 25.92 PR-SEP-92: The Briefing card's collapse ran on a copy that never persisted, and its workaround outlived the fix
+
+**New** · high · series index: §17 · **spec: §25.92** · fixes §18 **D119** · depends on PR-SEP-91.
+
+#### The defect
+
+`src/panels/BriefingPanel.mjs` carried a private implementation of the shared collapsible-card toggle
+(`_brWireTripDialerToggle`, two call sites). It was not a copy in the cosmetic sense — it differed from
+the owner in the one property that is the feature:
+
+| | private copy | shared owner |
+|---|---|---|
+| persists a `td_*_expanded` key | **no** | yes |
+| head spared by | a hardcoded class list | the `keep` selector |
+| read on wire | no | yes |
+
+So a collapse lived only in memory. `_brRefreshTripDialerCard` replaces the card's markup wholesale on
+every trip / gear / confirm signal, and the panel compensated by reading the old button's `aria-expanded`
+and **clicking the new one** to put it back. Every re-render therefore round-tripped the card through a
+synthetic click, and any re-mount lost the state outright.
+
+#### Why the migration needed a second change
+
+PR-SEP-91 established that an inlined include cannot `import`, so the panel had to reach the owner through
+a bridge. Once it did, the click workaround became an **active bug rather than a fix**: the owner's key
+re-applies the stored collapse to the new button, and the workaround then clicked it, inverting a state
+that was already correct. The card sprang open on every signal — a symptom neither mechanism owned and
+neither comment predicted. The workaround is deleted, with the reason at the call site, because a
+workaround for a missing capability has to go when the capability arrives.
+
+#### How the route was chosen, not guessed
+
+Moving `BriefingPanel.mjs` to a real module script was the obvious alternative and would have been wrong
+here. Measured over the 73 includes in its module block: of the 7 names the panel reads that a sibling
+declares, **6 are already read through `window.` guards**, and the 7th (`_isPluginEnabled`) is read BARE
+in 11 places. So a module-script move would have bought nothing and turned those 11 into `ReferenceError`s.
+Zero siblings read the panel's own top-level names, so the file is otherwise free to move — which is what
+makes this a judgement about *this* file rather than a general rule.
+
+The bridge route follows the pattern the repo already uses for exactly this situation (`API`, `GearKit`,
+`ConditionsPreview`). Two properties make it work rather than merely compile:
+
+- **The owner is loaded explicitly**, by `import '/js/card-toggle.mjs'` in `index-shell.html`. Left to the
+  widget graph it would be reachable only when a gear widget happened to load; the Briefing panel mounts on
+  pages that load none, so the bridge would be `undefined` there and the toggle would silently never wire
+  (the panel returns `false` on an absent bridge — no error, no report).
+- **The bridge is resolved at CALL TIME.** A module script and an inlined include have no defined order, so
+  capturing it once at include-evaluation time is the coupling `audit:include-order` measures.
+
+#### Verification
+
+`BriefingPanel.tests.js` **126/0**. The static half pins the real contract (no import, the own key, the
+`keep` selector, the bridge read inside the call) and asserts the workaround is absent — a behavioural
+"the collapse survives" assertion passes against either implementation, so the mechanism has to be named.
+
+`.freebuff/bp-togglet-persist.cjs` drives the **served shell**: it loads `public/index.html`, mounts the
+real panel through `window.BriefingPanel.mount`, clicks the real button, and fires the live-sync events
+that trigger a re-render. It asserts the key is written, that a re-render RE-APPLIES the collapse, and
+that re-expanding persists. **Mutation-proved: 5 of its 12 checks fail against the private copy, 0 against
+the bridge.** The probe's first two versions were wrong and worth recording — one loaded a blank host (so
+it tested a page no user sees, and the module block never ran), the next called the bridge directly rather
+than the panel, so it passed against the copy it was meant to catch. A probe must exercise the real call
+path or it proves the owner works, not that the caller uses it.
+
+#### Rollback
+
+Revert `BriefingPanel.mjs`, `js/card-toggle.mjs`, `index-shell.html` and the namespace baseline entry, then
+rebuild. The old copy's behaviour returns (collapse not persisted, restored by a synthetic click). No
+schema change; the new key is additive, and a missing key still means EXPANDED, so a first-time user sees
+no difference.

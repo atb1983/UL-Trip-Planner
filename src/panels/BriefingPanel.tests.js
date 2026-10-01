@@ -50,6 +50,11 @@ const companionSrc = fs.readFileSync(path.join(__dirname, '../components/TripDia
 // wherever the panel's own contract depends on it, so a group cannot pass
 // against a fake that happens to answer the way the old private regex did.
 const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '../../js/route-ui-helpers.mjs'), 'utf8');
+// The REAL collapsible-card owner. Loading its SOURCE (exports stripped) means
+// the `window.CardToggle` bridge the panel reaches for is the shipped one, so a
+// behavioural assertion cannot pass against a hand-written stand-in — which is
+// how the panel's private copy looked correct for as long as it did.
+const cardToggleSrc = fs.readFileSync(path.join(__dirname, '../../js/card-toggle.mjs'), 'utf8');
 function stripEsm(src) {
   return src.split('\n').filter((line) => !/^\s*import\b/.test(line)).join('\n').replace(/^\s*export\s+/gm, '');
 }
@@ -159,7 +164,8 @@ function buildSandbox(opts) {
   vm.createContext(sb);
   // The shared owner first, exactly as index-shell.html orders it.
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
-  vm.runInContext(mjsSrc, sb);
+  vm.runInContext(stripEsm(cardToggleSrc), sb);   // publishes window.CardToggle
+  vm.runInContext(stripEsm(mjsSrc), sb);
   return sb;
 }
 
@@ -183,8 +189,25 @@ function targetInside(classes) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('BriefingPanel.mjs: static source contract (no ESM, window panel object)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'BriefingPanel.mjs has NO `import ...;` statements');
+  await tester.group('BriefingPanel.mjs: static source contract (window panel object)', (t) => {
+    // The "NO import statements" assertion this replaces was load-bearing for the
+    // wrong reason, and it licensed a private copy of the shared toggle. The real
+    // contract is a BUILD one: an INLINED include has its imports stripped, so an
+    // import added here passes every suite and disappears from the bundle
+    // (measured — see §25.91). Assert the constraint that is actually true.
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'BriefingPanel.mjs declares no import — an inlined include would lose it to the build');
+    t.assert(/key: BR_TRIPPREP_EXPANDED_KEY/.test(mjsSrc) && /td_trip_dialer_companion_expanded/.test(mjsSrc),
+      'the Trip Prep card persists its collapse under its OWN td_*_expanded key');
+    t.assert(/keep: '.br-card-head, .br-card-sep'/.test(mjsSrc),
+      "and keeps the head + separator visible — a wrong `keep` collapses the card with no way back");
+    // The bridge is resolved INSIDE the function, not captured at include time:
+    // a module script and an inlined include have no defined order.
+    t.assert(/window\.CardToggle/.test(mjsSrc)
+      && !/^var\s+\w+\s*=\s*window\.CardToggle/m.test(mjsSrc),
+      'the CardToggle bridge is read at CALL time, never captured at include-evaluation time');
+    t.assert(!/_brWireTripDialerToggle[\s\S]{0,700}addEventListener/.test(mjsSrc),
+      'the toggle wires no listener of its own — one owner, reached through the bridge');
     t.assert(/window\.BriefingPanel\s*=/.test(mjsSrc), 'panel attaches to window.BriefingPanel');
     ['mount', 'unmount', 'refresh', 'getContent'].forEach((k) => {
       t.assert(new RegExp(k + ':').test(mjsSrc), 'panel contract exposes ' + k);
@@ -309,6 +332,126 @@ async function runTests() {
   // longer renders a second, static route preview. Pinned as an inverse
   // contract: no draft, no bridge and no locale may resurrect the card, its
   // mini-map, its "Full map →" action or its i18n keys.
+  // The Trip Prep card's collapse goes through the shared owner, and the two
+  // are NOT equivalent. The private copy that used to live here never persisted,
+  // so collapsing the card was undone by the very next `_brRefreshTripDialerCard`
+  // — which re-renders on every trip, gear or confirm signal — and by any
+  // re-mount. The user collapsed it, the app agreed, and the next heartbeat
+  // sprang it back open.
+  //
+  // Every assertion runs the panel's OWN `_brWireTripDialerToggle` against the
+  // REAL bridge (the sandbox loads js/card-toggle.mjs's source), so this cannot
+  // pass against a stand-in that happens to behave the way the test expects.
+  await tester.group('Trip Prep collapse goes through the shared owner, and persists', (t) => {
+    const sb = buildSandbox();
+
+    t.assert(!!sb.window.CardToggle && typeof sb.window.CardToggle.wireCardToggle === 'function',
+      'the real owner published its bridge for this inlined panel');
+
+    // The card as the toggle sees it: a head + separator that must stay visible,
+    // and the four regions that collapse away.
+    function prepCard() {
+      const btn = {
+        textContent: '', _attrs: {}, _handlers: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(t2, fn) { this._handlers[t2] = fn; },
+      };
+      const mk = (cls) => ({
+        cls: cls, style: {},
+        classList: { contains: (c) => cls.split(' ').indexOf(c) !== -1 },
+        matches: (sel) => String(sel).split(',')
+          .some((p) => p.trim() && cls.split(' ').indexOf(p.trim().replace(/^\./, '')) !== -1),
+      });
+      const head = mk('br-card-head');
+      const sep = mk('br-card-sep');
+      const body = ['br-tp-row', 'br-tp-track', 'br-micro-radar', 'br-tp-grid'].map(mk);
+      const headWithBtn = { style: {}, classList: head.classList, matches: head.matches, contains: (n) => n === btn };
+      const children = [headWithBtn, sep].concat(body);
+      const card = { children: children, querySelector: (s) => (s === '.br-card-toggle' ? btn : null) };
+      return { card: card, btn: btn, head: headWithBtn, sep: sep, body: body };
+    }
+
+    const slotFor = (f) => ({
+      querySelector: (s) => {
+        if (s === '.br-card--tripprep') return f.card;
+        if (s === '.br-card--tripprep .br-card-toggle') return f.btn;
+        return null;
+      },
+    });
+
+    const f = prepCard();
+    t.assert(vm.runInContext('_brWireTripDialerToggle(__slot)', Object.assign(sb, { __slot: slotFor(f) })) === true,
+      "the panel's own wiring call reaches the shared owner");
+
+    t.assert(f.btn.getAttribute('aria-expanded') === 'true' && f.btn.textContent === '\u25BE',
+      'a MISSING key means EXPANDED — the card never opens onto a collapsed state');
+    t.assert(f.body.every((c) => !c.style.display),
+      'and it starts fully expanded: nothing is hidden at rest');
+
+    f.btn._handlers.click({ stopPropagation() {} });
+    t.assert(f.btn.getAttribute('aria-expanded') === 'false' && f.btn.textContent === '\u25B8',
+      'clicking collapses: aria-expanded and the \u25BE/\u25B8 glyph both flip');
+    t.assert(!f.head.style.display && !f.sep.style.display,
+      'the head AND the separator stay visible — otherwise the card collapses whole and cannot be reopened');
+    t.assert(f.body.every((c) => c.style.display === 'none'),
+      'the pill row, track, radar and cells all hide while collapsed');
+
+    // The half the private copy could not do at all.
+    t.assert(sb.window.localStorage.getItem('td_trip_dialer_companion_expanded') === '0',
+      "the collapsed state PERSISTS under the card's own td_*_expanded key");
+
+    // Re-render, exactly as _brRefreshTripDialerCard does on the next signal.
+    const f2 = prepCard();
+    vm.runInContext('_brWireTripDialerToggle(__slot)', Object.assign(sb, { __slot: slotFor(f2) }));
+    t.assert(f2.btn.getAttribute('aria-expanded') === 'false' && f2.btn.textContent === '\u25B8'
+      && f2.body.every((c) => c.style.display === 'none'),
+      'a re-rendered card RE-APPLIES the stored collapse — the signal-driven refresh cannot spring it open');
+
+    // Re-expanding must persist too, or the card is stuck collapsed forever.
+    f2.btn._handlers.click({ stopPropagation() {} });
+    t.assert(sb.window.localStorage.getItem('td_trip_dialer_companion_expanded') === '1'
+      && f2.btn.getAttribute('aria-expanded') === 'true'
+      && f2.body.every((c) => !c.style.display),
+      're-expanding persists too, and every region comes back');
+
+    // A bridge-less page must not throw: the toggle stays unwired, the card still
+    // renders. `audit:include-order` measures evaluation-time reads, so this is
+    // the call-time half of the same contract.
+    const bare = buildSandbox();
+    delete bare.window.CardToggle;
+    const f3 = prepCard();
+    let threw = false;
+    try { vm.runInContext('_brWireTripDialerToggle(__slot)', Object.assign(bare, { __slot: slotFor(f3) })); }
+    catch (_) { threw = true; }
+    t.assert(!threw, 'an absent bridge leaves the toggle unwired instead of throwing');
+
+    // Its OWN key: the companion is a BRIEFING surface, and sharing state with the
+    // Active Trip's td_atf_* cards would collapse one when the other is collapsed.
+    const keys = (mjsSrc.match(/td_[a-z_]*expanded/gi) || []).join(',');
+    t.assert(keys.indexOf('td_atf_') === -1,
+      'the companion never shares a key with an Active Trip card (saw: ' + keys + ')');
+  });
+
+  // The re-render must NOT restore the collapse by CLICKING the toggle. It used
+  // to: the panel read the old button's aria-expanded and clicked the new one,
+  // working around a copy that had no key. With the shared owner the key does
+  // that job, so the click inverted a state that was already correct and the card
+  // sprang open on every signal — a workaround outliving the capability it was
+  // written for. Assert the mechanism is ABSENT, because a behavioural
+  // "collapse survives" assertion here passes against either implementation.
+  await tester.group('the refresh does not restore the collapse by hand', (t) => {
+    t.assert(!/wasExpanded/.test(mjsSrc),
+      'the manual "wasExpanded" restore is gone — it fought the shared owner\'s key');
+    const refresh = /function _brRefreshTripDialerCard[\s\S]*?\n}/.exec(mjsSrc);
+    t.assert(!!refresh && !/\.click\(\)/.test(refresh[0]),
+      '_brRefreshTripDialerCard clicks nothing: the owner re-applies the stored state to the new button');
+    // …and the re-wire the refresh depends on must still be there, or the card
+    // would come back BOTH expanded and unbound.
+    t.assert(/_brRefreshTripDialerCard[\s\S]{0,400}_brWireTripDialerToggle\(slotEl\)/.test(mjsSrc),
+      'the refresh still re-wires after replacing the markup');
+  });
+
   await tester.group('Route Map card: retired from the briefing', (t) => {
     const routeUi = {
       findSavedRoute: () => ({ id: 'r1', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -2 }] }),
