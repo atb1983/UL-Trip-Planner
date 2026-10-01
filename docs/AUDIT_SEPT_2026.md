@@ -1571,9 +1571,27 @@ Both panels announce the same sentence (`✅ "<name>" saved as a custom activity
 coordination, and the flat pair is device-local — `AGENTS.md` §4.3's canonical adapter
 (`TripDialedStorage`) is not used on either write.
 
-*Established:* the write sites, the keys, and the reader order. *Suspected:* which answer is
-authoritative — that is the decision PR-SEP-13 takes, and it determines whether the designer's JSON
-becomes the store or the flat pair does.
+**Resolved — landed (§25.13).** The designer's JSON is the store; the flat pair is a migration source
+and is retired once the document lands. `js/custom-activity.mjs` owns the fact, the write, the
+migration and a frozen `window.CustomActivity` bridge; all three writers and all seven readers go
+through it, and the intensity aliases go to `EffortGrade` (which already owned that table) rather than
+becoming a third copy. Measured on the built tree: **0 storage accesses to the three keys outside the
+owner** in source and in `public/index.html`.
+
+Two things were found while landing it that the finding did not name:
+
+- **The reader order was worse than "prefers the designer".** The table says HistoryPanel reads the
+  JSON then the flat key. It is not a shared order: `GearOptimizerPanel` and `GearEditDialog` read
+  the **flat key first** and HistoryPanel read the JSON first — so the same save produced the new
+  name in history and the old one in the optimizer. That is why nothing looked broken: every reader
+  was individually self-consistent, and the *inconsistency lived in the order of two `try` blocks.*
+- **The canonical key was not account-scoped.** `td_custom_activity` was absent from
+  `js/trip-dialed-storage.mjs`'s per-account key list while the legacy pair it replaces was in it —
+  so migrating onto the document would have made the user's custom activity the one part of this
+  feature that survived a sign-out on a shared device. `js/storage.tests.js` caught the first half of
+  the fix (its own list must be mirrored in `src/auth/Login.html`); both sides are now listed.
+
+
 
 #### D21 — the plugin's second panel is not in the ownership contract
 
@@ -1596,7 +1614,15 @@ not declare — the rest are settings and shell panels (`preferences`, `profile`
 contract and which are drift is the stage-5 sweep (§7.9, item 1); this one is filed here because it
 is also a writer in D20.
 
-*Established* from source (count reproduced by script).
+**Resolved — landed (§25.13).** Declared, deliberately: `custom-activity-pack` is now in
+`fixtures/plugin-surfaces.json5` beside `activities-config`. Both panels remain valid entry points to
+the activity's configuration — the user request was to fix the duplicate *writer*, not to remove a
+panel — so the declaration is the fix, and the invariant it protects is that neither panel owns the
+activity. `npm run audit:widget-plugins` covers the fixture ↔ widget-catalogue consistency; the
+fixture ↔ *registration* check is the follow-up recorded in §25.13 (the other 13 undeclared ids are
+the stage-5 sweep, and this one was filed here only because it was half of D20).
+
+
 
 **Protect — do not break these while fixing the above**
 
@@ -1653,8 +1679,35 @@ src/views/widgets/WidgetRegistry.mjs:953-957
   if (typeof mountFn !== 'function') { missing.push(name); continue; }
 ```
 
-*Established* from source. The `missing` array is returned to the caller and never inspected, which
-is why this has survived: the failure is silent by construction.
+**Resolved — landed (§25.14). Removed, not implemented**, on the evidence the spec asked for:
+
+- The data seam already exists. `UserStatsRepository.computeFromLogs()` already computes
+  `trendDistance` / `trendElevation` / `trendLongest` / `trendWeight`, and it is **already painted by
+  two surfaces** — `LifetimeStatsWidget` (dashboard `slot-stats`, the three trend pills) and
+  `StatsPanel` (a section titled "📊 Trends" with four monthly SVG charts). A Trends AT card would
+  be a third renderer of the same four numbers, and the fixture's own `focus: ['active']` on a
+  sibling of `slot-stats` shows it was conceived as the same widget on another surface. Removal
+  follows the in-repo **Waypoint Check-In precedent** already recorded in `widget-catalogue.mjs`.
+- The declarations were **12 code sites, not the four recorded above** — also `AT_SECONDARY_TEMPLATE_ORDER`,
+  five of the six `AT_STEP_SECONDARY_SLOTS` lists, `AT_STEP_HIDDEN_SLOTS.summary`, and
+  `CANONICAL_IDS` (`src/widgets/ids.mjs`), which made it a user-toggleable gallery card whose toggle
+  wrote `td_widget_visibility` for a card that could never mount. All twelve are gone, plus the four
+  orphaned `widget.gallery.w.slot-trends-at.*` i18n keys (EN + ES).
+- **The declaration count is larger than the finding, and the profile lists also carry `'Map'`** — but
+  `'Map'` is *implemented* through the documented `window['mount' + name + 'Widget']` convention
+  fallback, so it is excluded for a different reason than the finding gives (its slot is
+  template-hidden AND step-revealed, not simply hidden). That fallback is load-bearing and is now
+  measured by the new sweep rather than assumed.
+
+**The silence is fixed too, and it was one defect in two places.** Both `mountSlots` and
+`mountProfile` pushed the unresolvable name onto a `missing` array that their callers discard —
+`mountProfile`'s by all four call sites, `mountSlots`' by three of its four. A single
+`_warnUnresolvableWidget(scope, name)` now reports through the sanctioned `globalThis._Logger.warn`
+seam (`audit:console` bans bare console), called from both mount paths. It deliberately does **not**
+clear the slot or fold into `skipped`, unlike the sibling not-in-profile / plugin-disabled branches:
+those own a slot that *should* be empty, whereas this one must not become a way to blank a card
+holding live content.
+
 
 The same profile lists carry one more unregistered name — `'Map'` — but its Active-Trip slot is
 hidden by design (`ActiveTripView.mjs:1376`, `display:none`; the Route Map tool owns that surface),
@@ -1746,9 +1799,41 @@ export). The registry's `dependsOn`/re-mount path may make it redundant — the 
 no `dependsOn` (`src/views/widgets/WidgetCatalogue.mjs`, `registerMeta('Achievements')`), which is
 why the redundancy is not obvious.
 
-*Established:* the API has no caller. *Suspected:* whether that costs anything — cheap to settle
-with one live probe (complete a trip that unlocks a badge, watch the dashboard card). Either answer
-produces a one-line fix: delete the dead API, or call it from the unlock path.
+**Resolved — landed (§25.14). The premise is wrong, and the "delete the dead API" branch would have
+removed a working affordance.** The caller is *constructed*, not named:
+
+```
+src/views/widgets/WidgetActionMenu.mjs:123-129
+  var hasRefreshHook = … typeof window['refresh' + widgetName + 'Widget'] === 'function';
+  var refreshItem = hasRefreshHook ? '<button … data-wam-action="refresh" …>🔄 Refresh</button>' : '';
+:258-261
+  var hookName = 'refresh' + widgetName + 'Widget';
+  var fn = window[hookName]; … try { fn(slotEl); }
+```
+
+So `grep -rn refreshAchievementsWidget` is *incapable* of finding the caller, and its clean result was
+never evidence of anything. The Achievements card's ⋯ → Refresh item **is** the caller, and the item
+is rendered **because** the hook exists — the same reason the finding lists as "suspected redundancy".
+
+The unlock-path branch was measured rather than assumed, and it is wrong for three independent
+reasons: the unlock runs while the Active Trip owns `#shell-canvas` (the dashboard DOM is destroyed
+by `globalUnmountActiveTripView`), so no Achievements slot exists in hand; `AchievementRepository
+.getAll()` tries `_aggregateFromArrays()` **first**, recomputing from `TripLogsRepository.getAll()`
+and the two localStorage log keys `atArchiveCompletedTrip` writes synchronously just before — so the
+newly finished trip is already visible with no refresh round-trip; and re-entering the dashboard runs
+`globalMountDashboardView` → `globalArrangeDashboardWidgets` → `mountSlots`, which re-mounts the card
+anyway. Nothing about the count is stale across a view change.
+
+What landed instead is the falsifiable version of the claim, in `WidgetActionMenu.tests.js` (which had
+**zero** refresh coverage): the item is gated on the hook and **absent** without one; clicking it calls
+the hook **with the slot**, driven through the listener `attach` actually registered rather than a
+re-implemented dispatch; the name is built by concatenation at **both** sites, because a literal gate
+would break every widget but this one; and the widget still publishes and exports its own function
+rather than assigning `undefined`. Mutation-proved 6/6 by `.freebuff/mutate-achievements-refresh-hook.mjs`.
+
+The spec's "Protect" note below is honoured and now testable: the widget still reads badges through
+the repository and computes nothing itself.
+
 
 **Protect — do not break these while fixing the above**
 
@@ -4702,8 +4787,8 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-10** → §25.10 | The dialer's borrowed facts are read in their owner's shape — **landed** | D14, D15 (C1, C5) | high ✅ | — |
 | **PR-SEP-11** → §25.11 | One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer **— landed `9b23d84d + a56bc4ed`** | D16, D17, D18 (C9, C4, C5) | high ✅ | — |
 | **PR-SEP-12** → §25.12 | A rejected crew write stops being reported as saved **— landed `d8ab948b`** | D19 (C3, C2) | high ✅ | — |
-| **PR-SEP-13** → §25.13 | One custom activity, one writer, one store | D20, D21 (C4, C9) | medium | — |
-| **PR-SEP-14** → §25.14 | The Trends surface gets a widget or goes | D22, D24 (C9) | medium | — |
+| **PR-SEP-13** → §25.13 | One custom activity, one writer, one store **— landed** | D20, D21 (C4, C9) | medium ✅ | — |
+| **PR-SEP-14** → §25.14 | The Trends surface gets a widget or goes **— landed** | D22, D24 (C9) | medium ✅ | — |
 | **PR-SEP-15** → §25.15 | One trip-distance accessor, one trip-count reconciliation, and the registry/fixture mirror check | D23, D25, D26 (C4, C5, C9) | medium | — |
 | **PR-SEP-16** → §25.16 | One writer contract for the deployed trip draft | D28, D29, D30, D32 (C4, C1, C9, C5) | high | — |
 | **PR-SEP-17** → §25.17 | The trip draft is fetched, not only pushed | D27 (C9, C4) | high | PR-SEP-16 (the read path needs the field contract first) |
@@ -9879,12 +9964,38 @@ None new. The two panels' announcement sentence already exists; the PR makes it 
 
 #### Data, storage and migration
 
-- Canonical: `td_custom_activity` (JSON). Compatibility: `customActivityName` / `customIntensity`
-  (flat, read-only after this change).
-- Migration is read-time and one-way, so no user is left with a value the app cannot see, and a
-  downgrade still finds the flat pair (the PR does not delete it).
-- Registration/removal plan for the shim is recorded where the reader lives, with a target: the shim
-  goes when the designer's JSON has been canonical for one release.
+- Canonical: `td_custom_activity` (JSON), owned by `js/custom-activity.mjs` — the first store in the
+  app to be reached through a *frozen bridge* (`window.CustomActivity`) rather than an import,
+  because every one of its consumers is an inlined include (PR-SEP-91). Compatibility:
+  `customActivityName` / `customIntensity`.
+- Migration is read-time and one-way, so no user is left with a value the app cannot see.
+
+**The one decision that changed while landing it: the shim is RETIRED, not merely read.**
+The spec above says the PR "does not delete it", on the reasoning that a downgrade still finds the
+flat pair. That reasoning does not survive contact with D20. The defect was a reader that consulted
+the flat key reporting a name the writer had already replaced — and a *stale* legacy value outliving
+the document is precisely how that kept happening, because a key nothing writes is a key nothing can
+invalidate. So the owner retires the flat pair once the document has landed: on the first read of a
+legacy-only device, and on every write. Two properties keep this from becoming the opposite defect:
+
+- **It is ordered.** The pair is retired only *after* `setItem` reports success. A quota-full or
+  unavailable store therefore leaves the legacy value in place — the next read retries the migration.
+  Retiring first would convert a refused write into silent data loss, which is worse than the drift.
+- **A cleared document never falls through.** A document that exists but carries no name is the
+  *cleared* state and answers `null` without consulting the pair, so a name the user deleted cannot be
+  resurrected by a flat key that was never retired. An *absent* document is what triggers migration.
+
+Consequence for the downgrade story, stated plainly: a device that downgrades to the pre-PR build
+after having written through the new path finds the flat pair empty and its panels read nothing. The
+window is one release (below), and the alternative — a permanently-live second copy of a user fact —
+is the defect this PR exists to close.
+
+Registration/removal plan for the shim: the only reader of the flat pair is
+`js/custom-activity.mjs` itself, and no caller names either key. The shim goes when the canonical
+document has shipped for one release, at which point `readLegacy` and `retireLegacy` are deleted
+together and the two `LEGACY_*` constants with them.
+
+
 
 #### Deployment
 
@@ -9893,8 +10004,37 @@ other's format.
 
 #### Validation
 
-`node src/panels/panel-content.tests.js`, `node js/views/trip-designer/*.tests.js` (state/activity),
-`npm run audit:widget-plugins` (the fixture edit), `npm run audit:gas-style`, `npm run build`.
+`node js/custom-activity.tests.js` (the owner: store, migration, retirement, refused write, and a
+tree-wide OWNERSHIP sweep with a scanned-file floor — 74 assertions),
+`node src/panels/panel-content.tests.js`, `node src/components/GearEditDialog.activities.tests.js`,
+`node src/views/TripDesignerView.tests.js`, `node src/panels/{MapPanel,SavedRoutesPanel}.tests.js`,
+`node js/route-importer.tests.js`, `node js/trip-dialed-storage.tests.js`,
+`npm run audit:widget-plugins` (the fixture edit), `npm run audit:inlined-imports`,
+`npm run check:include-names`, `npm run audit:include-order`, `npm run audit:global-ownership`,
+`npm run audit:localstorage-namespace`, `npm run check:public-freshness`, `npm run build`.
+
+Mutation-proved 10/10 by `.freebuff/mutate-custom-activity.mjs` (each mutation run in a temp copy of
+the tree, never the live one): legacy pair survives the migration; document no longer wins; clear
+leaves the pair; a refused write retires the only copy; aliasing unmapped; a flat-key read
+reintroduced; the canonical key dropped from the account scope; the owner no longer loaded by the
+shell; the second panel undeclared; the designer re-implementing the read.
+
+**Five existing suites had to be taught about the owner, and the shape of the change is the finding.**
+Four of them seeded `customActivityName` / `td_custom_activity` directly and asserted markup, so with
+the bridge undefined every one of them silently measured the no-bridge branch — green or red for the
+wrong reason. `js/gear-exporter`, `js/i18n-dict`, `js/storage` and `scripts/audit-font-contract` are
+untouched by this PR and were already failing at `HEAD` (verified in a clean worktree at the same
+counts); `src/panels/panel-content.tests.js` has 3 pre-existing failures in the gear-matrix group,
+also verified at `HEAD` (4255 passed / 3 failed there, 4257 / 3 here). `TripDesignerView.tests.js`
+(2791 assertions green) OOMs at node's default heap — also pre-existing at `HEAD`; run it with
+`--max-old-space-size=8192`.
+
+Three assertions that went red were pinned to the *store* rather than to the behaviour, and were
+repointed at the owner: `MapPanel.tests.js`, `route-importer.tests.js` and
+`SavedRoutesPanel.tests.js` each asserted the literal `customActivityName` appears in the source
+(i.e. that the reader read the flat key), and `panel-content.tests.js` asserted the panel's own
+`_packSet(CUSTOM_PACK_NAME_KEY, …)` calls — it was pinning the second writer D20 counts.
+
 
 #### Rollback
 
@@ -9983,9 +10123,30 @@ Any new Trends copy would need EN + ES keys; the removal branch needs none. No e
 
 #### Data, storage and migration
 
-None. Removing the id means an existing `td_widget_visibility` entry for it becomes unknown, which
-`WidgetPersistence.load()`'s canonical filter drops (the PR-SEP-26 mechanism) — the PR asserts it
-rather than assuming it.
+**That assumption is wrong, and the honest version is recorded here rather than papered over.**
+`_loadVis()` (`src/widgets/widget-persistence.mjs:126-132`) parses `td_widget_visibility` and seeds
+defaults for enabled widgets, but it never filters the parsed map — there is **no canonical filter**.
+So a stale entry passes straight through. It is also permanent: `_saveVis`'s `if (!opts.clearAt)`
+branch re-adds any previously-persisted AT slot the current state map did not carry, so the key can
+never age out on its own. (The file is an HTML-comment-wrapped legacy artifact and is therefore not
+executable as JS, which is the likely reason the mechanism was assumed rather than measured.)
+
+What landed asserts the four facts that make the surviving entry **inert** — out of
+`CANONICAL_IDS`, out of the gallery catalogue (which is what `reconcileSlots` and the toggle list
+enumerate), out of the AT template and profiles, out of the plugin fixture — plus that no reader
+mounts from a persisted-key enumeration. The load filter itself is **PR-SEP-26's** subject, with
+this residue named as its concrete case; a blanket "drop every non-canonical id on load" is *not*
+safe to add blind, because retired dashboard widgets have historically persisted ids that
+`CANONICAL_IDS` deliberately does not carry (`src/widgets/retired-dashboard-widgets.tests.js`).
+
+#### What actually landed
+
+- **D22 — removed, not implemented**, with the decision and its evidence recorded in the fixture and
+  in `widget-catalogue.mjs` (both now say *why* there is no entry, following the Waypoint Check-In
+  precedent rather than leaving a silent gap). All 12 declaration sites, not the 4 the finding listed.
+- **The silence**, in both mount paths, through one `_warnUnresolvableWidget` method.
+- **D24 — nothing was deleted and nothing was called.** The caller was found to be constructed.
+
 
 #### Deployment
 

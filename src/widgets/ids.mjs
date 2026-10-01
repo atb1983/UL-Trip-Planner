@@ -51,7 +51,7 @@
       'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at',
       'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-trip-route-at',
       'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
-      'slot-water-radar-at', 'slot-debrief-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at',
+      'slot-water-radar-at', 'slot-debrief-at', 'slot-lunar-at', 'slot-celestial-at',
       'slot-mission-tips-at', 'slot-trip-dialer-at', 'slot-journal-at', 'slot-notes-at',
       'slot-briefing-notes-at',
     ];

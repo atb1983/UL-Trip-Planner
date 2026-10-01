@@ -97,7 +97,11 @@
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#047857', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },
       { id: 'slot-timer-at', label: 'Timer', icon: '⏱️', accent: '#64748b', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-timer-at', desc: 'Trip timer and pace tracking.' },
-      { id: 'slot-trends-at', label: 'Trends', icon: '📈', accent: '#c084fc', category: 'trips', type: 'grid', pluginId: 'lifetime', dashboardSlot: null, tripSlot: 'slot-trends-at', desc: 'Trip trend summaries and lifetime stats.' },
+      // Trends was declared here and implemented nowhere — no mount, no
+      // registerMeta, so the gallery offered a toggle for a card that could
+      // never render (audit D22). Removed: LifetimeStatsWidget and StatsPanel
+      // already render every trend UserStatsRepository computes. No entry here
+      // on purpose, mirroring Waypoint Check-In directly below.
       // Waypoint Check-In was retired as a standalone widget (user request
       // 2026-09): its waypoint list duplicated the Trip Route card's, so the
       // check-in action moved onto that card's current-waypoint row and this

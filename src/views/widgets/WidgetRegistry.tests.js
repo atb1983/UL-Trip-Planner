@@ -1247,6 +1247,199 @@ async function runTests() {
     t.assert(wr.getChurnStats().total === 2, 'redundant re-mount of the swapped widget is caught too');
   });
 
+  function namedSlot(name) {
+    var el = buildMockContainer('slot-' + name.toLowerCase());
+    el._dataWidget = name;
+    return el;
+  }
+
+  // ─── 18. an unresolvable widget is REPORTED, not silently collected ────
+  // Audit D22: a widget declared in the fixture, the catalogue, the canonical id
+  // list, the AT template and BOTH AT profiles sat with no mount anywhere for
+  // months, and produced no signal at all — because both mount paths pushed the
+  // name onto a `missing` array and every caller discarded the return value. These
+  // pin that the report now happens, through the sanctioned logging seam.
+  await tester.group('WidgetRegistry: a declared widget with no mount is reported, not silent', function (t) {
+    var warns = [];
+    var sb = buildSandbox();
+    sb.window._Logger = { warn: function (msg, meta) { warns.push({ msg: msg, meta: meta }); } };
+    sb.globalThis = sb.window;
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var result = wr.mountSlots(buildMockParent([namedSlot('NoSuchWidget')]));
+    t.assert(result.missing.indexOf('NoSuchWidget') !== -1,
+      'the name is still collected in `missing` (the return value is the contract)');
+    t.assert(warns.length === 1, 'and it is now reported once through _Logger.warn');
+    // Null-safe on purpose: a mutation that removes the report must produce an
+    // ASSERTION, not a crash on the next line — a crash answers nothing about
+    // which contract failed, and it is what makes a suite look 'caught' to a
+    // mutation prover that only reads the summary line.
+    t.assert(!!warns[0] && warns[0].msg.indexOf('NoSuchWidget') !== -1, 'the warning names the unresolvable widget');
+    t.assert(!!warns[0] && warns[0].meta && warns[0].meta.widget === 'NoSuchWidget',
+      'the warning carries the widget name as structured data (a log line someone can grep)');
+    t.assert(!!warns[0] && warns[0].meta && warns[0].meta.scope === 'mountSlots',
+      'and the scope, so a profile report is distinguishable from a grid report');
+
+    // mountProfile reports through the same one method, with the profile in scope.
+    var warns2 = [];
+    var sb2 = buildSandbox();
+    sb2.window._Logger = { warn: function (msg, meta) { warns2.push(meta); } };
+    sb2.globalThis = sb2.window;
+    vm.runInContext(REGISTRY_SRC, sb2);
+    var wr2 = new sb2.window.WidgetRegistryConstructor();
+    wr2.setProfile('p1', ['AlsoMissing']);
+    var r2 = wr2.mountProfile(buildMockParent([namedSlot('AlsoMissing')]), 'p1');
+    t.assert(r2.missing.indexOf('AlsoMissing') !== -1, 'mountProfile still collects the name');
+    t.assert(warns2.length === 1 && !!warns2[0] && warns2[0].scope === 'mountProfile:p1',
+      'and reports it with the profile name in scope (one method, two call sites)');
+
+    // No Logger (a partial boot) must not throw, and must not invent a console.
+    var sb3 = buildSandbox();
+    sb3.window._Logger = undefined;
+    sb3.globalThis = sb3.window;
+    vm.runInContext(REGISTRY_SRC, sb3);
+    var wr3 = new sb3.window.WidgetRegistryConstructor();
+    var ok = true;
+    try { wr3.mountSlots(buildMockParent([namedSlot('StillMissing')])); } catch (e) { ok = false; }
+    t.assert(ok, 'the report degrades silently when _Logger is absent instead of throwing');
+
+    // A widget that DOES resolve must not produce a warning — the report has to be
+    // able to mean something, or it is noise nobody reads.
+    var warns4 = [];
+    var sb4 = buildSandbox();
+    sb4.window._Logger = { warn: function (m, meta) { warns4.push(meta); } };
+    sb4.globalThis = sb4.window;
+    vm.runInContext(REGISTRY_SRC, sb4);
+    var wr4 = new sb4.window.WidgetRegistryConstructor();
+    wr4.register('Resolvable', { mount: function () {} });
+    wr4.mountSlots(buildMockParent([namedSlot('Resolvable')]));
+    t.assert(warns4.length === 0, 'a widget that resolves raises no warning');
+  });
+
+  // ─── 19. the DERIVED slot check: every declared widget resolves ────
+  // The assertion D22 needed and no gate made. Derived from the sources that
+  // DECLARE and the sources that IMPLEMENT, never hand-written, because a
+  // hand-written list is the thing that goes stale. Anti-no-op floors on the
+  // corpus, so a broken path or an empty regex reads as a FAILURE rather than as
+  // a clean tree.
+  await tester.group('WidgetRegistry: every widget declared in a profile resolves to a mount', function (t) {
+    var fixtureSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+    var atSrc = fs.readFileSync(path.join(__dirname, '..', 'ActiveTripView.mjs'), 'utf8');
+    var idsSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'src', 'widgets', 'ids.mjs'), 'utf8');
+    var catSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'src', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+    var persistenceSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'src', 'widgets', 'widget-persistence.mjs'), 'utf8');
+
+    // ── 1. What the app DECLARES ──────────────────────────────────────────
+    var declaredSlots = [];
+    var m;
+    var slotRe = /\{\s*slot:\s*'([^']+)'/g;
+    while ((m = slotRe.exec(fixtureSrc)) !== null) declaredSlots.push(m[1]);
+    t.assert(declaredSlots.length >= 30,
+      'the sweep read a real fixture, not an empty one (' + declaredSlots.length
+      + ' declared widget slots — a shrunk scan would pass vacuously)');
+    t.assert(declaredSlots.indexOf('slot-trends-at') === -1,
+      "the removed Trends slot is gone from the fixture (D22's actual fix)");
+
+    var catalogueIds = [];
+    var idRe = /\{\s*id:\s*'([^']+)'/g;
+    while ((m = idRe.exec(catSrc)) !== null) catalogueIds.push(m[1]);
+    t.assert(catalogueIds.length >= 25,
+      'the gallery catalogue was read too (' + catalogueIds.length + ' ids)');
+    t.assert(catalogueIds.indexOf('slot-trends-at') === -1,
+      'and no longer offers the removed card in the gallery');
+
+    // ── 2. What the app IMPLEMENTS, read from the real widget modules ─────
+    // Two signals, because the registry resolves a name through exactly two:
+    // an explicit WidgetRegistry.register(name), or the documented
+    // window['mount' + name + 'Widget'] convention fallback. A registerMeta entry
+    // is deliberately NOT a signal — meta is a label, and a card that has a label
+    // and no mount IS the D22 shape.
+    var registered = Object.create(null);
+    var convention = Object.create(null);
+    var widgetDir = path.join(__dirname);
+    var widgetFiles = fs.readdirSync(widgetDir).filter(function (f) { return /\.mjs$/.test(f); });
+    widgetFiles.forEach(function (f) {
+      var src = fs.readFileSync(path.join(widgetDir, f), 'utf8');
+      var re = /WidgetRegistry\.register\(\s*'([^']+)'/g;
+      var mm;
+      while ((mm = re.exec(src)) !== null) registered[mm[1]] = f;
+      var re2 = /(?:window|globalThis)\.mount([A-Za-z0-9]+)Widget\s*=/g;
+      while ((mm = re2.exec(src)) !== null) convention[mm[1]] = f;
+    });
+    var registeredCount = Object.keys(registered).length;
+    var conventionCount = Object.keys(convention).length;
+    t.assert(registeredCount >= 30,
+      'the explicit registrations were read (' + registeredCount + ')');
+    t.assert(conventionCount >= 5,
+      'the convention-fallback mounts were read (' + conventionCount + ')');
+    t.assert(widgetFiles.length >= 40,
+      'the widget module corpus is real (' + widgetFiles.length + ' files)');
+
+    // ── 3. Every name an AT profile declares must resolve ─────────────────
+    var profileNames = [];
+    var profRe = /wr\.setProfile\('([^']+)'/g;
+    while ((m = profRe.exec(atSrc)) !== null) profileNames.push(m[1]);
+    t.assert(profileNames.length >= 2,
+      'both AT profiles were read out of the source that declares them (' + profileNames.length + ')');
+
+    var unresolvable = [];
+    var checked = 0;
+    profileNames.forEach(function (profile) {
+      var idx = atSrc.indexOf("wr.setProfile('" + profile + "'");
+      var chunk = atSrc.slice(idx, idx + 2000);
+      var close = chunk.indexOf(']');
+      if (close !== -1) chunk = chunk.slice(0, close);
+      var names = [];
+      var nameRe = /'([A-Z][A-Za-z0-9]+)'/g;
+      var nm;
+      while ((nm = nameRe.exec(chunk)) !== null) names.push(nm[1]);
+      names.forEach(function (name) {
+        checked++;
+        if (!registered[name] && !convention[name]) {
+          unresolvable.push(profile + ':' + name);
+        }
+      });
+    });
+    t.assert(checked > 20, 'the sweep actually checked profile entries (' + checked + ')');
+    t.assert(unresolvable.length === 0,
+      'every widget named in an AT profile resolves to a mount (D22)'
+      + (unresolvable.length ? ':\n      ' + unresolvable.join('\n      ') : ''));
+
+    // ── 4. The removed id must be INERT wherever persistence could honour it ──
+    //
+    // The spec for this PR states that removing the id "becomes unknown, which
+    // WidgetPersistence.load()'s canonical filter drops (the PR-SEP-26
+    // mechanism)" and asks for that to be ASSERTED rather than assumed. It was
+    // assumed, and the assumption is wrong: `_loadVis()`
+    // (src/widgets/widget-persistence.mjs:126-132) seeds defaults for enabled
+    // widgets but never filters the parsed map, so a stale entry passes straight
+    // through. It is not executable as JS to test here (the file is an
+    // HTML-comment-wrapped legacy artifact), so this asserts the four facts that
+    // make the surviving entry HARMLESS instead, and the load filter itself is
+    // recorded as the PR-SEP-26 follow-up rather than quietly assumed here.
+    //
+    // Note the residue is also permanent: `_saveVis`'s `if (!opts.clearAt)` branch
+    // re-adds any previously-persisted AT slot that this state map did not carry,
+    // so the key can never age out on its own. That is the follow-up's real subject.
+    t.assert(idsSrc.indexOf('slot-trends-at') === -1,
+      'the removed id is out of CANONICAL_IDS, so the gallery cannot re-seed it');
+    t.assert(atSrc.indexOf("'Trends'") === -1 && atSrc.indexOf('slot-trends-at') === -1,
+      'and out of the AT template, both profiles and every step layout list');
+    t.assert(catSrc.indexOf('slot-trends-at') === -1,
+      'and out of the gallery catalogue, which is what reconcileSlots and the toggle list enumerate');
+    t.assert(fixtureSrc.indexOf('slot-trends-at') === -1,
+      'and out of the plugin fixture, so no plugin surface can mount it');
+    // Nothing consumes a persisted key it cannot find a slot for: the loader hands
+    // back a map, and every reader enumerates slots/catalogue entries, not keys.
+    t.assert(!/for\s*\(\s*var\s+\w+\s+in\s+state\s*\)[\s\S]{0,200}?\.mount\s*\(/.test(persistenceSrc),
+      'no reader mounts from a persisted-key enumeration (an unknown entry has no slot to fill)');
+  });
+
   var passed = tester.report();
   if (!passed) process.exit(1);
 }
