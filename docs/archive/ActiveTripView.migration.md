@@ -1,5 +1,11 @@
 # ActiveTripView — Migration Companion (current → data-driven design)
 
+> **Archived 2026-10-01**, moved here from `src/views/ActiveTripView.migration.md`. A migration note
+> has exactly one reader — the person doing the migration — and that reader is gone: this file named
+> 10 repo paths and **5 of them no longer exist**, which is how a finished migration becomes a
+> document that quietly misleads. The rules it established that are still live live in
+> `AGENTS.md` and in the source it describes. Nothing referenced this file.
+
 > `src/views/ActiveTripView.mjs` + `src/views/ActiveTripView.html` as they exist
 > today and how an AI agent should migrate the **Active Trip VIEW** to the shared
 > preload-store model (`window.appDataStore` from `src/stores/appDataStore.mjs`)

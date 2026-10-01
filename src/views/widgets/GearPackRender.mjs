@@ -1675,8 +1675,9 @@ function _tierWord(which) {
     var totalG = baseG + wornG + consG;
 
     // The completion PAIR describes the LIST this card draws, exactly as the
-    // Edit Pack footer was corrected to do (see
-    // docs/gear-checklist-pack-consistency-audit.md). `o.progress` is
+    // Edit Pack footer was corrected to do (see `docs/AUDIT_SEPT_2026.md` §24,
+    // which absorbed the former standalone checklist audit).
+    // `o.progress` is
     // gearPackChecklistProgress, whose denominator is `_gearUniverse` — the
     // plan ∪ ghosts ∪ the whole GEAR CLOSET — so a user who owns 68 items
     // whose trip packs 19 read "20 / 68 items packed for this trip" and "29%"

@@ -2,13 +2,18 @@
   // docs/roadmap-status.json5 — PR-R5.x audit data
   // =================================================
   // Machine-readable status mirror for the remediation roadmap.
-  // Source of truth for PR status is THIS file; the markdown roadmap
-  // (docs/architecture-security-ux-remediation-roadmap.md) is the
-  // human-readable view. scripts/audit-roadmap-status.mjs validates:
-  //   - every `#### PR-` heading in the roadmap has an entry here;
+  // Source of truth for PR status is THIS file.
+  //
+  // The markdown roadmap (`docs/architecture-security-ux-remediation-roadmap.md`)
+  // was RETIRED, and this header used to keep naming it as "the human-readable
+  // view" — an inventory entry that could not be opened, which is worse than no
+  // entry because it reads like coverage. `npm run audit:doc-inventory` fails on
+  // any path here that does not exist; `npm run audit:roadmap-status` validates:
   //   - status values come from the allowed enum;
   //   - owners are a subset of {S, D, P, B};
   //   - every evidence path listed for done/partial PRs exists on disk.
+  // (The "every `#### PR-` heading in the roadmap has an entry here" cross-check
+  // went with the roadmap, which is why a retired path sat here unnoticed.)
   // Status enum: done | partial | open
   // Owners: S = source work, D = deployment/ops, P = product/privacy decision,
   //         B = browser/E2E evidence
