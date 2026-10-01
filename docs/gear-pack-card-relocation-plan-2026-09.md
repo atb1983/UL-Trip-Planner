@@ -121,7 +121,11 @@ Design decisions taken:
   card's headline is the *decision* ("Ultralight would save 180 g").
 - **It is advice, not a gate** — pre-deploy, the gear stack is where people go to
   pack, so keep an obvious route into the pack.
-
+- **Dead-weight advice is deliberately NOT in this card.** The Edit Pack modal
+  already owns it as a dedicated segment (`GP_EDIT_SEG_MODES` →
+  `'deadweight'`, "used/unused audit"), so surfacing it here as well would put the
+  same finding in two places with two different tones. The card is for what you
+  can *change now*; the audit is for reviewing what happened.
 ### Decisions (answered by the user)
 
 1. **Tapping a swap APPLIES it.** Resolved against a naive reading, below.
