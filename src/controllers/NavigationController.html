@@ -1059,8 +1059,10 @@
   window.globalEnterMissionReadyMode = globalEnterMissionReadyMode;
 
   function globalExecuteMissionReady() {
-    window.isMissionLocked = true;
-    localStorage.setItem('is_mission_locked', 'true');
+    // The trip lifecycle is owned by src/stores/tripLifecycle.mjs: one
+    // transition writes BOTH the window projection and the persisted key, so
+    // the two halves of "this trip is deployed" cannot drift apart.
+    (globalThis.TripLifecycle || window.TripLifecycle).lock();
 
     const now = new Date();
     const datePart = now.toLocaleDateString('en-GB');
@@ -1131,8 +1133,9 @@
   window.globalExitMissionReadyMode = globalExitMissionReadyMode;
 
   function globalExecuteMissionUnlock() {
-    window.isMissionLocked = false;
-    localStorage.removeItem('is_mission_locked');
+    // unlock() clears the LOCKED half only — completed is untouched, because
+    // locked=false + completed=true is the valid "finished trip" state.
+    (globalThis.TripLifecycle || window.TripLifecycle).unlock();
     localStorage.removeItem('mission_deployed_at');
     if (window.lastApiResult) delete window.lastApiResult.deployedAt;
 

@@ -351,8 +351,13 @@ window.addEventListener('load', function() {
   const tipCycle = setInterval(updateLoaderTip, 4000);
 
   // 1.5 Instant-Resume Logic: Render cached state while synchronizing
-  window.isMissionLocked = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_LOCKED) === true;
-  window.isMissionCompleted = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_COMPLETED) === true;
+  // Adopt the persisted lifecycle into the window projections. This pair used to
+  // be read here and written by hand, which is how a reload could show
+  // isMissionLocked === false while is_mission_locked was still 'true' — the two
+  // halves of one fact maintained separately. The keys are unchanged:
+  // globalPreferenceManager.KEYS.MISSION_LOCKED is 'is_mission_locked', the same
+  // key the store owns.
+  (globalThis.TripLifecycle || window.TripLifecycle).restoreFromStorage();
   const cachedResult = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT);
   // P1.6 SHELL DECOMMISSION: `showDashboardPref` (DASHBOARD_LOAD flag)
   // removed — the legacy Onboarding_Home is unreachable, so the
@@ -363,7 +368,10 @@ window.addEventListener('load', function() {
 
   if (cachedResult) {
     globalThis._Logger?.info("> [SYSTEM] Instant-Resume: Drawing cached state...");
-    window.lastApiResult = cachedResult;
+    // ONE owner for the current result (src/stores/lastApiResult.mjs). This
+    // file used to publish it itself in five places, which is why the global
+    // had six writers and no stated invariant.
+    (globalThis.ApiResults || window.ApiResults).set(cachedResult);
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
       if (typeof window.globalEnterTripMode === 'function') {
@@ -611,7 +619,7 @@ window.addEventListener('load', function() {
 
         if (r) {
           const ageMs = Date.now() - (r.timestamp || 0);
-          window.lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
+          const apiResults = globalThis.ApiResults || window.ApiResults;
 
           if (window.isMissionLocked) {
             // Determine the target tab based on persisted state or defaults
@@ -621,8 +629,11 @@ window.addEventListener('load', function() {
               initialTargetTab = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
             }
 
-            window.lastApiResult = r;
-            if (state.deployedAt) window.lastApiResult.deployedAt = state.deployedAt;
+            apiResults.set(r);
+            // The deployedAt stamp is part of the same record, so it goes
+            // through the owner too (update() re-mirrors). It used to be an
+            // assignment plus an in-place poke on the global.
+            if (state.deployedAt) apiResults.update((res) => { res.deployedAt = state.deployedAt; });
             // PR-TF.21: fire severe-weather notifications from the locked
             // mission's forecast alerts (producer on NotificationCenter;
             // tier/plugin/pref/dedup gates all inside _send). Alerts are
@@ -971,10 +982,9 @@ window.globalConfirmDeleteActiveTrip = function() {
   globalThis._Logger?.info("> [SYSTEM] Deleting active trip from dashboard..."); // existing log, preserved for any grep dashboards
 
   // 1. Clear all session/mission state
-  window.isMissionLocked = false;
-  localStorage.removeItem('is_mission_locked');
-  window.isMissionCompleted = false;
-  localStorage.removeItem('is_mission_completed');
+  // clear() takes the whole lifecycle to 'none' — both projections and both
+  // persisted keys, in one write, because they are one fact.
+  (globalThis.TripLifecycle || window.TripLifecycle).clear();
 
   // Phase 6a §10.5 — defensive write (see Storage.mjs).
   Storage?.mission?.clearLastApiResult?.();
@@ -988,7 +998,7 @@ window.globalConfirmDeleteActiveTrip = function() {
     if (key.startsWith('journal-section-')) localStorage.removeItem(key);
   });
 
-  window.lastApiResult = null;
+  (globalThis.ApiResults || window.ApiResults).clear();
   try {
     globalThis._Logger?.info("> [SYSTEM-DEL] Post-delete verification:", {
       lexical: !!window.lastApiResult,
@@ -1037,11 +1047,7 @@ window.globalConfirmStartFreshTrip = function() {
   // Capture completion state before resetting globals
   const wasCompleted = window.isMissionCompleted;
 
-  window.isMissionLocked = false;
-  localStorage.removeItem('is_mission_locked');
-
-  window.isMissionCompleted = false;
-  localStorage.removeItem('is_mission_completed');
+  (globalThis.TripLifecycle || window.TripLifecycle).clear();
 
   localStorage.removeItem('dest_location_coords');
   localStorage.removeItem('dest_location_name');
@@ -1081,7 +1087,7 @@ window.globalConfirmStartFreshTrip = function() {
 
   // Phase 6a §10.5 — defensive write (see Storage.mjs).
   Storage?.mission?.clearLastApiResult?.();
-  window.lastApiResult = null;
+  (globalThis.ApiResults || window.ApiResults).clear();
 
   // Clear persistent journal section states for a fresh trip more efficiently.
   // JOURNAL_SECTIONS_CONFIG is defined in src/views/JournalView.html and accessible here.
@@ -1210,10 +1216,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     }, 200);
 
       // New calculations clear any existing deployment locks and completed state
-      window.isMissionLocked = false;
-      window.isMissionCompleted = false;
-      localStorage.removeItem('is_mission_locked');
-      localStorage.removeItem('is_mission_completed');
+      (globalThis.TripLifecycle || window.TripLifecycle).clear();
       localStorage.removeItem('mission_deployed_at');
       localStorage.removeItem('mission_completed_at');
       localStorage.removeItem('journal_draft'); // New plan, new journal

@@ -650,6 +650,13 @@
        bridge AT CALL TIME, so this include is not an order dependency: see
        src/stores/lastApiResult.mjs and npm run audit:include-order. -->
   <script><?!= include('src/stores/lastApiResult.mjs'); ?></script>
+       isMissionCompleted pair plus their two persisted keys — they are two
+       projections of one three-state fact: none / locked / completed). Loaded
+       here, right after lastApiResult, because five files used to re-spell the
+       same four transitions by hand and nothing kept a flag and its stored
+       copy together. Consumers call the sanctioned window.TripLifecycle bridge
+       AT CALL TIME, so this is not an order dependency. -->
+  <script><?!= include('src/stores/tripLifecycle.mjs'); ?></script>
   <!-- The ONE owner of the gear closet (read policy + the storage pair + the
        change announcement). Loaded here, before any closet consumer, because
        GearClosetPanel.mjs is a CLASSIC IIFE that reaches it through the
