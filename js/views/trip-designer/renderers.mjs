@@ -682,9 +682,43 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   fresh.className = 'td-env-loc-row td-env-fresh';
   // Header Stale badge: the ONE place this card still flags a genuinely old
   // payload (the bar's own "Cached / Stale / Updated 2h ago" line is gone).
+  //
+  // It is also the card's ONE refresh control, and the payload can be perfectly
+  // fresh while the TRIP is not: the shown place may have a device copy while
+  // route cells the whole-trip range is computed from have none, or have one
+  // that has aged out. A control that is hidden cannot be pressed, so the chip
+  // appears for either condition — and it is the renderer, not the click
+  // wiring, that decides because this runs on every paint.
+  var tripGaps = false;
+  var gapCount = 0;
+  if (typeof tdEnvTripForecastNeedsRefresh === 'function' && tdEnvTripForecastNeedsRefresh(state)) {
+    tripGaps = true;
+    var cov = (typeof tdEnvTripForecastCoverage === 'function')
+      ? tdEnvTripForecastCoverage(state) : null;
+    gapCount = (cov && cov.gaps && cov.gaps.length) || 0;
+  }
   if (badge) {
-    badge.hidden = stateKey !== 'stale';
-    badge.textContent = tdI18nText('designer.env.stale.badge', 'Stale');
+    // ONE predicate owns both answers (tdEnvRefreshControls): visibility
+    // (status copy for a stale payload OR a hole in the trip's coverage) and
+    // whether it can act (the place-level refresh seam OR the whole-trip one).
+    var ctl = (typeof tdEnvRefreshControls === 'function')
+      ? tdEnvRefreshControls(
+          (typeof tdForecastRefreshAvailable === 'function') && tdForecastRefreshAvailable(state),
+          stateKey === 'stale', false, tripGaps)
+      : null;
+    badge.hidden = ctl ? !ctl.visible : (stateKey !== 'stale' && !tripGaps);
+    badge.disabled = ctl ? !ctl.enabled : !tripGaps;
+    // ONE control, ONE job — it refreshes the trip now, not just the shown
+    // place — so the label names the scope and the tip names what is missing.
+    // (Title via the property, never interpolated into markup.)
+    badge.textContent = (stateKey === 'stale' && !tripGaps)
+      ? tdI18nText('designer.env.stale.badge', 'Stale')
+      : tdI18nText('designer.env.stale.gaps', 'Refresh trip');
+    badge.title = tripGaps
+      ? tdI18nText('designer.env.stale.gapsTip',
+          '{n} route places need a forecast — fetches the whole trip')
+          .replace('{n}', String(gapCount))
+      : tdI18nText('designer.env.stale.refreshTip', 'Refreshes the trip forecast');
   }
   // ONE status survives here (user request removed the cache half, not the
   // truth about the DATA): when there is no forecast for the selected
@@ -752,11 +786,23 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
  *    control;
  *  - `refresh` still reports whether a body ↻ WOULD be offered (available and
  *    not standing down behind the chip) for callers that still ask.
+ *
+ * `tripGaps` is the COVERAGE input (`tdEnvTripForecastNeedsRefresh`), and it is
+ * the 4th argument rather than a second rule inside the render pass because ONE
+ * predicate has to own "is this control offered, and can it do anything":
+ * the chip is the card's only refresh control, and the TRIP can need a refresh
+ * that the shown payload does not — the shown place may be perfectly fresh
+ * while route cells have no forecast at all, or have one that aged out.
+ * A caller that does not know about coverage passes nothing and gets exactly
+ * the old answer (`visible`/`enabled` then mirror `staleVisible`/`available`).
  */
-globalThis.tdEnvRefreshControls = function tdEnvRefreshControls(available, staleVisible, errorVisible) {
+globalThis.tdEnvRefreshControls = function tdEnvRefreshControls(available, staleVisible, errorVisible, tripGaps) {
   var can = !!available;
+  var gaps = !!tripGaps;
   return {
     stale: !!staleVisible,
+    visible: !!staleVisible || gaps,
+    enabled: can || gaps,
     refresh: can && !(staleVisible && !errorVisible),
   };
 };

@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WeatherInteractor, createTtlCache, attachWeatherCachePersistence } from '../services/WeatherService.mjs';
+import { WeatherInteractor, WeatherService, createTtlCache, attachWeatherCachePersistence } from '../services/WeatherService.mjs';
 
 // Real environment provides APP_CONSTANTS globally; stub the slice we touch.
 globalThis.APP_CONSTANTS = { WEATHER: { CACHE_VERSION: 'vTEST', CACHE_TTL: 900 } };
@@ -120,4 +120,90 @@ test('WeatherService.airPollution / dailyForecast16 passthrough to the provider'
   const basic = new WeatherService({ disabled: false, fetch() { return null; } });
   assert.equal(basic.airPollution(1, 2), null);
   assert.equal(basic.dailyForecast16(1, 2), null);
+});
+
+// ── WeatherService (DI) cache key: the PLACE, never its label ──────────────
+//
+// The server builds this class via `ServiceRegistry.getWeatherService()` and
+// keeps ONE instance per process, so the key is shared by every user. It used
+// to be `'ws_' + (name || 'unknown')` while the provider was asked with
+// coordinates — so an unnamed payload collapsed onto one entry and a shared
+// label collapsed unrelated places. Both shapes were measured against the real
+// class (`.freebuff/probe-weather-cache-key.mjs`): four Nameless coordinates
+// produced one fetch and four identical answers, and Madrid + Tokyo both named
+// 'My Location' returned Madrid for both.
+
+/** A provider that names the place it was asked for, so a wrong answer is
+ *  visible instead of merely counted. */
+function makeAnsweringProvider() {
+  let fetches = 0;
+  const seen = [];
+  const provider = {
+    disabled: false,
+    fetch(searchSource) {
+      fetches++;
+      seen.push(String(searchSource));
+      return {
+        current: {
+          name: 'for:' + searchSource,
+          id: 1, dt: 100, sys: {},
+          main: { temp: 1, feels_like: 10 },
+        },
+        forecast: { list: [], city: {} },
+      };
+    },
+    formatSlot() { return { temp: 10, feel: '10°C' }; },
+  };
+  return { provider, getFetches: () => fetches, getSeen: () => seen.slice() };
+}
+
+test('nameless coordinate payloads are cached PER PLACE, not collapsed onto one entry', () => {
+  const { provider, getFetches, getSeen } = makeAnsweringProvider();
+  const svc = new WeatherService(provider);
+  // The Conditions envelope's own call shape: one forecast per route cell,
+  // `{ lat, lon }` and no name.
+  const madrid = svc.getWeatherData({ lat: 40.416775, lon: -3.70379 }, false, 'live');
+  const barcelona = svc.getWeatherData({ lat: 41.3874, lon: 2.1686 }, false, 'live');
+  const seville = svc.getWeatherData({ lat: 37.3891, lon: -5.9845 }, false, 'live');
+  assert.equal(getFetches(), 3, 'three different places must cost three provider fetches');
+  assert.equal(getSeen().length, 3, 'the provider must be asked for each coordinate pair');
+  assert.notEqual(madrid.location, barcelona.location, 'Barcelona must not be served Madrid');
+  assert.notEqual(madrid.location, seville.location, 'Seville must not be served Madrid');
+  assert.notEqual(barcelona.location, seville.location, 'no two places may share one answer');
+});
+
+test('a shared generic label does not collapse two continents onto one entry', () => {
+  const { provider, getFetches } = makeAnsweringProvider();
+  const svc = new WeatherService(provider);
+  const madrid = svc.getWeatherData({ lat: 40.416775, lon: -3.70379, name: 'My Location' }, false, 'live');
+  const tokyo = svc.getWeatherData({ lat: 35.6762, lon: 139.6503, name: 'My Location' }, false, 'live');
+  assert.equal(getFetches(), 2, 'the same label at two coordinates is two places, not one');
+  assert.notEqual(madrid.location, tokyo.location, 'Tokyo must not be served Madrid');
+});
+
+test('the per-place cache still HITS on a repeat, and rounds to the provider\'s own precision', () => {
+  const { provider, getFetches } = makeAnsweringProvider();
+  const svc = new WeatherService(provider);
+  const first = svc.getWeatherData({ lat: 40.4168, lon: -3.7038 }, false, 'live');
+  const again = svc.getWeatherData({ lat: 40.4168, lon: -3.7038 }, false, 'live');
+  assert.equal(getFetches(), 1, 'an identical place is a cache HIT');
+  assert.equal(first.location, again.location);
+  // The same place reached at a different precision (the home store vs the
+  // draft's own coordinates) is the SAME place — 3 decimals, the rounding the
+  // provider's geocode / air / daily-16 caches already use.
+  svc.getWeatherData({ lat: 40.41677, lon: -3.70379 }, false, 'live');
+  assert.equal(getFetches(), 1, 'differing precision for one place must not miss the entry');
+  // forceRefresh still bypasses it.
+  svc.getWeatherData({ lat: 40.4168, lon: -3.7038 }, true, 'live');
+  assert.equal(getFetches(), 2, 'forceRefresh re-fetches the same place');
+});
+
+test('a payload with neither label nor coordinates is never cached on a shared key', () => {
+  const { provider, getFetches } = makeAnsweringProvider();
+  const svc = new WeatherService(provider);
+  // No place to key on: caching these under one entry is exactly the
+  // collision this fix removes, so they are never stored — each call asks.
+  svc.getWeatherData({}, false, 'live');
+  svc.getWeatherData({}, false, 'live');
+  assert.equal(getFetches(), 2, 'an unkeyable payload must not be served from a shared entry');
 });

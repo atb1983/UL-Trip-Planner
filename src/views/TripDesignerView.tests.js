@@ -99,7 +99,54 @@ class SimpleTester {
 function stripEsm(src) {
   return src
     .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+default\s+[^;]*;\s*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
+}
+
+/**
+ * The Gear Pack's own logic module (+ the modules it reads off `window`),
+ * stripped for a vm context. Used by the end-to-end group below: the checklist's
+ * temperature band must come from the SAME envelope the card renders, and the
+ * only way to assert that is to load the real module against the real envelope.
+ */
+const gearPackSources = [
+  'src/services/GearTaxonomy.mjs',
+  'src/services/GearKit.mjs',
+  'src/stores/lastApiResult.mjs',
+  'src/services/GearLogicCore.mjs',
+  'src/views/widgets/GearPackCore.mjs',
+].map((rel) => stripEsm(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8')));
+
+/**
+ * Load GearPackCore into its OWN vm context that shares the designer's
+ * `window`.
+ *
+ * A separate context rather than the designer's: both bundles are thousands of
+ * lines of short private helpers, and running one into the other's scope is how
+ * a test silently shadows the code it is trying to measure. Sharing `window` is
+ * what makes the junction real — `_getWeather` then reads the very
+ * `window.__tdTripEnvelope` the designer published.
+ *
+ * A load failure is LOUD (no try/catch): a swallowed error leaves `_getWeather`
+ * undefined and every band assertion below would measure nothing at all.
+ */
+function loadGearPackCore(win) {
+  const ctx = {
+    console: console,
+    Date: Date,
+    window: win,
+    localStorage: (win && win.localStorage) || undefined,
+    document: {
+      createElement() { return { id: '', textContent: '', appendChild() {} }; },
+      getElementById() { return null; },
+      head: { appendChild() {} },
+    },
+  };
+  vm.createContext(ctx);
+  gearPackSources.forEach((src, i) => {
+    vm.runInContext(src, ctx, { filename: 'gearpack-source-' + i + '.mjs' });
+  });
+  return ctx;
 }
 
 const VIEW_DIR = __dirname;
@@ -7641,16 +7688,20 @@ async function runTests() {
     // object to the RPC — never the bare "My Location" label.
     const rpcCalls = [];
     sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
+    // ONE call carries both halves of the forecast: the method's payload holds
+    // `current` (everything the flattened current-weather shape used to carry)
+    // AND `days`, so the designer no longer fires a sibling call for the day
+    // rows. The stub mirrors the server's real `getWeatherForecast` shape.
     sb.sandbox.window.cachedRpc = function (method) {
       rpcCalls.push(Array.prototype.slice.call(arguments));
-      return Promise.resolve({ temp: 29, wind: 10 });
+      return Promise.resolve({ current: { temp: 29, wind: 10 }, days: [] });
     };
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.window.__tdForecastFetchTime = 0;
     const inspStub = { querySelector: function () { return null; } };
     return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
       const call = rpcCalls[0];
-      t.assert(call && call[0] === 'getCurrentWeather', 'designer fetch fires getCurrentWeather');
+      t.assert(call && call[0] === 'getWeatherForecast', 'designer fetch fires getWeatherForecast (current + days in one call)');
       t.assert(call && typeof call[1] === 'object' && call[1].lat === 38.9838 && call[1].lon === -3.9305,
         'designer fetch sends resolved home coords, not the bare label (got ' + JSON.stringify(call && call[1]) + ')');
     });
@@ -8649,10 +8700,22 @@ async function runTests() {
     sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
     sb.sandbox.window.cachedRpc = function (method) {
       rpcCalls.push(Array.prototype.slice.call(arguments));
-      return Promise.resolve({ temp: 21, wind: 12 });
+      return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [{ actualLow: 6, actualHigh: 19 }] });
     };
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.window.__tdForecastFetchTime = 0;
+    // Recorder for the LOCAL mirror write: the fetch mirrors its payload into
+    // the `getCurrentWeather` entry so the prefill (instant place swaps) and the
+    // Offline & freshness card keep reading a real entry after the designer's
+    // fetch was consolidated to ONE call.
+    const cacheWrites = [];
+    sb.sandbox.window.AppCache = {
+      get: function () { return null; },
+      peek: function () { return null; },
+      put: function (method, params, data, ttl) {
+        cacheWrites.push({ method: method, params: params, data: data, ttl: ttl });
+      },
+    };
     const inspStub = { querySelector: function () { return null; } };
     st.origin = 'Madrid';
     st.originName = 'Madrid';
@@ -8661,11 +8724,24 @@ async function runTests() {
     // Wait for the async RPC to resolve before asserting.
     return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
       const call = rpcCalls[0];
-      t.assert(call && call[0] === 'getCurrentWeather', 'RPC fired for getCurrentWeather');
+      t.assert(call && call[0] === 'getWeatherForecast', 'RPC fired for getWeatherForecast');
       t.assert(call && typeof call[1] === 'object' && call[1].lat === 40.4168 && call[1].lon === -3.7038,
         'origin == home: RPC receives the exact home coords object');
       t.assert(sb.sandbox.window.__tdForecastOrigin === (40.4168 + ',' + -3.7038).toLowerCase(),
         'throttle key is the resolved home coords, not the name string');
+      // The mirror: the SAME args, under the sibling method, carrying the flat
+      // shape (top-level temp) the prefill and the freshness card read.
+      const mirror = cacheWrites.filter(function (w) { return w.method === 'getCurrentWeather'; })[0];
+      t.assert(mirror && mirror.params && mirror.params.lat === 40.4168 && mirror.params.lon === -3.7038,
+        'the fetched place is mirrored into the getCurrentWeather entry the prefill reads');
+      t.assert(mirror && mirror.data && mirror.data.temp === 21
+          && mirror.data.days && mirror.data.days.length === 1,
+        'the mirror is the FLAT preview shape and carries the day rows (temp='
+          + (mirror && mirror.data && mirror.data.temp) + ', days='
+          + (mirror && mirror.data && mirror.data.days && mirror.data.days.length) + ')');
+      t.assert(mirror && mirror.ttl === 21600,
+        "the mirror carries the method's declared policy TTL, never a hand-written one (got "
+          + (mirror && mirror.ttl) + ')');
     });
   });
 
@@ -8828,8 +8904,8 @@ async function runTests() {
         };
       },
     };
-    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ temp: 22, wind: 13 }); } };
-    sb.sandbox.window.cachedRpc = function () { return Promise.resolve({ temp: 22, wind: 13 }); };
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ current: { temp: 22, wind: 13 }, days: [] }); } };
+    sb.sandbox.window.cachedRpc = function () { return Promise.resolve({ current: { temp: 22, wind: 13 }, days: [] }); };
     sb.sandbox.window.AppCache = { get: function () { return null; }, put: function () {} };
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.window.__tdForecastFetchTime = 0;
@@ -9383,9 +9459,9 @@ async function runTests() {
   });
 
   // Group 23c — Weather refetch on location change: the canvas flow triggers
-  // the throttled getCurrentWeather RPC (only when the resolved location is
-  // new or the cached fetch is >5h stale), then the Conditions Preview + the
-  // 🛡️ Recommended departure re-derive from the fresh forecast.
+  // the throttled forecast RPC (one `getWeatherForecast` call, only when the
+  // resolved location is new or the cached fetch is >5h stale), then the
+  // Conditions Preview + the 🛡️ Recommended departure re-derive from it.
   await tester.group('Weather refetch on location change (throttled) updates Conditions + Recommended start', (t) => {
     const i18n = minimalI18nDict();
     const madridKey = (40.4168 + ',' + -3.7038).toLowerCase();
@@ -9394,7 +9470,7 @@ async function runTests() {
     const sbA = buildSandbox({ overrides: { i18nDict: i18n } });
     const rpcA = [];
     sbA.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sbA.sandbox.window.cachedRpc = function (method) { rpcA.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sbA.sandbox.window.cachedRpc = function (method) { rpcA.push(method); return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] }); };
     sbA.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sbA.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
@@ -9404,7 +9480,7 @@ async function runTests() {
     stA.origin = 'Madrid'; stA.originName = 'Madrid';
     stA.originLat = 40.4168; stA.originLon = -3.7038;
     sbA.sandbox.tdRefreshForecastForLocation(sbA.canvas, stA);
-    t.assert(rpcA.length === 1 && rpcA[0] === 'getCurrentWeather',
+    t.assert(rpcA.length === 1 && rpcA[0] === 'getWeatherForecast',
       'new origin: weather RPC fires');
     t.assert(sbA.sandbox.window.__tdForecastFetched === false,
       'new origin: fetch in-flight flag reset (not yet resolved)');
@@ -9413,7 +9489,7 @@ async function runTests() {
     const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
     const rpcB = [];
     sbB.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sbB.sandbox.window.cachedRpc = function (method) { rpcB.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sbB.sandbox.window.cachedRpc = function (method) { rpcB.push(method); return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] }); };
     sbB.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sbB.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
@@ -9434,7 +9510,7 @@ async function runTests() {
     const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
     const rpcC = [];
     sbC.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sbC.sandbox.window.cachedRpc = function (method) { rpcC.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sbC.sandbox.window.cachedRpc = function (method) { rpcC.push(method); return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] }); };
     sbC.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sbC.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
@@ -9456,7 +9532,7 @@ async function runTests() {
     //     the recommendation logic no matter when the suite runs.
     const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
     sbD.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sbD.sandbox.window.cachedRpc = function () { return Promise.resolve({ temp: 28, wind: 8 }); };
+    sbD.sandbox.window.cachedRpc = function () { return Promise.resolve({ current: { temp: 28, wind: 8 }, days: [] }); };
     sbD.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sbD.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
@@ -9501,7 +9577,7 @@ async function runTests() {
     sb.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
     sb.sandbox.window.cachedRpc = function (method) {
       calls.push(Array.prototype.slice.call(arguments));
-      return Promise.resolve({ temp: 21, wind: 12 });
+      return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] });
     };
     sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sb.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
@@ -9517,21 +9593,22 @@ async function runTests() {
     sb.sandbox.window.__tdForecastOrigin = madridKey;
     sb.sandbox.window.__tdForecastFetchTime = Date.now();
     sb.sandbox.tdRefreshForecastForLocation(sb.canvas, st, true);
-    t.assert(calls.length === 1 && calls[0][0] === 'getCurrentWeather',
+    t.assert(calls.length === 1 && calls[0][0] === 'getWeatherForecast',
       'forced refresh: RPC fires even though data is fresh (got ' + calls.length + ' calls)');
     const opts = calls[0][calls[0].length - 1];
     t.assert(opts && opts.forceRefresh === true,
       'forced refresh: cachedRpc receives forceRefresh:true so the AppCache TTL is bypassed (got ' + JSON.stringify(opts) + ')');
-    // The forecast-days enrichment (multi-day tile ranges) is forced too.
+    // The day rows ride the SAME call (the forecast payload carries `current`
+    // and `days`), so a forced refresh costs ONE call and one provider fetch —
+    // the second, sibling request this path used to fire is gone.
     await new Promise(function (r) { setTimeout(r, 0); });
-    const fcCall = calls[1];
-    t.assert(fcCall && fcCall[0] === 'getWeatherForecast' && fcCall[fcCall.length - 1].forceRefresh === true,
-      'forced refresh: forecast-days enrichment is also force-refreshed (got ' + (fcCall && fcCall[0]) + ')');
+    t.assert(calls.length === 1,
+      'forced refresh: the day rows ride the one call (got ' + calls.length + ' calls)');
     // The auto-fetch path with the same fresh payload still throttles.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     const calls2 = [];
     sb2.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sb2.sandbox.window.cachedRpc = function (method) { calls2.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sb2.sandbox.window.cachedRpc = function (method) { calls2.push(method); return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] }); };
     sb2.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sb2.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
@@ -9556,7 +9633,7 @@ async function runTests() {
     const sbE = buildSandbox({ overrides: { i18nDict: i18n } });
     const rpcE = [];
     sbE.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
-    sbE.sandbox.window.cachedRpc = function (method) { rpcE.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sbE.sandbox.window.cachedRpc = function (method) { rpcE.push(method); return Promise.resolve({ current: { temp: 21, wind: 12 }, days: [] }); };
     sbE.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
     sbE.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
@@ -9575,14 +9652,14 @@ async function runTests() {
     sbE.sandbox.tdScheduleForecastForLocation(sbE.canvas, stE);
     t.assert(rpcE.length === 0,
       'stable gate: key change re-arms the window, still no RPC');
-    // Let the window elapse — exactly one fetch CYCLE for the settled
-    // location (current + the forecast-days enrichment for multi-day tile
-    // ranges, both for the same settled key — never one per keystroke).
+    // Let the window elapse — exactly ONE fetch for the settled location
+    // (a single forecast read that carries both the current reading and the
+    // day rows for multi-day tile ranges — never one per keystroke).
     // Derive the wait from the gate constant so the test stays green if it
     // is ever tuned.
     const stableWait = sbE.sandbox.FORECAST_LOCATION_STABILITY_MS + 50;
     await new Promise(function (r) { setTimeout(r, stableWait); });
-    t.assert(rpcE.length === 2 && rpcE[0] === 'getCurrentWeather' && rpcE[1] === 'getWeatherForecast',
+    t.assert(rpcE.length === 1 && rpcE[0] === 'getWeatherForecast',
       'stable gate: one fetch cycle after the location settles (got ' + rpcE.length + ': ' + rpcE.join(',') + ')');
   });
 
@@ -10528,7 +10605,7 @@ async function runTests() {
     sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
     sb.sandbox.window.cachedRpc = function (method) {
       rpcCalls.push(Array.prototype.slice.call(arguments));
-      return Promise.resolve({ temp: 24, wind: 5 });
+      return Promise.resolve({ current: { temp: 24, wind: 5 }, days: [] });
     };
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.window.__tdForecastFetchTime = 0;
@@ -10536,7 +10613,7 @@ async function runTests() {
     const inspStub = { querySelector: function () { return null; } };
     return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
       const call = rpcCalls[0];
-      t.assert(call && call[0] === 'getCurrentWeather', 'selected location: RPC fired for getCurrentWeather');
+      t.assert(call && call[0] === 'getWeatherForecast', 'selected location: RPC fired for getWeatherForecast');
       t.assert(call && typeof call[1] === 'object' && call[1].lat === 37.8651 && call[1].lon === -119.5383,
         'selected location: RPC receives the destination coords object');
 
@@ -10831,7 +10908,7 @@ async function runTests() {
     t.assert(emptyOf(A.sb).hidden === false && /Hit Refresh/.test(textOf(A.sb, 'env-empty-desc')),
       'precondition: before the tap the strip asks for a Refresh (got "' + textOf(A.sb, 'env-empty-desc') + '")');
     chipClickFn(A.sb, 'destination')();
-    t.assert(A.calls.length === 1 && A.calls[0].method === 'getCurrentWeather',
+    t.assert(A.calls.length === 1 && A.calls[0].method === 'getWeatherForecast',
       'the tap fetches the place it selects (got ' + JSON.stringify(A.calls.map((c) => c.method)) + ')');
     t.assert(A.calls[0].args && A.calls[0].args.lat === DEST.lat && A.calls[0].args.lon === DEST.lon,
       'and asks for THAT place (got ' + JSON.stringify(A.calls[0].args) + ')');
@@ -10851,7 +10928,7 @@ async function runTests() {
     // through the inspector root, which the sandbox does not mount — the real
     // app's document-level lookup is pinned statically above), so the marker is
     // what must already be false: the repaint rule cannot then show loading.
-    resolveA({ temp: 19, wind: 6 });
+    resolveA({ current: { temp: 19, wind: 6 }, days: [] });
     await new Promise(r => setTimeout(r, 0));
     await new Promise(r => setTimeout(r, 0));
     t.assert(A.sb.sandbox.tdForecastIsLoading() === false, 'the fetch settles');
@@ -10918,8 +10995,8 @@ async function runTests() {
     // (b2) …and a LATER successful fetch for the same place clears it, so the
     //      report cannot outlive the problem it describes.
     const R = mount((method, args) => Promise.resolve(
-      method === 'getCurrentWeather' && args && args.lat === DEST.lat
-        ? { temp: 18, wind: 5, location: 'Yosemite' } : {}));
+      method === 'getWeatherForecast' && args && args.lat === DEST.lat
+        ? { current: { temp: 18, wind: 5 }, days: [], location: 'Yosemite' } : {}));
     render(R.sb, R.st);
     chipClickFn(R.sb, 'destination')();
     await new Promise(r => setTimeout(r, 0));
@@ -15264,6 +15341,16 @@ async function runTests() {
         'a FAILED refresh keeps the ↻ its own copy points at');
       t.assert(ctl(false, false, false).refresh === false && ctl(false, true, false).refresh === false,
         'without a live source neither control offers a refresh');
+      // The 4th input: the trip's own coverage. The rules stay in ONE place, and
+      // a caller that omits it gets the old answer unchanged.
+      t.assert(ctl(true, false, false, true).visible === true && ctl(true, false, false, true).enabled === true,
+        'trip-wide gaps offer the chip even when the shown payload is fresh');
+      t.assert(ctl(false, false, false, true).enabled === true,
+        'the whole-trip seam can act even when the place-level one cannot');
+      t.assert(ctl(true, false, false, false).visible === false,
+        'with no stale payload and no gaps the chip stays hidden (the old answer)');
+      t.assert(ctl(true, true, false, true).stale === true && ctl(true, true, false, true).visible === true,
+        'a stale payload still reads as stale beside gaps');
     }
 
     // ── (f) The envelope no longer states the hazards a second time ───────
@@ -15642,11 +15729,26 @@ async function runTests() {
     t.assert(w.tdTripEnvelopeEtaDay(st, 0, totalKm) === 0, 'envelope eta: start is day 0');
     t.assert(w.tdTripEnvelopeEtaDay(st, totalKm, totalKm) === 3, 'envelope eta: end of a 4-day trip is day 3');
 
-    // Grid-cell dedupe: close points share a cell, far ones differ.
-    t.assert(w.tdTripEnvelopeCellKey(54.4508, -3.0501) === w.tdTripEnvelopeCellKey(54.4509, -3.0502),
-      'envelope cell: nearby points share a grid cell');
-    t.assert(w.tdTripEnvelopeCellKey(54.45, -3.05) !== w.tdTripEnvelopeCellKey(55.9, -3.05),
-      'envelope cell: far points differ');
+    // Reuse clusters (the 50 km rule): points close enough share ONE fetch,
+    // measured from the cluster's ANCHOR — never chained, because two 40 km
+    // hops do not make the ends of a 90 km route the same weather.
+    const clClose = w.tdTripEnvelopeClusters([{ lat: 54.45, lon: -3.05 }, { lat: 54.55, lon: -3.05 }]);
+    t.assert(clClose.length === 1 && clClose[0].members.length === 2,
+      'envelope cluster: two points ~11 km apart share one forecast (got ' + clClose.length + ' clusters)');
+    const clFar = w.tdTripEnvelopeClusters([{ lat: 54.45, lon: -3.05 }, { lat: 55.0, lon: -3.05 }]);
+    t.assert(clFar.length === 2,
+      'envelope cluster: two points ~61 km apart are fetched separately (got ' + clFar.length + ' clusters)');
+    const clChain = w.tdTripEnvelopeClusters([
+      { lat: 54.0, lon: -3.0 }, { lat: 54.36, lon: -3.0 }, { lat: 54.72, lon: -3.0 },
+    ]);
+    t.assert(clChain.length === 2 && clChain[0].members.length === 2 && clChain[1].members.length === 1,
+      'envelope cluster: two 40 km hops do not chain into one reading (got ' + clChain.length + ' clusters)');
+    // The cluster key is the anchor's OWN coordinates (what the RPC is asked
+    // for), so the same trip books the same cache entry every run.
+    t.assert(clClose[0].key === w.tdTripEnvelopePointKey(54.45, -3.05),
+      'envelope cluster: the key is the anchor coordinate, not a snapped cell (got ' + clClose[0].key + ')');
+    t.assert(w.tdTripEnvelopePointKey(54.45, -3.05) !== w.tdTripEnvelopePointKey(55.9, -3.05),
+      'envelope point key: distinct places stay distinct');
 
     // Aggregate: trip-wide extremes + hazards; out-of-range counted honestly.
     const env = w.tdTripEnvelopeAggregate([
@@ -15675,6 +15777,32 @@ async function runTests() {
       'envelope card: strip shows the peak wind (got "' + (list && list.textContent) + '")');
     t.assert(list && list.textContent.indexOf('beyond forecast') !== -1,
       'envelope card: strip notes samples beyond the forecast horizon');
+
+    // Reuse is LABELLED (the 50 km rule): two places reading one forecast say
+    // so, and the label is absent when nothing is shared — otherwise a range
+    // built from one place looks the same as a range built from four.
+    const sharedEnv = w.tdTripEnvelopeAggregate([
+      { clusterKey: '54.45,-3.05', sharedWith: 1, dayIndex: 0, reading: { low: 1, high: 9, wind: 12, rain: 0 } },
+      { clusterKey: '54.45,-3.05', sharedWith: 1, dayIndex: 1, reading: { low: 0, high: 8, wind: 14, rain: 0 } },
+    ]);
+    t.assert(sharedEnv.clusters === 1 && sharedEnv.shared === 2,
+      'envelope aggregate: one forecast, two places sharing it (clusters=' + sharedEnv.clusters
+        + ', shared=' + sharedEnv.shared + ')');
+    const soloEnv = w.tdTripEnvelopeAggregate([
+      { clusterKey: '54.45,-3.05', sharedWith: 0, dayIndex: 0, reading: { low: 1, high: 9, wind: 12, rain: 0 } },
+      { clusterKey: '55.9,-3.05', sharedWith: 0, dayIndex: 1, reading: { low: 0, high: 8, wind: 14, rain: 0 } },
+    ]);
+    t.assert(soloEnv.clusters === 2 && soloEnv.shared === 0,
+      'envelope aggregate: far-apart places are separate forecasts (got clusters=' + soloEnv.clusters + ')');
+    sb.sandbox.window.__tdTripEnvelope = sharedEnv;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(list && list.textContent.indexOf('share one forecast') !== -1,
+      'envelope card: a shared reading is stated on the card (got "' + (list && list.textContent) + '")');
+    sb.sandbox.window.__tdTripEnvelope = soloEnv;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(list && list.textContent.indexOf('share one forecast') === -1,
+      'envelope card: no reuse label when nothing is shared (got "' + (list && list.textContent) + '")');
+    sb.sandbox.window.__tdTripEnvelope = env;
 
     // Trip-wide hazards feed the Quick Risks card (additive to the selected
     // location's window risks).
@@ -15718,6 +15846,137 @@ async function runTests() {
       'envelope re-anchor: peak wind from the remaining route (got ' + reanchored.wind + ')');
     t.assert(w.tdTripEnvelopeRemaining(geoEnv, []).dropped === undefined,
       'envelope re-anchor: no geo check-ins → envelope untouched (never re-anchor on a guess)');
+  });
+
+  // Group — lead time is the SECOND axis of trust, and the one the card used to
+  // conflate with age: a day-12 forecast fetched a minute ago is FRESH and still
+  // unreliable, while a day-2 forecast fetched 9 hours ago is stale and still
+  // the best number that exists. The tier is what stops a far day from choosing
+  // the gear while keeping it on the advisory surface.
+  await tester.group('Conditions Preview: lead time separates what to pack for from what to watch', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const soon = { startDate: new Date(Date.now() + 2 * 86400000).toISOString() };
+    const far = { startDate: new Date(Date.now() + 12 * 86400000).toISOString() };
+
+    // (a) The tier itself: whole days from now to that trip day, and the horizon
+    //     the envelope alone owns.
+    t.assert(w.tdTripEnvelopeActionableLeadDays() === 5,
+      'lead tier: the horizon has one owner and answers 5 (got ' + w.tdTripEnvelopeActionableLeadDays() + ')');
+    t.assert(w.tdTripEnvelopeLeadDays(soon, 0) === 2 && w.tdTripEnvelopeLeadDays(soon, 4) === 6,
+      'lead tier: lead grows by the trip day (got ' + w.tdTripEnvelopeLeadDays(soon, 0) + '/'
+        + w.tdTripEnvelopeLeadDays(soon, 4) + ')');
+    t.assert(w.tdTripEnvelopeLeadTier(soon, 3) === 'actionable' && w.tdTripEnvelopeLeadTier(soon, 4) === 'watch',
+      'lead tier: day 5 of a 2-day-out trip is still actionable, day 6 is not');
+    t.assert(w.tdTripEnvelopeLeadTier(far, 0) === 'watch', 'lead tier: a trip 12 days out is a watch, not a pack');
+    t.assert(w.tdTripEnvelopeLeadTier({}, 0) === 'actionable',
+      'lead tier: an undateable trip stays actionable (an unmeasurable lead never hides a reading)');
+
+    // (b) The aggregate splits the band on it — and hides nothing.
+    const agg = w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, tier: 'actionable', clusterKey: 'a', reading: { low: 6, high: 16, wind: 20, rain: 10 } },
+      { dayIndex: 7, tier: 'watch', clusterKey: 'b', reading: { low: -4, high: 9, wind: 55, rain: 80 } },
+    ]);
+    t.assert(agg.lo === -4 && agg.hi === 16 && agg.wind === 55,
+      'lead tier: the whole-trip range and hazards KEEP the far day (got ' + agg.lo + '–' + agg.hi + ')');
+    t.assert(agg.actionable.lo === 6 && agg.actionable.hi === 16
+        && agg.actionable.wind === 20 && agg.actionable.entries === 1,
+      'lead tier: the actionable band leaves the far day out (got '
+        + JSON.stringify(agg.actionable) + ')');
+    const noTier = w.tdTripEnvelopeAggregate([{ dayIndex: 0, reading: { low: -4, high: 9 } }]);
+    t.assert(noTier.actionable.lo === -4 && noTier.actionable.entries === 1,
+      'lead tier: an unstamped entry counts as actionable (never lost to a missing stamp)');
+
+    // (c) The card STATES the difference — the ranges disagree, so which one the
+    //     packing list was built from has to be on the card, not implied.
+    const sumFar = w.tdTripEnvelopeSummary(agg);
+    t.assert(sumFar.farWider === true && sumFar.nearLabel.indexOf('near days') !== -1,
+      'lead tier: the summary names the near-window band (got ' + sumFar.nearLabel + ')');
+    const sumSame = w.tdTripEnvelopeSummary(w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, reading: { low: 1, high: 9 } },
+      { dayIndex: 1, reading: { low: 2, high: 8 } },
+    ]));
+    t.assert(sumSame.farWider === false,
+      'lead tier: no near-window note when the far days agree with the near ones');
+    w.window.__tdTripEnvelope = agg;
+    w.tdRefreshEnvironmentPreview(sb.canvas, w.window.__tripDesignerState);
+    const list = sb.canvas.querySelector('#td-env-envelope-list');
+    t.assert(list && list.textContent.indexOf('near days') !== -1,
+      'lead tier: the strip says which range the near days asked for (got "'
+        + (list && list.textContent) + '")');
+    w.window.__tdTripEnvelope = null;
+  });
+
+  // Group — the reuse rule is what the number of calls is made of. The 50 km
+  // cluster is the whole point of bounding the fetch: a compact route must
+  // cost ONE call, a spread route one call per cluster, and the count must
+  // never scale with the number of waypoints the user adds.
+  await tester.group('Conditions Preview: the forecast fetch is bounded by reuse, not by waypoint count', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const calls = [];
+    w.window.API = { rpc() { return Promise.resolve({}); } };
+    w.window.cachedRpc = function (method, args) {
+      calls.push({ method: method, args: args });
+      return Promise.resolve({ days: [{ actualLow: 4, actualHigh: 14 }] });
+    };
+    const st = w.window.__tripDesignerState;
+    // INSIDE the forecast horizon: a trip past it deliberately fetches nothing
+    // and falls back to normals, so it could not measure a call count.
+    st.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    // ~17 km end to end: every sample is within the reuse radius of the start.
+    st.routeWaypoints = [
+      { lat: 54.45, lon: -3.05, name: 'Start' },
+      { lat: 54.50, lon: -3.07, name: 'Water Point', pointType: 'water' },
+      { lat: 54.60, lon: -3.05, name: 'Base Camp', pointType: 'shelter' },
+    ];
+    return w.tdEnvFetchTripEnvelope(st, { forceRefresh: true }).then((compactEnv) => {
+      const compact = calls.filter((c) => c.method === 'getWeatherForecast');
+      t.assert(compact.length === 1,
+        'envelope fetch: a ~17 km route costs ONE forecast call, not one per sample (got ' + compact.length + ')');
+      t.assert(compact[0] && compact[0].args.lat === 54.45,
+        'envelope fetch: the call is made at the CLUSTER ANCHOR\'s own coordinates (got '
+          + JSON.stringify(compact[0] && compact[0].args) + ')');
+      t.assert(compactEnv && Array.isArray(compactEnv.entries) && compactEnv.entries.length > 1
+          && compactEnv.entries.every((e) => e.sharedWith === compactEnv.entries.length - 1),
+        'envelope fetch: shared readings are LABELLED, not silent (got '
+          + JSON.stringify(compactEnv && compactEnv.entries && compactEnv.entries[0]) + ')');
+
+      // Waypoints ~1° apart (111 km): beyond the reuse radius, so each sample
+      // is its own cluster and nothing is labelled shared.
+      st.routeWaypoints = [
+        { lat: 54.0, lon: -3.0, name: 'A' }, { lat: 55.0, lon: -3.0, name: 'B' },
+        { lat: 56.0, lon: -3.0, name: 'C' }, { lat: 57.0, lon: -3.0, name: 'D' },
+        { lat: 58.0, lon: -3.0, name: 'E' },
+      ];
+      calls.length = 0;
+      return w.tdEnvFetchTripEnvelope(st, { forceRefresh: true }).then((spreadEnv) => {
+        const spread = calls.filter((c) => c.method === 'getWeatherForecast');
+        t.assert(spread.length === 5,
+          'envelope fetch: far-apart nodes are fetched separately, one call each (got ' + spread.length + ')');
+        t.assert(spreadEnv && Array.isArray(spreadEnv.entries)
+            && spreadEnv.entries.every((e) => e.sharedWith === 0),
+          'envelope fetch: nothing is labelled shared when nothing is shared');
+        // Twenty waypoints over the same 445 km: the extra places are helpers
+        // on a route the samples already cover, so the budget still holds.
+        for (let i = 0; i < 15; i++) {
+          st.routeWaypoints.push({ lat: 58.0 + (i + 1) * 0.1, lon: -3.0, name: 'X' + i });
+        }
+        calls.length = 0;
+        return w.tdEnvFetchTripEnvelope(st, { forceRefresh: true }).then(() => {
+          const capped = calls.filter((c) => c.method === 'getWeatherForecast');
+          t.assert(capped.length <= 5,
+            'envelope fetch: the call count is bounded by the sample budget, not the waypoint count (got '
+              + capped.length + ' for 20 waypoints)');
+        });
+      });
+    });
   });
 
   // Regression: every PRODUCTION host mounts this view without a `locale`
@@ -16127,12 +16386,12 @@ async function runTests() {
     sb.sandbox.tdWireEnvRefresh(card);
     t.assert((chip._clickHandlers.click || []).length === 1,
       'the Stale chip carries exactly one click wiring');
-    // The chip stays VISIBLE (it is status copy) but is only actionable while
-    // the refresh can actually run — gated on tdForecastRefreshAvailable,
-    // so a control that can only fail is never offered.
-    t.assert(chip.disabled === !sb.sandbox.tdForecastRefreshAvailable(st),
-      'the chip is actionable exactly while a refresh can run (got disabled='
-      + chip.disabled + ' vs available=' + sb.sandbox.tdForecastRefreshAvailable(st) + ')');
+    // The chip's LABEL, its visibility and its disabled state are re-derived on
+    // every paint from the freshness state and the trip's own coverage, so the
+    // wiring must own none of them: one owner per property is what keeps a
+    // hidden-or-dead control from coming back through the other door.
+    t.assert(chip.hidden === false && chip.disabled === false,
+      'the click wiring decides neither hidden nor disabled (the render pass does)');
     const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
     const renderSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
     t.assert(mjsSrc.indexOf('id="td-env-refresh-btn"') === -1
@@ -16140,8 +16399,24 @@ async function runTests() {
       'the body ↻ button is fully removed from markup + render pass');
     t.assert(/btn\.hidden = !tdWeatherLive\(\);/.test(flashSrc) === false,
       'the retired mount-time visibility rule is gone (one owner, not two)');
-    t.assert(/staleBtn\.disabled = !\(typeof tdForecastRefreshAvailable === 'function'/.test(flashSrc),
-      'the Stale chip asks the same predicate rather than a second liveness rule');
+    t.assert(/staleBtn\.disabled\s*=/.test(flashSrc) === false,
+      'the Stale chip carries no second disabled rule in the wiring');
+    // ONE refresh control, so it refreshes the WHOLE trip — the shown place can
+    // be perfectly fresh while route cells have nothing. The place-level call
+    // stays as the fallback a surface without the trip-wide seam still gets.
+    t.assert(/tdEnvRefreshTripForecast\(null, state\)/.test(flashSrc),
+      'the Stale chip refreshes the whole trip, not just the shown place');
+    t.assert(/tdRefreshForecastForLocation\(null, state, true\)/.test(flashSrc),
+      'the place-level forced refresh is still the fallback path');
+    // …and the render pass shows the chip for EITHER condition, disabled only
+    // when neither can do anything (never hidden — it is status copy) — all of
+    // it through the ONE predicate, fed by the coverage seam.
+    t.assert(/badge\.hidden = ctl \? !ctl\.visible/.test(renderSrc)
+      && /badge\.disabled = ctl \? !ctl\.enabled/.test(renderSrc),
+      'the chip takes visibility AND ability from tdEnvRefreshControls, not a second rule');
+    t.assert(/tdEnvRefreshControls\(\s*$|tdEnvRefreshControls\(/.test(renderSrc)
+      && /tdEnvTripForecastNeedsRefresh\(state\)/.test(renderSrc),
+      'the render pass asks the shared predicate, fed by the whole-trip coverage seam');
     (chip._clickHandlers.click || []).forEach(function (fn) {
       fn({ stopPropagation: function () {} });
     });
@@ -16151,6 +16426,233 @@ async function runTests() {
     t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
       'the refresh reads the live designer state, never a stale copy');
 
+  });
+
+  // Group — the ↻ control's SCOPE: the trip's coverage gap, and nothing else.
+  // The card has ONE refresh control, and the trip can need a refresh that the
+  // shown place does not (route cells with no device copy, or with one that has
+  // aged out). Measuring first is what keeps the design phase cheap: a press
+  // fetches the cells that are missing or stale and leaves the fresh ones
+  // alone, so pressing it twice costs nothing the second time.
+  await tester.group('Conditions card: refresh fetches the trip coverage gap, never the fresh cells', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const st = w.window.__tripDesignerState;
+    st.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    st.origin = 'Mock City';
+    // Five places ~1° (111 km) apart: outside the 50 km reuse radius, so five
+    // separate cells — the shape that makes "which cells are gaps" decidable.
+    st.routeWaypoints = [
+      { lat: 54.0, lon: -3.0, name: 'A' }, { lat: 55.0, lon: -3.0, name: 'B' },
+      { lat: 56.0, lon: -3.0, name: 'C' }, { lat: 57.0, lon: -3.0, name: 'D' },
+      { lat: 58.0, lon: -3.0, name: 'E' },
+    ];
+    w.tdWeatherLive = function () { return true; };
+
+    // A device-copy store double for AppCache: the coverage check reads it
+    // through readForecast, and the RPC double WRITES it exactly as the real
+    // cachedRpc does — so "a fresh cell is not fetched" is measured, not
+    // inferred from the source.
+    const store = {};
+    const kOf = function (p) { return p.lat + ',' + p.lon; };
+    w.window.AppCache = {
+      peek: function (method, params) { return store[method + '|' + kOf(params)] || null; },
+      get: function (method, params) { return this.peek(method, params); },
+      put: function (method, params, data, ttl) {
+        store[method + '|' + kOf(params)] = { ts: Date.now(), ttl: ttl, data: data };
+      },
+    };
+    w.window.API = { rpc: function () { return Promise.resolve({}); } };
+    const net = [];
+    w.window.cachedRpc = function (method, args, mode, force, opts) {
+      const forced = (force === true) || !!(opts && opts.forceRefresh);
+      const key = method + '|' + kOf(args);
+      if (!forced) {
+        const hit = store[key];
+        if (hit && (Date.now() - hit.ts) < hit.ttl * 1000) return Promise.resolve(hit.data);
+      }
+      net.push({ method: method, args: args });
+      const data = { days: [{ actualLow: 4, actualHigh: 14 }] };
+      store[key] = { ts: Date.now(), ttl: 21600, data: data };
+      return Promise.resolve(data);
+    };
+    // The shown place's own fetch is recorded, not run: this group measures the
+    // TRIP's fetch set, and that path has its own group above.
+    const shown = [];
+    w.tdRefreshForecastForLocation = function (c, s, f) { shown.push(f === true); };
+
+    // (a) Nothing on the device: every cell is a gap.
+    const empty = w.tdEnvTripForecastCoverage(st);
+    t.assert(empty.total === 5 && empty.missing === 5 && empty.gaps.length === 5 && empty.complete === false,
+      'coverage: five cells with nothing cached → five gaps (got '
+        + JSON.stringify({ total: empty.total, missing: empty.missing }) + ')');
+    t.assert(w.tdEnvTripForecastNeedsRefresh(st) === true,
+      'coverage: a trip with no forecast anywhere needs a refresh');
+
+    // (b) Three fresh, one stale, one missing → exactly two gaps.
+    const cells = empty.cells;
+    store['getWeatherForecast|' + kOf(cells[0].params)] = { ts: Date.now(), ttl: 21600, data: {} };
+    store['getWeatherForecast|' + kOf(cells[1].params)] = { ts: Date.now(), ttl: 21600, data: {} };
+    store['getWeatherForecast|' + kOf(cells[2].params)] = { ts: Date.now(), ttl: 21600, data: {} };
+    store['getWeatherForecast|' + kOf(cells[3].params)] = { ts: Date.now() - 7 * 3600000, ttl: 21600, data: {} };
+    const cov = w.tdEnvTripForecastCoverage(st);
+    t.assert(cov.fresh === 3 && cov.stale === 1 && cov.missing === 1 && cov.gaps.length === 2,
+      'coverage: fresh / stale / missing are counted apart (got '
+        + JSON.stringify({ fresh: cov.fresh, stale: cov.stale, missing: cov.missing }) + ')');
+    t.assert(cov.cells.length === 5, 'coverage: every route cell is reported, not only the gaps');
+
+    // (c) ONE press: the two gaps go on the wire, the three fresh cells do not,
+    //     and the shown place is still forced through its own path.
+    return w.tdEnvRefreshTripForecast(null, st).then(function (after) {
+      t.assert(net.length === 2, 'refresh: exactly the two gap cells are fetched (got ' + net.length + ')');
+      const got = net.map(function (n) { return n.args.lat; }).sort().join(',');
+      t.assert(got === cells[3].lat + ',' + cells[4].lat,
+        'refresh: the cells fetched are the stale one and the missing one (got ' + got + ')');
+      t.assert(shown.length === 1 && shown[0] === true,
+        'refresh: the SHOWN place is forced too, on its own path');
+      t.assert(after && after.complete === true && after.failed === 0,
+        'refresh: the trip reads complete afterwards with nothing failed (got '
+          + JSON.stringify(after && { complete: after.complete, failed: after.failed }) + ')');
+      t.assert(w.tdEnvTripForecastNeedsRefresh(st) === false,
+        'refresh: a complete trip no longer offers a refresh');
+      // …and the envelope recompute that follows costs no further network call:
+      // every cell now resolves from the entry the gap fetch just wrote.
+      t.assert(net.length === 2,
+        'refresh: recomputing the envelope adds no call beyond the gaps (got ' + net.length + ')');
+
+      // (d) A SECOND press is free: nothing is missing or stale any more.
+      net.length = 0;
+      return w.tdEnvRefreshTripForecast(null, st).then(function (again) {
+        t.assert(net.length === 0,
+          'refresh: pressing again fetches nothing, because nothing is a gap (got ' + net.length + ')');
+        t.assert(again && again.complete === true, 'refresh: still complete');
+        // (e) No transport → the seam declines with null, so the click falls
+        //     back to the place-level fetch rather than doing nothing.
+        const api = w.window.API;
+        w.window.API = null;
+        t.assert(w.tdEnvRefreshTripForecast(null, st) === null,
+          'refresh: with no RPC transport the seam declines rather than pretending');
+        t.assert(w.tdEnvTripForecastNeedsRefresh(st) === false,
+          'coverage: a control that can only fail is not offered');
+        w.window.API = api;
+        // (f) A trip wholly past the forecast horizon is COMPLETE, not a gap:
+        //     no fetch can answer it, so demanding one would be a dead control.
+        const farSt = { origin: 'Mock City', startDate: new Date(Date.now() + 40 * 86400000).toISOString(),
+          durationDays: 4, forecastSource: 'live', routeWaypoints: st.routeWaypoints };
+        const far = w.tdEnvTripForecastCoverage(farSt);
+        t.assert(far.outOfHorizon === true && far.complete === true && far.gaps.length === 0,
+          'coverage: a beyond-horizon trip has no gaps to fetch (got '
+            + JSON.stringify({ outOfHorizon: far.outOfHorizon, gaps: far.gaps.length }) + ')');
+        t.assert(w.tdEnvTripForecastNeedsRefresh(farSt) === false,
+          'coverage: a beyond-horizon trip never offers a refresh that cannot satisfy it');
+      });
+    });
+  });
+
+  // Group — END TO END, through the designer AND the real Gear Pack logic. The
+  // two halves were only ever tested apart (the envelope in this suite, the
+  // band in GearPackCore's), and the junction between them is exactly where the
+  // user's worry lives: "the gear we prepared for it could be wrong". This group
+  // mounts a week-long multi-location trip, lets the designer publish its own
+  // envelope, and then asks the PACK what band it would pack for — the far-day
+  // cold snap must be visible as an advisory and must not reach that band.
+  await tester.group('End to end: a week-long multi-location trip packs for its near days and only WATCHES the cold snap', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const st = w.window.__tripDesignerState;
+    const startDate = new Date(Date.now() + 3 * 86400000 + 3 * 3600000).toISOString();
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.startDate = startDate;
+    st.durationDays = 7;
+    st.forecastSource = 'live';
+    // Five places ~1° (111 km) apart — five route cells, each fetched
+    // separately — with typed waypoints so the trip is multi-location in the
+    // sense the card renders (chips) as well as in the fetch.
+    st.routeWaypoints = [
+      { lat: 54.0, lon: -3.0, name: 'Start' },
+      { lat: 55.0, lon: -3.0, name: 'Ridge camp', pointType: 'camp' },
+      { lat: 56.0, lon: -3.0, name: 'Pass', pointType: 'water' },
+      { lat: 57.0, lon: -3.0, name: 'Valley', pointType: 'camp' },
+      { lat: 58.0, lon: -3.0, name: 'Finish', pointType: 'shelter' },
+    ];
+    // A trip starting in three days: day 0 has lead 3 (actionable), day 6 has
+    // lead 9 (watch). The cold snap sits on the LAST day, so the samples read at
+    // day 0 and day 2 are actionable and the ones at day 3/5/6 are not.
+    const NEAR_LOW = 6, FAR_LOW = -9;
+    const days = [
+      { actualLow: 8, actualHigh: 18 }, { actualLow: 7, actualHigh: 17 },
+      { actualLow: NEAR_LOW, actualHigh: 16 }, { actualLow: 5, actualHigh: 15 },
+      { actualLow: 4, actualHigh: 14 }, { actualLow: 2, actualHigh: 13 },
+      { actualLow: FAR_LOW, actualHigh: 11 },
+    ];
+    w.window.API = { rpc: function () { return Promise.resolve({}); } };
+    w.window.cachedRpc = function () { return Promise.resolve({ days: days }); };
+
+    return w.tdEnvFetchTripEnvelope(st, { forceRefresh: true }).then((env) => {
+      // (a) The envelope the CARD renders keeps the far-day cold snap: it is on
+      //     the whole-trip range, in the hazards, and in the ONE warning list.
+      t.assert(env && env.lo === FAR_LOW,
+        'the trip envelope keeps the far-day cold snap in its whole-trip range (got ' + (env && env.lo) + ')');
+      t.assert(env && env.hazards.map((h) => h.key).indexOf('freeze') !== -1,
+        'the cold snap is an advisory hazard for the route (got '
+          + (env && env.hazards.map((h) => h.key).join(',')) + ')');
+      const risks = w.tdEnvDeriveRisks(st, null).map((r) => r.label).join('|');
+      t.assert(risks.indexOf('on the route') !== -1,
+        'the card states it for the whole route, so nothing is hidden (got ' + risks + ')');
+
+      // (b) …and the actionable half does not. Two of the five samples are inside
+      //     the lead-time horizon, so the whole-trip range is NOT what the pack
+      //     may use.
+      t.assert(env && env.actionable && env.actionable.lo === NEAR_LOW,
+        'the actionable band is the near days only (got '
+          + (env && env.actionable && env.actionable.lo) + ', expected ' + NEAR_LOW + ')');
+      t.assert(env && env.actionable.entries === 2 && env.samples === 5,
+        'the split is real: 2 of 5 route readings are actionable (got '
+          + (env && env.actionable.entries) + '/' + (env && env.samples) + ')');
+      t.assert(env && env.actionable.lo !== env.lo,
+        'the two bands disagree — which is the case the card has to state');
+
+      // (c) The card says so, in the footnote that already owns the readings.
+      // Driven through the canvas: the fetch's own tail looks the card up on the
+      // DOCUMENT, which a sandbox has no `#td-canvas-env` for.
+      w.tdRefreshEnvironmentPreview(sb.canvas, st);
+      const list = sb.canvas.querySelector('#td-env-envelope-list');
+      t.assert(list && list.textContent.indexOf('near days') !== -1,
+        'the strip names the band the packing list was built from (got "'
+          + (list && list.textContent) + '")');
+
+      // (d) THE JUNCTION: the real Gear Pack logic, reading the envelope the
+      //     designer just published, over the same window.
+      const pack = loadGearPackCore(w.window);
+      t.assert(typeof pack._getWeather === 'function',
+        'the pack logic module loaded (a silent load failure would make the band assertions measure nothing)');
+      const draft = { origin: 'Mock City', originName: 'Mock City',
+        startDate: startDate, durationDays: 7, intensity: 'mod' };
+      const ctx = pack._getWeather(draft);
+      t.assert(ctx.tempLow === NEAR_LOW,
+        'the checklist band is the near-day low, not the far-day extreme (got ' + ctx.tempLow + ')');
+      t.assert(ctx.tempLow !== FAR_LOW && ctx.tempLow !== env.lo,
+        'the far-day cold snap does not reach the band the gear is chosen from (got ' + ctx.tempLow + ')');
+      t.assert(ctx.tempHigh === env.actionable.hi,
+        'the warm side comes from the same actionable band (got ' + ctx.tempHigh
+          + ', envelope ' + env.actionable.hi + ')');
+      t.assert(ctx.tripTempKnown === true,
+        'the trip band is known from the envelope even with no live bridge at all');
+
+      // (e) The counterfactual, stated as an assertion: had the far day been
+      //     usable, this trip would have packed for −9°C. That is the regression
+      //     the tier exists to prevent.
+      t.assert(ctx.tempLow > FAR_LOW,
+        'a cold snap 9 days out cannot rewrite the packing list (band ' + ctx.tempLow
+          + ' vs whole-trip ' + env.lo + ')');
+    });
   });
 
   await tester.group('Trip Summary ✨ Triggers: the designer owns the quick list', async (t) => {

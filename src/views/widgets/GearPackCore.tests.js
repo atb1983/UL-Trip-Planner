@@ -1077,6 +1077,86 @@ async function runTests() {
       'a trip with no wind reading at all leaves it null (never a fake 0)');
   });
 
+  // Group — WHICH readings the gear band is built from. Two rules, both
+  // load-bearing: the band is the TRIP's (the envelope's route-wide actionable
+  // days, not the one place the card is pointed at), and a far-day reading is a
+  // WATCH item that must not choose the gear (lead time is the second axis of
+  // trust; age alone cannot express it — a day-8 forecast fetched a minute ago
+  // is fresh and still unreliable).
+  await tester.group('_getWeather: the gear band is the trip\'s actionable days', (t) => {
+    // A live bridge answering ONE place's day rows.
+    function withBridge(days) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = {
+        getWeatherData() {
+          return { current: { temp: 18, wind: 10, rain: 5, condition: 'Clear' }, days: days };
+        },
+      };
+      return a.api;
+    }
+    const startDate = new Date(Date.now() + 2 * 86400000 + 3 * 3600000).toISOString();
+    const draft = { origin: 'Sierra', startDate: startDate, durationDays: 8 };
+    // Lead 2 … 8 for days 0 … 6: the first four are inside the 5-day horizon,
+    // and the last row is a cold snap eight days out.
+    const days = [
+      { actualLow: 8, actualHigh: 20 }, { actualLow: 7, actualHigh: 19 },
+      { actualLow: 6, actualHigh: 18 }, { actualLow: 5, actualHigh: 17 },
+      { actualLow: 4, actualHigh: 16 }, { actualLow: 3, actualHigh: 15 },
+      { actualLow: -9, actualHigh: 12 },
+    ];
+
+    const nearOnly = withBridge(days)._getWeather(draft);
+    t.assert(nearOnly.tempLow === 5,
+      'a far-day cold snap does not choose the gear band (got ' + nearOnly.tempLow + ', expected 5)');
+    t.assert(nearOnly.tempLow !== -9,
+      'the -9°C row eight days out is kept OUT of the band the checklist is built from');
+
+    // The horizon is the envelope's to decide: asking it for a tighter one
+    // must tighten this band too, or the pack is carrying a second copy of the
+    // rule (the exact defect class the two-source weather bugs came from).
+    // (Leads are 2…8, so a 2-day horizon leaves day 0 alone: low 8.)
+    const stricter = withBridge(days);
+    stricter.window.tdTripEnvelopeActionableLeadDays = function () { return 2; };
+    t.assert(stricter._getWeather(draft).tempLow === 8,
+      'the actionable horizon is ASKED of the envelope, not hard-coded here (got '
+        + stricter._getWeather(draft).tempLow + ', expected 8)');
+
+    // The envelope's own actionable band joins the union — it reads the whole
+    // route at each point's ETA day, so it can see a cold night this one place
+    // never shows …
+    const withEnvelope = withBridge(days);
+    withEnvelope.window.__tdTripEnvelope = { lo: -9, hi: 20,
+      actionable: { lo: 1, hi: 20, wind: 30, rain: 40, days: 3 } };
+    const unioned = withEnvelope._getWeather(draft);
+    t.assert(unioned.tempLow === 1,
+      'the envelope\'s actionable band joins the band (got ' + unioned.tempLow + ')');
+    t.assert(unioned.tempLow !== -9,
+      '…and the envelope\'s own far-day extreme stays out of it (got ' + unioned.tempLow + ')');
+
+    // With no day rows from the bridge at all, the envelope is the band.
+    const envOnly = buildCore();
+    envOnly.api.window.__tdTripEnvelope = { lo: 24, hi: 30,
+      actionable: { lo: 2, hi: 19, days: 2 } };
+    const envCtx = envOnly.api._getWeather({ origin: 'Sierra', startDate: startDate, durationDays: 3 });
+    t.assert(envCtx.tempLow === 2 && envCtx.tempHigh === 19,
+      'a trip the bridge cannot answer at all still gets the trip band (got '
+        + envCtx.tempLow + '–' + envCtx.tempHigh + ')');
+
+    // No envelope (no route yet, offline, cold boot): the previous sources are
+    // still in charge — this change must not remove a band that worked before.
+    const noEnvelope = buildCore();
+    noEnvelope.api.window.__tdWeatherService = {
+      getWeatherData() {
+        return { current: { temp: 21, wind: 10, rain: 5, condition: 'Clear' },
+          days: [{ actualLow: 3, actualHigh: 17 }] };
+      },
+    };
+    const before = noEnvelope.api._getWeather({ origin: 'Sierra', startDate: startDate, durationDays: 2 });
+    t.assert(before.tempLow === 3 && before.tempHigh === 17,
+      'with no envelope the bridge day rows are the band, exactly as before (got '
+        + before.tempLow + '–' + before.tempHigh + ')');
+  });
+
   await tester.group('_detectMissingMandatory: Sleep and Shelter use the shared recommendation catalog', (t) => {
     const { api: win } = buildCore();
     const baseItems = [

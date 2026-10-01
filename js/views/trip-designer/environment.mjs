@@ -340,6 +340,147 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
   return typeof tdEnvFreshState === 'function' && tdEnvFreshState(state, wx) === 'none';
 };;
 
+// ── Trip-wide forecast coverage (what the ↻ control has to answer for) ──
+// The rule above answers "does the place I am LOOKING at have a forecast".
+// This answers the other question the refresh control owns: has the TRIP got
+// one for every route cell it reads? The two are different facts — the shown
+// place can be fresh while three route cells have nothing — and only the trip
+// question can tell a refresh what is actually missing.
+
+/**
+ * AppCache params for ONE route cell, in the exact shape the envelope fetch
+ * sends, so what the coverage check measures is what that fetch wrote.
+ *
+ * Deliberately NOT tdEnvLocCacheParams: that one keys a PLACE (coordinate +
+ * name) for the chips and the Offline & freshness card. A route cell has no
+ * place name, and measuring the named shape here would report every cell as
+ * missing while the envelope was reading a real forecast.
+ */
+globalThis.tdEnvForecastCellParams = function tdEnvForecastCellParams(lat, lon) {
+  if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+  if (!isFinite(lat) || !isFinite(lon)) return null;
+  return { lat: lat, lon: lon };
+};;
+
+/**
+ * What the whole trip's forecast needs, per route cell:
+ *   fresh   — a device copy inside its declared TTL;
+ *   stale   — a copy that expired or aged out;
+ *   missing — nothing on the device.
+ * `gaps` is stale + missing: exactly what a refresh has to fetch, and nothing
+ * more, so a second press costs nothing. `complete` is the one-word answer.
+ *
+ * A trip wholly past the forecast horizon is COMPLETE, not a gap: no fetch can
+ * answer it (tdEnvFetchTripEnvelope returns seasonal normals without a call),
+ * so demanding one would be a control that can only fail.
+ */
+globalThis.tdEnvTripForecastCoverage = function tdEnvTripForecastCoverage(state) {
+  var out = { total: 0, fresh: 0, stale: 0, missing: 0, gaps: [], cells: [], complete: true };
+  if (!state || typeof tdTripEnvelopeSamples !== 'function'
+      || typeof tdTripEnvelopeClusters !== 'function') return out;
+  var _startMs = Date.parse(state.startDate || '');
+  var _leadDays = isFinite(_startMs) ? Math.floor((_startMs - Date.now()) / 86400000) : 0;
+  var _horizon = (typeof TD_ENV_FORECAST_HORIZON_DAYS === 'number') ? TD_ENV_FORECAST_HORIZON_DAYS : 16;
+  if (_leadDays > _horizon) { out.outOfHorizon = true; return out; }
+  var samples = tdTripEnvelopeSamples(state);
+  if (!samples.length) return out;
+  var clusters = tdTripEnvelopeClusters(samples);
+  out.total = clusters.length;
+  for (var i = 0; i < clusters.length; i++) {
+    var c = clusters[i];
+    var params = tdEnvForecastCellParams(c.lat, c.lon);
+    var stat = 'missing';
+    if (params) {
+      try {
+        var r = readForecast(params, { method: 'getWeatherForecast' });
+        stat = (r && r.state === 'saved') ? 'fresh'
+          : ((r && r.state === 'outdated') ? 'stale' : 'missing');
+      } catch (_) { stat = 'missing'; }
+    }
+    var cell = { key: c.key, lat: c.lat, lon: c.lon, params: params, state: stat,
+      members: (c.members || []).length };
+    out.cells.push(cell);
+    if (stat === 'fresh') out.fresh++;
+    else {
+      if (stat === 'stale') out.stale++; else out.missing++;
+      out.gaps.push(cell);
+    }
+  }
+  out.complete = out.gaps.length === 0;
+  return out;
+};;
+
+/**
+ * Does the TRIP need a refresh? The gate for the card's ↻ control, beside the
+ * place-level tdForecastRefreshAvailable — false when there is no transport to
+ * fetch through, so the control can never be a dead click.
+ */
+globalThis.tdEnvTripForecastNeedsRefresh = function tdEnvTripForecastNeedsRefresh(state) {
+  if (!state || !state.origin || !state.startDate) return false;
+  if (state.forecastSource && state.forecastSource !== 'live') return false;
+  if (typeof tdWeatherLive === 'function' && !tdWeatherLive()) return false;
+  if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function'
+      || typeof window.cachedRpc !== 'function') return false;
+  var cov = globalThis.tdEnvTripForecastCoverage(state);
+  return cov.total > 0 && !cov.complete;
+};;
+
+/**
+ * Refresh the TRIP's forecast from the card's one ↻ control.
+ *
+ * Scope is the coverage GAP — cells missing or stale — plus the place the card
+ * is showing, through the card's own fetch path so the body, the window
+ * aggregate and the freshness stamp all move with it. Cells with a fresh
+ * device copy are not re-fetched: measuring first is the whole point, and it
+ * makes a second press free.
+ *
+ * The envelope is recomputed afterwards with the client cache already holding
+ * every cell, so that recompute costs no further network call — each cell
+ * resolves from the entry the gap fetch just wrote.
+ *
+ * Resolves to the coverage measured AFTER (with `failed` = cells whose fetch
+ * did not land), or null when there is no transport to fetch through.
+ */
+globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl, state) {
+  if (!state || !state.origin) return null;
+  if (state.forecastSource !== 'live') return null;
+  if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function'
+      || typeof window.cachedRpc !== 'function') return null;
+  var cov = globalThis.tdEnvTripForecastCoverage(state);
+  // The shown place first: it is what the card's body describes, and that path
+  // owns the mirror write, the ↻ bookkeeping and the repaint.
+  if (typeof tdRefreshForecastForLocation === 'function') {
+    try { tdRefreshForecastForLocation(null, state, true); } catch (_) { /* best-effort */ }
+  }
+  if (!cov.total || cov.complete) return Promise.resolve(cov);
+  var fetches = cov.gaps.map(function (cell) {
+    return window.cachedRpc('getWeatherForecast', cell.params, 'live', false, { forceRefresh: true })
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  });
+  return Promise.all(fetches).then(function (results) {
+    var failed = 0;
+    for (var i = 0; i < results.length; i++) { if (!results[i]) failed++; }
+    var recomputed = (typeof tdEnvFetchTripEnvelope === 'function')
+      ? tdEnvFetchTripEnvelope(state, { forceRefresh: true }) : null;
+    return Promise.resolve(recomputed).then(function (env) {
+      var post = globalThis.tdEnvTripForecastCoverage(state);
+      post.failed = failed;
+      post.envelope = env || null;
+      // The ↻ control's own state is derived from this coverage, so the card is
+      // re-derived rather than assumed — otherwise a successful refresh could
+      // leave the chip saying the trip still has holes.
+      try {
+        var card = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
+        if (card && typeof tdRefreshEnvironmentPreview === 'function') {
+          tdRefreshEnvironmentPreview(null, state, card);
+        }
+      } catch (_) { /* best-effort repaint */ }
+      return post;
+    });
+  });
+};;
+
 // ── Canonical forecast location (cross-surface) ────────────────────────
 // The Conditions card resolves its location with tdResolveForecastLocation()
 // over the LIVE designer state. Every other forecast consumer (Forecast
@@ -370,8 +511,9 @@ globalThis.tdForecastLocForDraft = function tdForecastLocForDraft(draft) {
 // ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────────
 // The trip's OVERALL weather — coldest low, warmest high, peak wind and
 // hazards — rather than a forecast per waypoint. Samples are spread evenly
-// along the route, deduped by provider grid cell, and read at each point's
-// ETA day (so a multi-day trip is not today's weather projected forward).
+// along the route, clustered at a 50 km reuse radius (close places cost one
+// call), and read at each point's ETA day (so a multi-day trip is not today's
+// weather projected forward).
 
 globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   if (!card || typeof card.querySelector !== 'function') return;
@@ -408,6 +550,19 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   if (sum.outOfRange > 0 && sum.basis !== 'complete') {
     text += ' \u00B7 ' + t('designer.env.envelope.outOfRange', '{n} beyond forecast')
       .replace('{n}', String(sum.outOfRange));
+  }
+  // The reuse rule is stated, not silent: when places are close enough to
+  // share one forecast the footnote says so, because a range computed from a
+  // single place's weather looks identical to one computed from four.
+  if (sum.shared > 0 && sum.basis !== 'complete') {
+    text += ' \u00B7 ' + sum.sharedLabel;
+  }
+  // …and so is the confidence tier, but only where it changes what a reader
+  // would do: when the far days sit outside the near-window band, the range
+  // above is NOT the one the packing list was built from, and saying so is the
+  // difference between a stated limitation and a silent one.
+  if (sum.farWider) {
+    text += ' \u00B7 ' + sum.nearLabel;
   }
   list.textContent = text;
   row.hidden = false;
@@ -458,12 +613,17 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     } catch (_) { /* best-effort render */ }
     return _out;
   }
-  // Group by unique cell so close helper points cost one call, not one each.
-  var byCell = {}, order = [];
-  for (var i = 0; i < samples.length; i++) {
-    var key = tdTripEnvelopeCellKey(samples[i].lat, samples[i].lon);
-    if (!key) continue;
-    if (!byCell[key]) { byCell[key] = { key: key, lat: samples[i].lat, lon: samples[i].lon }; order.push(key); }
+  // Cluster BEFORE fetching (the 50 km reuse rule): places close enough to
+  // share one forecast cost one call, and a cluster is fetched at its ANCHOR's
+  // own coordinates — the exact point the cluster key names, so the entry is
+  // reproducible and the next render (and the next app run) hits it.
+  var clusters = (typeof tdTripEnvelopeClusters === 'function')
+    ? tdTripEnvelopeClusters(samples) : [];
+  var clusterOfSample = {};
+  for (var ci = 0; ci < clusters.length; ci++) {
+    for (var cm = 0; cm < clusters[ci].members.length; cm++) {
+      clusterOfSample[clusters[ci].members[cm]] = clusters[ci];
+    }
   }
   if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function'
       || typeof window.cachedRpc !== 'function') {
@@ -472,22 +632,44 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     if (typeof window !== 'undefined') window.__tdTripEnvelopePending = false;
     return null;
   }
-  var fetches = order.map(function (k) {
-    var cell = byCell[k];
-    return window.cachedRpc('getWeatherForecast', { lat: cell.lat, lon: cell.lon }, 'live', false, { ttl: 900 })
-      .then(function (res) { return { key: k, days: (res && Array.isArray(res.days)) ? res.days : [] }; })
-      .catch(function () { return { key: k, days: [] }; });
+  var fetches = clusters.map(function (cluster) {
+    // No `ttl` override: the DECLARED policy for the weather reads (6h,
+    // js/rpc-cache-policy.mjs) is the entry's lifetime, and it is also what the
+    // offline copy is measured against. A 900s override here wrote a 15-minute
+    // entry for the payload the whole card renders, so a route cell went stale
+    // (and was re-fetched, and read as outdated by the Offline & freshness card)
+    // a quarter of an hour after it landed, hours before its policy said so.
+    return window.cachedRpc('getWeatherForecast', { lat: cluster.lat, lon: cluster.lon }, 'live', false)
+      .then(function (res) { return { key: cluster.key, days: (res && Array.isArray(res.days)) ? res.days : [] }; })
+      .catch(function () { return { key: cluster.key, days: [] }; });
   });
   return Promise.all(fetches).then(function (results) {
-    var daysByCell = {};
-    for (var r = 0; r < results.length; r++) daysByCell[results[r].key] = results[r].days;
-    var entries = samples.map(function (s) {
-      var key = tdTripEnvelopeCellKey(s.lat, s.lon);
-      var days = daysByCell[key] || [];
+    var daysByCluster = {};
+    for (var r = 0; r < results.length; r++) daysByCluster[results[r].key] = results[r].days;
+    var entries = samples.map(function (s, idx) {
+      var cluster = clusterOfSample[idx] || null;
+      var days = (cluster && daysByCluster[cluster.key]) || [];
       var dayIndex = tdTripEnvelopeEtaDay(state, s.distKm, total);
+      // Reuse is LABELLED, never silent: a sample whose forecast came from
+      // another place says which place, and how many places share it. A reader
+      // can then tell "two nodes, one forecast" from "two nodes, two forecasts"
+      // — the difference that used to be invisible.
+      var sharedWith = (cluster && cluster.members.length > 1) ? cluster.members.length - 1 : 0;
+      var anchor = (cluster && cluster.members.length > 1) ? samples[cluster.members[0]] : null;
+      // The lead-time tier rides on the entry: 'actionable' while the day is
+      // close enough that a change would still change a decision, 'watch' past
+      // that. The aggregate splits the band on it, so the far days keep their
+      // place in the whole-trip range and hazards and stay out of the band the
+      // gear checklist is built from.
+      var tier = (typeof tdTripEnvelopeLeadTier === 'function')
+        ? tdTripEnvelopeLeadTier(state, dayIndex) : 'actionable';
       return {
         lat: s.lat, lon: s.lon, name: s.name, distKm: s.distKm,
-        cellKey: key, dayIndex: dayIndex,
+        clusterKey: cluster ? cluster.key : '',
+        sharedWith: sharedWith,
+        sharedFrom: anchor ? (anchor.name || '') : '',
+        dayIndex: dayIndex,
+        tier: tier,
         reading: tdTripEnvelopeReadingFromDay(days[dayIndex])
       };
     });

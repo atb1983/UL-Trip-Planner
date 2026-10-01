@@ -1415,20 +1415,74 @@
     return out;
   }
 
+  // The actionable lead-time horizon, single-sourced from the trip envelope's
+  // own constant (it owns the rule; see TD_ENV_ACTIONABLE_LEAD_DAYS). The 5 is
+  // the documented fallback for a host where that module is not loaded, and it
+  // must never become a second, independently-chosen number.
+  function _actionableLeadDays() {
+    try {
+      if (typeof window !== 'undefined'
+          && typeof window.tdTripEnvelopeActionableLeadDays === 'function') {
+        var v = window.tdTripEnvelopeActionableLeadDays();
+        if (typeof v === 'number' && isFinite(v) && v >= 0) return v;
+      }
+    } catch (_) { /* fall through to the documented default */ }
+    return 5;
+  }
+
+  // Whole days from NOW to trip day `di`, or null when the trip has no usable
+  // start date — a reading that cannot be dated is never filtered on a guess.
+  function _leadDaysForTripDay(draft, di) {
+    if (!draft) return null;
+    var startMs = Date.parse(draft.startDate || '');
+    if (!isFinite(startMs)) return null;
+    var dayMs = startMs + (Number(di) || 0) * 86400000;
+    return Math.max(0, Math.floor((dayMs - Date.now()) / 86400000));
+  }
+
   // Day rows + min/max over the trip window. Shared by the bridge payload
   // and the env-preview seam so both answers use one projection.
+  //
+  // Rows past the actionable lead time are SKIPPED: a day-12 reading is a
+  // WATCH item, and letting it into this band is how one far-off cold night
+  // silently rewrote the packing list. It stays visible on the Conditions
+  // card's own advisory list; it just does not choose the gear.
   function _scanTripTemps(dayArr, draft) {
     var lo = null, hi = null;
     if (!Array.isArray(dayArr) || dayArr.length === 0) return { lo: lo, hi: hi };
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
+    var leadCap = _actionableLeadDays();
     for (var di = 0; di < limit; di++) {
+      var lead = _leadDaysForTripDay(draft, di);
+      if (lead != null && lead > leadCap) continue;
       var dl = _dayLowC(dayArr[di]);
       var dh = _dayHighC(dayArr[di]);
       if (dl != null && (lo == null || dl < lo)) lo = dl;
       if (dh != null && (hi == null || dh > hi)) hi = dh;
     }
     return { lo: lo, hi: hi };
+  }
+
+  // Trip-wide band from the trip WEATHER ENVELOPE (window.__tdTripEnvelope) —
+  // the WHOLE ROUTE's actionable days, not the place the card happens to be
+  // pointed at. The pack used to take its band from one place (the bridge's
+  // origin payload, or whatever the shown location's day rows covered), so a
+  // multi-location trip was packed as if it all happened wherever the card was
+  // looking. Returns null when no envelope has run (no route, offline, cold
+  // boot), leaving the previous sources in charge.
+  function _envelopeTripBand() {
+    try {
+      if (typeof window === 'undefined') return null;
+      var env = window.__tdTripEnvelope;
+      if (!env || typeof env !== 'object') return null;
+      var a = env.actionable;
+      if (!a || typeof a !== 'object') return null;
+      var lo = (typeof a.lo === 'number' && isFinite(a.lo)) ? a.lo : null;
+      var hi = (typeof a.hi === 'number' && isFinite(a.hi)) ? a.hi : null;
+      if (lo == null && hi == null) return null;
+      return { lo: lo, hi: hi, days: a.days || 0 };
+    } catch (_) { return null; }
   }
 
   // Real (never demo) env-preview payload — the seam the designer/AT publish
@@ -1483,6 +1537,17 @@
       }
     } catch (_) {}
 
+    // Trip-wide band from the trip ENVELOPE first: it reads the whole route at
+    // each point's own ETA day, and its `actionable` half already excludes the
+    // far days. Unioned with the place-based sources below rather than
+    // replacing them — either side may be the one that saw the cold night, and
+    // the band only ever widens here.
+    var envBand = _envelopeTripBand();
+    if (envBand) {
+      if (envBand.lo != null && (lo == null || envBand.lo < lo)) lo = envBand.lo;
+      if (envBand.hi != null && (hi == null || envBand.hi > hi)) hi = envBand.hi;
+    }
+
     // Env-preview fallback: bridge cold/null for this origin key, or the
     // slot answered current-without-day-lows — the designer/AT seam may
     // already hold the same trip's real days[] (publishEnvPreviewWeather).
@@ -1523,11 +1588,17 @@
         lo = scanW.lo;
         hi = scanW.hi;
       }
-      if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
-      if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
       // No early return: a live payload with no low still lets the draft
       // fill the missing side (and wind/rain/sky the live slot omitted).
     }
+
+    // The trip band reaches the context OUTSIDE the live-slot branch: the
+    // envelope is a band source in its own right now, and a cold bridge used to
+    // discard a band that had already been measured (the trip read as the
+    // draft's intensity defaults, 5–15°C, while its own route days were known).
+    // A live `current` is not a requirement for knowing the trip's range.
+    if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
+    if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
 
     if (draft) {
       var intensity = draft.intensity || 'mod';

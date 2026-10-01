@@ -721,16 +721,24 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
   var staleBtn = card.querySelector('#td-env-stale-badge');
   if (staleBtn && !staleBtn._wired) {
     staleBtn._wired = true;
-    // Gated on the same tdForecastRefreshAvailable predicate the body ↻
-    // used: a control that can only fail is not a control. The chip is
-    // status copy — disabled, never hidden.
-    staleBtn.disabled = !(typeof tdForecastRefreshAvailable === 'function'
-      && tdForecastRefreshAvailable(tdGetState()));
+    // The chip's LABEL, its visibility and its disabled state belong to the
+    // renderer (they are re-derived on every paint from the freshness state and
+    // the trip's own coverage); this wiring owns only what a CLICK does.
     staleBtn.addEventListener('click', function (e) {
       // The chip lives inside the card's toggle header — keep the click from
       // also collapsing the card (the header handler also skips <button>s).
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       var state = tdGetState();
+      // The card has ONE refresh control, so it refreshes the WHOLE trip: the
+      // route cells that are missing or stale (never the fresh ones — which is
+      // what makes a second press free) plus the place the card is showing.
+      // A null return means the trip-wide seam declined (not live, no
+      // transport), so the place-level fetch keeps the old behaviour there.
+      if (typeof tdEnvRefreshTripForecast === 'function') {
+        try {
+          if (tdEnvRefreshTripForecast(null, state)) return;
+        } catch (_) { /* fall through to the place-level fetch */ }
+      }
       if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
         tdRefreshForecastForLocation(null, state, true);
       }
