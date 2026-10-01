@@ -79,7 +79,7 @@
   }
   .swap { margin: 9px 0 0; padding: 0; list-style: none; }
   .swap li {
-    display: flex; align-items: center; gap: 8px; padding: 5px 0;
+    display: flex; align-items: center; gap: 8px; padding: 2px 0;
     font-size: 12.5px; border-top: 1px solid var(--border);
   }
   .swap li:first-child { border-top: 0; }
@@ -179,7 +179,23 @@
   .tier-req { background: rgba(16,185,129,.16); color: var(--text-success); border: 1px solid rgba(16,185,129,.40); }
   .tier-opt { background: var(--surface); color: var(--text-tertiary); border: 1px solid var(--border-strong); }
   .why { color: var(--text-tertiary); font-size: 11.5px; }
-  .btn-mini { min-height: 44px; padding: 0 12px; margin-left: auto; font-size: 12px; }
+  /* Compact LOOK, full 44px TARGET. The a11y floor is a hit-area requirement,
+     not a visual one, so the button renders at 28px and carries an invisible
+     44px box via ::after. Shrinking min-height to 28px instead would be a real
+     accessibility regression on a touch device — it just would not look like one
+     in a screenshot, which is why this is worth writing down. */
+  .btn-mini {
+    min-height: 28px; padding: 0 10px; margin-left: auto;
+    font-size: 11.5px; position: relative; border-radius: 7px;
+  }
+  .btn-mini::after {
+    content: ""; position: absolute; left: -2px; right: -2px; top: 50%;
+    transform: translateY(-50%); min-height: 44px;
+  }
+  /* The hit boxes of vertically adjacent rows overlap by ~8px each side. That is
+     the deliberate cost of the density; it stays inside the row's own band
+     because the rows are the only interactive things in the list. */
+  .tier { padding: 2px 7px; font-size: 10px; }
   .wx-picks { border-color: rgba(6,182,212,.32);
               background: linear-gradient(180deg, rgba(6,182,212,.10), rgba(6,182,212,.02)); }
 
@@ -378,6 +394,15 @@ rows, so it is available in <em>every</em> mode.</p>
   </div>
 
 </div>
+
+<p class="note" style="margin:-4px 0 12px">
+<strong>Row density.</strong> Rows go from 54px to 34px (button 44→28 plus row
+padding 10→4). The button looks 28px but keeps a <strong>44px hit area</strong>
+through an invisible <code>::after</code> box — the a11y floor is a hit-area
+requirement, not a visual one. Dropping <code>min-height</code> to 28px instead
+would be a genuine touch regression that a screenshot would not reveal. The two
+figures are arithmetic, not measured: no browser here renders this file.
+</p>
 
 <h2>2 · Empty states — designed first, not last</h2>
 <p class="note">These are the states that matter. A generated tip in either of these
