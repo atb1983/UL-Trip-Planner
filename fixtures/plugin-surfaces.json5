@@ -758,6 +758,14 @@
       designer: [],
       inspector: [
         { panelId: 'activities-config', file: 'src/panels/ActivitiesConfigPanel.mjs' },
+        // D21 / PR-SEP-13: this panel was REGISTERED and appeared in Preferences'
+        // icon map, but was declared nowhere — so the second writer of the custom
+        // activity (D20) was invisible to the contract, the ledger and the audit,
+        // which is exactly where a duplicate writer is normally caught. It is
+        // declared now, deliberately: both panels remain valid entry points to the
+        // activity's configuration, but the ACTIVITY itself has one store and one
+        // writer (js/custom-activity.mjs), so neither panel owns it.
+        { panelId: 'custom-activity-pack', file: 'src/panels/CustomActivityPackPanel.mjs' },
       ],
       badge: [],
     },

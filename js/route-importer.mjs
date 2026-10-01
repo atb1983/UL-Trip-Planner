@@ -75,6 +75,18 @@
     if (typeof UH.transportForActivity === 'function') return UH.transportForActivity(act);
     return act === 'cycling' ? 'cycle' : 'walk';
   }
+  // The user's custom-activity name, through the ONE owner
+  // (js/custom-activity.mjs). This importer read the legacy flat key directly, so
+  // on a device that had migrated it asked a store the writers no longer update —
+  // the importer would offer no `custom` option for an activity the panels still
+  // showed. Read at CALL TIME, and answer '' when the owner is absent rather than
+  // falling back to the flat key: a fallback is a second reader by another name.
+  function _importerCustomName() {
+    if (typeof window === 'undefined' || !window.CustomActivity
+        || typeof window.CustomActivity.read !== 'function') return '';
+    var custom = window.CustomActivity.read();
+    return custom ? String(custom.name || '').trim() : '';
+  }
   function _baseKphForActivity(act) {
     if (typeof UH.baseKphForActivity === 'function') return UH.baseKphForActivity(act, 4.5);
     return 4.5;
@@ -159,7 +171,7 @@
       if (localStorage.getItem('activity_' + m.toggle) === 'false') continue;
       opts.push({ value: m.value, label: m.label, icon: m.icon });
     }
-    var customName = String(localStorage.getItem('customActivityName') || '').trim();
+    var customName = _importerCustomName();
     if (customName) {
       var em = customName.match(/^([\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]+)/u);
       opts.push({ value: 'custom', label: customName, icon: (em && em[1]) || '✏️', custom: true });
@@ -743,7 +755,7 @@
       // profile is recorded so the saved route remembers how it was routed.
       flow.transportMode = _transportForActivity(flow.activity);
       flow.durMin = _estimateDurMin(km, flow.activity);
-      flow.customName = String((typeof localStorage !== 'undefined' && localStorage.getItem('customActivityName')) || '').trim() || null;
+      flow.customName = _importerCustomName() || null;
       flow.stage = 'preview';
       _renderOverlay(flow, container);
     };

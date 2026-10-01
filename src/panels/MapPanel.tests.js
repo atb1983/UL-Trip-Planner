@@ -1994,8 +1994,14 @@ async function runTests() {
     'the activity picker pill + popover radiogroup lives in the header toolbar (not the collapsed Details)');
   t.assert(/ROUTE_ACTIVITIES = \[[\s\S]*?value: 'hiking'[\s\S]*?value: 'cycling'/.test(mpSrc),
     'the activity catalog spans the canonical activities (hiking…cycling)');
-  t.assert(/customActivityName/.test(mpSrc) && /data-custom-name/.test(mpSrc),
-    'the picker honours a saved custom activity');
+// The custom-activity half of this assertion used to name the legacy flat key
+  // (customActivityName) — i.e. it pinned the reader to the STORE, which is how a
+  // picker kept offering an activity the writer had already renamed (D20). It is
+  // repinned to the owner, because the intent was always 'honours the saved custom
+  // activity', and the store was never the point.
+  t.assert(/CustomActivity\.read/.test(mpSrc) && !/getItem\('customActivityName'\)/.test(mpSrc)
+    && /data-custom-name/.test(mpSrc),
+    'the picker honours a saved custom activity (read through the ONE owner, not the legacy flat key)');
   t.assert(/function _effectiveActivity/.test(mpSrc) && /_routeActivity \|\|/.test(mpSrc),
     '_effectiveActivity resolves the explicit pick or the transport-derived default');
   t.assert(/function _routeDefaultTitle/.test(mpSrc) && /' → '/.test(mpSrc),

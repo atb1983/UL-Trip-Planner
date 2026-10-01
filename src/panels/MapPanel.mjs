@@ -528,7 +528,15 @@ import {
           var customDef = window.tdLoadCustomActivity();
           if (customDef && (customDef.name || '').trim()) customName = String(customDef.name).trim();
         }
-        if (!customName && typeof window !== 'undefined' && window.localStorage) customName = String(window.localStorage.getItem('customActivityName') || '').trim();
+        // No flat-key fallback: it was a second reader of a store the writer had
+        // stopped updating (D20), so after a save from either panel this surface
+        // could offer a stale `custom` option beside a correct one. The owner's read
+        // already covers a legacy-only device — it migrates on first use.
+        if (!customName && typeof window !== 'undefined' && window.CustomActivity
+            && typeof window.CustomActivity.read === 'function') {
+          var ownerDef = window.CustomActivity.read();
+          if (ownerDef) customName = String(ownerDef.name || '').trim();
+        }
       } catch (_) {}
       if (customName) {
         var cactive = current === 'custom';

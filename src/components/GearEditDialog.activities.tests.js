@@ -6,8 +6,10 @@
  *   pill shows (specific activities are hidden — user request).
  * - With the plugin ON only activities the user left enabled
  *   (activity_<Label> !== 'false') show, plus a custom-activity pill when
- *   one is defined (flat customActivityName key OR designer's
- *   td_custom_activity JSON — same two seams as tdHasCustomActivity).
+ *   one is defined. The definition has ONE store and ONE writer
+ *   (js/custom-activity.mjs), reached through its frozen `window.CustomActivity`
+ *   bridge; the cases below seed the LEGACY flat key on purpose, which also
+ *   exercises the one-way migration.
  * - The plugin is Pro-tier (fails closed via globalGetUserTier): a stale
  *   'true' flag without a pro tier behaves like OFF.
  * - Stored selections whose pills are hidden are pruned from the hidden
@@ -45,6 +47,25 @@ function makeLs(seed) {
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; },
   };
+}
+
+/**
+ * Load the ONE owner of the custom activity into a sandbox (js/custom-activity.mjs).
+ *
+ * This dialog is an INLINED include, so it reaches the definition through the
+ * owner's frozen `window.CustomActivity` bridge rather than reading storage itself
+ * (PR-SEP-91 / D20). A sandbox that seeds `customActivityName` WITHOUT running the
+ * real module leaves that bridge undefined, the dialog answers its no-bridge branch,
+ * and a seeded legacy activity silently stops producing a pill — which is what these
+ * cases measured. Running the REAL owner is what makes them describe shipped
+ * behaviour, and because the seeds below are the legacy flat key, it is also what
+ * proves the one-way migration serves an old device.
+ */
+function loadCustomActivityOwner(sandbox) {
+  const src = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', '..', 'js', 'custom-activity.mjs'), 'utf8'
+  ).replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+  vm.runInContext(src, sandbox, { filename: 'custom-activity.mjs' });
 }
 
 function openDialog(seed, itemData, tier) {
@@ -97,6 +118,7 @@ function openDialog(seed, itemData, tier) {
     subs: () => [],
   };
   vm.createContext(sandbox);
+  loadCustomActivityOwner(sandbox);
   vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
   sandbox.window.globalShowEditGearModal(itemData, () => {});
   assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
@@ -259,6 +281,7 @@ function hiddenActivityValue(bodyHtml) {
     sandbox.globalShowSharedModal = (opts) => { captured = opts; };
     sandbox.globalGetUserTier = () => 'pro';
     vm.createContext(sandbox);
+  loadCustomActivityOwner(sandbox);
     vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
     sandbox.window.globalShowAddGearModalWithPrefilledItem(prefill, () => {});
     assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
@@ -329,6 +352,7 @@ function hiddenActivityValue(bodyHtml) {
   sandbox.globalShowSharedModal = (opts) => { captured = opts; };
   sandbox.globalGetUserTier = () => 'pro';
   vm.createContext(sandbox);
+  loadCustomActivityOwner(sandbox);
   vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
   sandbox.window.globalShowAddGearModal(() => {});
   assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');

@@ -533,18 +533,23 @@
     return GK ? GK.actDisplay(id) : String(id == null ? '' : id);
   }
 
+  // The user's custom-activity name, through the ONE owner (js/custom-activity.mjs)
+  // via its frozen bridge — this panel is an INLINED include and cannot `import`
+  // (PR-SEP-91). Read at CALL TIME.
+  //
+  // This function read the FLAT key first and the JSON second, while
+  // HistoryPanel's equivalent read them in the OPPOSITE order — so the same user saw
+  // the old name in the optimizer and the new one in history, from one save. The
+  // precedence now lives with the owner instead of being re-decided per caller, and
+  // no caller has a legacy fallback: that fallback is what let the two stores drift
+  // apart in the first place.
   function _customActivityName() {
+    if (typeof window === 'undefined' || !window.CustomActivity
+        || typeof window.CustomActivity.read !== 'function') return '';
     try {
-      if (typeof localStorage === 'undefined' || !localStorage.getItem) return '';
-      var flat = String(localStorage.getItem('customActivityName') || '').trim();
-      if (flat) return flat;
-      var raw = localStorage.getItem('td_custom_activity');
-      if (raw && raw !== 'null') {
-        var parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
-      }
-    } catch (_) { }
-    return '';
+      var custom = window.CustomActivity.read();
+      return custom ? String(custom.name || '').trim() : '';
+    } catch (_) { return ''; }
   }
 
   // The activity columns: the canonical set (Hiking / Walk / Running /

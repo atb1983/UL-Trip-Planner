@@ -1686,9 +1686,15 @@ async function runTests() {
     t.assert(/function _activityOptions/.test(importerSrc)
       && /getItem\('plugin_activities'\) === 'false'/.test(importerSrc),
       'shared importer activity picker is gated on the Activities Customisation extension');
-    t.assert(/activity_' \+ m\.toggle/.test(importerSrc)
-      && /customActivityName/.test(importerSrc),
-      'shared importer picker options honor activity_<Label> toggles + the saved custom activity');
+// The custom-activity half of this assertion used to name the legacy flat key
+    // (customActivityName) — i.e. it pinned the reader to the STORE, which is how a
+    // picker kept offering an activity the writer had already renamed (D20). It is
+    // repinned to the owner, because the intent was always 'honours the saved custom
+    // activity', and the store was never the point.
+  t.assert(/activity_' \+ m\.toggle/.test(importerSrc)
+      && /CustomActivity\.read/.test(importerSrc)
+      && !/getItem\('customActivityName'\)/.test(importerSrc),
+      'shared importer picker options honor activity_<Label> toggles + the saved custom activity (via the ONE owner)');
     t.assert(/function _activityPickerHtml/.test(importerSrc)
       && /data-import-activity/.test(importerSrc) && /role="radiogroup"/.test(importerSrc),
       'shared importer review card renders an activity pill radiogroup');
