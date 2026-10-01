@@ -2893,8 +2893,10 @@ function globalMountDashboardView(canvasEl, props) {
           // Keep the load-order fallback aligned with the canonical teardown:
           // storage cleanup alone is insufficient if legacy in-memory mirrors
           // were populated before ActiveTripView became available.
-          try { window.isMissionCompleted = false; } catch (_) {}
-          try { window.isMissionLocked = false; } catch (_) {}
+          // forget(), NOT clear(): the comment above explains this teardown exists
+          // because storage cleanup was not always reached, so it must reset the
+          // in-memory projections WITHOUT rewriting what is on disk.
+          try { (globalThis.TripLifecycle || window.TripLifecycle).forget(); } catch (_) {}
           try { (globalThis.ApiResults || window.ApiResults).clear(); } catch (_) {}
         }
       }

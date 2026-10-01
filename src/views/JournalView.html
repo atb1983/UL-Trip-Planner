@@ -77,22 +77,18 @@
   // Phase 50 PR-N12.1 defensive pre-init — the bare
   // `lastApiResult` reference at bundle line 40658 (in
   // globalRefreshDashboardExtras) was throwing ReferenceError.
-  // The `let lastApiResult = null;` declaration lives at bundle
-  // line 9830, but the function at 40658 runs in a script that
-  // loads BEFORE the script containing the let. In non-strict
-  // mode, a bare-name read for an undeclared identifier looks up
-  // the scope chain and ends up reading `window.lastApiResult`,
-  // which is `undefined` until a window.* assignment exists. By
-  // initializing `window.lastApiResult = null` here at preinit
-  // time, the bare reference at 40658 gets a safe fallback
-  // (the canonical `let lastApiResult = null;` at 9830 shadows
-  // the window property once that script runs, so the fallback
-  // is non-permanent). This is the same shape as the
-  // `globalDisplayMissionCompletedStatus` preinit above but
-  // applied to a value (not a function call).
-  if (typeof window.lastApiResult === 'undefined') {
-    window.lastApiResult = null;
-  }
+  // The cause was that a bare-name read for an undeclared identifier
+  // resolves through the scope chain to `window.lastApiResult`, which
+  // was `undefined` until some window.* assignment created it.
+  //
+  // This preinit used to fix that by seeding the property here. It is removed:
+  // GlobalCore.html (included earlier, at line 514) declares it with a
+  // top-level `var lastApiResult = null`, which IS `window.lastApiResult`, and
+  // src/stores/lastApiResult.mjs owns the value from that point on. So the
+  // guard could never fire — and it was an EVALUATION-TIME READ of a global
+  // the store owns, i.e. exactly the include-order coupling
+  // `npm run audit:include-order` measures. Removing the write also removed the
+  // last reason for this file to be a writer of the record at all.
 
   window.currentJournalPhaseIdx = 0;
   window.journalWizardConfig = null;
@@ -1688,8 +1684,7 @@
       // Fallback (legacy standalone load order): the repository + key
       // removals that atArchiveCompletedTrip/atClearActiveTripState own.
       journalRepo.save(logEntry);
-      localStorage.removeItem('is_mission_locked');
-      window.isMissionLocked = false;
+        (globalThis.TripLifecycle || window.TripLifecycle).unlock();
       localStorage.removeItem('mission_deployed_at');
       localStorage.removeItem('journal_draft');
       localStorage.removeItem('journal_mode');
@@ -1705,8 +1700,7 @@
     // MARK TRIP AS FINISHED (AFTER the shared teardown — the completed
     // flag lives outside AT_ACTIVE_TRIP_KEYS's removal window, matching the
     // shell finish path ordering).
-    window.isMissionCompleted = true;
-    localStorage.setItem('is_mission_completed', 'true');
+    (globalThis.TripLifecycle || window.TripLifecycle).complete();
 
     // Update status in header (id="out-update-info") to reflect COMPLETED state immediately.
     // NOTE: atClearActiveTripState (shared teardown) nulls window.lastApiResult, so pass
@@ -2227,10 +2221,7 @@
       // invalid data after a page refresh).
       if (isActiveTrip) {
         try {
-          window.isMissionLocked = false;
-          localStorage.removeItem('is_mission_locked');
-          window.isMissionCompleted = false;
-          localStorage.removeItem('is_mission_completed');
+              (globalThis.TripLifecycle || window.TripLifecycle).clear();
           // Phase 6a §10.5 — defensive write (see Storage.mjs).
           Storage?.mission?.clearLastApiResult?.();
           localStorage.removeItem('mission_deployed_at');

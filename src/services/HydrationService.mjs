@@ -40,8 +40,11 @@ var HydrationService = {
       this.restoreManualWindow(hydrated.missionWindow);
     }
 
+    // ONE owner for the current result (src/stores/lastApiResult.mjs). This
+    // used to be a fourth `window.lastApiResult =` site, which is why the
+    // record had no stated owner.
     if (typeof window !== 'undefined' && hydrated) {
-      window.lastApiResult = hydrated;
+      (globalThis.ApiResults || window.ApiResults).set(hydrated);
     }
 
     return hydrated;
