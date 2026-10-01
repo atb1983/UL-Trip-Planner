@@ -336,12 +336,20 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
     } else if (!all) {
       state._wasCompleteToastShown = false;
     }
+    // A past start is the ONE outstanding item that must NOT disable the CTA.
+    // `all` stays false for it (the counter and the sticky bar keep saying the
+    // trip is not launchable — that is honest), but a disabled button is silent:
+    // the handler never runs, so its explanatory toast was unreachable for
+    // exactly the case it was written for (user report: "we press the button
+    // and nothing happens"). So the button stays tappable when a past start is
+    // the only thing left, and pressing it says why.
+    var tappable = all || (typeof tdOnlyPastStartOutstanding === 'function' && tdOnlyPastStartOutstanding(state));
     if (createBtn) {
-      if (all) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
+      if (tappable) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
       else { createBtn.setAttribute('aria-disabled', 'true'); createBtn.disabled = true; }
     }
     if (stickyBtn) {
-      if (all) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
+      if (tappable) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
       else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
     }
     // Sticky-bar progress hint — explains the locked state so the bar
