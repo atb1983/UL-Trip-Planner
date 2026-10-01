@@ -86,6 +86,9 @@ const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js
 // render throws and the widget's catch paints an empty row.
 const i18nBridgeSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-bridge.mjs'), 'utf8');
 const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
+// The pack advice card: a COMPANION of the edit modal, mounted into its side
+// column's [data-gp-em-advice] dock in the Edit Pack segment only.
+const adviceSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'), 'utf8');
 // The ONE place the gear pack's mark is declared. Read (never hardcoded) so a
 // surface that shows the pack cannot drift into a second icon for it.
 const catalogueSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
@@ -183,6 +186,29 @@ function groupHtml(html, cat) {
  *  TOP of its category). Returns '' when the item is not on the list. */
 function rowHtml(html, name) {
   return (html.match(new RegExp('<div class="gp-item[^"]*"[^>]*data-gp-item="' + name + '"')) || [''])[0];
+}
+
+/**
+ * Wait for the pack's list-change channel to deliver.
+ *
+ * The channel is DEFERRED on purpose (see `_emitPackListChanged` in GearPackCore):
+ * a writer repaints its own surface synchronously AFTER the write, and the modal
+ * companions caption what that surface painted, so an announcement raised inline
+ * would have every companion re-read the PREVIOUS list. A macrotask boundary
+ * drains every microtask — including the vm sandbox context's, which does not
+ * share the host's `await` chain — so that is what a test waits on.
+ */
+const gpNextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Record what the pack's list-change channel announces, through the REAL
+ * subscription seam (the core is loaded into the same sandbox, so
+ * `onPackListChanged` is the exported function itself, not a stand-in).
+ */
+function gpWatchListChanges(sb) {
+  const log = [];
+  sb.sandbox.onPackListChanged(function (detail) { log.push(detail || {}); });
+  return log;
 }
 
 /** Slot mock: captures innerHTML + the single card click handler. The real
@@ -283,7 +309,7 @@ function makeFakeEl(tag) {
       this._els = {};
       this._atCard = null;
       const html = this._innerHTML;
-      ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-category]',
+      ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-advice]',
         '[data-gp-em-advisory]',
         '[data-gp-em-close]', '[data-gw-summary]', '[data-gw-pack-all]',
         '[data-gw-unpack-all]', '[data-gw-confirm]'].forEach((sel) => {
@@ -309,6 +335,18 @@ function makeFakeEl(tag) {
           b.setAttribute('aria-selected', mi === 0 ? 'true' : 'false');
           return b;
   });
+      }
+      // The pack advice card's own controls. The modal's side column is a real
+      // host, so its buttons are parsed out of the painted markup the way the
+      // canvas parses its rows — and the shortcut's MODE VALUE travels with it,
+      // so a test drives the value the card actually rendered.
+      ['[data-gpa-apply]', '[data-gpa-undo]', '[data-gpa-mode]'].forEach((sel) => {
+        const attr = sel.slice(1, -1);
+        if (html.indexOf(attr) !== -1 && !this._els[sel]) this._els[sel] = makeFakeEl('button');
+      });
+      const gpMode = html.match(/data-gpa-mode="([^"]*)"/);
+      if (gpMode && this._els['[data-gpa-mode]']) {
+        this._els['[data-gpa-mode]'].setAttribute('data-gpa-mode', gpMode[1]);
       }
       if (/class="[^"]*\bat-card\b/.test(html)) {
         this._atCard = {
@@ -590,6 +628,12 @@ function buildSandbox(opts) {
   try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* toggle is best-effort in tests */ }
   try { vm.runInContext(stripEsm(i18nBridgeSrc), sb); } catch (e) { /* i18n bridge is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
+  // The pack advice card — the modal side column's own companion. Like the
+  // core/render injections above: the widget's ESM import is stripped by
+  // stripEsm, so the module's names have to exist here or the companion refresh
+  // catches a ReferenceError and paints an EMPTY advice dock, which is exactly
+  // the failure the advice tests below must be able to see.
+  try { vm.runInContext(stripEsm(adviceSrc), sb); } catch (e) { /* advice card is best-effort in tests */ }
   try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
   // through it, and the module's own bridge (`window.EffortGrade`) is what the
@@ -1670,10 +1714,14 @@ async function runTests() {
       'confirm bar returns after the change (slot re-mounts interactive)');
   });
 
-  await tester.group('Edit Pack modal: weight + category + advisory companion mount in the right column', (t) => {
-    // User request: the Edit Pack modal shows the Gear Pack companion (the
-    // same weight + category breakdown cards as the AT side panel) mounted
-    // to the right of the main checklist canvas.
+  await tester.group('Edit Pack modal: weight + advice + advisory companion mount in the right column', (t) => {
+    // User request: the Edit Pack modal shows the Gear Pack companion cards
+    // (the weight card the AT side panel also shows, plus the pack advice
+    // card) mounted to the right of the main checklist canvas. The Category
+    // Distribution is NOT one of them any more — it moved into the 🎒 Packed
+    // Items Summary, which owns its dock through GearPackRender's own
+    // mount/unmount pair (group: "Category Distribution: the summary OWNS the
+    // dock now").
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -1683,9 +1731,7 @@ async function runTests() {
     const md = buildModalDoc();
     sb.sandbox.document = md.document;
     const weightCalls = [];
-    const categoryCalls = [];
     sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
-    sb.sandbox.window.mountGearCategoryWidget = function (el) { categoryCalls.push(el); el.innerHTML = '<div class="gc-card">Categories</div>'; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let editPackHandler = null;
@@ -1701,39 +1747,846 @@ async function runTests() {
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     t.assert(ov.querySelector('[data-gp-em-weight]') && weightCalls.length === 1,
       'weight companion widget mounted into the right column');
-    t.assert(ov.querySelector('[data-gp-em-category]') && categoryCalls.length === 1,
-      'category companion widget mounted into the right column');
     t.assert(weightCalls[0] === ov.querySelector('[data-gp-em-weight]'),
       'weight companion received the modal-side element (not the AT slot)');
+    // The ADVICE card is the dock's other occupant. It is painted by the real
+    // module (injected into the sandbox like core/render), so an empty dock is
+    // a real failure here rather than a missing spy.
+    const adviceEl = ov.querySelector('[data-gp-em-advice]');
+    t.assert(adviceEl && adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1,
+      'the pack advice card is mounted into the advice dock of the right column');
+    t.assert(adviceEl._innerHTML.indexOf('gpa-card') !== -1 &&
+      adviceEl._innerHTML.indexOf('widget.gearPack.advice.') === -1,
+      'the dock holds the RENDERED card, not a raw dictionary key');
+    // One mount site, and the modal is not it: the distribution is mounted by
+    // the summary (which is also why the modal no longer injects its
+    // `#gc-styles` payload as a side effect of opening).
+    t.assert(!/window\.mountGearCategoryWidget\(/.test(mjsSrc),
+      'the edit modal no longer mounts the Category Distribution');
 
-    // THE COMPANION REFRESH MUST NOT EMPTY THE SLOT FIRST.
+    // THE COMPANION REFRESH MUST NOT EMPTY THE WEIGHT SLOT FIRST.
     //
-    // This used to read `cEl.innerHTML = ''; mountGearCategoryWidget(cEl)`, which
-    // destroys the live `.gc-card` node — so the card's own two cheap paths
-    // ("same model → return", "same shape → patch") can never fire and every
-    // modal interaction rebuilt the animated node from scratch. That is the blink
-    // the user reported, and it survived the card's own three-path fix precisely
+    // It read `wEl.innerHTML = ''; mountGearWeightWidget(wEl)`. An emptied slot
+    // is not a hint a card can act on — it destroys the live node, so the card's
+    // own cheap paths ("same model → return", "same shape → patch") can never
+    // fire and every modal interaction rebuilds it from scratch. That is the
+    // blink the user reported, and it survived the card's own fix precisely
     // because a card cannot defend against a caller handing it an empty slot.
     //
     // A SOURCE assertion, deliberately. The contract is "the caller must not do
     // something", and this suite's mock element cannot represent an `innerHTML`
     // wipe — a spy here would clear its children in name only and pass on the bug,
     // which is worse than no test. Asserting the absence of the statement is the
-    // instrument that actually measures it; `GearCategoryWidget.norerefresh.tests.js`
-    // separately covers the card's own internal no-rebuild paths.
-    t.assert(!/innerHTML\s*=\s*''\s*;\s*window\.mountGearCategoryWidget/.test(mjsSrc),
-      'the companion refresh does NOT empty the category slot before mounting (the card cannot re-attach to a destroyed node)');
+    // instrument that actually measures it. The card that used to sit in the
+    // sibling dock (the distribution) is covered by
+    // `GearCategoryWidget.norerefresh.tests.js` for its own internal no-rebuild
+    // paths, and by the summary group for its dock.
     t.assert(!/innerHTML\s*=\s*''\s*;\s*window\.mountGearWeightWidget/.test(mjsSrc),
-      'the companion refresh does NOT empty the weight slot before mounting either');
-    t.assert(/window\.mountGearCategoryWidget\(cEl\)/.test(mjsSrc),
-      'the category companion is still mounted into the modal-side element');
+      'the companion refresh does NOT empty the weight slot before mounting');
 
     // A toggle in the modal re-syncs the companion cards (delegated on the
     // main canvas).
     const mainEl = ov.querySelector('[data-gp-em-main]');
     mainEl.fire('click', { target: { closest: () => null } });
-    t.assert(weightCalls.length === 2 && categoryCalls.length === 2,
-      'modal interaction re-mounts the companion cards');
+    t.assert(weightCalls.length === 2,
+      'modal interaction re-mounts the weight companion');
+    t.assert(adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1,
+      'modal interaction repaints the advice card into its dock');
+  });
+
+  await tester.group('Edit Pack modal: the pack advice card — Edit Pack only, one writer', (t) => {
+    // The advice card REPLACED the Category Distribution in the modal's side
+    // column. It is a COMPANION of this modal, not a registry widget: no
+    // visibility key, no mini state, and its dock is live in the Edit Pack
+    // segment ONLY — every control on the card writes into the pack, and Dead
+    // Weight / Summary are reports.
+
+    function openModalIn(tripState) {
+      const sb = buildSandbox({
+        storage: {
+          'td_gear_pack_strategy': 'recommended',
+          'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: tripState }),
+        },
+      });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      return { sb: sb, ov: ov, advice: ov ? ov.querySelector('[data-gp-em-advice]') : null };
+    }
+    const segClick = (m) => ({
+      target: {
+        closest: (sel) => (sel === '[data-gp-em-mode]' ? { getAttribute: () => m, disabled: false } : null),
+        stopPropagation() {},
+      },
+    });
+
+    // ── The gate: the segment decides whether the dock is live ───────────
+    const started = openModalIn('active');
+    t.assert(started.ov.querySelector('[data-gp-em-main]')._innerHTML.indexOf('gp-em-dw') !== -1,
+      'precondition: a started trip opens the modal on Dead Weight');
+    t.assert(started.advice && !started.advice._innerHTML,
+      'Dead Weight (a report) shows no advice card — the dock is Edit Pack only');
+    started.ov.fire('click', segClick('edit'));
+    t.assert(started.advice._innerHTML.indexOf('data-gp-advice-card') !== -1,
+      'switching to Edit Pack mounts the advice card into the dock');
+    started.ov.fire('click', segClick('deadweight'));
+    t.assert(!started.advice._innerHTML,
+      'switching back to Dead Weight removes it again (a report never holds a writer)');
+
+    const finished = openModalIn('complete');
+    t.assert(!finished.advice._innerHTML,
+      'a finished trip (no Edit Pack segment) never shows the advice card');
+    finished.ov.fire('click', segClick('edit'));
+    t.assert(!finished.advice._innerHTML,
+      'the unavailable Edit Pack segment cannot be forced to fill the dock');
+
+    // ── What the card states, from models it is handed ──────────────────
+    // `buildGearPackAdviceHtml` is pure, so the states below are stated as
+    // models rather than by steering the engine's weather context; the engine's
+    // own comparison is covered by its own suite.
+    const render = started.sb.sandbox.buildGearPackAdviceHtml;
+    const plan = { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
+      added: [{ name: 'Tarp', cat: 'Shelter', wt: 300 }], dwG: -600, nFrom: 7, nTo: 6, identical: false };
+    const withPlan = (over) => Object.assign({ mode: 'ultralight', progress: { packed: 4, total: 7 },
+      delta: plan, canUndo: false }, over || {});
+
+    const ultra = render(withPlan());
+    t.assert(ultra.indexOf('data-gp-advice-card') !== -1 && ultra.indexOf('gpa-card') !== -1,
+      'the card renders as one card the shared collapse switch can find');
+    t.assert(ultra.indexOf('Pack advice') !== -1 && ultra.indexOf('Showing') !== -1 &&
+      ultra.indexOf('Show Ultralight') !== -1,
+      'the card names itself and the mode it is answering (the chip\'s own words)');
+    t.assert(ultra.indexOf('Drops') !== -1 && ultra.indexOf('Tent') !== -1 &&
+      ultra.indexOf('Adds') !== -1 && ultra.indexOf('Tarp') !== -1,
+      'both halves of the engine\'s comparison are stated as rows');
+    t.assert(ultra.indexOf('Ultralight saves 600 g on this pack') !== -1 &&
+      ultra.indexOf('Switching to Ultralight') === -1,
+      'a negative delta is stated as the saving it is — and IN Ultralight it must not '
+        + 'describe a switch that already happened');
+    t.assert(ultra.indexOf('would add') === -1 && ultra.indexOf('Ultralight adds') === -1,
+      'the saving is never also restated as an addition');
+    t.assert(ultra.indexOf('data-gpa-apply') !== -1 &&
+      ultra.indexOf('This replaces your checklist') !== -1,
+      'in the mode the plan describes, the bulk write is offered with what it replaces');
+
+    // The same comparison, one mode over: the copy is mode-RELATIVE, so a card
+    // still answering Manual/Recommended keeps the "Switching to…" phrasing.
+    const recHead = render(withPlan({ mode: 'recommended' }));
+    t.assert(recHead.indexOf('Switching to Ultralight would save 600 g') !== -1,
+      'outside Ultralight the headline is the switch the user has not made yet');
+
+    const addsPlan = Object.assign({}, plan, { dropped: [], dwG: 250,
+      added: [{ name: 'Down Parka', cat: 'Clothing', wt: 250 }] });
+    const adds = render(withPlan({ delta: addsPlan }));
+    t.assert(adds.indexOf('Ultralight adds 250 g to this pack') !== -1,
+      'a positive delta is stated as an addition, not dressed up as a saving');
+    t.assert(render(withPlan({ mode: 'recommended', delta: addsPlan }))
+      .indexOf('Switching to Ultralight would add 250 g') !== -1,
+      '…and it keeps the "Switching to…" phrasing outside Ultralight');
+    t.assert(adds.indexOf('>Drops<') === -1,
+      'an empty half is not labelled — no heading for a list with no rows');
+
+    const notUltra = render(withPlan({ mode: 'recommended' }));
+    t.assert(notUltra.indexOf('data-gpa-apply') === -1 &&
+      notUltra.indexOf('Ultralight itself is set with the Strategy chip') !== -1,
+      'outside Ultralight the card offers no bulk write, and names the control that owns the mode');
+
+    // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
+    // User request: "if nothing is packed, based on the weather conditions and the
+    // recommendations we could suggest some subcategories and categories so the user
+    // could start with — i.e. your backpack". The rows are the pack's own (the host
+    // publishes what it computed for its "still need" CTAs); the card groups them
+    // in the taxonomy's order and adds the taxonomy's label.
+    const starterModel = {
+      mode: 'manual', progress: { packed: 0, total: 0 }, delta: null, canUndo: false,
+      starters: [
+        { key: 'Backpack', cat: 'Backpack', label: 'Backpack',
+          items: [{ name: 'Kestrel 40', wt: 900, must: true, rec: false }] },
+        { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+          items: [{ name: 'Down Parka', wt: 450, must: true, rec: false },
+            { name: 'Liner Gloves', wt: 90, must: false, rec: true }] }
+      ]
+    };
+    const startersCard = render(starterModel);
+    t.assert((startersCard.match(/data-gpa-starter="/g) || []).length === 2,
+      'an empty pack offers ONE starter chip per category the engine asked for');
+    t.assert(startersCard.indexOf('Start with a category') !== -1 &&
+      startersCard.indexOf('\u271A Backpack') !== -1 && startersCard.indexOf('\u271A Clothing') !== -1,
+      'the chips read like the closet\'s own empty-row chips (✚ Category)');
+    t.assert(startersCard.indexOf('Add 2 Clothing for this trip') !== -1,
+      'a chip states what ONE press adds — the count and the category, in a translated sentence');
+    t.assert(startersCard.indexOf('Nothing packed yet') === -1,
+      '…and the dead-end copy is REPLACED, not stacked under the chips');
+    t.assert(render(Object.assign({}, starterModel, { progress: { packed: 3, total: 3 } }))
+      .indexOf('data-gpa-starter') === -1,
+      'starters are an EMPTY-pack affordance — gone once something is packed');
+    t.assert(render({ mode: 'manual', progress: { packed: 0, total: 0 }, delta: null, canUndo: false, starters: [] })
+      .indexOf('Nothing packed yet') !== -1,
+      'with no starter rows the card keeps its plain empty state (never an empty chip row)');
+
+    // ── The starter PREVIEW: a chip says HOW MANY, and the user is being asked
+    //    to decide ── user request: "add a starter-chip preview so the pack
+    //    advice card shows which items a category chip would add". A badge
+    //    reading "3" is a number where the decision is: one of those three may
+    //    be the 1.4 kg shelter they already own, and the press adds it.
+    t.assert(startersCard.indexOf('gpa-preview') !== -1 &&
+      startersCard.indexOf('Kestrel 40') !== -1 && startersCard.indexOf('Down Parka') !== -1
+      && startersCard.indexOf('Liner Gloves') !== -1,
+      'each chip lists the item NAMES its press would add — not just a count');
+    t.assert(startersCard.indexOf('gpa-preview-wt">900 g') !== -1,
+      'and each item carries its own weight, because a name without grams cannot be judged');
+    // THE load-bearing property: the preview and the write read ONE array. If
+    // they ever read two, the card would promise an item and add another.
+    // `<\/span>` is escaped deliberately: a raw `</` inside a regex LITERAL
+    // closes it (the `/` is the terminator), so `/…([^<]*)</g` silently becomes
+    // the pattern `…([^<]*)<` and captures a trailing `<`.
+    const previewNames = [].concat(startersCard.match(/gpa-preview-name">([^<]*)<\/span>/g) || [])
+      .map((s) => s.replace(/^gpa-preview-name">|<\/span>$/g, ''));
+    t.assert(JSON.stringify(previewNames) ===
+      JSON.stringify(['Kestrel 40', 'Down Parka', 'Liner Gloves']),
+      'the preview is exactly the rows the chip writes, in the same order (got: '
+        + JSON.stringify(previewNames) + ')');
+    t.assert(startersCard.indexOf('aria-describedby="gpa-prev-0"') !== -1
+      && startersCard.indexOf('aria-describedby="gpa-prev-1"') !== -1
+      && (startersCard.match(/aria-describedby="gpa-prev-\d"/g) || []).length === 2,
+      'the chip NAMES the list as its description, so the answer reaches AT before the press');
+    t.assert(/<ul class="gpa-preview" id="gpa-prev-0">/.test(startersCard) &&
+      /<ul class="gpa-preview" id="gpa-prev-1">/.test(startersCard),
+      '…and every describedby resolves to a real list (a dangling id is silence)');
+    t.assert(startersCard.indexOf('aria-label="Add 2 Clothing for this trip"') !== -1,
+      'the chip keeps its verb-and-count NAME; the names are the description, not the name');
+    t.assert((startersCard.match(/<button[^>]*gpa-chip/g) || []).length === 2 &&
+      (startersCard.match(/gpa-preview-item/g) || []).length === 3,
+      'the preview is a LIST, not a second control: still exactly two write buttons');
+
+    // The cap, and it is a measurement: `_detectMissingMandatory` on a cold, wet
+    // night answers 17 rows with **8 in Clothing alone**
+    // (`.freebuff/probe-starter-counts.mjs`), so an uncapped preview would turn
+    // the empty pack's card into a 17-line list in the modal's narrow column.
+    // The overflow must be STATED rather than silently dropped — and the count
+    // is the same total the press writes, so "4 of 7" is never implied.
+    const CAP = 4;
+    const big = { key: 'Clothing', cat: 'Clothing', label: 'Clothing', items: [] };
+    for (let i = 0; i < 7; i++) big.items.push({ name: 'Item ' + i, wt: 100, must: true, rec: false });
+    const bigCard = render(Object.assign({}, starterModel, { starters: [big] }));
+    t.assert((bigCard.match(/gpa-preview-item/g) || []).length === CAP,
+      'a big category previews exactly CAP items, not all of them (got '
+        + (bigCard.match(/gpa-preview-item/g) || []).length + ')');
+    t.assert(bigCard.indexOf('gpa-preview-more') !== -1 && bigCard.indexOf('…and 3 more') !== -1,
+      'and the rest are STATED as a count, never silently dropped');
+    t.assert(bigCard.indexOf('gpa-chip-n" aria-hidden="true">7<') !== -1,
+      'the badge still states the TRUE total — the preview is bounded, the press is not');
+    t.assert(bigCard.indexOf('Item 4') === -1 && bigCard.indexOf('Item 6') === -1,
+      'the hidden tail is genuinely not rendered, so it cannot be read by AT twice');
+    const exact = { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+      items: big.items.slice(0, CAP) };
+    const exactCard = render(Object.assign({}, starterModel, { starters: [exact] }));
+    t.assert(exactCard.indexOf('gpa-preview-more') === -1 && exactCard.indexOf('Item 3') !== -1,
+      'a category that FITS shows every item and no "and N more" line');
+    // Escaping: an item name is user-shaped (the closet holds whatever the user
+    // typed), and it is interpolated into markup.
+    const nasty = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: '<img src=x onerror=alert(1)>', wt: 10, must: true, rec: false }] }] }));
+    t.assert(nasty.indexOf('<img src=x') === -1 && nasty.indexOf('&lt;img src=x') !== -1,
+      'an item name is escaped at this boundary like every other (XSS)');
+    const wtZero = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: 'Tarp', wt: 0, must: true, rec: false }] }] }));
+    t.assert(wtZero.indexOf('gpa-preview-wt') === -1 && wtZero.indexOf('Tarp') !== -1,
+      'a zero/unknown weight shows the name alone rather than a "0 g" claim');
+
+    // ── The Ultralight SHORTCUT (user request) ──────────────────────────────
+    // It replaces the "set it with the chip" punt, and only exists when the host
+    // handed over the ONE writer for the mode — the same pair the chip writes
+    // through, so a shortcut press and a chip press cannot diverge.
+    const shortcut = render(Object.assign(withPlan({ mode: 'recommended' }), { canSwitchMode: true }));
+    t.assert(shortcut.indexOf('data-gpa-mode="ultralight"') !== -1 &&
+      shortcut.indexOf('Switch to Ultralight') !== -1,
+      'with the host\'s writer in hand the card offers the shortcut, not a pointer at the chip');
+    t.assert(shortcut.indexOf('Ultralight itself is set with the Strategy chip') === -1,
+      'the shortcut REPLACES the punt rather than sitting beside it');
+    t.assert(shortcut.indexOf('Nothing is packed for you') !== -1,
+      'and it states what the press does — re-lists the pack, packs nothing');
+    t.assert(render(Object.assign(withPlan({ mode: 'ultralight' }), { canSwitchMode: true }))
+      .indexOf('data-gpa-mode=') === -1,
+      'no shortcut inside the mode it would switch to');
+    t.assert(render(withPlan({ mode: 'recommended' })).indexOf('data-gpa-mode=') === -1,
+      'and none when the host handed over no writer — a control that cannot work is not offered');
+
+    const unpacked = render({ mode: 'recommended', progress: { packed: 0, total: 7 }, delta: null, canUndo: false });
+    t.assert(unpacked.indexOf('Nothing packed yet') !== -1 && unpacked.indexOf('gpa-rows') === -1,
+      'an unpacked checklist gets its own empty state rather than the hero\'s count restated');
+    const identical = render(withPlan({ delta: Object.assign({}, plan, { identical: true }) }));
+    t.assert(identical.indexOf('Nothing worth swapping') !== -1 && identical.indexOf('gpa-rows') === -1,
+      'an identical pack is stated as nothing to swap, with no rows');
+    t.assert(ultra.indexOf('data-gpa-undo') === -1,
+      'no captured snapshot means no Undo control');
+    t.assert(render(withPlan({ canUndo: true })).indexOf('data-gpa-undo') !== -1,
+      'a captured snapshot is exactly what puts Undo on the card');
+
+    // The copy is the DICT's, in both locales (AGENTS.md §5.5): the card reads
+    // its strings through the shared resolver, so switching locale switches
+    // EVERY string it states — including the two row tags it borrows from the
+    // delta chip.
+    const sbEs = buildSandbox({ storage: { td_locale: 'es' } });
+    sbEs.sandbox.window.i18nDict = {
+      'widget.gearPack.advice.title': { en: 'Pack advice', es: 'Consejo de mochila' },
+      'widget.gearPack.advice.showing': { en: 'Showing {mode}', es: 'Mostrando {mode}' },
+      'widget.gearPack.advice.deltaSaves': { en: 'Switching to Ultralight would save {wt}', es: 'Cambiar a Ultraligero ahorraría {wt}' },
+      'widget.gearPack.advice.deltaSavesHere': { en: 'Ultralight saves {wt} on this pack', es: 'Ultraligero ahorra {wt} en esta mochila' },
+      'widget.gearPack.delta.drops': { en: 'drops', es: 'quita' },
+      'widget.gearPack.delta.adds': { en: 'adds', es: 'añade' },
+    };
+    vm.runInContext(stripEsm(adviceSrc), sbEs.sandbox);
+    const esCard = sbEs.sandbox.buildGearPackAdviceHtml(withPlan());
+    t.assert(esCard.indexOf('Consejo de mochila') !== -1 &&
+      esCard.indexOf('Mostrando Show Ultralight') !== -1 &&
+      esCard.indexOf('Pack advice') === -1,
+      'the ES locale renders the dict, not the English literal');
+    t.assert(esCard.indexOf('Ultraligero ahorra 600 g en esta mochila') !== -1,
+      'the weight is interpolated into the localized sentence, in the mode the card is answering');
+    t.assert(sbEs.sandbox.buildGearPackAdviceHtml(withPlan({ mode: 'recommended' }))
+      .indexOf('Cambiar a Ultraligero ahorraría 600 g') !== -1,
+      '…and the "Switching to…" variant is translated too, not left English');
+    t.assert(esCard.indexOf('>quita<') !== -1 && esCard.indexOf('>añade<') !== -1,
+      'the row tags are the delta chip\'s own keys, in the active locale');
+
+    // ── The dock's wiring: its own toggle key, and the write order ───────
+    // A purpose-built dock double. `mountGearPackAdvice` reads its OWN control
+    // attributes back off the dock it just painted, and the shared parse list
+    // in `makeFakeEl` does not know this card's markup. `querySelector` answers
+    // only for controls the painted HTML actually contains — a handler bound to
+    // a control that never rendered would be a wiring bug, and this double
+    // cannot hide it.
+    function dockDouble() {
+      const handlers = {};
+      const button = (slot) => ({ addEventListener: (type, fn) => { if (type === 'click') handlers[slot] = fn; } });
+      return {
+        _html: '',
+        get innerHTML() { return this._html; },
+        set innerHTML(v) { this._html = String(v); },
+        querySelector(sel) {
+          if (sel === '[data-gpa-apply]' && this._html.indexOf('data-gpa-apply') !== -1) {
+            return this._apply || (this._apply = button('apply'));
+          }
+          if (sel === '[data-gpa-undo]' && this._html.indexOf('data-gpa-undo') !== -1) {
+            return this._undo || (this._undo = button('undo'));
+          }
+          if (sel === '[data-gpa-mode]' && this._html.indexOf('data-gpa-mode=') !== -1) {
+            // The value is read from the PAINTED html, so the handler is handed
+            // the same mode the card rendered rather than a hardcoded one.
+            const at = /data-gpa-mode="([^"]*)"/.exec(this._html);
+            const node = this._mode || (this._mode = button('mode'));
+            node.getAttribute = (k) => (k === 'data-gpa-mode' && at ? at[1] : null);
+            return node;
+          }
+          return null;
+        },
+        // The starter chips are parsed OUT of the painted HTML, by index, for the
+        // same reason the apply/undo controls are: a handler bound to a chip that
+        // never rendered is a wiring bug this double must not be able to hide.
+        querySelectorAll(sel) {
+          if (sel !== '[data-gpa-starter]') return [];
+          const out = [];
+          const re = /data-gpa-starter="(\d+)"/g;
+          let match;
+          while ((match = re.exec(this._html)) !== null) {
+            const idx = parseInt(match[1], 10);
+            // The index is captured by VALUE: the loop variable is null once the
+            // loop exits, and these closures are called later (a press), not now.
+            const at = match[1];
+            const chip = button('starter' + idx);
+            chip.getAttribute = (k) => (k === 'data-gpa-starter' ? at : null);
+            out.push(chip);
+          }
+          return out;
+        },
+        fireApply() { if (handlers.apply) handlers.apply({ stopPropagation() {} }); },
+        fireUndo() { if (handlers.undo) handlers.undo({ stopPropagation() {} }); },
+        fireStarter(i) { if (handlers['starter' + i]) handlers['starter' + i]({ stopPropagation() {} }); },
+        fireMode() { if (handlers.mode) handlers.mode({ stopPropagation() {} }); },
+      };
+    }
+
+    const sandbox = started.sb.sandbox;
+    // The card's READ seams are the module's own dependencies, so stubbing them
+    // is how a mode + plan is put in front of the real mount path.
+    sandbox._gearMode = () => 'ultralight';
+    sandbox.gearPackChecklistProgress = () => ({ packed: 4, total: 7, pct: 57 });
+    sandbox._strategyModeDelta = () => plan;
+    sandbox._hasPackPreApply = () => true;
+    const order = [];
+    const writes = [];
+    sandbox._setPackPreApply = () => { order.push('snapshot'); };
+    sandbox._restorePackPreApply = () => { order.push('restore'); };
+    sandbox.gearPackChecklistMutation = (action, args) => { writes.push([action, args]); order.push(action); };
+    const toggleOpts = [];
+    const realToggle = sandbox.wireCardToggle;
+    sandbox.wireCardToggle = function (root, opts) {
+      toggleOpts.push(opts);
+      if (typeof realToggle === 'function') realToggle(root, opts);
+    };
+    const repaints = [];
+    const dock = dockDouble();
+    const painted = sandbox.mountGearPackAdvice(dock, { refresh: () => { repaints.push(1); } });
+    t.assert(painted === true && dock._html.indexOf('data-gp-advice-card') !== -1,
+      'the card mounts into the dock it is handed');
+    t.assert(dock._html.indexOf('data-gpa-undo') !== -1,
+      'a live snapshot is on the card before any write of its own');
+    t.assert(toggleOpts.length === 1 && toggleOpts[0].key === 'td_pack_advice_expanded' &&
+      toggleOpts[0].card === '[data-gp-advice-card]' && toggleOpts[0].keep === '.gpa-head',
+      'the collapse switch is re-wired on every paint, under the card\'s OWN key');
+
+    dock.fireApply();
+    t.assert(order[0] === 'snapshot',
+      'the snapshot is captured BEFORE the bulk write — it is the recovery from it');
+    t.assert(writes.length === 2 && writes[0][0] === 'remove' && writes[0][1].name === 'Tent' &&
+      writes[1][0] === 'add' && writes[1][1].name === 'Tarp' && writes[1][1].weight === 300,
+      'the plan is applied through the ONE checklist writer: drops first, then adds');
+    t.assert(repaints.length === 1,
+      'the write asks the host to repaint the checklist it just changed');
+    dock.fireUndo();
+    t.assert(order[order.length - 1] === 'restore' && repaints.length === 2,
+      'Undo restores the pre-write map through the owner and repaints');
+
+    // ── The starter chip's own write, and the mode shortcut ───────────────
+    // Re-stubbed for the empty-pack state: same module, the model the card is
+    // handed is what changes.
+    sandbox._gearMode = () => 'manual';
+    sandbox.gearPackChecklistProgress = () => ({ packed: 0, total: 0, pct: 0 });
+    sandbox._strategyModeDelta = () => null;
+    const starterOrder = [];
+    const starterWrites = [];
+    sandbox._setPackPreApply = () => { starterOrder.push('snapshot'); };
+    sandbox.gearPackChecklistMutation = (action, args) => { starterWrites.push([action, args]); starterOrder.push(action); };
+    const starterRepaints = [];
+    const modeWrites = [];
+    const starterDock = dockDouble();
+    sandbox.mountGearPackAdvice(starterDock, {
+      refresh: () => { starterRepaints.push(1); },
+      starters: [
+        { name: 'Kestrel 40', cat: 'Backpack', wt: 900, must: true },
+        { name: 'Down Parka', cat: 'Clothing', wt: 450, must: true },
+        { name: 'Liner Gloves', cat: 'Clothing', wt: 90, rec: true }
+      ],
+      onSetMode: (mode) => { modeWrites.push(mode); }
+    });
+    t.assert((starterDock._html.match(/data-gpa-starter="/g) || []).length === 2,
+      'the host\'s starter rows arrive grouped into two category chips');
+    starterDock.fireStarter(1);
+    t.assert(starterOrder[0] === 'snapshot',
+      'a starter captures the snapshot BEFORE its write, like the bulk apply — the Undo must exist first');
+    t.assert(starterWrites.length === 2 && starterWrites[0][1].name === 'Down Parka' &&
+      starterWrites[0][1].category === 'Clothing' && starterWrites[0][1].weight === 450 &&
+      starterWrites[1][1].name === 'Liner Gloves' && starterWrites[1][1].rec === true,
+      'one press writes exactly that category\'s rows through the ONE checklist writer, tier included');
+    t.assert(starterWrites.every((w) => w[0] === 'add'),
+      'a starter only ADDS — it never drops anything a pack already holds');
+    // THE preview's load-bearing property, asserted through the REAL press:
+    // what the card PAINTED under chip 1 and what that press WROTE are the same
+    // names, in the same order. A preview that reads a second list is a card
+    // promising one item and adding another — and no per-chip snapshot test can
+    // see it, because each would still be self-consistent.
+    const previewChunks = starterDock._html.split('class="gpa-preview"');
+    const chipOneNames = [].concat(
+      (previewChunks[2] || '').match(/gpa-preview-name">([^<]*)<\/span>/g) || [])
+      .map((s) => s.replace(/^gpa-preview-name">|<\/span>$/g, ''));
+    t.assert(JSON.stringify(chipOneNames) === JSON.stringify(['Down Parka', 'Liner Gloves']),
+      'the painted preview of chip 1 is exactly what its press writes (painted '
+        + JSON.stringify(chipOneNames) + ', wrote '
+        + JSON.stringify(starterWrites.map((w) => w[1].name)) + ')');
+    t.assert(starterRepaints.length === 1,
+      'and it asks the host to repaint the list it just changed (so the footer follows)');
+
+    // The mode shortcut lives where the OLD "set it with the chip" note lived —
+    // the comparison block, i.e. once there is a pack to compare. So it is
+    // mounted with that state: not Ultralight, a real delta, and a writer.
+    sandbox._gearMode = () => 'recommended';
+    sandbox.gearPackChecklistProgress = () => ({ packed: 4, total: 7, pct: 57 });
+    sandbox._strategyModeDelta = () => plan;
+    const modeDock = dockDouble();
+    sandbox.mountGearPackAdvice(modeDock, { onSetMode: (mode) => { modeWrites.push(mode); } });
+    t.assert(modeDock._html.indexOf('data-gpa-mode="ultralight"') !== -1,
+      'the mode shortcut is rendered because the host supplied its writer');
+    modeDock.fireMode();
+    t.assert(modeWrites.length === 1 && modeWrites[0] === 'ultralight',
+      'and it delegates the mode to that writer once, with the mode it names');
+
+    // ── What the module may touch at all ──────────────────────────────────
+    // Asserted against the CODE, not the whole file: the module's own docstring
+    // names the keys it must not use, and a raw text sweep would read that
+    // warning as the violation it warns about (the same reason the repo's
+    // global-ownership gate strips comments before counting writers).
+    const adviceCode = adviceSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    t.assert(!/td_widget_visibility|td_widget_placement/.test(adviceCode),
+      'a modal companion, not a registry widget: no visibility or placement key');
+    t.assert(!/localStorage\.(setItem|removeItem)/.test(adviceCode),
+      'the card persists nothing of its own — its state is the pack\'s');
+    t.assert(!/_setGearMode\s*\(/.test(adviceCode),
+      'the card holds NO writer for the mode: its shortcut calls the host\'s owner (the strategy chip\'s own pair), never `_setGearMode` itself');
+    t.assert(/gearPackChecklistMutation\('remove'/.test(adviceCode) &&
+      /gearPackChecklistMutation\('add'/.test(adviceCode),
+      'its only writes are the checklist writer\'s drop and add actions');
+  });
+
+  await tester.group('Edit Pack modal: the advice card\u2019s Ultralight shortcut repaints every caption', async (t) => {
+    // User request: "switching to ultralight should also update the pack
+    // advice". Pressing the card\u2019s own shortcut changes the mode, so the card
+    // that pressed it must not keep arguing for the mode it left — and the list,
+    // the footer and the card have to name the SAME mode afterwards.
+    //
+    // Measured before the fix: the card DID re-mount (its caption became "Showing
+    // Show Ultralight" and the footer followed), but the delta HEADLINE still
+    // read "Switching to Ultralight would save 180 g" — a switch that had already
+    // happened. The copy has to be mode-relative, not just re-rendered.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }),
+        'td_gear_used_state': JSON.stringify({ Tent: true, Quilt: true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+      gear: [
+        { name: 'Tent', category: 'Shelter', weight: 1200 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      ],
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const adviceEl = ov.querySelector('[data-gp-em-advice]');
+    const foot = ov.querySelector('.gp-em-foot');
+
+    const before = adviceEl._innerHTML;
+    const footBefore = foot.innerHTML;
+    t.assert(/Showing Your pack/.test(before) && /Switching to Ultralight would (save|add)/.test(before),
+      'precondition: a manual pack with something packed argues for Ultralight');
+    const modeBtn = adviceEl.querySelector('[data-gpa-mode]');
+    t.assert(!!modeBtn && modeBtn.getAttribute('data-gpa-mode') === 'ultralight',
+      'precondition: the card offers the shortcut, carrying the mode it would set');
+    modeBtn.fire('click', { stopPropagation() {} });
+    // The channel is DEFERRED (see `_emitPackListChanged`), so the companions
+    // answer on the next turn, not inside the click.
+    await gpNextTurn();
+
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'the shortcut wrote the mode through the chip\u2019s own seam');
+    const after = adviceEl._innerHTML;
+    t.assert(/Showing Show Ultralight/.test(after) && /Showing Your pack/.test(after) === false,
+      'the advice card names the mode it is now answering');
+    t.assert(/Switching to Ultralight/.test(after) === false &&
+      /Ultralight (saves|adds)/.test(after),
+      'the delta headline is mode-relative: it no longer describes a switch that already happened '
+        + '(got: ' + (after.match(/class="gpa-headline">([^<]*)/) || ['', ''])[1] + ')');
+    t.assert(adviceEl.querySelector('[data-gpa-mode]') === null &&
+      !!adviceEl.querySelector('[data-gpa-apply]'),
+      'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered');
+    t.assert(foot.innerHTML !== footBefore,
+      'the footer follows the same switch (one seam, whichever control started it)');
+  });
+
+  await tester.group('Edit Pack modal: an out-of-band list change re-renders the footer', async (t) => {
+    // The user report, verbatim in shape: with an EMPTY checklist, switch the
+    // strategy popover from manual to "Show Recommendations" and the footer's
+    // progress card is not updated — it kept reading "No items in your checklist
+    // yet" with Pack All / Unpack All / Summary disabled and a 0 badge, while the
+    // list above it had just become the recommendation set.
+    //
+    // What the companions now share is the pack's list-change channel, raised by
+    // the two seams that decide what the list IS — `_writeChecklist` (every
+    // write) and `_setGearMode` (a mode that really changed, which is the WHOLE
+    // of this defect: a strategy switch writes nothing else, so a channel carried
+    // by writes alone would miss it, and a channel carried by the canvas re-mount
+    // misses every write that does not repaint the canvas).
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        // The derived hydration rows (Water Carry / Food Rations / Electrolytes)
+        // are the ONE thing that puts rows on a manual list whose checklist is
+        // empty, and they are plan rows rather than checklist entries. The
+        // planner's MANUAL pack-sync mode states exactly "the user owns the
+        // list", which is the reported state, so the fixture asks for it.
+        'htfp_pack_mode': 'MANUAL',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+      // One closet item on a cold trip, so the engine has mandatory layers to
+      // recommend and the recommended list is genuinely longer than empty.
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+    });
+    // Subscribed BEFORE anything runs, so the count also answers the question
+    // the guard comment used to guess at: does OPENING the modal announce
+    // anything? (It must not — a render-time write would be a redundant second
+    // companion pass for one open.)
+    const gpListChangeLog = gpWatchListChanges(sb);
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    const foot = ov.querySelector('.gp-em-foot');
+    const adviceEl = ov.querySelector('[data-gp-em-advice]');
+
+    const before = foot.innerHTML;
+    t.assert(mainEl._innerHTML.indexOf('data-gp-item') === -1 && mainEl._innerHTML.indexOf('data-gp-missing') === -1,
+      'precondition: a manual pack with an empty checklist renders no rows at all');
+    t.assert(before.indexOf('No items in your checklist yet') !== -1 &&
+      /<button[^>]*data-gw-pack-all[^>]*\sdisabled/.test(before),
+      'precondition: the footer therefore reads the empty line with every bulk action disabled');
+
+    // The strategy radio on the canvas — the same shape the "operable (real
+    // ancestor chain)" group drives, so the handler under test is the real one.
+    const radio = { getAttribute: (k) => (k === 'data-gp-strategy' ? 'recommended' : null) };
+    mainEl.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? radio : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
+      'the switch happened (the mode seam owns it)');
+    t.assert(mainEl._innerHTML.indexOf('data-gp-missing') !== -1,
+      'precondition: the recommended list really did gain recommendation rows');
+    await gpNextTurn();
+    // The mode seam ANNOUNCED it, and it is the ONLY announcement since the
+    // subscription — which also answers the question the guard comment used to
+    // guess at: mounting, rendering and OPENING the modal announce nothing, so
+    // one open is one companion pass by construction.
+    t.assert(gpListChangeLog.length === 1 && gpListChangeLog[0].reasons.join(',').indexOf('mode') !== -1,
+      'the switch announced itself on the list-change channel with no write at all — and opening '
+        + 'the modal announced nothing (got ' + JSON.stringify(gpListChangeLog) + ')');
+    // The list the footer must caption is the one ON SCREEN, so the numbers it
+    // is expected to report are counted from the rendered rows rather than
+    // pinned as literals (the recommendation set is engine output).
+    const rowsNow = (mainEl._innerHTML.match(/data-gp-(?:item|missing)="/g) || []).length;
+    t.assert(foot.innerHTML !== before,
+      'THE DEFECT: the footer re-rendered on an out-of-band list change');
+    t.assert(rowsNow > 0 && new RegExp('0 of ' + rowsNow + ' Packed').test(foot.innerHTML),
+      '…and its fraction counts the rows now on screen (' + rowsNow + ' rows, got: '
+        + (foot.innerHTML.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
+    t.assert(/<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(foot.innerHTML) &&
+      new RegExp('gw-pp-badge" aria-hidden="true">' + rowsNow + '<').test(foot.innerHTML),
+      'Pack All is enabled and its badge counts those rows, because there is something visible to pack');
+    t.assert(foot.innerHTML.indexOf('No items in your checklist yet') === -1,
+      'the old empty-checklist line is gone (two truths, one of them was a lie)');
+    // The advice card is the OTHER caption of the same list. Nothing is PACKED
+    // yet, so it stays in its empty state and keeps offering its starter chips —
+    // that is what they are FOR — while the MODE it answers is the mode that
+    // was just set.
+    t.assert(adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1 &&
+      adviceEl._innerHTML.indexOf('Showing Show Recommendations') !== -1 &&
+      adviceEl._innerHTML.indexOf('Showing Manual') === -1 &&
+      /data-gpa-starter="0"/.test(adviceEl._innerHTML),
+      'the advice card follows the same change: the new mode is stated, and an empty pack '
+        + 'still offers its starter categories (the Ultralight shortcut belongs to the '
+        + 'delta block, which an empty pack has no delta for)');
+    // ── The seam is ONE seam, not a protocol: a row tick notifies too ──────
+    // The tick is driven through the REAL delegated shape (target →
+    // [data-gp-cb] → [data-gp-cb-pack] → the ROW) on a name the list really
+    // rendered — a name that is not on screen is not a tick.
+    const rowName = (mainEl._innerHTML.match(/data-gp-missing="([^"]+)"/) || [])[1];
+    t.assert(!!rowName, 'precondition: the recommended list has a row to tick');
+    const rowEl = { getAttribute: () => rowName };
+    const recCb = { closest: (sel) => (sel === '[data-gp-missing]' ? rowEl : null) };
+    const footAfterSwitch = foot.innerHTML;
+    mainEl.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-cb-pack]' ? recCb : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}')[rowName] === true,
+      'the tick really happened (' + rowName + '), so the footer had something new to caption');
+    await gpNextTurn();
+    t.assert(foot.innerHTML !== footAfterSwitch,
+      'a row tick reaches the footer through the same seam (not a second hand-placed call)');
+    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter') === -1,
+      'the starter chips retire as soon as something IS packed (one card, one state)');
+
+    // And the controller's OWN render must not add a second pass: one open = one
+    // companion pass, or opening the modal would mount every companion card
+    // twice. Two facts, not one: the guard exists, and the open+render cycle
+    // announces NOTHING (measured below) — so the guard is belt-and-braces for a
+    // render-time write rather than load-bearing for the open.
+    t.assert(/_gpInEditPackModalRender/.test(mjsSrc),
+      'the fan-out is suppressed while the controller is rendering the canvas itself (the guard exists)');
+
+    // ── The REPORTED state exactly: an empty UNIVERSE, not just an empty
+    // checklist. The pasted footer reads "No items in your checklist yet" with
+    // every bulk action disabled and a 0 badge, which is only reachable when
+    // `gearPackChecklistProgress().total` is 0 — no closet, no plan — because
+    // that is what `hasChecklist` is built from. Measured, the total is 0 at
+    // OPEN and 17 after the switch (the engine's rows ARE the list), so the
+    // status line has to change with it rather than being frozen at the open
+    // reading; the renderer's own suite covers the remaining shape, where rows
+    // are visible while the universe stays 0 (the derived hydration rows on a
+    // first run), which is the `progressEmptyList` copy.
+    const sbEmpty = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'htfp_pack_mode': 'MANUAL',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+      // No closet and no plan: the gear universe is empty, so the footer starts
+      // in its empty-CHECKLIST copy even though the checklist being empty was
+      // never the reason it looked empty.
+      noLastApiResult: true,
+      gear: [],
+    });
+    const mdEmpty = buildModalDoc();
+    sbEmpty.sandbox.document = mdEmpty.document;
+    sbEmpty.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty, { showConfirm: true });
+    sbEmpty.sandbox.window.gearPackOpenEditModal(slotEmpty, { showConfirm: true });
+    const ovEmpty = mdEmpty.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEmpty = ovEmpty.querySelector('[data-gp-em-main]');
+    const footEmpty = ovEmpty.querySelector('.gp-em-foot');
+    const adviceEmpty = ovEmpty.querySelector('[data-gp-em-advice]');
+    const footEmptyBefore = footEmpty.innerHTML;
+    t.assert(footEmptyBefore.indexOf('No items in your checklist yet') !== -1 &&
+      /<button[^>]*data-gw-pack-all[^>]*\sdisabled/.test(footEmptyBefore),
+      'precondition: with an empty universe the footer opens on the empty-checklist line, all actions disabled');
+    mainEmpty.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'recommended' } : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    const rowsEmpty = (mainEmpty._innerHTML.match(/data-gp-(?:item|missing)="/g) || []).length;
+    await gpNextTurn();
+    const afterEmpty = footEmpty.innerHTML;
+    t.assert(rowsEmpty > 0, 'the switch listed the engine\'s rows with no closet to draw them from');
+    t.assert(new RegExp('0 of ' + rowsEmpty + ' Packed').test(afterEmpty),
+      'the footer reports the rows now on screen instead of claiming the checklist is empty (got: '
+        + (afterEmpty.match(/gw-pp-status[^>]*>([\s\S]{0,80})/) || ['', ''])[1] + ')');
+    t.assert(/<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(afterEmpty) &&
+      new RegExp('gw-pp-badge" aria-hidden="true">' + rowsEmpty + '<').test(afterEmpty),
+      'Pack All is enabled with that count — the empty UNIVERSE is not the empty LIST');
+    t.assert(afterEmpty.indexOf('No items in your checklist yet') === -1,
+      'the empty-checklist line is gone (it was true of the checklist and false of the screen)');
+    t.assert(/data-gpa-starter="0"/.test(adviceEmpty._innerHTML),
+      'the advice card is in sync: an empty pack still offers its starter categories');
+  });
+
+  await tester.group('the pack\\u2019s list has ONE change channel, and it is the two owners that decide it', async (t) => {
+    // The companions used to be synchronised by WHERE a change happened to be
+    // noticed (each writer re-mounted the canvas, and the canvas re-mounted
+    // everyone). That missed two real cases: a write that does not repaint the
+    // canvas (the advice card\\u2019s own actions), and a change with NO write at all
+    // (a strategy switch rewrites the MODE and nothing else — the reported
+    // stale-footer bug). So the channel is raised where the list is DECIDED.
+    //
+    // Each property below is falsifiable on its own: restore a synchronous
+    // delivery, drop the coalescer, or drop the `m !== before` guard in
+    // `_setGearMode` and the matching assertion fails, because it asserts a
+    // COUNT and a REASON rather than that something changed.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_used_state': JSON.stringify({ Tent: true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }),
+      },
+      gear: [{ name: 'Tent', category: 'Shelter', weight: 1200 }],
+    });
+    const log = gpWatchListChanges(sb);
+    const gear = { name: 'Quilt', category: 'Sleep', weight: 540 };
+
+    // 1. Nothing has happened yet, so nothing is announced.
+    await gpNextTurn();
+    t.assert(log.length === 0, 'a channel nobody touched announces nothing (got ' + JSON.stringify(log) + ')');
+
+    // 2. A WRITE announces exactly once, carrying its reason.
+    sb.sandbox.gearPackChecklistMutation('add', gear);
+    t.assert(log.length === 0,
+      'delivery is DEFERRED, not synchronous: the writer repaints its own surface right after the '
+        + 'write, and the companions caption what it painted — so an inline announcement would have '
+        + 'them re-read the PREVIOUS list');
+    await gpNextTurn();
+    t.assert(log.length === 1 && log[0].reasons.join(',') === 'write',
+      'the write announced once, as a `write` (got ' + JSON.stringify(log) + ')');
+
+    // 3. A MODE that really changed announces — the case that has no write at
+    //    all, and therefore the case a write-triggered channel cannot see.
+    sb.sandbox._setGearMode('ultralight');
+    await gpNextTurn();
+    t.assert(log.length === 2 && log[1].reasons.join(',') === 'mode',
+      'a mode change announces as a `mode` with no write behind it (got ' + JSON.stringify(log) + ')');
+
+    // 4. Re-writing the SAME mode is not a change: a re-render that re-writes the
+    //    stored strategy must not mount every companion card for nothing.
+    sb.sandbox._setGearMode('ultralight');
+    await gpNextTurn();
+    t.assert(log.length === 2,
+      'writing the mode that is ALREADY set announces nothing (got ' + JSON.stringify(log) + ')');
+
+    // 5. A write that changed nothing stays silent. The mutation seam already
+    //    returns before `_writeChecklist` when `changed` is false, so the
+    //    channel cannot be reached by a no-op. The row is one the fixture
+    //    already holds as `true`, so this is genuinely the same value twice.
+    const noop = sb.sandbox.gearPackChecklistMutation('set', { name: 'Tent', packed: true });
+    await gpNextTurn();
+    t.assert(noop.changed === false && log.length === 2,
+      'a no-op write (the row already holds that value) announces nothing (changed='
+        + noop.changed + ', log=' + JSON.stringify(log) + ')');
+
+    // 6. N writes in ONE turn are ONE delivery. The advice card\\u2019s "add every
+    //    suggestion" is one `add` per item, and the companions are MOUNTED, not
+    //    patched — so N deliveries would mount the weight card N times.
+    sb.sandbox.gearPackChecklistMutation('add', { name: 'Puffy Jacket', category: 'Clothing', weight: 450 });
+    sb.sandbox.gearPackChecklistMutation('add', { name: 'Rain Shell', category: 'Clothing', weight: 320 });
+    sb.sandbox.gearPackChecklistMutation('add', { name: 'Ground Sheet', category: 'Shelter', weight: 210 });
+    t.assert(log.length === 2, 'three writes in one turn have not been delivered yet');
+    await gpNextTurn();
+    t.assert(log.length === 3,
+      '…and they arrive as ONE delivery, not three (got ' + log.length + ' deliveries for 3 writes)');
+
+    // 7. A subscriber that throws does not silence the others — and the reason
+    //    is that delivery iterates a SNAPSHOT, so a subscriber that subscribes
+    //    or unsubscribes mid-delivery cannot shift the list under the loop.
+    const seen = [];
+    sb.sandbox.onPackListChanged(function () { seen.push('first'); throw new Error('boom'); });
+    sb.sandbox.onPackListChanged(function () { seen.push('second'); });
+    sb.sandbox._setGearMode('manual');
+    await gpNextTurn();
+    t.assert(seen.join(',') === 'first,second',
+      'one throwing subscriber does not stop the next one (got ' + JSON.stringify(seen) + ')');
+
+    // 8. The unsubscribe is real: a dropped subscriber stops hearing the channel.
+    const off = sb.sandbox.onPackListChanged(function () { seen.push('gone'); });
+    off();
+    sb.sandbox._setGearMode('recommended');
+    await gpNextTurn();
+    t.assert(seen.indexOf('gone') === -1 && seen.indexOf('second') !== -1,
+      'unsubscribe really unsubscribes (got ' + JSON.stringify(seen) + ')');
+
+    // 9. The widget no longer announces from the canvas. The seam is the
+    //    channel, and the canvas re-mount is not it — that was the whole point.
+    t.assert(!/_gpNotifyEditPackModalListChanged/.test(mjsSrc),
+      'the canvas re-mount notify is GONE (nothing announces because a surface repainted)');
+    t.assert((mjsSrc.match(/onPackListChanged\(/g) || []).length === 1,
+      'and the widget subscribes exactly once — the fan-out, not a call per mount');
+    t.assert(/_emitPackListChanged\('write'\)/.test(coreSrc) && /_emitPackListChanged\('mode'\)/.test(coreSrc),
+      'the channel is raised by the two seams that decide the list: the checklist write and the mode write');
   });
 
   await tester.group('Edit Pack modal: segmented control (Edit Pack / Dead Weight / Summary)', (t) => {
@@ -2139,7 +2992,7 @@ async function runTests() {
   // The assertion reads the NUMBER the card states, not "a mount was called": the
   // fake derives its count from the persisted checklist, so a repaint that
   // happened before the write, or with the wrong data, cannot pass.
-  await tester.group('Edit Pack modal: Pack All / Unpack All repaint the distribution cards', (t) => {
+  await tester.group('Edit Pack modal: Pack All / Unpack All repaint the companion cards', (t) => {
     const closet = [
       { name: 'Tent', category: 'Shelter', weight: 900 },
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
@@ -2154,26 +3007,23 @@ async function runTests() {
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
       },
     });
-    // The side stack's weight host, so that id lookup resolves. The CATEGORY host
-    // is deliberately absent: the Active Trip canvas's Category Distribution card
-    // was removed — the pack summary modal renders the only copy, through
-    // `[data-gp-em-category]` — and the side stack's category repaint went with it.
+    // The side stack's weight host, so that id lookup resolves. The modal's
+    // COMPANION cards are the weight card + the pack advice card: the Category
+    // Distribution left this modal for the 🎒 Packed Items Summary, whose dock
+    // has its own group above.
     const sideWt = buildMockSlot();
     const md = buildModalDoc({
       'at-side-weight-content': sideWt,
     });
     sb.sandbox.document = md.document;
-    // A stand-in for the real card that states a number DERIVED from the pack,
-    // exactly as the shipped one states a count + total weight.
-    // It writes to the SLOT IT IS HANDED, like the real widget — the modal's aside
-    // card and the side stack's card are two different hosts of one mount seam.
-    const cardMount = () => function (target) {
+    // A stand-in for the real weight card that states a number DERIVED from the
+    // pack, exactly as the shipped one states a count + total weight. It writes
+    // to the SLOT IT IS HANDED, like the real widget.
+    sb.sandbox.window.mountGearWeightWidget = function (target) {
       let n = 0;
       try { n = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length; } catch (_) { n = 0; }
       if (target) target.innerHTML = '<div class="gc-card"><span class="gc-total">' + n + ' items</span></div>';
     };
-    sb.sandbox.window.mountGearCategoryWidget = cardMount();
-    sb.sandbox.window.mountGearWeightWidget = cardMount();
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
@@ -2181,7 +3031,7 @@ async function runTests() {
 
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     const foot = ov.querySelector('.gp-em-foot');
-    const modalCat = ov.querySelector('[data-gp-em-category]');
+    const modalWt = ov.querySelector('[data-gp-em-weight]');
     const statedItems = (html) => {
       const m = String(html || '').match(/class="gc-total">(\d+) items/u);
       return m ? Number(m[1]) : null;
@@ -2189,9 +3039,9 @@ async function runTests() {
     const packedCount = () => Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length;
 
     t.assert(packedCount() === 0, 'precondition: nothing is packed yet');
-    t.assert(statedItems(modalCat.innerHTML) === 0,
-      'precondition: the modal\'s own card is painted and states 0 items ('
-        + JSON.stringify(modalCat.innerHTML) + ')');
+    t.assert(statedItems(modalWt.innerHTML) === 0,
+      'precondition: the modal\'s own weight card is painted and states 0 items ('
+        + JSON.stringify(modalWt.innerHTML) + ')');
 
     foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
 
@@ -2199,19 +3049,19 @@ async function runTests() {
     // The modal's own aside was never the broken half — its footer handler calls
     // the modal refresh — so this pins that it keeps working, while the two
     // assertions below are the regression guard for the reported symptom.
-    t.assert(statedItems(modalCat.innerHTML) === packedCount(),
-      'the modal\'s own category card agrees with the pack (it is refreshed by the footer handler) — '
-        + statedItems(modalCat.innerHTML) + ' vs ' + packedCount());
+    t.assert(statedItems(modalWt.innerHTML) === packedCount(),
+      'the modal\'s own weight card agrees with the pack (it is refreshed by the footer handler) — '
+        + statedItems(modalWt.innerHTML) + ' vs ' + packedCount());
     t.assert(statedItems(sideWt.innerHTML) === packedCount(),
       'the weight card shares the repaint — it is the same fact stated in grams');
 
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
 
     t.assert(packedCount() === 0, 'precondition: Unpack All cleared the pack');
-    t.assert(statedItems(modalCat.innerHTML) === 0 && statedItems(sideWt.innerHTML) === 0,
+    t.assert(statedItems(modalWt.innerHTML) === 0 && statedItems(sideWt.innerHTML) === 0,
       'Unpack All repaints them back to 0 — a cleared pack is not described by the'
         + ' numbers it had while full ('
-        + [statedItems(modalCat.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
+        + [statedItems(modalWt.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
   });
 
   await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
@@ -2345,9 +3195,7 @@ async function runTests() {
     };
     sb.sandbox.document = md.document;
     const weightCalls = [];
-    const categoryCalls = [];
     sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card"></div>'; };
-    sb.sandbox.window.mountGearCategoryWidget = function (el) { categoryCalls.push(el); el.innerHTML = '<div class="gc-card"></div>'; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
     t.assert(typeof sb.sandbox.window.gearPackOpenEditModal === 'function',
@@ -2367,8 +3215,9 @@ async function runTests() {
     t.assert(mainEl && mainEl._innerHTML.indexOf('data-gp-cb') !== -1 &&
       mainEl._innerHTML.indexOf('gp-summary-card') === -1,
       'modal main canvas mounts the editable checklist despite readOnly props');
-    t.assert(weightCalls.length === 1 && categoryCalls.length === 1,
-      'weight + category companions mount in the modal right column');
+    t.assert(weightCalls.length === 1 &&
+      ov.querySelector('[data-gp-em-advice]')._innerHTML.indexOf('data-gp-advice-card') !== -1,
+      'weight + advice companions mount in the modal right column');
 
     // Close → the AT slot re-mounts with the AT mount props (summary card:
     // the pack is still confirmed).
@@ -5746,8 +6595,14 @@ async function runTests() {
     // weather only. The mode was previously printed TWICE on one card (the
     // segment bar's active button and row 2's chip), which is why the row
     // needed 543.5px to say one thing.
-    t.assert(/<span class="gp-strat-chip-lbl">Recommended<\/span>/.test(slot._innerHTML),
-      'recommended mode names the MODE in the row-1 chip ("Recommended")');
+    // The chip's label is the SAME string the popover's radio shows
+    // (`widget.gearpack.strategy.*`, e.g. "Show Recommendations"), not a second
+    // shorter word for the same mode: one mode, one label, so the chip and the
+    // menu a user opens to change it can never disagree. The assertions below
+    // therefore name the LONG labels — and they are the dict-RESOLVED ones,
+    // which is why the ES cases still pass with an overridden dictionary.
+    t.assert(/<span class="gp-strat-chip-lbl">Show Recommendations<\/span>/.test(slot._innerHTML),
+      'recommended mode names the MODE in the row-1 chip ("Show Recommendations")');
     t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') === -1
       && slot._innerHTML.indexOf('gp-pc-chip--manual') === -1,
       'and row 2 no longer repeats the mode (the duplicate chip is gone)');
@@ -5769,9 +6624,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
     const slotU = buildMockSlot();
     sbU.sandbox.window.mountGearPackWidget(slotU);
-    t.assert(/<span class="gp-strat-chip-lbl">Ultralight<\/span>/.test(slotU._innerHTML)
-      && slotU._innerHTML.indexOf('gp-strat-chip-lbl">Recommended<') === -1,
-      'ultralight mode names "Ultralight" in the chip, not "Recommended"');
+    t.assert(/<span class="gp-strat-chip-lbl">Show Ultralight<\/span>/.test(slotU._innerHTML)
+      && slotU._innerHTML.indexOf('gp-strat-chip-lbl">Show Recommendations<') === -1,
+      'ultralight mode names "Show Ultralight" in the chip, not the recommended label');
     const sbM = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'manual',
       'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
@@ -5779,9 +6634,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
     const slotM = buildMockSlot();
     sbM.sandbox.window.mountGearPackWidget(slotM);
-    t.assert(/<span class="gp-strat-chip-lbl">Manual<\/span>/.test(slotM._innerHTML)
+    t.assert(/<span class="gp-strat-chip-lbl">Your pack<\/span>/.test(slotM._innerHTML)
       && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
-      'manual mode names "Manual" in the chip AND keeps its advisory sentence');
+      'manual mode names "Your pack" in the chip AND keeps its advisory sentence');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -5854,7 +6709,7 @@ async function runTests() {
 
     // 2. The mode is stated ONCE, in a chip that names it.
     t.assert(html.indexOf('gp-strat-chip') !== -1
-      && /gp-strat-chip-lbl">Recommended</.test(html),
+      && /gp-strat-chip-lbl">Show Recommendations</.test(html),
       'row 1 carries a chip naming the active mode');
     t.assert(html.indexOf('gp-pc-chip--rec') === -1 && html.indexOf('gp-pc-chip--manual') === -1,
       'row 2 no longer repeats it — the mode is stated exactly once per card');
@@ -5866,7 +6721,7 @@ async function runTests() {
       && /aria-expanded="false"/.test(trig[0])
       && /aria-controls="gp-strat-pop"/.test(trig[0]),
       'the trigger declares the dialog it owns and starts collapsed');
-    t.assert(!!trig && /aria-label="Pack strategy: Recommended"/.test(trig[0]),
+    t.assert(!!trig && /aria-label="Pack strategy: Show Recommendations"/.test(trig[0]),
       'and its accessible name carries the mode, not the glyph');
 
     // 4. The popover is hidden until asked for (the [hidden] contract).
@@ -5897,8 +6752,8 @@ async function runTests() {
     t.assert(slotNoWx._innerHTML.indexOf('Needs a forecast') !== -1,
       'with no forecast the row-2 warning survives (got chip: '
         + ((/gp-strat-chip-lbl">([^<]*)</.exec(slotNoWx._innerHTML)) || [])[1] + ')');
-    t.assert(/gp-strat-chip-lbl">Manual</.test(slotNoWx._innerHTML),
-      'and the chip names the forced mode (Manual) — the mode is never hidden');
+    t.assert(/gp-strat-chip-lbl">Your pack</.test(slotNoWx._innerHTML),
+      'and the chip names the forced mode (Your pack) — the mode is never hidden');
 
     // 7. Switching a mode still WRITES NOTHING (engine doc §16.3) — the popover
     //    is a surface change, not a licence to tick.
@@ -6485,22 +7340,85 @@ async function runTests() {
     // now, because "Strategy: Show Recommendations" is not a sentence anyone
     // wants. The STORED values stay manual|recommended|ultralight, so both
     // surfaces still agree on WHICH mode is set; only the wording differs.
-    t.assert(/gp-strat-radio-t">Your pack</.test(m0) && /gp-strat-radio-t">Show Recommendations</.test(m0)
-      && /gp-strat-radio-t">Show Ultralight</.test(m0),
+    // The class, not `class="…">`: the title span now carries the id its row
+    // points at for its accessible name, so its tag has attributes after the class.
+    t.assert(/class="gp-strat-radio-t"[^>]*>Your pack</.test(m0) && /class="gp-strat-radio-t"[^>]*>Show Recommendations</.test(m0)
+      && /class="gp-strat-radio-t"[^>]*>Show Ultralight</.test(m0),
       'popover rows read as actions: Your pack / Show Recommendations / Show Ultralight');
     // _gpModalIcon wraps as `<span class="..." aria-hidden="true"><svg …>`, so
     // the svg is not adjacent to the class name.
     t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 3,
       'all three rows carry a UL_ICONS svg (not a glyph literal)');
-    t.assert((m0.match(/class="gp-strat-radio-sw"/g) || []).length === 2,
-      'exactly TWO rows carry a switch pill — the two overlays');
+    // The SELECTION MARK, not a switch pill. The pill sat on the two engine
+    // rows as an "overlay" affordance and put no mark on the SELECTED row, so an
+    // open menu in its default state showed two grey OFF switches and no sign
+    // of what was chosen — the one thing a one-of-three menu must show without
+    // hover. `aria-checked` was always the carrier; this is its visual half.
+    t.assert((m0.match(/class="gp-strat-radio-chk"/g) || []).length === 3,
+      'every row carries the selection SLOT (three slots — nothing reflows when the check moves)');
+    t.assert((m0.match(/gp-strat-radio-chk-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 1,
+      'exactly ONE row carries the mark, and it is a UL_ICONS check (not a glyph literal)');
+    t.assert(m0.indexOf('gp-strat-radio-sw') === -1,
+      'the two misleading switch pills are gone');
+    const markedRow = /<button[^>]*aria-checked="true"[\s\S]*?<\/button>/.exec(m0);
+    t.assert(!!markedRow && markedRow[0].indexOf('gp-strat-radio-chk-ico') !== -1,
+      'the mark is ON the checked row, not merely somewhere in the menu');
     const manualRow = /data-gp-strategy="manual"[\s\S]*?<\/button>/.exec(m0);
-    t.assert(!!manualRow && manualRow[0].indexOf('gp-strat-radio-sw') === -1,
-      'the BASE row (Your pack) carries NO switch pill — it is the absence of an overlay');
+    t.assert(!!manualRow && manualRow[0].indexOf('gp-strat-radio-chk-ico') === -1,
+      'the BASE row (Your pack) carries the empty slot while Recommended is checked');
     t.assert(m0.indexOf('data-gp-strat-apply') === -1 && m0.indexOf('data-gp-strat-undo') === -1,
       'the popover is a VIEW selector: no Apply, no Undo');
-    t.assert((m0.match(/gp-strat-radio-h">/g) || []).length === 3,
+    t.assert((m0.match(/class="gp-strat-radio-h"/g) || []).length === 3,
       'and each mode states what it does to the list in one line');
+    // The hint is the row's DESCRIPTION, not part of its NAME: nested as plain
+    // markup a screen reader read the name and the help text as one 80-character
+    // string, and the role/checked state only arrived after it. Each row now
+    // points at its own hint by id, and the no-forecast note rides along on the
+    // rows that carry it — so nothing that used to be announced is dropped.
+    const descFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-describedby="gp-strat-h-' + mode + '(?: |")').exec(m0);
+    t.assert(['manual', 'recommended', 'ultralight'].every((m) => !!descFor(m)),
+      'every row describes itself with its OWN hint (aria-describedby → that row\'s id)');
+    t.assert((m0.match(/id="gp-strat-h-(manual|recommended|ultralight)"/g) || []).length === 3,
+      'each hint carries the id the row points at (three ids, no duplicates)');
+    // …and the NAME has its own source. `role="radio"` takes its name from
+    // CONTENTS, so `aria-describedby` alone leaves the hint in the name and then
+    // announces it a second time as the description — measured in Chromium by
+    // `.freebuff/gp-strat-a11y.cjs`, which reads the browser's accessibility tree
+    // rather than re-implementing the accname algorithm.
+    const nameFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-labelledby="gp-strat-t-' + mode + '"').exec(m0);
+    t.assert(['manual', 'recommended', 'ultralight'].every((m) => !!nameFor(m)),
+      'every row takes its NAME from its own title span (aria-labelledby → that row\'s title id)');
+    t.assert((m0.match(/id="gp-strat-t-(manual|recommended|ultralight)"/g) || []).length === 3,
+      'each title carries the id its row points at');
+    // A row that is OFF still explains itself — the hint AND the reason. An
+    // `aria-describedby` names an id, and an id that is not in the DOM is
+    // silently ignored, so both halves are asserted: the reference and the
+    // element it points at.
+    const sbNoWx2 = buildSandbox({ storage: { 'plugin_weather': 'false' } });
+    vm.runInContext(stripEsm(mjsSrc), sbNoWx2.sandbox);
+    const slotNoWx2 = buildMockSlot();
+    sbNoWx2.sandbox.window.mountGearPackWidget(slotNoWx2);
+    const offHtml = slotNoWx2._innerHTML;
+    const offRec = /<button[^>]*data-gp-strategy="recommended"[^>]*>/.exec(offHtml);
+    t.assert(!!offRec && /aria-disabled="true"/.test(offRec[0])
+      && /aria-describedby="gp-strat-h-recommended gp-strat-note-recommended"/.test(offRec[0]),
+      'with no forecast the row describes the hint AND why it is off');
+    t.assert(/id="gp-strat-note-recommended"/.test(offHtml),
+      '…and the note that idref points at is really in the DOM');
+    // The visible heading is the group's NAME, and it is a real heading: the
+    // words were previously written three times (heading, dialog label, group
+    // label) with the on-screen copy invisible to assistive tech.
+    t.assert(/<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">/.test(m0),
+      'the popover heading is a real heading carrying the id the group names');
+    t.assert(/role="radiogroup"[^>]*aria-labelledby="gp-strat-pop-h"/.test(m0),
+      'the radiogroup is named by that visible heading, not by a second copy of the string');
+    t.assert(/role="radiogroup"[^>]*aria-orientation="vertical"/.test(m0),
+      'the group states the orientation its rows actually have');
+    // A real <h2> carries UA block margins; the global reset covers form
+    // controls only, so the rule must zero it or the first radio is pushed down.
+    const popHeadRule = (mjsSrc.match(/\.gp-strat-pop-h \{[^}]*\}/g) || [])[0] || '';
+    t.assert(/margin:0/.test(popHeadRule),
+      'the heading rule zeroes the UA margin a real h2 brings (got: ' + popHeadRule.slice(0, 60) + ')');
     t.assert((m0.match(/aria-checked="true"/g) || []).length === 1,
       'exactly one radio is aria-checked (the active mode)');
     // A row's icon, its text body and its switch share ONE line. The base
@@ -6754,6 +7672,97 @@ async function runTests() {
     const addToast = addToasts.find((t) => t.title === '\u2728 Recommended');
     t.assert(!!addToast && addToast.body.indexOf('Recommended gear listed') !== -1,
       'the toast says the mode LISTED gear rather than packing it (got ' + JSON.stringify(addToast) + ')');
+  });
+
+  await tester.group('the strategy menu owns its palette (a page token cannot dim it)', (t) => {
+    // WHY THIS GROUP IS ABOUT CSS AND NOT MARKUP: the menu paints its OWN dark
+    // gradient, so every text colour inside it is measured against THAT
+    // background — but they were all borrowed from the PAGE's tokens. The
+    // fallback (`#94a3b8`) is what the design was eyeballed against; the value
+    // the app actually resolves is `--text-tertiary`, and the app ships 17
+    // colour tints that each define their own.
+    //
+    // Measured in Chromium over all 17 tints (`.freebuff/gp-strat-shot.cjs`,
+    // which injects the real `_tokens.css` + `index-shell.html` tint rules):
+    //   heading  8.5px   3.39:1 (default) … 2.92:1 (terra)
+    //   hint    9.5px   3.39:1 (default) … 2.92:1 (terra)
+    //   title   11.5px  15.42:1 … 13.91:1
+    // i.e. the two small tiers were under the 4.5:1 AA floor for normal text in
+    // EVERY theme, and the fallback hid it from anything reading the source.
+    //
+    // So the rule is: a surface that hardcodes its background owns its palette
+    // too, and the assertion below is the arithmetic — parsed out of the CSS
+    // string, not a number someone typed in.
+    const popRule = (mjsSrc.match(/\.gp-strat-pop \{[^}]*\}/g) || [])[0] || '';
+    const declared = (name) => {
+      const m = new RegExp('--' + name + '\\s*:\\s*(#[0-9a-fA-F]{3,8})').exec(popRule);
+      return m ? m[1] : null;
+    };
+    t.assert(!!declared('gp-strat-fg') && !!declared('gp-strat-fg-dim') && !!declared('gp-strat-accent'),
+      'the popover declares its OWN fg / fg-dim / accent next to its own background');
+
+    // The two stops of the gradient it paints. The WORST of the two is the real
+    // ratio: measuring against the darker stop flatters itself by ~0.3.
+    const stops = (popRule.match(/linear-gradient\([^)]*\)/) || [''])[0]
+      .match(/#[0-9a-fA-F]{6}/g) || [];
+    t.assert(stops.length === 2,
+      'the gradient the text is measured against is itself in the rule (got ' + stops.length + ' stops)');
+    const lum = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const ratio = (fg, bg) => {
+      const a = lum(fg); const b = lum(bg);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const worst = (fg) => Math.min.apply(null, stops.map((bg) => ratio(fg, bg)));
+    const AA = 4.5;   // normal text — the heading and the hint are both under 18.66px
+    for (const tier of ['gp-strat-fg', 'gp-strat-fg-dim']) {
+      const r = worst(declared(tier));
+      t.assert(r >= AA,
+        '--' + tier + ' measures ' + r.toFixed(2) + ':1 against its own background (AA floor ' + AA + ')');
+    }
+    // …and through the dim the `--off` (no forecast) row applies. The reason a
+    // row is unavailable is stated in that row, so the row has to stay readable
+    // while being dimmed — 0.55 composited the dim over the panel down to 3.4:1.
+    const offOpacity = parseFloat((mjsSrc.match(/\.gp-strat-radio--off \{[^}]*opacity:([\d.]+)/) || [])[1]);
+    t.assert(!!offOpacity && offOpacity >= 0.7,
+      'the unavailable row dims by at most ' + (offOpacity || '?') + ', because its NOTE is the only thing saying why');
+    const composite = (fg, bgHex, alpha) => {
+      const g = parseInt(fg.slice(1), 16); const b = parseInt(bgHex.slice(1), 16);
+      const mix = (shift) => Math.round((((g >> shift) & 255) * alpha
+        + ((b >> shift) & 255) * (1 - alpha)));
+      return '#' + [16, 8, 0].map((s) => mix(s).toString(16).padStart(2, '0')).join('');
+    };
+    const dimmed = Math.min.apply(null, stops.map((bg) =>
+      ratio(composite(declared('gp-strat-fg-dim'), bg, offOpacity), bg)));
+    t.assert(dimmed >= AA,
+      'and the dimmed row still measures ' + dimmed.toFixed(2) + ':1 — the hint survives its own unavailable state');
+
+    // The rules must USE the local palette. A `var(--text-tertiary…)` left on
+    // any of the popover's own tiers re-introduces the bug from a second
+    // direction, and it is the exact spelling this group exists to prevent.
+    const stratCss = (mjsSrc.match(/\.gp-strat-(?:pop-h|radio-t|radio-h|radio-ico|radio-chk)[ ,][^']*/g) || []).join(' ');
+    t.assert(stratCss.indexOf('var(--text-tertiary') === -1 && stratCss.indexOf('var(--text-primary') === -1,
+      'no popover tier borrows a PAGE text token again (a tint could dim it again)');
+
+    // The type scale, measured rather than asserted by eye: the hint was 9.5px,
+    // which is why the AA floor above was the binding constraint at all.
+    const sizeOf = (sel) => parseFloat((mjsSrc.match(new RegExp(sel.replace('.', '\\.') + ' \\{[^}]*font-size:([\\d.]+)px')) || [])[1]);
+    t.assert(sizeOf('.gp-strat-radio-h') >= 10 && sizeOf('.gp-strat-radio-t') >= 12
+      && sizeOf('.gp-strat-pop-h') >= 9,
+      'the three tiers are readable sizes: hint ' + sizeOf('.gp-strat-radio-h') + 'px, title '
+        + sizeOf('.gp-strat-radio-t') + 'px, heading ' + sizeOf('.gp-strat-pop-h') + 'px');
+
+    // The checked row must be distinguishable WITHOUT hover and without
+    // relying on colour alone (WCAG 1.4.1): a mark plus an edge.
+    const activeRule = (mjsSrc.match(/\.gp-strat-radio\.is-active \{[^}]*\}/) || [''])[0];
+    t.assert(/box-shadow/.test(activeRule),
+      'the checked row carries an accent EDGE as well as its tint (colour alone is not a state)');
   });
 
   await tester.group('Recommended/Ultralight LIST only the user\u2019s rows + the recommended ones (user request)', (t) => {
@@ -12273,6 +13282,68 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
   });
 
+  await tester.group('Category Distribution: the summary OWNS the dock now', (t) => {
+    // The card used to be docked in the Gear Checklist modal's side column and
+    // was mounted there on every checklist paint; that slot belongs to the pack
+    // advice card now, so the distribution moved to the summary it describes.
+    const sb = buildSandbox();
+    const items = [
+      { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'carry' },
+      { _name: 'Quilt', name: 'Quilt', category: 'Sleep', weight: 540, weightType: 'carry' },
+    ];
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, { 'Puffy Jacket': true, Quilt: true }, { title: 'Packed Items Summary' });
+    t.assert(html.indexOf('data-gp-summary-category') !== -1,
+      'the shared summary ships the distribution dock');
+    t.assert(html.indexOf('data-gp-summary-category') > html.indexOf('summary-metrics-ribbon')
+      && html.indexOf('data-gp-summary-category') < html.indexOf('summary-cat-section'),
+      'the dock sits under the metrics ribbon and above the category sections');
+    const emptyHtml = sb.sandbox._buildPackSummaryModalHtml([], {}, { title: 'Packed Items Summary' });
+    t.assert(emptyHtml.indexOf('data-gp-summary-category') === -1,
+      'an empty checklist gets ONE empty state, not a dock for the card');
+
+    // Mount / unmount go through the guarded bridge and are idempotent.
+    const calls = [];
+    const host = { querySelector: () => null };
+    const root = { querySelector: (sel) => (sel === '[data-gp-summary-category]' ? host : null) };
+    sb.sandbox.window.mountGearCategoryWidget = (el) => { calls.push(['mount', el]); };
+    sb.sandbox.window.unmountGearCategoryWidget = (el) => { calls.push(['unmount', el]); };
+    t.assert(sb.sandbox._mountSummaryCategoryCard(root) === true
+      && calls.length === 1 && calls[0][0] === 'mount' && calls[0][1] === host,
+      'opening a summary mounts the real widget into the dock');
+    const liveHost = { querySelector: (sel) => (sel === '.gc-card' ? {} : null) };
+    t.assert(sb.sandbox._mountSummaryCategoryCard({
+      querySelector: (sel) => (sel === '[data-gp-summary-category]' ? liveHost : null),
+    }) === true && calls.length === 1,
+      'a dock that already holds the card is never double-mounted');
+    t.assert(sb.sandbox._unmountSummaryCategoryCard(root) === true
+      && calls.length === 2 && calls[1][0] === 'unmount' && calls[1][1] === host,
+      'closing runs the widget\'s own teardown against the dock it was given');
+    t.assert(sb.sandbox._mountSummaryCategoryCard({ querySelector: () => null }) === false,
+      'a summary with no dock (the optimizer renders its own markup) is a no-op');
+    delete sb.sandbox.window.mountGearCategoryWidget;
+    t.assert(sb.sandbox._mountSummaryCategoryCard(root) === false,
+      'no bridge loaded is a no-op, not a throw');
+
+    // The PDF keeps the card whole and keeps its own light-on-dark chrome: its
+    // text is light, so re-theming it for a white sheet would need every .gc-*
+    // colour overridden, while the dark block is legible as it stands.
+    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
+    t.assert(/\.gc-card\{[^}]*break-inside:avoid[^}]*page-break-inside:avoid[^}]*\}/.test(printDoc),
+      'the distribution card may not be split across printed pages');
+    t.assert(!/\.gc-card\{[^}]*background:#fff/.test(printDoc),
+      'the card keeps its own dark chrome in the PDF rather than being re-themed');
+
+    // Wiring: mounted on OPEN (never at build — the checklist rebuilds this
+    // overlay's markup on every pack tick) and unmounted on close.
+    const gwSrc2 = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
+    t.assert(/_mountSummaryCategoryCard\(sumOv\)/.test(mjsSrc)
+      && /_unmountSummaryCategoryCard\(sumOv2\)/.test(mjsSrc),
+      'the checklist summary mounts the dock on open and unmounts it on close');
+    t.assert(/_mountSummaryCategoryCard\(ov\)/.test(gwSrc2)
+      && /_unmountSummaryCategoryCard\(_gwSummaryOv\)/.test(gwSrc2),
+      'the gear-weight summary mounts on open and unmounts on close');
+  });
+
   await tester.group('The pack role badge says CARRIED, and the dict owns that wording', (t) => {
     // User report: the summary row badge read "packed", which reads as a
     // checkbox state ("is it in the bag?") rather than what the item IS on this
@@ -12560,6 +13631,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     pop.hidden = true;                       // the [hidden] contract's state
     pop.style = {};
     const trigger = node('', { 'data-gp-strat-menu': '1', id: 'gp-strat-trigger' }, card);
+    // A switch re-renders the whole card, so the node the user was operating is
+    // destroyed and focus falls to <body>. Count the focus calls the switch path
+    // makes so the restoration is MEASURED, not assumed — and the count is
+    // asserted to be 0 before it, or a stray focus() would make it pass blind.
+    let triggerFocused = 0;
+    trigger.focus = function () { triggerFocused++; };
     slot._els['#gp-strat-pop'] = pop;
     slot._els['#gp-strat-trigger'] = trigger;
 
@@ -12579,12 +13656,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // 2. THE BUG: a radio inside the open popover must CHANGE THE MODE, not
     //    merely close the menu. Pre-fix this closed the popover and returned.
+    t.assert(triggerFocused === 0, 'nothing has moved focus yet (the probe can fail)');
     pop.hidden = false;
     click(radio('ultralight'));
     t.assert(storage['td_gear_pack_strategy'] === 'ultralight'
       || sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
     'choosing Ultralight WRITES the strategy (got "'
       + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
+    t.assert(triggerFocused > 0,
+      'and focus lands back on the chip that owns the menu — the card was re-rendered, so the radio it was on no longer exists');
 
     // The mode switch re-renders the card, so re-arm the chain.
     pop.hidden = false;

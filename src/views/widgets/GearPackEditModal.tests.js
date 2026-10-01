@@ -317,6 +317,35 @@ assert(/Confirm gear packed \(0\/2\)/.test(emptyListFooter.innerHTML),
   'the confirm CTA follows the list into its empty state');
 assert(/gw-pp-fill warn/.test(emptyListFooter.innerHTML),
   'the warning fill keys off the list, so an all-unpacked list still warns');
+// The other shape of the same lie: rows on screen, and NO universe at all to
+// count them against — the derived hydration rows on a first run (empty closet,
+// no plan yet). "No items in your checklist yet" sat above three packable rows,
+// so the status has to name the LIST it is captioning instead.
+const planOnlyFooter = makeFooterNode(['Water Carry 1.0L', 'Food Rations 0.28kg']);
+planOnlyFooter.querySelector = makeFooterNode([]).querySelector;
+context.renderGearPackEditFooter(planOnlyFooter, {
+  progress() { return { packed: 0, total: 0, pct: 0 }; },
+  packedKeys() { return {}; },
+  packedHas() { return false; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return {}; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() {},
+  onConfirm() {},
+  refresh() {},
+});
+const planOnlyHtml = planOnlyFooter.innerHTML;
+assert(/Nothing packed yet — 2 items listed/.test(planOnlyHtml),
+  'rows on screen with an empty universe: the status names the rows instead of claiming an '
+    + 'empty checklist (got: ' + (planOnlyHtml.match(/gw-pp-status[^>]*>(.*?)<\/span>/) || ['', ''])[1] + ')');
+assert(planOnlyHtml.indexOf('No items in your checklist yet') === -1 &&
+  /<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(planOnlyHtml),
+  'the same case keeps the bulk actions live — there IS a list to pack');
 // With nothing rendered there is no list to describe, so the footer falls back
 // to the universe rather than claiming "0 of 0".
 const unrenderedFooter = makeFooterNode([]);

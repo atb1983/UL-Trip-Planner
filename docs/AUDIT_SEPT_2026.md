@@ -4784,6 +4784,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix **— landed `8565913f`** | D119 (C1, C5) | high ✅ | PR-SEP-91 |
 | **PR-SEP-93** → §25.93 | The strategy menu borrowed the page's text tokens while painting its own hardcoded background, so two tiers sat under the AA floor in all 17 colour tints — and it marked the wrong rows | D120 (C5) | medium | PR-SEP-90 |
 | **PR-SEP-94** → §25.94 | Four surfaces caption the pack's list and were synchronised by a canvas re-mount, so a change with no write behind it moved one of them and left the rest frozen | D121 (C1, C5) | medium | PR-SEP-93 |
+| **PR-SEP-95** → §25.95 | A pack surface could describe a mode switch that had already happened, and two strategy toasts named modes in bare English the dictionary had already translated | D122 (C5, C7) | medium | PR-SEP-93 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -6007,7 +6008,21 @@ disagree can be fixed deliberately.
     MODE and nothing else) moved the canvas while the other three stayed put (user report: switch manual → "Show
     Recommendations" and the footer still read "No items in your checklist yet", every bulk action disabled, badge `0`).
     A canvas re-mount is not a fact about the list; it is a fact about one surface's render. §25.94 replaces it with
-    the one channel the two owners of the list already sit on.
+    the    one channel the two owners of the list already sit on.
+
+53. **A pack surface could describe a mode switch that had already happened, and the wording was pinned to nothing
+    above the string (D122).** The advice card's delta headline chose between “Switching to Ultralight would save
+    180 g” and “Ultralight saves 180 g on this pack” on ONE condition — is the pack Ultralight yet — and the shipped
+    bug was a re-render that kept the transition half after the card's own shortcut had already switched: the card
+    described a change to the mode it was in. A re-render is not an update, and the copy had no owner: the same class
+    also shipped the two strategy toasts as bare English literals long after the menu was translated, so a Spanish user
+    read `✨ Recommended` and `🛶 Ultralight` on a card whose chip said “Mostrar ultraliviana”. **A mode name is
+    dictionary content and a mode's copy is a decision somebody has to make on the record**; §25.95 ships
+    `audit:pack-mode-copy`, which mounts the real card for every mode × pack state × locale with the i18n seam
+    instrumented, so what it compares is *which strings this surface resolved while answering this mode* — the one
+    question reading English cannot answer for Spanish. It found the two toast literals, and it deliberately does NOT
+    treat `Recommended` as a mode word: that is also the pack's RECOMMENDED **TIER**, which badges every layer the plan
+    asks for, and the first run of the detector reported all of them.
 
 **✅ LANDED `8565913f`.** One owner through a frozen `window.CardToggle` bridge, loaded explicitly by `index-shell.html` because the Briefing mounts on pages that load no gear widget — a bridge that exists only when an unrelated consumer happened to be loaded is not a bridge. The re-render's manual `wasExpanded` click is DELETED, not bypassed: with the key re-applying the state, the click inverted a correct state and the card sprang open on every signal.
 
@@ -17732,3 +17747,103 @@ no-op write announcing; Core restored from a byte copy and verified by sha256 af
 Revert `GearPackCore.mjs` and `GearPackWidget.mjs` and rebuild. Nothing persisted changes: the channel is in-memory,
 the two seams keep writing exactly what they wrote, and the only behavioural difference is that the modal's companions
 refresh on a change that previously froze them. A rollback restores the two failures in §18 item 52.
+
+### 25.95 PR-SEP-95: A pack surface could describe a mode switch that had already happened, and no gate watched the wording
+
+**New** · medium · series index: §17 · **spec: §25.95** · fixes §18 **D122** · follows PR-SEP-93.
+
+User request: *"add a gate that fails when a surface shows pack copy whose wording contradicts the mode it is
+answering."*
+
+#### The defect, and why a test could not have held it
+
+The pack has three strategies and a vocabulary for each — **Your pack** / **Show Recommendations** /
+**Show Ultralight** — and every piece of mode-worded copy on the advice card is chosen by the mode:
+
+- the **caption** is `Showing {mode}`;
+- the **delta headline** is either *"Switching to Ultralight would save 180 g"* or *"Ultralight saves 180 g on this
+  pack"*, on the single condition of whether the pack is Ultralight **yet**;
+- the **shortcut** that changes the mode is offered only while the mode is not already its target;
+- the **state note** states what Recommended does, so it is only true while the pack is Recommended.
+
+The shipped bug (§25.93's second half) was the headline: the card re-mounted and still read *"Switching to…"* on a
+pack that had already been switched. That is one string in one card at one moment, and `GearAdviceWidget` tests
+pinned exactly that one moment — so the class had no gate. The same class also had a second face that nobody was
+looking for at all: the two strategy **toasts** named their mode in bare English literals (`'✨ Recommended'`,
+`'🛶 Ultralight'`) long after the menu those words came from was translated, so a Spanish user read an English mode name
+on a card whose chip said “Mostrar ultraliviana”.
+
+#### The gate, and the one idea that makes it two-locale
+
+`scripts/audit-pack-mode-copy.mjs` (in `check:all`/`check:gates`) mounts the **real** advice card in a `vm` sandbox for
+every mode × pack state × locale — **12 cells** — and asks, per cell, *which strings did this surface resolve, while
+answering this mode*. The i18n seam is **instrumented after the bridge loads and before the widget runs**, so what is
+recorded is the real resolution (dict value, fallback, interpolation) and not a stand-in for it. That is the whole
+trick: the rule is stated over **keys**, so it holds in Spanish without anything having to be translated, and a renamed
+label is a dictionary event rather than a broken sentence in two languages.
+
+What it measures, and what each kind is *for*:
+
+| kind | the failure it exists for |
+|---|---|
+| `unregistered` | NEW mode-worded copy: a resolved string that names a mode (in that locale's own tokens) and is not on the record |
+| `transition` | a change framed **to** the mode the surface is answering — the shipped bug |
+| `resident` | the mirror: the already-there half of that pair, resolved on any other mode |
+| `state` | a per-mode claim ("Recommended changes nothing") shown in another mode |
+| `cta-missing` / `cta-in-mode` | the mode-changing control, offered exactly when the host can write and the mode is not already its target |
+| `caption` | the caption must contain the answering mode's own label, for the locale under test |
+| `unregistered` → `pair-locale` / `token-real` | a half-translated pair, and a vocabulary that no longer occurs in the dictionary |
+| `coverage` → `unresolved` / `stale-exemption` | a registered string that stopped resolving, and an exemption that outlived its string |
+| `hardcoded-label` (static) | a mode LABEL literal with no dictionary key beside it — a copy that survives a rename and then names a mode that is no longer there |
+
+#### Three things the first run of the detector got wrong, and they are in the code as comments
+
+- **Raw text is not copy.** The static half's first version scanned source text and reported **78** hits, every one an
+  IDENTIFIER — `_missingCandidates`, `continue`, `starterRows` — because the short labels are substrings of ordinary
+  camelCase. It now reads **string literals only**, and a label that is its own dictionary fallback is explicitly
+  allowed, because the `resolveText(key, fallback)` contract means every pack string carries its English value as a
+  literal argument.
+- **`Recommended` is also the pack's RECOMMENDED TIER.** It badges every layer the plan suggests, so the detector
+  reported `recActive`, `badge.recommended` and `recReason.recommended` — the detector was wrong, not the copy. It is
+  deliberately absent from the static vocabulary, and the self-test asserts it stays absent.
+- **A mode-worded string the grid CANNOT reach is a blind spot, not a free pass.** `advice.changeChip` names
+  Ultralight and never renders in this sweep (the grid always hands the card a mode writer), so it is registered with
+  `reach: 'grid-cannot-reach'` and a reason — and the exemption is checked in the **other** direction, so the moment a
+  cell does resolve it the gate fails.
+
+#### Anti-no-op, in three halves
+
+A copy gate that finds nothing and a copy gate that stopped looking are the same thing, so: a **floor** on measured
+cells; **named probes** — one per mode × locale and one per pack state — that must each still be visited, so dropping
+Spanish from the sweep is a failure and not a smaller clean report; and the `coverage` check, which fails when a
+registered string stops resolving.
+
+#### Verification
+
+`audit:pack-mode-copy` clean — **12 cells, 6 pack sources, 0 hardcoded labels**. **Mutation-proved 5/5**
+(`.freebuff/mutate-pack-mode-copy.cjs`, all files restored from byte copies and sha256-verified): the shipped bug
+restored, the shortcut's guard dropped, a toast title back to a literal, a reachable string exempted as unreachable,
+and a locale removed from the sweep. The shortcut mutant needs **two** sites — the model's `canSwitchMode` and the
+renderer that prefers the apply button — because two independent guards exist and a one-site edit produces no lie; a
+prover that reported that as a surviving mutant would be testing a rule that does not exist.
+
+`scripts/audit-pack-mode-copy.tests.js` — **32/32** — pins every rule against **fixture surfaces**, never the live tree
+(§6.5): one fixture per finding kind, the honest fixture asserted to produce **zero** findings, a Spanish-only lie
+proving the rules are not English-only, the three static-half false-alarm shapes (identifier, comment, keyed
+fallback), the exemption being a phrase rather than a word, and the grid constants still describing the grid. The real
+verdict on the real pack belongs to the gate; a unit test that asserted it would be a test that fires on a
+colleague's keystroke.
+
+Alongside: the strategy chip's label now resolves the **same key the popover's radio shows** (`Your pack` /
+`Show Recommendations` / `Show Ultralight`) instead of a second shorter word for the same mode, and the two toast titles
+resolve `widget.gearpack.strategyManual|strategyRecommended|strategyUltralight`. The EN wording a user reads is
+unchanged; six `GearPackWidget` assertions were retargeted to the dict-resolved labels rather than deleted, because
+what they protect — one mode label per mode, the mode never hidden, row 2 not repeating it — is unchanged.
+`GearPackWidget.tests.js` **1787/0**.
+
+#### Rollback
+
+Revert `GearPackWidget.mjs` and the gate (`scripts/audit-pack-mode-copy.mjs` + its test + the three `package.json`
+entries) and rebuild. Nothing persisted changes. Reverting the gate alone restores §18 D122; reverting the label
+change alone re-introduces two vocabularies for one mode, which is the thing the gate's static half was written to
+forbid.

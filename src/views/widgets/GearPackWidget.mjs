@@ -36,8 +36,11 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+// The Pack advice companion card's own owner (markup + wiring). It is a modal
+// companion, not a registry widget — see GearAdviceWidget's header.
+import { mountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -906,8 +909,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
 
   function _applyPackStrategy(slotEl, props, stratKey) {
     if (stratKey === 'manual') {
-      // Manual: no persistence changes — just feedback + re-render.
-      if (window.globalShowToast) window.globalShowToast('\uD83D\uDD90\uFE0F Manual', 'Your closet only \u2014 pack items manually.');
+      // Manual: no persistence changes — just feedback + re-render. The title
+      // names the mode, so it resolves the mode's own short label — the same
+      // rule the other two toasts now follow (`audit:pack-mode-copy`'s static
+      // half). EN text is unchanged.
+      if (window.globalShowToast) {
+        window.globalShowToast('\uD83D\uDD90\uFE0F ' + _tGp('widget.gearpack.strategyManual', 'Manual'),
+          'Your closet only \u2014 pack items manually.');
+      }
       _capturePackSnapshot();
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
@@ -918,7 +927,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // missing-row Pack CTA are the only writers; a strategy switch must not
     // turn a recommendation into a packed item behind the user's back.
     if (stratKey === 'recommended' || stratKey === 'ultralight') {
-      var toastTitle = stratKey === 'recommended' ? '\u2728 Recommended' : '\uD83E\uDEB6 Ultralight';
+      // The toast title names the mode, so it resolves the mode's own SHORT label
+      // (`strategyRecommended` / `strategyUltralight`, both locales) instead of
+      // hardcoding the English word. The literal survived here long after the
+      // menu was translated, which is what `audit:pack-mode-copy`'s static half
+      // is for: a mode name is dictionary content, never a bare word. The EN
+      // values are unchanged, so the copy a user reads is identical.
+      var toastTitle = stratKey === 'recommended'
+        ? '\u2728 ' + _tGp('widget.gearpack.strategyRecommended', 'Recommended')
+        : '\uD83E\uDEB6 ' + _tGp('widget.gearpack.strategyUltralight', 'Ultralight');
       var toastBody = stratKey === 'recommended'
         ? _tGp('widget.gearPack.strategyRecListed',
           'Recommended gear listed \u2014 tick the rows you want to pack.')
@@ -1747,30 +1764,120 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   }
 
 
-  // Re-mount the modal's companion cards (weight + category + backpack
-  // advisory) so they reflect the latest checklist state after a toggle.
   // Live NOT-IN-CLOSET summary modal ref (teleported to <body>). Lives here with
   // the advisory row it opens — it used to belong to the Weight card.
   var _gpGhostOv = null;
   // Ghost items captured at the last advisory paint (the modal's content).
   var _gpGhostNow = [];
 
-  function _refreshEditModalCompanion(ov) {
+  // Re-mount the modal's companion cards (weight + advice + backpack
+  // advisory) so they reflect the latest checklist state after a toggle.
+  // `mode` decides whether the advice dock is live (Edit Pack only, since the
+  // side column renders in every segment and a report must not offer writes);
+  // `repaint` is what a card's own write calls back, and it re-renders the
+  // CHECKLIST — see the adapter's `onContentChange` for why the card cannot do
+  // that itself.
+  // ── The modal's companion cards share ONE list-change event ────────────────────
+  // The Edit Pack modal has three surfaces describing the same list: the canvas,
+  // the footer progress card, and the side column (weight + advice + the backpack
+  // advisory). They used to be synchronised by WHERE a change happened to be
+  // noticed — each writer re-mounted the canvas, and the canvas re-mounted
+  // everyone — which missed two real cases: a write that does not repaint the
+  // canvas (the advice card's own actions), and a change with NO write at all (a
+  // strategy switch rewrites the MODE and touches nothing else; user report:
+  // switch manual → "Show Recommendations" and the footer still read "No items in
+  // your checklist yet" with Pack All / Unpack All / Summary disabled and a 0
+  // badge).
+  //
+  // So the companions subscribe to the engine's list-change channel
+  // (`onPackListChanged`, raised by `_writeChecklist` and `_setGearMode` — the two
+  // seams that decide what the list IS), and this function is the whole of the
+  // fan-out: it does not care who changed the list, only whether a pack modal is
+  // open and this widget owns it.
+  //
+  // Ownership is checked rather than assumed: the controller's `main()` must be a
+  // LIVE mount, so another surface's pack (the AT tool panel beside the AT canvas
+  // card) cannot make this refresh a modal it does not own, and a torn-down mount
+  // resolves to no entry rather than to a stale one.
+  function _gpRefreshEditModalCompanions(detail) {
+    // The controller is mid-render: `renderMode` renders the canvas and then
+    // calls `refresh()` itself, so a pass raised here would be a SECOND full
+    // mount of the weight card for one open. The companions are mounted, not
+    // patched, which is what makes the redundancy cost real.
+    if (_gpInEditPackModalRender) return false;
+    if (!_gearPackEditModalController.isOpen()) return false;
+    var main = null;
+    try { main = _gearPackEditModalController.main(); } catch (_) {}
+    if (!main || !_gpMountEntry(main, false)) return false;
+    try { _gearPackEditModalController.refresh(); } catch (_) {}
+    return true;
+  }
+
+  // Subscribed once per module load, like the hydration bridge below: the
+  // channel is module-scoped and every live mount answers through the same
+  // fan-out, so a mount made after the subscription is covered too.
+  var _gpPackListWired = false;
+  function _gpWirePackListChannel() {
+    if (_gpPackListWired) return;
+    _gpPackListWired = true;
+    try { onPackListChanged(_gpRefreshEditModalCompanions); } catch (_) {}
+  }
+
+  // TRUE while the controller itself is rendering this modal's canvas — the
+  // reentrancy guard for the fan-out above.
+  var _gpInEditPackModalRender = false;
+  // The advice card's ULTRALIGHT shortcut, written through the ONE pair the
+  // strategy chip's radio writes through: `_setGearMode` (the mode seam) then
+  // `_applyPackStrategy` (the list action). The card composes neither itself, so
+  // a shortcut here and a press on the chip cannot diverge — and the mount's
+  // notify below carries the new list on to the footer + companions, so the chip,
+  // the list, the footer and the card all state the same mode.
+  function _gpApplyStrategyFromAdvice(next) {
+    var mode = String(next == null ? '' : next).trim();
+    if (!mode) return false;
+    if (!_gearPackEditModalController.isOpen()) return false;
+    var session = _gearPackEditModalController.session();
+    var main = null;
+    try { main = _gearPackEditModalController.main(); } catch (_) {}
+    if (!session || !main) return false;
+    try { _setGearMode(mode); } catch (_) {}
+    try {
+      _applyPackStrategy(main, session.props || {}, mode);
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
+  function _refreshEditModalCompanion(ov, mode, repaint, starterList) {
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
     if (wEl && typeof window.mountGearWeightWidget === 'function') {
       try { window.mountGearWeightWidget(wEl); } catch (_) {}
     }
-    var cEl = ov.querySelector ? ov.querySelector('[data-gp-em-category]') : null;
-    if (cEl && typeof window.mountGearCategoryWidget === 'function') {
-      // NO pre-clear. The widget owns its slot's content outright (it writes
-      // the card or the empty state, and its unmount is the documented teardown),
-      // and emptying the slot here DESTROYS the live `.gc-card` node — so the
-      // card's own "same model, live card → return" and "same shape → patch"
-      // paths can never fire and every refresh rebuilt the animated node from
-      // scratch, which is the blink. The weight sibling above has the same
-      // shape and the same reason to lose it.
-      try { window.mountGearCategoryWidget(cEl); } catch (_) {}
+    // Pack advice: the companion card that REPLACED the Category Distribution in
+    // this dock (the distribution moved to the Packed Items Summary, which mounts
+    // it through GearPackRender's own pair). Edit Pack ONLY: the side column
+    // renders in every segment, and the read-only Summary segment must not offer
+    // writes — so outside `edit` the dock is emptied rather than left holding a
+    // card whose buttons would write into a report. The footer follows the same
+    // rule for the same reason (it is the other mode-dependent surface).
+    var aEl = ov.querySelector ? ov.querySelector('[data-gp-em-advice]') : null;
+    if (aEl) {
+      if (String(mode == null ? 'edit' : mode) === 'edit') {
+        try {
+          mountGearPackAdvice(aEl, {
+            refresh: repaint,
+            // The STARTERS are the mount's own engine rows (published per mount,
+            // like `missingItems`), so the card offers the same list the pack's
+            // "still need" CTAs already offer instead of a second opinion.
+            starters: starterList || [],
+            onSetMode: _gpApplyStrategyFromAdvice
+          });
+        } catch (_) { aEl.innerHTML = ''; }
+      } else if (aEl.innerHTML) {
+        aEl.innerHTML = '';
+      }
     }
     // Backpack advisory: own gc-card sibling (user request). Empty slot
     // stays :empty-hidden so no phantom gap between weight + category.
@@ -1999,7 +2106,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         var isUnused = _toggleEditModalDeadWeight(name);
         _renderEditModalDeadWeightForHost(mainEl, view);
         var element = view && view.element ? view.element() : null;
-        if (element) _refreshEditModalCompanion(element);
+        // Dead Weight is not Edit Pack, so the advice dock is cleared here — the
+        // same rule `onContentChange` applies with the controller's own mode.
+        if (element) _refreshEditModalCompanion(element, 'deadweight');
         if (typeof window.atHydrateHeroTools === 'function') {
           try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
         }
@@ -2372,6 +2481,18 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       pop: slotEl.querySelector('#gp-strat-pop')
     };
   }
+  // Focus restoration for the SWITCH path. `_applyPackStrategy` re-mounts the
+  // card, so the radio the user just activated no longer exists and focus falls
+  // back to <body> — a keyboard user loses the card entirely. The popover is
+  // closed by that same render, so the destination is its chip: the control
+  // that owns the menu, and the same place ESC already returns to, so every way
+  // out of this popover lands the keyboard user in one spot.
+  function _refocusStrategyTrigger(slotEl) {
+    var els = _strategyPopEls(slotEl);
+    if (els.trigger && typeof els.trigger.focus === 'function') {
+      try { els.trigger.focus(); } catch (_) {}
+    }
+  }
   function _closeStrategyPop(slotEl, restoreFocus) {
     var els = _strategyPopEls(slotEl);
     if (!els.pop || els.pop.hidden) return false;
@@ -2577,6 +2698,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       _currentMissing = list;
       if (_mount) _mount.missingItems = list;
     };
+    // The advice card's STARTERS, published on the same per-mount record for the
+    // same reason (`missingItems`): the companion refresh is module-scoped and
+    // cannot close over a per-mount local. The ROWS are the pack's own — see the
+    // `_publishStarters` call where `strategyMissing` is built — so the card never
+    // assembles a second set of "what this trip needs".
+    var _publishStarters = function (list) {
+      if (_mount) _mount.starterItems = list || [];
+    };
     // Derived AUTO hydration rows (Water/Food/Electrolytes) — injected at mount
     // from the shared HydrationScenario service and NEVER persisted to the
     // checklist (the toggle / pack-all / worn handlers skip _derivedHydration
@@ -2730,6 +2859,33 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // packed as a ghost in the same click.
     var strategyMissing = currentStrategy === 'manual'
       ? _detectMissingMandatory(strategySource, wxCtx, draft) : missingItems;
+    // ── The advice card's starters ARE `strategyMissing` ──────────────────
+    // An empty pack is the one state where the user needs to be told where to
+    // start, and the engine's answer is already computed here: in MANUAL the
+    // closet-universe set (exactly what switching to Recommended would list), in
+    // an auto mode the live recommendation rows. The card renders them as
+    // category starters, so clicking one adds what the pack's own "still need"
+    // CTAs would add.
+    //
+    // Names are resolved through the ONE resolver (a recommendation with a closet
+    // match packs the OWNED item's name, the same name the row checkbox and the
+    // footer count), so a starter cannot add a ghost for gear the user already
+    // owns under a different name.
+    var starterRows = [];
+    for (var sri = 0; sri < (strategyMissing || []).length; sri++) {
+      var sr = strategyMissing[sri];
+      if (!sr) continue;
+      var srRaw = sr._name || sr.name || sr.item || '';
+      if (!srRaw) continue;
+      starterRows.push({
+        name: _resolvePackNameForRow(strategyMissing, srRaw),
+        cat: sr._displayCategory || _catOfItem(sr),
+        wt: sr.wt != null ? sr.wt : sr.weight,
+        must: sr._must === true,
+        rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true
+      });
+    }
+    _publishStarters(starterRows);
 
     // Promote packed owned-match recommendations into the real item list so
     // they render as checked gp-item rows (data-gp-item) instead of staying as
@@ -3187,15 +3343,17 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     var pcIcon = pcNoWx ? '\u26A0\uFE0F' : (currentStrategy === 'manual' ? '\uD83C\uDF24\uFE0F' : '\u26A1');
     // Localised through the dictionary: this chip used to hardcode the three
     // English labels, so it rendered untranslated on a Spanish boot even though
-    // `widget.gearpack.strategy.*` carries both locales. The VALUES are unchanged
-    // on purpose — the rename (Your pack / Show Recommendations / Show
-    // Ultralight) belongs with the popover revision, and six assertions in
-    // GearPackWidget.tests.js encode the current wording deliberately.
+    // `widget.gearpack.strategy.*` carries both locales. The fallback argument is
+    // now each key's OWN English value — it used to be the short word
+    // (`'Manual'`), which meant the chip rendered one vocabulary with the
+    // dictionary present and another without it, and a mode label is a single
+    // string. That disagreement is `audit:pack-mode-copy`'s static half, and the
+    // rendered wording is unchanged either way because the dictionary resolves.
     var pcModeLbl = currentStrategy === 'manual'
-      ? _tGp('widget.gearpack.strategy.manual', 'Manual')
+      ? _tGp('widget.gearpack.strategy.manual', 'Your pack')
       : (currentStrategy === 'ultralight'
-        ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight')
-        : _tGp('widget.gearpack.strategy.recommended', 'Recommended'));
+        ? _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight')
+        : _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'));
     // Chrome icons are inline SVG from the shared UL_ICONS registry, never
     // hand-inlined glyphs: a text-default pictograph asks the platform for an
     // emoji no ordinary text font carries, and audit:emoji-presentation fails a
@@ -3232,33 +3390,50 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // of plain buttons, so a screen reader heard three modes with no
     // indication which was on. The chip + `⋯` holds one line (55px) from 360px
     // and the modes are a real radiogroup (engine doc §16.4–16.5).
+    // The row's TITLE is its accessible NAME and the one-line hint is its
+    // DESCRIPTION, each named by id. Both halves are needed, and the browser's own
+    // accessibility tree is what says so: `role="radio"` takes its name from
+    // CONTENTS, so the hint was part of the name and a row announced as
+    // "Show Recommendations The trip's own list for this forecast, one best pick
+    // per layer." — role, checked state and position in the group only arriving
+    // after 80 characters of help text. `aria-describedby` alone does NOT fix
+    // that (measured in Chromium: the name kept the hint and the hint was then
+    // announced TWICE — once in the name, once as the description); the name
+    // needs its own source, so `aria-labelledby` points at the title span and the
+    // hint is left to the description. Measured by `.freebuff/gp-strat-a11y.cjs`.
     var stratRadio = function (mode, label, hint, iconName) {
       var off = !hasWeather && mode !== 'manual';
+      var titleId = 'gp-strat-t-' + mode;
+      var hintId = 'gp-strat-h-' + mode;
+      var noteId = 'gp-strat-note-' + mode;
       return '<button type="button" class="gp-strat-radio' + (currentStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
         + ' role="radio" aria-checked="' + (currentStrategy === mode ? 'true' : 'false') + '"'
         + ' tabindex="' + (currentStrategy === mode ? '0' : '-1') + '"'
         + ' data-gp-strategy="' + mode + '"'
         + (off ? ' aria-disabled="true"' : '')
+        + ' aria-labelledby="' + titleId + '"'
+        + ' aria-describedby="' + hintId + (off ? ' ' + noteId : '') + '"'
         + '>' + _gpModalIcon(iconName, 'gp-strat-radio-ico')
         + '<span class="gp-strat-radio-body">'
-        + '<span class="gp-strat-radio-t">' + _esc(label) + '</span>'
-        + '<span class="gp-strat-radio-h">' + _esc(hint) + '</span>'
+        + '<span class="gp-strat-radio-t" id="' + titleId + '">' + _esc(label) + '</span>'
+        + '<span class="gp-strat-radio-h" id="' + hintId + '">' + _esc(hint) + '</span>'
         + '</span>'
-        // "Your pack" is the BASE state, so it carries NO switch pill: a switch
-        // means "this overlay is showing", and its absence means "nothing is
-        // overlaid". It is still a role="radio" with aria-checked, so the
-        // selected state is announced exactly as the other two are — only the
-        // visual affordance differs.
-        + (mode === 'manual' ? '' : '<span class="gp-strat-radio-sw" aria-hidden="true"></span>')
-        + (off ? '<span class="gp-strat-radio-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
+        // The selection mark sits on the SELECTED row, and every row carries the
+        // slot so the geometry does not move when the choice moves.
+        //
+        // It replaces a switch pill on the two engine rows ("this overlay is
+        // showing"). That affordance read as two grey OFF switches on an open
+        // menu — a control disabled rather than a choice unselected — and it put
+        // NO mark on the row that WAS selected, which is the one thing a
+        // one-of-three menu has to show without hover. `aria-checked` was always
+        // the state carrier; this is the visual half of it. The slot is
+        // `aria-hidden`, so no row's name changes.
+        + '<span class="gp-strat-radio-chk" aria-hidden="true">'
+        + (currentStrategy === mode ? _gpModalIcon('svgCheck', 'gp-strat-radio-chk-ico') : '')
+        + '</span>'
+        + (off ? '<span class="gp-strat-radio-note" id="' + noteId + '">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
         + '</button>';
     };
-    // The count Apply states is the engine's missing set — the same array the
-    // rows below are rendered from, so the button cannot promise a number the
-    // list does not show.
-    var stratMissingCount = currentStrategy === 'manual'
-      ? 0
-      : (Array.isArray(strategyMissing) ? strategyMissing.length : 0);
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
         '<span class="gp-pc-strat-lbl">Strategy</span>' +
@@ -3270,14 +3445,21 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
         + '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>'
         + '</button>' +
+        // The heading the user SEES labels the group. It is a real heading (a
+        // dialog title, so h2 — the app's `gop-score-modal-title` convention)
+        // and the group points at it, so the visible words are the single
+        // source of the group's name instead of a second copy of the same
+        // string in an `aria-label` that could drift from what is on screen.
         '<div class="gp-strat-pop" id="gp-strat-pop" role="dialog"' +
         ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>' +
-          '<div class="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '</div>' +
+          '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '</h2>' +
           '<div class="gp-strat-group" role="radiogroup"' +
-          ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '">' +
+          // The rows stack vertically, so the orientation is stated rather than
+          // left to the default; both arrow axes move it either way.
+          ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">' +
             stratRadio('manual',
               _tGp('widget.gearpack.strategy.manual', 'Your pack'),
-              _tGp('widget.gearpack.strategy.manualHint', 'Your own pack. Starts empty, no suggestions \u2014 weather is advisory only.'),
+              _tGp('widget.gearpack.strategy.manualHint', 'Starts empty, no suggestions \u2014 weather is advisory only.'),
               'svgPencil') +
             stratRadio('recommended',
               _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'),
@@ -3650,6 +3832,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
             try { document.body.appendChild(sumOv); } catch (_) {}
           }
           sumOv.removeAttribute('hidden');
+          // The Category Distribution card's dock is filled HERE, not when this
+          // overlay's markup is built: the markup is rebuilt on every checklist
+          // paint, so the dock a build-time mount wrote into is gone by the next
+          // tick anyway — and mounting into a hidden node on every pack tick
+          // pays the card's no-rebuild contract for a surface nobody is on.
+          _mountSummaryCategoryCard(sumOv);
         }
         return;
       }
@@ -3657,6 +3845,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       if (e.target.closest('[data-gp-summary-close]') || (e.target.classList && e.target.classList.contains('gp-summary-overlay'))) {
         var sumOv2 = _findSummaryOverlay(slotEl);
         if (sumOv2) {
+          // Unmount while the node is still connected, so the dock's teardown
+          // runs against the element the card was mounted into.
+          _unmountSummaryCategoryCard(sumOv2);
           sumOv2.setAttribute('hidden', '');
           try { if (sumOv2.classList) sumOv2.classList.remove('gp-summary-overlay--modal'); } catch (_) {}
           if (_gpSummaryOvHome && sumOv2.parentNode !== _gpSummaryOvHome) {
@@ -3780,6 +3971,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         if (e.stopPropagation) e.stopPropagation();
         try { _setGearMode(stratKey); } catch (_) {}
         _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
+        _refocusStrategyTrigger(slotEl);
         return;
       }
 
@@ -4625,13 +4817,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       }
 
       // The `.gp-group-h` click used to ALSO flash + scroll the matching row in
-      // the Active Trip canvas's Category Distribution card (the "bidirectional
-      // side-panel highlight"). That card only ever lived on the canvas — the
-      // pack summary modal renders its own copy through `[data-gp-em-category]` —
-      // so with the canvas copy removed the selector could never resolve again,
-      // and a swallowed `catch` would have made that invisible. The group's own
-      // collapse is NOT here: it is the `[data-gp-toggle]` handler above, which
-      // owns the `gp-collapsed` class and its chevron.
+      // the Category Distribution card (the "bidirectional side-panel
+      // highlight"). That card no longer shares a surface with this list at all:
+      // it renders in the 🎒 Packed Items Summary (`[data-gp-summary-category]`,
+      // mounted by GearPackRender's own pair), so a row this click would target
+      // does not exist here — and a swallowed `catch` would have made that
+      // invisible. The group's own collapse is NOT here: it is the
+      // `[data-gp-toggle]` handler above, which owns the `gp-collapsed` class and
+      // its chevron.
 
       // Subcategory add (data-gp-add-sub on an EMPTY sub's chip) → jump to
       // the quick-add-from-closet search prefilled with the subcategory, so
@@ -4784,6 +4977,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     });
     // Hydration sync bridge — the once-bound document listeners fan out to
     // every live mount (registered above), and are bound on first mount.
+    _gpWirePackListChannel();
     if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
@@ -5319,6 +5513,75 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // cap + chips and hides when the slot has nothing to measure.
       '.gp-bp-advisory { display:flex; flex-direction:column; gap:7px; } ' +
       '.gp-em-side [data-gp-em-advisory]:empty { display:none; } ' +
+      // ── The pack advice card (GearAdviceWidget) ─────────────────────────
+      // It rides the same `.gc-card` side-panel chrome as the advisory beside
+      // it, and takes the ADVICE tint (the purple token) rather than the
+      // card's default amber top edge. Two classes, not one: `.gc-card` is
+      // injected by GearCategoryWidget's own style payload, so a single-class
+      // override would be decided by style-element insertion order.
+      '.gp-em-side [data-gp-em-advice]:empty { display:none; } ' +
+      '.gc-card.gpa-card { border-top-color:var(--accent-purple,#a78bfa); background:radial-gradient(130% 100% at 85% -12%,rgba(167,139,250,0.16),transparent 55%),linear-gradient(175deg,rgba(24,32,54,0.95) 0%,rgba(18,25,45,0.92) 100%); } ' +
+      '.gpa-head { display:flex; align-items:center; gap:8px; } ' +
+      '.gpa-title { font-weight:800; font-size:12.5px; color:var(--text-primary,#f8fafc); } ' +
+      '.gpa-mode { margin-left:auto; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gpa-body { margin-top:10px; display:flex; flex-direction:column; gap:9px; } ' +
+      '.gpa-block { display:flex; flex-direction:column; gap:8px; } ' +
+      '.gpa-headline { font-family:Sora,Inter,sans-serif; font-weight:800; font-size:12.5px; line-height:1.35; color:var(--text-primary,#f8fafc); } ' +
+      '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
+      '.gpa-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; border-top:1px solid rgba(255,255,255,0.05); } ' +
+      '.gpa-row:first-child { border-top:0; } ' +
+      '.gpa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-primary,#f8fafc); } ' +
+      '.gpa-wt { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gpa-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:99px; } ' +
+      '.gpa-tag--drop { color:#fca5a5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.30); } ' +
+      '.gpa-tag--add { color:#6ee7b7; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.30); } ' +
+      '.gpa-acts { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
+      '.gpa-btn { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:9px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-primary,#f8fafc); font:inherit; font-size:11.5px; font-weight:700; cursor:pointer; } ' +
+      '.gpa-btn:hover { background:rgba(255,255,255,0.10); } ' +
+      '.gpa-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gpa-btn--primary { background:rgba(167,139,250,0.20); border-color:rgba(167,139,250,0.55); font-weight:800; } ' +
+      // The Ultralight shortcut is a SECONDARY action beside the card's primary
+      // one, so it states what it does without the filled treatment that means
+      // "this is the write" (`gpa-btn--primary`).
+      '.gpa-btn--ghost { background:rgba(167,139,250,0.10); border-color:rgba(167,139,250,0.40); color:#c4b5fd; } ' +
+      '.gpa-btn--ghost:hover { background:rgba(167,139,250,0.18); } ' +
+      // Starter chips: the closet's own empty-row chip shape (`✚ Pack`) at the
+      // card's scale. 44px target, `margin:0` so the shared form-control reset
+      // stays the only owner of the margin (§5.1).
+      '.gpa-chips { display:flex; flex-wrap:wrap; gap:9px 6px; } ' +
+      '.gpa-chip { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:9px; border:1px solid rgba(6,182,212,0.42); background:rgba(6,182,212,0.10); color:#7dd3fc; font:inherit; font-size:11px; font-weight:700; cursor:pointer; } ' +
+      '.gpa-chip:hover { background:rgba(6,182,212,0.20); color:#e0f2fe; } ' +
+      '.gpa-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gpa-chip-n { font-size:9.5px; font-variant-numeric:tabular-nums; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.22); color:#a5f3fc; } ' +
+      // The starter PREVIEW: the item names a chip's press would add, under the
+      // chip that adds them. It is a LIST, not a second control — the chip stays
+      // the only thing in a starter that writes — and its id is the chip's
+      // `aria-describedby`, so the same information reaches AT as the control's
+      // description instead of as a second read of the same sentence.
+      //
+      // The type scale is the CARD's own 11px, but on `--text-secondary`, and
+      // DELIBERATELY not on `.gpa-note`'s `--text-tertiary`. That is a measured
+      // choice, not a preference: composited against the card's real background
+      // (its gradient over the scrim, the gradient's LIGHTER stop so the number
+      // is a floor) `#64748b` is **3.71:1** and `#94a3b8` is **6.88:1** at the
+      // same 11px (`src/styles/styles/_tokens.css` resolves tertiary to
+      // `#64748b`; the `#94a3b8` FALLBACK in this string is what makes tertiary
+      // look safe when the file is read). These are the item names the user is
+      // about to put in their pack — the payload, not a footnote — so they take
+      // the tier that passes AA. `.gpa-note`/`.gpa-undo-lbl` still sit on
+      // tertiary; that is pre-existing and is a card-wide decision, not one to
+      // change while adding a list.
+      '.gpa-starter { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; max-width:100%; } ' +
+      '.gpa-preview { margin:0; padding:0 0 0 9px; list-style:none; max-width:100%; border-left:1px solid rgba(6,182,212,0.28); display:flex; flex-direction:column; gap:1px; } ' +
+      '.gpa-preview-item { display:flex; align-items:baseline; gap:6px; min-width:0; max-width:100%; font-size:11px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-preview-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gpa-preview-wt { flex:none; font-variant-numeric:tabular-nums; } ' +
+      '.gpa-preview-more { font-size:11px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-undo { display:flex; align-items:center; gap:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.06); } ' +
+      '.gpa-undo-lbl { flex:1; min-width:0; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gpa-empty { display:flex; flex-direction:column; gap:5px; } ' +
+      '.gpa-empty-t { font-weight:700; font-size:12px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
       '.gp-bp-cap b { color:var(--accent,#06b6d4); font-weight:800; } ' +
       '.gp-bp-chip { display:flex; align-items:center; gap:9px; font-size:11.5px; padding:8px 11px; border-radius:9px; border:1px solid; line-height:1.35; } ' +
@@ -5769,35 +6032,54 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // `.gp-qa-results` popover and happened to work only because nothing in
       // this panel had a higher index — the value was never a contract, so it
       // is stated next to the `60` the lifted shells use.
-      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); } ' +
-      '.gp-strat-pop-h { font-size:8.5px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-tertiary,#94a3b8); padding:0 4px 6px; } ' +
+      // The menu paints its OWN dark gradient, so it owns its OWN text colours.
+      // They used to be `var(--text-tertiary, #94a3b8)` — a PAGE token measured
+      // against the PAGE background, borrowed by a box with a different one. The
+      // fallback hid it: with the token present the real value is #64748b, so the
+      // 9.5px hint and the heading rendered at **3.39:1** (2.92:1 in the `terra`
+      // tint, whose tertiary is a brown brand colour) against a #16203a/#101827
+      // gradient — under the 4.5:1 AA floor for normal text, in every theme.
+      // Measured over all 17 tints by `.freebuff/gp-strat-shot.cjs`.
+      // These three are chosen against the LIGHTER gradient stop (the worst
+      // case): fg 16.0:1, dim 7.5:1, accent 8.7:1 — and dim still measures
+      // 4.5:1 through the `--off` row's 0.72 opacity.
+      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // `margin:0` is load-bearing, not defensive: this rule styles a real
+      // <h2>, and the UA sheet gives every h2 a block margin. The global reset
+      // zeroes form controls only, so without this the heading pushes the first
+      // radio down by ~0.83em.
+      '.gp-strat-pop-h { margin:0; font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 4px 7px; } ' +
       '.gp-strat-group { display:flex; flex-direction:column; gap:4px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.07); } ' +
-      '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
-      '.gp-strat-radio.is-active { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.42); } ' +
-      '.gp-strat-radio-t { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); } ' +
-      '.gp-strat-radio-h { font-size:9.5px; line-height:1.4; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // The checked row carries THREE cues, because one tint is not enough to
+      // tell "selected" from "tinted": the accent edge, the surface, and the mark
+      // at its right. The edge is a left inset shadow rather than a border so the
+      // row keeps its measured width and its 8px radius.
+      '.gp-strat-radio.is-active { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.5); box-shadow:inset 3px 0 0 var(--gp-strat-accent); } ' +
+      '.gp-strat-radio-t { font-size:12.5px; font-weight:750; color:var(--gp-strat-fg); } ' +
+      '.gp-strat-radio-h { font-size:10.5px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
-      // old segments explained themselves only in a `title` hover.
-      '.gp-strat-radio--off { opacity:0.55; } ' +
-      // Row layout for the icon + switch affordances. The row stays a
-      // role="radio" in a radiogroup — one-of-three, both toggles off = "Your
-      // pack" — so only the VISUAL is switch-like; two mutually exclusive
-      // aria-pressed switches could not express that base state, and would
-      // break the roving tabindex this control already uses.
-      // `flex-direction:row` is stated HERE because the base rule above leaves
-      // `column`, and the icon + body + switch were therefore stacking one per
-      // line instead of sharing one — the row read as three stacked blocks.
+      // old segments explained themselves only in a `title` hover. The dim is
+      // 0.72 and not 0.55 because the row still has to be readable once dimmed —
+      // the note beside the hint is the only thing saying WHY.
+      '.gp-strat-radio--off { opacity:0.72; } ' +
+      // Row layout for the icon + selection mark. `flex-direction:row` is stated
+      // HERE because the base rule above leaves `column`, and the icon + body +
+      // mark were therefore stacking one per line instead of sharing one — the
+      // row read as three stacked blocks (measured: 71.9 / 97.9 / 81.6px tall
+      // instead of 50.6px).
       '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:7px; } ' +
-      '.gp-strat-radio-ico { flex:none; display:inline-flex; margin-top:1px; color:var(--text-tertiary,#94a3b8); } ' +
-      '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--accent,#06b6d4); } ' +
-      '.gp-strat-radio-sw { flex:none; width:26px; height:15px; margin:2px 0 0 auto; position:relative; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); } ' +
-      '.gp-strat-radio-sw::after { content:""; position:absolute; top:1px; left:1px; width:11px; height:11px; border-radius:50%; background:rgba(255,255,255,0.35); transition:transform .15s ease, background .15s ease; } ' +
-      '.gp-strat-radio.is-active .gp-strat-radio-sw { background:rgba(6,182,212,0.30); border-color:rgba(6,182,212,0.55); } ' +
-      '.gp-strat-radio.is-active .gp-strat-radio-sw::after { transform:translateX(11px); background:#7dd3fc; } ' +
+      '.gp-strat-radio-ico { flex:none; display:inline-flex; margin-top:1px; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--gp-strat-accent); } ' +
+      // The selection slot: present on every row so nothing reflows when the
+      // check moves, filled only on the checked one. `margin-left:auto` puts it
+      // in the same right-hand column the switch pill occupied.
+      '.gp-strat-radio-chk { flex:none; display:inline-flex; margin:1px 0 0 auto; color:var(--gp-strat-accent); } ' +
+      '.gp-strat-radio-chk-ico { display:inline-flex; font-size:15px; line-height:1; } ' +
       '.gp-strat-radio-body { flex:1 1 auto; min-width:0; } ' +
-      '.gp-strat-radio--off .gp-strat-radio-note { font-size:8.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
+      '.gp-strat-radio--off .gp-strat-radio-note { font-size:9.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
@@ -6153,30 +6435,63 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     },
     lockedTitle: _gpEditSegLockedCopy,
     renderMode: function (session, nextMode, mainEl, view) {
-      if (nextMode === 'deadweight') {
-        _renderEditModalDeadWeightForHost(mainEl, view);
-        return;
+      // The controller renders the canvas and then refreshes the companions +
+      // footer itself, so the list-change fan-out is suppressed for the duration
+      // (see `_gpRefreshEditModalCompanions`): one open = one companion pass.
+      _gpInEditPackModalRender = true;
+      try {
+        if (nextMode === 'deadweight') {
+          _renderEditModalDeadWeightForHost(mainEl, view);
+          return;
+        }
+        _renderEditModalMode(session, nextMode, mainEl, view);
+      } finally {
+        _gpInEditPackModalRender = false;
       }
-      _renderEditModalMode(session, nextMode, mainEl, view);
     },
     onContentChange: function (session, view) {
       var element = view && view.element ? view.element() : null;
       if (!element) return;
-      _refreshEditModalCompanion(element);
-      var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
-      // The mode travels WITH the footer because the footer is the one surface
-      // whose content depends on it: the deadweight tab is not captioning the
-      // checklist, so it renders its own single control. `view.mode()` is the
-      // controller's own state — the same value `renderMode` was handed — so
-      // the tab and its footer can never disagree about which tab is open.
+      // The mode travels WITH the footer AND with the side column, because both
+      // have mode-dependent content: the deadweight tab renders its own single
+      // control instead of captioning the checklist, and the advice card is
+      // docked in the side column in Edit Pack only. `view.mode()` is the
+      // controller's own state — the same value `renderMode` was handed — so no
+      // surface can disagree with the open tab.
       var tabMode = view && typeof view.mode === 'function' ? view.mode() : null;
+      // The mount that RENDERED this modal is the per-mount channel the footer
+      // and the advice card both read: a mount entry is dropped on unmount, so a
+      // torn-down surface resolves to no list rather than to another pack's.
+      var footEntry = _gpMountEntry(session && session.slot, false);
+      var footMissing = footEntry && footEntry.missingItems ? footEntry.missingItems : [];
+      var footStarters = footEntry && footEntry.starterItems ? footEntry.starterItems : [];
+      // A write made from the side column changes the CHECKLIST, so its repaint
+      // re-renders the LIST first and then asks the controller for the rest
+      // (companions + footer) through the one refresh path. Without the list pass
+      // a card's Apply would leave the rows it just changed showing the ticks
+      // they had before — the staleness the footer's Pack All / Unpack All fix
+      // was about.
+      var repaintFromCard = function () {
+        var mainEl = element.querySelector ? element.querySelector('[data-gp-em-main]') : null;
+        if (mainEl) {
+          if (String(tabMode) === 'deadweight') {
+            // Dead weight is a review surface, not a checklist mount, so nothing
+            // will notify: ask the controller for the rest.
+            _renderEditModalDeadWeightForHost(mainEl, view);
+            if (view && typeof view.refresh === 'function') { try { view.refresh(); } catch (_) {} }
+          } else {
+            // The ROWS need repainting here; the COMPANIONS do not, because the
+            // write that prompted this card already announced itself on the
+            // pack's list-change channel (`onPackListChanged`) and its
+            // deferred delivery lands after this render. Asking for a second
+            // refresh would rebuild the same footer twice per write.
+            _renderEditModalMode(session, tabMode || 'edit', mainEl, view);
+          }
+        }
+      };
+      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters);
+      var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
       if (foot) {
-        // Per-mount channel: the footer resolves a ghost's closet match against
-        // the list published by the mount that RENDERED this modal, read through
-        // the session's own slot. A mount entry is dropped on unmount, so a
-        // torn-down surface resolves to no list rather than to another pack's.
-        var footEntry = _gpMountEntry(session && session.slot, false);
-        var footMissing = footEntry && footEntry.missingItems ? footEntry.missingItems : [];
         renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
       }
     },

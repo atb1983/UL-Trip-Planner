@@ -438,6 +438,84 @@
     } catch (_) {}
   }
 
+  // ── The pack's list has ONE change channel ──────────────────────────────
+  //
+  // Four surfaces caption the same list: the canvas, the Edit Pack footer's
+  // progress card, the weight card and the pack-advice card. Until this seam
+  // existed they were synchronised by WHERE a change happened to be noticed —
+  // each writer re-mounted the canvas and the canvas re-mounted everyone — so
+  // a write that did not repaint the canvas (the advice card's own actions) or
+  // a change with no write at all (a strategy switch rewrites the MODE and
+  // writes nothing) left the companions captioning the previous list (user
+  // report: switch manual → "Show Recommendations" and the footer still read
+  // "No items in your checklist yet", all three bulk actions disabled, badge 0).
+  //
+  // So the channel is raised where the list is actually DECIDED, which is two
+  // places and only two: `_writeChecklist` (every write — the mutation seam, the
+  // one-shot Undo's restore, a reset, and any other surface's write) and
+  // `_setGearMode` (a mode that really changed). Both sit below the widget and
+  // below the advice card, so no surface has to remember to announce anything.
+  //
+  // It is a SUBSCRIBER LIST rather than a document event on purpose: the
+  // audience is in this module graph, `td:gear-closet-changed` already carries
+  // the pack↔closet two-way signal for the Hydration planner (a different
+  // meaning, not a second thing to guess at), and a module-scoped channel is
+  // exercisable in a plain test sandbox with no `CustomEvent` fake standing in
+  // for the real thing.
+  var _packListSubs = [];
+  var _packListPending = false;
+  var _packListReasons = [];
+
+  /** Subscribe to the list-change channel. Returns an unsubscribe function. */
+  function onPackListChanged(fn) {
+    if (typeof fn !== 'function') return function () {};
+    _packListSubs.push(fn);
+    var live = true;
+    return function () {
+      if (!live) return;
+      live = false;
+      var at = _packListSubs.indexOf(fn);
+      if (at !== -1) _packListSubs.splice(at, 1);
+    };
+  }
+
+  function _packListDeliver() {
+    _packListPending = false;
+    var reasons = _packListReasons.slice();
+    _packListReasons = [];
+    // Snapshot + iterate by index: a subscriber that unsubscribes (or
+    // subscribes) during delivery must not shift the list under the loop.
+    var subs = _packListSubs.slice();
+    for (var i = 0; i < subs.length; i++) {
+      try { subs[i]({ reasons: reasons }); } catch (_) {}
+    }
+  }
+
+  function _emitPackListChanged(reason) {
+    var why = String(reason || 'change');
+    if (_packListReasons.indexOf(why) === -1) _packListReasons.push(why);
+    if (_packListPending) return;
+    _packListPending = true;
+    // DEFERRED, and coalesced — both are load-bearing:
+    //
+    // Deferred because every writer repaints its OWN surface synchronously
+    // right after the write, and the companions caption what that surface
+    // PAINTED — the modal footer counts the rendered rows, not the stored map.
+    // Announcing synchronously would have every companion re-read the previous
+    // list, i.e. the same staleness class this seam was built to remove, one
+    // tick earlier.
+    //
+    // Coalesced because one user action is several writes: the advice card's
+    // "add every suggestion" is one `gearPackChecklistMutation('add')` per
+    // item, and N deliveries would mount the weight card N times.
+    var run = function () { _packListDeliver(); };
+    try {
+      if (typeof queueMicrotask === 'function') queueMicrotask(run);
+      else if (typeof Promise === 'function') Promise.resolve().then(run);
+      else setTimeout(run, 0);
+    } catch (_) { run(); }
+  }
+
   // Persist the live checklist AND invalidate the gear confirmation. Every
   // pack mutation funnels through here, so any change after "Gear checklist
   // confirmed" forces a re-confirmation (user request): clearing
@@ -476,6 +554,9 @@
         window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
       }
     } catch (_) {}
+    // The list itself is now different — announce it on the pack's own channel
+    // (see `_emitPackListChanged`), so every surface captioning it can re-read.
+    _emitPackListChanged('write');
   }
 
   function _invalidateGearConfirmation() {
@@ -1698,7 +1779,13 @@
     var m = String(mode || '').trim().toLowerCase();
     if (m === 'balanced') m = 'recommended';
     if (m !== 'manual' && m !== 'recommended' && m !== 'ultralight') return _gearMode();
+    var before = _gearMode();
     try { if (window.localStorage) window.localStorage.setItem('td_gear_pack_strategy', m); } catch (_) {}
+    // A mode is half of what the list IS: the strategies decide which rows the
+    // pack shows, and this seam is the ONLY writer of the key. A write of the
+    // value already stored changes nothing, so it announces nothing — a
+    // re-render that re-writes the same mode must not refresh every companion.
+    if (m !== before) _emitPackListChanged('mode');
     return m;
   }
 
@@ -4588,4 +4675,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };

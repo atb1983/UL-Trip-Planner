@@ -117,10 +117,17 @@ function _tierWord(which) {
         '<div class="summary-cat-items">';
       for (var r = 0; r < list.length; r++) {
         var row = list[r];
+        // A ghost row is a placeholder the user packed from a recommendation, so
+        // it carries the SAME NOT IN CLOSET badge the pack row carries (and the
+        // dict's own tooltip). A summary that lists it as an ordinary packed
+        // item is a list claiming it is in the closet when it is not.
+        var ghostBadge = row.item && row.item._ghost === true
+          ? '<span class="gp-badge gp-badge-missing" title="' + _esc(_tR('widget.gearPack.badge.recGhost', 'Packed as a placeholder. Add it to the closet to make it real.')) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
+          : '';
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
           '<div><span style="font-weight:750; color:#fff;">' + _esc(row.name) + '</span> ' +
-          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span></div></div>' +
+          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span>' + ghostBadge + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
@@ -215,6 +222,13 @@ function _tierWord(which) {
       '.summary-item-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:8px 0!important;border-bottom:1px solid #e8eef4!important;break-inside:avoid;page-break-inside:avoid;color:#172033!important}' +
       '.summary-item-row:last-child{border-bottom:0!important}.sum-item-left{gap:10px!important}.summary-item-visual{width:30px!important;height:30px!important;flex-basis:30px!important;border-radius:7px!important;background:#eef5f7!important}' +
       '.summary-item-row>div:last-child{color:#172033!important}.sum-role-badge{font-size:8px!important}' +
+      // The Category Distribution card keeps its OWN dark chrome in the PDF
+      // rather than being re-themed: its text is light, so surviving a white
+      // sheet would mean overriding every `.gc-*` colour, while the dark block
+      // is legible as it stands — and this document already sets
+      // `print-color-adjust:exact`, so the gradient prints. Only what a page
+      // break or a hover could damage is neutralised.
+      '.gc-card{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important;transition:none!important;overflow:hidden!important}' +
       // The footer is app chrome (Print / Copy / Done) — never part of the PDF.
       '.summary-modal-footer,.gop-mcp-close{display:none!important}' +
       '</style></head><body>' + (modalHtml || '') + '</body></html>';
@@ -349,10 +363,23 @@ function _tierWord(which) {
       '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
     var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>';
+    // The Category Distribution card's host. This dock is the card's ONLY home:
+    // the Gear Checklist used to mount it into the modal's side column, and that
+    // slot now belongs to the pack advice card. Present only when there is a pack
+    // to distribute — the `summary-empty` branch above already speaks for an
+    // empty checklist, and two empty states in one dialog is one too many.
+    //
+    // Mounted on OPEN by `_mountSummaryCategoryCard`, never here: the Gear
+    // Checklist rebuilds this whole overlay's markup on every checklist paint, so
+    // a build-time mount would re-mount the card into a fresh hidden node on
+    // every pack tick and pay the no-rebuild contract for a surface nobody is
+    // looking at. The optimizer's simulator summary is NOT this builder — it
+    // renders its own `.pack-summary-modal` — so it has no dock and no card.
+    var catHost = model.count ? '<div data-gp-summary-category></div>' : '';
     return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
       '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
-      metrics + '<div class="summary-modal-body">' + body + '</div>' +
+      metrics + '<div class="summary-modal-body">' + catHost + body + '</div>' +
       // Footer actions. Print / PDF and Copy Checklist are NOT optional
       // chrome here — a pack summary you cannot take off the device is half a
       // feature, and this modal is the one a user opens mid-trail to read what
@@ -364,6 +391,34 @@ function _tierWord(which) {
         '<button type="button" class="gop-mcp-btn" data-gp-summary-copy style="max-width:140px;">📋 ' + _tR('widget.gearpack.copyChecklist', 'Copy Checklist') + '</button>' +
       '</div>' +
       '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" ' + closeAttr + ' style="max-width:100px;">' + _tR('widget.gearpack.done', 'Done') + '</button></div></div>';
+  }
+
+  // ── The Category Distribution card's mount seam ─────────────────────────
+  // ONE pair for every host of the shared summary, so the distribution cannot
+  // end up mounted by one host and missing from another. Both live hosts (the
+  // Gear Checklist's own overlay and the weight card's) call these at open/close;
+  // the card itself is the same `.gc-card` GearCategoryWidget has always
+  // rendered, with its own empty state, so neither helper invents copy.
+  // Idempotent by construction: the widget's own "same model + a live card →
+  // return" path backs the `.gc-card` guard below, which is what keeps a
+  // re-open (or a second wiring pass) from stacking two cards in one dock.
+  function _mountSummaryCategoryCard(root) {
+    if (!root || typeof root.querySelector !== 'function') return false;
+    var host = null;
+    try { host = root.querySelector('[data-gp-summary-category]'); } catch (_) { return false; }
+    if (!host) return false;
+    try { if (host.querySelector && host.querySelector('.gc-card')) return true; } catch (_) {}
+    if (typeof window === 'undefined' || typeof window.mountGearCategoryWidget !== 'function') return false;
+    try { window.mountGearCategoryWidget(host); return true; } catch (_) { return false; }
+  }
+
+  function _unmountSummaryCategoryCard(root) {
+    if (!root || typeof root.querySelector !== 'function') return false;
+    var host = null;
+    try { host = root.querySelector('[data-gp-summary-category]'); } catch (_) { return false; }
+    if (!host) return false;
+    if (typeof window === 'undefined' || typeof window.unmountGearCategoryWidget !== 'function') return false;
+    try { window.unmountGearCategoryWidget(host); return true; } catch (_) { return false; }
   }
 
   // Legacy body export retained for callers that only need the shared body;
@@ -1816,4 +1871,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };

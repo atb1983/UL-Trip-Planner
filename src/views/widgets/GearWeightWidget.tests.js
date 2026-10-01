@@ -923,6 +923,75 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
     ov._handlers.click({ target: ov });
   });
 
+  await tester.group('the Summary lists every PACKED row \u2014 a ghost placeholder included (user report)', (t) => {
+    // User report: "I have elements packed but I don't see them in the summary",
+    // pressing the Edit Pack modal footer's `data-gw-summary` button.
+    //
+    // Measured cause: the footer opens THIS host with the gear UNIVERSE
+    // (`_getGearItems()` = plan \u222A closet), and a ghost-packed NOT-IN-CLOSET row
+    // is in neither \u2014 so `_packSummaryModel` had no row to iterate and dropped
+    // it silently, weights and totals included (the same dialog lists it
+    // correctly when the pack's own canvas overlay opens it, because that list
+    // already carries ghost rows: the same dialog disagreed with itself
+    // depending on who opened it).
+    //
+    // The host now merges ghosts into whatever list it is handed
+    // (`_withGhostRows`), which is why this test calls the host DIRECTLY with
+    // the footer's arguments rather than a button: the seam is the host, not the
+    // button, and both callers inherit the fix.
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, Softshell: true }),
+        // wt: 0 on purpose — a ghost's weight is `_ghostWeight`'s decision, not
+        // the placeholder's, and a 0 g row is still a row the user packed.
+        'td_gear_packed_missing': JSON.stringify({ Softshell: { cat: 'Clothing', wt: 0 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const ov = {
+      _html: '', _handlers: {}, _parent: null,
+      className: '',
+      set innerHTML(v) { this._html = String(v); },
+      get innerHTML() { return this._html; },
+      setAttribute() {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      querySelector() { return null; },
+      focus() {},
+      get parentNode() { return this._parent; },
+      set parentNode(v) { this._parent = v; },
+    };
+    const bodyNode = {
+      _children: [],
+      appendChild(node) { this._children.push(node); node.parentNode = this; },
+      removeChild(node) { const i = this._children.indexOf(node); if (i !== -1) this._children.splice(i, 1); node.parentNode = null; },
+    };
+    sb.sandbox.document.createElement = function () { return ov; };
+    sb.sandbox.document.body = bodyNode;
+
+    // Exactly what the Edit Pack modal footer's Summary button sends.
+    const universe = sb.sandbox._getGearItems();
+    t.assert(universe.map((i) => i.name || i.item).indexOf('Softshell') === -1,
+      'precondition: the universe handed over really does NOT contain the ghost');
+    sb.sandbox.window._gwOpenPackSummary(universe, { Tent: true, Softshell: true });
+    const html = ov.innerHTML;
+    t.assert(html.indexOf('Softshell') !== -1 && html.indexOf('Tent') !== -1,
+      'the summary lists every PACKED row \u2014 the ghost no longer vanishes');
+    t.assert(html.indexOf('NOT IN CLOSET') !== -1 &&
+      html.indexOf('Packed as a placeholder') !== -1,
+      'the placeholder says so, with the pack row\'s own badge and tooltip (not listed as if it were in the closet)');
+    t.assert((html.match(/summary-item-row/g) || []).length === 2,
+      'both rows are counted exactly once \u2014 a ghost is never doubled');
+
+    // A list that ALREADY carries the ghost (the pack canvas path) is unchanged.
+    const withGhost = universe.concat([{ name: 'Softshell', _name: 'Softshell', weight: 320, _ghost: true }]);
+    sb.sandbox.window._gwOpenPackSummary(withGhost, { Tent: true, Softshell: true });
+    t.assert((ov.innerHTML.match(/summary-item-row/g) || []).length === 2 &&
+      (ov.innerHTML.match(/Softshell/g) || []).length === 1,
+      'a list that already carries the ghost row is untouched (no second copy, no double weight)');
+    ov._handlers.click({ target: ov });
+  });
+
   await tester.group('BPW crossing under 4.5 kg celebrates the hero number (mockup scaleCelebrate)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
