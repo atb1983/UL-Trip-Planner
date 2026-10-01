@@ -135,6 +135,13 @@
   .pop-row[aria-checked="true"] .pop-ico { color: var(--accent-purple); }
   .pop-t { font-weight: 600; font-size: 13px; }
   .pop-hint { display: block; color: var(--text-tertiary); font-size: 11.5px; margin-top: 2px; }
+  /* "Your pack" is the BASE state — no overlay is on — so it carries no switch
+     pill. A switch means "this overlay is showing"; its absence means "nothing is
+     overlaid". It is still a radio and still aria-checked, so the selected state
+     is announced exactly as the other two are. */
+  .pop-row-base { border-left: 2px solid var(--border-strong); }
+  .pop-row-base[aria-checked="true"] { border-left-color: var(--accent-purple); }
+
   /* switch-looking, but the state is still one-of-N in the accessibility tree */
   .sw { flex: none; width: 32px; height: 18px; margin-left: auto; margin-top: 2px;
         border-radius: 999px; border: 1px solid var(--border-strong);
@@ -471,13 +478,12 @@ inventing a second set of rules.
     </button>
     <div class="card-body">
 <div class="pop" role="dialog" aria-label="Pack strategy options">
-  <div class="pop-h">Which list</div>
+  <div class="pop-h">Your pack, or an overlay</div>
   <div role="radiogroup" aria-label="Which list">
-    <button type="button" class="pop-row" role="radio" aria-checked="true" tabindex="0" data-gp-strategy="manual">
+    <button type="button" class="pop-row pop-row-base" role="radio" aria-checked="true" tabindex="0" data-gp-strategy="manual">
       <svg class="ul-ico-svg mock-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'<path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3L5 17"></path><path d="m14.5 7.5 2 2"></path></svg>
-      <span><span class="pop-t">Manual</span>
+      <span><span class="pop-t">Your pack</span>
         <span class="pop-hint">Your own pack. Starts empty, no suggestions.</span></span>
-      <span class="sw" aria-hidden="true"></span>
     </button>
     <button type="button" class="pop-row" role="radio" aria-checked="false" tabindex="-1" data-gp-strategy="recommended">
       <svg class="ul-ico-svg mock-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>
@@ -677,6 +683,14 @@ it is the only recovery from a bulk write. The card's "Add all to checklist"
 mis-tap destroy a hand-built pack. Spec §9.4.
 </p>
 <p class="note">
+<p class="note">
+<strong>Base state plus one overlay.</strong> "Your pack" is not a third peer — it
+is the <em>absence</em> of an overlay, which is exactly why it gets no switch pill.
+A switch means "this overlay is showing"; no switch means nothing is overlaid. Both
+switches off plus the plain row highlighted reads as Your pack. The stored value
+stays <code>manual</code>: a <strong>label</strong> change only, with no migration,
+because a user data key is never renamed for a wording preference.
+</p>
 <strong>Persisted already.</strong> The selection writes
 <code>td_gear_pack_strategy</code> via <code>_setGearMode</code>
 (<code>GearPackCore.mjs:1626</code>), read by <code>_gearMode</code> (":1611"), which
