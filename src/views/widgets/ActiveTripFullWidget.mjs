@@ -499,6 +499,26 @@ function _injectActiveTripStyles() {
     // Card hairline mirrors .br-card: a soft color-mix fade of the accent
     // (strong at the left edge → transparent right), not a hard color bar.
     '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, color-mix(in srgb, var(--atf-acc, #10b981) 70%, transparent) 0%, color-mix(in srgb, var(--atf-acc, #10b981) 18%, transparent) 100%); opacity:0.8; }' +
+    // ── Status card compaction (user request: "a bit more compact, height
+    // wise"). Measured, not guessed: the full card is 223px, and the harness
+    // could not measure it faithfully — atf-status-window and atf-status-next
+    // need state==='active' AND a next waypoint, so a live read there covered 3
+    // of the 5 blocks and read 132px. These numbers come from rendering the SAME
+    // markup against the SAME rules outside that data dependency.
+    //
+    // Scoped to the status card: `.atf-card` is shared with the Conditions and
+    // Quick Log cards, so trimming its padding here would silently resize two
+    // surfaces nobody asked about.
+    '.atf-card[data-atf-card="status"] { padding:12px; }' +
+    // The "Next Stop" caption was a whole row of its own above the stop name.
+    // It is a CAPTION, not a control, so it belongs inline with the thing it
+    // captions — and the "All Stops →" door moves to the right of that same row,
+    // so the header row disappears without deleting anything inside it. The label
+    // stays real translated DOM text (no ::before), so nothing that reads the
+    // stop name, or a screen reader, loses it.
+    '.atf-status-next-row { margin-top:0; align-items:center; }' +
+    '.atf-status-next-name { display:flex; align-items:baseline; }' +
+    '.atf-status-next-lbl { display:inline-flex; margin-right:6px; }' +
     '.atf-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }' +
     '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:9px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
     '.atf-card-action { font-size:10px; color:var(--atf-acc, #06b6d4); cursor:pointer; font-weight:700; white-space:nowrap; margin:0; width:auto; }' +
@@ -659,9 +679,9 @@ function _injectActiveTripStyles() {
     // itinerary meta; live shows elapsed time, next waypoint, route and
     // hydration summaries — the widget reads as a real mission status.
     '.atf-status-hero { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
-    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:19px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; }' +
+    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:18px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; }' +
     '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; }' +
-    '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }' +
+    '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
     '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:132px; max-width:200px; }' +
     '.atf-status-ret { font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
     '.atf-status-ret b { color:#fff; font-family:var(--font-mono, monospace); font-weight:800; }' +
@@ -672,15 +692,15 @@ function _injectActiveTripStyles() {
     '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
     // Next Waypoint, merged into the status card: a ruled sub-row so it reads
     // as the same card's detail, not a second card (user request).
-    '.atf-status-next { margin-top:10px; padding-top:9px; border-top:1px solid rgba(255, 255, 255, 0.08); }' +
+    '.atf-status-next { margin-top:8px; padding-top:7px; border-top:1px solid rgba(255, 255, 255, 0.08); }' +
     '.atf-status-next-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
     '.atf-status-next-lbl { display:inline-flex; align-items:center; gap:5px; font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary, #64748b); }' +
     '.atf-status-next-link { margin:0; width:auto; padding:3px 8px; border-radius:6px; border:1px solid rgba(6, 182, 212, 0.35); background:rgba(6, 182, 212, 0.1); color:#67e8f9; font-size:10px; font-weight:800; cursor:pointer; white-space:nowrap; }' +
     '.atf-status-next-link:hover { filter:brightness(1.15); }' +
     '.atf-status-next-link:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; }' +
-    '.atf-status-next-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }' +
+    '.atf-status-next-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }' +
     '.atf-status-next-id { min-width:0; }' +
-    '.atf-status-next-name { font-size:13.5px; font-weight:800; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
+    '.atf-status-next-name { font-size:12.5px; font-weight:800; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
     '.atf-status-next-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); margin-top:2px; }' +
     '.atf-status-next-elev { text-align:right; flex-shrink:0; }' +
     '.atf-status-next-elev-val { font-family:var(--font-display, "Sora", sans-serif); font-size:14.5px; font-weight:850; color:#6ee7b7; }' +
@@ -2728,20 +2748,19 @@ function mountActiveTripFull(slotEl, props) {
   // carries none to subtract from.
   var statusNextHtml = (state === 'active' && nextWp)
     ? '<div class="atf-status-next" id="atf-status-next">' +
-        '<div class="atf-status-next-hd">' +
-          '<span class="atf-status-next-lbl">' +
-            _esc(_t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
-          // The door to the itinerary is a real control (it used to be a
-          // click-handled <span>, unreachable by keyboard); offered only when
-          // the Route tab actually exists.
-          // The count lives in the chips above (📍 n stops), so the door does
-          // not restate it — one card, one statement of one fact.
-          (tabRouteOn ? '<button type="button" class="atf-status-next-link" data-jump-tab="route">' +
-            _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' →</button>' : '') +
-        '</div>' +
+        // ONE row, not two. The caption and the door used to share a header row
+        // ABOVE the stop name, which cost a whole row (19px + its margin) for a
+        // caption and a button. The caption is a caption, so it now sits inline
+        // with the thing it captions and the door takes the row's right side —
+        // the header row disappears without deleting anything inside it.
+        // The label stays real translated DOM text (never a ::before), so a
+        // screen reader and any test reading the stop name both keep working.
         '<div class="atf-status-next-row">' +
           '<div class="atf-status-next-id">' +
-            '<div class="atf-status-next-name">' + _esc(nextWp.name) + '</div>' +
+            '<div class="atf-status-next-name">' +
+              '<span class="atf-status-next-lbl">' +
+                _esc(_t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
+              _esc(nextWp.name) + '</div>' +
             // Only when there IS a distance: the old placeholder ("Next trail
             // target") restated the row's own label.
             (nextWp.dist != null
@@ -2761,6 +2780,14 @@ function mountActiveTripFull(slotEl, props) {
                     : _t('widget.activeTrip.status.elevation', 'elevation')) + '</div>' +
               '</div>'
             : '') +
+          // The door to the itinerary is a real control (it used to be a
+          // click-handled <span>, unreachable by keyboard); offered only when
+          // the Route tab actually exists. It now takes this row's right side
+          // instead of a header row of its own. The count lives in the chips
+          // above (📍 n stops), so the door does not restate it — one card, one
+          // statement of one fact.
+          (tabRouteOn ? '<button type="button" class="atf-status-next-link" data-jump-tab="route">' +
+            _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' →</button>' : '') +
         '</div>' +
       '</div>'
     : '';
