@@ -150,7 +150,23 @@ Design decisions taken:
 5. **Apply writes immediately.** No confirm step, per the user's decision. Worth
    re-testing on a real 16-item checklist: an accidental tap is one undo away at
    best, and the shared confirmation dialog exists if that proves wrong.
-6. **The strategy chip LIVES IN THE NEW CARD** (and stays in the pack too — both
+6. **The card is MODE-AWARE, and the mode decides what it says.** Manual means
+   the user chose every item, so the only useful help is swaps. Recommended is a
+   *list* that deliberately writes nothing, so the help is "show me". Ultralight
+   rebuilds the pack, so the help is "accept it". The card mirrors the chip's
+   existing semantics — it must not invent a second set of rules, and `recommended`
+   must keep writing nothing (§5a).
+7. **The card offers the chip's own two CTAs** — "Show recommendations" (list
+   only) and "Add all to checklist" for Ultralight, identical to what tapping the
+   chip does. One behaviour, surfaced twice; not two behaviours.
+8. **The card is COLLAPSIBLE.** State persists under its own
+   `td_pack_advice_expanded` key, wired with the ONE shared toggle
+   (`js/card-toggle.mjs` → `.br-card-toggle`, styled by the single rule set in
+   `src/styles/styles/_panel-primitives.css`). A **missing key means expanded**, per
+   that contract, so the card earns its place on first sight. Wire on every build;
+   do not re-wire over a patched card. A second owner or a local CSS copy fails
+   `src/styles/styles.tests.js` rule 10.
+9. **The strategy chip LIVES IN THE NEW CARD** (and stays in the pack too — both
    write through the single owner `_gearMode()`). It moves out of the pack widget.
    See the consequences in §5b.
 
