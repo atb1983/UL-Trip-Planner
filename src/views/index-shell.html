@@ -650,6 +650,7 @@
        bridge AT CALL TIME, so this include is not an order dependency: see
        src/stores/lastApiResult.mjs and npm run audit:include-order. -->
   <script><?!= include('src/stores/lastApiResult.mjs'); ?></script>
+  <!-- The ONE owner of the trip LIFECYCLE (the isMissionLocked /
        isMissionCompleted pair plus their two persisted keys — they are two
        projections of one three-state fact: none / locked / completed). Loaded
        here, right after lastApiResult, because five files used to re-spell the
@@ -1849,6 +1850,7 @@
     import '/js/widgets/TipsFullWidget.mjs';
     import '/js/widgets/TripDialerWidget.mjs';
     import '/js/widgets/TripDialerFullWidget.mjs';
+
     // The ONE owner of the collapsible-card toggle (js/card-toggle.mjs). The
     // widgets below IMPORT it, but src/panels/BriefingPanel.mjs is an INLINED
     // include and cannot — the build strips an inlined include's import lines
