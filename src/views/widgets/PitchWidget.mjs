@@ -791,7 +791,7 @@
       '<div class="pw-cond-row">' +
         '<span class="pw-cond-chip"><span style="color:' + windColor + ';">💨</span> ' + Math.round(d.windSpeed) + ' km/h</span>' +
         '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span> ' + Math.round(d.temp) + '°C</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '️</span> ' + Math.round(d.rain) + '%</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span> ' + Math.round(d.rain) + '%</span>' +
       '</div>';
   }
 

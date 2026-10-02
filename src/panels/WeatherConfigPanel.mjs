@@ -207,7 +207,7 @@ function weatherConfigPanelMount(slotEl) {
     + '<div class="weathcfg">'
     +   '<div class="cfg-save-badge" data-weathcfg-save hidden></div>'
     +   '<div class="weathcfg-head">'
-    +     '<span class="weathcfg-head-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</span>'
+    +     '<span class="weathcfg-head-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span>'
     +     '<div class="weathcfg-head-copy">'
     +       '<div class="weathcfg-head-kicker">Detailed Forecast</div>'
     +       '<div class="weathcfg-head-title">Weather settings</div>'

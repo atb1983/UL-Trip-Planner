@@ -1541,7 +1541,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="pill-grid" id="jw-weather-grid">' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '️</span>Rain</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>Rain</button>' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
             '</div>' +
             '<div class="picker-row">' +

@@ -789,14 +789,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <!-- v2 inline metrics (was .td-env-wx-tiles grid below banner) -->
           <span class="td-env-wx-metrics">
             <span class="td-env-wx-tile">
-              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}️</span>
+              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}</span>
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
                 <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
               </span>
             </span>
             <span class="td-env-wx-tile">
-              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}️</span>
+              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}</span>
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
                 <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
@@ -845,7 +845,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <!-- Nowcast (v2): compact inline row directly below the action pills,
          sharing the same block instead of a separate bordered section. -->
     <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
-      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}️</div>
+      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}</div>
       <div class="td-nowcast-copy">
         <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
         <span class="td-nowcast-detail" data-bind="nowcast-detail"></span>

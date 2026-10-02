@@ -1046,7 +1046,7 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21\uFE0F', 'Weather Detail'
   var TEMPLATE = '' +
     '<div class="at-insp-panel" id="at-insp-weather">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon">' + ((window.UL_ICONS || {}).svgThermometer || '') + '\uFE0F</span>' +
+        '<span class="at-insp-panel-icon">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span>' +
         '<span class="at-insp-panel-title">Weather Detail</span>' +
         '<span class="at-insp-panel-badge">Conditions</span>' +
       '</div>' +

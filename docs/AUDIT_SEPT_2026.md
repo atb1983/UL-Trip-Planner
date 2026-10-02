@@ -19004,3 +19004,88 @@ block is always a bug.
   capsule redesign, not a control fix — the hit area now matches the floor without it.
 - `check:public-freshness` is transiently red on `public/index.html` / `public/js/panels/GearOptimizerPanel.mjs`
   from a concurrent session's edit made seconds after this build; this change touches no other served file.
+
+### §25.105 — Two gates that could not see the defects they were standing next to
+
+§25.104 ended with two recorded gate gaps. Both are closed here, and both were found the same way: a defect that
+**several green gates reported as clean**.
+
+#### Gap A — `audit:emoji-presentation` could not see an orphan U+FE0F, and the tree was full of them
+
+The occurrence loop did `continue` on VS16, so a selector with **no pictograph in front of it** was not an
+occurrence at all. That is why the §25.104 explanation I first wrote was wrong: selecting U+26C5 there had not
+made the audit demand the selector tree-wide — the U+26C5 warning family reads 0 with the character present and 0
+without it. "The audit said nothing" was true and useless.
+
+`findOrphanSelectors()` is a separate export (the existing `scanSource` contract is untouched, which matters because
+six self-test rows read it as an array). The rule needs no new classification: **a legitimate selector always
+follows a pictograph**, which is the same pairing rule 1 already uses, so "previous codepoint below U+2000" is the
+whole test. Astral bases are handled by skipping the low surrogate, so a surrogate pair does not read as two units.
+
+**Then the gate found 18 more.** Every one is the same fossil: a leftover U+FE0F after an inline-SVG interpolation
+(`svgCloudSun || ''` + selector), which is what the emoji→SVG migration left behind when it replaced a bare emoji.
+The sibling lines make it obvious — `PitchGuidePanel` has `⛈️` still an emoji, `svgWind || ''` + orphan selector,
+and `svgMountain` clean; `JournalWidget` has `⛅`, `svgCloudRain || ''` + orphan, `💨`. All 18 are removed, in both
+the literal and the `\uFE0F` escape spelling. Only the Active Trip stepper's was user-visible (an announced empty
+glyph in a button's accessible name); the rest were inert, and they were inert **because** nothing measured them.
+
+Falsified, not assumed: with one orphan selector re-added, the CLI exits 1 and the self-test reports 61/1 naming the
+file and line; restored, both are green.
+
+#### Gap B — `check:html-scripts` stripped the very comment that broke the app
+
+`<!-- ... -->` **inside a template literal is not a comment to the browser** — it is string content. So a backtick in
+one ends the literal, and the rest of the sentence is parsed as code. The tool strips HTML comments before parsing
+(necessarily — that is how it stops a `<script>` mentioned in prose from being read as a tag), so it removed the
+comment that was doing the damage and reported "All inline scripts parse" on a build that could not boot.
+
+The rule needs no lexer: **parse each body twice** — once as the tool sees it (comments stripped) and once with them
+left in — and fire when stripping is what makes the body parse. A comment at the top level of a classic script is
+legal (Annex B) and parses identically either way, so ordinary comments never fire it.
+
+**What it can and cannot see, stated in the source and the self-test rather than glossed.** This is a parse
+*differential*, not a lint: it fires when a comment actually changes the parse, which is the case that matters
+(the app does not boot). A comment that happens to re-parse as valid JavaScript is invisible to it. In a four-line
+fixture even a *balanced* pair of backticks re-parses as arithmetic on a string — measured — so the fixtures use the
+minimal reproduction, a **lone** stray backtick, and the balanced-pair case is not claimed. The real failures surfaced
+only because a 1,300-line template made the mis-parse cascade.
+
+The check also proves its own instrumentation is live. `extractInlineScripts(html, { keepComments: true })` was
+**silently ignored** on the first attempt — the option never reached the body, so the differential compared
+stripped-vs-stripped and always passed. A no-op option turns a gate into a tautology, so the parameter is now
+applied at the call site with a comment saying why it must not be, and the self-test's positive row exists to catch
+that regression.
+
+Ten rows, every one over a temp fixture (§6.5): the stray backtick fails **and the message says why** ("an HTML
+comment inside this script is carrying syntax", with the comment quoted and the reason — the fix is not obvious from
+"parse error"); an interpolation opener and an apostrophe inside such a comment **pass**, because both are legitimate
+template syntax and a rule that flagged them would cry wolf; a top-level HTML comment and a backtick in a `//`
+comment pass; an ordinary syntax error still fails; a realistic heavily-commented template passes; the live tree
+passes with its banner unchanged.
+
+#### Verification
+
+- `audit:emoji-presentation` — 0 findings, 94 warnings (unchanged, as measured); **the orphan family is 18 → 0**.
+- `scripts/audit-emoji-presentation.tests.js` — **62 passed, 0 failed** (was 44), eleven new rows: escape and literal
+  spellings, a correctly paired emoji, braced and surrogate-pair forms, a selector in a comment (not scanned, and
+  the reason why), one at the start of a literal, an astral base still counting as a base, the finding reaching the
+  audit with a file:line, and a paired emoji not being a finding.
+- `scripts/check-inline-scripts.tests.js` — **10 passed, 0 failed**, and auto-discovered by `run-all-tests.mjs`
+  (no package.json change needed; the emoji self-test was already discovered too).
+- `npm test` — **926/929**, and the three failures are the same pre-existing ones measured before this session
+  started: `audit-font-contract.tests.js` (the repo is over its font baseline), one assertion in
+  `server/rpc/gear-rename-collision.tests.js` (it pins a retired inline `setItem`), and
+  `src/panels/panel-content.tests.js` (owned by a concurrent session). No new failures.
+- `npm run lint` — 0 errors, 5 pre-existing warnings. `check:html-scripts` 137 files / 244 scripts parse.
+  `npm run build` → `check:public-freshness` re-stamped.
+
+#### Notes / follow-ups
+
+- The 18 orphans were all one pattern, which is worth stating as a migration rule rather than a cleanup: **when an
+  emoji is replaced by an inline SVG, the emoji's U+FE0F has to go with it.** Half the sites still carry the pair
+  (the emoji AND the SVG) in different branches, which is correct; the orphan is the case where only the fossil
+  survived.
+- Gap B's remaining blind spot is honest and recorded: a comment that changes nothing about the parse cannot be
+  flagged by a differential. A stricter version would need a real lexer that knows whether it is inside a literal.
+- Both gates are now demonstrably falsifiable on the defects they were written for, which is the only property that
+  makes a gate worth trusting — and both were found by driving the app, not by reading a check.
