@@ -152,9 +152,31 @@
     window.__WIDGET_CAT_LABELS = { all: 'All', weather: 'Weather', planning: 'Planning', trips: 'Trips', discovery: 'Discovery', gear: 'Gear', celestial: 'Celestial', activity: 'Activity' };
     window.__WIDGET_CAT_ICONS = { all: '▦', weather: '🌤️', planning: '📋', trips: '🏔️', discovery: '🧭', gear: '🎒', celestial: '🌙', activity: '📈' };
 
-    // NOTE: every pluginId here must be a real plugin id declared in
-    // fixtures/plugin-surfaces.json5 (enforced by scripts/audit-widget-plugin-mappings.mjs).
-    // The gallery hides any widget whose owning plugin is unknown or disabled.
+    // ── The plugin DISPLAY maps (check 7 of audit:widget-plugins) ───────
+    //
+    // Every key below must be a real plugin id from
+    // fixtures/plugin-surfaces.json5, and every plugin that owns a gallery
+    // widget must appear in BOTH maps. The gallery hides any widget whose
+    // owning plugin is unknown or disabled, and it labels a group through
+    // `widget.gallery.plugin.<id>` → __WIDGET_PLUGIN_LABELS → the raw id, so
+    // a missing entry is a group header that reads "adventureTeam".
+    //
+    // The three maps are NOT the same kind of fact, and the gate treats them
+    // differently on purpose:
+    //
+    //   __WIDGET_PLUGIN_ICONS  — a COPY of each plugin's `icon`. The fixture
+    //     owns it (the generated `pluginList` carries the same value), so the
+    //     gate holds this map to byte-equality: change the fixture, not here.
+    //   __WIDGET_PLUGIN_LABELS — deliberately NOT the fixture's `label`. This
+    //     is the gallery's own shorter vocabulary ("Weather" where the plugin
+    //     is "Detailed Forecast", "Map" for "In-App Map"), so the gate checks
+    //     its shape and never its words. Seven plugins carry no label
+    //     (statusBar, ultralight, mock, adventureTeam, activities, network,
+    //     notifications) because none of them owns a widget; a widget added
+    //     under any of them fails the gate until it gets one.
+    //   __WIDGET_PLUGIN_SVG (below) — twenty hand-written filenames, checked
+    //     for existence, because a rename in the assets directory would
+    //     otherwise break every gallery glyph at once.
     window.__WIDGET_PLUGIN_LABELS = {
       'weather': 'Weather',
       'history': 'History',
@@ -192,8 +214,6 @@
       'tips': '💡',
       'adventureTeam': '👥',
       'activities': '🏃‍♂️',
-      'nutrition': '🍎',
-      'hydration': '💧',
       'lifetime': '📊',
       'achievements': '🏆',
       'history': '📜',
@@ -203,7 +223,6 @@
       'sponsorslideshow': '💎',
       'statusBar': '📶',
       'ultralight': '🪶',
-      'trends': '📈',
       'journal': '📓',
       'pitch': '⛺',
     };

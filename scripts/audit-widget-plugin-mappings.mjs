@@ -35,6 +35,19 @@
  *      `color` field, and every widget surface `tint` must equal its owning
  *      plugin's color or be a named variant (e.g. 'red-light' for a 'red'
  *      plugin). This enforces the parent-plugin color → widget shade rule.
+ *   7. PLUGIN DISPLAY MAPS — the three maps beside the catalogue in the same
+ *      file (`window.__WIDGET_PLUGIN_LABELS`, `__WIDGET_PLUGIN_ICONS`,
+ *      `__WIDGET_PLUGIN_SVG`). Every key must be a real plugin id; every
+ *      plugin that owns a gallery widget or a registry meta needs a label and
+ *      an icon; the icon map must agree with the fixture's `icon` (it is a
+ *      copy of a fact the fixture owns); every brand SVG must resolve to a
+ *      file that exists. See auditDisplayMaps() for why the label TEXT is
+ *      deliberately not policed.
+ *
+ * Every check states something about a corpus it read, so the run also
+ * reports what it measured (`stats`) and fails below the floors in
+ * DISPLAY_MAP_FLOORS — a renamed global or a truncated fixture must not read
+ * as a clean tree.
  *
  * Usage: node scripts/audit-widget-plugin-mappings.mjs
  */
@@ -61,6 +74,24 @@ const DOC_REF = 'docs/widget-plugin-architecture.md';
  * dashboard catalogue entry, so no dashboard surface ambiguity remains.)
  */
 const KNOWN_UNSURFACED_SLOTS = new Set();
+
+/**
+ * Anti-no-op floors for the display-map checks (check 7).
+ *
+ * Every check below is a statement about a corpus it read, so a corpus that
+ * came back empty — a renamed global, a broken loader, a fixture that parsed
+ * to nothing — would report a clean tree. These are the numbers the sweep is
+ * known to see today; dropping below one of them is a FAILURE, not a quieter
+ * pass. Sized with headroom, never to the exact count.
+ */
+const DISPLAY_MAP_FLOORS = {
+  plugins: 20,          // plugin-surfaces.json5 entries
+  widgets: 20,          // __WIDGETS_CATALOGUE entries
+  ownerPlugins: 10,     // plugins that own a gallery widget or a registry meta
+  labels: 10,           // __WIDGET_PLUGIN_LABELS keys
+  icons: 20,            // __WIDGET_PLUGIN_ICONS keys (every plugin carries a glyph)
+  svg: 10,              // __WIDGET_PLUGIN_SVG keys
+};
 
 /**
  * Parse fixtures/plugin-surfaces.json5 (JSON5: comments + trailing commas).
@@ -93,12 +124,16 @@ function loadPluginSurfaces(filePath = SURFACES_PATH) {
 }
 
 /**
- * Extract window.__WIDGETS_CATALOGUE from src/widgets/widget-catalogue.mjs
- * by evaluating it in a sandbox (same technique as
- * src/widgets/retired-dashboard-widgets.tests.js).
- * @returns {Array<object>} gallery widget entries
+ * Evaluate src/widgets/widget-catalogue.mjs in a sandbox and hand back EVERY
+ * global it published (same technique as
+ * src/views/retired-dashboard-widgets.tests.js) — the gallery catalogue AND
+ * the plugin display maps that hang beside it, which check 7 reads. Returning
+ * one evaluation's globals (rather than only the catalogue) is deliberate: the
+ * maps live in the same file, so a second loader would be a second thing that
+ * can silently stop finding them.
+ * @returns {Record<string, unknown>} the module's window globals
  */
-function loadWidgetCatalogue(filePath = CATALOGUE_PATH) {
+function loadCatalogueGlobals(filePath = CATALOGUE_PATH) {
   const source = fs.readFileSync(filePath, 'utf8');
   const executable = source
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -110,7 +145,14 @@ function loadWidgetCatalogue(filePath = CATALOGUE_PATH) {
   if (!Array.isArray(sandboxWindow.__WIDGETS_CATALOGUE)) {
     throw new Error('widget-catalogue.mjs: window.__WIDGETS_CATALOGUE is not an array after evaluation');
   }
-  return sandboxWindow.__WIDGETS_CATALOGUE;
+  return sandboxWindow;
+}
+
+/**
+ * @returns {Array<object>} gallery widget entries
+ */
+function loadWidgetCatalogue(filePath = CATALOGUE_PATH) {
+  return loadCatalogueGlobals(filePath).__WIDGETS_CATALOGUE;
 }
 
 /**
@@ -137,28 +179,152 @@ function loadRegistryMetas(filePath = META_CATALOGUE_PATH) {
 }
 
 /**
+ * Check 7 — the gallery's plugin DISPLAY maps, which live in the same file as
+ * the catalogue and are read by six surfaces (WidgetsPanel, widget-renderer,
+ * widget-persistence, InspectorSlot, ActiveTripView, PreferencesPanel).
+ *
+ * Three maps, three different kinds of fact:
+ *
+ *   __WIDGET_PLUGIN_ICONS  — a COPY of each plugin's `icon` from the fixture.
+ *     The fixture owns it (the generated `pluginList` carries the same value),
+ *     so this map is held to byte-equality: a divergence is a second copy
+ *     drifting, which is the only way a gate can catch it before a user does.
+ *   __WIDGET_PLUGIN_LABELS — NOT a copy. It is a deliberately SHORTER gallery
+ *     vocabulary ("Weather" where the fixture says "Detailed Forecast", "Map"
+ *     for "In-App Map"), so its TEXT is a product decision and is not policed.
+ *     What can rot is its SHAPE: a key that is not a plugin, or a plugin that
+ *     owns a widget and therefore has a gallery card with no name.
+ *   __WIDGET_PLUGIN_SVG — twenty hand-written filenames under
+ *     `assets/svg/plugins/`. A rename in the assets directory breaks every
+ *     gallery glyph at once and nothing else in the app notices.
+ *
+ * The seven plugins with no label (statusBar, ultralight, mock, adventureTeam,
+ * activities, network, notifications) own NO widget, so nothing reads a label
+ * for them today — that is why only OWNERS are required to have one, and a
+ * widget added under any of the seven fails this check until it gets a label.
+ */
+function auditDisplayMaps({ catalogueGlobals, plugins, pluginIds, ownerIds, errors, projectRoot }) {
+  const pluginById = new Map(plugins.map((p) => [p.id, p]));
+  const maps = {
+    labels: '__WIDGET_PLUGIN_LABELS',
+    icons: '__WIDGET_PLUGIN_ICONS',
+    svg: '__WIDGET_PLUGIN_SVG',
+  };
+  const loaded = {};
+
+  for (const [kind, globalName] of Object.entries(maps)) {
+    const map = catalogueGlobals[globalName];
+    if (!map || typeof map !== 'object' || Array.isArray(map)) {
+      errors.push(
+        `window.${globalName} is missing or is not an object in widget-catalogue.mjs — the gallery's `
+        + `${kind} display map is what names and draws every plugin card, and this check cannot police a map it cannot read.`
+      );
+      loaded[kind] = {};
+      continue;
+    }
+    loaded[kind] = map;
+  }
+
+  // Every key must be a real plugin id. A key that is not one names a plugin
+  // globalIsPluginEnabled() can never enable (it fails closed), so the entry is
+  // unreachable data that reads as coverage.
+  for (const [kind, globalName] of Object.entries(maps)) {
+    for (const key of Object.keys(loaded[kind])) {
+      if (!pluginIds.has(key)) {
+        errors.push(
+          `window.${globalName}['${key}'] is not a plugin id — no such plugin in plugin-surfaces.json5, so `
+          + `globalIsPluginEnabled('${key}') returns false and no surface can ever read this entry. `
+          + `Remove it, or declare the plugin.`
+        );
+      }
+    }
+  }
+
+  // Every plugin that owns a gallery widget or a registry meta needs a name and
+  // a glyph: those are the ids the gallery and the panel credits look up, and
+  // the fallbacks are a raw id ("adventureTeam") and no icon at all.
+  for (const owner of ownerIds) {
+    if (!(owner in loaded.labels)) {
+      errors.push(
+        `plugin '${owner}' owns a gallery widget but window.__WIDGET_PLUGIN_LABELS has no entry for it — the `
+        + `card (and the Active Trip sheet credit) falls back to the raw plugin id.`
+      );
+    }
+    if (!(owner in loaded.icons)) {
+      errors.push(
+        `plugin '${owner}' owns a gallery widget but window.__WIDGET_PLUGIN_ICONS has no entry for it — the `
+        + `card renders with no glyph.`
+      );
+    }
+  }
+
+  // Icon parity with the fixture. This map is a copy; the fixture is the owner.
+  for (const [id, glyph] of Object.entries(loaded.icons)) {
+    const plugin = pluginById.get(id);
+    if (!plugin) continue;
+    if (plugin.icon === undefined || plugin.icon === null || plugin.icon === '') {
+      errors.push(
+        `plugin '${id}' declares no 'icon' in plugin-surfaces.json5, so window.__WIDGET_PLUGIN_ICONS['${id}'] `
+        + `has nothing to agree with. Give the plugin an icon (it is copied into the generated catalogue).`
+      );
+      continue;
+    }
+    if (glyph !== plugin.icon) {
+      errors.push(
+        `window.__WIDGET_PLUGIN_ICONS['${id}'] is '${glyph}' but plugin-surfaces.json5 declares icon `
+        + `'${plugin.icon}' — the fixture is the owner (the generated pluginList carries the same value). `
+        + `Change the fixture, not this copy.`
+      );
+    }
+  }
+
+  // Every brand SVG path must resolve to a file that exists, in the built tree
+  // or its source. These are twenty hand-written filenames; nothing else in the
+  // app would notice a rename.
+  for (const [id, src] of Object.entries(loaded.svg)) {
+    const rel = String(src).replace(/%20/g, ' ');
+    const candidates = [
+      path.join(projectRoot, 'public', rel),
+      path.join(projectRoot, 'src', rel),
+      path.join(projectRoot, rel),
+    ];
+    if (!candidates.some((c) => fs.existsSync(c))) {
+      errors.push(
+        `window.__WIDGET_PLUGIN_SVG['${id}'] points at '${rel}', which does not exist (looked in public/ and src/) — `
+        + `the gallery renders a broken <img> for this plugin.`
+      );
+    }
+  }
+
+  return loaded;
+}
+
+/**
  * Validate the widget ↔ plugin ownership contract.
- * @returns {{ errors: string[], warnings: string[] }} violations; empty errors = valid
+ * @returns {{ errors: string[], warnings: string[], stats: object }} violations; empty errors = valid
  */
 export function auditWidgetPluginMappings({
   surfacesPath = SURFACES_PATH,
   cataloguePath = CATALOGUE_PATH,
   metaCataloguePath = META_CATALOGUE_PATH,
+  projectRoot = PROJECT_ROOT,
 } = {}) {
   const errors = [];
   const warnings = [];
 
   let plugins;
   let widgets;
+  let catalogueGlobals;
   try {
     plugins = loadPluginSurfaces(surfacesPath);
   } catch (e) {
-    return { errors: [e.message], warnings };
+    return { errors: [e.message], warnings, stats: {} };
   }
   try {
-    widgets = loadWidgetCatalogue(cataloguePath);
+    catalogueGlobals = loadCatalogueGlobals(cataloguePath);
+    widgets = catalogueGlobals.__WIDGETS_CATALOGUE;
   } catch (e) {
-    return { errors: [e.message], warnings };
+    return { errors: [e.message], warnings, stats: {} };
   }
 
   const pluginIds = new Set(plugins.map((p) => p.id));
@@ -295,11 +461,49 @@ export function auditWidgetPluginMappings({
     }
   }
 
-  return { errors, warnings };
+  // 7: the plugin DISPLAY maps that hang beside the catalogue in the same
+  //    file — the gallery's names, glyphs and brand SVGs. See
+  //    auditDisplayMaps() for why one of the three is held to byte-equality
+  //    with the fixture and the other two are not.
+  const ownerIds = new Set();
+  for (const widget of widgets) {
+    if (typeof widget.pluginId === 'string' && pluginIds.has(widget.pluginId)) ownerIds.add(widget.pluginId);
+  }
+  for (const meta of metas) {
+    if (meta.pluginId && pluginIds.has(meta.pluginId)) ownerIds.add(meta.pluginId);
+  }
+  const displayMaps = auditDisplayMaps({
+    catalogueGlobals, plugins, pluginIds, ownerIds, errors, projectRoot,
+  });
+
+  // Anti-no-op: the counts this run actually measured. A sweep that read an
+  // empty fixture, a renamed global or a catalogue that failed to evaluate
+  // would otherwise report a clean tree, and every check above is a statement
+  // about a corpus it read.
+  const stats = {
+    plugins: plugins.length,
+    widgets: widgets.length,
+    metas: metas.length,
+    ownerPlugins: ownerIds.size,
+    labels: Object.keys(displayMaps.labels).length,
+    icons: Object.keys(displayMaps.icons).length,
+    svg: Object.keys(displayMaps.svg).length,
+  };
+  for (const [key, floor] of Object.entries(DISPLAY_MAP_FLOORS)) {
+    if (stats[key] < floor) {
+      errors.push(
+        `anti-no-op floor: this sweep measured ${stats[key]} ${key} — below the floor of ${floor}. `
+        + `The ${key} corpus is what the checks above make statements about, so a smaller one means a broken `
+        + `loader, a renamed global or a truncated fixture, not a healthier tree.`
+      );
+    }
+  }
+
+  return { errors, warnings, stats };
 }
 
 function main() {
-  const { errors, warnings } = auditWidgetPluginMappings();
+  const { errors, warnings, stats } = auditWidgetPluginMappings();
   if (warnings.length > 0) {
     for (const warning of warnings) console.log(`  ⚠ ${warning}`);
   }
@@ -310,6 +514,8 @@ function main() {
   }
   console.log(
     `[audit:widget-plugins] OK — ${path.relative(PROJECT_ROOT, CATALOGUE_PATH)} maps cleanly to ${path.relative(PROJECT_ROOT, SURFACES_PATH)}`
+    + ` (${stats.plugins} plugin(s), ${stats.widgets} gallery widget(s), ${stats.ownerPlugins} widget-owning plugin(s);`
+    + ` display maps: ${stats.labels} label(s), ${stats.icons} icon(s), ${stats.svg} brand svg(s))`
     + (warnings.length > 0 ? ` (${warnings.length} allowlisted warning(s))` : '')
   );
 }

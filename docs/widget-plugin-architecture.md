@@ -135,8 +135,28 @@ condensed Widgets panel via `WidgetPanel.mjs`). Each entry:
 | `category` / `type` | Gallery grouping / grid vs floating | — |
 | `hideDefault` / `galleryFeatured` | Default visibility / condensed-panel highlight | — |
 
-`__WIDGET_PLUGIN_LABELS` / `__WIDGET_PLUGIN_ICONS` in the same file provide the
-"Group by plugin" chips and badges. Keys should be real plugin ids.
+Three plugin-keyed maps in the same file provide the "Group by plugin" chips,
+badges and brand glyphs, and they are **three different kinds of fact** — the
+audit treats them differently on purpose:
+
+| Map | What it is | What the audit holds it to |
+|---|---|---|
+| `__WIDGET_PLUGIN_ICONS` | a **copy** of each plugin's `icon` from the fixture | byte-equality with `plugin-surfaces.json5`. Change the fixture, not the copy |
+| `__WIDGET_PLUGIN_LABELS` | the gallery's own **shorter vocabulary** (`Weather` for `Detailed Forecast`, `Map` for `In-App Map`) | keys must be real plugin ids, and every widget-owning plugin must have an entry. Its **words** are a product decision and are never policed |
+| `__WIDGET_PLUGIN_SVG` | twenty hand-written filenames under `assets/svg/plugins/` | every path must resolve to a file that exists |
+
+Every key in all three must be a real plugin id, and every plugin that owns a
+gallery widget (or a `WidgetRegistry` meta) must appear in the **labels and
+icons** maps — the gallery resolves a group header through
+`widget.gallery.plugin.<id>` → the labels map → the raw id, so a missing entry
+is a header that reads `adventureTeam`. Seven plugins carry no label
+(`statusBar`, `ultralight`, `mock`, `adventureTeam`, `activities`, `network`,
+`notifications`) because **none of them owns a widget**; a widget added under
+any of the seven fails the audit until it gets one.
+
+The maps are read by six surfaces (`WidgetsPanel`, `widget-renderer`,
+`widget-persistence`, `InspectorSlot`, `ActiveTripView`, `PreferencesPanel`),
+which is why the shape is gated rather than reviewed per call site.
 
 ---
 
@@ -187,6 +207,9 @@ Consequences that matter day-to-day:
    Run `npm run build:plugins`.
 5. **Gallery entry** — add the matching entry to `src/widgets/widget-catalogue.mjs`
    with the **same `pluginId`** as the surface owner. Run `npm run audit:widget-plugins`.
+   If the owning plugin has no entry in `__WIDGET_PLUGIN_LABELS` or
+   `__WIDGET_PLUGIN_ICONS` yet, add them in the same change — the audit fails
+   a widget-owning plugin that has no gallery name or glyph (see §5).
 6. **i18n** — add English + Spanish flat keys per the current pattern.
 7. **Tests** — widget tests + a regression assertion in the appropriate suite.
 
@@ -208,7 +231,10 @@ single `tripDialer` toggle.
    `'system'` (always-on, hidden).
 2. `npm run build:plugins` to regenerate the catalog.
 3. If it owns widgets, add/align the gallery entries (`pluginId`) — the audit
-   verifies the wiring.
+   verifies the wiring — and add the plugin to `__WIDGET_PLUGIN_ICONS` with the
+   fixture's own `icon`. A `__WIDGET_PLUGIN_LABELS` entry is only needed once it
+   owns a widget; its wording is the gallery's own shorter vocabulary, not the
+   plugin's `label` (§5).
 4. If it should be enabled for Pro users by the onboarding presets, add
    `plugin_<id>: isPro ? 'true' : 'false'` to `src/onboarding/Onboarding_Welcome.html`.
 5. Add i18n for the Preferences card label/desc if it's a new card.
@@ -258,6 +284,14 @@ and `npm test`):
 | Unsurfaced slot | a catalogue slot has no surface declaration (unless explicitly allowlisted) |
 | Missing `pluginId` / duplicate ids | catalogue hygiene |
 | Registry meta plugin | a `WidgetRegistry` meta `pluginId` (`src/views/widgets/WidgetCatalogue.mjs`) has no plugin — `_pluginUnavailable` fails closed and clears the slot on every surface |
+| Plugin display maps | a `__WIDGET_PLUGIN_LABELS` / `__WIDGET_PLUGIN_ICONS` / `__WIDGET_PLUGIN_SVG` key is not a plugin id; a widget-owning plugin has no label or no icon; an icon disagrees with the fixture's `icon`; a brand SVG resolves to no file |
+| Anti-no-op floors | the run measured fewer plugins / widgets / owners / map entries than the floors in `DISPLAY_MAP_FLOORS` — a renamed global or a truncated fixture must not read as a clean tree |
+
+Every check states something about a corpus it read, so a passing run also
+**prints what it measured** (`25 plugin(s), 29 gallery widget(s), 17
+widget-owning plugin(s); display maps: 18 label(s), 25 icon(s), 20 brand
+svg(s)`). A smaller number in that line is the signal that a loader, a global
+name or a fixture moved — not that the tree got healthier.
 
 There are no allowlisted "unsurfaced" dashboard slots as of 2026-08: the former
 `slot-elevation` ambiguity was resolved by making Elevation Profile an
