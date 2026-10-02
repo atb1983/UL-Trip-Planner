@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "fda22d3c877d6acd",
+      "dest": "3ac7f0b2a369494e",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,7 +32,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "218aeee3b64d661b",
+        "src/components/GearEditDialog.html": "d0e1a98dfc5e2337",
         "src/components/GearItemDetail.mjs": "d67a9ca7cbf92222",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
@@ -112,7 +112,7 @@
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "97b93644c48fbccb",
-        "src/panels/GearClosetPanel.mjs": "d0c7266b52d3cca8",
+        "src/panels/GearClosetPanel.mjs": "13d387b3531accb5",
         "src/panels/GearOptimizerPanel.css": "9da658193797f98b",
         "src/panels/GearOptimizerPanel.mjs": "5c7b75271809a2f2",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
@@ -228,7 +228,7 @@
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "b1b1449ee1c3418d",
+        "src/utils/ver.html": "93890b5c62ff250b",
         "src/views/ActiveTripView.html": "bd81827f2aa4de33",
         "src/views/ActiveTripView.mjs": "dc0c0549e30363ca",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -240,7 +240,7 @@
         "src/views/TripDesignerView.html": "5cf71159f23e1c6e",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "d22cc5c0c68437aa",
-        "src/views/index-shell.html": "1191a64e7e2faae3",
+        "src/views/index-shell.html": "6f4aff822694394a",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "640f2a29212ea386",
         "src/widgets/widget-catalogue.mjs": "93d25dede79b5a72",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c01976587070cc0a",
+      "dest": "c95324b0c7935b23",
       "inputs": {
         "src/views/Landing.html": "6c0c8481ce1bba7e"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "1567769f5844ae2a",
+      "dest": "57235157e631a607",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
