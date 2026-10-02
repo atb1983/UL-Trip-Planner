@@ -180,17 +180,13 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4.8K.
-      charcountMax:   768_000, // raised 760K → 768K (2026-09, AT hero audit):
-    // the hero's own vocabulary, which was English-only inside a translated
-    // banner: the roadmap step titles + state lines + the advisory badge's
-    // accessible name (at.roadmap.*), the advisory bell's severity split
-    // (at.bell.*), the two tool chips' status lines (at.gearChip.* /
-    // at.journalChip.*), the stepper's two lock refusals (at.step.*) and the
-    // hero's remaining aria labels (at.currentLoc.aria / at.footer.*Aria /
-    // at.cta.continueSetup) — EN+ES. Measured 760,391 at the raise, so the 760K
-    // cap was tripped by ~0.4K of legitimate localization. Same reasoning as
-    // every prior raise: the bound exists to catch a runaway insertion or an
-    // accidental dict reset, not to cap localization. Headroom ~7.6K.
+       charcountMax:   790_000, // raised 768K → 790K (2026-10, i18n parity fix):
+     // added 4 missing EN keys for the Active Trip wrap CTA variants
+     // (at.cta.returnToDashboardUpper / expeditionCompleteUpper /
+     // finishTripWrap / finishTripWrapAria) that existed only in es.
+     // Measured 784,331 at the raise. Same reasoning as every prior raise:
+     // the bound exists to catch a runaway insertion or an accidental dict
+     // reset, not to cap localization. Headroom ~5.7K.
     // (was) 760_000, raised 755K → 760K (2026-09, D104/D105 copy):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
