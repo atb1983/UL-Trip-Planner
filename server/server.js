@@ -151,6 +151,14 @@ const RPC_METHODS_REQUIRING_PROVIDER_KEYS = new Set([
   // weather fetches use (getApiKey reads it per request).
   'getAirPollution',
   'getDailyForecast16',
+  // The Weather settings panel's AVAILABILITY probe. It reads the user's OWM
+  // key the same way the fetches do (getApiKey -> provider.disabled), so it must
+  // receive the key too. Without it `currentUser.apiKeys` is undefined for this
+  // method, `getApiKey` answers '', and the panel renders "Not configured" for a
+  // user whose forecasts are fetching successfully through `getCurrentWeather` on
+  // the very next request — the availability report contradicting the thing it
+  // reports on, from one missing allowlist entry.
+  'getWeatherSources',
   'getAstroEventsData',
   'getInspirationData',
   'reverseGeocode',
