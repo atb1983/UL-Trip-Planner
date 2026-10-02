@@ -14439,6 +14439,26 @@ tester.group('Group 41-E — hero Journal chip: one line, state in the accessibl
   const atvCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/@media \(max-width: 900px\)[\s\S]{0,600}?\.ha-tool-chip \.ha-tool-name \{ display: none; \}/.test(atvCss),
     'the tool cluster drops its NAME at the width where the footer row starts wrapping, so the hint keeps its text');
+
+  // ── The advisory bell: addressable, and 44px hittable without growing the
+  //    capsule (2026-10-02). Source pins, because the interesting half is a
+  //    pseudo-element — a bounding rect cannot see one, so the PROOF is
+  //    `.freebuff/at-wx-warn-bell-hit.cjs` (elementFromPoint at the corners of
+  //    the intended 44px box), and these rows keep the two halves from drifting
+  //    apart: the id and the rule here, the measurement there.
+  const bellWarn = (viewSrc.match(/warnMarkup = '<button[^;]*?at-wx-warn-bell[\s\S]*?';/u) || [''])[0];
+  tester.assert(bellWarn.indexOf('id="at-wx-warn-bell"') !== -1,
+    'the advisory bell carries an id — it is the hero\'s only hazard affordance and was unaddressable without one');
+  tester.assert(/\.at-wx-warn-bell::after\s*\{[\s\S]{0,400}?width:\s*44px;[\s\S]{0,200}?height:\s*44px;/.test(atvCss),
+    'and its hit area is a transparent 44×44 pseudo-element — the TARGET grows while the 28px paint (and the capsule) does not');
+  tester.assert(/\.at-wx-warn-bell\s*\{[\s\S]{0,400}?position:\s*relative;/.test(atvCss),
+    'the bell is the positioning context for that pseudo-element, or the hit area would centre on the capsule instead');
+  // An orphan U+FE0F after an inline SVG: announced as a leading empty selector
+  // in the Brief step's accessible name, and invisible to audit:emoji-presentation
+  // because it scans pictographs and a selector with no base character is not one.
+  const stepIcon = (viewSrc.match(/<span class="ha-si" data-bind="rm-step-icon-weather">[\s\S]*?<\/span>/u) || [''])[0];
+  tester.assert(stepIcon !== '' && stepIcon.indexOf('\uFE0F') === -1,
+    'the stepper\'s weather icon slot carries no U+FE0F after the SVG (it was announced on every Brief step)');
 });
 
 // ─── Group 41-G: hero clarity contracts (touch, one-fact-one-place) ──

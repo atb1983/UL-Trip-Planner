@@ -994,7 +994,7 @@ var AT_HERO_TEMPLATE = `
          hazards. Re-anchored to the remaining route as the user checks in.
          Hidden when the handoff carries no envelope. 🌤️ keeps the row
          icon-unique. Hydrated by atTripEnvelopeChipText. -->
-    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
+    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
          read as the sc-gear tool chip, but only once there IS a count: with
@@ -1017,7 +1017,20 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-roadmap" id="at-rm-stepper" role="group" aria-label="Trip roadmap" data-i18n-aria-label="at.roadmap.aria">
     <button type="button" class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-node" aria-hidden="true">
-        <span class="ha-si" data-bind="rm-step-icon-weather">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span>
+        <!-- NO U+FE0F after the SVG. It shipped as a leftover from when this
+             slot held a bare emoji, and because .ha-si is not aria-hidden it
+             went straight into the Brief step's accessible name — the clarity
+             audit read it as a leading empty selector on every announcement
+             (" 01 Brief Review hazards"). Two things worth knowing about why
+             it survived: an inline SVG needs no selector at all, and
+             audit:emoji-presentation CANNOT see it — it scans pictograph
+             occurrences, and an orphan selector with no base character in front
+             of it is not one. That gap is recorded as a follow-up in the audit
+             doc, not quietly left as the reason it was allowed to sit here.
+             (NO BACKTICKS in any comment in this template literal: one closes
+             the string and the rest of the sentence is parsed as code — that
+             is how this very comment broke the boot once.) -->
+        <span class="ha-si" data-bind="rm-step-icon-weather">${(window.UL_ICONS || {}).svgCloudSun || ''}</span>
         <span class="ha-index">01</span>
       </span>
       <span class="ha-step-col">
@@ -10884,7 +10897,12 @@ function atHydrateHeroWeather(canvas, draft) {
         // The accessible name still carries the count and the severity split
         // (nothing is lost to a screen reader), and the tooltip names every
         // advisory. Markup is hard-coded + advisory titles only — no user input.
-        warnMarkup = '<button type="button" class="at-wx-warn-bell ' + bellCls + '" title="' + escapeHtml(advTitles)
+        // The id was missing (only a class + a data hook), so the hero's most
+        // safety-critical control was unaddressable by id, un-assertable by a
+        // test, and showed up as a bare `button#` in the clarity audit. It is
+        // also the only hazard affordance in the capsule, which is why its hit
+        // area is asserted rather than assumed (.at-wx-warn-bell::after).
+        warnMarkup = '<button type="button" id="at-wx-warn-bell" class="at-wx-warn-bell ' + bellCls + '" title="' + escapeHtml(advTitles)
           + '" aria-label="' + escapeHtml(atAdvisoryBellLabel(hiCnt, chips.length - hiCnt)) + '" data-wx-warn-bell>'
           + bellIco + '</button>';
       }
