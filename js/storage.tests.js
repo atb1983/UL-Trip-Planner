@@ -583,27 +583,66 @@ async function runTests() {
   //     AllGearManager's defensive `Storage?.agm?.X?.()` calls
   //     resolve to the real wrapper, not to undefined. A future
   //     include-order regression (e.g. someone moves the Storage
-  //     include below AllGearManager for "cleanup") would silently
+  //     include below a consumer for "cleanup") would silently
   //     re-trigger the Phase 128-129 symptom. Pin the include order.
-  await tester.group('Storage — index-shell.html include order (Storage BEFORE AllGearManager)', async (t) => {
+  //
+  //     The pin was written against ONE named consumer
+  //     (`src/components/AllGearManager`), which the gear-closet
+  //     migration retired: that fragment is no longer included by
+  //     index-shell.html and is no longer in the builder's FRAGMENTS
+  //     (see public-freshness-map.mjs), so asserting its presence
+  //     asserted a RETIREMENT as if it were a live contract, and
+  //     would have failed forever on a file that is on disk only
+  //     deliberately.
+  //
+  //     The contract is not "Storage before AllGearManager" — it is
+  //     "Storage before every classic include that CALLS Storage", so
+  //     the rule survives the next migration instead of naming the
+  //     next victim. This asserts the general form, and it still
+  //     fails if Storage is moved below a real consumer.
+  await tester.group('Storage — index-shell.html include order (Storage precedes every classic consumer)', async (t) => {
     const projectRoot = path.join(__dirname, '..');
     const shellSrc = fs.readFileSync(path.join(projectRoot, 'src/views/index-shell.html'), 'utf8');
 
-    // Locate both include directives. The exact form is
-    // `<?!= include('src/utils/Storage'); ?>` and
-    // `<?!= include('src/components/AllGearManager'); ?>`.
+    // Locate the Storage include. The exact form is
+    // `<?!= include('src/utils/Storage'); ?>`.
     const storageIdx = shellSrc.indexOf("include('src/utils/Storage')");
-    const agmIdx = shellSrc.indexOf("include('src/components/AllGearManager')");
     t.assert(storageIdx !== -1, 'src/views/index-shell.html includes src/utils/Storage');
-    t.assert(agmIdx !== -1, 'src/views/index-shell.html includes src/components/AllGearManager');
-    t.assert(storageIdx !== -1 && agmIdx !== -1 && storageIdx < agmIdx,
-      'src/views/index-shell.html includes Storage BEFORE AllGearManager (so the AllGearManager defensive `Storage?.agm?.X?.()` calls resolve to the real wrapper)');
 
-    // Cross-reference: the AllGearManager diagnostic comment must
-    // also point to Phase 130 (not the old Phase 129) so a future
-    // reader knows which PR fixed the "is undefined" error.
-    t.assert(/Phase 130 PR-N/.test(fs.readFileSync(path.join(projectRoot, 'src/components/AllGearManager.html'), 'utf8')),
-      'AllGearManager diagnostic comment references Phase 130 PR-N (the canonical fix-it pointer)');
+    // Every include directive, in document order, with its file.
+    const includes = [...shellSrc.matchAll(/include\('([^']+)'\)/g)]
+      .map((m) => ({ spec: m[1], idx: m.index }));
+
+    /* The consumers are the CLASSIC includes that actually READ `Storage`
+       (bare, or via the defensive `Storage?.` form).
+
+       A spec is resolved exactly as `resolveIncludes()` does it: tried AS
+       WRITTEN, and only on failure is `.html` appended — it never appends
+       `.mjs`. Most specs in the shell are written WITHOUT an extension
+       (192 includes, only 2 carrying `.html`), so filtering on a literal
+       `.html` suffix found ZERO consumers and would have let the floor
+       below pass on a sweep that was looking at nothing. */
+    const resolveSpec = (spec) => {
+      const asWritten = path.join(projectRoot, spec);
+      if (fs.existsSync(asWritten)) return asWritten;
+      const withHtml = asWritten + '.html';
+      return fs.existsSync(withHtml) ? withHtml : null;
+    };
+    const consumers = includes.filter((inc) => {
+      if (/\.mjs$/.test(inc.spec)) return false;          /* ESM: own scope, own order */
+      const file = resolveSpec(inc.spec);
+      if (!file) return false;
+      let body = '';
+      try { body = fs.readFileSync(file, 'utf8'); } catch (_) { return false; }
+      return /(^|[^.\w])Storage\s*[?.(]/.test(body);
+    });
+
+    t.assert(consumers.length > 0,
+      'the sweep found at least one classic consumer of Storage to judge the order against (' + consumers.length + ' found)');
+    const late = consumers.filter((c) => c.idx < storageIdx);
+    t.assert(late.length === 0,
+      'Storage is included BEFORE every classic include that reads it' +
+      (late.length ? ' \u2014 ' + late.map((c) => c.spec).join(', ') + ' comes first' : ''));
   });
 
   return tester.report();

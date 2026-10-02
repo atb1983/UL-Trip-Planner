@@ -140,10 +140,38 @@ async function runTests() {
     });
   });
 
-  await tester.group('GearExporter: CSV delegates to the canonical builder with the passed items', (t) => {
+  /* The CSV builder used to be DELEGATED to `window.globalExportGearLibraryToCsv`,
+     which is installed by `src/components/gearClosetData.mjs` — a file included
+     ONLY inside the classic `AllGearManager.html` and absent from the built output
+     entirely. The Gear Closet PANEL is an ESM module, so the delegate was usually
+     missing: `_buildCsv` returned false and the export toasted "Nothing to
+     export" on top of "Gear export unavailable" (user report: it reported nothing
+     to export with 41 items on screen). The exporter now OWNS the column contract
+     and needs no global — so this group pins the REPLACEMENT contract, not the
+     delegation it replaced. Asserting the old call would now be asserting the
+     bug. */
+  await tester.group('GearExporter: CSV is built HERE, from the dialog items, with no missing global', (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'gear-exporter.mjs'), 'utf8');
-    t.assert(/globalExportGearLibraryToCsv/.test(src), 'CSV reuses the canonical globalExportGearLibraryToCsv');
-    t.assert(/fn\(f\.items\)/.test(src), 'the builder receives the dialog items (no re-fetch)');
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    t.assert(!/window\.globalExportGearLibraryToCsv\s*\(/.test(code),
+      'the build no longer CALLS the global that the classic include never installs');
+    t.assert(/_csvFor\(/.test(code), 'the CSV is built by the exporter\u2019s own _csvFor');
+    /* The items come from the DIALOG payload (`f.items`), threaded into the
+       builder as a parameter. Asserting the literal `f.items` AT the call site
+       pinned a local variable name; the contract is that the data enters through
+       the `items` argument and that nothing RE-FETCHES a list here. */
+    t.assert(/function _csvFor\(items\)/.test(code) && /_csvFor\(items\)/.test(code),
+      'the builder takes the items as an argument and is called with them');
+    t.assert(/f\s*&&\s*Array\.isArray\(f\.items\)/.test(code),
+      'those items are the DIALOG\u2019s own — read off the payload, never re-fetched');
+    t.assert(!/getGearCloset|agm\.get|loadItems|fetchItems/.test(code),
+      'and the CSV path does not reach back for a second list');
+    /* And the column list is the INTERCHANGE contract with the classic builder:
+       a CSV from either side has to survive a round-trip import, so the headers
+       are pinned rather than derived. */
+    t.assert(/'markedAsWeightType'/.test(code) && /'isBackpack'/.test(code)
+      && /'capacityL'/.test(code) && /'comfortWeightG'/.test(code),
+      'the backpack + weight-type columns are kept, so a round-trip import still reads');
   });
 
   await tester.group('GearExporter: PDF print-window + JPG canvas builders exist', (t) => {
