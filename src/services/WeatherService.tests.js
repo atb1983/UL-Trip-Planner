@@ -78,6 +78,7 @@ function loadInteractor() {
     BaseWeatherProvider: function () {},
     OpenWeatherMapProvider: function () {},
     MockWeatherProvider: function () {},
+    WeatherNextProvider: function () {},
     LogisticsEvaluator: {},
     MissionWindowService: {},
     WeatherDemoState: {},

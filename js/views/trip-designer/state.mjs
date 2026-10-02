@@ -798,7 +798,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     </div>
       </div>
       <div class="td-env-band-more">
-    <!-- Trip weather envelope (docs/trip-weather-envelope.md): the overall
+    <!-- Trip weather envelope (docs/weather-providers.md): the overall
          weather across the WHOLE trip — coldest low → warmest high, peak
          wind and hazard chips — not a forecast per waypoint. Reuses the
          waypoints row styling (no new card CSS). -->

@@ -308,6 +308,7 @@ var TP_CSS = ''
   + '.dial-pct-label{font-family:var(--font-display,"Sora",sans-serif);font-weight:800;font-size:12px;color:#fff;white-space:nowrap;letter-spacing:0.2px}'
   + '.dial-pct-label.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.dial-pct-label.is-succ{color:var(--text-success,#34d399)}'
+  + '.dial-pct-label.is-crit{color:var(--text-critical,#f87171)}'
   // The ⋯ trigger neutralizes the shared .wam-trigger margin-left:auto
   // (two auto margins would split the free space and float the dial
   // mid-row) — a fixed 8px gap keeps it flush against the dial's right,
@@ -3913,6 +3914,27 @@ function mountTripDialerWidget(slotEl, props) {
   // request: the dial is plugin-aware and must not show a pillar for an
   // off plugin). Each pip = the pillar's emoji over a state-colored bar:
   // done green / warn amber / crit red.
+  // Canonical trip score (the Active Trip hero's MISSION score) — the dial's
+  // numeric label adopts it so the dialer and the hero ring can never show
+  // two competing numbers (user request: one source of truth, the Trip
+  // Dialer wins). Severity + verdict come from the SAME shared band helpers
+  // the hero uses (window.atTripScoreBand / atTripScoreVerdict).
+  var _dialScore = null;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function' && draft) {
+      var _dialSi = window.atComputeTripScore(draft);
+      if (_dialSi && typeof _dialSi.score === 'number' && isFinite(_dialSi.score)) {
+        _dialScore = Math.max(0, Math.min(100, Math.round(_dialSi.score)));
+      }
+    }
+  } catch (_) { /* score unavailable — dial keeps the readiness label */ }
+  var _dialScoreBand = (_dialScore != null && typeof window !== 'undefined' && typeof window.atTripScoreBand === 'function')
+    ? window.atTripScoreBand(_dialScore) : null;
+  var _dialScoreCls = _dialScoreBand === 'great' ? 'is-succ' : (_dialScoreBand === 'ok' ? 'is-warn' : 'is-crit');
+  var _dialScoreAria = (_dialScore != null)
+    ? (window.atTripScoreVerdict ? window.atTripScoreVerdict(_dialScore) : (_dialScore + '/100'))
+    : '';
+
   var dialHtml = '';
   if (surface !== 'dashboard') {
     var activePillars = readiness.pillars.filter(function (pl) { return !pl.na; });
@@ -3928,17 +3950,28 @@ function mountTripDialerWidget(slotEl, props) {
       dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialIdle', 'IDLE');
       dialAria = dialLabel;
     } else if (phase === 'prep') {
-      dialLabel = readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY');
-      dialPctCls = readiness.pct === 100 ? 'is-succ' : 'is-warn';
-      dialAria = _t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across {n} pillars', { pct: readiness.pct, n: activePillars.length });
+      // The dial's number is the canonical mission score whenever one is
+      // available (matches the hero ring); readiness is the fallback and
+      // always rides the accessible name.
+      dialLabel = (_dialScore != null)
+        ? (_dialScore + '/100')
+        : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY'));
+      dialPctCls = (_dialScore != null)
+        ? _dialScoreCls
+        : (readiness.pct === 100 ? 'is-succ' : 'is-warn');
+      dialAria = (_dialScore != null)
+        ? _dialScoreAria
+        : _t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across {n} pillars', { pct: readiness.pct, n: activePillars.length });
     } else if (phase === 'active') {
       dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialActive', 'ON TRACK');
       dialPctCls = 'is-succ';
       dialAria = dialLabel;
     } else { // wrap
-      dialLabel = readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialWrap', 'WRAP');
-      dialPctCls = 'is-succ';
-      dialAria = dialLabel;
+      dialLabel = (_dialScore != null)
+        ? (_dialScore + '/100')
+        : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialWrap', 'WRAP'));
+      dialPctCls = (_dialScore != null) ? _dialScoreCls : 'is-succ';
+      dialAria = (_dialScore != null) ? _dialScoreAria : dialLabel;
     }
     dialHtml = '<button type="button" class="td-readiness-dial" id="tp-readiness-dial" aria-label="' + _esc(dialAria) + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.dialTitle', 'Click to view readiness breakdown')) + '">'
       + '<span class="arc-pips" aria-hidden="true">' + dialPips + '</span>'
@@ -3964,7 +3997,7 @@ function mountTripDialerWidget(slotEl, props) {
       + _t(locale, 'dashboard.widget.tripDialer.miniIdle', 'No draft — open Trip Designer');
   } else if (phase === 'prep') {
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
-      + '<span class="tp-mp-pct">' + readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY') + '</span>'
+      + '<span class="tp-mp-pct">' + ((_dialScore != null) ? (_dialScore + '/100') : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY'))) + '</span>'
       + (departs && departs !== '—' ? ' · ' + departs : '');
   } else if (phase === 'active') {
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'

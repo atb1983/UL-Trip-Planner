@@ -59,6 +59,21 @@ function validateEnvironment(env = process.env) {
     fail(['GOOGLE_AUTH_CLIENT_ID', 'GOOGLE_AUTH_CLIENT_SECRET'], 'GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET must be configured together.');
   }
 
+  // WeatherNext (the optional second live provider) is configured by a PAIR +
+  // an optional horizon. A half-configured provider silently reports itself
+  // disabled, so the pair must move together and the horizon must be usable.
+  const weatherNextProjectSet = hasValue(env.WEATHER_NEXT_PROJECT_ID);
+  const weatherNextDatasetSet = hasValue(env.WEATHER_NEXT_DATASET_ID);
+  if (weatherNextProjectSet !== weatherNextDatasetSet) {
+    fail(['WEATHER_NEXT_PROJECT_ID', 'WEATHER_NEXT_DATASET_ID'], 'WEATHER_NEXT_PROJECT_ID and WEATHER_NEXT_DATASET_ID must be configured together.');
+  }
+  if (hasValue(env.WEATHER_NEXT_MAX_HOURS)) {
+    const weatherNextHours = Number(env.WEATHER_NEXT_MAX_HOURS);
+    if (!Number.isInteger(weatherNextHours) || weatherNextHours < 1) {
+      fail(['WEATHER_NEXT_MAX_HOURS'], 'WEATHER_NEXT_MAX_HOURS must be a positive integer.');
+    }
+  }
+
   const googleConfigured = googleIdSet && googleSecretSet;
   if (production && googleConfigured && !hasValue(env.APP_BASE_URL)) {
     fail(['APP_BASE_URL'], 'APP_BASE_URL is required in production when Google OAuth is configured.');
@@ -176,6 +191,12 @@ function describeConfigFailure(variables = []) {
   }
   if (names.includes('TURNSTILE_SECRET_KEY')) {
     lines.push('TURNSTILE_SECRET_KEY is the Cloudflare Turnstile secret for this site.');
+  }
+  if (names.includes('WEATHER_NEXT_PROJECT_ID') || names.includes('WEATHER_NEXT_DATASET_ID')) {
+    lines.push('WEATHER_NEXT_PROJECT_ID and WEATHER_NEXT_DATASET_ID configure the optional WeatherNext BigQuery provider and must be set together.');
+  }
+  if (names.includes('WEATHER_NEXT_MAX_HOURS')) {
+    lines.push('WEATHER_NEXT_MAX_HOURS is a positive integer hour horizon for the WeatherNext provider (default 120).');
   }
   if (names.includes('TURNSTILE_SITE_KEY')) {
     lines.push('TURNSTILE_SITE_KEY is the public Cloudflare Turnstile site key injected into /login.html (not the VITE_ prefix — this is a Node serve-time value).');

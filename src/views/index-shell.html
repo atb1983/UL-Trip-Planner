@@ -1448,12 +1448,21 @@
         });
       }
       var locale = tdGetLocale();
-      applyI18nBridge(document, merged, locale);
-      // Real locale flip → re-mount the widget grids so JS-rendered widget
-      // text (titles, labels, aria-labels baked in by each widget's _t())
-      // follows the new language. Both arrange seams are guarded: they
-      // no-op when their grids are absent (pre-mount / other views) and
-      // re-render idempotently — the same path visibility toggles use.
+      // Real locale flip → re-mount the widget grids FIRST so JS-rendered
+      // widget text (titles, labels, aria-labels baked in by each widget's
+      // _t()/BaseWidget.header()) follows the new language. Both arrange
+      // seams are guarded: they no-op when their grids are absent
+      // (pre-mount / other views) and re-render idempotently — the same
+      // path visibility toggles use.
+      //
+      // ORDER MATTERS (user report: trip history / forecast / today's tips
+      // stayed English after a switch). The re-mounts write fresh innerHTML
+      // that carries [data-i18n] hooks but whose initial text was resolved
+      // for the locale active at BUILD time. Walking BEFORE the arrange left
+      // those hooks un-walked — nothing translated the content the arrange
+      // had just injected, and a second pass only re-mounted to the same
+      // frozen English. Arranging first, then walking, translates the
+      // freshly mounted DOM in the SAME pass.
       if (_i18nLastLocale !== null && _i18nLastLocale !== locale) {
         if (typeof window.globalArrangeDashboardWidgets === 'function') {
           try { window.globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
@@ -1462,6 +1471,7 @@
           try { window.globalArrangeActiveTripWidgets(); } catch (_) { /* best-effort */ }
         }
       }
+      applyI18nBridge(document, merged, locale);
       _i18nLastLocale = locale;
     }
     document.addEventListener('DOMContentLoaded', () => {

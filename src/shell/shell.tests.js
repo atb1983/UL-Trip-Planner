@@ -186,6 +186,26 @@ function buildMockContainer(id) {
         if (!this._fullscreenToggle) this._fullscreenToggle = { hidden: false };
         return this._fullscreenToggle;
       }
+      // Sheet-head title (InspectorSlot.mountPanel title resolution).
+      // Persistent node so tests can read the resolved text and assert the
+      // full-widget panels never fall through to the prettified raw id
+      // (user report: the Forecast Full sheet read "Forecast Full").
+      if (selector === '.sheet-title-text') {
+        if ((this._innerHTML || '').indexOf('sheet-title-text') === -1) return null;
+        const container = this;
+        if (!this._sheetTitleText) {
+          this._sheetTitleText = {
+            _t: '',
+            get textContent() { return this._t; },
+            set textContent(v) {
+              this._t = String(v);
+              const re = /(<span class="sheet-title-text"[^>]*>)[\s\S]*?(<\/span>)/;
+              container._innerHTML = (container._innerHTML || '').replace(re, '$1' + v + '$2');
+            },
+          };
+        }
+        return this._sheetTitleText;
+      }
       if (typeof selector !== 'string' || !selector.startsWith('#')) return null;
       const id = selector.slice(1);
       const idRe = new RegExp('id=["\']' + id + '["\']');
@@ -4843,6 +4863,11 @@ async function runTests() {
     t.assert(fullToggleBtn() !== null, 'sheet chrome includes a fullscreen toggle');
     t.assert(fullToggleBtn().hidden === true,
       'Full widget panel (ForecastFull) hides the ⛶ fullscreen toggle');
+    // Sheet title is a real label, not the prettified raw registry id
+    // (user report: "Forecast Full is not translated").
+    const forecastTitle = inspEl.querySelector('.sheet-title-text');
+    t.assert(forecastTitle !== null && forecastTitle.textContent === 'Forecast Detail',
+      'ForecastFull sheet title reads "Forecast Detail" (was the prettified "Forecast Full")');
     // Back rule must NOT re-show it: mount with back absent (top-level) —
     // the Full-widget hide stays.
     i.mountPanel('saved-routes');

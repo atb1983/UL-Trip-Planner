@@ -337,6 +337,49 @@ async function runTests() {
     t.assert(res.stopped === true, 'body tap stops propagation only AFTER the open-full handler ran');
   });
 
+  await tester.group('header() keeps a data-i18n hook on the title (locale-flip reach)', async (t) => {
+    // Regression (user report: trip history / forecast / today's tips stayed
+    // English after a language switch). BaseWidget.header() resolves the
+    // title from window.i18nDict at BUILD time; a widget that builds its
+    // template once at module load therefore froze that title forever. The
+    // title span now carries data-i18n so the shell's i18n walker (which
+    // reads the canonical flat dict) can re-translate it on every pass.
+    function loadHeader(dict, locale) {
+      const win = {
+        i18nDict: dict,
+        localStorage: { getItem: function (k) { return k === 'td_locale' ? locale : null; } },
+      };
+      const sb = {
+        console: console,
+        setTimeout, clearTimeout, setInterval, clearInterval,
+        document: { addEventListener: function () {} },
+        window: win,
+      };
+      sb.window.window = win;
+      vm.createContext(sb);
+      vm.runInContext(baseWidgetSrc, sb);
+      return win.BaseWidget;
+    }
+    const dict = {
+      'widget.title.forecast': { en: 'Forecast', es: 'Pronóstico' },
+      'widget.title.todaysTips': { en: "Today's Tips", es: 'Consejos de hoy' },
+    };
+
+    const en = loadHeader(dict, 'en').header('🌤️', 'Forecast', null, { i18nKey: 'widget.title.forecast', titleId: 'fc-title' });
+    t.assert(en.indexOf('data-i18n="widget.title.forecast"') !== -1,
+      'the title span carries the i18n key so the walker can re-translate it');
+    t.assert(en.indexOf('id="fc-title"') !== -1, 'the titleId contract is unchanged');
+    t.assert(en.indexOf('>Forecast<') !== -1, 'en resolves the English title');
+
+    const es = loadHeader(dict, 'es').header('🌤️', 'Forecast', null, { i18nKey: 'widget.title.forecast' });
+    t.assert(es.indexOf('>Pronóstico<') !== -1, 'es resolves the Spanish title at build time');
+    t.assert(es.indexOf('data-i18n="widget.title.forecast"') !== -1, 'the hook is present in both locales');
+
+    // No i18nKey → no hook (never invent an attribute for an unresolved key).
+    const plain = loadHeader(dict, 'en').header('🌤️', 'Forecast', null, {});
+    t.assert(plain.indexOf('data-i18n') === -1, 'no i18nKey ⇒ no data-i18n attribute');
+  });
+
   return tester.report();
 }
 

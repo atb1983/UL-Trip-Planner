@@ -109,7 +109,7 @@
   }
 
   /**
-   * Canonical "where am I" pointer for a route (docs/trip-weather-envelope.md
+   * Canonical "where am I" pointer for a route (docs/weather-providers.md
    * check-in progress pointer): the FIRST waypoint that has no check-in — the
    * one the user is heading to — or null when all of them are checked in.
    * A waypoint counts as passed when a check-in record names it OR it carries

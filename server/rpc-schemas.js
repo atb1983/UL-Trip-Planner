@@ -224,6 +224,9 @@ const latLonArgs = z.tuple([
 ]);
 const getAirPollution = latLonArgs;
 const getDailyForecast16 = latLonArgs;
+// Weather-source capability probe — takes no arguments and returns
+// `{ sources: [{ id, available }] }`. Read-only server-config report.
+const getWeatherSources = z.tuple([]);
 // StarlinkDataService RPC — (lat, lon) coordinate pair; the server
 // resolves fleet stats + re-entry candidates + SGP4 pass predictions.
 const getStarlinkData = latLonArgs;
@@ -427,6 +430,7 @@ const rpcSchemas = {
   getWeatherForecast,
   getAirPollution,
   getDailyForecast16,
+  getWeatherSources,
   getLunarForecastData,
 
   // ── inspiration card + dialog openers (Phase 8) ────────────────────

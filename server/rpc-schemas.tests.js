@@ -59,6 +59,8 @@ function run() {
     'getAirPollution 2-arg (lat, lon)');
   assertOk(rpcSchemas.getDailyForecast16, [40.4168, -3.7038],
     'getDailyForecast16 2-arg (lat, lon)');
+  assertOk(rpcSchemas.getWeatherSources, [],
+    'getWeatherSources 0-arg (WeatherConfigPanel availability probe)');
 
   assertOk(rpcSchemas.seedCategoryServer, ['Master Gear', [['Item A', '100'], ['Item B', '200']]],
     'seedCategoryServer 2-arg (Onboarding/ImportDialog 2D rows)');
@@ -154,8 +156,7 @@ function run() {
   assertReject(rpcSchemas.getAirPollution, [95, -3.7],
     'getAirPollution rejects out-of-range lat (>90)');
   assertReject(rpcSchemas.getAirPollution, [40.4, -181],
-    'getAirPollution rejects out-of-range lon (<-180)');
-  assertReject(rpcSchemas.getDailyForecast16, [40.4],
+    'getAirPollution rejects out-of-range lon (<-180)');  assertReject(rpcSchemas.getDailyForecast16, [40.4],
     'getDailyForecast16 rejects missing lon');
   assertReject(rpcSchemas.getDailyForecast16, [40.4, -3.7, 0],
     'getDailyForecast16 rejects 3rd arg');

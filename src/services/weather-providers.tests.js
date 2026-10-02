@@ -77,14 +77,17 @@ const SHELL_DIR = path.join(__dirname, 'weather-providers');
 const baseSrc        = fs.readFileSync(path.join(SHELL_DIR, 'BaseWeatherProvider.mjs'),         'utf8');
 const owmSrc         = fs.readFileSync(path.join(SHELL_DIR, 'OpenWeatherMapProvider.mjs'),       'utf8');
 const mockSrc        = fs.readFileSync(path.join(SHELL_DIR, 'MockWeatherProvider.mjs'),          'utf8');
+const weatherNextSrc = fs.readFileSync(path.join(SHELL_DIR, 'WeatherNextProvider.mjs'),          'utf8');
 
 const combined =
   stripEsm(baseSrc) + '\n' +
   stripEsm(owmSrc) + '\n' +
   stripEsm(mockSrc) + '\n' +
+  stripEsm(weatherNextSrc) + '\n' +
   ';globalThis.BaseWeatherProvider = BaseWeatherProvider;\n' +
   ';globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;\n' +
-  ';globalThis.MockWeatherProvider = MockWeatherProvider;\n';
+  ';globalThis.MockWeatherProvider = MockWeatherProvider;\n' +
+  ';globalThis.WeatherNextProvider = WeatherNextProvider;\n';
 
 // ─── Sandbox setup ───────────────────────────────────────────────────────────
 //
@@ -468,6 +471,185 @@ async function runTests() {
 
     // And the parent's reverseGeocode default fallback is inherited.
     t.assert(typeof p.reverseGeocode(0, 0) === 'string', 'subclass inherits default reverseGeocode from BaseWeatherProvider');
+  });
+
+  // ─── 11. WeatherNextProvider: disabled-state short-circuit ──────────────────
+  await tester.group('WeatherNextProvider: disabled-state short-circuit (fetch returns null)', (t) => {
+    const sb = buildSandbox(); // no getWeatherNextAccessToken → disabled
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+
+    t.assert(provider.disabled === true, 'disabled getter returns true when no BigQuery credentials');
+    t.assert(provider.apiKey === null, 'apiKey getter returns null when disabled');
+
+    const result = provider.fetch('Madrid, ES');
+    t.assert(result === null, 'fetch returns null when disabled');
+
+    const result2 = provider.fetch({ name: 'Madrid', lat: 40.41, lon: -3.70 });
+    t.assert(result2 === null, 'fetch returns null for coords object when disabled');
+  });
+
+  // ─── 12. WeatherNextProvider: fetch requires coordinates ────────────────────
+  await tester.group('WeatherNextProvider: fetch requires valid coordinates', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+
+    t.assert(provider.fetch('Madrid, ES') === null, 'name-only location returns null (no coords)');
+    t.assert(provider.fetch({ name: 'Madrid' }) === null, 'object without lat/lon returns null');
+    t.assert(provider.fetch({ lat: 40.41, lon: -3.70, name: 'Madrid' }) === null, 'coords object returns null when disabled (no token)');
+  });
+
+  // ─── 13. WeatherNextProvider: formatSlot returns canonical WeatherSlot ───────
+  await tester.group('WeatherNextProvider.formatSlot: returns canonical WeatherSlot shape', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+
+    const match = {
+      dt: 1700000000,
+      main: { temp: 22, feels_like: 20, humidity: 65 },
+      wind: { speed: 12, deg: 180 },
+      clouds: { all: 40 },
+      pop: 0.3,
+      uvi: 5,
+      weather: [{ main: 'Clouds' }],
+      rain: 3,
+      tempMin: 18,
+      tempMax: 26,
+    };
+
+    const slot = provider.formatSlot(match);
+    t.assert(typeof slot.dt === 'number', 'slot.dt is a number');
+    t.assert(typeof slot.temp === 'number', 'slot.temp is a number');
+    t.assert(typeof slot.feel === 'string' && slot.feel.endsWith('°C'), 'slot.feel ends with °C');
+    t.assert(typeof slot.wind === 'number', 'slot.wind is a number');
+    t.assert(typeof slot.windDeg === 'number', 'slot.windDeg is a number');
+    t.assert(typeof slot.rain === 'number', 'slot.rain is a number');
+    t.assert(typeof slot.clouds === 'number', 'slot.clouds is a number');
+    t.assert(typeof slot.uvi === 'number', 'slot.uvi is a number (nullable)');
+    t.assert(typeof slot.humidity === 'number', 'slot.humidity is a number');
+    t.assert(typeof slot.condition === 'string', 'slot.condition is a string');
+    t.assert(typeof slot.thermalIcon === 'string', 'slot.thermalIcon is a string');
+    t.assert(slot.temp === 22, 'slot.temp matches main.temp');
+    t.assert(slot.condition === 'Clouds', 'slot.condition matches weather[0].main');
+  });
+
+  // ─── 14. WeatherNextProvider: formatSlot thermalIcon thresholds ─────────────
+  await tester.group('WeatherNextProvider.formatSlot: thermalIcon logic (>30=🔥, <5=🧊, else 🌡️)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+
+    t.assert(provider.formatSlot({ main: { temp: 35, feels_like: 35 } }).thermalIcon === '🔥', 'temp>30 → 🔥');
+    t.assert(provider.formatSlot({ main: { temp: 3, feels_like: 3 } }).thermalIcon === '🧊', 'temp<5 → 🧊');
+    t.assert(provider.formatSlot({ main: { temp: 20, feels_like: 20 } }).thermalIcon === '🌡️', 'temp in range → 🌡️');
+  });
+
+  // ─── 15. WeatherNextProvider: reverseGeocode fallback ───────────────────────
+  await tester.group('WeatherNextProvider.reverseGeocode: returns "lat, lon" fallback', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+
+    t.assert(provider.reverseGeocode(40.41, -3.70) === '40.4100, -3.7000',
+      'reverseGeocode returns "lat, lon" string');
+    t.assert(provider.reverseGeocode(null, -3.70) === 'Unknown Location',
+      'null lat returns "Unknown Location"');
+    t.assert(provider.reverseGeocode(40.41, NaN) === 'Unknown Location',
+      'NaN lon returns "Unknown Location"');
+  });
+
+  // ─── 16. WeatherNextProvider: inherits BaseWeatherProvider contract ──────────
+  await tester.group('WeatherNextProvider: subclassing BaseWeatherProvider contract', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider, BaseWeatherProvider } = sb;
+
+    const provider = new WeatherNextProvider();
+    t.assert(provider instanceof BaseWeatherProvider, 'WeatherNextProvider instanceof BaseWeatherProvider');
+    t.assert(typeof provider.fetch === 'function', 'fetch is a function');
+    t.assert(typeof provider.formatSlot === 'function', 'formatSlot is a function');
+    t.assert(typeof provider.reverseGeocode === 'function', 'reverseGeocode is a function');
+  });
+
+  // ─── 17. WeatherNextProvider: static source check ───────────────────────────
+  await tester.group('static source check: WeatherNextProvider has no defensive || {} fallbacks', (t) => {
+    t.assert(
+      !/\|\|\s*\{\s*\}/.test(weatherNextSrc) && !/\?\?\s*\{\s*\}/.test(weatherNextSrc),
+      'WeatherNextProvider.mjs must NOT contain || {} or ?? {} defensive fallbacks'
+    );
+  });
+
+  // ─── 18. WeatherNextProvider: fetch() maps a BigQuery REST response ─────────
+  // The slice shipped with a DOUBLE Kelvin→°C conversion — the SQL subtracted
+  // 273.15 AND `_kToC` subtracted it again (≈ −261 °C) — and nothing could see
+  // it, because every other group exercised the disabled path or `formatSlot`.
+  // This group feeds a canned BigQuery response through the ENABLED provider.
+  await tester.group('WeatherNextProvider.fetch: maps a BigQuery REST response (single K→°C)', (t) => {
+    const rowTime = (offsetSec) => Math.floor(Date.now() / 1000) + offsetSec;
+    const FIELDS = ['forecast_time', 'forecast_hour', 'temp_k', 'temp_p50_k', 'temp_p10_k', 'temp_p90_k', 'wind_mps', 'precip_mm_hr', 'rel_humidity_pct', 'cape_jkg'];
+    // One row per step: [time, hour, tempK, p50K, p10K, p90K, windMps, precipMmHr, humidity, cape]
+    const rows = [
+      [rowTime(-3600), 0, 268.15, 269.15, 267.15, 270.15, 5, 0.0, 70, 0],    // −5 °C
+      [rowTime(0), 1, 285.15, 286.15, 284.15, 287.15, 2.5, 0.5, 80, 100],    // 12 °C — the step nearest to now
+      [rowTime(3600), 2, 288.15, 289.15, 287.15, 290.15, 10, 2.0, 60, 0],    // 15 °C, 10 m/s
+    ];
+    const bigQueryBody = {
+      schema: { fields: FIELDS.map((name) => ({ name })) },
+      rows: rows.map((r) => ({ f: r.map((v) => ({ v: String(v) })) })),
+    };
+    const makeResponse = (status, body) => ({ getResponseCode: () => status, getContentText: () => JSON.stringify(body) });
+
+    let seenUrl = '';
+    let seenBody = null;
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    sb.APP_CONSTANTS = { WEATHER_NEXT: { PROJECT_ID: 'proj', DATASET_ID: 'ds', TABLE: 'tbl', MAX_HOURS: 120 } };
+    sb.getWeatherNextAccessToken = () => 'test-token';
+    sb.httpFetch = (url, opts) => { seenUrl = url; seenBody = JSON.parse(opts.payload); return makeResponse(200, bigQueryBody); };
+
+    const { WeatherNextProvider } = sb;
+    const provider = new WeatherNextProvider();
+    t.assert(provider.disabled === false, 'provider is ENABLED when project + dataset + token are present');
+
+    const result = provider.fetch({ name: 'Madrid', lat: 40.41, lon: -3.70 });
+    t.assert(result !== null && result.current && result.forecast && Array.isArray(result.forecast.list),
+      'fetch returns { current, forecast.list }');
+
+    // Kelvin → °C exactly once (the shipped bug read ≈ −261 °C here).
+    t.assert(result.forecast.list[0].main.temp === -5,
+      `first step reads −5 °C from 268.15 K (got ${result.forecast.list[0].main.temp})`);
+    t.assert(result.current.main.temp === 12,
+      `current reads 12 °C from 285.15 K (got ${result.current.main.temp})`);
+    t.assert(result.current.main.feels_like === 13,
+      `current feels_like reads 13 °C from temp_p50_k (got ${result.current.main.feels_like})`);
+    // `current` is the step NEAREST to now, not forecastList[0].
+    t.assert(result.current.dt === Math.floor(rows[1][0]),
+      `current is the nearest step to now (got ${result.current.dt}, expected ${rows[1][0]})`);
+    t.assert(result.forecast.list.length === 3, `all three steps are carried (got ${result.forecast.list.length})`);
+    t.assert(result.forecast.list[2].wind.speed === 36, `10 m/s reads 36 km/h (got ${result.forecast.list[2].wind.speed})`);
+
+    // A forecast step keeps its derived band (no real-time-only gate).
+    const slot = provider.formatSlot(result.forecast.list[2]);
+    t.assert(slot.tempMin === 13 && slot.tempMax === 17,
+      `forecast slot keeps its derived band (got ${slot.tempMin}/${slot.tempMax})`);
+
+    // The SQL is a raw projection: the single conversion lives in the provider.
+    t.assert(seenUrl.includes('/projects/proj/queries'), `POSTs to the BigQuery queries endpoint (got ${seenUrl})`);
+    t.assert(seenBody.useLegacySql === false, 'uses standard SQL');
+    t.assert(seenBody.query.includes('AS temp_k'), 'SQL aliases the raw Kelvin column');
+    t.assert(!/-\s*273\.15/.test(seenBody.query), 'SQL no longer converts Kelvin (single owner: the provider)');
   });
 
   return tester.report();

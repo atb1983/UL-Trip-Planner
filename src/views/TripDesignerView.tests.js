@@ -15722,7 +15722,7 @@ async function runTests() {
       'no --manual rule hides .td-route-trigger (that is what left a dead label in its place)');
   });
 
-  // Group — Trip Weather Envelope (docs/trip-weather-envelope.md). The trip's
+  // Group — Trip Weather Envelope (docs/weather-providers.md). The trip's
   // OVERALL weather across the whole route, not a forecast per waypoint:
   // dense helpers are spread evenly (anonymous), only typed POIs become named
   // nodes, each sample is read at its ETA day, and close points share a grid

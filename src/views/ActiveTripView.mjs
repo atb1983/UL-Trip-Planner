@@ -989,7 +989,7 @@ var AT_HERO_TEMPLATE = `
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
-    <!-- Trip weather envelope chip (docs/trip-weather-envelope.md): the WHOLE
+    <!-- Trip weather envelope chip (docs/weather-providers.md): the WHOLE
          trip's weather from the deployed handoff — coldest→warmest, peak wind,
          hazards. Re-anchored to the remaining route as the user checks in.
          Hidden when the handoff carries no envelope. 🌤️ keeps the row
@@ -2232,7 +2232,7 @@ function atBuildWeatherBridge() {
         if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
           window.cachedRpc('getWeatherForecast',
             { lat: loc.lat, lon: loc.lon, name: loc.name },
-            'live', false, { forceRefresh: false }
+            'auto', false, { forceRefresh: false }
           ).then(function (data) {
             slot.inflight = false;
             var had = !!slot.data;
@@ -2637,6 +2637,28 @@ function atPackWeightPenalty() {
   return out;
 }
 
+// ── Trip-score severity band — ONE mapping for every score surface ──────
+// User request: the Active Trip hero ring and the Trip Dialer must never
+// present the SAME score at two severities/verdicts. Both read these
+// helpers instead of restating the green/amber/red thresholds:
+//   great  >= 80   ok  >= 60   tough  < 60
+function atTripScoreBand(score) {
+  var n = Number(score);
+  if (!isFinite(n)) return 'tough';
+  return n >= 80 ? 'great' : (n >= 60 ? 'ok' : 'tough');
+}
+function atTripScoreColor(score) {
+  var band = atTripScoreBand(score);
+  return band === 'great' ? 'var(--accent,#14b8a6)'
+    : (band === 'ok' ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+}
+function atTripScoreVerdict(score) {
+  var band = atTripScoreBand(score);
+  return band === 'great' ? _atT('at.score.eval.great', 'Well dialed — Strong readiness. No major concerns.')
+    : (band === 'ok' ? _atT('at.score.eval.ok', 'Some caution needed — Good conditions, but review weather advisories.')
+    : _atT('at.score.eval.tough', 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.'));
+}
+
 function atComputeTripScore(draft) {
   if (!draft) draft = {};
   var origin = draft.origin || '';
@@ -2722,7 +2744,7 @@ function atComputeTripScore(draft) {
   if (intensity === 'high') totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
 
-  // ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────
+  // ── Trip Weather Envelope (docs/weather-providers.md) ──────────
   // The weather branch above grades the SELECTED location's window. The
   // envelope grades the WHOLE route across the trip's days, so a severe
   // trip-wide hazard the origin never saw must still dent the score — one
@@ -3304,11 +3326,9 @@ function atHydrateOverview(canvas, draft) {
         scoreRing.setAttribute('aria-label', _atT('at.score.noForecastAria', 'No forecast available — score unavailable'));
       }
     } else {
-      var evalColor = score >= 80 ? 'var(--accent,#14b8a6)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+      var evalColor = atTripScoreColor(score);
       scoreNum.style.color = evalColor;
-      var evalText = score >= 80 ? _atT('at.score.eval.great', 'Well dialed — Strong readiness. No major concerns.')
-        : (score >= 60 ? _atT('at.score.eval.ok', 'Some caution needed — Good conditions, but review weather advisories.')
-        : _atT('at.score.eval.tough', 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.'));
+      var evalText = atTripScoreVerdict(score);
       scoreRing.setAttribute('title', evalText);
       scoreRing.setAttribute('aria-label', _atT('at.score.missionAria', 'Mission score {n} of 100', { n: score }) + ' — ' + evalText);
     }
@@ -9530,7 +9550,7 @@ function globalActiveTripOnModeChange(mode) {
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
 
 // Trip weather envelope → the hero's whole-trip weather chip
-// (docs/trip-weather-envelope.md). Reads the envelope persisted in the
+// (docs/weather-providers.md). Reads the envelope persisted in the
 // deployed handoff, RE-ANCHORS it to the trip's remaining route from the
 // route-scoped check-ins (the same routeKey the Trip Route card's check-in and
 // ActiveTripFullWidget use), and renders a compact label. Returns '' (chip
@@ -9725,7 +9745,7 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
     ? String(Math.round(draft.ascent)) + ' m' : '');
   // Trip weather envelope chip — the whole trip's weather, re-anchored to the
-  // remaining route from the check-ins (docs/trip-weather-envelope.md).
+  // remaining route from the check-ins (docs/weather-providers.md).
   var atEnvText = atTripEnvelopeChipText(draft);
   atHydrateHeroStat(canvas, 'envelope', atEnvText);
   try {
@@ -14541,6 +14561,11 @@ if (typeof window !== 'undefined') {
   // this seam exists to close, so the shape predicate is the one published.
   window.atIsOvernightTrip = _atIsOvernightTrip;
   window.atComputeTripScore = atComputeTripScore;
+  // Severity band / colour / verdict — shared by the hero ring and every
+  // other score surface (Trip Dialer dial) so one score never reads two ways.
+  window.atTripScoreBand = atTripScoreBand;
+  window.atTripScoreColor = atTripScoreColor;
+  window.atTripScoreVerdict = atTripScoreVerdict;
   window.atComputeRoutePenalty = atComputeRoutePenalty;
   window.atComputeSafetyPenalty = atComputeSafetyPenalty;
   window.atComputeHydrationPenalty = atComputeHydrationPenalty;

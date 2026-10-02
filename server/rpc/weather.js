@@ -25,9 +25,14 @@ const WEATHER_METHODS = new Set([
   // WeatherService → provider seam, so the browser never sees the key.
   'getAirPollution',
   'getDailyForecast16',
+  // Which weather SOURCES this server can actually serve. The Weather
+  // settings panel (src/panels/WeatherConfigPanel.mjs) calls this before
+  // offering 'weathernext', so a user cannot select a source that would
+  // silently answer with the demo payload.
+  'getWeatherSources',
 ]);
 
-function createWeatherHandler({ getWeatherService, logger = console }) {
+function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logger = console }) {
   if (typeof getWeatherService !== 'function') {
     throw new Error('createWeatherHandler requires getWeatherService().');
   }
@@ -112,6 +117,42 @@ function createWeatherHandler({ getWeatherService, logger = console }) {
     }
   }
 
+  /**
+   * Availability of each weather source on THIS server. `live` is the
+   * boot WeatherService's provider (OpenWeatherMap; unavailable when the
+   * user key is missing). `weathernext` is the Google BigQuery provider,
+   * which is disabled until PROJECT_ID + DATASET_ID are set and a service
+   * account token can be minted (server-side only — see server.js).
+   *
+   * Only a BOOLEAN leaves the process: project ids, dataset names and the
+   * service-account path are never exposed to the client (AGENTS §3.1/§3.4).
+   * The browser cannot answer this itself — APP_CONSTANTS.WEATHER_NEXT is
+   * empty there by design. Fails closed: an unresolvable source reports
+   * `available: false`.
+   */
+  function getWeatherSources() {
+    let live = false;
+    try {
+      const weatherService = getWeatherService();
+      const provider = (weatherService && typeof weatherService.getProvider === 'function')
+        ? weatherService.getProvider() : null;
+      live = !!provider && provider.disabled !== true;
+    } catch (_) { live = false; }
+
+    let weathernext = false;
+    try {
+      const Provider = (typeof getWeatherNextProvider === 'function') ? getWeatherNextProvider() : null;
+      if (typeof Provider === 'function') weathernext = !(new Provider()).disabled;
+    } catch (_) { weathernext = false; }
+
+    return {
+      sources: [
+        { id: 'live', available: live },
+        { id: 'weathernext', available: weathernext },
+      ],
+    };
+  }
+
   return {
     canHandle(method) {
       return WEATHER_METHODS.has(method);
@@ -133,6 +174,9 @@ function createWeatherHandler({ getWeatherService, logger = console }) {
       }
       if (method === 'getDailyForecast16') {
         return getDailyForecast16(args[0], args[1]);
+      }
+      if (method === 'getWeatherSources') {
+        return getWeatherSources();
       }
       throw new Error(`Unsupported weather RPC method: ${method}`);
     },
