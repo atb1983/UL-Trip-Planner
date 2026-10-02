@@ -605,7 +605,7 @@ function _brTripDialerCompanionHtml(draft) {
   if (phase === 'wrap') { pill = _brT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
   else if (phase === 'active') { pill = _brT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
   else if (verdict.pending > 0) {
-    pill = _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} to review', { pct: verdict.pct, n: verdict.pending });
+    pill = _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
   else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }

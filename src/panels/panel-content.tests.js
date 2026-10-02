@@ -1095,7 +1095,7 @@ async function runTests() {
         'no contact → blocker is the emergency contact');
       // A partial score is never labelled "Ready" (user report: 60% Ready with
       // a serious hazard still to acknowledge) — it states what is outstanding.
-      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 to review') !== -1,
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 checks to review') !== -1,
         'no contact → readiness caps at 80% and names the one outstanding pillar (identical to the widget)');
     }
 
@@ -1153,7 +1153,7 @@ async function runTests() {
       }));
       win.atHazardsNeedAcknowledgement = () => true;
       const html = win.BriefingPanel.getContent({});
-      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 to review') !== -1,
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 checks to review') !== -1,
         'hazards unacknowledged → readiness caps at 80% and names the outstanding review (identical to the widget)');
       t.assert(html.indexOf('Review serious hazards') !== -1,
         'hazards unacknowledged → blocker names the pending hazard review');
@@ -1281,7 +1281,7 @@ async function runTests() {
     //     pending hazard review (identical to the widget's weather pillar).
     win.atHazardsNeedAcknowledgement = () => true;
     win.dispatchEvent('at:confirm-state-changed');
-    t.assert(slot.innerHTML.indexOf('80% · 1 to review') !== -1
+    t.assert(slot.innerHTML.indexOf('80% · 1 checks to review') !== -1
       && slot.innerHTML.indexOf('100% Ready') === -1,
       'confirm-state event: readiness caps at 80% and never says Ready (weather pillar not green)');
     t.assert(slot.innerHTML.indexOf('Review serious hazards') !== -1,

@@ -1491,7 +1491,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         // valid key — this fetch only runs after the demo pre-check passed,
         // so it always requests live mode.
         window.cachedRpc('getWeatherForecast',
-          locInfo, 'live', false,
+          locInfo, 'auto', false,
           { forceRefresh: !!props.forceRefresh }
         ).then(function (data) {
           if (data && data.days && data.days.length > 0 && data.isDemo !== true) {

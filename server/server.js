@@ -118,6 +118,71 @@ globalThis.getApiKey = envKeyGetApiKey;
 // implementation (sync curl) that replaces the retired gas-shim helper.
 const { httpFetch: envHttpFetch } = require('../Utils/Net.mjs');
 globalThis.httpFetch = envHttpFetch;
+
+// WeatherNext BigQuery auth: install a Bearer-token getter on globalThis so
+// WeatherNextProvider can query BigQuery without holding credentials itself.
+// Reads GOOGLE_APPLICATION_CREDENTIALS (service-account JSON path), creates
+// a short-lived JWT assertion and exchanges it for an access token.
+// Token is cached until its exp claim, then silently refreshed on next call.
+try {
+  const fs = require('fs');
+  const crypto = require('crypto');
+
+  let cachedToken = null;
+  let cachedExpiry = 0;
+
+  function getWeatherNextAccessToken() {
+    const now = Math.floor(Date.now() / 1000);
+    if (cachedToken && now < cachedExpiry - 60) return cachedToken;
+
+    const saPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (!saPath || !fs.existsSync(saPath)) return null;
+
+    let sa;
+    try { sa = JSON.parse(fs.readFileSync(saPath, 'utf8')); }
+    catch (_) { return null; }
+
+    const clientEmail = sa.client_email;
+    const privateKey = sa.private_key;
+    if (!clientEmail || !privateKey) return null;
+
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+    const iat = now;
+    const exp = now + 3600;
+    const claimSet = Buffer.from(JSON.stringify({
+      iss: clientEmail,
+      scope: 'https://www.googleapis.com/auth/bigquery',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat, exp,
+    })).toString('base64url');
+
+    const signature = crypto.createSign('RSA-SHA256').update(header + '.' + claimSet).sign(privateKey, 'base64url');
+    const assertion = header + '.' + claimSet + '.' + signature;
+
+    const tokenRes = envHttpFetch('https://oauth2.googleapis.com/token', {
+      muteHttpExceptions: true,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      payload: 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=' + encodeURIComponent(assertion),
+    });
+
+    if (tokenRes.getResponseCode() !== 200) {
+      globalThis._Logger?.warn('[WXN] token exchange failed: ' + tokenRes.getResponseCode());
+      return null;
+    }
+
+    const tokenData = JSON.parse(tokenRes.getContentText());
+    cachedToken = tokenData.access_token;
+    cachedExpiry = now + (typeof tokenData.expires_in === 'number' ? tokenData.expires_in : 3600);
+    globalThis._Logger?.info('[WXN] access token acquired (expires in ' + (cachedExpiry - now) + 's)');
+    return cachedToken;
+  }
+
+  globalThis.getWeatherNextAccessToken = getWeatherNextAccessToken;
+} catch (_) {
+  // No service account configured — WeatherNextProvider will report disabled.
+}
+
 // PR-R2.2 — Auth modules: Passport setup, service, and routes.
 const { getGoogleCallbackUrl, setupPassport } = require('./auth/passport.mjs');
 const { createAuthService } = require('./auth/auth.service.mjs');
@@ -198,6 +263,10 @@ const gearItemsHandler = createGearItemsHandler({
 // the boot-time instances exist (mirrors getGearRepository above).
 const weatherHandler = createWeatherHandler({
   getWeatherService: () => context.ServiceRegistry.getWeatherService(),
+  // Server-side availability of the Google WeatherNext source (env-only
+  // config; the browser cannot see it). Lets the Weather settings panel
+  // offer 'weathernext' only when this server can actually serve it.
+  getWeatherNextProvider: () => context.WeatherNextProvider,
 });
 const renderHandler = createRenderHandler({
   renderTemplate,

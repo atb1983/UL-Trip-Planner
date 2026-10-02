@@ -2145,7 +2145,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
 // ─── Group 4-C: trip weather envelope chip ─────────────────────────────
 // The Active Trip overview surfaces the WHOLE-trip weather from the deployed
 // handoff, re-anchored to the remaining route from the check-ins
-// (docs/trip-weather-envelope.md). The envelope helpers live in the Trip
+// (docs/weather-providers.md). The envelope helpers live in the Trip
 // Designer bundle, so this test stubs that seam and pins the AT WIRING (draft
 // read → re-anchor call → format → hide when absent); the helpers themselves
 // are covered in the designer suite.
@@ -4173,7 +4173,7 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
 });
 
 tester.group('Group 17-E — trip weather envelope dents the canonical score without double-counting', function () {
-  // docs/trip-weather-envelope.md: the base branch grades the SELECTED
+  // docs/weather-providers.md: the base branch grades the SELECTED
   // location's window. A severe trip-wide hazard the origin never saw must
   // still dent the score (flat −8 severe / −4 high), but a hazard the base
   // branch already penalised must never stack a second row.

@@ -157,6 +157,34 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
       }
     }
 
+    // ── Weather source resolution (ONE seam) ────────────────────────────
+    // The user picks the app's weather source — OpenWeatherMap ('live') or
+    // Google WeatherNext ('weathernext') — in the Weather settings panel,
+    // which owns `td_weather_source` and publishes `window.getWeatherSource()`.
+    // Weather callers pass the 'auto' sentinel (or omit the mode entirely) to
+    // follow that pick; an explicit 'live' / 'mock' / 'weathernext' is honored
+    // verbatim. Resolving in this wrapper — the one function every weather
+    // fetch goes through — keeps a SINGLE owner for the rule instead of a copy
+    // per surface. A stray 'auto' that reached the server would normalize to
+    // 'live' (WeatherInteractor.getProvider treats anything unknown as live),
+    // so the sentinel fails safe rather than 400-ing.
+    if (method === 'getCurrentWeather' || method === 'getWeatherForecast') {
+      var preferredWeatherSource = (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function')
+        ? (window.getWeatherSource() || 'live')
+        : 'live';
+      // extraArgs[0] is the locationInfo; extraArgs[1] is the mode.
+      if (extraArgs.length >= 2) {
+        if (extraArgs[1] === 'auto') {
+          extraArgs[1] = preferredWeatherSource;
+        } else if (typeof extraArgs[1] === 'boolean') {
+          // Caller passed forceRefresh with no mode (locationInfo, false).
+          extraArgs.splice(1, 0, preferredWeatherSource);
+        }
+      } else {
+        extraArgs.push(preferredWeatherSource);
+      }
+    }
+
     var forceRefresh = opts.forceRefresh === true;
     var policy = METHOD_POLICIES.hasOwnProperty(method) ? METHOD_POLICIES[method] : null;
     // Per-user scope (offline-app §4.2): a `scope: 'user'` method MAY cache

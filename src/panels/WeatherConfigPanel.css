@@ -124,6 +124,23 @@
   outline-offset: 2px;
 }
 
+/* Weather-source options stack a name + an availability note. */
+.weathcfg-src-option .weathcfg-option-pill {
+  flex-direction: column;
+  gap: 2px;
+}
+.weathcfg-src-name { font-size: 12px; font-weight: 800; }
+.weathcfg-src-note {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary, #64748b);
+}
+.weathcfg-src-note.is-ok { color: var(--success, #22c55e); }
+.weathcfg-src-note.is-bad { color: var(--warning, #f59e0b); }
+.weathcfg-src-option.is-unavailable .weathcfg-option-pill { opacity: 0.55; }
+.weathcfg-src-option input:disabled + .weathcfg-option-pill { cursor: not-allowed; }
+
 @media (prefers-reduced-motion: reduce) {
   .weathcfg *, .weathcfg *::before, .weathcfg *::after { transition: none; }
 }

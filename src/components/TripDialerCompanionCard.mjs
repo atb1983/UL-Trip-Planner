@@ -207,7 +207,7 @@ export function renderCompanionCardHtml(params) {
     // The number is untouched and the outstanding count is the same set the
     // radar dots and the blocker line are drawn from, so the pill, the dots
     // and the blocker can no longer tell three different stories.
-    pill = _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} to review', { pct: verdict.pct, n: verdict.pending });
+    pill = _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
   else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }

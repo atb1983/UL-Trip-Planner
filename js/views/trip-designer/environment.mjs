@@ -454,7 +454,7 @@ globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl
   }
   if (!cov.total || cov.complete) return Promise.resolve(cov);
   var fetches = cov.gaps.map(function (cell) {
-    return window.cachedRpc('getWeatherForecast', cell.params, 'live', false, { forceRefresh: true })
+    return window.cachedRpc('getWeatherForecast', cell.params, 'auto', false, { forceRefresh: true })
       .then(function () { return true; })
       .catch(function () { return false; });
   });
@@ -508,7 +508,7 @@ globalThis.tdForecastLocForDraft = function tdForecastLocForDraft(draft) {
   return { key: key, label: label, payload: payload };
 };;
 
-// ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────────
+// ── Trip Weather Envelope (docs/weather-providers.md) ──────────────
 // The trip's OVERALL weather — coldest low, warmest high, peak wind and
 // hazards — rather than a forecast per waypoint. Samples are spread evenly
 // along the route, clustered at a 50 km reuse radius (close places cost one
@@ -639,7 +639,7 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     // entry for the payload the whole card renders, so a route cell went stale
     // (and was re-fetched, and read as outdated by the Offline & freshness card)
     // a quarter of an hour after it landed, hours before its policy said so.
-    return window.cachedRpc('getWeatherForecast', { lat: cluster.lat, lon: cluster.lon }, 'live', false)
+    return window.cachedRpc('getWeatherForecast', { lat: cluster.lat, lon: cluster.lon }, 'auto', false)
       .then(function (res) { return { key: cluster.key, days: (res && Array.isArray(res.days)) ? res.days : [] }; })
       .catch(function () { return { key: cluster.key, days: [] }; });
   });
@@ -1174,14 +1174,22 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
         }
       }
       var _dayTag = dayTag(k);
+      // Localized through the designer i18n seam (tdI18nFmt) so the Quick
+      // Risks card follows the interface language (user report: hazards
+      // stayed English after a language switch).
       if (rainPeak >= TD_WT_HAZ.rainHeavy) append('🌧️',
-        'Heavy rain up to <b>' + rainPeak + '%</b> around ' + rainH, rainPeak >= TD_WT_HAZ.rainSevere, _dayTag);
+        tdI18nFmt('designer.env.risk.rainHeavy', 'Heavy rain up to {n}% around {t}',
+          { n: rainPeak, t: rainH }), rainPeak >= TD_WT_HAZ.rainSevere, _dayTag);
       if (windPeak >= TD_WT_HAZ.windHigh) append('💨',
-        'High gusts to <b>' + windPeak + ' km/h</b> around ' + windH, windPeak >= TD_WT_HAZ.windSevere, _dayTag);
+        tdI18nFmt('designer.env.risk.windHigh', 'High gusts to {n} km/h around {t}',
+          { n: windPeak, t: windH }), windPeak >= TD_WT_HAZ.windSevere, _dayTag);
       if (cold !== null && cold <= _whAdj.coldMed) append('🥶',
-        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= _whAdj.coldSevere, _dayTag);
+        tdI18nFmt('designer.env.risk.freeze', 'Freezing low of {n}°C near {t}',
+          { n: Math.round(cold), t: coldH }), cold <= _whAdj.coldSevere, _dayTag);
       if (hot !== null && hot >= _whAdj.heatMed) append('🥵',
-        (hot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
+        tdI18nFmt(hot >= _whAdj.heatSevere ? 'designer.env.risk.heatwave' : 'designer.env.risk.hotday',
+          hot >= _whAdj.heatSevere ? 'Heatwave up to {n}°C around {t}' : 'Hot day up to {n}°C around {t}',
+          { n: Math.round(hot), t: hotH }),
         hot >= _whAdj.heatSevere, _dayTag);
 
       // Out-of-window hazards for sub-day trips: append as secondary informational rows
@@ -1206,16 +1214,24 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
           }
         }
         if (oRainPeak >= TD_WT_HAZ.rainHeavy && oRainPeak > rainPeak) {
-          append('🌧️', 'Later today (' + oRainH + '): Heavy rain up to <b>' + oRainPeak + '%</b> (after trip)', false, _dayTag);
+          append('🌧️', tdI18nFmt('designer.env.risk.laterRain',
+            'Later today ({t}): heavy rain up to {n}% (after trip)',
+            { t: oRainH, n: oRainPeak }), false, _dayTag);
         }
         if (oWindPeak >= TD_WT_HAZ.windHigh && oWindPeak > windPeak) {
-          append('💨', 'Later today (' + oWindH + '): Gusts to <b>' + oWindPeak + ' km/h</b> (after trip)', false, _dayTag);
+          append('💨', tdI18nFmt('designer.env.risk.laterWind',
+            'Later today ({t}): gusts to {n} km/h (after trip)',
+            { t: oWindH, n: oWindPeak }), false, _dayTag);
         }
         if (oCold !== null && oCold <= _whAdj.coldMed && (cold === null || oCold < cold)) {
-          append('🥶', 'Later today (' + oColdH + '): Freezing low of <b>' + Math.round(oCold) + '°C</b> (after trip)', false, _dayTag);
+          append('🥶', tdI18nFmt('designer.env.risk.laterFreeze',
+            'Later today ({t}): freezing low of {n}°C (after trip)',
+            { t: oColdH, n: Math.round(oCold) }), false, _dayTag);
         }
         if (oHot !== null && oHot >= _whAdj.heatMed && (hot === null || oHot > hot)) {
-          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false, _dayTag);
+          append('🥵', tdI18nFmt('designer.env.risk.laterHeat',
+            'Later today ({t}): {kind} up to {n}°C (after trip)',
+            { t: oHotH, n: Math.round(oHot), kind: tdI18nText(oHot >= _whAdj.heatSevere ? 'designer.env.risk.heatwaveKind' : 'designer.env.risk.hotKind', oHot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot') }), false, _dayTag);
         }
       }
     }
@@ -1275,7 +1291,7 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     seen[key] = true;
     out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev, day: day });
   };
-  // Trip Weather Envelope (docs/trip-weather-envelope.md): hazards derived
+  // Trip Weather Envelope (docs/weather-providers.md): hazards derived
   // from the WHOLE route across the trip's days, additive to the selected
   // location's window risks — a freezing night at a far node the origin never
   // saw must still surface. Distinct copy so the two are never confused.
@@ -1283,10 +1299,10 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     if (typeof window !== 'undefined' && window.__tdTripEnvelope
         && Array.isArray(window.__tdTripEnvelope.hazards)) {
       var _envHazLabels = {
-        freeze: 'Freezing temperatures on the route',
-        heat: 'High heat on the route',
-        wind: 'High wind on the route',
-        rain: 'Heavy rain on the route'
+        freeze: tdI18nText('designer.env.risk.envFreeze', 'Freezing temperatures on the route'),
+        heat: tdI18nText('designer.env.risk.envHeat', 'High heat on the route'),
+        wind: tdI18nText('designer.env.risk.envWind', 'High wind on the route'),
+        rain: tdI18nText('designer.env.risk.envRain', 'Heavy rain on the route')
       };
       var _envHazIcons = { freeze: '❄️', heat: '🥵', wind: '💨', rain: '🌧️' };
       for (var _ehi = 0; _ehi < window.__tdTripEnvelope.hazards.length; _ehi++) {

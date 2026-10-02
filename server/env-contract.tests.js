@@ -57,6 +57,29 @@ assert.equal(validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   GOOGLE_AUTH_CLIENT_ID: 'client-id',
 }).ok, false, 'optional Google OAuth values must be configured together');
+// WeatherNext is optional, but its project/dataset PAIR must move together —
+// a half-configured provider reports itself disabled with no other signal.
+assert.equal(validateEnvironment({
+  NODE_ENV: 'development',
+  MONGO_URI: base.MONGO_URI,
+  WEATHER_NEXT_PROJECT_ID: 'my-project',
+}).ok, false, 'WeatherNext project and dataset must be configured together');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'development',
+  MONGO_URI: base.MONGO_URI,
+  WEATHER_NEXT_PROJECT_ID: 'my-project',
+  WEATHER_NEXT_DATASET_ID: 'weathernext_data',
+}).ok, true, 'a complete WeatherNext pair passes with no other configuration');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'development',
+  MONGO_URI: base.MONGO_URI,
+  WEATHER_NEXT_MAX_HOURS: '0',
+}).ok, false, 'WEATHER_NEXT_MAX_HOURS rejects a non-positive horizon');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'development',
+  MONGO_URI: base.MONGO_URI,
+  WEATHER_NEXT_MAX_HOURS: '240',
+}).ok, true, 'WEATHER_NEXT_MAX_HOURS accepts a positive integer');
 assert.equal(validateEnvironment({
   NODE_ENV: 'production',
   MONGO_URI: base.MONGO_URI,
@@ -244,6 +267,11 @@ assert.ok(
 assert.ok(
   !hints.some((line) => line.includes('APP_BASE_URL is the absolute')),
   'a variable that is not implicated gets no dedicated hint'
+);
+assert.ok(
+  describeConfigFailure(['WEATHER_NEXT_PROJECT_ID', 'WEATHER_NEXT_DATASET_ID'])
+    .some((line) => line.includes('WeatherNext')),
+  'a WeatherNext pairing failure gets an actionable hint'
 );
 assert.deepEqual(describeConfigFailure([]), [], 'a passing contract prints no hints');
 

@@ -445,12 +445,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return { lat: location.lat, lon: lon, name: location.name || '' };
   }
 
+  // 'auto' = follow the user's weather source (Weather settings panel); the
+  // cached-rpc wrapper resolves it to 'live' or 'weathernext'.
   function _weatherMode() {
-    return 'live';
+    return 'auto';
   }
 
   // ── Populated template: renders UI structure, data filled later ──
-  var POPULATED_TEMPLATE = (function () {
+  // Built per mount (not a module-level constant): BaseWidget.header and the
+  // _t() labels below resolve the locale at BUILD time, so a constant froze
+  // them at import and a language switch could never reach them (user report:
+  // the Forecast card stayed English). Rebuilding reads the current locale.
+  function buildPopulatedTemplate() { return (function () {
     var h = window.BaseWidget.header('🌤️', 'Forecast', null, {
       titleId: 'forecast-widget-title',
       i18nKey: 'widget.title.forecast',
@@ -576,7 +582,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
     var body = h + miniPreview + heroHtml + todayViewHtml + fiveDayViewHtml + metaLine;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
-  })();
+  })(); }
 
   // ── Trip context is a PROPERTY OF THE SURFACE ────────────────
   // The Forecast widget used to infer a trip context by reaching into the
@@ -1687,7 +1693,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // refresh must rebuild the shell (no on-screen live data to keep).
     slotEl.__fcLiveKey = null;
     _clearDemoInteraction(slotEl);
-    slotEl.innerHTML = POPULATED_TEMPLATE;
+    slotEl.innerHTML = buildPopulatedTemplate();
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
     // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
@@ -1969,7 +1975,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     if (!keepCurrent) {
       // Render the UI structure first with placeholders.
       _clearDemoInteraction(slotEl);
-      slotEl.innerHTML = POPULATED_TEMPLATE;
+      slotEl.innerHTML = buildPopulatedTemplate();
       _wireModeSwitcher(slotEl);
       _applyTodayHourlyFold(slotEl);
       _wireTodayHourlyFold(slotEl);

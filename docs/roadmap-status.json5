@@ -58,6 +58,6 @@
     { "id": "PR-R5.6", "title": "Browser support, accessibility, and performance budgets", "status": "partial", "owners": ["S", "P", "B"], "evidence": ["docs/browser-support-matrix.md", "docs/accessibility-checklist.md"] },
     { "id": "PR-R5.7", "title": "Threat model, privacy, and telemetry decision record", "status": "done", "owners": ["S", "P"], "evidence": ["docs/threat-model.md", "docs/adr/ADR-001-telemetry-privacy-and-release-policy.md"] },
     { "id": "PR-R5.8", "title": "Logging standardization and console hygiene", "status": "done", "owners": ["S"], "evidence": ["src/utils/Logger.mjs", "server/operational-log.js", "scripts/audit-console.mjs", "eslint.config.mjs", "vite.config.mjs"] },
-    { "id": "PR-R5.9", "title": "WeatherNext forecast provider slice (second provider behind the IWeatherProvider seam)", "status": "open", "owners": ["S", "D"], "evidence": ["docs/adr/ADR-003-weathernext-forecast-provider-slice.md"] }
+    { "id": "PR-R5.9", "title": "WeatherNext forecast provider slice (second provider behind the IWeatherProvider seam)", "status": "done", "owners": ["S", "D"], "evidence": ["src/services/weather-providers/WeatherNextProvider.mjs", "src/panels/WeatherConfigPanel.mjs", "server/rpc/weather.js", "server/server.js", "docs/weather-providers.md"] }
   ]
 }

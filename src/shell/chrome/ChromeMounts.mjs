@@ -480,7 +480,7 @@ function _fetchTopbarCurrentTemp(weatherPill) {
     if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return;
     if (!_hasWeatherApiKey()) return;
     var locInfo = { lat: home.lat, lon: home.lon, name: home.name || '' };
-    window.cachedRpc('getCurrentWeather', locInfo, 'live', false, { forceRefresh: false })
+    window.cachedRpc('getCurrentWeather', locInfo, 'auto', false, { forceRefresh: false })
       .then(function (data) {
         if (!data || typeof data.temp !== 'number') return;
         if (!weatherPill || !weatherPill.parentNode) return;

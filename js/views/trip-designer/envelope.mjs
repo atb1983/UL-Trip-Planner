@@ -1,4 +1,4 @@
-/* envelope.mjs — Trip Weather Envelope (see docs/trip-weather-envelope.md).
+/* envelope.mjs — Trip Weather Envelope (see docs/weather-providers.md).
  * Decomposed TripDesigner helper: the trip's overall weather (coldest low,
  * warmest high, peak wind, hazards) rather than a forecast per waypoint.
  *

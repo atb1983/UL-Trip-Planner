@@ -48,6 +48,11 @@ function buildSandbox(initialLocale) {
     dashArranges: 0,
     atArranges: 0,
     passes: 0,
+    // Ordered event log — the arrange re-mounts must happen BEFORE the
+    // [data-i18n] walk so the freshly injected widget DOM is translated in
+    // the same pass (user report: trip history / forecast / today's tips
+    // stayed English after a switch).
+    seq: [],
   };
   let currentLocale = initialLocale;
   // `reentrant` makes the arrange seams call back into globalReapplyI18n,
@@ -59,17 +64,19 @@ function buildSandbox(initialLocale) {
     i18nDict: {},
     globalArrangeDashboardWidgets: () => {
       calls.dashArranges++;
+      calls.seq.push('arrange-dash');
       if (calls.reentrant) sandboxWindow.globalReapplyI18n();
     },
     globalArrangeActiveTripWidgets: () => {
       calls.atArranges++;
+      calls.seq.push('arrange-at');
       if (calls.reentrant) sandboxWindow.globalReapplyI18n();
     },
   };
   const sandbox = {
     window: sandboxWindow,
     TD_ATTR_BRIDGE_DICT: { en: { foo: 'foo-en' }, es: { foo: 'foo-es' } },
-    applyI18nBridge: (_doc, _dict, locale) => { calls.applied.push(locale); },
+    applyI18nBridge: (_doc, _dict, locale) => { calls.applied.push(locale); calls.seq.push('walk'); },
     tdGetLocale: () => currentLocale,
     document: {},
   };
@@ -99,11 +106,16 @@ const assert = (cond, label) => {
 {
   const t = buildSandbox('en');
   t.reapply(); // boot walk
+  t.calls.seq.length = 0; // observe only the flip
   t.setLocale('es');
   t.reapply();
   assert(t.calls.applied[t.calls.applied.length - 1] === 'es', 'flip applies the new locale');
   assert(t.calls.dashArranges === 1, 'locale flip re-arranges the dashboard grid exactly once');
   assert(t.calls.atArranges === 1, 'locale flip re-arranges the Active Trip grid exactly once');
+  // ORDER: both arranges run BEFORE the walk, so the widget DOM they inject is
+  // translated in the same pass (not left with the build-time locale).
+  assert(t.calls.seq.join(',') === 'arrange-dash,arrange-at,walk',
+    'arrange re-mounts run before the [data-i18n] walk (got ' + t.calls.seq.join(',') + ')');
 }
 
 // 3. Routine re-walks with the SAME locale (widget re-render, category-pill

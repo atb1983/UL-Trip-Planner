@@ -160,6 +160,17 @@ export const APP_CONSTANTS = {
     CACHE_VERSION: 'weather_v9',
     CACHE_TTL: 21600 // 6 hours
   },
+  // Server-side these are fed from the environment (see .env.example) through
+  // `readEnv` above. In the browser `process` is undefined, so every value
+  // falls back to its default and WeatherNextProvider reports itself disabled —
+  // the client copy is deliberately inert. Only IDs and a table/horizon live
+  // here; no secret is ever read into this shared config.
+  WEATHER_NEXT: {
+    PROJECT_ID: readEnv('WEATHER_NEXT_PROJECT_ID', ''),
+    DATASET_ID: readEnv('WEATHER_NEXT_DATASET_ID', ''),
+    TABLE: readEnv('WEATHER_NEXT_TABLE', 'weathernext_3_0_0_0p1deg'),
+    MAX_HOURS: Number(readEnv('WEATHER_NEXT_MAX_HOURS', 120)) || 120,
+  },
   ASTRO: {
     CACHE_TTL: 43200 // 12 hours
   },

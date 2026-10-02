@@ -602,6 +602,10 @@ export class InspectorSlot {
         // Trip Route full panel (opened by the Active Trip card's whole-card
         // tap) — the prettifier would otherwise read "Trip Route Full".
         'TripRouteFull': 'Trip Route',
+        // Forecast full panel (opened from the Forecast card) — the
+        // prettifier would otherwise read "Forecast Full"; the dict key
+        // 'shell.sheet.title.ForecastFull' carries the translated label.
+        'ForecastFull': 'Forecast Detail',
       };
       // Prettify: keep the raw registry names from leaking. Splits
       // camelCase so FullWidget bridges read "Weather Full" / "Insights

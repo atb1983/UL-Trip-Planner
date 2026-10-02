@@ -187,6 +187,10 @@ function loadCachedRpcInSandbox(opts) {
     __cacheLog: opts.cacheLog || function () {},
     PluginEventBus: opts.bus || { emit: function () {}, emitRpcData: function () {} }
   };
+  // Optional weather-source bridge (WeatherConfigPanel owns it in the app).
+  if (typeof opts.getWeatherSource === 'function') {
+    windowObj.getWeatherSource = opts.getWeatherSource;
+  }
   var ctx = require('vm').createContext({
     window: windowObj,
     Date: Date,
@@ -732,6 +736,49 @@ async function runTests() {
         t.assert(data && data.temp === 16, 'same tick call gets recent cache data');
         t.assert(callCount === 1, 'no second RPC in same tick');
       });
+  });
+
+  // 21b. Weather source resolution — the 'auto' sentinel and the absent-mode
+  // insertion both resolve from window.getWeatherSource(); an explicit mode is
+  // honored verbatim.
+  await tester.group('cachedRpc — weather source resolution (auto sentinel + absent mode)', function (t) {
+    var apiRpc = makeMockApiRpc(function () { return { temp: 22 }; });
+    var cachedRpc = loadCachedRpcInSandbox({
+      apiRpc: apiRpc,
+      getWeatherSource: function () { return 'weathernext'; }
+    });
+    var args = { lat: 40, lon: -3 };
+
+    return cachedRpc('getCurrentWeather', args, 'auto', false)
+      .then(function () {
+        var last = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(last.method === 'getCurrentWeather', 'method forwarded');
+        t.assert(last.args[1] === 'weathernext', "'auto' resolved to the user's source");
+        t.assert(last.args[2] === false, 'forceRefresh position preserved');
+        // Absent mode → inserted at index 1 (caller passed locationInfo, false).
+        return cachedRpc('getWeatherForecast', args, false, { forceRefresh: true });
+      })
+      .then(function () {
+        var last = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(last.args[1] === 'weathernext', 'absent mode inserted from the user source');
+        t.assert(last.args[2] === true, 'forceRefresh preserved after insertion');
+        // Explicit mode is honored verbatim.
+        return cachedRpc('getWeatherForecast', args, 'live', false, { forceRefresh: true });
+      })
+      .then(function () {
+        var last = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(last.args[1] === 'live', 'explicit live is honored, not overridden');
+      });
+  });
+
+  // 21c. Resolution falls back to 'live' when no source bridge is present.
+  await tester.group('cachedRpc — weather source falls back to live without the bridge', function (t) {
+    var apiRpc = makeMockApiRpc(function () { return { temp: 20 }; });
+    var cachedRpc = loadCachedRpcInSandbox({ apiRpc: apiRpc });
+    return cachedRpc('getCurrentWeather', { lat: 1, lon: 2 }).then(function () {
+      var last = apiRpc._callLog[apiRpc._callLog.length - 1];
+      t.assert(last.args[1] === 'live', "no getWeatherSource bridge → 'live'");
+    });
   });
 
   // 22. File-level parse guard.

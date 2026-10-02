@@ -1,6 +1,6 @@
 # Weather Providers
 
-**Status:** implemented
+**Status:** implemented, including the WeatherNext source (selectable from the Weather settings panel — see [WeatherNext](#weathernext-google-bigquery))
 **Owner:** Engineering
 **Last updated:** 2026-10-02
 
@@ -30,7 +30,7 @@ This document is the single source of truth for the weather layer: the provider 
 
 **Why the existing seam:** The provider abstraction (`IWeatherProvider` + `BaseWeatherProvider` + `WeatherInteractor.getProvider()`) was built in P6.0 precisely so a new forecast backend could be added without touching any consumer. Every surface — the Conditions card, the trip-weather envelope, the gear engine, the Forecast widget — reads only the **normalized** payload. It does not know which provider answered.
 
-**What was not changed:** No RPC methods were added or removed. No storage schema changed. No UI surface was modified to expose a switcher. The existing `getWeatherForecast` / `getCurrentWeather` RPCs accept a `mode` parameter; `mode: 'weathernext'` routes to the new provider. All other modes behave exactly as before.
+**What changed after the provider landed:** A switcher now exists. The **Weather settings** panel (`src/panels/WeatherConfigPanel.mjs`) lets the user choose the app's weather source — OpenWeatherMap (`live`) or WeatherNext (`weathernext`) — and persists the pick under `td_weather_source` (that panel is the key's one owner). Every weather surface passes the `'auto'` sentinel, which `js/cached-rpc.mjs` resolves through `window.getWeatherSource()` to the user's choice, so one pick moves the whole app. `getProvider(mode)` routes `'weathernext'` to the provider. All other modes behave exactly as before.
 
 **Where WeatherNext fits:** OWM remains the default for day-to-day trip planning (~200 ms latency, free tier, per-user keys). WeatherNext is an optional research-grade layer: ensemble statistics, global coverage, no per-user key required (server-side service account). It is best suited for trips where the extra forecast horizon or probabilistic data is useful, not as a replacement for OWM's speed and simplicity.
 
@@ -74,8 +74,9 @@ Client (widget / panel / RPC call)
 | `'manual'` | Falls through to `WeatherInteractor` manual synthesis | User-entered temperature bucket |
 | `'live'` | `OpenWeatherMapProvider` | Default live forecast |
 | `'weathernext'` | `WeatherNextProvider` | Google WeatherNext BigQuery |
+| `'auto'` (client sentinel) | resolved by `js/cached-rpc.mjs` to the user's pick | Every shipped weather surface |
 
-The active mode is passed by the client in every `getWeatherForecast` / `getCurrentWeather` RPC call. The server does not choose for the client — the caller decides which source to ask.
+The active mode is passed by the client in every `getWeatherForecast` / `getCurrentWeather` RPC call. The server does not choose for the client — the caller decides which source to ask. In practice the caller passes the `'auto'` sentinel and `js/cached-rpc.mjs` resolves it to the user's persisted choice (`window.getWeatherSource()` → `td_weather_source`, owned by `WeatherConfigPanel`); a caller may still pass an explicit mode, which is honored verbatim.
 
 ---
 
@@ -166,6 +167,10 @@ Generates deterministic synthetic weather data for five scenarios:
 
 Queries the **WeatherNext 3** dataset (Google DeepMind global ensemble forecast) hosted on BigQuery. Uses the 0.1° gridded table (`weathernext_3_0_0_0p1deg`) which provides 19 surface variables at hourly lead times up to 360 hours.
 
+**Reachability — a user picks it, and the server says whether it can be picked.** The Weather settings panel (`WeatherConfigPanel`) renders a **Weather source** radio group and owns `td_weather_source`; `window.getWeatherSource()` is its canonical reader. Every weather surface (the Forecast widget + full panel, the Active Trip hero, the topbar pill, the Conditions envelope) calls `cachedRpc('getWeatherForecast' | 'getCurrentWeather', loc, 'auto', false)`, and `js/cached-rpc.mjs` resolves `'auto'` to the user's pick before the RPC leaves the browser — one seam, so no surface carries its own copy of the rule. Selecting a source also invalidates `getCurrentWeather` / `getWeatherForecast` in the client cache (which is keyed by method + place, **not** by source) and emits `weather:source`.
+
+**Availability is probed, not assumed.** The `getWeatherSources` RPC (weather domain handler) reports `{ sources: [{ id, available }] }`. `live` is available when the boot WeatherService's provider is not disabled; `weathernext` is available when the server-side provider is not disabled (PROJECT_ID + DATASET_ID set and an access token obtainable). Only a boolean crosses the wire — project id, dataset name and the service-account path stay server-side. The panel marks an unavailable source **Not configured** and disables it, except when it is the user's *current* pick: a disabled-and-checked radio would trap the user, so the current selection always stays selectable. The probe is a read-only server-config report and is deliberately **not** cached (`NOT_CACHEABLE`).
+
 **Auth:** Server-side service account. `server/server.js` reads `GOOGLE_APPLICATION_CREDENTIALS` (path to a JSON service account key), creates a JWT assertion with `https://www.googleapis.com/auth/bigquery` scope, exchanges it for a Bearer token at `https://oauth2.googleapis.com/token`, and caches it until expiry. The token is exposed to the provider via `globalThis.getWeatherNextAccessToken`.
 
 The service account must have `bigquery.read` permission on the dataset linked from the WeatherNext Analytics Hub listing.
@@ -184,10 +189,10 @@ The service account must have `bigquery.read` permission on the dataset linked f
 SELECT
   UNIX_SECONDS(f.time) AS forecast_time,
   f.hours AS forecast_hour,
-  f.temperature_2m_mean - 273.15 AS temp_c,
-  f.temperature_2m_p50 - 273.15 AS temp_p50_c,
-  f.temperature_2m_p10 - 273.15 AS temp_p10_c,
-  f.temperature_2m_p90 - 273.15 AS temp_p90_c,
+  f.temperature_2m_mean AS temp_k,
+  f.temperature_2m_p50 AS temp_p50_k,
+  f.temperature_2m_p10 AS temp_p10_k,
+  f.temperature_2m_p90 AS temp_p90_k,
   f.wind_speed_10m_mean AS wind_mps,
   f.total_precipitation_1hr_mean * 1000 AS precip_mm_hr,
   f.relative_humidity_2m_mean AS rel_humidity_pct,
@@ -200,6 +205,8 @@ WHERE
   AND f.hours <= MAX_HOURS
 ORDER BY f.time ASC
 ```
+
+The `_k` aliases are Kelvin: the SQL is a **raw projection**, and the provider's `_kToC` is the ONE place a temperature is converted. (Subtracting `273.15` here as well double-converted every reading to ≈ −261 °C.)
 
 **Field mapping:**
 
@@ -221,7 +228,7 @@ ORDER BY f.time ASC
 **Cost:** On-demand BigQuery pricing is ~$5/TB scanned. A single point query with partition pruning and column selection scans a few KB, so each query costs less than $0.001. The TTL cache is the primary cost control.
 
 **Limitations:**
-- No real-time "now" observations. WeatherNext is a forecast model. The `current` slot is derived from the nearest forecast step, not from observed conditions. When OWM is also configured, the hybrid path uses OWM for current conditions and WeatherNext for the forecast.
+- No real-time "now" observations. WeatherNext is a forecast model. The `current` slot is the forecast step **nearest to now**, not an observed reading. There is no hybrid: `getProvider(mode)` resolves to exactly one provider per request, so a `'weathernext'` request gets WeatherNext for both current and forecast, and a `'live'` request gets OWM for both.
 - No geocoding. `reverseGeocode` returns a `lat, lon` string.
 - No air pollution, no 16-day daily forecast. `airPollution()` and `dailyForecast16()` return `null`.
 - UV index and cloud cover are not directly provided. The provider derives clouds from precipitation threshold and sets `uvi: null` — surfaces that display UV paint `--`.
@@ -235,11 +242,13 @@ ORDER BY f.time ASC
 
 | Env var | Config key | Required | Default |
 |---|---|---|---|
-| `WEATHER_NEXT_PROJECT_ID` | `APP_CONSTANTS.WEATHER_NEXT.PROJECT_ID` | yes | — |
-| `WEATHER_NEXT_DATASET_ID` | `APP_CONSTANTS.WEATHER_NEXT.DATASET_ID` | yes | — |
+| `WEATHER_NEXT_PROJECT_ID` | `APP_CONSTANTS.WEATHER_NEXT.PROJECT_ID` | yes (to enable) | — |
+| `WEATHER_NEXT_DATASET_ID` | `APP_CONSTANTS.WEATHER_NEXT.DATASET_ID` | yes (to enable) | — |
 | `WEATHER_NEXT_TABLE` | `TABLE` | no | `weathernext_3_0_0_0p1deg` |
 | `WEATHER_NEXT_MAX_HOURS` | `MAX_HOURS` | no | `120` |
 | `GOOGLE_APPLICATION_CREDENTIALS` | — | yes (for auth) | — |
+
+These names are declared in `.env.example`. `src/utils/Config.mjs` reads them into `APP_CONSTANTS.WEATHER_NEXT` on the server through its `readEnv` helper; in the browser `process` does not exist, so every value falls back to its default (empty project/dataset) and the provider stays disabled — which is what keeps the BigQuery path off the client. Project and dataset must be set **together** (`server/env-contract.js` fails a half-configured pair, because a partial config only ever reports itself disabled).
 
 The provider is **disabled** when `PROJECT_ID`, `DATASET_ID`, or a valid access token is missing. When disabled, `fetch()` returns `null` and the existing demo/mock fallback in `WeatherInteractor.getWeatherData` takes over — same behavior as OWM with no key.
 
@@ -618,7 +627,7 @@ When the active provider returns `null` (disabled, network error, or empty resul
 | No air quality | WeatherNext | OWM air pollution endpoint not reachable from WeatherNext mode |
 | No geocoding | WeatherNext | `reverseGeocode` returns `lat, lon` |
 | Derived conditions may not match observed | WeatherNext | Heuristic mapping from precip/wind/temp |
-| No real-time "now" observation | WeatherNext | Hybrid OWM+WeatherNext path uses OWM for current when both are configured |
+| No real-time "now" observation | WeatherNext | None. `current` is the forecast step nearest to now; there is no OWM+WeatherNext hybrid (`getProvider(mode)` picks one provider per request) |
 | 30s query timeout may be insufficient for large bboxes | WeatherNext | `timeoutMs` is configurable; poll loop on `jobs.getQueryResults` not yet implemented |
 | OWM free-tier rate limits | OpenWeatherMap | TTL cache is the primary mitigation |
 

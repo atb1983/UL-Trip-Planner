@@ -105,7 +105,7 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
   assert.match(html, /br-card--tripprep/);
   assert.match(html, /br-micro-radar/);
   assert.match(html, /2 of 3 gear packed/);
-  assert.match(html, /80% · 1 to review/);
+  assert.match(html, /80% · 1 checks to review/);
   assert.match(html, /3d left/);
 });
 
@@ -527,7 +527,7 @@ test('TripDialerCompanionCard: BOTH outstanding ⇒ the card cannot read 100% / 
     'the all-clear line is withheld while work is outstanding');
   assert.doesNotMatch(html, /100% Ready/);
   assert.doesNotMatch(html, /60% Ready/, 'the word "Ready" is never paired with a partial score');
-  assert.match(html, /60% · 2 to review/);
+  assert.match(html, /60% · 2 checks to review/);
   assert.match(html, /Review the weather warnings/);
   // The weather + gear radar dots must be amber, not green. Asserted with a
   // lookbehind on the pillar NAME rather than on adjacent markup, so the
@@ -581,7 +581,7 @@ test('TripDialerCompanionCard: the pill states the outstanding count, never "Rea
   assert.equal(result.pct, 60, 'the score is unchanged — only the word beside it was wrong');
 
   const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
-  assert.match(html, /60% · 2 to review/, 'the pill names the work that is left');
+  assert.match(html, /60% · 2 checks to review/, 'the pill names the work that is left');
   assert.doesNotMatch(html, /% Ready/, 'a partial score is never labelled Ready');
   assert.match(html, /br-tp-pill warn/, 'the pill is amber while work is outstanding');
 });
@@ -620,7 +620,7 @@ test('TripDialerCompanionCard: a `na` pillar is neither done nor pending, so it 
   assert.equal(result.pending, 1);
   assert.equal(result.pct, 75, '3 of 4 applicable pillars done');
   const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
-  assert.match(html, /75% · 1 to review/);
+  assert.match(html, /75% · 1 checks to review/);
 });
 // ── The pitch pillar is a CAMP question, and a day trip never camps ──
 // Same user report as the dialer card ("Campsite Pitch" offered on a quick

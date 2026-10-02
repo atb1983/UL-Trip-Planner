@@ -6,6 +6,9 @@
 // item is (insulation, cookware, first aid), not where it is carried — and
 // because three of the seven zones are use-position facts no taxonomy stores.
 //
+// The two tables below answer two different questions and a reader needs both:
+//   LAYER_TO_ZONE   — WHERE the row goes
+//   PACK_SHAPE      — HOW it takes up room once it is there
 // THE NAMES ARE NOT `top` / `bottom`, and that is load-bearing. `LAYERS.top` is
 // "Sleep top · Warmth" and `LAYERS.bottom` is "Bottom layer · Legs"
 // (`GearPackCore.mjs`). Naming the pack's physical zones after two live layer
@@ -159,7 +162,71 @@ export function packZoneSource(item) {
 }
 
 /**
- * SPACE, not mass — the proportions of the bag's BODY, for the 2D figure.
+ * HOW an item TAKES UP ROOM — a third question, and a different one from both
+ * "what kind of thing is it" and "where in the bag does it go".
+ *
+ * A pack is filled like a Tetris board, not like a shelf of boxes: a quilt is
+ * shoved in loose and CONFORMS to whatever is left around it, a canister and a
+ * cook kit keep their shape and interlock, and a headlamp drops into the gap
+ * beside them. Drawing all three as the same square is what made an earlier
+ * revision put the sleeping bag in a corner and leave nothing interlocking.
+ *
+ *   fill   conforms to the space left — a loose quilt, soft layers, a down parka
+ *   block  keeps its form — a canister, a food bag, a shelter, cookware, a pad
+ *   nest   small and rigid — it drops into the gaps the blocks leave
+ *
+ * Keyed on the SAME `LAYERS[].cls` vocabulary as `LAYER_TO_ZONE`, and this table
+ * carries a key for every one of that table's keys — `GearPackZones.tests.js`
+ * asserts the two tables cover exactly the same set, so a layer added to one
+ * cannot silently fall through the other.
+ *
+ * `pad` is a BLOCK, not a fill, and that is deliberate: a rolled or folded pad
+ * holds its shape and is usually strapped outside, so treating it as loose fill
+ * would be the same category error in the other direction. A sleeping BAG is the
+ * fill, because that is the thing people actually shove in loose.
+ */
+export const PACK_SHAPE = Object.freeze({
+  // fill — conforms to the space left
+  bag: 'fill', top: 'fill', bottom: 'fill', insulation: 'fill', 'dog-sleep': 'fill',
+  // block — keeps its form
+  pad: 'block', tent: 'block', tarp: 'block', bivy: 'block', ground: 'block',
+  cookware: 'block', stove: 'block', 'winter-fuel': 'block', food: 'block', dog: 'block',
+  // nest — drops into the gaps the blocks leave
+  accessory: 'nest', shell: 'nest', first: 'nest', light: 'nest', nav: 'nest',
+  sun: 'nest', repair: 'nest', active: 'nest', gloves: 'nest', filter: 'nest',
+  stakes: 'nest', bottle: 'nest'
+});
+
+/** What a row is when the table has never heard of its layer. */
+export const DEFAULT_SHAPE = 'nest';
+
+/**
+ * The packing shape of a gear row. Pure, and total: never throws, never returns
+ * undefined. An unrecognised layer lands in `nest`, the fail-soft answer, so a
+ * row the map cannot classify still TAKES ROOM instead of being drawn as
+ * something that conforms and vanishing into the background.
+ *
+ * @param {object} item  a gear row: `{ layer? }` — the `LAYERS[].cls` value.
+ * @returns {'fill'|'block'|'nest'}
+ */
+export function assignPackShape(item) {
+  if (!item) return DEFAULT_SHAPE;
+  const layer = typeof item.layer === 'string' ? item.layer.trim().toLowerCase() : '';
+  if (layer && Object.prototype.hasOwnProperty.call(PACK_SHAPE, layer)) return PACK_SHAPE[layer];
+  return DEFAULT_SHAPE;
+}
+
+/** Every packing shape id, in the order a bag is filled. */
+export function packShapeIds() {
+  return ['fill', 'block', 'nest'];
+}
+
+/**
+ * SPACE, not mass — the proportions of the bag's BODY, for the figure.
+ *
+ * A FLOOR, read by the renderers: a band is never smaller than its share, and it
+ * GROWS when its contents need the room. Treating these as fixed fractions is how
+ * a quilt ends up squeezed into 78px, which is the defect that made this a floor.
  *
  * These are ILLUSTRATIVE and declared here so exactly one place owns them. They
  * are the fraction of the body each band occupies, and they say nothing about
@@ -270,6 +337,10 @@ if (typeof window !== 'undefined') {
     DEFAULT_ZONE,
     isPackZone,
     assignPackZone,
+    PACK_SHAPE,
+    DEFAULT_SHAPE,
+    assignPackShape,
+    packShapeIds,
     packZoneIds,
     bodyZoneIds,
     attachmentZoneIds,

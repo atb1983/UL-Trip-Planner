@@ -1151,6 +1151,43 @@ async function runTests() {
       'insights OFF + low score: score suggestion suppressed (no Trip score mention)');
   });
 
+  await tester.group('Trip Dialer dial shows the canonical mission score (one source of truth, user request)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const bindSeam = function (sb, score) {
+      sb.sandbox.window.atComputeTripScore = function () { return { score: score }; };
+      sb.sandbox.window.atTripScoreBand = function (s) { return s >= 80 ? 'great' : (s >= 60 ? 'ok' : 'tough'); };
+      sb.sandbox.window.atTripScoreVerdict = function () {
+        return 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.';
+      };
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    bindSeam(sb, 47);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    t.assert(slot._innerHTML.includes('data-bind="tp-dial-pct">47/100<'),
+      'the dial shows the mission score 47/100, not a readiness percentage');
+    t.assert(/dial-pct-label is-crit/.test(slot._innerHTML),
+      'a <60 score colours the dial critical (the same band the hero ring uses)');
+    t.assert(slot._innerHTML.includes('Challenging conditions — Difficult conditions'),
+      'the dial carries the hero ring verdict as its accessible name');
+
+    // Fallback: with no canonical score seam the dial keeps the readiness %
+    // label — it must never render a blank number.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    t.assert(/% READY/.test(slot2._innerHTML),
+      'no score seam ⇒ the readiness % label is kept (never a blank dial)');
+  });
+
   await tester.group('prime_opportunity suggestion is Insights-gated and links to Insights widget', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {

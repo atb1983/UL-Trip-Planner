@@ -136,7 +136,9 @@ export const NOT_CACHEABLE = {
   getSheetUrl: "legacy Google-Sheets helper; not part of the app's offline data",
   getInspirationData: 'daily-rotating editorial content, not user data; the widget already owns its own cache',
   getAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
-  getShortAdventureNarrative: 'generated prose per request; a cached copy would read as the current story'
+  getShortAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
+  getWeatherSources: 'a server-config capability probe; a cached copy could hide a source that was'
+    + ' just configured (and it is a tiny call made once when the Weather settings panel mounts)'
 };
 
 /** The policy for a method, or null when it is not declared (fail-closed). */

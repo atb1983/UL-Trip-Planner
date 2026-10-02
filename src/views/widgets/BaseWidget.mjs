@@ -61,9 +61,17 @@
     }
     var cls = 'w-h' + (opts.extraClass ? ' ' + opts.extraClass : '');
     var titleId = opts.titleId ? ' id="' + opts.titleId + '"' : '';
+    // The title span keeps a data-i18n hook when a key was supplied. The
+    // resolved text above is only correct for the locale that was active
+    // WHEN THIS MARKUP WAS BUILT — and many widgets build their template
+    // once at module load. Without the hook, a later language switch could
+    // never reach a title baked into a module-level constant (user report:
+    // trip history / forecast / today's tips stayed English). The shell's
+    // i18n walker translates [data-i18n] nodes on every pass.
+    var titleI18n = opts.i18nKey ? ' data-i18n="' + opts.i18nKey + '"' : '';
     var html = '<div class="' + cls + '">' +
       '<span class="w-emoji" aria-hidden="true">' + emoji + '</span>' +
-      '<span class="w-title"' + titleId + '>' + displayTitle + '</span>';
+      '<span class="w-title"' + titleId + titleI18n + '>' + displayTitle + '</span>';
     if (opts.metaHtml) {
       html += opts.metaHtml;
     } else if (meta != null && meta !== '') {

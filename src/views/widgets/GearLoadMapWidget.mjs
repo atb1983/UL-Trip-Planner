@@ -23,14 +23,30 @@
  * zones, a pure `assignPackZone`, the SPACE proportions and the MASS thresholds.
  * That module is the vocabulary owner and this file is a reader of it.
  *
- * ## v1 IS 2D ONLY, AND THAT IS A DELIBERATE BOUNDARY
- * The proposal's 3D view (CSS 3D, orbit, depth-ordered boxes sized by the cube
- * root of weight) is NOT here. It is a second rendering of a model this file
- * already builds, and shipping it before the flat reading is correct would have
- * meant two half-checked drawings instead of one checked one. The 2D figure
- * draws all SEVEN zones — the three body bands plus the four attachment zones
- * labelled where they physically are — so nothing in the bag is invisible here,
- * which was the defect in the first draft.
+ * ## THERE IS ONE VIEW, AND IT ORBITS
+ * The old build shipped a 2D/3D switch and that was the defect: two renderers of
+ * one bag, with the chips, the zone shares and the labels computed twice, so the
+ * two could disagree — an SVG elevation that showed 2 of 6 crown items while the
+ * list beside it said 6. There is no switch now. The default orbit is close to
+ * head-on, so the first thing drawn IS the flat diagram, and turning it is a
+ * rotation of the ONE object rather than a switch to a second one.
+ *
+ * The scene draws all SEVEN zones: the three body bands inside the bag (each
+ * NAMED with its own weight and share, and drawn even when empty) plus the four
+ * attachment zones in a column beside it, worn on the outside so they do not
+ * orbit. Nothing in the bag is invisible here.
+ *
+ * Two rules the old 2D figure could not state, and the scene now enforces:
+ *  · PACKING SHAPE, not shelves of boxes. `assignPackShape` (the zone module's
+ *    vocabulary) says whether a row CONFORMS — a loose quilt spreads to the width
+ *    of the bag and takes the bottom, because it is the first thing in — keeps its
+ *    form, or nests into the gap beside something else. Drawing all three
+ *    identically is what put the sleeping bag in a corner and left nothing
+ *    interlocking.
+ *  · A DERIVED BODY HEIGHT. `PACK_BANDS` is a FLOOR, not a fixed fraction of the
+ *    drawn box: a band is at least its share of `BODY_H_FLOOR` and grows when its
+ *    contents need the room. Treating the fractions as fixed is how a quilt ends
+ *    up squeezed into 78px.
  *
  * ## IT MAKES NO CLAIM IT CANNOT MEASURE
  *  · no hip-belt share. How a belt fits is a property of the user's body and
@@ -52,7 +68,7 @@
 
 import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, gearRowWeight, _layer } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
-import { assignPackZone, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
+import { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
@@ -144,214 +160,333 @@ function buildModel() {
   };
 }
 
-/* ── shelf packer: one placement rule, shared by every band ──────────────── */
-function packZone(rows, width) {
-  var sorted = rows.slice().sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
-  var maxG = 1; sorted.forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
-  var HEAD = 18, GAP = 4;
-  /* Layout advances by the HIT size, never the drawn size. A chip is painted at
-     `e` but is tappable at `max(e+6, MIN_HIT)`, and packing on the drawn width
-     is what produced the two-items-on-one-tap defect the collision guard then had
-     to DROP (measured: 8 chips drawn for 10 packed). Advancing on the hit size
-     lays them out so the guard has nothing to drop. */
-  var hitOf = function (e) { return Math.max(e + 6, MIN_HIT); };
-  var out = [], x = 0, y = HEAD, rowH = 0, i = 0;
-  sorted.forEach(function (r) {
-    var e = Math.round(14 + 30 * Math.cbrt(r.weightG / maxG));
-    var h = hitOf(e);
-    if (x + h > width && x > 0) { x = 0; y += rowH + GAP; rowH = 0; }
-    out.push({ row: r, x: x, y: y, e: e, key: i });
-    i += 1;
-    x += h + GAP;
-    if (h > rowH) rowH = h;
-  });
-  return { boxes: out, h: y + rowH + 4 };
-}
+/* ── the tap floor, and the CELL the packer advances by ───────────────────
+   The painted box is sized by MASS and can be as small as `EDGE_FLOOR`; every box
+   still needs a 44px target (AGENTS.md §5.2). So the packer lays out on
+   `max(size, MIN_HIT)` and the drawn box is centred in that cell, with the cell
+   itself carrying `--glm-hit` so the target is the cell.
 
-/**
- * ONE chip, drawn once. Returns { svg, hit } so the caller gets both the markup
- * and the box it occupies — the probe measures the two independently, which is
- * what caught the `::after` hit-slop being a no-op.
- *
- * The hit area is a REAL transparent `<rect>` under the visible one, not a CSS
- * `::after`: an SVG element's `::after` computes to `width:auto; height:auto`,
- * which is 0x0, so an "inset:-8px" hit-slop on a `<g>` expands nothing and the
- * chip is tappable at exactly its painted size. `MIN_HIT` is the 44px floor from
- * AGENTS.md §5.2, expressed in SVG units.
- */
+   ONE OWNER for both rules, and that is what makes them safe together: a layout
+   that advances by the hit size cannot put a target on top of its neighbour, so
+   there is no collision guard here to drop a row and no "drawn but not tappable"
+   state to explain. The previous revision advanced by the drawn size and needed a
+   guard to DEMOTE chips (measured: 8 drawn for 10 packed). */
 var MIN_HIT = 44;
-function chipSvg(r, x, y, e, col, state, opts) {
-  opts = opts || {};
-  var on = state && state.row === r.name ? '1' : '';
-  var zone = opts.zone || '';
-  var label = r.name + ' — ' + (r.known ? fmtKg(r.weightG) : (opts.noWeight || 'weight unknown'));
-  var hit = Math.max(e + 6, MIN_HIT);
-  var hx = x + e / 2 - hit / 2, hy = y + e / 2 - hit / 2;
-  var svg = '<g class="glm-chip' + (on ? ' is-on' : '') + '" data-row="' + _esc(r.name) + '" data-zone="' + _esc(zone) + '" ' +
-    'role="button" tabindex="0" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
-    'aria-label="' + _esc(label) + '">' +
-    /* the real hit target, first so it sits UNDER the painted rect */
-    '<rect class="glm-chip-hit" x="' + hx + '" y="' + hy + '" width="' + hit + '" height="' + hit + '" ' +
-    'fill="transparent" stroke="none"/>' +
-    '<rect x="' + x + '" y="' + y + '" width="' + e + '" height="' + e + '" rx="4" fill="' + col + '2e" stroke="' + col + '66"/>';
-  if (opts.caption) {
-    svg += '<text x="' + (x + e / 2) + '" y="' + (y + e / 2 + 3.5) + '" font-size="8.5" fill="#f8fafc" ' +
-      'text-anchor="middle" aria-hidden="true">' + _esc(opts.caption) + '</text>';
-  } else if (opts.lines) {
-    var fs = opts.fs;
-    var startY = y + (e - opts.lines.length * (fs + 1)) / 2 + fs;
-    opts.lines.forEach(function (l, li) {
-      svg += '<text x="' + (x + (e - l.length * fs * 0.52) / 2) + '" y="' + (startY + li * (fs + 1)) +
-        '" font-size="' + fs + '" fill="#f8fafc" aria-hidden="true">' + _esc(l) + '</text>';
-    });
-  }
-  return { svg: svg + '</g>', hit: { x: hx, y: hy, e: hit } };
-}
 
 function fmtKg(g) { return g >= 1000 ? (g / 1000).toFixed(1) + ' kg' : Math.round(g) + ' g'; }
 
-/* ── the figure ────────────────────────────────────────────────────────────
-   The pack seen from behind, with every zone drawn: the three body bands as
-   bands inside the body, and the four attachment zones labelled where they
-   physically are with a leader to the feature they belong to. Everything is
-   clipped to the bag so a zone can never spill outside it. */
-function figureHtml(m, state) {
-  var X = 190, W = 160, TOP = 142, BOTTOM = 404;
-  var bodyH = BOTTOM - TOP;
-  var g = '', labels = '';
-  var place = [];            /* every chip placement, emitted AFTER the filter */
-  var y = TOP;
-  var bands = PACK_BANDS || [{ zone: 'crown', fraction: .3 }, { zone: 'core', fraction: .44 }, { zone: 'base', fraction: .26 }];
 
-  bands.forEach(function (b) {
-    var h = Math.round(bodyH * b.fraction);
-    var bucket = m.byZone[b.zone] || { g: 0, n: 0, rows: [] };
-    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
-    var col = COLORS[b.zone] || '#94a3b8';
-    g += '<rect x="' + X + '" y="' + y + '" width="' + W + '" height="' + h + '" fill="' + col + '22" stroke="' + col + '55"/>';
-    labels += zoneLabel(X + W + 12, y + Math.round(h / 2), b.zone, bucket.g, pct, col);
+/* ═══ THE ONE VIEW ══════════════════════════════════════════════════════════
+   ONE renderer, and it ORBITS. There is no 2D/3D switch, because two renderers of
+   one bag is two things that can disagree: the previous revision drew an SVG
+   elevation AND this scene, and the chips, the shares and the labels existed
+   twice.   Here the flat reading IS this geometry — the default orbit is HEAD-ON, so the
+   first thing drawn is the diagram — and turning it is a rotation of the same
+   object rather than a switch to a second one.
 
-    packZone(bucket.rows, W - 8).boxes.forEach(function (bx) {
-      var e = bx.e;
-      var fs = Math.max(6, Math.min(11, Math.floor((e - 6) / 5.2)));
-      var perLine = Math.max(1, Math.floor((e - 4) / (fs * 0.52)));
-      var lines = [], cur = '';
-      String(bx.row.name).split(' ').forEach(function (w) {
-        var next = cur ? cur + ' ' + w : w;
-        if (next.length > perLine && cur) { lines.push(cur); cur = w; } else cur = next;
-      });
-      if (cur) lines.push(cur);
-      var fits = lines.length * (fs + 1) <= e - 2 &&
-        lines.every(function (l) { return l.length * fs * 0.52 <= e - 3; });
-      place.push({
-        row: bx.row, zone: b.zone, col: col, inside: true,
-        x: X + 4 + bx.x, y: y + 4 + bx.y, e: e,
-        /* The band this chip must stay INSIDE. A wrapped pile grows past the
-           band, and a chip past the band lands under the clip path — invisible
-           but still counted in `data-chips`, which is how a figure claims to draw
-           an item it does not draw. */
-        band: { y0: y, y1: y + h },
-        lines: fits ? lines : null, fs: fs
-      });
-    });
-    y += h;
-  });
+   It adds no data of its own: the rows, the weights, the zones and the per-zone
+   totals all come from the `m` the rest of the dialog is handed.
 
-  /* The four attachment zones, each labelled where it physically is. The lid
-     anchors ABOVE the pack outline (which starts at y=142) \u2014 anchoring it inside,
-     as it first was, drew lid chips straight over the crown ones. */
-  var attachAt = { lid: [140, 168, 184, 168], belt: [140, 432, 184, 432], side: [470, 290, 396, 290], outside: [470, 452, 396, 440] };
-  var attachOrigin = { lid: [198, 96], belt: [198, 428], side: [398, 250], outside: [398, 366] };
-  ATTACH_ZONES.forEach(function (z) {
-    var bucket = m.byZone[z] || { g: 0, n: 0, rows: [] };
-    if (!bucket.n) return;
-    var at = attachAt[z], org = attachOrigin[z], col = COLORS[z];
-    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
-    labels += '<line x1="' + (at[0] + 6) + '" y1="' + at[1] + '" x2="' + at[2] + '" y2="' + at[3] + '" stroke="' + col + '66" stroke-width="1"/>' +
-      zoneLabel(at[0], at[1], z, bucket.g, pct, col, 'end');
-    packZone(bucket.rows, 104).boxes.forEach(function (bx) {
-      place.push({
-        row: bx.row, zone: z, col: col, inside: false,
-        x: org[0] + bx.x, y: org[1] + bx.y, e: Math.min(bx.e, 30),
-        /* The same rule as the body bands, so there is ONE owner of "a chip is
-           drawn only inside its own zone" rather than a second, untested rule for
-           the attachment zones. */
-        band: { y0: org[1] - 6, y1: org[1] + 118 },
-        caption: bx.row.known ? fmtKg(bx.row.weightG).replace(/ (g|kg)$/, '') : '?'
-      });
-    });
-  });
+   CSS 3D, deliberately, and honestly: the app ships Leaflet and nothing else, so
+   a WebGL dependency for one read-only popup is not a trade worth making. What
+   this genuinely gives is DEPTH ORDERING — the heaviest item in a zone is placed
+   hard against the back panel, i.e. against your spine — plus a real orbit. What
+   it does NOT give is lighting, shadows or perspective-correct texture, so nothing
+   here may be read as a material preview or a volume measurement.
 
-  /* THE COLLISION GUARD, applied once to every placement before anything is
-     emitted. Each chip's hit box is at least MIN_HIT square, so a snug layout
-     eventually overlaps two of them \u2014 and an overlapping hit box means one item
-     silently steals another's tap, which is exactly the "it selected the wrong
-     thing" defect a drawing invites and a list never does. A collision DROPS the
-     later chip from the figure; it stays in the LIST, which is the accessible
-     path to every row, and the count is stated rather than hidden. */
-  var kept = [], dropped = [];
-  place.forEach(function (p) {
-    /* THE ONE RULE FOR "WHAT IS ACTUALLY DRAWN": a chip is emitted only when its
-       PAINTED box lies inside the zone it claims. Anything else is dropped,
-       counted, and stated on the figure; the row stays in the LIST, which is the
-       accessible path to every item.
+   THREE THINGS IT MAY NOT DO, all learned the hard way:
+   · it may not CLIP a band to a fixed height. A fixed band plus silent clipping
+     showed 2 of 6 crown items while the list beside it said 6 \u2014 the figure and
+     the table disagreeing, which is the failure this codebase gates against. The
+     bands below are SIZED FROM THEIR OWN CONTENTS, and the scene grows with the
+     bag rather than hiding the overflow.
+   · it may not draw every item as the same box. A pack is filled like a Tetris
+     board: `assignPackShape` says whether a row CONFORMS (a loose quilt spreads
+     to the width of the bag), keeps its form (a canister, a shelter), or nests
+     into the gap beside something else. Drawing all three identically is what put
+     the sleeping bag in a corner and left nothing interlocking.
+   · it may not claim a volume. The box is proportional to the cube root of MASS
+     (right for similar densities), floored at EDGE_FLOOR so a 60 g headlamp stays
+     legible. The floor compresses the drawn ratio and that compression is stated
+     in the note under the figure rather than hidden \u2014 the app has no volume for
+     a down bag or a tent pole, so the size is a relative cue and nothing more. */
+var BODY_W = 176, PACK_D = 92, GAP = 4, HEAD = 26;
+var EDGE_MAX = 46, EDGE_FLOOR = 22, LABEL_MIN = 24;
+/* PACK_BANDS is a FLOOR, not a fraction of the drawn height: a band is at least
+   its share of this baseline and grows when its contents need the room. Treating
+   the fractions as fixed is how a quilt ends up squeezed into 78px. */
+var BODY_H_FLOOR = 300;
 
-       Overlap cannot happen here, and that is not a hope: `packZone` advances x
-       by the HIT size (never the painted size), and this bounds test catches what
-       wrapping pushes out of its zone. A second, pairwise collision test lived
-       here for one iteration and was mutation-PROVED DEAD -- disabling it moved
-       neither the unit suite (43/43) nor the browser probe (35/35), because the
-       two rules already prevent every collision. A guard no mutation can silence
-       is decoration, so it is gone rather than left looking load-bearing.
-       `packZone`'s rule is what the probe's overlap assertions actually police,
-       and they do fail on it. */
-    if (p.band && (p.y + p.e > p.band.y1 || p.y < p.band.y0)) { dropped.push(p); return; }
-    kept.push(p);
-  });
-  var bodySvg = '', attachSvg = '';
-  kept.forEach(function (p) {
-    var drawn = chipSvg(p.row, p.x, p.y, p.e, p.col, state, {
-      zone: p.zone, lines: p.lines, fs: p.fs, caption: p.caption,
-      noWeight: _t('widget.gearPack.loadmap.noWeight', 'weight unknown')
-    });
-    if (p.inside) bodySvg += drawn.svg; else attachSvg += drawn.svg;
-  });
-
-  var packOutline = 'M190,164 Q190,144 216,142 L324,142 Q350,144 350,164 L350,386 Q350,404 330,404 L210,404 Q190,404 190,386 Z';
-  return '<svg class="glm-fig" viewBox="0 0 560 500" role="img" data-chips="' + kept.length + '" data-dropped="' + dropped.length + '" ' +
-    'aria-label="' + _esc(_t('widget.gearPack.loadmap.figLabel', 'A backpack on your back, with its seven zones')) + '">' +
-    '<defs><clipPath id="glmPackClip"><path d="' + packOutline + '"/></clipPath></defs>' +
-    '<g id="glm-outside" data-part="outside">' +
-      '<g fill="rgba(6,182,212,0.30)" stroke="rgba(6,182,212,0.62)" stroke-width="1.5">' +
-        '<path d="M220,158 Q170,140 124,96 Q96,76 76,52 L40,74 Q72,110 112,140 Q162,176 206,196 Z"/>' +
-        '<path d="M320,158 Q370,140 416,96 Q444,76 464,52 L500,74 Q468,110 428,140 Q378,176 334,196 Z"/></g>' +
-      '<path d="M136,400 Q270,392 404,400 L404,436 Q270,428 136,436 Z" fill="rgba(167,139,250,0.22)" stroke="rgba(167,139,250,0.55)"/>' +
-      '<path d="' + packOutline + '" fill="rgba(255,255,255,0.055)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>' +
-      '<path d="M180,214 Q180,140 220,136 L320,136 Q360,140 360,214 Z" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.26)"/>' +
-      '<path d="M254,136 Q270,114 286,136" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="4" stroke-linecap="round"/>' +
-      '<g stroke="rgba(255,255,255,0.28)" stroke-width="3" fill="none"><path d="M190,268 L350,268"/><path d="M190,336 L350,336"/></g>' +
-      '<rect x="208" y="342" width="124" height="56" rx="14" fill="rgba(0,0,0,0.26)" stroke="rgba(255,255,255,0.20)"/>' +
-      '<rect x="352" y="286" width="34" height="58" rx="10" fill="rgba(245,158,11,0.14)" stroke="rgba(245,158,11,0.45)"/>' +
-      '<path d="M186,404 L150,438" stroke="rgba(255,255,255,0.34)" stroke-width="4" stroke-linecap="round"/>' +
-    '</g>' +
-    '<g id="glm-inside" data-part="inside"><g clip-path="url(#glmPackClip)">' + g + bodySvg + '</g></g>' +
-    '<g id="glm-attach" data-part="outside">' + attachSvg + '</g>' +
-    labels +
-    (dropped.length ? '<text x="280" y="492" text-anchor="middle" font-size="9.5" fill="#94a3b8">' +
-      _esc(_t('widget.gearPack.loadmap.overlap', '{n} item(s) are in the list but not drawn \u2014 too many for the space')) + '</text>' : '') +
-    '<text x="280" y="470" text-anchor="middle" font-size="10" fill="#64748b">' +
-      _esc(_t('widget.gearPack.loadmap.capBelt', 'a fitted belt carries the load \u2014 what sits in it is what you reach for')) + '</text>' +
-    '</svg>';
+/** The painted box of a block or a nest: VOLUME (cube root of mass), floored for
+ *  legibility. `sizeFor`, not `edgeFor` — it is no longer an edge of a cube, so
+ *  the name says what it is. */
+function sizeFor(g, maxG) {
+  return Math.round(Math.max(EDGE_FLOOR, EDGE_MAX * Math.cbrt(Math.max(g, 0) / (maxG || 1))));
 }
 
-/** One zone's caption: name, weight and share, so the figure states its own numbers. */
-function zoneLabel(x, y, zone, g, pct, col, anchor) {
-  return '<text x="' + x + '" y="' + (y - 12) + '" font-size="9.5" font-weight="700" fill="' + col + '"' +
-    (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + _esc(String(zone).toUpperCase()) + '</text>' +
-    '<text x="' + x + '" y="' + y + '" font-size="10.5" font-weight="700" fill="#f8fafc"' +
-    (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + _esc(fmtKg(g)) + '</text>' +
-    '<text x="' + x + '" y="' + (y + 13) + '" font-size="9" fill="#64748b"' +
-    (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + pct + '%</text>';
+/** Depth placement: rank 0 (heaviest) hard against the back panel \u2014 the spine. */
+function depthFor(rank, n, e) {
+  var d = Math.min(e * 0.55, 20);
+  if (n <= 1) return -PACK_D + d / 2 + 3;
+  var t = rank / (n - 1);
+  return -(PACK_D - 6 - d) + t * (PACK_D - 6 - d) * 0.55;
+}
+
+/** A row's packing shape, from the zone module's vocabulary — never a local
+ *  copy, and never a guess at a row we cannot read. */
+function shapeOf(r) {
+  try { return assignPackShape({ layer: r && r.layer }); } catch (_) { return 'nest'; }
+}
+
+/** The band's declared minimum height: its share of the bag's SHAPE. */
+function bandFloor(zone) {
+  var frac = 0;
+  (PACK_BANDS || []).forEach(function (b) { if (b.zone === zone) frac = b.fraction; });
+  return Math.round(BODY_H_FLOOR * frac);
+}
+
+/**
+ * PHASE 1 — sizes and rows, from the band's WIDTH alone (a band's height depends
+ * on what goes in it, so the plan is computed before the band has one).
+ *
+ * Fills take a full-width strip each; blocks and nests are packed into rows
+ * biggest-first, and a row keeps taking cells until the next one will not fit —
+ * which is what puts a 60 g headlamp BESIDE a 1.8 kg tent instead of on a row of
+ * its own. Cell width is `max(size, MIN_HIT)`: the painted box can be 22px, the
+ * tap floor is not negotiable.
+ */
+function planBand(rows, W) {
+  var maxG = 1;
+  (rows || []).forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
+  var fills = [], cells = [];
+  (rows || []).forEach(function (r) {
+    var s = shapeOf(r);
+    var c = { r: r, shape: s, e: sizeFor(r.weightG, maxG) };
+    (s === 'fill' ? fills : cells).push(c);
+  });
+  var byMass = function (a, b) { return (b.r.weightG - a.r.weightG) || String(a.r.name).localeCompare(String(b.r.name)); };
+  fills.sort(byMass); cells.sort(byMass);
+  var packed = [], cur = [], curW = 0;
+  cells.forEach(function (c) {
+    var cw = Math.max(c.e, MIN_HIT);
+    if (cur.length && curW + GAP + cw > W) { packed.push(cur); cur = []; curW = 0; }
+    if (cur.length) curW += GAP;
+    cur.push({ c: c, cw: cw });
+    curW += cw;
+  });
+  if (cur.length) packed.push(cur);
+  var y = 0;
+  var out = packed.map(function (row) {
+    var h = Math.max.apply(null, row.map(function (x) { return x.cw; }));
+    var o = { cells: row, h: h, y: y };
+    y += h + GAP;
+    return o;
+  });
+  var fillH = fills.length ? (fills.length * MIN_HIT) + ((fills.length - 1) * GAP) : 0;
+  var cellsH = out.length ? (y - GAP) : 0;
+  return {
+    fills: fills, rows: out, W: W, fillH: fillH, cellsH: cellsH,
+    contentH: fillH + cellsH + ((fills.length && out.length) ? GAP : 0)
+  };
+}
+
+/**
+ * PHASE 2 — place a plan in a band that now HAS a height.
+ *
+ * Fills are anchored to the BOTTOM: the quilt is the first thing into the bag and
+ * the last thing out, so it takes the base of the band and everything else stacks
+ * above it. That is what "not a box in a corner" means as geometry.
+ */
+function placeBand(plan, areaTop, areaH) {
+  var boxes = [], fillsTop = areaTop + areaH - plan.fillH, y = fillsTop;
+  plan.fills.forEach(function (f) {
+    boxes.push({ row: f.r, shape: 'fill', x: 0, y: y, w: plan.W, h: MIN_HIT, e: MIN_HIT, cell: MIN_HIT });
+    y += MIN_HIT + GAP;
+  });
+  var top = fillsTop - ((plan.fills.length && plan.rows.length) ? GAP : 0) - plan.cellsH;
+  plan.rows.forEach(function (row) {
+    var x = 0;
+    row.cells.forEach(function (c) {
+      boxes.push({
+        row: c.c.r, shape: c.c.shape,
+        x: x + (c.cw - c.c.e) / 2, y: top + (row.h - c.c.e) / 2,
+        w: c.c.e, h: c.c.e, e: c.c.e, cell: c.cw
+      });
+      x += c.cw + GAP;
+    });
+    top += row.h + GAP;
+  });
+  return boxes;
+}
+
+/**
+ * The band stack, and the bag's total height. `PACK_BANDS` is a FLOOR here: a
+ * band is at least its declared share of `BODY_H_FLOOR`, and it grows only when
+ * its contents need the room. The scene is then sized from the RESULT, so a bag
+ * taller than the scene scrolls rather than being silently clipped by it.
+ */
+function bandLayout(plans) {
+  var y = 0;
+  return BODY_ZONES.map(function (z) {
+    var plan = plans[z];
+    var want = plan ? plan.contentH + HEAD + 6 : 0;
+    var h = Math.max(bandFloor(z), want);
+    var o = { zone: z, y: y, h: h, plan: plan };
+    y += h;
+    return o;
+  });
+}
+
+/* The lens, in ONE place: it is pushed into the CSS (`--glm-persp`) and used by
+   the tap-floor compensation below, so the two cannot describe different
+   projections — which is how a 44px target renders at 42px on the far side. */
+var PERSPECTIVE = 900;
+function projectedScale(z) { return PERSPECTIVE / (PERSPECTIVE - z); }
+function hitPxFor(z) { return Math.ceil(MIN_HIT / projectedScale(z)); }
+
+/** The conforming texture. HORIZONTAL on purpose: the shell's own wireframe is a
+ *  set of edges, so a diagonal pattern would read as more of the bag rather than
+ *  as an item. Horizontal banding across a full-width layer reads as loose fill. */
+function fillTexture(col) {
+  return 'repeating-linear-gradient(180deg, ' + col + '4d 0 1px, transparent 1px 6px), ' + col + '1f';
+}
+
+/**
+ * THE SCENE. One renderer, orbitable, sized from its own contents.
+ *
+ * The stage's height is the BAG's height, so a full pack makes a taller scene
+ * rather than a clipped one — the anti-clipping rule is structural here, not a
+ * promise: there is no fixed box for content to fit inside.
+ */
+function packSceneHtml(m, state) {
+  var plans = {};
+  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], BODY_W - 8); });
+  var bands = bandLayout(plans);
+  var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
+
+  var out = '<div class="glmpack" data-mode="' + state.mode + '">';
+  out += '<div class="glmpack-stage" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
+    'px;--glm-pd:' + PACK_D + 'px;--glm-persp:' + PERSPECTIVE + 'px">';
+  /* The rig is `pointer-events: none` (see the stylesheet): an item can sit
+     BEHIND the rig's own plane once it turns, and a plain div is hit-testable
+     across its whole box, so the rig would otherwise swallow those clicks. */
+  out += '<div class="glmpack-rig">';
+  /* The container. A WIREFRAME, not a solid, so the contents stay readable from
+     any orbit angle — and so the Outside/Inside switch has a real "outside". */
+  out += '<div class="glmpack-shell" data-part="outside">' +
+    '<span class="glmpack-e s-t"></span><span class="glmpack-e s-b"></span>' +
+    '<span class="glmpack-e s-l"></span><span class="glmpack-e s-r"></span>' +
+    '<span class="glmpack-spine"></span></div>';
+
+  /* The slabs: a band with thickness, drawn edge-on, and NAMED with its own
+     weight and share so the figure states its own numbers. It is drawn even when
+     the zone is empty — an unlabelled empty zone is a zone the reader never
+     learns exists. */
+  out += '<div class="glmpack-bands" data-part="inside">';
+  bands.forEach(function (b) {
+    var bucket = m.byZone[b.zone] || { g: 0, n: 0 };
+    var col = COLORS[b.zone];
+    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
+    out += '<div class="glmpack-band" data-zone-band="' + b.zone + '" ' +
+      'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + '" aria-hidden="true">' +
+      '<span class="glmpack-front"></span>' +
+      '<span class="glmpack-band-h">' + _esc(String(b.zone).toUpperCase()) +
+      ' <b>' + _esc(fmtKg(bucket.g)) + '</b> <i>' + pct + '%</i></span></div>';
+  });
+  out += '</div>';
+
+  /* The items — one per row, every row, none clipped. */
+  out += '<div class="glmpack-items" data-part="inside">';
+  bands.forEach(function (b) {
+    var col = COLORS[b.zone];
+    var boxes = placeBand(b.plan, HEAD, b.h - HEAD - 6);
+    /* Ranked across SHAPES: the food bag outranks the quilt and takes the panel,
+       whether it was drawn as a block or as a full-width layer. */
+    boxes.sort(function (a, c) {
+      return (c.row.weightG - a.row.weightG) || String(a.row.name).localeCompare(String(c.row.name));
+    });
+    boxes.forEach(function (bx, i) {
+      var z = depthFor(i, boxes.length, Math.max(10, Math.min(bx.w, bx.h)));
+      var on = state.row === bx.row.name ? '1' : '';
+      var label = bx.row.name + ' \u2014 ' +
+        (bx.row.known ? fmtKg(bx.row.weightG) : _t('widget.gearPack.loadmap.noWeight', 'weight unknown'));
+      var fs = Math.max(6, Math.round(Math.min(bx.w, bx.h) / 4.4));
+      /* A conforming layer is WIDE, so it can always hold its label; a small block
+         or nest only when it is big enough for one to be legible. */
+      var showLabel = bx.shape === 'fill' || bx.e >= LABEL_MIN;
+      out += '<button type="button" class="glmpack-item' + (on ? ' is-on' : '') + '" ' +
+        'data-row="' + _esc(bx.row.name) + '" data-zone="' + _esc(b.zone) + '" data-shape="' + bx.shape + '" ' +
+        'aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + _esc(label) + '" ' +
+        'style="left:' + (4 + bx.x) + 'px;top:' + (b.y + bx.y) + 'px;width:' + bx.w + 'px;height:' + bx.h + 'px;' +
+        '--glm-hit:' + hitPxFor(z) + 'px;' +
+        'background:' + (bx.shape === 'fill' ? fillTexture(col) : col + '2e') + ';border-color:' + col + '99;' +
+        'transform:translateZ(' + z.toFixed(1) + 'px)">' +
+        '<span class="glmpack-hit" aria-hidden="true"></span>' +
+        (showLabel
+          ? '<span class="g" style="font-size:' + fs + 'px">' + _esc(bx.row.name) +
+            '<span class="gw" style="font-size:' + Math.max(5, fs - 1) + 'px">' +
+            _esc(bx.row.known ? fmtKg(bx.row.weightG) : '0 g') + '</span></span>'
+          : '<span class="sr-only">' + _esc(bx.row.name) + '</span>') +
+        '</button>';
+    });
+  });
+  out += '</div>';
+  out += '</div>';
+
+  /* The orbit surface. `role="application"` with the keys named in its label,
+     because a drag-only view is unusable without a pointer. It takes NO POINTER:
+     turning is bound to the scene, so this cannot be the element a click on an
+     item lands on — which is the defect that made a real click do nothing while
+     `chip.click()` in a probe still worked. */
+  out += '<div class="glmpack-orbit" tabindex="0" role="application" data-orbit ' +
+    'aria-label="' + _esc(_t('widget.gearPack.loadmap.orbitLabel',
+      'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) + '"></div>';
+  out += '<div class="glmpack-bar">';
+  out += '<div class="glmpack-zoom" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoom', 'Zoom')) + '">' +
+    '<button type="button" data-zoom="-1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomOut', 'Zoom out')) + '">\u2212</button>' +
+    '<span data-zoom-level aria-hidden="true">100%</span>' +
+    '<button type="button" data-zoom="1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomIn', 'Zoom in')) + '">+</button></div>';
+  out += '<button type="button" class="glmpack-reset" data-orbit-reset>' +
+    _esc(_t('widget.gearPack.loadmap.resetView', 'Reset view')) + '</button>';
+  out += '</div>';
+  out += '<p class="glmpack-hint">' + _esc(_t('widget.gearPack.loadmap.orbitHint',
+    'Drag to orbit \u00b7 arrows to rotate \u00b7 +/\u2212 to zoom')) + '</p>';
+  out += '</div>';
+
+  /* The attachment zones hang OFF the body, in a fixed column beside it rather
+     than inside the rig: they are worn on the outside, so they must not orbit
+     with the bag, and "Inside" hides the whole column. Every one of the four is
+     NAMED even when empty, so a zone a reader has nothing in is still a zone they
+     know exists. */
+  out += '<aside class="glmpack-attach" data-part="outside">';
+  ATTACH_ZONES.forEach(function (z) {
+    var bucket = m.byZone[z] || { g: 0, n: 0, rows: [] };
+    var col = COLORS[z];
+    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
+    out += '<div class="glmpack-aside" data-zone="' + z + '" style="color:' + col + '">' +
+      '<span class="glmpack-aside-h">' + _esc(String(z).toUpperCase()) +
+      ' <b>' + _esc(fmtKg(bucket.g)) + '</b> <i>' + pct + '%</i></span>';
+    if (!bucket.n) {
+      out += '<span class="glmpack-aside-empty">' +
+        _esc(_t('widget.gearPack.loadmap.zoneEmpty', 'nothing packed here')) + '</span>';
+    } else {
+      bucket.rows.forEach(function (r) {
+        var on = state.row === r.name ? '1' : '';
+        out += '<button type="button" class="glmpack-chip' + (on ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
+          '" data-zone="' + z + '" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+          'aria-label="' + _esc(r.name + ' \u2014 ' + (r.known ? fmtKg(r.weightG) : _t('widget.gearPack.loadmap.noWeight', 'weight unknown'))) + '">' +
+          '<span class="n">' + _esc(r.name) + '</span><span class="w">' + _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></button>';
+      });
+    }
+    out += '</div>';
+  });
+  out += '</aside>';
+
+  out += '<p class="sr-only" role="status" aria-live="polite" data-orbit-status></p>';
+  /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
+     band is drawn over. */
+  return out + '</div><p class="glmpack-note">' + _esc(_t('widget.gearPack.loadmap.sizeCaveat',
+    'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.')) + '</p>';
 }
 
 /* ── the rest of the dialog ─────────────────────────────────────────────── */
@@ -414,7 +549,7 @@ function listHtml(m, state) {
   order.forEach(function (r) {
     var hidden = state.zone && r.zone !== state.zone;
     var on = state.row === r.name;
-    out += '<li' + (hidden ? ' class="is-out"' : '') + ' data-zone="' + _esc(r.zone) + '>' +
+    out += '<li' + (hidden ? ' class="is-out"' : '') + ' data-zone="' + _esc(r.zone) + '">' +
       '<button type="button" class="glm-row' + (on ? ' is-on' : '') + '" data-row="' + _esc(r.name) + '" aria-pressed="' + on + '">' +
       '<span class="glm-sw" style="background:' + COLORS[r.zone] + '"></span>' +
       '<span class="glm-nm">' + _esc(r.name) + '</span>' +
@@ -489,7 +624,7 @@ var GUIDANCE = [
   ['r1', 'Heavy against your back, in the middle.', 'The core is the part of the bag that touches your spine. Densest items go there — it is the load the body carries best.'],
   ['r2', 'Bulky and light low.', 'The sleep system, the food and camp-only gear ballast the bag without lifting the centre of gravity.'],
   ['r3', 'The crown is for the trail.', 'Rain, warmth, first aid — what you reach for while moving. Keep it light; a heavy crown pulls you backwards.'],
-  ['r4', 'The belt holds you, not your gear.', 'A well-fitted hip belt takes the bag\\u2019s weight. What goes in the belt is what you want without stopping — the app cannot measure how your belt fits, so it will not tell you a share.'],
+  ['r4', 'The belt holds you, not your gear.', 'A well-fitted hip belt takes the bag\u2019s weight. What goes in the belt is what you want without stopping — the app cannot measure how your belt fits, so it will not tell you a share.'],
   ['r5', 'Water low and central.', '1 L is 1 kg. A reservoir against your back beats bottles on the sides — less sway, and it is the easiest thing to move when the map warns you.']
 ];
 
@@ -509,7 +644,13 @@ function bodyHtml(m, state) {
             modeBtn('outside', state.mode, _t('widget.gearPack.loadmap.mOutside', 'Outside')) +
             modeBtn('both', state.mode, _t('widget.gearPack.loadmap.mBoth', 'Both')) +
             modeBtn('inside', state.mode, _t('widget.gearPack.loadmap.mInside', 'Inside')) +
-          '</div>' + figureHtml(m, state)) +
+          '</div>' +
+          /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
+             one bag is two things that can disagree, and the default orbit is
+             near head-on so the first thing drawn IS the flat diagram. The scene
+             is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
+             outside the markup (see `_wire`), so a tap never resets the turn. */
+          packSceneHtml(m, state)) +
       '</div>' +
       '<div class="glm-col">' +
         card('td_glm_dist_expanded', _t('widget.gearPack.loadmap.distribution', 'Load distribution'), distributionHtml(m, state)) +
@@ -560,23 +701,118 @@ function injectGearLoadMapStyles(doc) {
     '.glm-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--glm-line);} ' +
     '.glm-card-title{font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--glm-dim);} ' +
     '.glm-card-body{padding:14px;} ' +
-    /* The figure. `max-width` with an auto height is what keeps the viewBox from
-       becoming a giant 560px-wide block inside the modal column. */
-    /* A FIXED 560px so the viewBox scale is exactly 1, which is what lets MIN_HIT
-       be 44 real CSS pixels rather than 44 units that shrink with the column. The
-       bag is the subject and now spans the dialog; below the breakpoint it falls
-       back to the column width and the LIST rows carry the touch floor. */
-    '.glm-fig{display:block;width:560px;max-width:100%;height:auto;margin:0 auto;} ' +
     '.glm-col.is-full{grid-column:1 / -1;} ' +
-    '.glm-chip{cursor:pointer;outline:none;} ' +
-    '.glm-chip rect{transition:filter 0.12s ease,stroke 0.12s ease;} ' +
-    '.glm-chip:hover rect{filter:brightness(1.35);} ' +
-    '.glm-chip.is-on rect{stroke-width:2.5;filter:brightness(1.5);} ' +
-    /* The 44px hit area is a REAL transparent <rect> inside the chip group
-       (see MIN_HIT), not a CSS ::after: an SVG element's ::after computes to
-       width:auto/height:auto, i.e. 0x0, so such a rule silently expands nothing. */
-    '.glm-chip-hit{pointer-events:all;cursor:pointer;} ' +
-    '.glm-chip:focus-visible rect{stroke:#f8fafc;stroke-width:2.5;} ' +
+    /* ── THE ONE VIEW. CSS 3D, scoped to .glmpack* — no bare element selector,
+       because every partial lands in one global cascade (AGENTS.md §5.1). The
+       stage carries the perspective; the rig is the transformed child. */
+    '.glmpack-stage{position:relative;height:calc(var(--glm-bh,300px) + 150px);border-radius:12px;overflow:hidden;' +
+      'background:radial-gradient(ellipse 70% 60% at 46% 42%, rgba(56,189,248,.07), transparent 70%);' +
+      'cursor:grab;touch-action:none;perspective:var(--glm-persp,900px);perspective-origin:46% 42%;} ' +
+    '.glmpack-stage:active{cursor:grabbing;} ' +
+    /* THE ONE OWNER of "the scene is decoration". A viewport-sized div is
+       hit-testable across its whole box and an SVG child takes visiblePainted
+       hits, so a real click on an item can land on the decoration while
+       `item.click()` in a probe still works. `pointer-events` INHERITS, so this
+       single rule covers the wireframe, the band slabs and the band captions —
+       the per-element `none`s that used to sit on each of them were no-ops. The
+       ITEMS take the pointer back explicitly, and turning is bound to the STAGE. */
+    '.glmpack-rig{position:absolute;left:50%;top:46%;width:var(--glm-bw,176px);height:var(--glm-bh,300px);' +
+      'margin-left:calc(var(--glm-bw,176px) / -2);margin-top:calc(var(--glm-bh,300px) / -2);' +
+      'transform-style:preserve-3d;transform-origin:50% 50%;pointer-events:none;' +
+      'transition:transform .12s ease-out;' +
+      'transform:scale(var(--glm-zoom,1)) rotateX(calc(var(--glm-rx,0) * 1deg)) rotateY(calc(var(--glm-ry,0) * 1deg));} ' +
+    /* the wireframe container: outline only, so the contents stay readable from
+       any angle and Outside/Inside has a real "outside". */
+    '.glmpack-shell{position:absolute;inset:0;transform-style:preserve-3d;} ' +
+    '.glmpack-e{position:absolute;display:block;background:rgba(255,255,255,0.30);} ' +
+    '.glmpack-e.s-t,.glmpack-e.s-b{left:0;right:0;height:1px;} ' +
+    '.glmpack-e.s-l,.glmpack-e.s-r{top:0;bottom:0;width:1px;} ' +
+    '.glmpack-e.s-t{top:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
+    '.glmpack-e.s-b{bottom:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
+    '.glmpack-e.s-l{left:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
+    '.glmpack-e.s-r{right:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
+    /* the spine: the plane the dense load should end up against */
+    '.glmpack-spine{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;' +
+      'background:linear-gradient(180deg, transparent, rgba(56,189,248,.85), transparent);' +
+      'transform:translateZ(calc(var(--glm-pd,92px) / -2));} ' +
+    '.glmpack-bands,.glmpack-items{position:absolute;inset:0;transform-style:preserve-3d;} ' +
+    /* the band: a slab NAMED with its own weight and share, so the figure states
+       its own numbers. Drawn even when empty — an unlabelled empty zone is a zone
+       the reader never learns exists. */
+    '.glmpack-band{position:absolute;left:0;width:100%;border-radius:8px;} ' +
+    '.glmpack-front{position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:.15;' +
+      'border:1px solid currentColor;transform:translateZ(1px);} ' +
+    /* Pinned to the TOP of the band, inside the `HEAD` strip the packer reserved
+       (see planBand/placeBand): a vertically-centred caption sits in the middle of
+       a short band and lands ON the item above it — measured on the built app,
+       the crown caption covered the Rain Shell. */
+    '.glmpack-band-h{position:absolute;left:6px;top:3px;font-size:9px;font-weight:800;' +
+      'letter-spacing:.08em;color:#fff;background:rgba(10,14,24,.82);border:1px solid rgba(255,255,255,.16);' +
+      'border-radius:5px;padding:1px 6px;white-space:nowrap;' +
+      'transform:translateZ(calc(var(--glm-pd,92px) / 2 + 2px));} ' +
+    '.glmpack-band-h b{color:#fff;font-variant-numeric:tabular-nums;} ' +
+    '.glmpack-band-h i{font-style:normal;color:var(--glm-mute,#94a3b8);} ' +
+    /* the ITEMS. The painted box is sized by the cube root; the TAP target is
+       `--glm-hit`, a child the painted box does not clip (overflow:visible),
+       floored at 44 and divided by the item's own projection (see hitPxFor) so a
+       box behind the mid-plane does not render its target under 44. */
+    '.glmpack-item{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;' +
+      'padding:1px 3px;border:1px solid;border-radius:5px;color:#f8fafc;cursor:pointer;overflow:visible;' +
+      'transform-style:preserve-3d;line-height:1.12;pointer-events:auto;' +
+      'font-family:var(--font-body, Inter, system-ui, sans-serif);' +
+      'box-shadow:0 1px 3px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.14);' +
+      'transition:background .1s, border-color .1s, filter .1s;} ' +
+    '.glmpack-item:hover{filter:brightness(1.3);} ' +
+    '.glmpack-item.is-on{outline:2px solid #f8fafc;outline-offset:1px;} ' +
+    '.glmpack-item:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-hit{position:absolute;left:50%;top:50%;width:var(--glm-hit,44px);height:var(--glm-hit,44px);' +
+      'transform:translate(-50%,-50%);} ' +
+    '.glmpack-item .g{overflow-wrap:anywhere;} ' +
+    '.glmpack-item .gw{display:block;opacity:.75;font-variant-numeric:tabular-nums;} ' +
+    /* SHAPE. `fill` CONFORMS — a full-width layer, dashed edge, loose-fill hatch
+       set INLINE (an inline `background` shorthand would erase this image);
+       `block` keeps its form; `nest` drops into a gap. */
+    '.glmpack-item[data-shape="fill"]{border-radius:9px;border-style:dashed;justify-content:flex-start;text-align:left;padding:0 10px;} ' +
+    '.glmpack-item[data-shape="fill"] .gw{display:inline;margin-left:9px;} ' +
+    '.glmpack-item[data-shape="nest"]{border-radius:8px;} ' +
+    '.glmpack-item[data-shape="block"]{border-radius:4px;} ' +
+    /* the orbit surface is a KEYBOARD/a11y node only — turning is bound to the
+       stage, so this cannot be the element a click on an item lands on. */
+    '.glmpack-orbit{position:absolute;inset:0;pointer-events:none;} ' +
+    '.glmpack-orbit:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:-2px;} ' +
+    '.glmpack-bar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;} ' +
+    '.glmpack-zoom{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.45);' +
+      'border:1px solid var(--glm-line,rgba(255,255,255,.08));border-radius:8px;padding:2px;} ' +
+    '.glmpack-zoom button,.glmpack-reset{font:inherit;font-size:11px;font-weight:600;color:var(--glm-dim,#cbd5e1);' +
+      'background:rgba(255,255,255,.06);border:1px solid var(--glm-line,rgba(255,255,255,.10));' +
+      'border-radius:6px;min-width:34px;min-height:34px;padding:0 10px;cursor:pointer;} ' +
+    '.glmpack-zoom button:hover,.glmpack-reset:hover{filter:brightness(1.3);} ' +
+    '.glmpack-zoom button:focus-visible,.glmpack-reset:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-zoom span{font-size:10.5px;color:var(--glm-mute,#94a3b8);min-width:46px;text-align:center;' +
+      'font-variant-numeric:tabular-nums;pointer-events:none;} ' +
+    '.glmpack-hint{position:absolute;left:10px;bottom:10px;margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);' +
+      'background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 10px;' +
+      'pointer-events:none;} ' +
+    /* the attachment column: worn on the OUTSIDE, so it does not orbit. */
+    '.glmpack-attach{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;} ' +
+    '.glmpack-aside{flex:1 1 132px;min-width:0;display:flex;flex-direction:column;gap:3px;' +
+      'border:1px solid var(--glm-line);border-radius:10px;padding:7px 8px;} ' +
+    '.glmpack-aside-h{font-size:9px;font-weight:700;letter-spacing:.08em;color:currentColor;} ' +
+    '.glmpack-aside-h b{color:var(--glm-fg,#f8fafc);font-variant-numeric:tabular-nums;} ' +
+    '.glmpack-aside-h i{font-style:normal;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-aside-empty{font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-chip{display:flex;align-items:center;gap:6px;justify-content:space-between;' +
+      'font:inherit;font-size:11px;color:#f8fafc;background:rgba(255,255,255,.05);' +
+      'border:1px solid currentColor;border-radius:6px;padding:4px 7px;cursor:pointer;min-height:32px;} ' +
+    '.glmpack-chip:hover{filter:brightness(1.3);} ' +
+    '.glmpack-chip.is-on{outline:2px solid #f8fafc;outline-offset:1px;} ' +
+    '.glmpack-chip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-chip .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} ' +
+    '.glmpack-chip .w{font-variant-numeric:tabular-nums;opacity:.8;flex:none;} ' +
+    /* the one honest sentence about what the boxes mean. */
+    '.glmpack-note{margin:10px 0 0;font-size:10.5px;line-height:1.45;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
+      'clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
     '.glm-modes{display:flex;gap:6px;justify-content:center;margin-bottom:8px;} ' +
     '.glm-mode,.glm-tab,.glm-sort button{font:inherit;font-size:11px;font-weight:600;color:var(--glm-dim);background:rgba(255,255,255,0.05);border:1px solid var(--glm-line);border-radius:999px;padding:5px 11px;cursor:pointer;min-height:28px;} ' +
     '.glm-mode.is-on,.glm-tab.is-on,.glm-sort button[aria-pressed="true"]{background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.55);color:#e0f2fe;} ' +
@@ -625,7 +861,9 @@ function injectGearLoadMapStyles(doc) {
     /* The touch-target floor for every control this card owns. */
     '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row{min-height:44px;}} ' +
     /* Motion is decoration here, so it goes when the reader asks for none. */
-    '@media (prefers-reduced-motion:reduce){.glm-chip rect{transition:none;}}';
+    '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
+    /* The touch floor for every control the orbit view owns. */
+    '@media (max-width:720px),(pointer:coarse){.glmpack-zoom button,.glmpack-reset,.glmpack-chip{min-height:44px;min-width:44px;}}';
   doc.head.appendChild(style);
   return true;
 }
@@ -660,7 +898,15 @@ function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel();
-  var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
+  var state = { zone: '', row: '', sort: 'zone', mode: 'both', view: '2d' };
+  /* The orbit ANGLE is UI state, not part of the model, and it deliberately
+     survives every re-render: selecting an item re-renders the subtree, and an
+     orbit that snapped back to its start on each tap would be unusable. */
+  /* HEAD-ON at rest, and that is deliberate: the first thing drawn IS the flat
+     diagram, and the perspective compensation (`hitPxFor`) makes every tap cell
+     render its full 44px only while the rig is unrotated. Turning it is a
+     rotation of this one object, not a switch to a second renderer. */
+  var orbit = { yaw: 0, pitch: 0, zoom: 1 };
 
   function render() {
     var host = root.querySelector('.glm');
@@ -671,7 +917,76 @@ function _wire() {
        lives outside `.glm`. */
     host.outerHTML = bodyHtml(m, state);
     applyMode();
+    applyOrbit();
+    wireOrbit();
     wireCards();
+  }
+  function applyOrbit() {
+    var rig = root.querySelector('.glmpack-rig');
+    if (!rig) return;
+    /* The angle is pushed as CSS custom properties, so the transform has exactly
+       ONE definition (the stylesheet) and a probe can read the same numbers the
+       stylesheet is animating. */
+    rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
+    rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
+    rig.style.setProperty('--glm-zoom', orbit.zoom.toFixed(3));
+    var lvl = root.querySelector('[data-zoom-level]');
+    if (lvl) lvl.textContent = Math.round(orbit.zoom * 100) + '%';
+    var st = root.querySelector('[data-orbit-status]');
+    if (st) {
+      st.textContent = _t('widget.gearPack.loadmap.orbitStatus',
+        'View rotated {yaw}°, tilted {pitch}°, zoom {zoom} percent.', {
+          yaw: Math.round(orbit.yaw), pitch: Math.round(orbit.pitch), zoom: Math.round(orbit.zoom * 100)
+        });
+    }
+  }
+  function setOrbit(next) {
+    orbit.yaw = Math.max(-90, Math.min(90, next.yaw));
+    orbit.pitch = Math.max(-70, Math.min(70, next.pitch));
+    orbit.zoom = Math.max(0.6, Math.min(2.4, next.zoom));
+    applyOrbit();
+  }
+  function wireOrbit() {
+    /* Turning is bound to the STAGE (the whole scene box), so empty space around
+       the pack is grabbable and the `.glmpack-orbit` node is an a11y/keyboard
+       surface only. A drag that starts on an item must not also swing the camera. */
+    var pad = root.querySelector('.glmpack-stage');
+    if (!pad || pad.dataset.wired === '1') return;
+    pad.dataset.wired = '1';
+    var drag = null;
+    pad.addEventListener('pointerdown', function (e) {
+      /* Only the background orbits. A press on a box selects it — two actions,
+         and a drag that starts on a box must not also swing the camera. */
+      if (e.target && e.target.closest && e.target.closest('.glmpack-item, .glmpack-chip')) return;
+      drag = { x: e.clientX, y: e.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
+      try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    pad.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      setOrbit({ yaw: drag.yaw + (e.clientX - drag.x) * 0.4, pitch: drag.pitch - (e.clientY - drag.y) * 0.3, zoom: orbit.zoom });
+    });
+    ['pointerup', 'pointercancel'].forEach(function (t) { pad.addEventListener(t, function () { drag = null; }); });
+    pad.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k === 'ArrowLeft') setOrbit({ yaw: orbit.yaw - 8, pitch: orbit.pitch, zoom: orbit.zoom });
+      else if (k === 'ArrowRight') setOrbit({ yaw: orbit.yaw + 8, pitch: orbit.pitch, zoom: orbit.zoom });
+      else if (k === 'ArrowUp') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch - 8, zoom: orbit.zoom });
+      else if (k === 'ArrowDown') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch + 8, zoom: orbit.zoom });
+      else if (k === '+' || k === '=') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + 0.1 });
+      else if (k === '-' || k === '_') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom - 0.1 });
+      else if (k === '0') { orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1; applyOrbit(); }
+      else return;
+      e.preventDefault();
+    });
+    root.querySelectorAll('[data-zoom]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + (Number(b.dataset.zoom) * 0.1) });
+      });
+    });
+    var reset = root.querySelector('[data-orbit-reset]');
+    if (reset) reset.addEventListener('click', function () {
+      orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1; applyOrbit();
+    });
   }
   function applyMode() {
     var stage = root.querySelector('.glm');
@@ -687,10 +1002,14 @@ function _wire() {
         g.style.display = show ? '' : 'none';
       });
     });
-    root.querySelectorAll('[data-mode]').forEach(function (b) {
+    root.querySelectorAll('.glm-mode[data-mode]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode));
       b.classList.toggle('is-on', b.dataset.mode === state.mode);
     });
+    /* The scene carries the mode as an attribute, and a mode button does NOT
+       rebuild — so without this the orbited view would keep showing the previous
+       mode's parts after a switch. */
+    root.querySelectorAll('.glmpack').forEach(function (v) { v.dataset.mode = state.mode; });
   }
   function wireCards() {
     root.querySelectorAll('.glm-card').forEach(function (c) {
@@ -706,8 +1025,12 @@ function _wire() {
        in. The SAME control is handed focus again — the selection is the only
        thing that changed, so the control that caused it is still the right home. */
     if (fromKeyboard) {
-      var back = root.querySelector('.glm-chip[data-row="' + cssEscape(name) + '"]')
-        || root.querySelector('.glm-row[data-row="' + cssEscape(name) + '"]');
+      /* The SAME control is handed focus again: re-rendering the subtree moves
+         focus to <body>, and the selection is the only thing that changed. */
+      var sel = '[data-row="' + cssEscape(name) + '"]';
+      var back = root.querySelector('.glmpack-item' + sel)
+        || root.querySelector('.glmpack-chip' + sel)
+        || root.querySelector('.glm-row' + sel);
       if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) {} }
     }
     /* Scrolling the LIST to the selected row is what makes a tappable chip in the
@@ -720,28 +1043,37 @@ function _wire() {
   }
 
   root.addEventListener('click', function (ev) {
-    var chip = ev.target.closest ? ev.target.closest('.glm-chip') : null;
-    if (chip) { selectRow(chip.dataset.row); return; }
+    /* A pack item and an attachment chip are the same selection, so they both go
+       through `selectRow` — one selection across the scene and the list. */
+    var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip') : null;
+    if (chip) { selectRow(chip.dataset.row, ev.detail === 0); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
-    if (row) { selectRow(row.dataset.row); return; }
-    /* A zone click FILTERS. A row click only selects — they are two actions. */
-    var z = ev.target.closest ? ev.target.closest('[data-zone]') : null;
+    if (row) { selectRow(row.dataset.row, ev.detail === 0); return; }
+    /* A zone click FILTERS. A row click only selects — they are two actions.
+       Restricted to the tab and the distribution segment: every pack item and
+       aside ALSO carries `data-zone`, and a bare `[data-zone]` selector would
+       turn a tap on an item's own padding into a filter. */
+    var z = ev.target.closest ? ev.target.closest('.glm-tab[data-zone], .glm-seg[data-zone]') : null;
     if (z) { state.zone = (state.zone === z.dataset.zone) ? '' : z.dataset.zone; state.row = ''; render(); return; }
-    var mode = ev.target.closest ? ev.target.closest('[data-mode]') : null;
+    /* `.glm-mode[data-mode]`, NOT a bare `[data-mode]`: `applyMode` stamps
+       `data-mode` on the `.glm` WRAPPER, which is an ancestor of every control in
+       the dialog, so `closest('[data-mode]')` matched the wrapper itself and this
+       branch swallowed any click that had not matched something nearer — silently
+       swallowing every branch below it. */
+    var mode = ev.target.closest ? ev.target.closest('.glm-mode[data-mode]') : null;
     if (mode) { state.mode = mode.dataset.mode; applyMode(); return; }
     var sort = ev.target.closest ? ev.target.closest('[data-sort]') : null;
     if (sort) { state.sort = sort.dataset.sort; render(); return; }
   });
-  /* Keyboard parity for the chips: they are focusable buttons drawn as SVG, so
-     Enter/Space must activate them like any other control. */
-  root.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
-    var chip = ev.target.closest ? ev.target.closest('.glm-chip') : null;
-    if (!chip) return;
-    ev.preventDefault();
-    selectRow(chip.dataset.row, true);
-  });
+  /* No keydown shim for the items: a pack item and a chip are real <button>s, so
+     the browser already synthesises the click for Enter and Space. */
 
   applyMode();
+  applyOrbit();
+  /* `wireOrbit()` on the FIRST bind, not only from `render()`: the dialog body is
+     already in the DOM when `_wire` runs, so an orbit wired only on re-render is
+     DEAD until the user happens to select something — measured on the built app,
+     where the arrow keys did nothing on a freshly opened map. */
+  wireOrbit();
   wireCards();
 }

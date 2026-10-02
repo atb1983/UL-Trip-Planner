@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import {
   PACK_ZONES, LAYER_TO_ZONE, DEFAULT_ZONE, isPackZone, assignPackZone,
   packZoneIds, bodyZoneIds, attachmentZoneIds, summariseZones, populatedZones,
-  packZoneSource, PACK_BANDS, PACK_GUIDANCE
+  packZoneSource, PACK_BANDS, PACK_GUIDANCE,
+  PACK_SHAPE, DEFAULT_SHAPE, assignPackShape, packShapeIds
 } from './GearPackZones.mjs';
 
 const IDS = packZoneIds();
@@ -251,6 +252,61 @@ test('summariseZones survives the empty and malformed cases', () => {
   // hands it, and a throw here would take the whole pack panel with it.
   assert.doesNotThrow(() => summariseZones([null, undefined, 42, 'x', {}]));
   assert.doesNotThrow(() => summariseZones(null));
+});
+
+// ── the packing SHAPE vocabulary ───────────────────────────────────────────
+// A third question, keyed on the same class vocabulary. The first two tests
+// below are the ones that keep the two tables in step: a layer added to one and
+// not the other is a row that silently falls through, and neither table's own
+// tests would notice.
+
+test('PACK_SHAPE covers EXACTLY the layers LAYER_TO_ZONE covers', () => {
+  const zones = Object.keys(LAYER_TO_ZONE).sort();
+  const shapes = Object.keys(PACK_SHAPE).sort();
+  assert.deepEqual(shapes, zones,
+    'a layer in one table and not the other is a silent fall-through');
+  assert.equal(shapes.length, 27, 'the class vocabulary is 27 layers');
+});
+
+test('every declared shape is one of the three, and the ids match', () => {
+  const seen = new Set(Object.values(PACK_SHAPE));
+  assert.deepEqual([...seen].sort(), ['block', 'fill', 'nest'],
+    'a fourth value would render as neither of the three the packer knows');
+  assert.deepEqual(packShapeIds(), ['fill', 'block', 'nest']);
+  assert.ok(seen.has(DEFAULT_SHAPE), 'the fail-soft default must itself be a real shape');
+});
+
+test('the QUILT conforms and the PAD does not — the two decisions that matter', () => {
+  // These are the pair the doctrine separates and an earlier revision got
+  // backwards in both directions: the bag was a box in a corner, and every soft
+  // thing was treated as rigid. A loose quilt spreads to fill; a rolled pad keeps
+  // its shape and usually rides outside.
+  assert.equal(assignPackShape({ layer: 'bag' }), 'fill', 'the sleeping bag is the fill');
+  assert.equal(assignPackShape({ layer: 'pad' }), 'block', 'a pad holds its shape');
+  assert.equal(assignPackShape({ layer: 'insulation' }), 'fill', 'a down parka is shoved in loose too');
+  // The dense, rigid things that must interlock rather than spread.
+  ['food', 'tent', 'cookware', 'stove', 'bivy'].forEach(l => {
+    assert.equal(assignPackShape({ layer: l }), 'block', l + ' keeps its form');
+  });
+  // Small and rigid: these fill the gaps the blocks leave.
+  ['light', 'first', 'repair', 'nav', 'bottle', 'stakes', 'filter'].forEach(l => {
+    assert.equal(assignPackShape({ layer: l }), 'nest', l + ' nests');
+  });
+});
+
+test('assignPackShape is total — malformed input lands in the default', () => {
+  assert.equal(assignPackShape(null), DEFAULT_SHAPE);
+  assert.equal(assignPackShape(undefined), DEFAULT_SHAPE);
+  assert.equal(assignPackShape({}), DEFAULT_SHAPE);
+  assert.equal(assignPackShape({ layer: 'a-layer-from-the-future' }), DEFAULT_SHAPE,
+    'an unknown layer takes room rather than conforming to the background');
+  assert.equal(assignPackShape({ layer: '  BAG  ' }), 'fill', 'trimmed and lower-cased like assignPackZone');
+  assert.equal(DEFAULT_SHAPE, 'nest');
+});
+
+test('the tables are frozen, so a consumer cannot reshape the vocabulary', () => {
+  assert.ok(Object.isFrozen(PACK_SHAPE));
+  assert.throws(() => { 'use strict'; PACK_SHAPE.bag = 'block'; }, TypeError);
 });
 
 test('a negative weight cannot make a zone total go backwards', () => {

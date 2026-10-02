@@ -931,7 +931,7 @@
       try {
         if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
           weatherPromise = Promise.resolve(
-            window.cachedRpc('getCurrentWeather', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'live', false)
+            window.cachedRpc('getCurrentWeather', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'auto', false)
           ).then(function (res) {
             if (res === null || typeof res !== 'object' || res.error) return null;
             return res;

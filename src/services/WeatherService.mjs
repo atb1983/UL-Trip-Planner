@@ -117,6 +117,7 @@ function _wxTime(ms) {
 import { BaseWeatherProvider } from './weather-providers/BaseWeatherProvider.mjs';
 import { OpenWeatherMapProvider } from './weather-providers/OpenWeatherMapProvider.mjs';
 import { MockWeatherProvider } from './weather-providers/MockWeatherProvider.mjs';
+import { WeatherNextProvider } from './weather-providers/WeatherNextProvider.mjs';
 import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
 import { MissionWindowService } from './MissionWindowService.mjs';
 import { WeatherDemoState } from './WeatherDemoState.mjs';
@@ -143,7 +144,7 @@ export const EnvironmentUtils = {
   }
 };
 
-export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, LogisticsEvaluator, WeatherDemoState };
+export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, WeatherNextProvider, LogisticsEvaluator, WeatherDemoState };
 
 /**
  * INTERNAL WEATHER CONSTANTS
@@ -180,11 +181,17 @@ export const WeatherInteractor = {
   _providers: {},
 
   getProvider(mode) {
-    const type = (mode === 'mock' || mode === 'manual') ? 'mock' : 'live';
-    if (!this._providers[type]) {
-      this._providers[type] = (type === 'mock') ? new MockWeatherProvider() : new OpenWeatherMapProvider();
+    const normalized = (mode === 'mock' || mode === 'manual') ? 'mock'
+      : (mode === 'weathernext') ? 'weathernext'
+      : 'live';
+    if (!this._providers[normalized]) {
+      this._providers[normalized] = (normalized === 'mock')
+        ? new MockWeatherProvider()
+        : (normalized === 'weathernext')
+          ? new WeatherNextProvider()
+          : new OpenWeatherMapProvider();
     }
-    return this._providers[type];
+    return this._providers[normalized];
   },
 
   getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear", missionWindow = null) {
@@ -264,7 +271,9 @@ export const WeatherInteractor = {
       data.tzOffset = 0; // Manual mode uses script default TZ
       globalThis._Logger?.debug("> [WeATHER] manual synthesis for:", { name, manualTemp });
     } else {
-      const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';
+      const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock'
+        : (weatherMode === 'weathernext') ? 'weathernext'
+        : 'live';
 
       // Prioritize coordinates over city name for accurate forecasting
       const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
@@ -702,6 +711,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.WeatherInteractor = WeatherInteractor;
   globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;
   globalThis.MockWeatherProvider = MockWeatherProvider;
+  globalThis.WeatherNextProvider = WeatherNextProvider;
   globalThis.EnvironmentUtils = EnvironmentUtils;
   globalThis.LogisticsEvaluator = LogisticsEvaluator;
   globalThis.WeatherDemoState = WeatherDemoState;
