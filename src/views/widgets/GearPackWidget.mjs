@@ -6052,12 +6052,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // These three are chosen against the LIGHTER gradient stop (the worst
       // case): fg 16.0:1, dim 7.5:1, accent 8.7:1 — and dim still measures
       // 4.5:1 through the `--off` row's 0.72 opacity.
-      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      '.gp-strat-pop { --gp-strat-ico:18px; position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
       // `margin:0` is load-bearing, not defensive: this rule styles a real
       // <h2>, and the UA sheet gives every h2 a block margin. The global reset
       // zeroes form controls only, so without this the heading pushes the first
       // radio down by ~0.83em.
-      '.gp-strat-pop-h { margin:0; font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 4px 7px; } ' +
+      '.gp-strat-pop-h { margin:0; font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 4px 8px; } ' +
+      // The heading used to sit flush with the ROW EDGE while every row's text sat
+      // 30px in (9px padding + a 21px glyph), so it looked like it belonged to the
+      // container rather than to the column the eye actually scans. The indent is
+      // now DERIVED from the same padding/gap/icon the row uses — two literal
+      // numbers agreeing by hand is exactly the kind of thing that drifts.
+      '.gp-strat-pop-h { padding-left:calc(9px + var(--gp-strat-ico) + 7px); padding-right:calc(9px + 18px); } ' +
       '.gp-strat-group { display:flex; flex-direction:column; gap:4px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.07); } ' +
@@ -6067,8 +6073,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // at its right. The edge is a left inset shadow rather than a border so the
       // row keeps its measured width and its 8px radius.
       '.gp-strat-radio.is-active { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.5); box-shadow:inset 3px 0 0 var(--gp-strat-accent); } ' +
-      '.gp-strat-radio-t { font-size:12.5px; font-weight:750; color:var(--gp-strat-fg); } ' +
-      '.gp-strat-radio-h { font-size:10.5px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
+      // `display:block` is the fix, and it was MISSING: both of these are bare
+      // <span>s with no display declaration, so they were INLINE — the hint ran on
+      // from the label as one run of text and, because an inline box has no
+      // block line box, the hint measured 13px ABOVE the label's bottom
+      // (overlapping it). A vertical gap between two inline spans is not a
+      // thing `gap` can express, because they are not two flex items.
+      '.gp-strat-radio-t { display:block; font-size:12.5px; font-weight:750; color:var(--gp-strat-fg); } ' +
+      '.gp-strat-radio-h { display:block; margin-top:2px; font-size:10.5px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
+      
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
       // old segments explained themselves only in a `title` hover. The dim is
       // 0.72 and not 0.55 because the row still has to be readable once dimmed —
@@ -6080,7 +6093,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // row read as three stacked blocks (measured: 71.9 / 97.9 / 81.6px tall
       // instead of 50.6px).
       '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:7px; } ' +
-      '.gp-strat-radio-ico { flex:none; display:inline-flex; margin-top:1px; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio-ico { flex:none; display:inline-flex; justify-content:flex-start; width:var(--gp-strat-ico); margin-top:1px; color:var(--gp-strat-fg-dim); } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--gp-strat-accent); } ' +
       // The selection slot: present on every row so nothing reflows when the
       // check moves, filled only on the checked one. `margin-left:auto` puts it
