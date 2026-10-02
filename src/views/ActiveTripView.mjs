@@ -1276,12 +1276,31 @@ var AT_HERO_TEMPLATE = `
          vertical separator (user request — the chip row was overflowing).
          They stay outside the roadmap: opening a tool never advances a
          phase. Only the two compact buttons render — the cluster never
-         needs the chip row's full width. -->
+         needs the chip row's full width.
+
+         NEITHER chip carries a visible status line (user request, measured
+         2026-10-02). They are SHORTCUTS to surfaces the sidebar already
+         offers one click away, so the chip only has to be recognisable and
+         reachable — not to restate a count. The gear count lives in the hero
+         chip row (.ha-stat[data-stat="gear"], painted from the same
+         atGearToolStatus().text), so this footer no longer states the same
+         fact twice, and the pair finally matches: Gear and Journal are the
+         same shape.
+
+         What the status USED to cost, measured on the served app
+         (.freebuff/at-hero-footer-geometry.cjs): the chip was 137.42px and
+         the STATUS line was the width - hiding the name saved 0px, hiding the
+         status saved 74.56px. The footer is a wrapping flex row with the tools
+         and the CTA rigid (flex-shrink: 0) and the hint as the only elastic
+         element, so at 375px the hint's text was clipped to nothing while the
+         tools still held 219.23px: the hazards copy is what disappeared, not
+         the shortcuts. Hence the cluster now yields its NAME at the width
+         where the row starts wrapping (the media query further down this
+         file), and the count moves to the surface that already owns it. -->
     <div class="ha-tool-cluster" id="at-hero-tools" aria-label="Trip tools" data-i18n-aria-label="at.hero.tools.aria">
       <button type="button" class="trip-chip ha-tool-chip" id="sc-gear" aria-controls="at-side-gear-panel" aria-expanded="false" title="Open Gear Pack">
         <span class="trip-chip-ico" aria-hidden="true">🎒</span>
         <span class="ha-tool-name">Gear</span>
-        <span class="ha-tool-status" data-bind="at-hero-gear-status">Review gear first</span>
       </button>
       <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
         <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
@@ -10369,8 +10388,13 @@ function atHydrateHeroTools(canvas) {
   if (gear && gear.style) gear.style.display = gearChipOn ? '' : 'none';
   if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
   var gearState = atGearToolStatus();
+  // The chip has NO visible status node any more (the count lives in the hero
+  // chip row), so this writes the accessible name and the tooltip ONLY. The
+  // old textContent write is kept as a guarded no-op path: a stale cached
+  // shell can still carry the node, and leaving it unpainted is correct —
+  // there is nothing to say there twice.
   var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
-  if (gearText) gearText.textContent = gearState.text;
+  if (gearText) gearText.textContent = '';
   if (gear && gear.classList) {
     gear.classList.toggle('tool-warn', gearState.missing > 0);
     gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
@@ -11446,38 +11470,36 @@ function atHydrateHeroBpw(canvas) {
   } catch (_) { /* cosmetic — chip may be a stub */ }
 }
 
-// Gear packed chip (🧰, user request): packed/total from the live checklist
-// — the SAME text as the sc-gear tool chip (atGearToolStatus), so the two
-// surfaces never disagree: "Review gear first" while nothing is packed,
-// "x/y packed" once items are in, with the missing-required suffix when a
-// must-have is still out. Gated on the gearManager plugin (no gear concept
-// without it); hidden otherwise via the ha-stat empty-value rule.
+// Gear packed chip (🧰): packed/total from the live checklist, painted from
+// atGearToolStatus() — the SAME read the #sc-gear tool chip's accessible name
+// uses, so the two can never disagree. It is the hero's ONE visible place for
+// the count since the tool chips became plain shortcuts (2026-10-02): "x/y
+// packed" once items are in, with the missing-required suffix when a must-have
+// is still out, and hidden while nothing is packed. Gated on the gearManager
+// plugin (no gear concept without it); hidden otherwise via the ha-stat
+// empty-value rule.
 function atHydrateHeroGearPacked(canvas) {
   if (!canvas) return;
   var text = '';
   if (atIsPluginEnabled('gearManager')) {
     try {
       var st = atGearToolStatus();
-      // ONE fact, ONE place. This chip and the #sc-gear tool chip are painted
-      // from the SAME string (atGearToolStatus().text, verbatim), so whenever
-      // the tool chip is on screen the row chip is a second copy of it in the
-      // same banner — measured live: "🧰 3/8 packed" in the chip row beside
-      // "🎒 Gear 3/8 packed · 2 required". The stand-down is the INVERSE of the
-      // one atHydrateHeroTools already applies for the footer pill: the row
-      // chip yields to whichever surface is already stating the count, and it
-      // only paints when nothing else is (the pill's case, where the pill
-      // carries the nudge and the row carries the number).
+      // ONE fact, ONE place — and the place MOVED (user request 2026-10-02).
+      // The hero's tool chips are SHORTCUTS to surfaces the sidebar already
+      // offers one click away, so neither of them states a visible count any
+      // more: the chip is icon + name and its accessible name carries the
+      // status. This row chip is therefore the hero's single place for the
+      // number, and the stand-down this used to need is gone with it — it
+      // existed only because #sc-gear printed the same string verbatim in the
+      // same banner ("🧰 3/8 packed" beside "🎒 Gear 3/8 packed · 2 required",
+      // measured live).
       //
-      // The two predicates are read from the same helpers the surfaces read
-      // (atFooterGearPillShown / atIsPluginEnabled), never re-derived, so
-      // hydration order cannot make them disagree.
-      var toolOwnsIt = atIsPluginEnabled('gearManager') && !atFooterGearPillShown();
-      // With nothing packed the row chip stays hidden anyway: the tool chip
-      // and the pill already carry the prompt (user request), and a chip with
-      // no stat to state is duplication, not information. Keyed on packed,
-      // never on the English nudge string, so a translation cannot change when
-      // the chip appears.
-      text = (st && st.packed > 0 && !toolOwnsIt) ? st.text : '';
+      // Two things this chip is still careful about. It paints on `packed > 0`
+      // rather than on any English string, so a translation cannot change when
+      // it appears; and with nothing packed it stays hidden, because a chip with
+      // no stat to state is duplication, not information — the pre-deploy nudge
+      // belongs to the amber footer pill (#at-footer-gear-btn).
+      text = (st && st.packed > 0) ? st.text : '';
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'gear', text);

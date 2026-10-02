@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ab133b48c513be81",
+      "dest": "53b8f018e27b1953",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -114,7 +114,7 @@
         "src/panels/GearClosetPanel.css": "97b93644c48fbccb",
         "src/panels/GearClosetPanel.mjs": "13d387b3531accb5",
         "src/panels/GearOptimizerPanel.css": "1ca3be35faa808e9",
-        "src/panels/GearOptimizerPanel.mjs": "f1f10a76e27e350b",
+        "src/panels/GearOptimizerPanel.mjs": "f280632376c1eaef",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -228,9 +228,9 @@
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "33a928ea8ba78f86",
-        "src/views/ActiveTripView.html": "bd81827f2aa4de33",
-        "src/views/ActiveTripView.mjs": "ecb3578d0ad3afde",
+        "src/utils/ver.html": "0ba239895181286a",
+        "src/views/ActiveTripView.html": "9ed885f56822abcc",
+        "src/views/ActiveTripView.mjs": "79dc43c5d9679bac",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "ba5246aabf6c17c8",
         "src/views/DashboardView.mjs": "6e3749a16b53f598",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d59702de2f08519d",
+      "dest": "ea91ddee65c7f6d7",
       "inputs": {
         "src/views/Landing.html": "3dc65920608b5759"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "b360d272b5a89f68",
+      "dest": "fd079b0b1892b725",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

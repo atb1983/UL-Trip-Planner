@@ -5655,8 +5655,7 @@
     height: 15px;
     object-fit: contain;
   }
-  .ha-tool-chip .ha-tool-name,
-  .ha-tool-chip .ha-tool-status {
+  .ha-tool-chip .ha-tool-name {
     grid-column: 2;
     min-width: 0;
   }
@@ -5699,14 +5698,12 @@
     border-color: rgba(139, 92, 246, 0.8);
     color: #ede9fe;
   }
-  .ha-tool-name,
-  .ha-tool-status {
+  .ha-tool-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .ha-tool-name { font-weight: 800; }
-  .ha-tool-status { color: inherit; font-size: 8.5px; font-weight: 700; }
   /* Touch targets: the hero is a dense desktop banner, and on a coarse pointer
      the mockup-scale controls fell BELOW the 44x44 floor — measured on a 390px
      iPhone: the primary CTA 884x36, the weather reading 135x27, the ⋯ menu
@@ -5765,6 +5762,26 @@
        telemetry countdown right beside it — drop the badge below 640px and
        let the timer carry the start context. */
     .at-hero-start { display: none !important; }
+  }
+  /* The tool cluster yields its NAME at the width where the footer row starts
+     wrapping (measured: the row is one line down to 1100px and wraps the CTA
+     onto its own line at ≤900px, `.freebuff/at-hero-footer-geometry.cjs`).
+
+     This is the fix for an asymmetry that was measured, not designed: the
+     footer is `flex-wrap: wrap` with the cluster and the CTA rigid
+     (`flex-shrink: 0`) and the HINT as the only elastic element, so at 375px
+     the hint's text ellipsized to nothing — the hazards / location copy is
+     what disappeared — while the two shortcuts still held 219.23px. Dropping
+     the names hands the row ~74px back and leaves the icons.
+
+     The accessible name is unaffected: both chips carry a full `aria-label`
+     ("Open Gear Pack. 15/16 packed", "Open Journal. 2 moments") plus the same
+     text as `title`, and the icons are `aria-hidden`, so an icon-only chip is
+     still announced and still hover-explained. Nothing states the gear COUNT
+     here any more — that lives in the hero chip row (`.ha-stat[data-stat=
+     "gear"]`), which is why losing the name costs no information. */
+  @media (max-width: 900px) {
+    .ha-tool-chip .ha-tool-name { display: none; }
   }
   /* Mockup v2 chip highlight: the activity ("What") pill gets the green
      accent like the mockup's 🥾 Ultralight Thru-Hike chip. Scoped to the

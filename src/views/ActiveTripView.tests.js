@@ -14185,8 +14185,16 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
   // The nudge keeps the "(optional)" the footer pill already carries: gear is a
   // CAUTION, never a hard gate (AGENTS: START stays reachable), so a chip that
   // read as a requirement made the product sound stricter than it is.
-  tester.assert(cap1.gearStatus === 'Review gear (optional)',
-    'empty pack: chip status nudges AND says it is optional (got: ' + cap1.gearStatus + ')');
+  // 2026-10-02: the chip prints NO status line any more — it is a shortcut to
+  // a surface the sidebar already offers, and the hero's chip row owns the
+  // count (atHydrateHeroGearPacked). What must NOT be lost is the WORDING: it
+  // still exists, verbatim, in the accessible name and the tooltip, so the
+  // "(optional)" caution (gear is never a hard gate — AGENTS: START stays
+  // reachable) reaches assistive tech even though nothing prints it twice.
+  tester.assert(cap1.gearStatus === '',
+    'empty pack: the chip writes NO visible status (the count lives in the chip row) (got: ' + cap1.gearStatus + ')');
+  tester.assert(String(cap1.gearAria || '').indexOf('Review gear (optional)') !== -1,
+    'empty pack: the same nudge survives in the accessible name, optionality included (got: ' + cap1.gearAria + ')');
   tester.assert(String(cap1.gearAria || '').indexOf('required') !== -1 && String(cap1.gearAria || '').indexOf('missing') !== -1,
     'empty pack: aria-label still carries the missing required-item detail (got: ' + cap1.gearAria + ')');
 
@@ -14200,8 +14208,8 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
     { name: 'Puffy Jacket', _must: true, weight: 400 },
   ] };
   sb2.window.atHydrateHeroTools(makeToolCanvas(cap2));
-  tester.assert(cap2.gearStatus === '1/2 packed · 1 required',
-    'partial pack: chip status reads the packed count + required suffix (got: ' + cap2.gearStatus + ')');
+  tester.assert(cap2.gearStatus === '' && String(cap2.gearAria || '').indexOf('1/2 packed · 1 required') !== -1,
+    'partial pack: no visible status, and the accessible name still reads the count + required suffix (got: ' + cap2.gearAria + ')');
 
   // 3. Fully packed → plain count, no suffix.
   const cap3 = {};
@@ -14212,8 +14220,8 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
     { name: 'Puffy Jacket', _must: true, weight: 400 },
   ] };
   sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
-  tester.assert(cap3.gearStatus === '2/2 packed',
-    'full pack: chip status reads the plain packed count (got: ' + cap3.gearStatus + ')');
+  tester.assert(cap3.gearStatus === '' && String(cap3.gearAria || '').indexOf('2/2 packed') !== -1,
+    'full pack: no visible status, and the accessible name still reads the plain count (got: ' + cap3.gearAria + ')');
 });
 
 // ─── Group 41-F: hero Gear chip vs the footer Review gear pill ─────────
@@ -14263,8 +14271,9 @@ tester.group('Group 41-F — hero Gear chip stands down while the footer Review 
   tester.assert(cap1.gear.style.display === 'none',
     'pending pack pre-deploy: hero Gear chip stands down for the footer pill (got display "' +
       cap1.gear.style.display + '")');
-  tester.assert(cap1.gearStatus === 'Review gear (optional)',
-    'the chip status line still hydrates while hidden (got: ' + cap1.gearStatus + ')');
+  tester.assert(cap1.gearStatus === '' && cap1.gear,
+    'the hidden chip still RUNS — it computes its state and paints no status (a stand-down is display:none, '
+      + 'not an early return), so returning from the pill needs no second hydration path');
   tester.assert(cap1.cluster.style.display === '',
     'tool cluster stays up for the Journal chip while the Gear chip stands down');
 
@@ -14409,6 +14418,27 @@ tester.group('Group 41-E — hero Journal chip: one line, state in the accessibl
     'and it carries NO status node — one line, "Journal" only (the Gear chip keeps its own)');
   tester.assert(journalChip.indexOf('>Journal</span>') !== -1,
     'and it still says Journal, so the one-line chip is still named');
+
+  // 2026-10-02: the GEAR chip lost its status line too, so the pair is
+  // symmetric — both are shortcuts whose state lives in the accessible name.
+  // A SOURCE pin, because the behavioural rows above can only see that nothing
+  // WRITES a status; they cannot see the node coming back in the template, which
+  // is what would re-wrap the chip onto two lines (and it cost 74.56px of the
+  // footer's rigid right-hand group when it was there).
+  const gearChip = (viewSrc.match(/<button[^>]*id="sc-gear"[\s\S]*?<\/button>/u) || [''])[0];
+  tester.assert(gearChip !== '', 'the #sc-gear chip is in the template (the source pin found it)');
+  tester.assert(gearChip.indexOf('ha-tool-status') === -1
+    && gearChip.indexOf('at-hero-gear-status') === -1,
+    'and it carries NO status node either — Gear and Journal are the same shape, and the count lives in the chip row');
+  tester.assert(gearChip.indexOf('>Gear</span>') !== -1,
+    'and it still says Gear, so the one-line chip is still named');
+  // …and the name is what yields when the hero gets narrow, because the footer's
+  // only elastic element is the hint (the hazards copy). Measured on the served
+  // app: at 375px the hint's text was clipped to nothing while the tools held
+  // 219.23px.
+  const atvCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/@media \(max-width: 900px\)[\s\S]{0,600}?\.ha-tool-chip \.ha-tool-name \{ display: none; \}/.test(atvCss),
+    'the tool cluster drops its NAME at the width where the footer row starts wrapping, so the hint keeps its text');
 });
 
 // ─── Group 41-G: hero clarity contracts (touch, one-fact-one-place) ──
@@ -14454,10 +14484,15 @@ tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', 
   // ── One gear fact, one place ──────────────────────────────────────
   // The row chip and the #sc-gear tool chip are painted from the SAME string
   // (atGearToolStatus().text), so live with a partly packed pack both showed
-  // "3/8 packed" in one banner. The row yields while the tool chip is up.
-  tester.assert(/var toolOwnsIt = atIsPluginEnabled\('gearManager'\) && !atFooterGearPillShown\(\);/.test(viewSrc)
-    && /text = \(st && st\.packed > 0 && !toolOwnsIt\) \? st\.text : '';/.test(viewSrc),
-    'the chip-row gear stat stands down while the tool chip states the same string');
+  // "3/8 packed" in one banner. The row used to yield while the tool chip was
+  // up; since 2026-10-02 the tool chip is a plain shortcut (icon + name, state
+  // in its accessible name) and the ROW is the hero's single visible count, so
+  // the stand-down is gone rather than merely re-pointed.
+  tester.assert(
+    !/toolOwnsIt/.test(viewSrc)
+      && /text = \(st && st\.packed > 0\) \? st\.text : ''/.test(viewSrc),
+    'the chip-row gear stat paints on the count ALONE — the stand-down that existed while #sc-gear printed '
+      + 'the same string is gone with it, so the count is stated once, in the row');
   tester.assert(viewSrc.indexOf("'Review gear (optional)'") !== -1,
     'the gear nudge keeps the "(optional)" the footer pill already carries (gear is never a hard gate)');
 
@@ -16452,9 +16487,13 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   const toolsCap = {};
   const toolCanvas = {
     querySelector: function (sel) {
+      // The double now RECORDS the attributes it is given: since 2026-10-02 the
+      // chip's accessible name is where its state lives (it prints no status),
+      // so a mock that swallows setAttribute would make that contract untestable.
       const mk = function () {
         return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-          setAttribute: function () {}, getAttribute: function () { return null; } };
+          _attrs: {},
+          setAttribute: function (k, v) { this._attrs[k] = v; }, getAttribute: function (k) { return this._attrs[k] || null; } };
       };
       if (sel === '#sc-gear') return toolsCap.gear = toolsCap.gear || mk();
       if (sel === '#sc-journal') return mk();
@@ -16477,8 +16516,16 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   tester.assert(toolsCap.gear.style.display !== 'none',
     'the hero Gear chip comes BACK for the gear review the pill stood down for (got display "'
       + toolsCap.gear.style.display + '")');
-  tester.assert(toolsCap.gearStatus === 'Review gear (optional)',
-    'and carries its own nudge (got: ' + toolsCap.gearStatus + ')');
+  // The chip that came back is a SHORTCUT again (2026-10-02): the nudge lives
+  // in its accessible name, and the amber pill + the chip-row count own the
+  // visible wording. Both must survive the return, or a hazard-blocked review
+  // would hand the user a mute chip.
+  // (the tooltip is the same string, assigned as a PROPERTY — `gear.title =
+  // gear.getAttribute('aria-label')` — so it is pinned by source in Group 41-E
+  // rather than through this double, which only records setAttribute.)
+  tester.assert(String(toolsCap.gear._attrs['aria-label'] || '').indexOf('Review gear (optional)') !== -1,
+    'and its accessible name carries the nudge it no longer prints (got aria: '
+      + toolsCap.gear._attrs['aria-label'] + ')');
 
   // Control: the pill is NOT hidden merely because weather warnings exist. A
   // MED-only caution is the "Review Warnings" pill's business and the gear pill

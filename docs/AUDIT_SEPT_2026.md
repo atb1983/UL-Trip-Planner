@@ -18829,3 +18829,98 @@ row is a worklist for the fixture, and §21 item 1 keeps the second half open fo
   `LunarForecastPanel.html`) name files that were consolidated into `src/panels/*.mjs` — the 14
   stale entries are that plus `WeatherIcons.mjs`, and each owning audit re-records itself with
   `--update`.
+
+### §25.103 — The hero's tool chips are shortcuts, so they stopped printing the pack count — and the row that clipped was the hazards
+
+User request, on the Active Trip hero: the gear chip sits in the footer next to the hazards, and with only
+two buttons (Gear, Journal) there was no obvious better home for it.
+
+#### The question was never the position
+
+`.freebuff/at-hero-footer-geometry.cjs` already measured the footer, and the answer is that **there is nowhere
+else to put it**: the proposal under review at the time (beside the roadmap stepper) has **no gutter** — measured
+27px of hero padding at *every* width, against a stepper that already fills the row. Moving the tools after the
+CTA would take the primary action off the right edge, which is where a left-to-right scan lands.
+
+What the measurement did find is an **elasticity** asymmetry. `.hero-footer` is a wrapping flex row with
+`justify-content: space-between`, the cluster and the CTA both `flex-shrink: 0`, and **the hint as the only
+elastic element** — so the hazards / current-location copy was what gave way:
+
+| width | tools (before) | slack | hint |
+|---|---|---|---|
+| 1440px | 219.23px | 505.29px | intact |
+| 1100px | 219.23px | 165.29px | intact |
+| 900px | 219.23px | wraps | CTA on its own line |
+| 375px | 219.23px | wraps | **text clipped to nothing** |
+
+Two shortcuts holding 219px while the safety copy disappeared is the defect, and it was not a placement mistake —
+it was two rigid elements and one spring.
+
+#### Two changes, and what each one actually bought
+
+1. **The cluster yields its name at ≤900px**, the width where the row starts wrapping. Worth 24.86px there; worth
+   0px below it because the rule has already hidden the name (both halves asserted separately, because
+   "hiding the name saves nothing" was only ever true at ONE width and would have passed a probe measuring the
+   other). **Neither chip's accessible name changes** — both carry the full state in `aria-label` and the same
+   string in `title`, and the icons are `aria-hidden`, so an icon-only chip is still announced and still
+   hover-explained.
+2. **Neither chip prints a status line any more.** The gear chip's `🧰 n/m packed` moved to the hero chip row,
+   which already had a gear stat and is where the hero's other facts live. Measured on the served app:
+
+| | before | after |
+|---|---|---|
+| gear chip | 137.42px | **62.86px** |
+| cluster @1440px | 219.23px | **144.67px** |
+| single-line slack @1440px | 505.29px | **579.85px** |
+| hint @375px | clipped | **intact** |
+
+The status line was the chip's whole width — hiding the *name* saved 0px while it was there, hiding the *status*
+saved 74.56px — so removing it is what made the responsive rule worth having at all.
+
+**One fact, one place, and the stand-down that is now unnecessary.** The row chip used to yield whenever the
+footer chip was on screen, because both printed `atGearToolStatus().text` verbatim in one banner (measured live:
+"🧰 3/8 packed" beside "🎒 Gear 3/8 packed · 2 required"). With the footer chip reduced to a shortcut, the row chip
+paints on the count alone and the stand-down is **deleted, not re-pointed** — the case §25.92 recorded for the
+Briefing toggle, in the opposite direction: a workaround must go when the thing it worked around is gone. Verified
+on the served app with a real count: row chip `2/6 packed · 1 required` visible, footer chip printing nothing,
+chip `aria-label` = `Open Gear Pack. 1 required item missing. 2/6 packed · 1 required`.
+
+The wording did not change, only where it is drawn: "Review gear (optional)" still reaches assistive tech through
+the accessible name, and the amber footer pill still owns the visible pre-deploy nudge (its stand-down relationship
+with the chip is untouched — `gearChipOn = gearOn && !footerGearShown`).
+
+#### The probe's own checks had to change, and one of them inverted
+
+Two of the eighteen checks asserted the retired design — "hiding the tool NAME saves 0px" and "the STATUS line is
+what drives the chip width". Both are now false, and the first one **inverted** into the finding: with the status
+gone the name is the only thing left to yield. Rewritten rather than deleted, with the reason in the probe, because
+a probe that keeps asserting the shape it was written for is how the next change measures the wrong thing.
+
+#### Verification
+
+- `src/views/ActiveTripView.tests.js` — **2049 passed, 0 failed**. Six assertions that pinned the retired contract
+  were rewritten rather than dropped: the three gear-status rows now assert the status is **not painted** *and* that
+  the identical wording survives in the accessible name (including the "(optional)" caution), the hidden-chip row
+  asserts the chip still *computes* its state (a stand-down is `display:none`, not an early return), and the
+  chip-row stand-down row now asserts the predicate is **gone**. Added: a source pin that neither chip's markup
+  carries a status node (a behavioural row cannot see a node returning to the template), a pin that both still say
+  "Gear" / "Journal", and a pin on the ≤900px media query.
+- `src/views/ActiveTripView.3phase.tests.js`, `src/styles/styles.tests.js` (41/41 — the two-row grid +
+  `align-content: center` that fixes the measured vertical centring is deliberately kept, phantom second row and
+  all, because it is the pinned fix) — pass.
+- `.freebuff/at-hero-footer-geometry.cjs` — **18/18**, including the new one-fact step and the accessible-name
+  check.
+- `audit:dashboard-ux`, `audit:emoji-presentation` (0 findings), `npm run lint` (0 errors, the 5 pre-existing
+  warnings), `npm run build` → `check:public-freshness` **OK, 487/487**.
+
+#### Notes / follow-ups
+
+- **Gear and Journal also live on the sidebar**, one click away, which is the argument for making these two
+  shortcuts rather than instruments: they exist so a user already looking at the hero does not have to find the
+  rail. That is also why losing the visible count costs nothing — the Gear Pack panel, the widget and the chip row
+  all still state it, and the chip announces it.
+- At rest the hero shows no gear count at all: the chip row is hover/focus-revealed by design (§ the chips-slot
+  contract). If the count ever needs to be visible without hovering, the honest home is the row chip's own
+  visibility rule, not a status line on a button.
+- The 44px coarse-pointer floor is unaffected (`.ha-tool-chip { min-height: 44px }` is not in the media query), and
+  the touch target is now a 44×44 icon-only button — a larger target than the 137px chip it replaces.
