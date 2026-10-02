@@ -18405,3 +18405,79 @@ instead of matching a stub it half-remembers.
   and adding a fifth claim is a deliberate act — a claim whose evidence nobody can measure is a claim that only looks
   checked. `requiresPhrase` is English-only for the same reason `forbids` is: the rule reads the **English** sentence
   to confirm it is still making the claim it is supposed to make.
+
+### §25.99 — Six small defects, and one finding of mine that was false
+
+Not one themed investigation. Six unrelated defects, each small enough to be found by reading carefully and confirmed by
+measuring, recorded together because the **process** around them is the part worth keeping.
+
+**1. The Pack Load Map (`c3619bbc`).** The gear pack had three reports and none of them answered *where it goes* — the
+Backpack Advisory says how heavy, the Category Distribution says what share by category. A read-only dialog now draws
+the pack from behind: seven zones, every row tappable, tapping a chip or a row selecting the same item in both views. It
+reads the Packed Items Summary's model rather than re-deriving it, and takes every weight through `gearRowWeight`, so the
+two surfaces cannot describe different collections. Six things it deliberately does **not** say, each because the app
+measures none of it: no hip-belt or shoulder share, no verdict against a comfort load the pack does not have, no 0 g row
+averaged into a confident share, no guesswork presented as known, and no chip the space could not hold passed off as drawn.
+
+**2. Locale parity is now a gate (`b7c02b0d`).** Spanish in the dictionary is not a translated app, and the two ways that
+fails are invisible to anyone reading one language: a key present in one locale only (now a HARD failure, no baseline — a
+missing key is not a wording choice), and a key whose Spanish is a byte-for-byte copy of its English (baselined, growth
+only, because `km` and `Wikipedia` are *correctly* identical). Three real gaps fixed, each justified by a sibling key that
+already had it right: `Recommended`→`Recomendado`, `Pack:`→`Mochila:`, `Waypoint`→`Punto de ruta`. The parser was wrong
+twice first: reading locale blocks by line range mis-attributes a concurrent edit, and a single-quoted-only value pattern
+silently drops every English value containing an apostrophe — which is *why* the English block writes `"Today's Tips"` in
+double quotes. That under-report claimed Spanish held 17 keys English lacks.
+
+**3. A settings panel contradicted the fetches beside it (`09ebc6c1`).** The weather panel showed OpenWeatherMap as "Not
+configured" for a user whose forecasts were working. `getWeatherSources` reads availability through
+`getApiKey('OPENWEATHER_KEY')`, the key lives encrypted in `user.apiKeys`, and the transport only decrypts it for methods in
+`RPC_METHODS_REQUIRING_PROVIDER_KEYS` — which the probe was not on. So `getCurrentWeather`, one request later, fetched
+correctly while the panel reported the key was missing. The report and the thing it reports on disagreeing, which is why
+nothing else noticed: the weather was fine and only that one screen lied.
+
+**4. The footer's four actions were not a row (`78782558`).** `.gw-pp-actions` had **no base rule at all** — four
+inline-blocks in an unstyled div, wrapping as soon as their labels stopped fitting. Getting one row was the easy half; the
+labels then had to survive it, and my first two answers both shipped a lie. Ellipsis made the button misstate what it does
+("Unpack All" → "Un…"), which ellipsis avoided by giving up the glyphs that distinguish the four controls. The answer was
+that the label **wraps**: two lines inside a 44px control keep the whole word and the glyph, and `align-items:stretch`
+grows every button to the tallest so the row stays one line. Below 400px it scrolls — four labels plus two count badges
+need ~300px and a 320px viewport leaves 252px, and that is a real limit, not a rounding error. Measured 320→1280: one row,
+no truncated label, 44px targets, no page overflow.
+
+**5. A weather glyph in a title chip (`acc38abe`).** `audit:emoji-presentation` was failing on one blocking finding: U+1F324
+is text-default, so a text font cannot draw it and the platform substitutes a boxed hex code. Now `UL_ICONS.svgCloudSun`. The
+gate named one of two sites and both were fixed — the second sits behind a variable, so the scanner cannot see it, and fixing
+only the reported one would have left a card still rendering the box. Two mistakes the gate caught rather than reading:
+adding U+FE0F to the clipboard fallback produced **88** findings (the audit reads that codepoint as the app's stated
+preference, then demands it tree-wide), and asking for `svgClipboard` would have silently returned the fallback forever
+because no such glyph exists.
+
+**6. The strategy popover's rows (`f45208c5`, `88e5a574`).** The label and hint are bare `<span>`s with no `display`, so
+they were inline — and because an inline box has no block line box, the hint rendered **13px above** the label's bottom. A
+vertical gap between two inline spans is not something `gap` can express, because they are not flex items at all. Then
+equal row heights took three attempts: `align-items:stretch` is the cross axis in a column (about width), `flex:1 1 auto`
+only distributes surplus space a content-sized container does not have (measured 64/64/50), and `grid-auto-rows:1fr` is
+the property that actually states it.
+
+#### A finding of mine that was false
+
+Mid-way through this I reported that the widget's injected stylesheet arrives **truncated** in the browser while
+`check:public-freshness` reports OK — and offered it as the more valuable find. **It was false.** The real injected sheet is
+67,145 characters and complete; the 39,248 I measured came from a stale read, and I promoted it to a finding without
+re-measuring. The actual mechanism was always a missing `+` in one of the injected concatenation chains, which is what
+`6a8252fa` now gates. Two probes of the same popover also contradicted each other, and **both times the probe was at
+fault while reading plausibly** — including a "corrected" assertion that was algebraically the same identity as the wrong
+one it replaced, so deleting the code under test still passed.
+
+The lesson is the one this document keeps earning: re-measure before promoting anything to a finding, and treat a check
+that passes as unproven until something has been shown to make it fail.
+
+#### Notes / follow-ups
+
+- Probes: `.freebuff/glm-load-map.cjs` (61 checks), `.freebuff/gp-strat-pop-space.cjs` (14 checks). The popover probe needs
+  `serviceWorkers: 'block'` in its browser context — the app's own service worker caches module URLs, and without it a re-run
+  after a rebuild silently measures the **previous** build, which is how two rounds of "the fix did nothing" were wrong.
+- A 2D/3D Load Map was built and **removed from the working tree by a concurrent change** before it could be verified; it is
+  not in this record and its model (`_packSummaryModel`, `gearRowWeight`, `GearPackZones`) is unaffected.
+- `audit:emoji-presentation` still WARNs on families migrated only part-way (the `⛅` bare-vs-selected family, and chrome
+  glyphs in `CrewQuickEditor`, `InsightCard`, `MapView`). Those are warnings, not findings, and are the obvious next sweep.
