@@ -90,8 +90,16 @@ export const LAYER_TO_ZONE = Object.freeze({
   // The map ALSO surfaces these as guessed placements (`packZoneSource`), so the
   // number is never quietly confident about a class it has no opinion on.
   accessory: 'base',
+  // FOOD GOES LOW. This was `core`, argued for at length on the grounds that the
+  // guides who say "food low" mean "not in the lid and not at the top". That
+  // argument was wrong about the guides and right about my own rule list: rule 2
+  // says bulky and light go low, food is bulky and light, and the checks
+  // themselves warn that a light base leaves the pack resting on its core. A
+  // diagram that contradicts its own guidance is worse than one that matches how
+  // people actually pack. The shelter and the cook kit stay against the spine.
+  food: 'base',
   // core — against the spine
-  food: 'core', stove: 'core', cookware: 'core', tent: 'core', filter: 'core',
+  stove: 'core', cookware: 'core', tent: 'core', filter: 'core',
   'winter-fuel': 'core', tarp: 'core', bivy: 'core', ground: 'core', stakes: 'core',
   // crown — what you reach for while moving
   shell: 'crown', first: 'crown', light: 'crown', nav: 'crown', sun: 'crown',
