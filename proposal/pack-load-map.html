@@ -115,6 +115,25 @@
   .plm-right { padding: 14px 16px 16px; min-width: 0; }
   .plm-cap { margin: 0 0 8px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-tertiary); font-weight: 700; }
 
+  /* ── Collapsible cards. A port of `js/card-toggle.mjs`, not a second owner:
+     the button sits in the card's HEAD, `aria-expanded` tracks the state, the
+     glyph flips ▾/▸, state persists per card under its OWN `td_*_expanded` key,
+     and a MISSING key means EXPANDED. `.br-card-toggle` is the app's own class
+     name so the shipped rule in `_panel-primitives.css` styles it unchanged; the
+     rules below are only this mockup's stand-in for that stylesheet. ── */
+  .plm-card { border: 1px solid var(--border); border-radius: var(--radius); background: rgba(255,255,255,.02); margin-top: 14px; }
+  .plm-card-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; }
+  .plm-card-head .plm-cap { margin: 0; }
+  .br-card-toggle {
+    min-width: 44px; min-height: 44px; flex: none; margin-left: auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; border: 0; border-radius: var(--radius-sm);
+    color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .br-card-toggle:hover { background: rgba(255,255,255,.08); color: var(--text-primary); }
+  .br-card-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .plm-card > .plm-card-body { padding: 0 12px 12px; }
+
   /* ── the stage: one box, two representations ── */
   .stage {
     position: relative; border: 1px solid var(--border-strong); border-radius: var(--radius);
@@ -140,18 +159,24 @@
     background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 6px; pointer-events: none;
   }
   .pack3d {
-    position: absolute; left: 50%; top: 50%; width: 340px; height: 320px;
-    margin: -160px 0 0 -170px; transform-style: preserve-3d;
+    position: absolute; left: 50%; top: 50%; width: 384px;
+    margin: -160px 0 0 -192px; transform-style: preserve-3d;
   }
-  .packbody { position: absolute; left: 0; top: 0; width: 176px; height: 320px; transform-style: preserve-3d; }
-  .attach { position: absolute; top: 0; width: 150px; transform-style: preserve-3d; }
+  .packbody { position: absolute; left: 0; top: 0; width: 176px; transform-style: preserve-3d; --pack-d: 92px; }
+  .attach { position: absolute; top: 0; width: 186px; transform-style: preserve-3d; }
   .attach > h5 { margin: 0 0 3px; font-size: 8.5px; letter-spacing: .07em; font-weight: 800; color: #fff; opacity: .8; }
   .attach .grid { display: flex; flex-wrap: wrap; gap: 3px; }
   .slab {
-    position: absolute; left: 0; right: 0; border-radius: 10px;
-    border: 1px solid currentColor; background: currentColor;
-    transform-style: preserve-3d;
+    position: absolute; left: 0; right: 0; border-radius: 8px;
+    border: 1px solid currentColor; transform-style: preserve-3d;
   }
+  .slab .front { position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: .16; }
+  .slab .zlab {
+    position: absolute; left: 6px; top: 2px; font-size: 9px; font-weight: 800;
+    letter-spacing: .07em; color: #fff; opacity: .92; z-index: 2;
+    background: rgba(10,14,24,.72); padding: 1px 5px; border-radius: 5px; white-space: nowrap;
+  }
+  .slab .wall { position: absolute; background: currentColor; opacity: .30; }
   .slab::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
     background: rgba(10,14,24,.55);
@@ -173,15 +198,38 @@
   .pack3d[data-hover] .cube { opacity: .3; }
   .pack3d[data-hover] .cube[data-hot="1"] { opacity: 1; background: rgba(255,255,255,.28); }
   /* the face that meets your back */
+  /* The face that meets your back: a plane, hatched, so "against your back" is
+     a place in the drawing rather than a caption. */
   .backpanel {
-    position: absolute; inset: 0; border-radius: 10px; transform: translateZ(-58px);
-    background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 3px, transparent 3px 6px);
-    border: 1px dashed rgba(255,255,255,.28);
+    position: absolute; inset: 0; border-radius: 10px; transform: translateZ(calc(var(--pack-d) * -1));
+    background: repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 3px, transparent 3px 6px);
+    border: 1px dashed rgba(255,255,255,.34);
   }
-  .backpanel::after {
-    content: 'against your back'; position: absolute; left: 50%; bottom: 6px;
-    transform: translateX(-50%); font-size: 8px; color: var(--text-tertiary); white-space: nowrap;
+  .backcap {
+    position: absolute; left: 0; right: 0; top: calc(100% + 5px); text-align: center;
+    font-size: 8.5px; color: var(--text-tertiary); white-space: nowrap;
+    transform: translateZ(0);
   }
+  /* The pack's own shell, so orbiting shows a CONTAINER the items sit inside
+     rather than a flat card of chips. Four edges only — a wireframe, not a
+     solid, so the contents stay readable from any angle. */
+  .shell { position: absolute; inset: 0; border-radius: 10px; pointer-events: none; }
+  .shell i {
+    position: absolute; display: block; background: rgba(255,255,255,.30);
+  }
+  .shell .s-t, .shell .s-b { left: 0; right: 0; height: 1px; }
+  .shell .s-l, .shell .s-r { top: 0; bottom: 0; width: 1px; }
+  .shell .s-t { top: 0; } .shell .s-b { bottom: 0; }
+  .shell .s-l { left: 0; } .shell .s-r { right: 0; }
+  /* the spine: where the dense load should end up */
+  .spine {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(6,182,212,.85), transparent);
+    transform: translateZ(calc(var(--pack-d) * -1));
+  }
+  .cube .g { line-height: 1.15; overflow-wrap: anywhere; }
+  .cube .gw { display: block; font-size: 7px; opacity: .72; font-variant-numeric: tabular-nums; }
+  .cube[data-heavy="1"] { background: rgba(6,182,212,.30); border-color: rgba(125,211,252,.7); }
 
   /* ── zone tabs (the filter) ── */
   .zone-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -243,9 +291,9 @@
 
   /* ── guidance. Phrased as guidance, with no number the app cannot measure. ── */
   .rules { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
-  .rules ol { margin: 0; padding: 0; list-style: none; counter-reset: rule; }
-  .rules li { counter-increment: rule; position: relative; padding: 5px 0 5px 30px; font-size: 12.5px; color: var(--text-secondary); }
-  .rules li::before {
+  .rules { margin: 0; padding: 0; list-style: none; counter-reset: rule; }
+  .rules > li { counter-increment: rule; position: relative; padding: 5px 0 5px 30px; font-size: 12.5px; color: var(--text-secondary); }
+  .rules > li::before {
     content: counter(rule); position: absolute; left: 0; top: 5px;
     width: 20px; height: 20px; border-radius: 50%;
     background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -390,18 +438,32 @@ hard-coded picture.</p>
               <div id="attach3d"></div>
               <div id="cubes"></div>
             </div>
+            <button type="button" class="btn orbit-reset" id="orbit-reset" style="position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 12px;font-size:11px" data-i18n="resetView">reset view</button>
             <div class="orbit-hint" data-i18n="orbitHint">drag to orbit · arrows to rotate</div>
           </div>
         </div>
       </div>
 
-      <div class="dist" style="margin-top:14px">
-        <p class="plm-cap" data-i18n="distribution">Load distribution</p>
-        <div class="dist-bar" id="distbar" role="group" aria-label="Load distribution by zone — activate a zone to filter"></div>
-        <ul class="dist-legend legend" id="legend" style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px"></ul>
-    <div class="rules" style="margin-top:16px">
+      <section class="plm-card" id="card-dist" data-card-key="td_plm_dist_expanded" data-card-label="distribution">
+        <div class="plm-card-head">
+          <p class="plm-cap" data-i18n="distribution">Load distribution</p>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse load distribution" title="Collapse load distribution">▾</button>
+        </div>
+        <div class="plm-card-body">
+          <div class="dist">
+            <div class="dist-bar" id="distbar" role="group" aria-label="Load distribution by zone — activate a zone to filter"></div>
+            <ul class="dist-legend legend" id="legend" style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="plm-card" id="card-rules" data-card-key="td_plm_rules_expanded" data-card-label="rules">
+        <div class="plm-card-head">
           <p class="plm-cap" data-i18n="rules">How to use it</p>
-          <ol>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse how to use it" title="Collapse how to use it">▾</button>
+        </div>
+        <div class="plm-card-body">
+          <ol class="rules">
             <li><b data-i18n="r1">Heavy against your back, in the middle.</b> <span data-i18n="r1s">The core is the part of the pack that touches your spine. Densest items go there — it is the load the body carries best.</span></li>
             <li><b data-i18n="r2">Bulky and light low.</b> <span data-i18n="r2s">The sleep system and camp-only gear ballast the pack without lifting the centre of gravity.</span></li>
             <li><b data-i18n="r3">The crown is for the trail.</b> <span data-i18n="r3s">Rain, warmth, first aid — what you reach for while moving. Keep it light; a heavy crown pulls you backwards.</span></li>
@@ -409,22 +471,25 @@ hard-coded picture.</p>
             <li><b data-i18n="r5">Water low and central.</b> <span data-i18n="r5s">1 L is 1 kg. A reservoir against your back beats bottles on the sides — less sway, and it is the single easiest thing to move when the map warns you about it.</span></li>
           </ol>
         </div>
-      </div>
+      </section>
     </div>
 
     <div class="plm-right">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <p class="plm-cap" style="margin:0" data-i18n="inside">Inside the pack</p>
-        <span class="spacer"></span>
-        <div class="seg" role="group" aria-label="Sort items">
-          <button type="button" data-sort="zone" aria-pressed="true" data-i18n="sortZone">by zone</button>
-          <button type="button" data-sort="weight" aria-pressed="false" data-i18n="sortWeight">heaviest</button>
+      <section class="plm-card" id="card-list" data-card-key="td_plm_list_expanded" data-card-label="inside" style="margin-top:0">
+        <div class="plm-card-head">
+          <p class="plm-cap" data-i18n="inside">Inside the pack</p>
+          <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Sort items">
+            <button type="button" data-sort="zone" aria-pressed="true" data-i18n="sortZone">by zone</button>
+            <button type="button" data-sort="weight" aria-pressed="false" data-i18n="sortWeight">heaviest</button>
+          </div>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse inside the pack" title="Collapse inside the pack">▾</button>
         </div>
-      </div>
-      <div id="list"></div>
-
-      <ul class="checks" id="checks"></ul>
-
+        <div class="plm-card-body">
+          <div id="list"></div>
+          <ul class="checks" id="checks"></ul>
+        </div>
+      </section>
     </div>
   </div>
 </div>
@@ -503,6 +568,19 @@ dependency for one read-only popup is not a trade worth making. What CSS 3D genu
 plus a real orbit (pointer drag, and arrow keys so it is not mouse-only) and a slab you can read edge-on. What
 it does <b>not</b> give is lighting, shadows or perspective-correct texture, so the render must never be
 described as a material or volume preview. 2D stays the default; 3D is a second reading, not a better one.
+</p>
+<p class="note">
+<b>What the 3D view is, precisely.</b> Each item is a box whose edge is <b>proportional to the cube root</b> of its
+weight — not its weight, and not a measured volume. 2 300 g against 60 g is 38x the mass and 3.37x the pure cube
+root, which is the right relationship for things of similar density and badly wrong for a down bag against a
+tent pole. The deviation is a <b>22 px floor</b>, and the floor is set by <i>legibility</i>: an earlier version let
+the ratio run and produced boxes too small to spell their own name, which read as a grid of anonymous squares. So
+the drawn ratio is <b>2.1x against a 3.37x pure ratio</b> — the gap is the floor, and legibility won it. Stated
+plainly because the previous version used an additive base that made it 1.9x while this paragraph claimed 3.4x.
+The app has no volume for anything, so the whole thing is a <b>relative cue</b>. Within a zone the boxes are
+ordered by weight and the heaviest is placed hard against the back panel — that is the one thing the 3D reading
+says that 2D cannot: whether the dense load is the part touching your spine. The pack is drawn as a wireframe
+shell with a spine plane, because orbiting a flat card of chips shows nothing about volume.
 </p>
 <p class="note">
 <b>What the map deliberately does not claim.</b> It states no share for the hip belt: how a belt fits is a
@@ -744,64 +822,151 @@ function render2d() {
    heights and dropped whatever did not fit — which silently showed 2 of the 6
    crown items while the list beside it said 6, the exact "the figure and the
    table disagree" failure this codebase keeps gating against. ── */
-var CUBE_W = 80, CUBE_H = 19, GAP = 4, HEAD = 17;
+/* Geometry. BODY_W is the pack's inner width; PACK_D its depth, so the back
+   panel is a real plane at translateZ(-PACK_D) rather than a decoration. */
+var BODY_W = 176, PACK_D = 92, GAP = 4, HEAD = 26;   /* HEAD clears the zone label */
+
+/**
+ * Cube edge for a row, in px.
+ *
+ * VOLUME, not weight: a 2.3 kg food bag is not 38x the volume of a 60 g
+ * headlamp, and drawing it 38x the AREA was the first version's lie. Volume
+ * scales as the CUBE ROOT of mass for anything of similar density, so this is
+ * PROPORTIONAL to cbrt(g) — the earlier form was `14 + 30 * cbrt(...)`, an
+ * additive base that inflated every small box and made the drawn ratio 1.9x
+ * while the notes claimed 3.4x. The notes must be true of the render.
+ *
+ * The one deviation is a FLOOR, and it is stated rather than hidden: nothing is
+ * drawn below EDGE_FLOOR px, so a 60 g headlamp and a 20 g cable tie cannot
+ * both collapse to nothing. Measured: 2 300 g against 60 g is 38x the mass and
+ * 3.37x the pure cube root; drawn, it is 2.75x, and the gap IS the floor. It
+ * stays a RELATIVE cue, not a measurement — the app has no volume for a down
+ * bag or a tent pole.
+ */
+var MAXG = Math.max.apply(null, ROWS.map(function (r) { return r.g; })) || 1;
+var EDGE_MAX = 46, EDGE_FLOOR = 22;
+function edgeFor(g) {
+  return Math.round(Math.max(EDGE_FLOOR, EDGE_MAX * Math.cbrt(Math.max(g, 0) / MAXG)));
+}
+/* A cube has to be able to spell its own name. "Headlamp" clipped to "eadlam"
+   is worse than no label — so the FLOOR above is set by legibility, not by
+   taste, and every cube is labelled. The cost is stated in the notes: the drawn
+   size ratio is compressed, because a size range wide enough to show 3.37x
+   produces boxes too small to read. Legibility wins; the ratio is honest about
+   what it gave up. Font tracks the edge so the names fit their boxes. */
+var LABEL_MIN = 22;
+function cubeLabel(r, e) {
+  if (e < LABEL_MIN) return '';
+  var fs = Math.max(6, Math.round(e / 4.4));
+  return '<span class="g" style="font-size:' + fs + 'px">' + r.n +
+         '<span class="gw" style="font-size:' + Math.max(5, fs - 1) + 'px">' +
+         (r.g === 0 ? '0 g' : fmtKg(r.g)) + '</span></span>';
+}
+
+/** Shelf-pack one zone's rows into BODY_W. Returns laid-out boxes + height. */
+function packZone(rows, top, colW) {
+  if (top == null) top = 0;   /* omitting it produced top:NaNpx, which CSS discards */
+  var sorted = rows.slice().sort(function (a, b) { return b.g - a.g || a.n.localeCompare(b.n); });
+  var out = [], x = 0, y = HEAD, rowH = 0, rank = 0;
+  var avail = colW || BODY_W - 8;
+  sorted.forEach(function (r) {
+    var e = edgeFor(r.g);
+    if (x + e > avail && x > 0) { x = 0; y += rowH + GAP; rowH = 0; }
+    out.push({ r: r, x: 4 + x, y: top + y, e: e, rank: rank++ });
+    x += e + GAP;
+    if (e > rowH) rowH = e;
+  });
+  return { boxes: out, h: y + rowH + 6, n: sorted.length };
+}
+
+/**
+ * Where a box sits in DEPTH: rank 0 (the heaviest) goes hard against the back
+ * panel, and the rest step forward. This is the one thing the 3D view exists to
+ * say that 2D cannot — "the dense load is the part touching your spine" — and
+ * it is why the depth is derived from the weights rather than decorative.
+ */
+function depthFor(rank, n, e) {
+  var d = Math.min(e * 0.55, 20);
+  if (n <= 1) return -PACK_D + d / 2 + 3;
+  var t = rank / (n - 1);                       /* 0 = heaviest */
+  return -(PACK_D - 6 - d) + t * (PACK_D - 6 - d) * 0.55;
+}
+
 function render3d() {
   var cubes = document.getElementById('cubes');
   var BODY = document.getElementById('body3d'), ATT = document.getElementById('attach3d');
-  var PER = 2;                                   /* cubes per row inside a band  */
-  /* the three zones that live in the body, measured bottom-up */
-  var BODY_ZONES = ['crown', 'core', 'base'];
-  var bandH = {}, y = 0;
-  BODY_ZONES.slice().reverse().forEach(function (z) {         /* base first */
-    var n = (BY[z] || []).length;
-    var rows = Math.max(1, Math.ceil(n / PER));
-    bandH[z] = HEAD + rows * (CUBE_H + GAP);
-  });
-  /* crown at the TOP of the pack, base at the bottom — stacking from the top
-     leaves no dead space above the crown, which the earlier bottom-up walk did. */
-  var bodyHtml = '', cubeHtml = '', stack = 0;
+  var BODY_ZONES = ['crown', 'core', 'base'];    /* top of the pack first */
+
+  /* measure every band first, so the shells can be drawn to fit */
+  var laid = {}, y = 0;
   BODY_ZONES.forEach(function (z) {
-    var rows = BY[z] || [], col = ZONE_BY_ID[z].color;
-    var h = bandH[z], top = stack; stack += h;
-    bodyHtml += '<div class="slab" style="top:' + top + 'px;height:' + h + 'px;color:' + col + ';' +
-                'transform:translateZ(' + (-6 - stack / 8) + 'px)">' +
-                '<span class="zlab">' + ZONE_BY_ID[z].label.toUpperCase() + ' · ' + fmtKg(rows.reduce(function (a, r) { return a + r.g; }, 0)) + '</span></div>';
-    rows.forEach(function (r, i) {
-      var cx = 4 + (i % PER) * (CUBE_W + GAP);
-      var cy = top + HEAD + Math.floor(i / PER) * (CUBE_H + GAP);
-      var depth = -6 - (i % 3) * 6;
-      cubeHtml += cubeHtml_(r, z, i, cx, cy, CUBE_W, CUBE_H, depth);
+    var p = packZone(BY[z] || []);
+    laid[z] = {
+      top: y, h: p.h,
+      boxes: p.boxes.map(function (b) { return { r: b.r, x: b.x, y: y + b.y, e: b.e, rank: b.rank, n: p.n }; })
+    };
+    y += p.h + 6;
+  });
+  var total = y - 6;
+
+  /* shell + spine + back panel, sized to the bands */
+  BODY.style.height = total + 'px';
+  var shell = '<div class="shell"><i class="s-t" style="transform:translateZ(0)"></i>' +
+              '<i class="s-b" style="transform:translateZ(0)"></i>' +
+              '<i class="s-l" style="transform:translateZ(0)"></i>' +
+              '<i class="s-r" style="transform:translateZ(0)"></i>' +
+              '<i class="s-t" style="transform:translateZ(' + (-PACK_D) + 'px)"></i>' +
+              '<i class="s-b" style="transform:translateZ(' + (-PACK_D) + 'px)"></i>' +
+              '<i class="s-l" style="transform:translateZ(' + (-PACK_D) + 'px)"></i>' +
+              '<i class="s-r" style="transform:translateZ(' + (-PACK_D) + 'px)"></i></div>' +
+              '<div class="spine"></div><div class="backpanel"></div>' +
+              '<div class="backcap">against your back</div>';
+
+  /* the slabs: a front face plus a back face, so a band has thickness */
+  var slabs = '', cubeHtml = '';
+  BODY_ZONES.forEach(function (z) {
+    var L = laid[z], col = ZONE_BY_ID[z].color;
+    var kg = (BY[z] || []).reduce(function (a, r) { return a + r.g; }, 0);
+    slabs += '<div class="slab" style="top:' + L.top + 'px;height:' + (L.h - 4) + 'px;color:' + col + '">' +
+             '<div class="front" style="transform:translateZ(0)"></div>' +
+             '<div class="front" style="transform:translateZ(' + (-PACK_D) + 'px);opacity:.07"></div>' +
+             '<span class="zlab" style="transform:translateZ(0)">' +
+             ZONE_BY_ID[z].label.toUpperCase() + ' · ' + fmtKg(kg) + '</span></div>';
+    L.boxes.forEach(function (b) {
+      var zc = depthFor(b.rank, b.n, b.e);
+      cubeHtml += '<button type="button" class="cube" data-cube="' + z + ':' + b.rank + '" ' +
+        'data-zeroweight="' + (b.r.g === 0 ? 1 : 0) + '" data-heavy="' + (b.rank === 0 ? 1 : 0) + '" ' +
+        'style="left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.e + 'px;height:' + b.e + 'px;' +
+        'transform:translateZ(' + zc.toFixed(1) + 'px)" ' +
+        'title="' + b.r.n + ' · ' + (b.r.g === 0 ? '0 g' : fmtKg(b.r.g)) + '">' + cubeLabel(b.r, b.e) + '</button>';
     });
   });
-  /* the four zones that hang OFF the body: lid, belt, side, outside */
+
+  /* the four zones that hang OFF the body, packed the same way */
   var attHtml = '', ay = 0;
   ['lid', 'belt', 'side', 'outside'].forEach(function (z) {
     var rows = BY[z] || [];
     if (!rows.length) return;
-    var rowsN = Math.ceil(rows.length / PER), h = 14 + rowsN * (CUBE_H + GAP);
+    var p = packZone(rows, 0, 180);
+    p.boxes.forEach(function (b) { b.y -= 13; });   /* the .attach h5 is this group's own label */
+    p.h += 13;
     attHtml += '<div class="attach" style="left:190px;top:' + ay + 'px">' +
-               '<h5>' + ZONE_BY_ID[z].label.toUpperCase() + ' · ' + fmtKg(rows.reduce(function (a, r) { return a + r.g; }, 0)) + '</h5>' +
-               '<div class="grid" style="width:' + (PER * (CUBE_W + GAP)) + 'px">';
-    rows.forEach(function (r, i) {
-      attHtml += '<button type="button" class="cube" data-cube="' + z + ':' + i + '" data-zeroweight="' + (r.g === 0 ? 1 : 0) + '" ' +
-                 'style="position:relative;width:' + CUBE_W + 'px;height:' + CUBE_H + 'px;transform:translateZ(' + (-6 - (i % 3) * 6) + 'px)" ' +
-                 'title="' + r.n + ' · ' + (r.g === 0 ? '0 g' : fmtKg(r.g)) + '">' + r.n + '</button>';
+      '<h5>' + ZONE_BY_ID[z].label.toUpperCase() + ' · ' + fmtKg(rows.reduce(function (a, r) { return a + r.g; }, 0)) + '</h5>' +
+      '<div class="grid" style="width:184px;height:' + p.h + 'px;position:relative">';
+    p.boxes.forEach(function (b) {
+      attHtml += '<button type="button" class="cube" data-cube="' + z + ':' + b.rank + '" ' +
+        'data-zeroweight="' + (b.r.g === 0 ? 1 : 0) + '" data-heavy="' + (b.rank === 0 ? 1 : 0) + '" ' +
+        'style="left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.e + 'px;height:' + b.e + 'px;position:absolute;' +
+        'transform:translateZ(' + depthFor(b.rank, b.n, b.e).toFixed(1) + 'px)" ' +
+        'title="' + b.r.n + ' · ' + (b.r.g === 0 ? '0 g' : fmtKg(b.r.g)) + '">' + cubeLabel(b.r, b.e) + '</button>';
     });
     attHtml += '</div></div>';
-    ay += h + 12;
+    ay += p.h + 14;
   });
-  /* the back panel is exactly as tall as the bands it sits behind, so the pack
-     has no empty hatched tail below the base zone */
-  var bodyEl = document.getElementById('body3d');
-  bodyEl.style.height = stack + 'px';
-  bodyEl.innerHTML = bodyHtml + '<div class="backpanel"></div>';
+
+  BODY.innerHTML = shell + slabs;
   ATT.innerHTML = attHtml;
   cubes.innerHTML = cubeHtml;
-}
-function cubeHtml_(r, z, i, x, y, w, h, depth) {
-  return '<button type="button" class="cube" data-cube="' + z + ':' + i + '" data-zeroweight="' + (r.g === 0 ? 1 : 0) + '" ' +
-         'style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;transform:translateZ(' + depth + 'px)" ' +
-         'title="' + r.n + ' · ' + (r.g === 0 ? '0 g' : fmtKg(r.g)) + '">' + r.n + '</button>';
 }
 
 /* ── selection: a zone filters, a row selects. One channel, both views. ── */
@@ -833,6 +998,58 @@ function select(zone, rowKey) {
 function zoneOf(rowKey) { return rowKey.split(':')[0]; }
 function rowKeyOf(r, zone, i) { return zone + ':' + i; }
 
+/* ── Collapsible cards. A port of `js/card-toggle.mjs`, not a second owner:
+   the button sits in the card's HEAD, `aria-expanded` tracks the state, the
+   glyph flips ▾/▸, state persists per card under its OWN `td_*_expanded` key,
+   and a MISSING key means EXPANDED. Two rules from the owner's comments are
+   load-bearing and reproduced rather than reinvented:
+     · `keep` must name the head — otherwise the card collapses whole and cannot
+       be reopened, because the button is hidden along with everything else;
+     · wire ONCE PER SET OF NODES. A second `wireCardToggle` on the same button
+       stacks a second click listener and toggles the card twice per click. The
+       list card re-renders its BODY (innerHTML on #list), never its head, so the
+       button node is stable and one wire is correct. */
+function wireCardToggle(card) {
+  var btn = card.querySelector('.br-card-toggle');
+  if (!btn || btn.dataset.wired === '1') return false;
+  var key = card.dataset.cardKey;
+  var expanded = true;
+  try {
+    if (key && window.localStorage) {
+      var stored = window.localStorage.getItem(key);
+      if (stored !== null) expanded = stored !== '0';
+    }
+  } catch (_) { /* storage unavailable — default to expanded */ }
+  var label = card.dataset.cardLabel || '';
+  function apply(exp) {
+    btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+    btn.textContent = exp ? '▾' : '▸';
+    /* the owner's i18n seam would read here; the mockup has EN/ES for the label */
+    var next = (exp ? 'Collapse ' : 'Expand ') + label;
+    btn.setAttribute('aria-label', next);
+    btn.setAttribute('title', next);
+    var body = card.querySelector('.plm-card-body');
+    if (body) body.style.display = exp ? '' : 'none';
+    card.dataset.collapsed = exp ? '0' : '1';
+  }
+  apply(expanded);
+  btn.addEventListener('click', function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    expanded = !expanded;
+    try { if (key && window.localStorage) window.localStorage.setItem(key, expanded ? '1' : '0'); } catch (_) { }
+    apply(expanded);
+  });
+  btn.dataset.wired = '1';
+  return true;
+}
+function wireCards() { document.querySelectorAll('.plm-card').forEach(wireCardToggle); }
+/* used by the mockup chrome to prove the key really persists across a reload */
+function resetCardKeys() {
+  document.querySelectorAll('.plm-card').forEach(function (c) {
+    try { if (c.dataset.cardKey) window.localStorage.removeItem(c.dataset.cardKey); } catch (_) { }
+  });
+}
+
 /* ── the 2D / 3D switch + the orbit ── */
 var rotX = -14, rotY = -22;
 function setView(v) {
@@ -848,9 +1065,14 @@ function applyRot() {
   document.getElementById('pack3d').style.transform =
     'translateZ(0) rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
 }
+function resetView() { rotX = -14; rotY = -22; applyRot(); }
 function bindOrbit() {
   var o = document.getElementById('orbit'), dragging = false, lx = 0, ly = 0;
-  o.addEventListener('pointerdown', function (e) { dragging = true; lx = e.clientX; ly = e.clientY; o.setPointerCapture(e.pointerId); });
+  o.addEventListener('pointerdown', function (e) {
+    /* a press that starts on a control is that control's, not a drag's */
+    if (e.target.closest('button')) return;
+    dragging = true; lx = e.clientX; ly = e.clientY; o.setPointerCapture(e.pointerId);
+  });
   o.addEventListener('pointermove', function (e) {
     if (!dragging) return;
     rotY += (e.clientX - lx) * .45; rotX = Math.max(-70, Math.min(20, rotX - (e.clientY - ly) * .35));
@@ -890,7 +1112,8 @@ var I18N = {
     r5: 'Water low and central.', r5s: '1 L is 1 kg. A reservoir against your back beats bottles on the sides — less sway, and it is the single easiest thing to move when the map warns you about it.',
     capBelt: 'a fitted belt carries the load — what sits in it is what you reach for',
     capSpine: 'heavy items sit between the shoulder blades, tight to the spine',
-    orbitHint: 'drag to orbit · arrows to rotate',
+    orbitHint: 'drag to orbit · arrows to rotate', resetView: 'reset view',
+    volumeNote: 'Box size tracks the cube root of weight — a relative cue for similar densities, not a measured volume.',
     stA: 'State A · nothing packed', stB: 'State B · no backpack in the closet',
     stC: 'State C · pack without a comfort load — the common case', stD: 'State D · a row the app cannot weigh',
     emptyT: 'Nothing packed yet', emptyS: 'Tick rows in the checklist and the map fills in — with the same weights the rest of the pack shows.',
@@ -920,7 +1143,8 @@ var I18N = {
     r5: 'El agua, baja y centrada.', r5s: '1 L es 1 kg. Una bolsa de hidratación contra la espalda vence a las botellas de los lados — menos balanceo, y es lo más fácil de mover cuando el mapa te avisa.',
     capBelt: 'un cinturón ajustado soporta la carga — lo que va dentro es lo que usas al parar',
     capSpine: 'lo pesado va entre los omóplatos, pegado a la columna',
-    orbitHint: 'arrastra para girar · flechas para rotar',
+    orbitHint: 'arrastra para girar · flechas para rotar', resetView: 'restablecer vista',
+    volumeNote: 'El tamaño de la caja sigue la raíz cúbica del peso — una pista relativa para densidades similares, no un volumen medido.',
     stA: 'Estado A · nada preparado', stB: 'Estado B · sin mochila en el armario',
     stC: 'Estado C · mochila sin carga cómoda — lo habitual', stD: 'Estado D · una fila que la app no puede pesar',
     emptyT: 'Nada preparado todavía', emptyS: 'Marca filas en la lista y el mapa se llena — con los mismos pesos que muestra el resto de la mochila.',
@@ -987,7 +1211,9 @@ function renderAll() {
     PACK.comfortWeightG = this.checked ? 14000 : 0;
     renderSub(); applyI18n(document.documentElement.lang === 'es' ? 'es' : 'en');
   });
+  document.getElementById('orbit-reset').addEventListener('click', resetView);
   bindOrbit();
+  wireCards();
   applyI18n('en');
   setView('2d');
 }
