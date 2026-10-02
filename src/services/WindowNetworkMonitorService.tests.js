@@ -115,12 +115,24 @@ function makeSandbox(opts) {
     addEventListener: function () { },
     removeEventListener: function () { },
     document: { readyState: 'complete', addEventListener: function () { }, visibilityState: 'visible' },
+    // This mocks `Storage.network`, which is `makeStorageProxy('network')` in
+    // src/utils/Storage.html — NOT a wrapper over the monitor itself. That
+    // proxy is a thin localStorage adapter: a `set*` verb writes
+    // `localStorage.setItem(key, String(value))` and any read verb returns the
+    // RAW `getItem` string. So `network.mode` holds a STRING, and the service's
+    // own `JSON.stringify` on save / `JSON.parse` on load are what make the
+    // round-trip work — they are not redundancy to be tidied away.
+    //
+    // The mock used to JSON-round-trip both ends instead, which modelled a
+    // different storage layer and made the persistence assertions fail on a
+    // service that persists correctly. A mock that does not match its real
+    // counterpart tests the mock.
     Storage: {
       network: {
-        getMode: function () { return JSON.parse(JSON.stringify(state.storageMode)); },
-        setMode: function (v) { state.storageMode = JSON.parse(JSON.stringify(v || {})); },
-        getAlltimeServerCache: function () { return JSON.parse(JSON.stringify(state.storageCache)); },
-        setAlltimeServerCache: function (v) { state.storageCache = JSON.parse(JSON.stringify(v || {})); },
+        getMode: function () { return state.storageMode; },
+        setMode: function (v) { state.storageMode = String(v); },
+        getAlltimeServerCache: function () { return state.storageCache; },
+        setAlltimeServerCache: function (v) { state.storageCache = String(v); },
       },
     },
   };
@@ -250,12 +262,15 @@ async function waitForClone(ms) { return new Promise(r => setTimeout(r, ms || 30
     const sb = makeSandbox();
     sb.window.__testNetworkMonitor.setMode({ allowMobileData: false });
     it('setMode persists to Storage.network', () => {
-      const stored = sb.__testState.storageMode;
-      assert(stored.allowMobileData === false, 'expected stored false');
+      // The proxy stores a raw string, so the stored value is read the way
+      // localStorage holds it and parsed the way `_loadModeFromStorage` does.
+      const stored = JSON.parse(sb.__testState.storageMode);
+      assert(stored.allowMobileData === false, 'expected stored false (got ' + sb.__testState.storageMode + ')');
     });
     sb.window.__testNetworkMonitor.setMode({ allowMobileData: true });
     it('setMode toggles back to true and persists', () => {
-      assert(sb.__testState.storageMode.allowMobileData === true, 'expected stored true');
+      const stored = JSON.parse(sb.__testState.storageMode);
+      assert(stored.allowMobileData === true, 'expected stored true (got ' + sb.__testState.storageMode + ')');
     });
   }
 

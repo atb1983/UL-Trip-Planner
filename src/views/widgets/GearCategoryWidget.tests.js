@@ -348,7 +348,13 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearCategoryWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('>0 items</span>') !== -1, 'the closet is not the subject: 0 packed items');
+// With nothing packed the card states the EMPTY state and renders NO total
+    // chip. It used to print a "0 items" total; the empty state replaced it,
+    // because "0 items" beside an empty list is a count of nothing and the
+    // words below say the real thing. These assertions pin the ABSENCE of the
+    // chip, which is the part that can regress back.
+    t.assert(html.indexOf('gc-total') === -1,
+      'the closet is not the subject: nothing packed states the empty list, with no total chip');
     t.assert(html.indexOf('No items in your checklist yet') !== -1,
       'the empty list is stated in those words');
     t.assert(html.indexOf('gc-warn') === -1, 'nothing packed is the EMPTY state, not a warning');
@@ -482,7 +488,13 @@ async function runTests() {
       'td_gear_pack_strategy': 'manual',
       'td_gear_checklist': JSON.stringify({}),
     }));
-    t.assert(total(none) === '0 items', 'an empty manual checklist reads 0 items, not 6');
+// With nothing packed the card states the EMPTY state and renders NO total
+    // chip. It used to print a "0 items" total; the empty state replaced it,
+    // because "0 items" beside an empty list is a count of nothing and the
+    // words below say the real thing. These assertions pin the ABSENCE of the
+    // chip, which is the part that can regress back.
+    t.assert(none.indexOf('gc-total') === -1,
+      'an empty manual checklist states the empty list, with no total chip reading 0 of 6');
     t.assert(none.indexOf('No items in your checklist yet') !== -1,
       'and states the empty list in those words — not "No gear data", because the gear exists, it just is not on this trip');
     t.assert((none.match(/class="gc-dist-item"/g) || []).length === 0, 'no distribution rows at all');
@@ -556,7 +568,13 @@ async function runTests() {
     // the words that name the list — NOT "No gear data" (the gear exists, it
     // is just not going on this trip) and NOT a 4-item closet dump.
     const none = packedOnly(closet, {});
-    t.assert(total(none) === '0 items', 'an empty checklist reads 0 items, not 4');
+// With nothing packed the card states the EMPTY state and renders NO total
+    // chip. It used to print a "0 items" total; the empty state replaced it,
+    // because "0 items" beside an empty list is a count of nothing and the
+    // words below say the real thing. These assertions pin the ABSENCE of the
+    // chip, which is the part that can regress back.
+    t.assert(none.indexOf('gc-total') === -1,
+      'an empty checklist states the empty list, with no total chip reading 0 of 4');
     t.assert(none.indexOf('No items in your checklist yet') !== -1,
       'and states the empty list in those words — not "No gear data"');
     t.assert((none.match(/class="gc-dist-item"/g) || []).length === 0, 'no distribution rows at all');
