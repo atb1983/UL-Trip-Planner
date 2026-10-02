@@ -8980,8 +8980,28 @@ async function runTests() {
       'row sub shows the subcategory WITHOUT the category prefix (emoji-suffixed token parsed)');
     t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
       'layer heuristic label no longer shown for an item with a subcategory');
-    t.assert(rowOf('adidas t shirt blue').indexOf('gp-sub">') !== -1 && mjsSrc.indexOf('.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; }') !== -1,
-      'row sub caption carries the canonical subcategory tint via CSS sibling selector');
+    // The row caption takes the layer's canonical tint from the strip's OWN
+    // colour custom property. This used to be one of thirteen hand-written
+    // `.gp-layer-strip.gp-ls-<layer>` rules that restated LAYERS' colours, and
+    // that family had drifted: twenty of LAYERS' thirty-two classes had no rule
+    // (their captions stayed untinted beside a coloured strip) and two rules
+    // named classes LAYERS no longer has. So the assertion is on the CONTRACT —
+    // the colour rides the strip inline, and ONE rule consumes it — rather than
+    // on one layer's hex, which is what let the rest go stale unnoticed.
+    const activeRow = rowOf('adidas t shirt blue');
+    t.assert(activeRow.indexOf('gp-sub">') !== -1
+      && activeRow.indexOf('--gp-layer-color:#fdba74') !== -1
+      && activeRow.indexOf('data-gp-layer="active"') !== -1,
+      'row sub caption carries the canonical subcategory tint via the row\'s own colour property');
+    // Comments are stripped before the "no hand-written rule remains" half:
+    // the source necessarily NAMES the family it retired, so a raw text search
+    // would match the explanation that records why it is gone — and an
+    // assertion a fix's own documentation can break is an assertion that will
+    // be "fixed" by deleting the comment.
+    const mjsNoComments = mjsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    t.assert(mjsNoComments.indexOf('.gp-item .gp-info .gp-sub { color:var(--gp-layer-color') !== -1
+      && mjsNoComments.indexOf('gp-ls-') === -1,
+      'ONE rule tints every layer caption, and no hand-written per-layer rule remains to drift');
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))
