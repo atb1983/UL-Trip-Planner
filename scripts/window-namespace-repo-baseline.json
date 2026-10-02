@@ -31,6 +31,9 @@
     "js/card-toggle.mjs": [
       "CardToggle"
     ],
+    "src/views/widgets/GearPackZones.mjs": [
+      "GearPackZones"
+    ],
     "js/elevation-profile.mjs": [
       "ElevationProfile"
     ],
