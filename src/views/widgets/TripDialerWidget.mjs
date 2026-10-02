@@ -3769,7 +3769,7 @@ function mountTripDialerWidget(slotEl, props) {
     // "Conditions —" cell).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
     }
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);

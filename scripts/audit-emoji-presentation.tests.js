@@ -61,7 +61,7 @@ const SMALL = { minFiles: 1, minSelectedCodepoints: 1, minInlineIconSvgs: 0, min
     emojiPresentationProblems, scanSource, stripComments, decodeEscapes,
     stripRegexLiterals, collectSources, auditEmojiPresentation, APP_ROOTS,
     chromeIconProblems, isTextDefaultPictograph, isMigratedIcon,
-    TEXT_DEFAULT_PICTOGRAPHS, MIGRATED_TO_SVG,
+    TEXT_DEFAULT_PICTOGRAPHS, MIGRATED_TO_SVG, findOrphanSelectors,
   } = audit;
   const tester = new SimpleTester();
 
@@ -212,6 +212,47 @@ const SMALL = { minFiles: 1, minSelectedCodepoints: 1, minInlineIconSvgs: 0, min
       .findings.some((f) => f.kind === 'gate-blind'), 'an under-populated selector set is a finding');
     t.equal(emojiPresentationProblems(one, SMALL).findings.length, 0,
       'the same fixture passes once the floors are lifted');
+  });
+
+  // ── rule 4: an ORPHAN selector (2026-10-02) ────────────────────────────
+  // The defect it exists for: `rm-step-icon-weather` rendered
+  // `${svgCloudSun || ''}` followed by a leftover U+FE0F, and because the slot
+  // is not aria-hidden it was announced as a leading empty glyph on every
+  // reading of that step's accessible name. The scan could not see it: the
+  // occurrence loop did `continue` on VS16, and an orphan selector is not a
+  // pictograph occurrence to begin with. Measured then: the U+26C5 warning
+  // family read 0 with the character present AND 0 with it removed, so "the
+  // audit said nothing" was true and useless.
+  await tester.group('a U+FE0F that follows no pictograph is a finding', (t) => {
+    const orphan = (text) => emojiPresentationProblems([{ file: 'a.mjs', text }], SMALL)
+      .findings.filter((f) => f.kind === 'orphan-selector');
+
+    t.equal(findOrphanSelectors(`var s = svg || '';\uFE0F;`).length, 1,
+      'an escape-form selector after an interpolation is an orphan');
+    t.equal(findOrphanSelectors(`var s = '<b>' + svg + '\uFE0F' + '</b>';`).length, 1,
+      '…and so is a literal one');
+    t.equal(findOrphanSelectors(`var s = '${BIN_SELECTED}';`).length, 0,
+      'a pictograph WITH its selector is not an orphan (this is the whole point of the rule)');
+    t.equal(findOrphanSelectors(`var s = '\u{1F5D1}\uFE0F';`).length, 0,
+      '…including in braced-escape form');
+    t.equal(findOrphanSelectors(`var s = '\uD83D\uDDD1\uFE0F';`).length, 0,
+      '…and in surrogate-pair form');
+    t.equal(findOrphanSelectors('// a selector in a comment \uFE0F\nvar x = 1;').length, 0,
+      'a selector inside a comment is not scanned — it renders nothing, exactly as here');
+    t.equal(findOrphanSelectors(`var s = '\uFE0F';`).length, 1,
+      'a selector at the very start of a literal is an orphan (nothing precedes it)');
+    t.equal(findOrphanSelectors(`var s = '\uD83D\uDCCd\uD83C\uDFE0';`).length, 0,
+      'an ASTRAL pictograph before the selector is still a base — surrogate pairs must not read as two units');
+
+    t.equal(orphan(`var s = svg || '';\uFE0F;`).length, 1,
+      'the orphan reaches the audit as a finding');
+    t.equal(orphan(`var s = '<b>' + svg + '\uFE0F' + '</b>';`).length, 1,
+      '…in both spellings');
+    t.equal(orphan(`var s = '${BIN_SELECTED}';`).length, 0,
+      '…and a correctly paired emoji is not a finding');
+    const msg = orphan(`var s = svg || '';\uFE0F;`)[0] ? orphan(`var s = svg || '';\uFE0F;`)[0].message : '';
+    t.assert(msg.includes('a.mjs:1'), 'the finding names the file and line');
+    t.assert(/U\+FE0F/.test(msg), '…and says what the character is');
   });
 
   // ── the real tree ──────────────────────────────────────────────────────

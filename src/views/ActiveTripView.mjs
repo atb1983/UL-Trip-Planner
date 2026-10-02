@@ -743,7 +743,7 @@ function _atIsOvernightTrip(draft) {
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
   ? window.TripSummaryChips.CHIP_TEMPLATE
   : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCCD</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '\uFE0F</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDC64</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCC5</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">\u23F1</span><span class="trip-chip-txt"></span></span>';

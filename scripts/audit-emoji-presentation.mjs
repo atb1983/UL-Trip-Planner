@@ -337,6 +337,52 @@ export function scanSource(text, { isHtml = false } = {}) {
 }
 
 /**
+ * Rule 4: an ORPHAN U+FE0F — a variation selector that follows no pictograph.
+ *
+ * It selects the presentation of a character that is not there, so it renders
+ * nothing and announces nothing… except in a name: one shipped straight after
+ * an inline `<svg>` in the Active Trip stepper, whose span is not aria-hidden,
+ * and was read out as a leading empty glyph on every announcement of that
+ * button ("️ 01 Brief Review hazards").
+ *
+ * This loop used to `continue` on VS16 and therefore could not see this class
+ * at all — and the measured consequence was that the U+26C5 warning family read
+ * 0 both with and without the offending character, so "the audit did not
+ * complain" was true and useless. A legitimate selector always follows a
+ * pictograph, which is the same pairing rule 1 already uses (`selected` when the
+ * NEXT codepoint is VS16), so "previous codepoint below U+2000" is the orphan
+ * test and nothing else has to be classified.
+ *
+ * Comments are stripped first, so a selector inside a comment is invisible here
+ * exactly as it is to the rendering — the sibling gap (a backtick inside an HTML
+ * comment inside a `<script>`) belongs to `check:html-scripts`, and the two are
+ * recorded together in the audit doc.
+ *
+ * @returns {Array<{line: number, after: string}>} orphan selectors, in order
+ */
+export function findOrphanSelectors(text, { isHtml = false } = {}) {
+  const clean = stripRegexLiterals(decodeEscapes(stripComments(text, isHtml)));
+  const orphans = [];
+  let prevCp = -1;
+  for (let i = 0; i < clean.length; i++) {
+    const cp = clean.codePointAt(i);
+    if (cp === VS16) {
+      if (prevCp < 0x2000) {
+        orphans.push({
+          line: clean.slice(0, i).split('\n').length,
+          after: prevCp < 0 ? '(nothing)' : `U+${prevCp.toString(16).toUpperCase()}`,
+        });
+      }
+      prevCp = cp;
+      continue;
+    }
+    if (cp >= 0x10000) i++;
+    prevCp = cp;
+  }
+  return orphans;
+}
+
+/**
  * Rule 3: a text-default pictograph standing alone between `>` and `<` is an
  * icon position — it must be inline SVG, not a font glyph. Returns
  * `{ findings, inlineIconCount }`; the count is the blindness floor's evidence
@@ -430,6 +476,19 @@ export function emojiPresentationProblems(sources, opts = {}) {
   const chrome = chromeIconProblems(sources, opts);
   findings.push(...chrome.findings);
   warnings.push(...chrome.warnings);
+
+  // ── a U+FE0F that follows no pictograph is a no-op (rule 4) ────────────
+  for (const { file, text } of sources) {
+    for (const orphan of findOrphanSelectors(text, { isHtml: /\.html$/.test(file) })) {
+      findings.push({
+        kind: 'orphan-selector',
+        message: `${file}:${orphan.line}: a U+FE0F variation selector follows ${orphan.after}, not a pictograph — `
+          + `it selects the presentation of a character that is not there. In rendered copy it is invisible; in an `
+          + `accessible name (a slot that is not aria-hidden) it is announced as an empty glyph. Delete it, or put it `
+          + `on the pictograph it belongs to.`,
+      });
+    }
+  }
 
   // ── bare occurrences of a deliberately-selected codepoint ──────────────
   for (const { file, hits } of occurrenceList) {

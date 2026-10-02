@@ -181,12 +181,20 @@ function stripGasTemplates(body) {
 // `type` is 'classic' (the default) or 'module' — used to decide whether to
 // strip import/export statements before vm.Script parses the body.
 // ---------------------------------------------------------------------------
-function extractInlineScripts(html) {
+function extractInlineScripts(html, { keepComments = false } = {}) {
   // Strip HTML comments first so `<script>` mentioned inside a comment (e.g.
-  // "the inline <script> with the key from your...") doesn't get matched as
-  // a real script tag. The strip preserves line counts, so the line numbers
+  // "the inline <script> with the key from your...") doesn't get matched as a
+  // real script tag. The strip preserves line counts, so the line numbers
   // we compute below still map back to the same lines in the original file.
-  const cleanHtml = stripHtmlComments(html);
+  //
+  // `keepComments` exists for commentCarriesSyntax(), which has to see the very
+  // text this strip removes — and it is asserted rather than assumed, because an
+  // option that is silently ignored turns that check into "stripped parses vs
+  // stripped parses", which is always true. Both passes are index-aligned (the
+  // strip cannot remove a real script tag — that is why it is safe for the main
+  // pass), and the caller compares the two lists.
+  const cleanHtml = keepComments ? html : stripHtmlComments(html);
+
   const scripts = [];
   SCRIPT_TAG_RE.lastIndex = 0;
   let m;
@@ -259,12 +267,61 @@ function stripEsmSyntax(body) {
 }
 
 // ---------------------------------------------------------------------------
+// Does an HTML comment INSIDE this body change whether it parses?
+//
+// The strip above is what makes this tool work (a `<script>` mentioned in
+// prose must not be read as a tag) — and it is also a blind spot, measured on
+// 2026-10-02. `<!-- ... -->` inside a TEMPLATE LITERAL is not a comment to the
+// browser: it is string content. So a backtick inside one terminates the
+// literal, and the rest of the sentence is parsed as code — the Active Trip
+// hero template shipped that way twice ("Unexpected identifier 'audit'", then
+// "si is not defined") and the app did not boot at all. This tool reported
+// "All inline scripts parse" for both, because it had already removed the
+// comment that was doing the damage.
+//
+// The rule needs no lexer: parse the body twice, once as the tool sees it
+// (comments stripped) and once with the comments left in. If stripping is what
+// makes it parse, a comment is carrying syntax, and that is always a bug —
+// whether it is a backtick, a `${`, or an unbalanced quote. A comment at the
+// top level of a script is legal (Annex B HTML-like comments) and parses
+// identically either way, so ordinary comments never fire this.
+// ---------------------------------------------------------------------------
+const COMMENT_SPAN_RE = /<!--[\s\S]*?-->/g;
+function commentCarriesSyntax(body, scriptType) {
+  const stripped = checkBody(body, scriptType);           // comments already gone
+  if (!stripped.ok) return null;                          // a real syntax error, not this
+  const withComments = checkBody(body, scriptType, { keepComments: true });
+  if (withComments.ok) return null;                       // comments are inert here
+  // Point at the comment the failure lands in, if we can find one.
+  let span = null;
+  COMMENT_SPAN_RE.lastIndex = 0;
+  let m;
+  while ((m = COMMENT_SPAN_RE.exec(body)) !== null) {
+    const startLine = body.slice(0, m.index).split('\n').length;
+    const endLine = startLine + (m[0].match(/\n/g) || []).length;
+    if (withComments.bodyLine === null
+      || (withComments.bodyLine >= startLine && withComments.bodyLine <= endLine)) {
+      span = { startLine, endLine, sample: m[0].split('\n').find((l) => l.includes('`')) || m[0].split('\n')[0] };
+      break;
+    }
+  }
+  return {
+    bodyLine: withComments.bodyLine,
+    span,
+    stderr: withComments.stderr,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Syntax check one body via vm.Script
 // ---------------------------------------------------------------------------
-function checkBody(body, scriptType = 'classic') {
+function checkBody(body, scriptType = 'classic', { keepComments = false } = {}) {
   // For module scripts, strip ESM import/export so vm.Script can parse the
   // rest of the body. See stripEsmSyntax() for the trade-off rationale.
-  const parseBody = scriptType === 'module' ? stripEsmSyntax(body) : body;
+  let parseBody = scriptType === 'module' ? stripEsmSyntax(body) : body;
+  // The second parse in commentCarriesSyntax() deliberately keeps the HTML
+  // comments, because their PRESENCE is the thing under test.
+  if (!keepComments) parseBody = stripHtmlComments(parseBody);
   try {
     new vm.Script(parseBody, { filename: 'inline-script.js' });
     return { ok: true };
@@ -326,6 +383,40 @@ for (const file of targetFiles) {
     if (s.body.trim() === '') {
       process.stdout.write(`· ${relative(projectRoot, file)} script #${s.index} (empty)\n`);
       continue;
+    }
+    // Second opinion on the SAME script, with its HTML comments left in. An
+    // `<!-- ... -->` inside a template literal is string content to the
+    // browser, so a comment carrying a backtick ends the literal — and this
+    // tool's own strip is what hid it.
+    const rawScripts = extractInlineScripts(html, { keepComments: true });
+    const raw = rawScripts[s.index - 1];
+    if (raw) {
+      const carried = commentCarriesSyntax(raw.body, raw.type);
+      if (carried) {
+        fileFailed = true;
+        failedScripts++;
+        const relLine = carried.bodyLine || (carried.span ? carried.span.startLine : 1);
+        const absLine = raw.bodyStartLine + relLine - 1;
+        failures.push({
+          file,
+          relFile: relative(projectRoot, file),
+          scriptIndex: s.index,
+          bodyLine: relLine,
+          bodyLineUnknown: carried.bodyLine === null,
+          absLine,
+          kind: 'comment-carries-syntax',
+          stderr: [
+            'an HTML comment inside this script is carrying syntax.',
+            'Inside a template literal (or a string) `<!-- ... -->` is TEXT to the browser, not a comment:',
+            'a backtick in it ends the literal and the rest is parsed as code. Measured 2026-10-02 — the',
+            'Active Trip hero template shipped this twice and the app did not boot, while this check reported',
+            "all-clear because it had already stripped the comment that did it.",
+            carried.span
+              ? `the comment at line ${raw.bodyStartLine + carried.span.startLine - 1}: ${carried.span.sample.trim().slice(0, 100)}`
+              : '(the failing line is not inside a recognised comment span)',
+          ].join('\n      '),
+        });
+      }
     }
     const result = checkBody(s.body, s.type);
     if (!result.ok) {

@@ -616,7 +616,7 @@
     if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
     if (advisoryHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🚩</span><h2>Advisories</h2></div>' + advisoryHtml + '</div>';
     if (waypointsHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📍</span><h2>Route</h2></div>' + waypointsHtml + '</div>';
-    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
+    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
     if (Array.isArray(pluginSections)) {

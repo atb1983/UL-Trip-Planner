@@ -2409,7 +2409,7 @@ function _pgBuildHtml(dayRows) {
     '<button type="button" class="pg-overflow-item" id="pgAimSunset"><span>🌇</span> ' + _pgT('widget.pitch.aimSunset', 'Aim Door at Sunset') + '</button>' +
     '<div class="pg-overflow-sep"></div>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="storm"><span>⛈️</span> ' + _pgT('widget.pitch.preset.storm', 'Storm Pitch (Low Taper)') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>' + ((window.UL_ICONS || {}).svgWind || '') + '️</span> ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>' + ((window.UL_ICONS || {}).svgWind || '') + '</span> ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="perpendicular"><span>⚠️</span> ' + _pgT('widget.pitch.preset.perp', 'Crosswind Warning Check') + '</button>';
 

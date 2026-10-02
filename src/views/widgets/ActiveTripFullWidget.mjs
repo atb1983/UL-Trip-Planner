@@ -3115,7 +3115,7 @@ function mountActiveTripFull(slotEl, props) {
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val">' + _esc(gearVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
@@ -3226,7 +3226,7 @@ function mountActiveTripFull(slotEl, props) {
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val" id="atf-p-gear-val">' + _esc(gearVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
