@@ -375,6 +375,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.welcome.breakdown.cat.cookhydration': 'Cook & Hydration',
     'onboarding.welcome.breakdown.cat.essentials': 'Essentials',
     'onboarding.welcome.breakdown.cat.companion': 'Companion',
+    // Backpack is a canonical PLANNED category and leads the taxonomy's own
+    // ORDER; the breakdown used to hand-list the categories and omit it, so the
+    // starter closet's backpack was in the total but in no chip.
+    'onboarding.welcome.breakdown.cat.backpack': 'Backpack',
     'onboarding.welcome.breakdown.cat.other': 'Other',
     // Phase 53d (call-site helpers): the 3 keys below resolve the
     // hardcoded English strings still embedded in
@@ -6676,6 +6680,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.welcome.breakdown.cat.cookhydration': 'Cocina e hidratación',
     'onboarding.welcome.breakdown.cat.essentials': 'Esenciales',
     'onboarding.welcome.breakdown.cat.companion': 'Compañero',
+    'onboarding.welcome.breakdown.cat.backpack': 'Mochila',
     'onboarding.welcome.breakdown.cat.other': 'Otros',
     // Spanish translations for the 3 call-site helpers above: the
     // popover Close button uses 'Cerrar' (standard imperative form);

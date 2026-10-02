@@ -516,11 +516,21 @@ const tester = new SimpleTester();
   });
 
   await tester.group('7d. Hover popover: Remind me (plugin-gated) + Add to calendar', (t) => {
-    // Future day (Fri ≠ today's weekday so no past-filtering; Sep 25 2026 is
-    // always in the future relative to the suite's runtime).
+    // A day that is in the FUTURE, derived from the clock.
+    //
+    // `_eventAtMs` reads `d.dateISO` first and falls back to parsing the human
+    // label `d.date` — appending the CURRENT year when the label has none. So a
+    // hard-coded "Day 1 · Fri, Sep 25" silently became Sep 25 of whatever year
+    // the suite ran in, and past events are CORRECTLY given no popover (both
+    // actions would be dead). The whole group therefore rotted the day the
+    // calendar passed the fixture, with no product change involved. An explicit
+    // `dateISO` a few days out cannot rot.
+    const futureDay = new Date(Date.now() + 3 * 86400000);
+    const futureISO = futureDay.toISOString().slice(0, 10);
     const popDay = {
       1: {
         date: 'Day 1 · Fri, Sep 25',
+        dateISO: futureISO,
         dawn: '05:42', dusk: '20:09',
         departTime: '06:30', campTime: '18:15',
         coldest: { temp: '4.0°C', time: '05:30', label: 'Dawn' },
@@ -541,7 +551,12 @@ const tester = new SimpleTester();
     const sbA = runSandbox();
     const slotA = createMockElement('div');
     sbA.sandbox.mountWeatherTimelineFull(slotA, { multiDayData: popDay });
-    t.assert(slotA.innerHTML.includes('wtf-row-pop'), 'future event rows carry the hover popover');
+    // `wtf-row-pop` alone is NOT evidence: the widget injects a stylesheet that
+    // contains a `.wtf-row-pop{…}` rule, so the string is present whether or not
+    // a popover was ever rendered — the assertion passed against a DOM with no
+    // popover at all. `role="group"` appears only in the rendered markup.
+    t.assert(slotA.innerHTML.includes('wtf-row-pop" role="group"'),
+      'future event rows carry a rendered hover popover (not just its CSS rule)');
     t.assert(slotA.innerHTML.includes('data-wtf-cal="1"'), 'popover offers Add to calendar');
     t.assert(slotA.innerHTML.indexOf('data-wtf-remind=') === -1,
       'no Remind action when the notifications plugin is unavailable');
