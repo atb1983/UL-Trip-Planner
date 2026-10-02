@@ -4254,6 +4254,21 @@
               '</div>' +
               '<span class="scab-arrow">→</span>' +
             '</button>' +
+            // The Pack Load Map — a THIRD way into the same pack, and the only one
+            // that answers "where does each item GO". The Pack Summary answers
+            // what is in it and how much it weighs; this answers the placement.
+            // The icon is `UL_ICONS.svgBox` inline SVG, not a glyph: a control's
+            // own icon is chrome, and chrome icons never ride a platform font
+            // (AGENTS.md §5) — the two sibling buttons above still carry their
+            // 🎒/🥼 glyphs, which is a migration this card does not own.
+            '<button type="button" class="sim-cockpit-action-btn btn-load-map" id="btn-open-sim-loadmap">' +
+              '<div class="scab-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '') + '</div>' +
+              '<div class="scab-body">' +
+                '<span class="scab-title">' + _t('panel.gearOptimizer.loadMap', 'Pack Load Map') + '</span>' +
+                '<span class="scab-sub">' + _t('panel.gearOptimizer.loadMapSub', 'Where each item goes') + '</span>' +
+              '</div>' +
+              '<span class="scab-arrow" aria-hidden="true">→</span>' +
+            '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -7237,6 +7252,19 @@
       openPackBtn.addEventListener('click', function () {
         packModal.removeAttribute('hidden');
         _trapActivate('pack', packModal.querySelector('.pack-summary-modal'));
+      });
+    }
+    // The Pack Load Map opens its OWN shared fullscreen modal through the
+    // `window.GearLoadMap` bridge (this panel is an inlined include and cannot
+    // import the module). Resolved at CALL TIME, not captured here, because a
+    // module script has no defined order against an inlined include. Read-only:
+    // it never writes to the pack, so there is no refresh to run afterwards.
+    var openLoadMapBtn = container.querySelector('#btn-open-sim-loadmap');
+    if (openLoadMapBtn) {
+      openLoadMapBtn.addEventListener('click', function () {
+        var bridge = (typeof window !== 'undefined' && window.GearLoadMap) || null;
+        if (!bridge || typeof bridge.open !== 'function') return;
+        try { bridge.open(); } catch (_) { /* no modal host — stay put */ }
       });
     }
     if (closePackBtn && packModal) {

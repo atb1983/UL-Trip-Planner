@@ -1077,3 +1077,26 @@ function _wire() {
   wireOrbit();
   wireCards();
 }
+
+/* ── the bridge for the INLINED includes ──────────────────────────────────────
+   `src/panels/GearOptimizerPanel.mjs` is a GAS-style include inlined into a
+   CLASSIC <script>, and the build strips an inlined include's import lines
+   (`npm run audit:inlined-imports`), so it cannot `import` this module. It
+   reaches the map through this frozen `window.GearLoadMap` instead — the same
+   pattern as `js/card-toggle.mjs` and `GearPackZones.mjs`, and `index-shell.html`
+   imports the module EXPLICITLY rather than leaving the bridge to exist only
+   because some unrelated consumer happened to load it.
+
+   The consumer resolves it at CALL TIME: a module script has no defined order
+   against an inlined include, which is exactly what `npm run audit:include-order`
+   measures. `open()` injects the dialog's own stylesheet before opening, so a
+   caller has one call to make rather than two to remember, and it reports the
+   same boolean `openGearLoadMap` does rather than throwing at a control. */
+if (typeof window !== 'undefined') {
+  window.GearLoadMap = Object.freeze({
+    open: function () {
+      try { injectGearLoadMapStyles(); return openGearLoadMap(); } catch (_) { return false; }
+    },
+    injectStyles: injectGearLoadMapStyles
+  });
+}

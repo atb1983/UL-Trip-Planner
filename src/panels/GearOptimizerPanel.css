@@ -1648,9 +1648,21 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 750; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s ease;
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
+/* The Pack Load Map button: the third card action, and the only one whose icon
+   is inline SVG rather than a glyph. It carries its own accent so the three
+   actions read as three, and the icon is sized to the `.scab-ico` box the
+   sibling glyphs occupy (16px) so the rows keep one height. */
 .btn-pack-summary:hover { background: rgba(245, 158, 11, 0.15); border-color: #fbbf24; transform: translateY(-1px); }
 .btn-anatomy-preview { border-color: rgba(34, 211, 238, 0.4); color: var(--accent, #22d3ee); }
 .btn-anatomy-preview:hover { background: var(--gop-cyan-soft); border-color: var(--accent, #22d3ee); transform: translateY(-1px); }
+/* The Pack Load Map button: the third card action, and the only one whose icon
+   is inline SVG rather than a glyph. It carries its own accent so the three
+   actions read as three, and the icon is sized to the `.scab-ico` box the
+   sibling glyphs occupy (16px) so the rows keep one height. */
+.btn-load-map { border-color: rgba(167, 139, 250, 0.42); color: #c4b5fd; }
+.btn-load-map:hover { background: rgba(167, 139, 250, 0.14); border-color: #a78bfa; transform: translateY(-1px); }
+.btn-load-map:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+.sim-cockpit-action-btn .scab-ico > svg { width: 16px; height: 16px; display: block; }
 
 /* Row-level Anatomy preview — compact icon-only trigger (the full "🧥
    Anatomy" pill ate too much width in the matrix rows). Hover/focus

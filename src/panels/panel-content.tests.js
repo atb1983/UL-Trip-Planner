@@ -15752,6 +15752,68 @@ async function runTests() {
         'Done closes the anatomy modal');
     }
 
+    // 6c. The Pack Load Map button sits in the SAME Explore card as the other
+    //     two deep dives, and a click reaches the map through the
+    //     `window.GearLoadMap` bridge. This panel is an INLINED include and
+    //     cannot import the ESM widget, so the bridge IS the whole contract:
+    //     a button that renders but opens nothing looks identical to one that
+    //     works until someone clicks it.
+    {
+      // This suite's mock DOM keeps a node's text in its own `_textContent`
+      // rather than aggregating from children, so the button's LABEL is read
+      // through a recursive walk (the same `allText` the anatomy test uses)
+      // and its MARKUP through `innerHTML`, which is the only place a nested
+      // SVG is still visible.
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      // Absent-bridge first: a missing module must leave the panel usable, not
+      // throw out of a click handler.
+      const bare = mount(loadPanel('GearOptimizerPanel.mjs', base()));
+      const bareBtn = bare.querySelector('#btn-open-sim-loadmap');
+      t.assert(bareBtn !== null, 'the Load Map button renders in the Explore card');
+      bareBtn.dispatchEvent(evt('click', { target: bareBtn }));
+      t.assert(true, 'with no bridge on window the click is a no-op, not a throw');
+
+      // Now with the bridge, as index-shell.html loads it.
+      let opened = 0;
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      win.GearLoadMap = Object.freeze({ open: function () { opened += 1; return true; } });
+      const slot = mount(win);
+      const btn = slot.querySelector('#btn-open-sim-loadmap');
+      t.assert(btn !== null, 'the Load Map button renders in the Explore card');
+      t.assert(btn.tagName === 'BUTTON' && btn.getAttribute('type') === 'button',
+        'and it is a real <button>, so Enter/Space work without a keydown shim');
+      t.assert(btn.className.indexOf('sim-cockpit-action-btn') !== -1,
+        'it shares the card action row, not a one-off style');
+      // The ICON is chrome, so it must be the app's inline SVG rather than a
+      // platform glyph: a text-default pictograph in an icon slot is the
+      // boxed-hex-code defect (AGENTS.md §5, audit:emoji-presentation).
+      const ico = btn.querySelector('.scab-ico');
+      t.assert(ico !== null && ico.getAttribute('aria-hidden') === 'true',
+        'the icon is decorative, so the title carries the accessible name');
+      t.assert(!/[🎒🥼]/.test(btn.innerHTML),
+        'no hand-inlined glyph sits in an icon slot (got: ' + btn.innerHTML.slice(0, 60) + ')');
+      // The mark itself is asserted against the REAL registry rather than this
+      // sandbox's window, which carries no UL_ICONS and would render an empty
+      // icon slot that reads as a pass. Two facts, both load-bearing: the
+      // button reads the registry (no hand-inlined SVG path), and the key it
+      // names ACTUALLY EXISTS (a typo renders no mark and looks like a no-op).
+      const optSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+      const btnBlock = optSrc.slice(optSrc.indexOf('id="btn-open-sim-loadmap"') - 400, optSrc.indexOf('id="btn-open-sim-loadmap"') + 400);
+      t.assert(/UL_ICONS \|\| \{\}\)\.svgBox/.test(btnBlock),
+        'the icon comes from the shared UL_ICONS registry, not a hand-inlined path');
+      const uiKit = readSrc(path.join(__dirname, '..', 'utils', 'UiKit.html'), 'utf8');
+      t.assert(new RegExp('svgBox:').test(uiKit),
+        'and svgBox is a real registry key, so the mark is not an empty slot');
+      t.assert(/Load Map/.test(allText(btn)), 'and it names the feature it opens');
+      btn.dispatchEvent(evt('click', { target: btn }));
+      t.assert(opened === 1, 'a click opens the Pack Load Map exactly once');
+    }
+
     // 6b. Switching temperature bands does NOT flicker: the overlay element
     //     stays mounted (same reference — no recreate, so its entrance
     //     animation never replays), the dialog stays open, and only the card
