@@ -13137,8 +13137,18 @@ async function runTests() {
     // The card is `role="button"` and the blocker is its DESCENDANT, so without
     // this the emergency edit would open and the whole card would open on top.
     const live = (brSrc.match(/var onCardActivate = function[\s\S]*?\n  };/) || [''])[0];
-    t.assert(/blockerActionEl/.test(live) && /atOpenEmergencySetup/.test(live),
-      'a blocker action goes through the published editor seam');
+    // The handler used to inline `window.atOpenEmergencySetup()` for the
+    // emergency case and fall through for anything else, so the key→action map
+    // above and the handler could disagree. It now delegates to ONE resolver,
+    // `_brRunBlockerAction`, and the SEAM assertion follows the call to where
+    // the editor is actually opened — asserting `atOpenEmergencySetup` inside
+    // the handler would pin the retired inlined shape instead of the contract.
+    t.assert(/blockerActionEl/.test(live)
+      && /_brRunBlockerAction\(blockerActionEl\.getAttribute\('data-br-blocker-action'\)\)/.test(live),
+      'a blocker action goes through the ONE resolver, not an inlined case of its own');
+    const resolver = (brSrc.match(/function _brRunBlockerAction\(action\) \{[\s\S]*?\n\}/) || [''])[0];
+    t.assert(/atOpenEmergencySetup/.test(resolver),
+      '…and the resolver opens the published editor seam for the emergency action');
     t.assert(/if \(blockerActionEl\)[\s\S]*?return;/.test(live),
       '…and it STOPS the delegated card activation (nested interactive controls)');
     // The seam has one owner: the SOS dialer and the contact editor are different
