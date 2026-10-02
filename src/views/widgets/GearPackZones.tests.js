@@ -66,7 +66,7 @@ test('the derivation step places the load-bearing gear where it goes', () => {
   // map is giving advice the user would have to ignore.
   assert.equal(assignPackZone({ layer: 'bag' }), 'base');        // sleeping bag low
   assert.equal(assignPackZone({ layer: 'pad' }), 'base');        // pad low
-  assert.equal(assignPackZone({ layer: 'food' }), 'core');       // food central
+  assert.equal(assignPackZone({ layer: 'food' }), 'base');       // food is ballast, and rule 2 says bulky and light go low
   assert.equal(assignPackZone({ layer: 'tent' }), 'core');       // tent central
   assert.equal(assignPackZone({ layer: 'shell' }), 'crown');     // rain shell reachable
   assert.equal(assignPackZone({ layer: 'first' }), 'crown');     // first aid reachable
@@ -75,7 +75,7 @@ test('the derivation step places the load-bearing gear where it goes', () => {
 
 test('the declared override is step 2 and beats the derivation', () => {
   assert.equal(assignPackZone({ layer: 'bag', packZone: 'lid' }), 'lid');
-  assert.equal(assignPackZone({ layer: 'food', packZone: 'belt' }), 'belt');
+  assert.equal(assignPackZone({ layer: 'food', packZone: 'belt' }), 'belt');   // override still beats the new default
   // Case and whitespace are the user's, not the store's.
   assert.equal(assignPackZone({ layer: 'bag', packZone: '  LID ' }), 'lid');
 });
@@ -86,7 +86,8 @@ test('an override the vocabulary does not declare is REFUSED, not obeyed', () =>
   assert.equal(assignPackZone({ layer: 'bag', packZone: 'nope' }), 'base');
   assert.equal(assignPackZone({ layer: 'bag', packZone: 'top' }), 'base',
     '`top` is a layer key, not a zone, so it must not be honoured as one');
-  assert.equal(assignPackZone({ layer: 'food', packZone: 'middle' }), 'core');
+  assert.equal(assignPackZone({ layer: 'food', packZone: 'middle' }), 'base',
+    'an undeclared zone falls back to the DERIVED one, which for food is now base');
   assert.equal(assignPackZone({ layer: 'bag', packZone: 42 }), 'base');
 });
 
@@ -104,6 +105,18 @@ test('unknown input fails soft into core, which is never badly wrong', () => {
   // …and a layer nobody has heard of lands there too, rather than nowhere.
   assert.equal(assignPackZone({ layer: 'invented-next-year' }), 'core');
   assert.equal(assignPackZone({ layer: 'other' }), 'core');
+});
+
+test('food goes LOW, matching this feature\'s own rule 2', () => {
+  // This was `core`, argued for as "the guides mean low in the body, not at the
+  // bottom". That argument lost: rule 2 of this feature says bulky and light go
+  // low, food is bulky and light, and the checks themselves say a light base
+  // leaves the pack resting on its core. A diagram that contradicts its own
+  // guidance list is worse than one that matches common UL practice.
+  assert.equal(LAYER_TO_ZONE.food, 'base');
+  // …but the shelter and the cook kit stay against the spine, which is right.
+  assert.equal(LAYER_TO_ZONE.tent, 'core', 'a tent is not ballast');
+  assert.equal(LAYER_TO_ZONE.cookware, 'core', 'nor is a cook kit');
 });
 
 test('dog gear goes low, DELIBERATELY and by name', () => {
