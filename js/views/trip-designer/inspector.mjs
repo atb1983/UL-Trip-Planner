@@ -719,6 +719,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         // refresh can be offered.
         var noFcCanRetry = (typeof tdForecastRefreshAvailable === 'function')
           && tdForecastRefreshAvailable(state);
+        /* The copy and the CONTROL are decided by the SAME predicate, in the same
+           pass. They used to disagree: the strip promised a Refresh that only the
+           header Stale chip could deliver, and that chip renders when a payload is
+           stale or the trip has gaps — which a card with NO payload has neither
+           of. So the sentence named a control that was not on screen (user
+           report: "there is not refresh button"). The button lives in the strip,
+           and is shown exactly when the sentence says to press it. */
+        var emptyRefreshBtn = card.querySelector('#td-env-empty-refresh');
+        if (emptyRefreshBtn) emptyRefreshBtn.hidden = !noFcCanRetry;
         if (noFcLoc) {
           emptyDescEl.textContent = noFcCanRetry
             ? tdI18nText('designer.env.empty.noForecast.desc',

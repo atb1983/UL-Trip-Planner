@@ -2106,6 +2106,48 @@
   .td-env-empty[hidden] {
     display: none;
   }
+  /* The strip's OWN refresh control. It exists because the strip's sentence
+     tells the user to refresh, and the header Stale chip cannot be that control
+     here: it renders only when a payload is stale or the trip has coverage gaps,
+     and a card with no payload has neither (user report: "there is not refresh
+     button"). The button carries the strip's own copy, so it must not look like
+     chrome belonging to the card header.
+     44px tall under coarse pointers per the touch-target floor; the dense
+     30px row on a pointer device, where it sits on one line with the sentence. */
+  .td-env-empty-act {
+    flex-shrink: 0;
+    margin-left: 2px;
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .td-env-empty-act:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent);
+  }
+  .td-env-empty-act:focus-visible {
+    outline: 2px solid var(--accent, #38bdf8);
+    outline-offset: 2px;
+  }
+  /* The button is hidden by the SAME predicate that writes the sentence (see
+     tdRefreshEnvironmentPreview), and `[hidden]` is authoritative here — the
+     strip has no display rule that could win it. */
+  .td-env-empty-act[hidden] {
+    display: none;
+  }
+  @media (max-width: 720px), (pointer: coarse) {
+    .td-env-empty-act {
+      min-height: 44px;
+      padding: 0 16px;
+    }
+  }
   .td-env-empty-ico {
     flex-shrink: 0;
     font-size: 14px;

@@ -7672,6 +7672,83 @@ async function runTests() {
       'other-city payload renders honest dash (got ' + txt('env-temp-now') + ')');
   });
 
+
+  // Group 15b4e3 — THE EMPTY STRIP MUST OFFER THE REFRESH IT NAMES (user
+  // report: "there is not refresh button"). The strip says "Hit Refresh", but the
+  // ONLY refresh control it could have meant was the header Stale chip, and that
+  // chip renders when a payload is stale or the trip has coverage gaps — a card
+  // with NO payload has neither. So in exactly the state the sentence describes,
+  // the control it names was not on screen: the copy was gated on "can we
+  // refresh" while the control was gated on "is something stale" — two
+  // predicates for one question. The strip now carries its own button, shown on
+  // the SAME predicate that writes the sentence.
+  await tester.group('Conditions Preview: the empty strip offers the refresh it names', (t) => {
+    const i18nEmpty = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18nEmpty } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid'; st.originName = 'Madrid';
+    st.originLat = 40.416775; st.originLon = -3.70379;
+    st.startDate = '2026-10-07T09:00';
+    // A refresh that CAN act: live source, resolvable place, a transport.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    /* The transport stubs return a PROMISE, not undefined: the fetch chain
+       calls `.then` on whatever the seam returns, so a bare `function () {}`
+       stub passes `tdForecastRefreshAvailable`'s typeof check and then throws
+       inside a setTimeout that lands in a LATER group \u2014 which is how this
+       fixture first failed as a crash rather than as an assertion. */
+    const rpcStub = () => Promise.resolve(null);
+    sb.sandbox.window.API = { rpc: rpcStub };
+    sb.sandbox.window.cachedRpc = rpcStub;
+    // No payload at all for the selected place.
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.window.__tdForecastOrigin = '40.416775,-3.703790';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    const strip = sb.canvas.querySelector('#td-env-empty');
+    const btn = sb.canvas.querySelector('#td-env-empty-refresh');
+    t.assert(!!btn,
+    'the empty strip carries its own Refresh control (the one its sentence names)');
+    t.assert(!!strip && strip.hidden === false,
+    'and the no-forecast strip is the state being shown here (the fixture must reach it)');
+    const desc = sb.canvas.querySelector('[data-bind="env-empty-desc"]');
+    const saysRefresh = /refresh/i.test(String(desc && desc.textContent));
+    t.assert(saysRefresh === !btn.hidden,
+    'the control and the sentence AGREE: sentence says refresh=' + saysRefresh +
+    ', button hidden=' + (btn ? btn.hidden : 'n/a'));
+    t.assert(btn && btn.hidden === false,
+    'with a live source and a transport, the Refresh button is OFFERED (not hidden)');
+
+    // The NEGATIVE half: when a refresh cannot act, the button must not be
+    // offered either \u2014 a control that cannot fetch is worse than none, and the
+    // copy beside it states that case instead.
+    // The way to be un-refreshable here is to drive the PREDICATE, not to try to
+    // un-key the sandbox: nulling `window.API` makes the fetch chain dereference
+    // `.rpc` on null inside a setTimeout (a crash in a LATER group), and removing
+    // the api key does not flip this sandbox's `tdWeatherLive`. The contract under
+    // test is "the control follows the same predicate the sentence does", so the
+    // predicate is what gets set.
+    const realAvailable = sb.sandbox.tdForecastRefreshAvailable;
+    sb.sandbox.tdForecastRefreshAvailable = () => false;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(btn.hidden === true,
+    'and it is WITHDRAWN when no fetch can act \u2014 never left as a dead affordance');
+    const desc2 = sb.canvas.querySelector('[data-bind="env-empty-desc"]');
+    t.assert(!/refresh/i.test(String(desc2 && desc2.textContent)),
+    'so the sentence stops naming a control that is not there (got "' +
+    (desc2 ? desc2.textContent : '') + '")');
+
+    // A payload for the place means the strip is not the current state at all.
+    sb.sandbox.tdForecastRefreshAvailable = realAvailable;
+    sb.sandbox.window.API = { rpc: rpcStub };
+    sb.sandbox.window.__tdLastWeatherData = { temp: 20, wind: 4, humidity: 40, rain: 0,
+    condition: 'Clear', location: 'Madrid', isDemo: false, _fetchedAt: Date.now() };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(strip.hidden === true,
+    'a card that HAS a forecast never shows the empty state (nor its button)');
+  });
+
   // Group 15b4e2 — Canonical-keys-only home resolution (user report
   // 2026-09): the Forecast widget resolves home from
   // user_location_coords / user_location_name and shows live data, while
