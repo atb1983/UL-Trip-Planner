@@ -6064,7 +6064,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // now DERIVED from the same padding/gap/icon the row uses — two literal
       // numbers agreeing by hand is exactly the kind of thing that drifts.
       '.gp-strat-pop-h { padding-left:calc(9px + var(--gp-strat-ico) + 7px); padding-right:calc(9px + 18px); } ' +
-      '.gp-strat-group { display:flex; flex-direction:column; gap:4px; } ' +
+      // GRID, not a column flex box, for equal row heights. Two earlier attempts
+      // could not do it: `align-items:stretch` is the CROSS axis in a column (so it is
+      // about width), and `flex:1 1 auto` only distributes SURPLUS space, which a
+      // content-sized container does not have \u2014 measured 64/64/50 with both.
+      // `grid-auto-rows:1fr` is the property that actually states "same height",
+      // and the 4px gap carries over unchanged, so the rhythm is untouched.
+      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:4px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.07); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
@@ -6160,7 +6166,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); transform:translateX(2px); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
-      '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; } ' +
+      '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
       '.gp-thumb { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; } ' +
       '.gp-cb { order:-1; width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.16); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
@@ -6184,19 +6190,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
       '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:40px; right:44px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
       '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
-      '.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; } ' +
-      '.gp-layer-strip.gp-ls-bottom ~ .gp-info .gp-sub { color:#6ee7b7; } ' +
-      '.gp-layer-strip.gp-ls-shoes ~ .gp-info .gp-sub { color:#fcd34d; } ' +
-      '.gp-layer-strip.gp-ls-socks ~ .gp-info .gp-sub { color:#c4b5fd; } ' +
-      '.gp-layer-strip.gp-ls-gloves ~ .gp-info .gp-sub { color:#93c5fd; } ' +
-      '.gp-layer-strip.gp-ls-insulation ~ .gp-info .gp-sub { color:#fca5a5; } ' +
-      '.gp-layer-strip.gp-ls-shell ~ .gp-info .gp-sub { color:#93c5fd; } ' +
-      '.gp-layer-strip.gp-ls-pad ~ .gp-info .gp-sub { color:#67e8f9; } ' +
-      '.gp-layer-strip.gp-ls-bag ~ .gp-info .gp-sub { color:#fdba74; } ' +
-      '.gp-layer-strip.gp-ls-tent ~ .gp-info .gp-sub { color:#d8b4fe; } ' +
-      '.gp-layer-strip.gp-ls-accessory ~ .gp-info .gp-sub { color:#7dd3fc; } ' +
-      '.gp-layer-strip.gp-ls-cook ~ .gp-info .gp-sub { color:#f472b6; } ' +
-      '.gp-layer-strip.gp-ls-companion ~ .gp-info .gp-sub { color:#5eead4; } ' +
+      // ONE rule tints the row caption from the layer strip's own colour,
+      // replacing thirteen hand-written `.gp-ls-<layer>` rules. Those had
+      // drifted from GearPackCore's LAYERS: twenty of its thirty-two layer
+      // classes had no rule at all, so a tent stake, a cook item, a first-aid
+      // kit or a backpack got a COLOURED strip beside an UNTINTED caption,
+      // while two of the thirteen named classes LAYERS no longer has. The
+      // custom property is set inline from the same LAYERS entry that named
+      // the strip, so the caption cannot disagree with it and the family
+      // cannot go stale. Specificity is unchanged from the rules it replaces
+      // (0,3,0) and it still sits after `.gp-item.gp-checked .gp-sub`, so a
+      // packed row keeps the same caption colour it has today.
+      '.gp-layer-strip ~ .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)); } ' +
       // User request: "🍵 Consumed" must stay on ONE row — the fixed 58px
       // width wrapped the longest label (Consumed) onto two lines. The pill
       // keeps a 58px MIN width (so Carry/Worn rows still align with the
