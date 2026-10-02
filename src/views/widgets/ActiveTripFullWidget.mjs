@@ -1277,7 +1277,13 @@ function _atfLiveHourlyHtml(draft, wData) {
       if (entryMs > win.endMs) break;
       var isNow = Math.abs(entryMs - nowMs) <= 75 * 60000;
       var rain = typeof slot.rain === 'number' ? Math.round(slot.rain) : null;
-      cells += '<div class="atf-hcell' + (isNow ? ' now' : '') + '" title="' + _esc(String(h.time || _atfClockOf(entryMs))) + ' · ' + (rain != null ? rain + '% rain' : '') + '">'
+      /* The whole title is composed FIRST and escaped once. Half of it was being
+         escaped while the `rain` half was interpolated raw, so a `title` that
+         reads fine for every number a forecast can produce was still, by the
+         attribute's own rules, a concatenation of an unescaped value. */
+      var cellTitle = String(h.time || _atfClockOf(entryMs))
+        + (rain != null ? ' · ' + rain + '% rain' : '');
+      cells += '<div class="atf-hcell' + (isNow ? ' now' : '') + '" title="' + _esc(cellTitle) + '">'
         + '<span class="hm">' + _esc(h.time || _atfClockOf(entryMs)) + '</span>'
         + '<span class="hi" aria-hidden="true">' + _atfCondGlyph(slot.condition) + '</span>'
         + '<span class="ht">' + Math.round(slot.temp) + '°</span>'
@@ -1444,11 +1450,39 @@ function _atfCondRefreshAvailable(draft) {
 // and owes no selector — the same glyph the designer's `#td-env-forecast-btn`
 // ships. Label + title reuse `widget.forecastFull.refresh` (both locales
 // already exist); no new dictionary entry, and no hardcoded English.
+/**
+ * One icon, from the shell's UL_ICONS registry, as inline SVG.
+ *
+ * These card-title chips were EMOJI, and U+1F324 is a text-default pictograph — a
+ * text font cannot draw it, so the platform substitutes a boxed hex code (the
+ * "weird icon" users report). `audit:emoji-presentation` flagged ONE of the two
+ * sites; the second sits behind a variable (`headIco`), so the scanner cannot see
+ * it, and both are fixed here rather than the one the gate happens to catch.
+ * The registry's SVGs already carry `ul-ico-svg`, so no font stack can answer.
+ */
+function _atfIcon(name, fallbackText) {
+  try {
+    var icons = (typeof window !== 'undefined') && window.UL_ICONS;
+    var icon = icons && icons[name];
+    if (icon) return icon;
+  } catch (_) { /* pre-boot: the registry is not published yet */ }
+  /* Fail SOFT to a glyph rather than painting an empty chip — this is chrome, and
+     a missing registry must not cost the card its title mark. The fallback is a
+     pictograph OUTSIDE the text-default weather family, so it owes no selector. */
+  return fallbackText || '';
+}
+
 function _atfCondRefreshHtml(draft) {
   if (!_atfCondRefreshAvailable(draft)) return '';
-  var lbl = _esc(_t('widget.forecastFull.refresh', 'Refresh forecast'));
+  /* Escape AT THE ATTRIBUTE, once per use, rather than pre-escaping into `lbl`.
+     The value was already safe here (a dictionary string), but a pre-escaped
+     variable is indistinguishable from a raw one at the boundary: escaping it
+     again would double-encode any `&`, and NOT escaping it would put the burden
+     on every future reader of `lbl`. `audit:attr-escaping` reads it the same way
+     — it credits the escape it can SEE at the attribute and nothing else. */
+  var lbl = _t('widget.forecastFull.refresh', 'Refresh forecast');
   return '<button type="button" class="atf-cond-refresh" data-atf-cond-refresh="1"'
-    + ' aria-label="' + lbl + '" title="' + lbl + '"><span aria-hidden="true">⛅</span></button>';
+    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">⛅</span></button>';
 }
 
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
@@ -1481,7 +1515,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
         + '</div>';
       return '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
         + '<div class="atf-card-head">'
-        + '<span class="atf-card-title"><span class="atf-chip">🌤️</span> '
+        + '<span class="atf-card-title"><span class="atf-chip" aria-hidden="true">' + _atfIcon('svgCloudSun', '⛅') + '</span> '
         + _esc(_t('widget.activeTrip.conditions.title', 'Conditions')) + '</span>'
         + '<span class="atf-cond-head-right">'
         + _atfCondRefreshHtml(draft)
@@ -1619,7 +1653,11 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     if (live) { titleKey = 'widget.activeTrip.conditions.liveTitle'; titleFb = 'Live Conditions'; }
     else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
     else { titleKey = 'widget.activeTrip.conditions.title'; titleFb = 'Conditions'; }
-    var headIco = recap ? '📋' : '🌤️';
+    // The clipboard branch keeps its plain 📋: U+1F4CB is outside the
+    // text-default weather family this change is about, and the registry has no
+    // clipboard glyph to migrate it to — asking for 'svgClipboard' would have
+    // silently returned the fallback forever, which reads like it worked.
+    var headIco = recap ? '📋' : _atfIcon('svgCloudSun', '⛅');
     // The per-day pills belong to THIS card (user request): they narrow the
     // readings below them, so rendering them as a sibling row above the card
     // read like they filtered the whole tab. Rendered from the same canonical
