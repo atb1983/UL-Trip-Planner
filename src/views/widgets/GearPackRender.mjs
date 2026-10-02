@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -84,7 +84,18 @@ function _tierWord(which) {
       var it = filtered[i];
       var name = it && (it._name || it.name || it.item);
       if (!it || !name || !_packedKeyHas(packedKeys, name)) continue;
-      var wt = Number(it.weight || 0);
+      // ONE weight seam. This used to read `Number(it.weight || 0)`, which is
+      // 0 for every weightless row — so the Packed Items Summary printed 0 g for
+      // a Down Parka the engine weighs at 450 g, and the distribution card (which
+      // asks `gearRowWeight`) printed 450 g for the same row. Two surfaces, one
+      // pack, two numbers.
+      //
+      // The ORDER matters and is the same one the pack uses everywhere else: a
+      // typed weight OVERRIDE wins, because it is something the user entered for
+      // this row; otherwise ask `gearRowWeight`, which is the recorded weight else
+      // the engine's estimate. A row with neither is still 0 — and the Load Map
+      // says so by name rather than dropping it.
+      var wt = gearRowWeight(it);
       var weightKey = _checklistKeyFor(wo, name);
       if (wo && wo[weightKey] != null) wt = Number(wo[weightKey]) || 0;
       var stateKey = _checklistKeyFor(wornState, name);
