@@ -1154,11 +1154,11 @@ function _tierWord(which) {
           // CSS class. It used to be both: the strip carried an inline
           // `background` AND a `gp-ls-<cls>` class, and thirteen hand-written
           // per-layer rules copied the colour onto the row's caption. That
-          // family had drifted from GearPackCore's LAYERS - twenty of the
-          // thirty-two live layer classes had no rule (so their captions
-          // stayed untinted while their strip was coloured) and two rules
-          // named classes LAYERS no longer has. Reading the colour from the
-          // SAME LAYERS entry removes the second copy, so it cannot go stale.
+          // family had drifted from GearPackCore's LAYERS (31 classes, counted):
+          // only 11 had a rule, so twenty captions stayed untinted beside a
+          // coloured strip, and two rules named classes LAYERS no longer has.
+          // Reading the colour from the SAME LAYERS entry removes the second
+          // copy, so it cannot go stale.
           //
           // It sits on the ROW, not on the strip: the strip and the caption are
           // SIBLINGS, and a custom property inherits DOWN a subtree only, so a

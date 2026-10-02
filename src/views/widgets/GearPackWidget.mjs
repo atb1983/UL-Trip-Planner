@@ -6192,15 +6192,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       // ONE rule tints the row caption from the row's own layer colour,
       // replacing thirteen hand-written `.gp-ls-<layer>` rules. Those had
-      // drifted from GearPackCore's LAYERS: twenty of its thirty-two layer
-      // classes had no rule at all, so a tent stake, a cook item, a first-aid
-      // kit or a backpack got a COLOURED strip beside an UNTINTED caption,
-      // while two of the thirteen named classes LAYERS no longer has. The
-      // custom property is set inline on the ROW from the same LAYERS entry,
-      // so the caption cannot disagree with the strip and the family cannot go
-      // stale. It must be the row, not the strip: the two are SIBLINGS and a
-      // custom property inherits DOWN a subtree only. Specificity matches the
-      // rules it replaces (0,3,0) and still sits after
+      // drifted from GearPackCore's LAYERS (31 classes, counted): only 11 of
+      // them had a rule, so twenty — a tent stake, a cook item, a first-aid
+      // kit, a backpack — got a COLOURED strip beside an UNTINTED caption; a
+      // twelfth (`gloves`) had one carrying shell's colour; and two of the
+      // thirteen named classes LAYERS no longer has (`cook`, `companion`).
+      // The custom property is set inline on the ROW from the same LAYERS
+      // entry, so the caption cannot disagree with the strip and the family
+      // cannot go stale. It must be the row, not the strip: the two are
+      // SIBLINGS and a custom property inherits DOWN a subtree only.
+      // Specificity matches the rules it replaces (0,3,0) and still sits after
       // `.gp-item.gp-checked .gp-sub`, so a packed row keeps today's caption
       // colour.
       '.gp-item .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)); } ' +

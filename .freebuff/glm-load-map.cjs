@@ -219,7 +219,10 @@ const READ = `(function () {
     itemOn: onItem ? onItem.getAttribute('data-row') : null,
     rowOn: onRow ? onRow.getAttribute('data-row') : null,
     dimmed: out ? out.querySelector('.glm-nm').textContent : null,
-    dimmedCount: document.querySelectorAll('.glm-rows li.is-out').length,
+    /* The rows are <button class="glm-row">, so the class the filter sets is on
+       the button itself \u2014 counting ".glm-rows li.is-out" measured a rule that
+       has never existed in the markup. */
+    dimmedCount: document.querySelectorAll('.glm-row.is-out').length,
     order: Array.prototype.map.call(document.querySelectorAll('.glm-row .glm-nm'), function (n) { return n.textContent; }),
   };
 }())`;
@@ -265,7 +268,7 @@ const ORBIT_STATE = `(function () {
 }())`;
 
 const ROTATE = (key) => `(function () {
-  var pad = document.querySelector('.glmpack-orbit');
+  var pad = document.querySelector('.glmpack-stage');
   if (!pad) return { error: 'no-orbit' };
   pad.focus();
   pad.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }));
@@ -318,7 +321,7 @@ const ROTATE = (key) => `(function () {
           if (/<|>/.test(a.value)) stray.push(a.name + '=' + a.value);
         }
       });
-      var itemTags = document.querySelectorAll('.glmpack-items > button.glmpack-item').length;
+      var itemTags = document.querySelectorAll('button.glmpack-item').length;
       return { lis: lis.length, btns: btns.length, zones: zones.length, stray: stray, itemTags: itemTags };
     }())`);
     console.log('    shape: ' + JSON.stringify(shape));
@@ -328,7 +331,11 @@ const ROTATE = (key) => `(function () {
     check(shape.itemTags > 0, 'the in-bag items are real <button>s, not divs with role bolted on', shape.itemTags);
     check(shape.stray.length === 0,
       'no attribute value has swallowed markup \u2014 the signature of an unterminated attribute', JSON.stringify(shape.stray));
-    check(/of the comfort load/.test(open.sub), 'the subtitle reports the comfort load share', open.sub);
+    /* The share states what it is a share OF: the widget prints "50% of the
+       14.0 kg comfort load" \u2014 a bare percentage cannot be read without it, and
+       an earlier copy dropped the interpolated kg, so the number was a
+       proportion of nothing. */
+    check(/% of the [\d.,]+ ?(?:kg|g) comfort load/.test(open.sub), 'the subtitle reports the comfort load share', open.sub);
 
     // The entry point itself: the REAL footer renderer must carry the control.
     const foot = await page.evaluate(FOOTER_HTML);
@@ -431,7 +438,7 @@ const ROTATE = (key) => `(function () {
          no pointer, and the items take it back. If any of these is not 'none', a
          real click can land on a div while a probe's .click() still works \u2014 the
          exact defect this rule exists to prevent. */
-      var deco = ['.glmpack-rig', '.glmpack-shell', '.glmpack-bands', '.glmpack-orbit', '.glmpack-hint'];
+      var deco = ['.glmpack-rig', '.glmpack-shell', '.glmpack-bands', '.glmpack-hint'];
       var decoBad = [];
       deco.forEach(function (sel) {
         var el = document.querySelector(sel);
@@ -441,6 +448,10 @@ const ROTATE = (key) => `(function () {
       var itemPE = (function () {
         var it = document.querySelector('.glmpack-item');
         return it ? getComputedStyle(it).pointerEvents : 'missing';
+      })();
+      var stagePE = (function () {
+        var st = document.querySelector('.glmpack-stage');
+        return st ? getComputedStyle(st).pointerEvents : 'missing';
       })();
 
       var items = Array.prototype.slice.call(document.querySelectorAll('.glmpack-item'));
@@ -535,12 +546,16 @@ const ROTATE = (key) => `(function () {
       return {
         stageW: Math.round(sr.width), stageH: Math.round(sr.height),
         overflows: sr.right > cr.right + 1 || sr.left < cr.left - 1,
-        decoBad: decoBad, itemPE: itemPE,
+        decoBad: decoBad, itemPE: itemPE, stagePE: stagePE,
         badCells: badCells.map(function (c) { return c.n + '=' + c.depthDrawn; }),
         cellCount: hitCells.length,
         minDrawn: hitCells.length ? Math.min.apply(null, hitCells.map(function (c) { return c.boxMin; })) : 0,
         covered: covered, escaped: escaped, captionHits: captionHits, bandsDrawn: bandsDrawn,
-        asideCount: document.querySelectorAll('.glmpack-aside[data-zone]').length,
+        /* The four ZONE HEADS, not every [data-zone] under the column: each
+           head also holds one chip per packed row, and a chip carries its own
+           data-zone for the figure filter, so counting both counted 4 + 4 = 8
+           and reported a phantom duplicate instead of the real question. */
+        asideCount: document.querySelectorAll('.glmpack-att-head[data-zone]').length,
       };
     }())`);
     console.log('  geometry:', JSON.stringify(geom));
@@ -549,6 +564,8 @@ const ROTATE = (key) => `(function () {
     check(geom.decoBad.length === 0,
       'every decoration layer computes pointer-events:none \u2014 the rig is the ONE owner', JSON.stringify(geom.decoBad));
     check(geom.itemPE === 'auto', 'and the items take the pointer back explicitly (' + geom.itemPE + ')');
+    check(geom.stagePE === 'auto',
+      'and the STAGE is the interactive viewport (cursor:grab), not decoration \u2014 a rig-level `none` inherited here would kill the drag', geom.stagePE);
     check(geom.cellCount > 0, 'the scene authored a tap cell per item (' + geom.cellCount + ')');
     check(geom.badCells.length === 0,
       'every tap cell is DEPTH-COMPENSATED to a drawn 44px (' + geom.badCells.length + ' off)', JSON.stringify(geom.badCells));
