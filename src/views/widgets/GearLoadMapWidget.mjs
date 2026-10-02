@@ -175,6 +175,17 @@ var MIN_HIT = 44;
 
 function fmtKg(g) { return g >= 1000 ? (g / 1000).toFixed(1) + ' kg' : Math.round(g) + ' g'; }
 
+/** The DISPLAY name of a zone.
+ *
+ *  `PACK_ZONES[].label` is the MODULE's label and stays English on purpose — it
+ *  is the value the mirror comparison and the unit tests check against
+ *  `GearPackZones.PACK_ZONES`, and translating the contract is how a contract
+ *  starts lying. The translated word is a SEPARATE lookup, so the two can never
+ *  be confused for each other. */
+function zoneLabel(id) {
+  return _t('widget.gearPack.loadmap.zone_' + id, id);
+}
+
 
 /* ═══ THE ONE VIEW ══════════════════════════════════════════════════════════
    ONE renderer, and it ORBITS. There is no 2D/3D switch, because two renderers of
@@ -210,26 +221,42 @@ function fmtKg(g) { return g >= 1000 ? (g / 1000).toFixed(1) + ' kg' : Math.roun
      legible. The floor compresses the drawn ratio and that compression is stated
      in the note under the figure rather than hidden \u2014 the app has no volume for
      a down bag or a tent pole, so the size is a relative cue and nothing more. */
-var BODY_W = 176, PACK_D = 92, GAP = 4, HEAD = 26;
-var EDGE_MAX = 46, EDGE_FLOOR = 22, LABEL_MIN = 24;
+var BODY_W = 240, PACK_D = 118;
+/* `CAP_H` is the strip each band reserves at its TOP for its own caption, and it
+   has to be TALLER than the caption: the caption renders ~15px (9px type + 2px
+   padding + 2px border) and sits at `top: 3px`, so a 15px strip left the caption's
+   last pixel sitting on the item below it — measured on the served app at 0.7px
+   head-on. The strip is the reserved space; under-reserving it is how a label
+   ends up on a label. */
+var CAP_H = 20, V_PAD = 3, H_PAD = 5, GAP = 2;
+var EDGE_MAX = 54, EDGE_FLOOR = 32;
+var BAND_MAX = 240;
 /* PACK_BANDS is a FLOOR, not a fraction of the drawn height: a band is at least
    its share of this baseline and grows when its contents need the room. Treating
    the fractions as fixed is how a quilt ends up squeezed into 78px. */
 var BODY_H_FLOOR = 300;
 
 /** The painted box of a block or a nest: VOLUME (cube root of mass), floored for
- *  legibility. `sizeFor`, not `edgeFor` — it is no longer an edge of a cube, so
- *  the name says what it is. */
+ *  legibility. The denominator is the heaviest row in the WHOLE bag, not this
+ *  band's own heaviest — otherwise a light band draws its rows at full size and
+ *  the same 60 g headlamp reads as a different object depending on which zone it
+ *  landed in. */
 function sizeFor(g, maxG) {
   return Math.round(Math.max(EDGE_FLOOR, EDGE_MAX * Math.cbrt(Math.max(g, 0) / (maxG || 1))));
 }
 
-/** Depth placement: rank 0 (heaviest) hard against the back panel \u2014 the spine. */
+/** Depth placement: rank 0 (the heaviest) hard against the panel that touches
+ *  your back, the lightest toward the outer shell. ORDINAL, not a measurement:
+ *  the app stores no dimensions, so this is rank order and the labels say so.
+ *
+ *  NEGATIVE is the back. The stylesheet puts the back face at `translateZ(-pd/2)`
+ *  and the outer face at `+pd/2`, so the deepest row is the one that reads as
+ *  against your spine \u2014 and it is the row drawn with the heaviest weight. */
 function depthFor(rank, n, e) {
-  var d = Math.min(e * 0.55, 20);
-  if (n <= 1) return -PACK_D + d / 2 + 3;
-  var t = rank / (n - 1);
-  return -(PACK_D - 6 - d) + t * (PACK_D - 6 - d) * 0.55;
+  var near = (-PACK_D / 2) + (e / 2) + 3;
+  var far = (PACK_D / 2) - (e / 2) - 3;
+  if (n <= 1) return near;
+  return near + (far - near) * (rank / (n - 1));
 }
 
 /** A row's packing shape, from the zone module's vocabulary — never a local
@@ -239,11 +266,12 @@ function shapeOf(r) {
 }
 
 /** The band's declared minimum height: its share of the bag's SHAPE. */
-function bandFloor(zone) {
+function bandFraction(zone) {
   var frac = 0;
   (PACK_BANDS || []).forEach(function (b) { if (b.zone === zone) frac = b.fraction; });
-  return Math.round(BODY_H_FLOOR * frac);
+  return frac;
 }
+function bandFloor(zone) { return Math.round(BODY_H_FLOOR * bandFraction(zone)); }
 
 /**
  * PHASE 1 — sizes and rows, from the band's WIDTH alone (a band's height depends
@@ -252,12 +280,10 @@ function bandFloor(zone) {
  * Fills take a full-width strip each; blocks and nests are packed into rows
  * biggest-first, and a row keeps taking cells until the next one will not fit —
  * which is what puts a 60 g headlamp BESIDE a 1.8 kg tent instead of on a row of
- * its own. Cell width is `max(size, MIN_HIT)`: the painted box can be 22px, the
+ * its own. Cell width is `max(size, MIN_HIT)`: the painted box can be 32px, the
  * tap floor is not negotiable.
  */
-function planBand(rows, W) {
-  var maxG = 1;
-  (rows || []).forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
+function planBand(rows, W, maxG) {
   var fills = [], cells = [];
   (rows || []).forEach(function (r) {
     var s = shapeOf(r);
@@ -327,11 +353,14 @@ function placeBand(plan, areaTop, areaH) {
  */
 function bandLayout(plans) {
   var y = 0;
-  return BODY_ZONES.map(function (z) {
-    var plan = plans[z];
-    var want = plan ? plan.contentH + HEAD + 6 : 0;
-    var h = Math.max(bandFloor(z), want);
-    var o = { zone: z, y: y, h: h, plan: plan };
+  /* The band LIST is `PACK_BANDS`, not a local array: the zone module owns both
+     the order and the fractions, and a hand-written list here is a second thing
+     that can drift from it. */
+  return (PACK_BANDS || []).map(function (b) {
+    var plan = plans[b.zone];
+    var want = plan ? plan.contentH + CAP_H + 2 + V_PAD : 0;
+    var h = Math.min(BAND_MAX, Math.max(Math.round(BODY_H_FLOOR * b.fraction), want));
+    var o = { zone: b.zone, y: y, h: h, plan: plan, overflow: want > h + 1 };
     y += h;
     return o;
   });
@@ -339,8 +368,10 @@ function bandLayout(plans) {
 
 /* The lens, in ONE place: it is pushed into the CSS (`--glm-persp`) and used by
    the tap-floor compensation below, so the two cannot describe different
-   projections — which is how a 44px target renders at 42px on the far side. */
-var PERSPECTIVE = 900;
+   projections — which is how a 44px target renders at 42px on the far side.
+   1000px, not 1400: the pack is only 118px deep, so a longer lens foreshortens
+   the two faces by ~8% and the turn reads as a skew rather than a turn. */
+var PERSPECTIVE = 1000;
 function projectedScale(z) { return PERSPECTIVE / (PERSPECTIVE - z); }
 function hitPxFor(z) { return Math.ceil(MIN_HIT / projectedScale(z)); }
 
@@ -351,6 +382,117 @@ function fillTexture(col) {
   return 'repeating-linear-gradient(180deg, ' + col + '4d 0 1px, transparent 1px 6px), ' + col + '1f';
 }
 
+/* ══ THE LAYOUT, MEASURED ONCE ═════════════════════════════════════════════
+   `CHIP_LAYOUT` is the ONE item layout: every surface that needs to know where a
+   box ended up (the load centre, the guides, the hit targets) reads THIS array
+   rather than re-deriving geometry, because two derivations of one layout is how
+   the load centre and the figure come to disagree about the same bag. It is
+   REPLACED on every render, never appended to. */
+var CHIP_LAYOUT = [];
+/* The bag's DERIVED height, published by the render rather than declared: a bag
+   grows to fit its contents, so its height is a RESULT, and a reader that needs
+   it (the load centre, as a % of the body) must ask after the render. */
+var BODY_H = 0;
+/* The load-centre band, as a BAND not a pass/fail. It is guidance (between the
+   shoulder blades), while the centre itself is measured from the rows below. */
+var COG_AIM = { top: 28, bottom: 52 };
+
+/** The label a box can carry at its own edge length. Returns null rather than a
+ *  clipped word: "Headlamp" cut to "eadlam" is worse than no label, and the row
+ *  list plus the readout carry the full name either way. */
+function fitLabel(name, w, h) {
+  var sizes = [7.5, 7, 6.5, 6, 5.5, 5];
+  for (var i = 0; i < sizes.length; i++) {
+    var fs = sizes[i], maxW = w - 6, per = Math.floor(maxW / (fs * 0.55));
+    if (per < 3) continue;
+    var lines = wrapTo(name, per, 3);
+    if (!lines) continue;
+    var widest = 0;
+    lines.forEach(function (l) { if (l.length > widest) widest = l.length; });
+    if (widest * fs * 0.55 > maxW + 0.6) continue;
+    if (lines.length * (fs + 1.2) > h - 4) continue;
+    return { fs: fs, lines: lines };
+  }
+  return null;
+}
+/** Wrap on spaces; a word longer than a line is truncated with an ellipsis. */
+function wrapTo(name, per, maxLines) {
+  var words = String(name).split(/\s+/), out = [], cur = '';
+  for (var i = 0; i < words.length; i++) {
+    var w = words[i];
+    if (w.length > per) {
+      if (cur) { out.push(cur); cur = ''; }
+      out.push(w.slice(0, Math.max(1, per - 1)) + '\u2026');
+      continue;
+    }
+    var next = cur ? cur + ' ' + w : w;
+    if (next.length <= per) cur = next;
+    else { if (cur) out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  return out.length <= maxLines ? out : null;
+}
+
+/** The mass-weighted vertical centre of the items, as a % of the body height
+ *  from the TOP. A real number from the user's own rows. Says "body" because the
+ *  four attachment zones ride beside the pack and the app stores no height for a
+ *  pocket, so including them would be inventing one. */
+function loadCentre() {
+  var sum = 0, w = 0;
+  CHIP_LAYOUT.forEach(function (c) {
+    if (!(c.row.weightG > 0)) return;
+    sum += c.row.weightG * (c.y + c.h / 2);
+    w += c.row.weightG;
+  });
+  if (!w || !BODY_H) return null;
+  return Math.max(0, Math.min(100, Math.round(sum / w / BODY_H * 100)));
+}
+
+/** The body ZONE that owns the most of `\u03a3 weight \u00d7 height` \u2014 an
+ *  ATTRIBUTION, so the header can say WHY the measured centre lands where it
+ *  does. It is NOT a verdict: the checks still do not grade the centre, because
+ *  the app has no torso to judge against and a height verdict would fight the
+ *  module's own `food -> base` decision. Named by zone so it reads the same
+ *  whether the centre is too low or too high. */
+function cogDriver() {
+  var byZone = {}, total = 0;
+  CHIP_LAYOUT.forEach(function (c) {
+    if (!(c.row.weightG > 0)) return;
+    var mom = c.row.weightG * (c.y + c.h / 2);
+    byZone[c.zone] = (byZone[c.zone] || 0) + mom;
+    total += mom;
+  });
+  if (!total) return null;
+  var best = null, bestM = -1;
+  Object.keys(byZone).forEach(function (z) { if (byZone[z] > bestM) { bestM = byZone[z]; best = z; } });
+  return best || null;
+}
+
+function kgOfZone(m, zone) { return (m.byZone[zone] || { g: 0 }).g || 0; }
+
+/** The PLAIN-TEXT sentence a chip carries: `name · weight · zone`.
+ *
+ *  It is a function rather than an inline concatenation because it is the SAME
+ *  sentence in four places (the item's `title` and `aria-label`, the attachment
+ *  chip's `title` and `aria-label`), and a text attribute is TEXT: composing it
+ *  once, here, keeps the value and the escaping at the attribute boundary
+ *  separately visible instead of mixed together four times. Every argument is a
+ *  row name, a formatted weight or a dictionary word \u2014 never markup. */
+function chipTitle(name, weight, zone) {
+  return name + ' \u00b7 ' + weight + ' \u00b7 ' + zoneLabel(zone);
+}
+/** The distribution segment's own title, for the same reason. */
+function zoneShareTitle(zone, g) {
+  return zoneLabel(zone) + ' ' + fmtKg(g) + ' \u00b7 ' + Math.round(g) + ' g';
+}
+/** And the SPOKEN name: commas, because a screen reader reads a comma as a pause
+ *  and a middot as nothing at all. A row with no known weight says so in words
+ *  rather than reading "0 grams" as a measurement. */
+function chipAria(name, known, weight, zone) {
+  return name + ', ' + zoneLabel(zone) + ', ' +
+    (known ? weight : _t('widget.gearPack.loadmap.noWeightKnown', 'no weight known'));
+}
+
 /**
  * THE SCENE. One renderer, orbitable, sized from its own contents.
  *
@@ -359,128 +501,217 @@ function fillTexture(col) {
  * promise: there is no fixed box for content to fit inside.
  */
 function packSceneHtml(m, state) {
+  /* ONE source for the box: the JS constants are pushed into the CSS custom
+     properties, so the layout maths and the CSS geometry cannot describe
+     different packs. */
+  var maxG = 1;
+  m.rows.forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
+  var innerW = BODY_W - H_PAD * 2;
   var plans = {};
-  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], BODY_W - 8); });
+  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], innerW, maxG); });
   var bands = bandLayout(plans);
   var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
+  BODY_H = bodyH;
 
   var out = '<div class="glmpack" data-mode="' + state.mode + '">';
-  out += '<div class="glmpack-stage" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
+  out += '<div class="glmpack-stage" tabindex="0" role="application" aria-label="' +
+    _esc(_t('widget.gearPack.loadmap.orbitLabel', 'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) +
+    '" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
     'px;--glm-pd:' + PACK_D + 'px;--glm-persp:' + PERSPECTIVE + 'px">';
   /* The rig is `pointer-events: none` (see the stylesheet): an item can sit
      BEHIND the rig's own plane once it turns, and a plain div is hit-testable
      across its whole box, so the rig would otherwise swallow those clicks. */
   out += '<div class="glmpack-rig">';
-  /* The container. A WIREFRAME, not a solid, so the contents stay readable from
-     any orbit angle — and so the Outside/Inside switch has a real "outside". */
-  out += '<div class="glmpack-shell" data-part="outside">' +
-    '<span class="glmpack-e s-t"></span><span class="glmpack-e s-b"></span>' +
-    '<span class="glmpack-e s-l"></span><span class="glmpack-e s-r"></span>' +
-    '<span class="glmpack-spine"></span></div>';
 
-  /* The slabs: a band with thickness, drawn edge-on, and NAMED with its own
-     weight and share so the figure states its own numbers. It is drawn even when
-     the zone is empty — an unlabelled empty zone is a zone the reader never
-     learns exists. */
-  out += '<div class="glmpack-bands" data-part="inside">';
-  bands.forEach(function (b) {
-    var bucket = m.byZone[b.zone] || { g: 0, n: 0 };
-    var col = COLORS[b.zone];
-    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
-    out += '<div class="glmpack-band" data-zone-band="' + b.zone + '" ' +
-      'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + '" aria-hidden="true">' +
-      '<span class="glmpack-front"></span>' +
-      '<span class="glmpack-band-h">' + _esc(String(b.zone).toUpperCase()) +
-      ' <b>' + _esc(fmtKg(bucket.g)) + '</b> <i>' + pct + '%</i></span></div>';
-  });
+  /* The six faces of the box. OUTLINE-ONLY, because a filled panel would hide
+     the contents and the whole point is that you look INTO a container. The near
+     face is the panel that touches your back (hatched, with the spine line); the
+     far face is the outer shell with its lid, pocket and straps. The shell
+     DECORATION paints only in `Pack` mode: the straps are the one decoration
+     that would cross a label, and the lid and pocket sit on the far face, so in
+     `Both` they showed through the chips as unexplained grey rectangles. */
+  out += '<div class="glmpack-shell only-outside" data-part="outside">';
+  out += '<div class="glmpack-face glmpack-f-back"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    + '<defs><pattern id="glmpack-hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'
+    + '<line x1="0" y1="0" x2="0" y2="7" stroke="rgba(255,255,255,0.075)" stroke-width="2"/></pattern></defs>'
+    + '<rect x="0" y="0" width="240" height="300" rx="14" fill="url(#glmpack-hatch)"/>'
+    + '<line x1="120" y1="8" x2="120" y2="292" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="5 5"/>'
+    + '<g class="glmpack-decor" fill="none" stroke="rgba(6,182,212,0.75)" stroke-width="11" stroke-linecap="round">'
+    + '<path d="M62,10 Q20,74 14,168"/><path d="M178,10 Q220,74 226,168"/></g>'
+    + '<g class="glmpack-decor" fill="none" stroke="rgba(6,182,212,0.35)" stroke-width="1.5">'
+    + '<path d="M62,10 Q20,74 14,168" stroke-dasharray="4 4"/><path d="M178,10 Q220,74 226,168" stroke-dasharray="4 4"/></g>'
+    + '</svg></div>';
+  out += '<div class="glmpack-face glmpack-f-outer"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    + '<g class="glmpack-decor">'
+    + '<path d="M0,60 Q0,26 24,20 L216,20 Q240,26 240,60 L240,70 L0,70 Z" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.22)"/>'
+    + '<path d="M108,20 Q120,3 132,20" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="4" stroke-linecap="round"/>'
+    + '<rect x="44" y="152" width="152" height="126" rx="14" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.18)"/>'
+    + '<line x1="52" y1="176" x2="188" y2="176" stroke="rgba(255,255,255,0.14)" stroke-dasharray="3 3"/>'
+    + '<g stroke="rgba(255,255,255,0.20)" stroke-width="4" fill="none" stroke-linecap="round">'
+    + '<path d="M10,118 L230,118"/><path d="M10,206 L230,206"/></g>'
+    + '<g fill="rgba(255,255,255,0.24)"><rect x="104" y="108" width="32" height="18" rx="4"/>'
+    + '<rect x="104" y="196" width="32" height="18" rx="4"/></g>'
+    + '<rect x="186" y="150" width="44" height="86" rx="12" fill="rgba(251,191,36,0.10)" stroke="rgba(251,191,36,0.4)"/>'
+    + '</g></svg></div>';
+  out += '<div class="glmpack-face glmpack-f-left"></div><div class="glmpack-face glmpack-f-right"></div>';
+  out += '<div class="glmpack-face glmpack-f-top"></div><div class="glmpack-face glmpack-f-bottom"></div>';
   out += '</div>';
 
-  /* The items — one per row, every row, none clipped. */
-  out += '<div class="glmpack-items" data-part="inside">';
+  /* The slabs and the items. A band is drawn on BOTH the near and the far face,
+     so turning the pack separates the two rectangles and the band reads as a
+     slab with thickness — a single rectangle stays a flat sticker. Each is NAMED
+     with its own weight and share, and drawn even when empty: an unlabelled
+     empty zone is a zone the reader never learns exists. */
+  CHIP_LAYOUT = [];
+  var bandsOut = '<div class="glmpack-bands only-inside" data-part="inside">';
+  /* ONE loop, because the caption needs the band's own DEPTHS before it can be
+     placed. The slab, the caption and the items are one decision per band. */
   bands.forEach(function (b) {
+    var bucket = m.byZone[b.zone] || { g: 0, n: 0, rows: [] };
     var col = COLORS[b.zone];
-    var boxes = placeBand(b.plan, HEAD, b.h - HEAD - 6);
+    var kg = bucket.g;
+    var pct = m.totalG ? Math.round(kg / m.totalG * 100) : 0;
+    var areaTop = b.y + CAP_H + 2, areaH = b.h - CAP_H - 2 - V_PAD;
+    var boxes = placeBand(b.plan, areaTop, areaH);
     /* Ranked across SHAPES: the food bag outranks the quilt and takes the panel,
        whether it was drawn as a block or as a full-width layer. */
     boxes.sort(function (a, c) {
       return (c.row.weightG - a.row.weightG) || String(a.row.name).localeCompare(String(c.row.name));
     });
-    boxes.forEach(function (bx, i) {
-      var z = depthFor(i, boxes.length, Math.max(10, Math.min(bx.w, bx.h)));
-      var on = state.row === bx.row.name ? '1' : '';
-      var label = bx.row.name + ' \u2014 ' +
-        (bx.row.known ? fmtKg(bx.row.weightG) : _t('widget.gearPack.loadmap.noWeight', 'weight unknown'));
-      var fs = Math.max(6, Math.round(Math.min(bx.w, bx.h) / 4.4));
-      /* A conforming layer is WIDE, so it can always hold its label; a small block
-         or nest only when it is big enough for one to be legible. */
-      var showLabel = bx.shape === 'fill' || bx.e >= LABEL_MIN;
-      out += '<button type="button" class="glmpack-item' + (on ? ' is-on' : '') + '" ' +
-        'data-row="' + _esc(bx.row.name) + '" data-zone="' + _esc(b.zone) + '" data-shape="' + bx.shape + '" ' +
-        'aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + _esc(label) + '" ' +
-        'style="left:' + (4 + bx.x) + 'px;top:' + (b.y + bx.y) + 'px;width:' + bx.w + 'px;height:' + bx.h + 'px;' +
-        '--glm-hit:' + hitPxFor(z) + 'px;' +
-        'background:' + (bx.shape === 'fill' ? fillTexture(col) : col + '2e') + ';border-color:' + col + '99;' +
-        'transform:translateZ(' + z.toFixed(1) + 'px)">' +
-        '<span class="glmpack-hit" aria-hidden="true"></span>' +
-        (showLabel
-          ? '<span class="g" style="font-size:' + fs + 'px">' + _esc(bx.row.name) +
-            '<span class="gw" style="font-size:' + Math.max(5, fs - 1) + 'px">' +
-            _esc(bx.row.known ? fmtKg(bx.row.weightG) : '0 g') + '</span></span>'
-          : '<span class="sr-only">' + _esc(bx.row.name) + '</span>') +
-        '</button>';
+    /* The depths, computed before anything is emitted — the caption is placed on
+       the plane of the item it sits ABOVE (see below), so it has to know what
+       that item's z is. */
+    var placed = boxes.map(function (bx, i) {
+      return { bx: bx, z: depthFor(i, boxes.length, Math.min(bx.w, bx.h)), rank: i };
+    });
+    var topZ = placed.length ? placed[placed.length - 1].z : 0;
+
+    ['near', 'far'].forEach(function (face) {
+      bandsOut += '<div class="glmpack-slab" data-face="' + face + '" data-zone-slab="' + b.zone + '" ' +
+        (b.overflow ? 'data-overflow="1" ' : '') +
+        'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + ';' +
+        'background:linear-gradient(180deg,' + col + '26,' + col + '0A)"></div>';
+    });
+    /* THE CAPTION RIDES THE TOP ITEM'S PLANE, and that is the whole fix for the
+       caption covering an item. A caption pinned to the front face of the bag
+       (z = pd/2) and an item lying 100px deeper are pulled TOWARD each other by
+       the perspective as the pack turns — measured on the served app: 0.7px of
+       overlap head-on, 10px at 40°, with the crown caption sitting on the Rain
+       Shell. At the SAME z the two cannot converge at any angle, and the top
+       item is the only one the caption can ever reach. */
+    bandsOut += '<div class="glmpack-band" data-zone-band="' + b.zone + '" ' +
+      'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + '" aria-hidden="true">' +
+      '<span class="glmpack-band-h" style="--glm-cap-z:' + topZ.toFixed(1) + 'px">' +
+      _esc(zoneLabel(b.zone).toUpperCase()) +
+      ' <b>' + _esc(fmtKg(kg)) + '</b> <i>' + pct + '%</i></span></div>';
+
+    /* The items \u2014 one per row, every row, none clipped. */
+    placed.forEach(function (p) {
+      var bx = p.bx;
+      var c = { zone: b.zone, row: bx.row, w: bx.w, h: bx.h, shape: bx.shape, x: bx.x + H_PAD, y: bx.y, z: p.z, rank: p.rank };
+      CHIP_LAYOUT.push(c);
+      bandsOut += itemHtml(c, state, col);
     });
   });
-  out += '</div>';
+  /* The aim tag rides WITH the items, in front of them, because it has to be
+     readable at the orientation the band exists for. It is RIGHT-aligned: the
+     fill layers label from the left, and a left tag covered the one label it sat
+     on. */
+  bandsOut += '<span class="glmpack-aimtag" style="top:' + (COG_AIM.top / 100 * bodyH - 15) + 'px">' +
+    _esc(_t('widget.gearPack.loadmap.aimHere', 'aim here \u00b7 shoulder blades')) + '</span>';
+  bandsOut += '</div>';
+
+  /* The guides are a BACKDROP: they sit BEHIND everything, so the aim band and
+     the load-centre line annotate the stack without ever covering an item. They
+     are built AFTER the items on purpose — the load centre is MEASURED from the
+     layout the scene just produced, so reading it before the placement loop ran
+     would draw the PREVIOUS render's centre on this one. The DOM order is still
+     guides-first, because they are painted behind. */
+  var cog = loadCentre();
+  var cogZone = cogDriver();
+  /* Published on the model so `subHtml` can quote the same measurement the
+     figure drew, instead of re-deriving it from the row list. */
+  m.cog = cog;
+  m.cogZone = cogZone;
+  var guides = '<div class="glmpack-guides only-inside" data-part="inside" aria-hidden="true">';
+  guides += '<div class="glmpack-aimband" style="top:' + (COG_AIM.top / 100 * bodyH) + 'px;height:' +
+    ((COG_AIM.bottom - COG_AIM.top) / 100 * bodyH) + 'px"></div>';
+  if (cog != null) {
+    guides += '<div class="glmpack-cogline" style="top:' + (cog / 100 * bodyH) + 'px"></div>';
+    guides += '<div class="glmpack-cogdot" style="top:' + (cog / 100 * bodyH) + 'px;left:50%"></div>';
+  }
+  guides += '</div>';
+
+  out += guides + bandsOut;
   out += '</div>';
 
-  /* The orbit surface. `role="application"` with the keys named in its label,
-     because a drag-only view is unusable without a pointer. It takes NO POINTER:
-     turning is bound to the scene, so this cannot be the element a click on an
-     item lands on — which is the defect that made a real click do nothing while
-     `chip.click()` in a probe still worked. */
-  out += '<div class="glmpack-orbit" tabindex="0" role="application" data-orbit ' +
-    'aria-label="' + _esc(_t('widget.gearPack.loadmap.orbitLabel',
-      'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) + '"></div>';
-  out += '<div class="glmpack-bar">';
-  out += '<div class="glmpack-zoom" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoom', 'Zoom')) + '">' +
+  /* The HUD lives in SCREEN space, so it never rotates with the pack. The pack
+     occupies the middle of the stage, so the controls live at its EDGES \u2014 and
+     the keyboard hint takes the corner the readout vacated, because a reader who
+     cannot drag needs to be told the arrows work. */
+  out += '<p class="glmpack-hint">' +
+    _esc(_t('widget.gearPack.loadmap.orbitHint', 'Drag to orbit \u00b7 arrows to rotate \u00b7 +/\u2212 to zoom')) + '</p>';
+  out += '<div class="glmpack-hud glmpack-hud-top"><div class="glmpack-seg" role="group" aria-label="' +
+    _esc(_t('widget.gearPack.loadmap.viewAngle', 'View angle')) + '">' +
+    '<button type="button" data-view="front" aria-pressed="true">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
+    '<button type="button" data-view="angled" aria-pressed="false">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
+    '<button type="button" data-view="side" aria-pressed="false">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
+    '</div></div>';
+  out += '<div class="glmpack-hud glmpack-hud-bottom">';
+  out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
+    _esc(_t('widget.gearPack.loadmap.readoutIdle', 'Drag the pack to turn it. Nearest you is against your back. Pick an item to see where it goes.')) + '</div>';
+  out += '<div class="glmpack-zoomrow">';
+  out += '<div class="glmpack-seg glmpack-zoom" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoom', 'Zoom')) + '">' +
     '<button type="button" data-zoom="-1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomOut', 'Zoom out')) + '">\u2212</button>' +
     '<span data-zoom-level aria-hidden="true">100%</span>' +
     '<button type="button" data-zoom="1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomIn', 'Zoom in')) + '">+</button></div>';
   out += '<button type="button" class="glmpack-reset" data-orbit-reset>' +
     _esc(_t('widget.gearPack.loadmap.resetView', 'Reset view')) + '</button>';
-  out += '</div>';
-  out += '<p class="glmpack-hint">' + _esc(_t('widget.gearPack.loadmap.orbitHint',
-    'Drag to orbit \u00b7 arrows to rotate \u00b7 +/\u2212 to zoom')) + '</p>';
+  out += '</div></div>';
   out += '</div>';
 
-  /* The attachment zones hang OFF the body, in a fixed column beside it rather
+  /* The attachment zones hang OFF the body, in a fixed column BESIDE it rather
      than inside the rig: they are worn on the outside, so they must not orbit
-     with the bag, and "Inside" hides the whole column. Every one of the four is
-     NAMED even when empty, so a zone a reader has nothing in is still a zone they
-     know exists. */
-  out += '<aside class="glmpack-attach" data-part="outside">';
+     with the bag, and "Inside" hides the whole column. A side pocket is
+     edge-on in a head-on view, so drawing those items on the pack would either
+     hide them or need a fake position. Every one of the four is NAMED even when
+     empty, so a zone a reader has nothing in is still a zone they know exists. */
+  out += '<aside class="glmpack-attach only-outside" data-part="outside">';
+  out += '<p class="glmpack-att-cap">' + _esc(_t('widget.gearPack.loadmap.attachCap', 'On the outside')) + '</p>';
+  out += '<p class="glmpack-att-sub">' + _esc(_t('widget.gearPack.loadmap.attachSub', 'The four zones that hang off the body. Tap one to filter.')) + '</p>';
+  out += '<div class="glmpack-attlist">';
   ATTACH_ZONES.forEach(function (z) {
     var bucket = m.byZone[z] || { g: 0, n: 0, rows: [] };
     var col = COLORS[z];
-    var pct = m.totalG ? Math.round(bucket.g / m.totalG * 100) : 0;
-    out += '<div class="glmpack-aside" data-zone="' + z + '" style="color:' + col + '">' +
-      '<span class="glmpack-aside-h">' + _esc(String(z).toUpperCase()) +
-      ' <b>' + _esc(fmtKg(bucket.g)) + '</b> <i>' + pct + '%</i></span>';
+    var kg = bucket.g;
+    var pct = m.totalG ? Math.round(kg / m.totalG * 100) : 0;
+    var on = state.zone === z;
+    out += '<div class="glmpack-att" data-att="' + z + '">';
+    out += '<button type="button" class="glmpack-att-head" data-zone="' + z + '" aria-pressed="' + on + '">' +
+      '<span class="glmpack-att-sw" style="background:' + col + ';color:' + col + '"></span>' +
+      '<span class="glmpack-att-lbl">' + _esc(zoneLabel(z)) + '</span>' +
+      '<span class="glmpack-att-sum">' + (bucket.n ? _esc(fmtKg(kg) + ' \u00b7 ' + pct + '%') : '\u2014') + '</span>' +
+      '</button>';
     if (!bucket.n) {
-      out += '<span class="glmpack-aside-empty">' +
-        _esc(_t('widget.gearPack.loadmap.zoneEmpty', 'nothing packed here')) + '</span>';
+      out += '<p class="glmpack-att-note">' + _esc(_t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')) + '</p>';
     } else {
-      bucket.rows.forEach(function (r) {
-        var on = state.row === r.name ? '1' : '';
-        out += '<button type="button" class="glmpack-chip' + (on ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
-          '" data-zone="' + z + '" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
-          'aria-label="' + _esc(r.name + ' \u2014 ' + (r.known ? fmtKg(r.weightG) : _t('widget.gearPack.loadmap.noWeight', 'weight unknown'))) + '">' +
-          '<span class="n">' + _esc(r.name) + '</span><span class="w">' + _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></button>';
+      out += '<div class="glmpack-att-grid">';
+      bucket.rows.slice().sort(function (a, c) {
+        return (c.weightG - a.weightG) || String(a.name).localeCompare(String(c.name));
+      }).forEach(function (r) {
+        var isOn = state.row === r.name ? '1' : '';
+        var w = r.known ? fmtKg(r.weightG) : '0 g';
+        out += '<button type="button" class="glmpack-chip' + (isOn ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
+          '" data-zone="' + z + '" data-zeroweight="' + (r.known ? 0 : 1) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" ' +
+          'title="' + _esc(chipTitle(r.name, w, z)) + '" ' +
+          'aria-label="' + _esc(chipAria(r.name, r.known, w, z)) + '">' +
+          '<span class="g">' + _esc(r.name) + '<span class="gw">' + _esc(w) + '</span></span></button>';
       });
+      out += '</div>';
     }
     out += '</div>';
   });
-  out += '</aside>';
+  out += '</div></aside>';
 
   out += '<p class="sr-only" role="status" aria-live="polite" data-orbit-status></p>';
   /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
@@ -489,8 +720,60 @@ function packSceneHtml(m, state) {
     'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.')) + '</p>';
 }
 
+/** One item box. The label is FITTED, never clipped, and the weight only rides
+ *  along as a third line when the name left room for it — appending it
+ *  unconditionally is what used to shave the last word off a long name. */
+function itemHtml(c, state, col) {
+  var fit = fitLabel(c.row.name, c.w, c.h);
+  var weight = c.row.known ? fmtKg(c.row.weightG) : '0 g';
+  var bg = c.shape === 'fill' ? fillTexture(col) : col + '30';
+  var fs = 5, body = weight, withW = false;
+  if (fit) {
+    fs = fit.fs;
+    body = fit.lines.map(_esc).join('<br>');
+    var labelH = fit.lines.length * (fit.fs + 1.2), wH = fit.fs * 0.82 + 1.5;
+    withW = labelH + wH <= c.h - 3;
+  }
+  var on = state.row === c.row.name ? '1' : '';
+  var lbl = chipAria(c.row.name, c.row.known, weight, c.zone);
+  /* THE ITEM IS A BOX, not a card. Without a side face every item is a flat
+     rectangle floating at a depth, and the depth buys nothing you can SEE: a
+     reader turning the bag sees seven cards rotate, not seven objects in a
+     container. So each box carries its two side faces, real children in the
+     same 3D scene, hinged on its own left and right edges. Which one you see is
+     the turn's business \u2014 that is the cue.
+     Thickness is DERIVED from the item's own edge, so a 1.8 kg tent and a 60 g
+     headlamp are not drawn as equally deep bricks: a fixed thickness would make
+     the volume cue a lie in the one place the figure claims to show volume. */
+  var thick = Math.max(6, Math.min(30, Math.round(Math.min(c.w, c.h) * 0.5)));
+  return '<button type="button" class="glmpack-item' + (on ? ' is-on' : '') + '" ' +
+    'data-row="' + _esc(c.row.name) + '" data-zone="' + _esc(c.zone) + '" data-shape="' + c.shape + '" ' +
+    'data-zeroweight="' + (c.row.known ? 0 : 1) + '" data-heavy="' + (c.rank === 0 ? 1 : 0) + '" ' +
+    'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+    'title="' + _esc(chipTitle(c.row.name, weight, c.zone)) + '" ' +
+    'aria-label="' + _esc(lbl) + '" ' +
+    'style="left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;' +
+    '--glm-hit:' + hitPxFor(c.z) + 'px;--glm-thick:' + thick + 'px;' +
+    /* The side faces take the ZONE's own hue at a higher alpha than the front,
+       so a box is one object rather than a coloured card next to a grey slab. */
+    '--glm-sideA:' + col + 'C4;--glm-sideB:' + col + '74;' +
+    'background:' + bg + ';border-color:' + col + 'B0;color:#f8fafc;' +
+    'transform:translateZ(' + c.z.toFixed(1) + 'px)">' +
+    '<span class="glmpack-side glmpack-side-l" aria-hidden="true"></span>' +
+    '<span class="glmpack-side glmpack-side-r" aria-hidden="true"></span>' +
+    '<span class="glmpack-in"><span class="g" style="font-size:' + fs + 'px">' + body +
+    (withW ? '<span class="gw">' + _esc(weight) + '</span>' : '') + '</span></span>' +
+    '<span class="glmpack-hit" aria-hidden="true"></span>' +
+    '</button>';
+}
+
 /* ── the rest of the dialog ─────────────────────────────────────────────── */
 function subHtml(m) {
+  /* Every INTERPOLATED value (a kg, a pack name) sits OUTSIDE a translated
+     string. A translated node is rewritten to textContent, so anything
+     interpolated inside one is destroyed by the first language switch — which is
+     exactly how "75% of the 14.0 kg comfort load" silently became "75% of the
+     comfort load". */
   var out = '<div class="glm-sub">';
   out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
   out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
@@ -498,9 +781,41 @@ function subHtml(m) {
      without them is an ordinary row. The verdict is withheld, not invented. */
   if (m.comfortG != null) {
     var pct = Math.round(m.totalG / m.comfortG * 100);
-    out += '<span><b>' + pct + '%</b> ' + _esc(_t('widget.gearPack.loadmap.ofComfort', 'of the comfort load')) + '</span>';
+    /* The pack's OWN figure is printed, not just a bare percentage: "75%" alone
+       cannot be read without knowing what it is 75% OF. */
+    out += '<span><b>' + pct + '%</b> ' + _esc(_t('widget.gearPack.loadmap.ofThe', 'of the')) + ' <b>' +
+      _esc(fmtKg(m.comfortG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.comfortLoad', 'comfort load')) + '</span>';
   } else {
     out += '<span class="glm-unknown">' + _esc(_t('widget.gearPack.loadmap.noComfort', 'Comfort load unknown — no verdict against it')) + '</span>';
+    if (m.packName) {
+      out += ' <span>' + _esc(_t('widget.gearPack.loadmap.setItOn', 'set it on')) +
+        ' <button type="button" class="glm-hint-act">' + _esc(m.packName) + '</button></span>';
+    }
+  }
+  /* The load centre is MEASURED from the items on screen; the band is guidance,
+     and the two are printed side by side rather than turned into a pass/fail.
+     The app has no torso to judge against, and a verdict would contradict the
+     module's own `food -> base` decision (see the checks). */
+  if (m.cog != null) {
+    out += '<span><b>' + m.cog + '%</b> ' + _esc(_t('widget.gearPack.loadmap.cogDown', 'down the body is the load centre')) +
+      ' <span class="glm-aim">(' + _esc(_t('widget.gearPack.loadmap.cogAim', 'aim')) + ' ' +
+      COG_AIM.top + '–' + COG_AIM.bottom + '%)</span>';
+    /* NAME the zone that sets it. A measurement that sits outside its own band
+       with no explanation is the thing this adds: the number is still not graded,
+       but "— mostly Base (3.9 kg)" is what makes an out-of-band reading legible
+       instead of looking like a bug. */
+    if (m.cogZone) {
+      out += ' <span class="glm-cog-why">' + _esc(_t('widget.gearPack.loadmap.cogWhy', '— mostly')) + ' <b>' +
+        _esc(zoneLabel(m.cogZone)) + '</b> <span class="glm-cog-kg">(' +
+        _esc(fmtKg(kgOfZone(m, m.cogZone))) + ')</span></span>';
+    }
+    out += '</span>';
+  }
+  /* The on-the-move tier, measured, with no invented target. */
+  if (m.totalG > 0) {
+    var reachG = kgOfZone(m, 'crown') + kgOfZone(m, 'lid') + kgOfZone(m, 'belt');
+    out += '<span><b>' + _esc(fmtKg(reachG)) + '</b> ' +
+      _esc(_t('widget.gearPack.loadmap.reachable', 'within reach while walking')) + '</span>';
   }
   return out + '</div>';
 }
@@ -513,7 +828,7 @@ function distributionHtml(m, state) {
     var b = m.byZone[z.id];
     if (!b || !b.n) return;
     out += '<button type="button" class="glm-tab' + (state.zone === z.id ? ' is-on' : '') + '" data-zone="' + z.id + '" aria-pressed="' + (state.zone === z.id) + '">' +
-      '<span class="glm-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(z.label) + ' <b>' + b.n + '</b></button>';
+      '<span class="glm-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(zoneLabel(z.id)) + ' <b>' + b.n + '</b></button>';
   });
   out += '</div>';
   var bar = '', leg = '';
@@ -523,8 +838,8 @@ function distributionHtml(m, state) {
     var pct = m.totalG ? (b.g / m.totalG * 100) : 0;
     bar += '<button type="button" class="glm-seg" data-zone="' + z.id + '" aria-pressed="' + (state.zone === z.id) + '" ' +
       'style="width:' + pct.toFixed(2) + '%;background:' + COLORS[z.id] + '" ' +
-      'title="' + _esc(z.label + ' ' + fmtKg(b.g) + ' · ' + pct.toFixed(0) + '%') + '"></button>';
-    leg += '<li><span class="glm-dot" style="background:' + COLORS[z.id] + '"></span> ' + _esc(z.label) +
+      'title="' + _esc(zoneShareTitle(z.id, b.g)) + '"></button>';
+    leg += '<li data-zoneleg="' + z.id + '"><span class="glm-dot" style="background:' + COLORS[z.id] + '"></span> ' + _esc(zoneLabel(z.id)) +
       ' <b>' + _esc(fmtKg(b.g)) + ' · ' + pct.toFixed(0) + '%</b></li>';
   });
   return out + '<div class="glm-bar" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.distributionLabel', 'Load distribution by zone')) + '">' + bar + '</div>' +
@@ -532,32 +847,53 @@ function distributionHtml(m, state) {
 }
 
 function listHtml(m, state) {
-  var order = state.sort === 'weight'
-    ? m.rows.slice()
-    : m.rows.slice().sort(function (a, b) {
-      var az = PACK_ZONES.findIndex(function (z) { return z.id === a.zone; });
-      var bz = PACK_ZONES.findIndex(function (z) { return z.id === b.zone; });
-      return az - bz || b.weightG - a.weightG || String(a.name).localeCompare(String(b.name));
-    });
   var out = '<div class="glm-sort" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.sort', 'Sort items')) + '">' +
     '<button type="button" data-sort="zone" aria-pressed="' + (state.sort !== 'weight') + '">' + _esc(_t('widget.gearPack.loadmap.sortZone', 'by zone')) + '</button>' +
     '<button type="button" data-sort="weight" aria-pressed="' + (state.sort === 'weight') + '">' + _esc(_t('widget.gearPack.loadmap.sortWeight', 'heaviest')) + '</button></div>';
-  if (!order.length) {
+  if (!m.rows.length) {
     return out + '<p class="glm-empty">' + _esc(_t('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.')) + '</p>';
   }
-  out += '<ul class="glm-rows">';
-  order.forEach(function (r) {
-    var hidden = state.zone && r.zone !== state.zone;
+  /* GROUPED BY ZONE, or sorted by weight. The group header carries the zone's own
+     kg and share, so the list states the same numbers the figure and the bar do
+     \u2014 a flat list made the reader recompute every zone's total by eye. */
+  function rowHtml(r) {
     var on = state.row === r.name;
-    out += '<li' + (hidden ? ' class="is-out"' : '') + ' data-zone="' + _esc(r.zone) + '">' +
-      '<button type="button" class="glm-row' + (on ? ' is-on' : '') + '" data-row="' + _esc(r.name) + '" aria-pressed="' + on + '">' +
+    var known = r.known;
+    return '<div class="glm-rows"><button type="button" class="glm-row' + (on ? ' is-on' : '') + '" ' +
+      'data-row="' + _esc(r.name) + '" data-zone-row="' + _esc(r.zone) + '" ' +
+      'data-zeroweight="' + (known ? 0 : 1) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
       '<span class="glm-sw" style="background:' + COLORS[r.zone] + '"></span>' +
       '<span class="glm-nm">' + _esc(r.name) + '</span>' +
       (r.ghost ? '<span class="glm-tag">' + _esc(_t('widget.gearPack.loadmap.ghost', 'not in closet')) + '</span>' : '') +
       (r.source === 'default' ? '<span class="glm-tag is-guess">' + _esc(_t('widget.gearPack.loadmap.guessed', 'zone guessed')) + '</span>' : '') +
-      '<span class="glm-wt' + (r.known ? '' : ' is-zero') + '">' + _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></button></li>';
+      (known ? '' : '<span class="glm-tag is-why">' + _esc(_t('widget.gearPack.loadmap.noWeightKnown', 'no weight known')) + '</span>') +
+      '<span class="glm-wt' + (known ? '' : ' is-zero') + '">' + _esc(known ? fmtKg(r.weightG) : '0 g') + '</span></button></div>';
+  }
+  if (state.sort === 'weight') {
+    var all = m.rows.slice().sort(function (a, b) {
+      return (b.weightG - a.weightG) || String(a.name).localeCompare(String(b.name));
+    });
+    out += '<div class="glm-zonegroup" data-zonegroup="all">';
+    all.forEach(function (r) { out += rowHtml(r); });
+    return out + '</div>';
+  }
+  PACK_ZONES.forEach(function (z) {
+    var bucket = m.byZone[z.id];
+    if (!bucket || !bucket.n) return;
+    var g = bucket.g;
+    var pct = m.totalG ? Math.round(g / m.totalG * 100) : 0;
+    /* `hidden`, not a dim class: a group that is present but faint still reads out
+       every one of its rows to a screen reader, which is the opposite of a filter. */
+    out += '<div class="glm-zonegroup" data-zonegroup="' + z.id + '"' +
+      (state.zone && state.zone !== z.id ? ' hidden' : '') + '>' +
+      '<h4 class="glm-zonehead"><span class="glm-sw" style="background:' + COLORS[z.id] + '"></span>' +
+      _esc(zoneLabel(z.id)) + '<span class="glm-zsum">' + _esc(fmtKg(g) + ' \u00b7 ' + pct + '%') + '</span></h4>';
+    bucket.rows.slice().sort(function (a, b) {
+      return (b.weightG - a.weightG) || String(a.name).localeCompare(String(b.name));
+    }).forEach(function (r) { out += rowHtml(r); });
+    out += '</div>';
   });
-  return out + '</ul>';
+  return out;
 }
 
 /* Every check reads only what this model can measure, and quotes the thresholds
@@ -575,23 +911,37 @@ function checksHtml(m) {
   if (corePct >= core.min && corePct <= core.max) {
     out.push(['ok', '✓', '<b>' + _esc(_t('widget.gearPack.loadmap.coreOk', 'Core holds {kg} ({pct}%)', { kg: zoneKg('core'), pct: corePct })) + '</b> — ' + _esc(core.why) + '.']);
   } else {
-    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.coreBad', 'Core holds {kg} ({pct}%)', { kg: zoneKg('core'), pct: corePct })) + '</b> — ' + _esc(core.why) + '.']);
+    /* The two failures are DIFFERENT problems, so they get different advice:
+       over the max the core is a brick and the fix is to move weight DOWN, and
+       under the min the load is riding high and the fix is to move it ACROSS. One
+       sentence that named the range and stopped there told the reader the number
+       and nothing about which way to move it. */
+    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.coreBad', 'Core holds {kg} ({pct}%)', { kg: zoneKg('core'), pct: corePct })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.coreBadWhy', 'outside the {min}–{max}% that keeps the load against your spine.', { min: core.min, max: core.max })) + ' ' +
+      _esc(corePct > core.max
+        ? _t('widget.gearPack.loadmap.coreBadDown', 'Move the densest items toward the base.')
+        : _t('widget.gearPack.loadmap.coreBadUp', 'More of the load belongs against your spine.'))]);
   }
   var crown = G.crown || { max: 25, why: 'a heavy crown pulls you backwards' };
   if (crownPct <= crown.max) {
-    out.push(['ok', '✓', '<b>' + _esc(_t('widget.gearPack.loadmap.crownOk', 'Crown holds {kg} ({pct}%)', { kg: zoneKg('crown'), pct: crownPct })) + '</b> — ' + _esc(crown.why) + '.']);
+    out.push(['ok', '✓', '<b>' + _esc(_t('widget.gearPack.loadmap.crownOk', 'Crown holds {kg} ({pct}%)', { kg: zoneKg('crown'), pct: crownPct })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.crownOkWhy', 'light enough that {why}.', { why: crown.why }))]);
   } else {
-    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.crownBad', 'Crown holds {kg} ({pct}%)', { kg: zoneKg('crown'), pct: crownPct })) + '</b> — over the ' + crown.max + '% where ' + _esc(crown.why) + '.']);
+    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.crownBad', 'Crown holds {kg} ({pct}%)', { kg: zoneKg('crown'), pct: crownPct })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.crownBadWhy', 'over the {max}% where a heavy crown starts {why}. Swap it with something in the base.', { max: crown.max, why: crown.why }))]);
   }
   var base = G.base || { min: 20, why: 'a light base leaves the pack resting on the core' };
   if (basePct >= base.min) {
-    out.push(['ok', '✓', '<b>' + _esc(_t('widget.gearPack.loadmap.baseOk', 'Base holds {kg} ({pct}%)', { kg: zoneKg('base'), pct: basePct })) + '</b> — ' + _esc(base.why) + '.']);
+    out.push(['ok', '✓', '<b>' + _esc(_t('widget.gearPack.loadmap.baseOk', 'Base holds {kg} ({pct}%)', { kg: zoneKg('base'), pct: basePct })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.baseOkWhy', 'the bottom of the bag is doing the ballast.'))]);
   } else {
-    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.baseBad', 'Base holds only {kg} ({pct}%)', { kg: zoneKg('base'), pct: basePct })) + '</b> — under ' + base.min + '%, so ' + _esc(base.why) + '.']);
+    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.baseBad', 'Base holds only {kg} ({pct}%)', { kg: zoneKg('base'), pct: basePct })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.baseBadWhy', 'under {min}%, so {why}. Move the sleep system, and the food sack, down.', { min: base.min, why: base.why }))]);
   }
   var side = G.side || { maxKg: 700, why: 'weight at the pack\u2019s edge sways' };
   if ((kg.side || 0) >= side.maxKg) {
-    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.sideBad', '{kg} rides in the side pocket', { kg: zoneKg('side') })) + '</b> — ' + _esc(side.why) + '.']);
+    out.push(['warn', '!', '<b>' + _esc(_t('widget.gearPack.loadmap.sideBad', '{kg} rides in the side pocket', { kg: zoneKg('side') })) + '</b> — ' +
+      _esc(_t('widget.gearPack.loadmap.sideBadWhy', '{why}. A reservoir against your back is the easy move, or match the weight on both sides.', { why: side.why }))]);
   }
   /* Overload — the verdict the first draft lacked. Gated on the pack HAVING a
      comfort load, because a verdict against a number the app does not have is
@@ -607,35 +957,72 @@ function checksHtml(m) {
         _esc(_t('widget.gearPack.loadmap.nearComfortWhy', 'inside it, with little room left for water or a layer.'))]);
     }
   }
+  /* The rows are NAMED, and at most three: a check that says "3 rows were
+     guessed" leaves the reader to go and find them, while a list of twenty
+     buries the three that matter. The tail counts the rest. */
+  var nameUpTo = function (rows) {
+    var head = rows.slice(0, 3).map(function (r) { return _esc(r.name); }).join(', ');
+    return rows.length > 3
+      ? head + ' ' + _esc(_t('widget.gearPack.loadmap.guessedMore', 'and {n} more', { n: rows.length - 3 }))
+      : head;
+  };
   if (m.guessed.length) {
     out.push(['warn', '?', '<b>' + m.guessed.length + ' ' + _esc(_t('widget.gearPack.loadmap.guessedN', 'row(s) placed by guesswork')) + '</b> — ' +
-      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where these belong, so the shares are a starting point. Set a zone on any of them in the gear editor if this is an exception.'))]);
+      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where {names} belong, so the shares above are a starting point. Set a zone on any of them in the gear editor if this is an exception.', { names: nameUpTo(m.guessed) }))]);
   }
   if (m.unknown.length) {
     out.push(['bad', '!', '<b>' + m.unknown.length + ' ' + _esc(_t('widget.gearPack.loadmap.unknownN', 'row(s) with no known weight')) + '</b> — ' +
-      _esc(_t('widget.gearPack.loadmap.unknownWhy', 'counted as 0 g here, so the shares understate the bag.')) + ' ' + _esc(m.unknown.map(function (r) { return r.name; }).join(', '))]);
+      _esc(_t('widget.gearPack.loadmap.unknownWhy', 'counted as 0 g here, so the shares above understate the bag: {names}.', { names: nameUpTo(m.unknown) }))]);
   }
   return '<ul class="glm-checks">' + out.map(function (c) {
     return '<li class="is-' + c[0] + '"><span class="glm-ck" aria-hidden="true">' + c[1] + '</span><span>' + c[2] + '</span></li>';
   }).join('') + '</ul>';
 }
 
+/* NINE rules, and rule 1 carries a SOURCE line \u2014 the one place a rule points
+   back at what the figure actually does, so a reader can see that the heaviest
+   item in each zone really is drawn nearest the panel rather than being told so.
+   Phrased as guidance, never as a number the app cannot measure (no torso, no
+   belt fit, no body-worn gear \u2014 see `PACK_GUIDANCE`, which is the only threshold
+   owner the checks use). */
 var GUIDANCE = [
-  ['r1', 'Heavy against your back, in the middle.', 'The core is the part of the bag that touches your spine. Densest items go there — it is the load the body carries best.'],
-  ['r2', 'Bulky and light low.', 'The sleep system, the food and camp-only gear ballast the bag without lifting the centre of gravity.'],
-  ['r3', 'The crown is for the trail.', 'Rain, warmth, first aid — what you reach for while moving. Keep it light; a heavy crown pulls you backwards.'],
-  ['r4', 'The belt holds you, not your gear.', 'A well-fitted hip belt takes the bag\u2019s weight. What goes in the belt is what you want without stopping — the app cannot measure how your belt fits, so it will not tell you a share.'],
-  ['r5', 'Water low and central.', '1 L is 1 kg. A reservoir against your back beats bottles on the sides — less sway, and it is the easiest thing to move when the map warns you.']
+  ['r1', 'Heaviest against your back, at mid-back.',
+    'The near panel is the one that touches your spine. Put the densest load on it, between your shoulder blades \u2014 not at the very bottom, where the pack sags and hangs off your shoulders. A rigid canister is the one thing that needs a buffer: wrap it in the tent body or a spare layer so it does not poke you.',
+    'This is why the heaviest item in each zone is drawn nearest that panel, and why the load-centre line wants to land in the marked band.'],
+  ['r2', 'Bulky and light goes low.',
+    'The sleep system and camp-only gear ballast the bottom third without lifting the centre of gravity. In this map that is the base zone, and food rides there too: it is bulky, it is light, and a stuff sack makes it one thing to pull rather than five. Ditch the stuff sack and shove the quilt in loose \u2014 it fills the corners at the base instead of leaving a gap. A bear canister is the exception: it is dense and rigid, so it belongs against your spine in the core, and you can set that on the item.', ''],
+  ['r3', 'The crown is for the trail.',
+    'Rain shell, warmth, first aid, map, snacks \u2014 what you reach for while moving. Keep it light; a heavy crown tips you backwards.', ''],
+  ['r4', 'The belt carries the weight, not your shoulders.',
+    'A fitted hip belt takes most of the load, which is why belt pockets hold what you want without stopping: snacks, phone, map, sunscreen. The app cannot measure how your belt fits, so it will not tell you a share of the weight to aim for.', ''],
+  ['r5', 'Water low and central \u2014 or split evenly.',
+    '1 L is 1 kg. A reservoir against your back sways less than bottles at the edges; if you drink on the move and use side pockets, put the same weight on both sides. Side pockets are for bottles you can reach and swap without taking the pack off.', ''],
+  ['r6', 'Fill the space, and keep it close.',
+    'A full pack carries better than a loose one, and a pack that bulges away from your back pulls you backwards. Fill dead space with the soft things, and tighten the compression straps as the food goes.', ''],
+  ['r7', 'Pack in the order you will need it.',
+    'Camp-only gear deepest, day-items and rain gear on top. If you have to unpack the whole bag to reach your lunch, the layers are in the wrong order.', ''],
+  ['r8', 'The mesh pocket is the wet/dry gateway.',
+    'Wet fly, tarp, trowel, map, dirty camp shoes \u2014 the things you do not want touching your dry gear. In this map that is the Outside zone, which is why it is drawn apart from the bag rather than as another tier inside it.', ''],
+  ['r9', 'Keep the SOS device on your body.',
+    'A satellite messenger or PLB clipped to a shoulder strap stays with you if you swim a river and the pack does not. The app cannot see what is on your body, so this is a rule rather than a check.', '']
 ];
 
 function guidanceHtml() {
   return '<ol class="glm-rules">' + GUIDANCE.map(function (g) {
-    return '<li><b>' + _esc(_t('widget.gearPack.loadmap.' + g[0], g[1])) + '</b> ' + _esc(_t('widget.gearPack.loadmap.' + g[0] + 'Why', g[2])) + '</li>';
+    var src = g[3] ? ' <span class="glm-src">' + _esc(_t('widget.gearPack.loadmap.r1src', g[3])) + '</span>' : '';
+    return '<li><b>' + _esc(_t('widget.gearPack.loadmap.' + g[0], g[1])) + '</b> ' +
+      _esc(_t('widget.gearPack.loadmap.' + g[0] + 's', g[2])) + src + '</li>';
   }).join('') + '</ol>';
 }
 
 /** The whole dialog body. */
 function bodyHtml(m, state) {
+  /* The SCENE is rendered FIRST and the header is built from its RESULT. The
+     load centre the header quotes is MEASURED from the item layout the figure
+     produced \u2014 `packSceneHtml` publishes `m.cog` / `m.cogZone` \u2014 so building the
+     header first would print the PREVIOUS render's centre, or nothing at all on
+     a first paint. */
+  var scene = packSceneHtml(m, state);
   return '<div class="glm">' + subHtml(m) +
     '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
@@ -650,14 +1037,14 @@ function bodyHtml(m, state) {
              near head-on so the first thing drawn IS the flat diagram. The scene
              is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
              outside the markup (see `_wire`), so a tap never resets the turn. */
-          packSceneHtml(m, state)) +
+          scene) +
       '</div>' +
       '<div class="glm-col">' +
         card('td_glm_dist_expanded', _t('widget.gearPack.loadmap.distribution', 'Load distribution'), distributionHtml(m, state)) +
         card('td_glm_list_expanded', _t('widget.gearPack.loadmap.inside', 'Inside the bag'), listHtml(m, state) + checksHtml(m)) +
       '</div>' +
       '<div class="glm-col">' +
-        card('td_glm_rules_expanded', _t('widget.gearPack.loadmap.rules', 'How to use it'), guidanceHtml()) +
+        card('td_glm_rules_expanded', _t('widget.gearPack.loadmap.rules', 'How hikers pack it'), guidanceHtml()) +
       '</div>' +
     '</div></div>';
 }
@@ -705,110 +1092,227 @@ function injectGearLoadMapStyles(doc) {
     /* ── THE ONE VIEW. CSS 3D, scoped to .glmpack* — no bare element selector,
        because every partial lands in one global cascade (AGENTS.md §5.1). The
        stage carries the perspective; the rig is the transformed child. */
-    '.glmpack-stage{position:relative;height:calc(var(--glm-bh,300px) + 150px);border-radius:12px;overflow:hidden;' +
-      'background:radial-gradient(ellipse 70% 60% at 46% 42%, rgba(56,189,248,.07), transparent 70%);' +
-      'cursor:grab;touch-action:none;perspective:var(--glm-persp,900px);perspective-origin:46% 42%;} ' +
+    '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +
+    '.glmpack-stage{position:relative;flex:1 1 340px;min-width:0;' +
+      'height:calc(var(--glm-bh,300px) + 190px);border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
+      'overflow:hidden;background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
+      'linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));' +
+      'cursor:grab;touch-action:none;perspective:var(--glm-persp,1000px);perspective-origin:46% 42%;} ' +
+    /* The grid backdrop, as a pseudo-element rather than markup: it is decoration
+       with no accessible content, and `pointer-events` INHERITS from the rig, so
+       it can never swallow a click the way a real child div could. */
+    '.glmpack-stage::before{content:"";position:absolute;inset:0;pointer-events:none;' +
+      'background-image:linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),' +
+      'linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);background-size:40px 40px;' +
+      '-webkit-mask-image:radial-gradient(ellipse 70% 60% at 46% 45%, #000, transparent);' +
+      'mask-image:radial-gradient(ellipse 70% 60% at 46% 45%, #000, transparent);} ' +
     '.glmpack-stage:active{cursor:grabbing;} ' +
+    '.glmpack-stage:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:-2px;} ' +
     /* THE ONE OWNER of "the scene is decoration". A viewport-sized div is
        hit-testable across its whole box and an SVG child takes visiblePainted
        hits, so a real click on an item can land on the decoration while
        `item.click()` in a probe still works. `pointer-events` INHERITS, so this
-       single rule covers the wireframe, the band slabs and the band captions —
-       the per-element `none`s that used to sit on each of them were no-ops. The
+       single rule covers the faces, the band slabs and the band captions — the
+       per-element `none`s that used to sit on each of them were no-ops. The
        ITEMS take the pointer back explicitly, and turning is bound to the STAGE. */
-    '.glmpack-rig{position:absolute;left:50%;top:46%;width:var(--glm-bw,176px);height:var(--glm-bh,300px);' +
-      'margin-left:calc(var(--glm-bw,176px) / -2);margin-top:calc(var(--glm-bh,300px) / -2);' +
+    '.glmpack-rig{position:absolute;left:46%;top:46%;width:var(--glm-bw,240px);height:var(--glm-bh,300px);' +
+      'margin-left:calc(var(--glm-bw,240px) / -2);margin-top:calc(var(--glm-bh,300px) / -2);' +
       'transform-style:preserve-3d;transform-origin:50% 50%;pointer-events:none;' +
       'transition:transform .12s ease-out;' +
       'transform:scale(var(--glm-zoom,1)) rotateX(calc(var(--glm-rx,0) * 1deg)) rotateY(calc(var(--glm-ry,0) * 1deg));} ' +
-    /* the wireframe container: outline only, so the contents stay readable from
-       any angle and Outside/Inside has a real "outside". */
-    '.glmpack-shell{position:absolute;inset:0;transform-style:preserve-3d;} ' +
-    '.glmpack-e{position:absolute;display:block;background:rgba(255,255,255,0.30);} ' +
-    '.glmpack-e.s-t,.glmpack-e.s-b{left:0;right:0;height:1px;} ' +
-    '.glmpack-e.s-l,.glmpack-e.s-r{top:0;bottom:0;width:1px;} ' +
-    '.glmpack-e.s-t{top:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
-    '.glmpack-e.s-b{bottom:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
-    '.glmpack-e.s-l{left:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
-    '.glmpack-e.s-r{right:0;transform:translateZ(calc(var(--glm-pd,92px) / 2));} ' +
-    /* the spine: the plane the dense load should end up against */
-    '.glmpack-spine{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;' +
-      'background:linear-gradient(180deg, transparent, rgba(56,189,248,.85), transparent);' +
-      'transform:translateZ(calc(var(--glm-pd,92px) / -2));} ' +
-    '.glmpack-bands,.glmpack-items{position:absolute;inset:0;transform-style:preserve-3d;} ' +
-    /* the band: a slab NAMED with its own weight and share, so the figure states
-       its own numbers. Drawn even when empty — an unlabelled empty zone is a zone
-       the reader never learns exists. */
-    '.glmpack-band{position:absolute;left:0;width:100%;border-radius:8px;} ' +
-    '.glmpack-front{position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:.15;' +
-      'border:1px solid currentColor;transform:translateZ(1px);} ' +
-    /* Pinned to the TOP of the band, inside the `HEAD` strip the packer reserved
+    '.glmpack-shell,.glmpack-bands,.glmpack-guides{position:absolute;inset:0;transform-style:preserve-3d;} ' +
+    /* The SIX faces. Outline-only, because a filled panel would hide the
+       contents and the whole point is that you look INTO a container. The back
+       face is the one that touches your spine (`-pd/2`), and it is dashed: the
+       depth order has to read without a fill. */
+    '.glmpack-face{position:absolute;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.015);} ' +
+    '.glmpack-f-outer{inset:0;border-radius:14px;overflow:hidden;transform:translateZ(calc(var(--glm-pd,118px) / 2));} ' +
+    '.glmpack-f-back{inset:0;border-radius:14px;border-style:dashed;transform:translateZ(calc(var(--glm-pd,118px) / -2));} ' +
+    '.glmpack-f-left,.glmpack-f-right{top:0;height:100%;width:var(--glm-pd,118px);left:50%;margin-left:calc(var(--glm-pd,118px) / -2);} ' +
+    '.glmpack-f-right{transform:rotateY(90deg) translateZ(calc(var(--glm-bw,240px) / 2));} ' +
+    '.glmpack-f-left{transform:rotateY(-90deg) translateZ(calc(var(--glm-bw,240px) / 2));} ' +
+    '.glmpack-f-top,.glmpack-f-bottom{left:0;width:100%;height:var(--glm-pd,118px);top:50%;margin-top:calc(var(--glm-pd,118px) / -2);} ' +
+    '.glmpack-f-top{transform:rotateX(90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
+    '.glmpack-f-bottom{transform:rotateX(-90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
+    '.glmpack-face svg{display:block;width:100%;height:100%;} ' +
+    /* The shell DECORATION — lid flap, front pocket, haul loop, compression
+       straps, shoulder straps — paints only in `Outside`. Two reasons, and only
+       the first is cosmetic: the straps are the one decoration that would cross a
+       label, and the lid and pocket sit on the OUTER face, so in `Both` they
+       showed through the chips as unexplained grey rectangles. */
+    '.glmpack-decor{display:none;} ' +
+    '.glmpack[data-mode="outside"] .glmpack-decor{display:block;} ' +
+    /* What you are looking at, orthogonal to HOW you turned it. `only-outside` is
+       the pack itself plus the attachment column (those items are worn on the
+       outside); `only-inside` is what is in the bag. */
+    '.glmpack[data-mode="inside"] .only-outside{display:none;} ' +
+    '.glmpack[data-mode="outside"] .only-inside{display:none;} ' +
+    /* The guides are a BACKDROP: `translateZ` BEHIND the back face is what buys
+       them "annotate the stack without ever covering an item". */
+    '.glmpack-guides{transform:translateZ(calc(var(--glm-pd,118px) / -2 - 2px));} ' +
+    '.glmpack-aimband{position:absolute;left:0;right:0;border-top:1px dashed rgba(125,211,252,0.45);' +
+      'border-bottom:1px dashed rgba(125,211,252,0.45);background:rgba(125,211,252,0.07);} ' +
+    '.glmpack-cogline{position:absolute;left:-8px;right:-8px;height:0;border-top:2px solid #fbbf24;' +
+      'box-shadow:0 0 8px rgba(251,191,36,0.5);} ' +
+    '.glmpack-cogdot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;' +
+      'background:#fbbf24;box-shadow:0 0 10px rgba(251,191,36,0.8);} ' +
+    /* The tag lives with the ITEMS, not with the guides: the crown slab's tint
+       was enough to bury it in the backdrop layer, so the label for the aim band
+       could not be read at the orientation the band is for. RIGHT-aligned — the
+       fill layers label from the LEFT, and the parka layer lands exactly where
+       the band starts. */
+    '.glmpack-aimtag{position:absolute;right:6px;font-size:8.5px;font-weight:700;letter-spacing:.04em;' +
+      'color:#bae6fd;background:rgba(10,14,24,0.86);border:1px solid rgba(125,211,252,0.45);' +
+      'border-radius:4px;padding:1px 5px;white-space:nowrap;transform:translateZ(calc(var(--glm-pd,118px) / 2 + 3px));} ' +
+    /* The three body slabs. Each band is drawn on BOTH the near and the far face,
+       so turning the pack separates the two rectangles and the band reads as a
+       slab with thickness — a single rectangle would stay a flat sticker. */
+    '.glmpack-slab{position:absolute;left:0;right:0;border-radius:10px;border:1px solid currentColor;} ' +
+    '.glmpack-slab[data-face="near"]{opacity:.62;transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
+    '.glmpack-slab[data-face="far"]{opacity:.26;transform:translateZ(calc(var(--glm-pd,118px) / -2 + 1px));} ' +
+    /* A band whose contents need more room than `BAND_MAX` is MARKED, not
+       silently clipped: the anti-clipping rule is a visible state here. */
+    '.glmpack-slab[data-overflow]{border-style:dashed;border-color:#fbbf24;} ' +
+    '.glmpack-band{position:absolute;left:0;width:100%;} ' +
+    /* Pinned to the TOP of the band, inside the `CAP_H` strip the packer reserved
        (see planBand/placeBand): a vertically-centred caption sits in the middle of
        a short band and lands ON the item above it — measured on the built app,
-       the crown caption covered the Rain Shell. */
+       the crown caption covered the Rain Shell. AND it rides the plane of the item
+       it sits above (`--glm-cap-z`, stamped by the render), because a caption on the
+       bag's front face and an item 100px deeper are pulled together by the
+       perspective as the pack turns — measured 10px of overlap at 40 degrees, with
+       the crown caption sitting on the Rain Shell. At the SAME z the two cannot
+       converge at any angle, and the top item is the only one it can ever reach. */
     '.glmpack-band-h{position:absolute;left:6px;top:3px;font-size:9px;font-weight:800;' +
-      'letter-spacing:.08em;color:#fff;background:rgba(10,14,24,.82);border:1px solid rgba(255,255,255,.16);' +
+      'letter-spacing:.08em;color:#fff;background:rgba(10,14,24,0.86);border:1px solid rgba(255,255,255,0.16);' +
       'border-radius:5px;padding:1px 6px;white-space:nowrap;' +
-      'transform:translateZ(calc(var(--glm-pd,92px) / 2 + 2px));} ' +
+      'transform:translateZ(var(--glm-cap-z, 0px));} ' +
     '.glmpack-band-h b{color:#fff;font-variant-numeric:tabular-nums;} ' +
     '.glmpack-band-h i{font-style:normal;color:var(--glm-mute,#94a3b8);} ' +
     /* the ITEMS. The painted box is sized by the cube root; the TAP target is
        `--glm-hit`, a child the painted box does not clip (overflow:visible),
        floored at 44 and divided by the item's own projection (see hitPxFor) so a
        box behind the mid-plane does not render its target under 44. */
-    '.glmpack-item{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;' +
-      'padding:1px 3px;border:1px solid;border-radius:5px;color:#f8fafc;cursor:pointer;overflow:visible;' +
-      'transform-style:preserve-3d;line-height:1.12;pointer-events:auto;' +
+    '.glmpack-item{position:absolute;border:1px solid rgba(255,255,255,0.34);border-radius:5px;padding:0;color:#f8fafc;' +
+      'cursor:pointer;overflow:visible;transform-style:preserve-3d;line-height:1.12;text-align:center;pointer-events:auto;' +
       'font-family:var(--font-body, Inter, system-ui, sans-serif);' +
       'box-shadow:0 1px 3px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.14);' +
-      'transition:background .1s, border-color .1s, filter .1s;} ' +
-    '.glmpack-item:hover{filter:brightness(1.3);} ' +
-    '.glmpack-item.is-on{outline:2px solid #f8fafc;outline-offset:1px;} ' +
+      'transition:background .1s, border-color .1s, box-shadow .1s, opacity .1s;} ' +
+    '.glmpack-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
+      'padding:1px 2px;overflow:hidden;border-radius:4px;} ' +
+    '.glmpack-item:hover{background:rgba(255,255,255,0.26);border-color:rgba(255,255,255,0.6);} ' +
+    '.glmpack-item.is-on{background:rgba(6,182,212,0.5);border-color:#7dd3fc;box-shadow:0 0 16px rgba(6,182,212,0.55);} ' +
     '.glmpack-item:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    /* A row the app cannot weigh is MARKED (amber edge), and the heaviest row in
+       its zone glows — the two are the only two states a box carries that are not
+       about its size. */
+    '.glmpack-item[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
+    '.glmpack-item[data-heavy="1"]{box-shadow:0 0 12px currentColor, inset 0 0 5px rgba(255,255,255,0.2);} ' +
+    /* The zone FILTER dims the rest of the FIGURE, not just the list: the reader
+       picked a zone to look at one place, and a bag that still shows every other
+       item at full strength answers a different question. */
+    '.glmpack[data-sel] .glmpack-item{opacity:.2;} ' +
+    '.glmpack[data-sel] .glmpack-item.is-on{opacity:1;} ' +
     '.glmpack-hit{position:absolute;left:50%;top:50%;width:var(--glm-hit,44px);height:var(--glm-hit,44px);' +
       'transform:translate(-50%,-50%);} ' +
     '.glmpack-item .g{overflow-wrap:anywhere;} ' +
-    '.glmpack-item .gw{display:block;opacity:.75;font-variant-numeric:tabular-nums;} ' +
+    '.glmpack-item .gw{display:block;font-size:.82em;opacity:.72;font-variant-numeric:tabular-nums;} ' +
+    /* THE ITEM'S OWN DEPTH. A box with no side face is a CARD: it carries a z
+       offset but shows nothing of it, so turning the pack rotates seven flat
+       rectangles and the depth cue buys nothing a reader can see. These two are
+       real children in the SAME 3D scene (the item keeps `preserve-3d`), each
+       hinged on its own edge and swung back to z = 0 … -thick, so the box has
+       a front (the item), two sides, and a thickness that GROWS with the
+       item's own edge (--glm-thick, stamped by itemHtml) — a 1.8 kg tent is not
+       drawn as deep as a folded map. Which side is visible is the turn's
+       business; that IS the cue.
+       They are decorative: `aria-hidden`, and `pointer-events:none` so a tap
+       still resolves to the item, never to its own edge. */
+    '.glmpack-side{position:absolute;top:0;bottom:0;width:var(--glm-thick,10px);pointer-events:none;' +
+      'background:linear-gradient(90deg, var(--glm-sideA, rgba(7,11,22,0.9)), var(--glm-sideB, rgba(7,11,22,0.6)));' +
+      'border-radius:3px;} ' +
+    /* NO translateZ alongside the rotate: the hinge IS the geometry. CSS
+       rotateY(90deg) maps local (x,0,0) to (0,0,-x), so the left face leaves the
+       item's own left edge (x=0) and sweeps back to z=-thick unaided. A
+       translateZ AFTER the rotate composes in the ROTATED frame, where the new
+       z axis is the old -x: it would slide the face to x=-thick/2, opening a
+       visible gap between the box's front and its side. */
+    '.glmpack-side-l{left:0;transform-origin:left center;transform:rotateY(90deg);} ' +
+    '.glmpack-side-r{right:0;transform-origin:right center;transform:rotateY(-90deg);} ' +
     /* SHAPE. `fill` CONFORMS — a full-width layer, dashed edge, loose-fill hatch
        set INLINE (an inline `background` shorthand would erase this image);
        `block` keeps its form; `nest` drops into a gap. */
-    '.glmpack-item[data-shape="fill"]{border-radius:9px;border-style:dashed;justify-content:flex-start;text-align:left;padding:0 10px;} ' +
+    '.glmpack-item[data-shape="fill"]{border-radius:9px;border-style:dashed;} ' +
+    '.glmpack-item[data-shape="fill"] .glmpack-in{justify-content:flex-start;text-align:left;padding:0 10px;} ' +
     '.glmpack-item[data-shape="fill"] .gw{display:inline;margin-left:9px;} ' +
     '.glmpack-item[data-shape="nest"]{border-radius:8px;} ' +
     '.glmpack-item[data-shape="block"]{border-radius:4px;} ' +
-    /* the orbit surface is a KEYBOARD/a11y node only — turning is bound to the
-       stage, so this cannot be the element a click on an item lands on. */
-    '.glmpack-orbit{position:absolute;inset:0;pointer-events:none;} ' +
-    '.glmpack-orbit:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:-2px;} ' +
-    '.glmpack-bar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;} ' +
-    '.glmpack-zoom{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.45);' +
-      'border:1px solid var(--glm-line,rgba(255,255,255,.08));border-radius:8px;padding:2px;} ' +
-    '.glmpack-zoom button,.glmpack-reset{font:inherit;font-size:11px;font-weight:600;color:var(--glm-dim,#cbd5e1);' +
-      'background:rgba(255,255,255,.06);border:1px solid var(--glm-line,rgba(255,255,255,.10));' +
-      'border-radius:6px;min-width:34px;min-height:34px;padding:0 10px;cursor:pointer;} ' +
-    '.glmpack-zoom button:hover,.glmpack-reset:hover{filter:brightness(1.3);} ' +
-    '.glmpack-zoom button:focus-visible,.glmpack-reset:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-zoom span{font-size:10.5px;color:var(--glm-mute,#94a3b8);min-width:46px;text-align:center;' +
+    /* The HUD is SCREEN space, so it never rotates with the pack. The pack
+       occupies the middle of the stage, so the controls live at its EDGES: the
+       view buttons top-right, the readout and zoom along the bottom. The readout
+       started life top-left and covered the crown band. */
+    '.glmpack-hud{position:absolute;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;' +
+      'padding:8px;pointer-events:none;} ' +
+    '.glmpack-hud>*{pointer-events:auto;} ' +
+    '.glmpack-hud-top{top:0;justify-content:flex-end;} ' +
+    '.glmpack-hud-bottom{bottom:0;align-items:flex-end;} ' +
+    '.glmpack-seg{display:flex;align-items:center;gap:2px;flex:none;background:rgba(10,14,24,0.72);' +
+      'border:1px solid var(--glm-line);border-radius:8px;padding:2px;} ' +
+    '.glmpack-seg button{font:inherit;font-size:11px;font-weight:600;color:var(--glm-dim,#cbd5e1);' +
+      'background:transparent;border:0;border-radius:6px;min-width:44px;min-height:34px;padding:0 10px;cursor:pointer;} ' +
+    '.glmpack-seg button:hover{filter:brightness(1.3);} ' +
+    '.glmpack-seg button[aria-pressed="true"]{background:rgba(6,182,212,0.2);color:#7dd3fc;} ' +
+    '.glmpack-seg button:disabled{opacity:.4;cursor:default;filter:none;} ' +
+    '.glmpack-seg button:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-readout{flex:1 1 150px;min-width:0;font-size:11.5px;line-height:1.4;color:var(--glm-dim,#cbd5e1);' +
+      'background:rgba(10,14,24,0.72);border:1px solid var(--glm-line);border-radius:8px;padding:6px 9px;} ' +
+    '.glmpack-readout b{color:var(--glm-fg,#f8fafc);} ' +
+    '.glmpack-rz{color:#7dd3fc;} ' +
+    '.glmpack-why{color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-zoomrow{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none;} ' +
+    '.glmpack-zoom span{font-size:10.5px;color:var(--glm-mute,#94a3b8);min-width:52px;text-align:center;' +
       'font-variant-numeric:tabular-nums;pointer-events:none;} ' +
-    '.glmpack-hint{position:absolute;left:10px;bottom:10px;margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);' +
-      'background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 10px;' +
+    '.glmpack-reset{font:inherit;font-size:11px;font-weight:600;color:var(--glm-dim,#cbd5e1);' +
+      'background:rgba(10,14,24,0.72);border:1px solid var(--glm-line);' +
+      'border-radius:8px;min-height:38px;padding:0 10px;cursor:pointer;} ' +
+    '.glmpack-reset:hover{filter:brightness(1.3);} ' +
+    '.glmpack-reset:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-zoom{display:flex;align-items:center;gap:2px;}' +
+    '.glmpack-hint{position:absolute;left:10px;top:10px;margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);' +
+      'background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 10px;' +
       'pointer-events:none;} ' +
     /* the attachment column: worn on the OUTSIDE, so it does not orbit. */
-    '.glmpack-attach{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;} ' +
-    '.glmpack-aside{flex:1 1 132px;min-width:0;display:flex;flex-direction:column;gap:3px;' +
-      'border:1px solid var(--glm-line);border-radius:10px;padding:7px 8px;} ' +
-    '.glmpack-aside-h{font-size:9px;font-weight:700;letter-spacing:.08em;color:currentColor;} ' +
-    '.glmpack-aside-h b{color:var(--glm-fg,#f8fafc);font-variant-numeric:tabular-nums;} ' +
-    '.glmpack-aside-h i{font-style:normal;color:var(--glm-mute,#94a3b8);} ' +
-    '.glmpack-aside-empty{font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
-    '.glmpack-chip{display:flex;align-items:center;gap:6px;justify-content:space-between;' +
-      'font:inherit;font-size:11px;color:#f8fafc;background:rgba(255,255,255,.05);' +
-      'border:1px solid currentColor;border-radius:6px;padding:4px 7px;cursor:pointer;min-height:32px;} ' +
+    '.glmpack-attach{flex:0 0 176px;display:flex;flex-direction:column;gap:6px;min-width:0;' +
+      'border:1px solid var(--glm-line);border-radius:12px;background:rgba(255,255,255,0.02);' +
+      'padding:8px;overflow:auto;} ' +
+    '.glmpack-att-cap{margin:0;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;' +
+      'font-weight:700;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-att-sub{margin:0 0 2px;font-size:11px;line-height:1.4;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-attlist{display:flex;flex-direction:column;gap:6px;} ' +
+    '.glmpack-att{border-top:1px solid var(--glm-line);padding-top:4px;transition:opacity .12s;} ' +
+    '.glmpack-att:first-child{border-top:0;} ' +
+    '.glmpack-att-head{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;' +
+      'font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;' +
+      'color:var(--glm-dim,#cbd5e1);background:none;border:0;border-radius:8px;padding:0 4px;' +
+      'text-align:left;cursor:pointer;transition:background .1s,color .1s;} ' +
+    '.glmpack-att-head:hover{background:rgba(255,255,255,0.07);color:var(--glm-fg,#f8fafc);} ' +
+    '.glmpack-att-head:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-att-head[aria-pressed="true"]{background:rgba(6,182,212,0.14);color:#7dd3fc;} ' +
+    '.glmpack-att-sw{width:9px;height:9px;border-radius:3px;flex:none;box-shadow:0 0 6px currentColor;} ' +
+    '.glmpack-att-sum{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;' +
+      'color:var(--glm-fg,#f8fafc);} ' +
+    '.glmpack-att-note{margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 2px 2px;} ' +
+    '.glmpack-chip{flex:1 1 calc(50% - 2px);width:calc(50% - 2px);min-height:44px;display:flex;' +
+      'flex-direction:column;align-items:center;justify-content:center;padding:2px 3px;overflow:hidden;' +
+      'font:inherit;font-size:6.5px;line-height:1.15;text-align:center;color:#f8fafc;' +
+      'background:rgba(255,255,255,0.05);border:1px solid currentColor;border-radius:6px;cursor:pointer;} ' +
+    '.glmpack-chip .g{max-width:100%;overflow-wrap:anywhere;} ' +
+    '.glmpack-chip .gw{display:block;opacity:.75;font-variant-numeric:tabular-nums;} ' +
     '.glmpack-chip:hover{filter:brightness(1.3);} ' +
-    '.glmpack-chip.is-on{outline:2px solid #f8fafc;outline-offset:1px;} ' +
+    '.glmpack-chip.is-on{background:rgba(6,182,212,0.5);border-color:#7dd3fc;} ' +
     '.glmpack-chip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-chip .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} ' +
-    '.glmpack-chip .w{font-variant-numeric:tabular-nums;opacity:.8;flex:none;} ' +
+    '.glmpack-chip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
     /* the one honest sentence about what the boxes mean. */
     '.glmpack-note{margin:10px 0 0;font-size:10.5px;line-height:1.45;color:var(--glm-mute,#94a3b8);} ' +
     '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
@@ -836,7 +1340,7 @@ function injectGearLoadMapStyles(doc) {
     /* A row the current zone filter excludes stays in the DOM (it is the same
        selection as its chip) and is dimmed rather than removed, so filtering the
        panel does not silently drop an item the figure still draws. */
-    '.glm-rows li.is-out .glm-row{opacity:0.34;} ' +
+    '.glm-rows .glm-row.is-out:not(.is-on){opacity:0.34;} ' +
     '.glm-sw{width:9px;height:9px;border-radius:50%;flex:none;} ' +
     '.glm-nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} ' +
     '.glm-wt{font-size:12px;font-weight:700;color:var(--glm-dim);flex:none;} ' +
@@ -853,8 +1357,41 @@ function injectGearLoadMapStyles(doc) {
     '.glm-rules b{color:var(--glm-fg);} ' +
     '.glm-empty{margin:10px 0 0;font-size:12.5px;color:var(--glm-mute);line-height:1.5;} ' +
     '.glm-cap{text-align:center;font-size:11px;color:var(--glm-mute);margin:6px 0 0;} ' +
+    /* The zone FILTER dims the rest of the panel the same way it dims the
+       figure: a row excluded by the filter is a real removal for a screen
+       reader (the group is `hidden`), and the legend/attachment rows are the
+       same fact stated again rather than a second filter. */
+    '.glm-legend li{transition:opacity .12s;} ' +
+    '.glm-hint-act{font:inherit;font-size:inherit;font-weight:700;color:var(--glm-fg,#f8fafc);' +
+      'background:rgba(255,255,255,0.07);border:1px solid var(--glm-line);border-radius:6px;' +
+      'min-height:22px;padding:0 6px;cursor:pointer;} ' +
+    '.glm-hint-act:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glm-aim,.glm-cog-why{color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-cog-kg{color:var(--glm-mute,#94a3b8);} ' +
+    '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
+      'clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
+    /* The list, GROUPED BY ZONE: a header per zone carrying its own kg and share,
+       so the list states the same numbers the figure and the bar do. */
+    '.glm-zonegroup{margin-bottom:12px;} ' +
+    '.glm-zonehead{display:flex;align-items:center;gap:6px;margin:0 0 5px;font-size:10.5px;' +
+      'letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-zsum{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;' +
+      'color:var(--glm-dim,#cbd5e1);} ' +
+    '.glm-rows{display:flex;flex-direction:column;gap:3px;} ' +
+    '.glm-row[data-zeroweight="1"] .glm-wt{color:var(--warning,#fbbf24);} ' +
+    '.glm-tag.is-why{color:var(--warning,#fbbf24);border-color:rgba(251,191,36,0.4);} ' +
+    '.glm-rules{counter-reset:glmr;list-style:none;margin:0;padding:0;} ' +
+    '.glm-rules>li{counter-increment:glmr;position:relative;padding:6px 0 6px 30px;' +
+      'font-size:12.5px;line-height:1.5;color:var(--glm-dim,#cbd5e1);} ' +
+    '.glm-rules>li::before{content:counter(glmr);position:absolute;left:0;top:6px;width:20px;height:20px;' +
+      'border-radius:50%;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.4);color:#7dd3fc;' +
+      'font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;} ' +
+    '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
+    /* Below this the scene and the attachment column stack rather than squeeze
+       the bag into a column too narrow to read a label in. */
+    '@media (max-width:720px),(pointer:coarse){.glmpack-attach{flex:1 1 100%;}.glmpack-stage{height:calc(var(--glm-bh,300px) + 210px);}} ' +
     /* Below this the figure can no longer hold a 44px hit box per chip, so the
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
@@ -863,7 +1400,7 @@ function injectGearLoadMapStyles(doc) {
     /* Motion is decoration here, so it goes when the reader asks for none. */
     '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
     /* The touch floor for every control the orbit view owns. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-zoom button,.glmpack-reset,.glmpack-chip{min-height:44px;min-width:44px;}}';
+    '@media (max-width:720px),(pointer:coarse){.glmpack-seg button,.glmpack-reset,.glmpack-chip,.glmpack-att-head{min-height:44px;min-width:44px;}}';
   doc.head.appendChild(style);
   return true;
 }
@@ -898,7 +1435,7 @@ function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel();
-  var state = { zone: '', row: '', sort: 'zone', mode: 'both', view: '2d' };
+  var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
   /* The orbit ANGLE is UI state, not part of the model, and it deliberately
      survives every re-render: selecting an item re-renders the subtree, and an
      orbit that snapped back to its start on each tap would be unusable. */
@@ -906,7 +1443,9 @@ function _wire() {
      diagram, and the perspective compensation (`hitPxFor`) makes every tap cell
      render its full 44px only while the rig is unrotated. Turning it is a
      rotation of this one object, not a switch to a second renderer. */
-  var orbit = { yaw: 0, pitch: 0, zoom: 1 };
+  var VIEWS = { front: { rx: 0, ry: 0 }, angled: { rx: -16, ry: -36 }, side: { rx: 0, ry: -78 } };
+  var ZOOM_MIN = 0.6, ZOOM_MAX = 2.4;
+  var orbit = { yaw: VIEWS.front.ry, pitch: VIEWS.front.rx, zoom: 1 };
 
   function render() {
     var host = root.querySelector('.glm');
@@ -918,8 +1457,49 @@ function _wire() {
     host.outerHTML = bodyHtml(m, state);
     applyMode();
     applyOrbit();
+    applySel();
     wireOrbit();
     wireCards();
+  }
+  /** THE FILTER, and it is a presence attribute: `[data-sel]` matches on PRESENCE,
+   *  so assigning an empty string would leave every item dimmed with no zone
+   *  selected \u2014 a filter that is permanently half-on. The attribute is DELETED
+   *  when nothing is filtered, never set to ''. */
+  function applySel() {
+    ['.glmpack', '.glmpack-bands'].forEach(function (sel) {
+      root.querySelectorAll(sel).forEach(function (n) {
+        if (state.zone) n.dataset.sel = state.zone; else delete n.dataset.sel;
+      });
+    });
+    root.querySelectorAll('[data-zoneleg]').forEach(function (li) {
+      li.style.opacity = (!state.zone || li.dataset.zoneleg === state.zone) ? '1' : '.35';
+    });
+    root.querySelectorAll('[data-att]').forEach(function (g) {
+      g.style.opacity = (!state.zone || g.dataset.att === state.zone) ? '1' : '.35';
+    });
+    /* The ROW LIST is part of the same selection, so it dims with the figure.
+       It used to be a dead rule \u2014 `.glm-rows li.is-out` against rows that are
+       `<button class="glm-row">`, with nothing anywhere setting `is-out` \u2014 so
+       picking a zone narrowed the pack and left every row at full strength: the
+       figure said "look here" and the list beside it said "everything". A
+       SELECTED row is exempt, exactly as `.glmpack-item.is-on` is: dimming the
+       one row the reader just chose hides their own selection. */
+    root.querySelectorAll('.glm-row[data-zone-row]').forEach(function (b) {
+      if (!state.zone || b.dataset.zoneRow === state.zone) b.classList.remove('is-out');
+      else b.classList.add('is-out');
+    });
+    root.querySelectorAll('.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(!!state.zone && b.dataset.zone === state.zone));
+    });
+  }
+  /** TWO ACTIONS, TWO FUNCTIONS. They used to be one, which was the bug: a row
+   *  click also switched the panel to that row's zone, so inspecting one item
+   *  silently dimmed every other zone, and clearing the row left the filter on
+   *  with no way back except finding the tab. */
+  function selectZone(zone) {
+    state.zone = (state.zone === zone) ? '' : zone;
+    state.row = '';
+    render();
   }
   function applyOrbit() {
     var rig = root.querySelector('.glmpack-rig');
@@ -943,8 +1523,69 @@ function _wire() {
   function setOrbit(next) {
     orbit.yaw = Math.max(-90, Math.min(90, next.yaw));
     orbit.pitch = Math.max(-70, Math.min(70, next.pitch));
-    orbit.zoom = Math.max(0.6, Math.min(2.4, next.zoom));
+    orbit.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next.zoom));
     applyOrbit();
+    markView();
+    /* A control that cannot do anything is DISABLED, not hidden: the zoom row is
+       the only place the reader can see the level, so removing the button at the
+       limit would remove the level with it. */
+    root.querySelectorAll('[data-zoom]').forEach(function (b) {
+      var dir = Number(b.dataset.zoom);
+      b.disabled = (dir > 0) ? orbit.zoom >= ZOOM_MAX : orbit.zoom <= ZOOM_MIN;
+    });
+  }
+  /** The named orientations, and WHICH one the pack is currently nearest \u2014 so a
+   *  dragged angle still lights the button it ended up at, and an angle that
+   *  matches none of them leaves all three unpressed rather than claiming one. */
+  function nearView() {
+    var best = 'front', bd = Infinity;
+    Object.keys(VIEWS).forEach(function (k) {
+      var d = Math.abs(VIEWS[k].rx - orbit.pitch) + Math.abs(VIEWS[k].ry - orbit.yaw);
+      if (d < bd) { bd = d; best = k; }
+    });
+    return bd <= 6 ? best : '';
+  }
+  function markView() {
+    var v = nearView();
+    root.querySelectorAll('[data-view]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.view === v));
+    });
+  }
+  function setViewAngle(name) {
+    var v = VIEWS[name];
+    if (!v) return;
+    setOrbit({ yaw: v.ry, pitch: v.rx, zoom: orbit.zoom });
+    var st = root.querySelector('[data-orbit-status]');
+    if (st) {
+      st.textContent = _t('widget.gearPack.loadmap.viewStatus',
+        'View: {view}; angle {pitch} by {yaw} degrees.', {
+          view: name, pitch: Math.round(v.rx), yaw: Math.round(v.ry)
+        });
+    }
+  }
+  function resetView() {
+    setViewAngle('front');
+    setOrbit({ yaw: VIEWS.front.ry, pitch: VIEWS.front.rx, zoom: 1 });
+  }
+  /** The readout: what is under the pointer, or the selected item, or the default
+   *  invitation. It NAMES where the zone came from \u2014 declared on the item,
+   *  derived from its layer, or a guess \u2014 so a placement that happened by
+   *  fallthrough is never read as a decided one. */
+  function renderReadout(name) {
+    var el = root.querySelector('[data-readout]');
+    if (!el) return;
+    var idle = _t('widget.gearPack.loadmap.readoutIdle',
+      'Drag the pack to turn it. Nearest you is against your back. Pick an item to see where it goes.');
+    if (!name) { el.textContent = idle; return; }
+    var row = null;
+    m.rows.forEach(function (r) { if (r.name === name) row = r; });
+    if (!row) { el.textContent = idle; return; }
+    var src = row.source === 'declared' ? _t('widget.gearPack.loadmap.srcDeclared', 'chosen on the item')
+      : (row.source === 'layer' ? _t('widget.gearPack.loadmap.srcLayer', 'derived from its layer')
+        : _t('widget.gearPack.loadmap.srcDefault', 'a guess \u2014 no rule matched'));
+    el.innerHTML = '<b>' + _esc(row.name) + '</b> \u00b7 <span class="glmpack-rz">' + _esc(zoneLabel(row.zone)) +
+      '</span> \u00b7 <b>' + _esc(row.known ? fmtKg(row.weightG) : '0 g') + '</b> <span class="glmpack-why">\u2014 ' +
+      _esc(_t('widget.gearPack.loadmap.zoneFrom', 'zone') + ' ' + src) + '</span>';
   }
   function wireOrbit() {
     /* Turning is bound to the STAGE (the whole scene box), so empty space around
@@ -955,9 +1596,11 @@ function _wire() {
     pad.dataset.wired = '1';
     var drag = null;
     pad.addEventListener('pointerdown', function (e) {
-      /* Only the background orbits. A press on a box selects it — two actions,
-         and a drag that starts on a box must not also swing the camera. */
-      if (e.target && e.target.closest && e.target.closest('.glmpack-item, .glmpack-chip')) return;
+      /* Only the background orbits. A press on ANY control is that control's —
+         the items and the chips select, and the HUD (view angles, zoom, reset)
+         lives INSIDE the stage, so a press on a button must not also start a
+         drag that swings the camera while the button does its own job. */
+      if (e.target && e.target.closest && e.target.closest('button')) return;
       drag = { x: e.clientX, y: e.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
       try { pad.setPointerCapture(e.pointerId); } catch (_) {}
     });
@@ -966,6 +1609,24 @@ function _wire() {
       setOrbit({ yaw: drag.yaw + (e.clientX - drag.x) * 0.4, pitch: drag.pitch - (e.clientY - drag.y) * 0.3, zoom: orbit.zoom });
     });
     ['pointerup', 'pointercancel'].forEach(function (t) { pad.addEventListener(t, function () { drag = null; }); });
+    /* Wheel zoom only WITH a modifier. This panel is full screen, so a bare wheel
+       over it must still scroll the dialog \u2014 which is the whole reason the
+       panel is full screen in the first place. */
+    pad.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + (e.deltaY < 0 ? 0.12 : -0.12) });
+    }, { passive: false });
+    /* The readout follows the pointer, and falls back to the SELECTION when the
+       pointer leaves, so a keyboard user gets the same sentence a hover gives. */
+    pad.addEventListener('pointerover', function (e) {
+      var c = e.target.closest ? e.target.closest('.glmpack-item, .glmpack-chip') : null;
+      if (c) renderReadout(c.dataset.row);
+    });
+    pad.addEventListener('pointerout', function (e) {
+      if (e.target.closest && !e.target.closest('.glmpack-item, .glmpack-chip')) return;
+      renderReadout(state.row);
+    });
     pad.addEventListener('keydown', function (e) {
       var k = e.key;
       if (k === 'ArrowLeft') setOrbit({ yaw: orbit.yaw - 8, pitch: orbit.pitch, zoom: orbit.zoom });
@@ -974,19 +1635,20 @@ function _wire() {
       else if (k === 'ArrowDown') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch + 8, zoom: orbit.zoom });
       else if (k === '+' || k === '=') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + 0.1 });
       else if (k === '-' || k === '_') setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom - 0.1 });
-      else if (k === '0') { orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1; applyOrbit(); }
+      else if (k === '0') { resetView(); }
       else return;
       e.preventDefault();
     });
     root.querySelectorAll('[data-zoom]').forEach(function (b) {
       b.addEventListener('click', function () {
-        setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + (Number(b.dataset.zoom) * 0.1) });
+        setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom + (Number(b.dataset.zoom) * 0.15) });
       });
     });
-    var reset = root.querySelector('[data-orbit-reset]');
-    if (reset) reset.addEventListener('click', function () {
-      orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1; applyOrbit();
+    root.querySelectorAll('[data-view]').forEach(function (b) {
+      b.addEventListener('click', function () { setViewAngle(b.dataset.view); });
     });
+    var reset = root.querySelector('[data-orbit-reset]');
+    if (reset) reset.addEventListener('click', resetView);
   }
   function applyMode() {
     var stage = root.querySelector('.glm');
@@ -1020,6 +1682,7 @@ function _wire() {
   function selectRow(name, fromKeyboard) {
     state.row = (state.row === name) ? '' : name;
     render();
+    renderReadout(state.row);
     /* Re-rendering the subtree moves focus to <body>, so a keyboard user who
        activates a chip is dropped out of the dialog entirely and has to tab back
        in. The SAME control is handed focus again — the selection is the only
@@ -1053,8 +1716,8 @@ function _wire() {
        Restricted to the tab and the distribution segment: every pack item and
        aside ALSO carries `data-zone`, and a bare `[data-zone]` selector would
        turn a tap on an item's own padding into a filter. */
-    var z = ev.target.closest ? ev.target.closest('.glm-tab[data-zone], .glm-seg[data-zone]') : null;
-    if (z) { state.zone = (state.zone === z.dataset.zone) ? '' : z.dataset.zone; state.row = ''; render(); return; }
+    var z = ev.target.closest ? ev.target.closest('.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone]') : null;
+    if (z) { selectZone(z.dataset.zone); return; }
     /* `.glm-mode[data-mode]`, NOT a bare `[data-mode]`: `applyMode` stamps
        `data-mode` on the `.glm` WRAPPER, which is an ancestor of every control in
        the dialog, so `closest('[data-mode]')` matched the wrapper itself and this
@@ -1069,7 +1732,12 @@ function _wire() {
      the browser already synthesises the click for Enter and Space. */
 
   applyMode();
-  applyOrbit();
+  /* `setOrbit` rather than `applyOrbit`: the zoom buttons' DISABLED state is part
+     of the orbit state, and reading the level without it leaves a live "+" at the
+     maximum that silently does nothing. */
+  setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom });
+  applySel();
+  renderReadout('');
   /* `wireOrbit()` on the FIRST bind, not only from `render()`: the dialog body is
      already in the DOM when `_wire` runs, so an orbit wired only on re-render is
      DEAD until the user happens to select something — measured on the built app,

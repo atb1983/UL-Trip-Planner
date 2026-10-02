@@ -50,6 +50,10 @@ vm.createContext(zoneCtx);
 vm.runInContext(stripEsm(zoneSrc) + '\n;globalThis.__z = { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE };', zoneCtx);
 const { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE } = zoneCtx.__z;
 const SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapWidget.mjs'), 'utf8');
+/* The dictionary text, read once at the top. The zone NAMES asserted below are
+   the dict's own EN values rather than a copy typed into the test \u2014 a copy is a
+   second thing to drift, and it drifts the same way a stale label would. */
+const DICT_TEXT = fs.readFileSync(path.join(HERE, '../../../js/i18n-dict.mjs'), 'utf8');
 
 function stripEsm(src) {
   return src
@@ -210,7 +214,14 @@ const run = async () => {
     ['Sleeping Bag', 'Tent 2P', 'Map'].forEach(name => {
       console.assert(new RegExp('data-row="' + name + '"').test(html), name + ' is in the scene and carries its own key');
     });
-    ok(/aria-label="Sleeping Bag — 780 g"/.test(html), 'each item names itself and its weight for assistive tech');
+    /* The accessible name is `name, zone, weight` — the ZONE is in it because
+       where an item goes is the thing the figure answers, and a chip labelled
+       only with a name and a weight reads identically whichever zone it landed
+       in. The zone is the model's own, not a hardcoded word, so the assertion
+       cannot pass on a copy that drifted from the vocabulary. */
+    const slb = m.rows.filter((r) => r.name === 'Sleeping Bag')[0];
+    ok(new RegExp('aria-label="Sleeping Bag, ' + slb.zone + ', 780 g"').test(html),
+      'each item names itself, its ZONE and its weight for assistive tech (' + (slb ? slb.zone : '?') + ')');
     ok(/aria-pressed="false"/.test(html), 'each item states whether it is the selected one');
     /* No div-with-role fakes: the old SVG chips needed a keydown shim because they
        were not buttons, and that shim is exactly what the browser gives for free. */
@@ -237,9 +248,16 @@ const run = async () => {
     });
     const m = w.buildModel();
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ['CROWN', 'CORE', 'BASE', 'LID', 'BELT', 'SIDE', 'OUTSIDE'].forEach(z => {
-      ok(html.indexOf('>' + z + '<') !== -1 || html.indexOf('>' + z) !== -1,
-        'the figure labels ' + z + ' — the four attachment zones were the defect');
+    /* All SEVEN zones are named somewhere the reader can see. The body bands
+       print their label UPPERCASED (a band caption) and the attachment column
+       prints it as a label span, so the check is case-insensitive and accepts
+       either surface. The sandbox's `resolveText` is the interpolation
+       stand-in rather than the dictionary, so the word that lands is the zone
+       ID here \u2014 which is exactly the claim: a zone with no label would carry no
+       id in the markup at all. */
+    ['crown', 'core', 'base', 'lid', 'belt', 'side', 'outside'].forEach((z) => {
+      ok(new RegExp('>\\s*' + z + '\\s*<', 'i').test(html),
+        'the figure labels ' + z + ' \u2014 the four attachment zones were the defect');
     });
     /* every item is somewhere in the figure, so a zone can never be a blind spot */
     console.assert(/data-row="Water 1L"/.test(html) && /data-row="Trekking Poles"/.test(html), 'side and outside items are drawn, not only listed');
@@ -388,10 +406,30 @@ const run = async () => {
       }
     }
     ok(overlaps === 0, 'no two painted boxes in a zone overlap (' + overlaps + ' overlaps)');
-    /* And the tap CELL is the floor: every item carries a `--glm-hit` of >= 44. */
-    const cells = (html.match(/--glm-hit:([0-9]+)px/g) || []).map((c) => parseInt(/--glm-hit:([0-9]+)px/.exec(c)[1], 10));
-    ok(cells.length === items.length && Math.min.apply(null, cells) >= 44,
-      'every item carries its own 44px tap cell (min ' + Math.min.apply(null, cells) + 'px)');
+    /* And the tap CELL is the floor \u2014 as DRAWN, which is what the 44px rule is
+       about. `--glm-hit` is the LAYED-OUT size and is deliberately divided by the
+       item's own perspective projection, so a cell nearer the camera is laid out
+       SMALLER to render the same 44px; asserting the raw number would fail the
+       outer items for being correctly compensated. */
+    const persp = parseFloat(/--glm-persp:([0-9.]+)px/.exec(html)[1]);
+    /* Pair each item's `--glm-hit` with its OWN `translateZ`, reading them out of
+       the item's own tag rather than by a fixed attribute ORDER: pinning the
+       order made this assertion fail the moment an unrelated custom property
+       was added to the same style string, which is a test breaking on an edit
+       that changed nothing it claims. */
+    const pairs = (html.match(/<button type="button" class="glmpack-item[^"]*"[\s\S]*?<\/button>/g) || [])
+      .map((b) => {
+        const hit = /--glm-hit:([0-9.]+)px/.exec(b);
+        const z = /transform:translateZ\((-?[0-9.]+)px\)/.exec(b);
+        return hit && z ? { hit: parseFloat(hit[1]), z: parseFloat(z[1]) } : null;
+      })
+      .filter(Boolean);
+    const drawn = pairs.map((p) => p.hit);
+    const zs = pairs.map((p) => p.z);
+    ok(zs.length === items.length, 'every item declares a depth the tap cell compensates for (' + zs.length + '/' + items.length + ')');
+    const rendered = drawn.map((px, i) => px * (persp / (persp - zs[i])));
+    ok(drawn.length === items.length && Math.min.apply(null, rendered) >= 44,
+      'every item renders a 44px tap cell (min ' + Math.min.apply(null, rendered).toFixed(1) + 'px drawn)');
     /* and the rows are all still reachable: the LIST is the accessible path */
     const rows = (html.match(/class="glm-row[ "]/g) || []).length;
     ok(rows === m.rows.length,
@@ -457,7 +495,7 @@ const run = async () => {
 
     ok(!/glm3d|data-view-btn|glm-view\b/.test(html), 'no 2D/3D switch and no second renderer exists');
     ok((html.match(/class="glmpack-rig"/g) || []).length === 1, 'exactly ONE scene rig');
-    ok(/class="glmpack-orbit"[^>]*tabindex="0"[^>]*role="application"/.test(html), 'the orbit surface is a keyboard control, named for assistive tech');
+    ok(/class="glmpack-stage"[^>]*tabindex="0"[^>]*role="application"[^>]*aria-label="[^"]+"/.test(html), 'the orbit surface is a keyboard control, named for assistive tech');
     ok(/Arrow keys rotate/.test(html), 'and it says how to use it without a pointer');
 
     const itemsDrawn = (html.match(/class="glmpack-item[ "]/g) || []).length;
@@ -465,10 +503,15 @@ const run = async () => {
     ok(itemsDrawn + chipsDrawn === m.rows.length,
       'the scene draws EVERY row — ' + itemsDrawn + ' in the bag + ' + chipsDrawn + ' attachments');
 
-    const bands = html.match(/class="glmpack-band-h">[A-Z]+ <b>[^<]+<\/b> <i>[0-9]+%/g) || [];
+    const bands = html.match(/class="glmpack-band-h"[^>]*>[A-Z]+ <b>[^<]+<\/b> <i>[0-9]+%/g) || [];
     ok(bands.length === 3, 'the three body bands are each named with a weight and a share (' + bands.length + ')');
-    ['LID', 'BELT', 'SIDE', 'OUTSIDE'].forEach((z) => {
-      ok(html.indexOf('class="glmpack-aside-h">' + z) !== -1, 'the ' + z + ' attachment zone is named even when empty');
+    /* Every attachment zone is NAMED, and named through `zoneLabel` \u2014 the
+       translated lookup \u2014 so the header, the list group and the figure cannot
+       print three different words for one zone. The sandbox's `resolveText` is
+       the interpolation stand-in, so the fallback it returns is the zone id. */
+    ['lid', 'belt', 'side', 'outside'].forEach((z) => {
+      ok(html.indexOf('class="glmpack-att-head" data-zone="' + z + '"') !== -1, 'the ' + z + ' attachment zone is named even when empty');
+      ok(html.indexOf('<span class="glmpack-att-lbl">' + z + '</span>') !== -1, 'the ' + z + ' attachment zone carries a visible label');
     });
 
     /* SHAPE — the rule the flat figure could not state. Read each item's shape and
@@ -484,11 +527,14 @@ const run = async () => {
       'every item carries one of the three packing shapes (' + shapes.join(',') + ')');
     ok(shapeByName['Quilt 20F'] === 'fill',
       'a loose quilt CONFORMS — drawn as a fill, not a box in a corner');
-    ok(sizeByName['Quilt 20F'] >= 160,
+    ok(sizeByName['Quilt 20F'] >= 200,
       'and it spans the bag width (' + sizeByName['Quilt 20F'] + 'px)');
     const solid = Object.keys(shapeByName).filter((n) => shapeByName[n] !== 'fill').map((n) => sizeByName[n]);
-    ok(solid.length > 0 && Math.min.apply(null, solid) >= 22,
-      'no solid box is drawn below the 22px legibility floor (min ' + Math.min.apply(null, solid) + 'px)');
+    /* `EDGE_FLOOR` is 32 in the shipped geometry, so the floor this asserts is
+       32 \u2014 a smaller box is not "a bit small", it is the floor, and a check
+       pinned to a stale 22 could not tell the two apart. */
+    ok(solid.length > 0 && Math.min.apply(null, solid) >= 32,
+      'no solid box is drawn below the 32px legibility floor (min ' + Math.min.apply(null, solid) + 'px)');
 
     /* DERIVED HEIGHT — a band grows past its floor when its contents need room. */
     const heavy = [];
@@ -511,7 +557,9 @@ const run = async () => {
        here, which is the whole difference between volume and weight. */
     const g = { 'Food 3 days': 2300, 'Kestrel 48': 1100, 'Cook Set': 800, 'Canister 230g': 200 };
     [['Food 3 days', 'Kestrel 48'], ['Cook Set', 'Canister 230g']].forEach(([a, b]) => {
-      if (!sizeByName[a] || !sizeByName[b] || sizeByName[a] <= 22 || sizeByName[b] <= 22) return;
+      /* A box pinned at the FLOOR is exempt, and the floor is 32 \u2014 the ratio of
+         two floored boxes is a measurement of the floor, not of mass. */
+      if (!sizeByName[a] || !sizeByName[b] || sizeByName[a] <= 32 || sizeByName[b] <= 32) return;
       const want = Math.cbrt(g[a] / g[b]);
       const got = sizeByName[a] / sizeByName[b];
       ok(Math.abs(got - want) / want < 0.14,
@@ -534,9 +582,13 @@ const run = async () => {
       if (list.length < 2) return;
       zonesChecked += 1;
       const heaviest = list.reduce((a, r) => (r.w > a.w ? r : a), list[0]);
-      const deepest = list.reduce((a, r) => (Math.abs(r.z) > Math.abs(a.z) ? r : a), list[0]);
-      ok(heaviest.n === deepest.n, zone + ': the heaviest item sits deepest, against the spine (' + heaviest.n + ')');
-      const spread = Math.max.apply(null, list.map((r) => Math.abs(r.z))) - Math.min.apply(null, list.map((r) => Math.abs(r.z)));
+      /* NEGATIVE is the back (`.glmpack-f-back` is at `translateZ(-pd/2)`), so
+         "hard against the spine" is the SMALLEST z \u2014 not the largest magnitude.
+         A magnitude test cannot tell the two apart, which is how the heaviest row
+         ended up drawn nearest the OUTER shell while the suite was green. */
+      const againstBack = list.reduce((a, r) => (r.z < a.z ? r : a), list[0]);
+      ok(heaviest.n === againstBack.n, zone + ': the heaviest item sits against the spine, at the lowest depth (' + heaviest.n + ')');
+      const spread = Math.max.apply(null, list.map((r) => r.z)) - Math.min.apply(null, list.map((r) => r.z));
       ok(spread > 10, zone + ': the items sit at genuinely different depths (spread ' + spread.toFixed(1) + 'px)');
     });
     ok(zonesChecked >= 2, 'at least two zones had several items to compare depths in (' + zonesChecked + ')');
@@ -561,6 +613,237 @@ const run = async () => {
       'every data-zone attribute is closed — an unterminated one swallows the rest of the tag',
       (html.match(/data-zone="[a-z]+>/g) || [])[0]);
     console.log('  ✓ the one orbitable view: same rows, shapes, derived height, deepest-is-heaviest');
+  }
+
+  /* ── 14. the LOAD CENTRE, and what the header claims about it ──────────────
+     The centre is MEASURED from the item layout the figure produced, and the band
+     it is compared against is guidance. So the assertions are about agreement
+     between the figure and the header, not about a number: a header that quotes a
+     centre the figure did not draw is the defect this whole group exists for. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+      { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' },
+      { name: 'Quilt 20F', category: 'Sleep', weight: 540, layer: 'bag' },
+      { name: 'Food 3 days', category: 'Cook', weight: 2300, layer: 'food' },
+      { name: 'Cook Set', category: 'Cook', weight: 800, layer: 'cookware' },
+      { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav', packZone: 'lid' },
+      { name: 'Snacks', category: 'Other', weight: 300, layer: 'accessory', packZone: 'belt' }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const sub = /<div class="glm-sub">[\s\S]*?<\/div>/.exec(html)[0];
+
+    ok(typeof m.cog === 'number' && m.cog >= 0 && m.cog <= 100, 'the load centre is measured and published on the model (' + m.cog + '%)');
+    ok(!!m.cogZone && PACK_ZONES.some((z) => z.id === m.cogZone), 'and the zone that sets it is named (' + m.cogZone + ')');
+    /* The header prints the SAME percentage the figure drew \u2014 one measurement,
+       two surfaces, and a header that re-derived it could disagree with the line
+       on screen. */
+    ok(new RegExp('>' + m.cog + '%</b>').test(sub), 'the header quotes the centre the figure drew (' + m.cog + '%)');
+    ok(/28\u201352%/.test(sub), 'and prints the aim band it is measured against, rather than grading it');
+    ok(/glm-cog-why/.test(sub) && sub.indexOf(m.cogZone) !== -1,
+      'and NAMES the zone that sets it, so an out-of-band reading is legible');
+    /* the pack's OWN comfort load is printed, not just a bare percentage */
+    ok(/14\.0 kg<\/b> comfort load/.test(sub), 'the comfort load prints the pack\u2019s own figure, not a bare percentage');
+    /* the reach tier: crown + lid + belt, measured, with no invented target */
+    const reachG = ['crown', 'lid', 'belt'].reduce((a, z) => a + (m.byZone[z] ? m.byZone[z].g : 0), 0);
+    ok(sub.indexOf(reachG >= 1000 ? (reachG / 1000).toFixed(1) + ' kg' : Math.round(reachG) + ' g') !== -1,
+      'the on-the-move tier is crown + lid + belt, measured (' + reachG + ' g)');
+
+    /* the guides: the aim band and the measured line, drawn BEHIND the stack */
+    ok(/class="glmpack-guides[^"]*"/.test(html), 'the guides layer is drawn');
+    ok(/class="glmpack-aimband"/.test(html) && /class="glmpack-aimtag"/.test(html), 'the aim band and its tag are both drawn');
+    ok(/class="glmpack-cogline"/.test(html) && /class="glmpack-cogdot"/.test(html), 'the measured load-centre line and dot are drawn');
+    /* the cogline must sit at the measured centre: the guides are built AFTER the
+       placement loop precisely so this cannot be the previous render's number. */
+    const cogTop = parseFloat(/class="glmpack-cogline" style="top:([0-9.]+)px/.exec(html)[1]);
+    const bodyH = parseFloat(/--glm-bh:([0-9.]+)px/.exec(html)[1]);
+    ok(Math.abs(cogTop / bodyH * 100 - m.cog) < 1.5,
+      'the drawn line is AT the measured centre (' + (cogTop / bodyH * 100).toFixed(1) + '% vs ' + m.cog + '%)');
+  }
+
+  /* ── 15. the FIGURE as a whole: slabs, faces, filter, and the HUD ──────────
+     Every one of these is a CLAIM the mockup makes and the shipped figure did
+     not: a band is a slab with thickness (drawn on both faces), the shell is a
+     box (six faces), the zone filter dims the FIGURE and not only the list, and
+     the named view angles and their zoom limits are real controls. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+      { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' },
+      { name: 'Quilt 20F', category: 'Sleep', weight: 540, layer: 'bag' },
+      { name: 'Food 3 days', category: 'Cook', weight: 2300, layer: 'food' },
+      { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav', packZone: 'lid' }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+
+    /* A band is a SLAB: drawn on BOTH the near and the far face, so turning the
+       pack separates the two rectangles. One rectangle stays a flat sticker. */
+    ok((html.match(/class="glmpack-slab" data-face="/g) || []).length === 6,
+      'each of the three body bands is drawn on BOTH faces \u2014 a slab, not a sticker');
+    /* The box is a BOX: all six faces, with the back one at -pd/2 (the spine
+       plane) and dashed, and the decoration on the OUTER face only. */
+    ['glmpack-f-back', 'glmpack-f-outer', 'glmpack-f-left', 'glmpack-f-right', 'glmpack-f-top', 'glmpack-f-bottom']
+      .forEach((f) => { ok(html.indexOf('class="glmpack-face ' + f + '"') !== -1, 'the box has a ' + f.replace('glmpack-', '') + ' face'); });
+    ok(/\.glmpack-f-back\{[^}]*translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2\)\)/.test(SRC), 'the back face is the spine plane (negative z)');
+    ok(/\.glmpack\[data-mode="outside"\] \.glmpack-decor\{display:block/.test(SRC),
+      'the shell decoration paints in `Outside` only \u2014 in `Both` the straps crossed the labels');
+    /* the HUD: three named angles, a zoom row with a LEVEL, and a reset. */
+    ok(['front', 'angled', 'side'].every((v) => html.indexOf('data-view="' + v + '"') !== -1),
+      'Front / Angled / Side are real buttons, not a free-form drag only');
+    ok(/data-zoom-level[^>]*>100%</.test(html) && /data-orbit-reset/.test(html), 'the zoom LEVEL and a reset are both present');
+    /* the zoom limits are a STATE, and a control that cannot act is disabled
+       rather than hidden \u2014 the level is printed on the same row. */
+    ok(/b\.disabled = \(dir > 0\) \? orbit\.zoom >= ZOOM_MAX : orbit\.zoom <= ZOOM_MIN/.test(SRC),
+      'the zoom buttons DISABLE at the limits instead of silently doing nothing');
+    ok(/if \(!e\.ctrlKey && !e\.metaKey\) return;/.test(SRC),
+      'wheel zoom needs a modifier \u2014 a bare wheel over a full-screen panel must still scroll it');
+    /* the READOUT, and the zone SOURCE it names. A placement that happened by
+       fallthrough must never read as a decided one. */
+    ok(/class="glmpack-readout"[^>]*aria-live="polite"/.test(html), 'the readout is a live region');
+    ok(/renderReadout/.test(SRC) && /srcDeclared/.test(SRC) && /srcDefault/.test(SRC),
+      'the readout names WHERE the zone came from (declared / layer / guess)');
+    /* the zone FILTER: a PRESENCE attribute, because `[data-sel]` matches on
+       presence \u2014 assigning '' would dim everything with nothing selected. */
+    ok(/if \(state\.zone\) n\.dataset\.sel = state\.zone; else delete n\.dataset\.sel;/.test(SRC),
+      'the zone filter DELETES `data-sel` when cleared, never sets it empty');
+    ok(/\.glmpack\[data-sel\] \.glmpack-item\{opacity:\.2/.test(SRC), 'a zone filter dims the FIGURE, not only the list');
+    /* The ROW LIST is the same selection, so it dims with the figure. This rule
+       was DEAD — it read `.glm-rows li.is-out` while the rows are
+       `<button class="glm-row">`, and nothing anywhere set `is-out` — so picking
+       a zone narrowed the pack and left every row at full strength: the figure
+       said "look here" and the list beside it said "everything". The assertion
+       pins the MARKUP SHAPE the selector has to match, because a rule aimed at
+       the wrong element type is exactly the defect and is invisible in a
+       screenshot. */
+    ok(/\.glm-rows \.glm-row\.is-out:not\(\.is-on\)\{opacity:0?\.34;\}/.test(SRC),
+      'the list rows dim with the filter — the selector matches the BUTTON the rows are');
+    ok(/class="glm-row[^"]*"[^>]*data-zone-row="/.test(html), 'every row carries the zone the filter judges it by');
+    ok(/if \(!state\.zone \|\| b\.dataset\.zoneRow === state\.zone\) b\.classList\.remove\('is-out'\);\s*else b\.classList\.add\('is-out'\);/.test(SRC),
+      'and `is-out` is actually SET and CLEARED, never a rule nothing writes');
+    /* and the LIST is grouped by zone, each group stating its own kg and share */
+    const groups = html.match(/class="glm-zonegroup" data-zonegroup="([a-z]+)"/g) || [];
+    ok(groups.length >= 3, 'the list is grouped by zone (' + groups.length + ' groups)');
+    ok(/class="glm-zonehead"[^>]*>[\s\S]*?class="glm-zsum">[0-9.]+ (kg|g) \u00b7 [0-9]+%/.test(html),
+      'each group header states that zone\u2019s own weight and share');
+
+    /* the two row-level states that are NOT about size */
+    ok(/class="glmpack-item[^"]*"[^>]*data-zeroweight="1"/.test(html) || /data-zeroweight="0"/.test(html),
+      'every item declares whether its weight is known');
+    ok(/data-heavy="1"/.test(html) || /data-heavy="0"/.test(html), 'the heaviest item in its zone is marked as such');
+    /* NINE guidance rules, and only rule 1 carries a SOURCE line \u2014 the one place a
+       rule points back at what the figure actually does. */
+    ok((html.match(/<li><b>[^<]*<\/b>/g) || []).length === 9, 'nine guidance rules, not five (' + (html.match(/<li><b>/g) || []).length + ')');
+    ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
+  }
+
+  /* ── 16. the CHECKS give DIFFERENT advice for the two failures ────────────
+     One sentence that named the range and stopped there told the reader the
+     number and nothing about which way to move the weight. The assertions read
+     the FALLBACK text, because the sandbox's `resolveText` is the interpolation
+     stand-in rather than the dictionary — a key name would never appear. */
+  {
+    const build = (rows) => {
+      const packed = {}; rows.forEach((i) => { packed[i.name] = true; });
+      const w = makeWorld({ items: rows, packed });
+      const m = w.buildModel();
+      return { html: w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' }), m };
+    };
+    const pack = { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 };
+    const corePct = (m) => (m.totalG ? Math.round(m.byZone.core.g / m.totalG * 100) : 0);
+
+    /* CORE OVER (`cookware` + `tent` are both core): a brick against the spine —
+       the fix is to move weight DOWN. */
+    const over = build([pack,
+      { name: 'Cook Set', category: 'Cook', weight: 3000, layer: 'cookware' },
+      { name: 'Tent 2P', category: 'Shelter', weight: 2000, layer: 'tent' }]);
+    /* CORE UNDER (crown + base only): the load is riding high — the fix is to
+       move it ACROSS. Same check, opposite problem, opposite sentence. */
+    const under = build([pack,
+      { name: 'Down Parka', category: 'Clothing', weight: 1500, layer: 'insulation' },
+      { name: 'Quilt 20F', category: 'Sleep', weight: 2000, layer: 'bag' },
+      { name: 'Food 3 days', category: 'Cook', weight: 2000, layer: 'food' }]);
+    ok(corePct(over.m) > 60, 'the OVER fixture really is over the core maximum (' + corePct(over.m) + '%)');
+    ok(corePct(under.m) < 25, 'the UNDER fixture really is under the core minimum (' + corePct(under.m) + '%)');
+    ok(/Move the densest items toward the base\./.test(over.html), 'a core over the maximum is told to move weight DOWN');
+    ok(/More of the load belongs against your spine\./.test(under.html), 'a core under the minimum is told to move it ACROSS');
+    ok(!/More of the load belongs/.test(over.html), 'and the "move it across" advice is NOT printed for the over case');
+    ok(!/Move the densest items toward the base\./.test(under.html), 'nor the "move it down" advice for the under case');
+
+    /* CROWN OVER: the swap that fixes it is named, not just the threshold. */
+    const crown = build([pack,
+      { name: 'Down Parka', category: 'Clothing', weight: 2000, layer: 'insulation' },
+      { name: 'Rain Shell', category: 'Clothing', weight: 1500, layer: 'shell' },
+      { name: 'Cook Set', category: 'Cook', weight: 200, layer: 'cookware' }]);
+    ok(/Swap it with something in the base\./.test(crown.html), 'an overloaded crown names the swap that fixes it');
+    /* SIDE: the reservoir move is named. */
+    const side = build([pack, { name: 'Bottle 1L', category: 'Other', weight: 900, layer: 'bottle' }]);
+    ok(/A reservoir against your back is the easy move/.test(side.html), 'weight at the edge names the reservoir move');
+    /* the guessed / unknown checks NAME their rows — a check that says "3 rows"
+       leaves the reader to go and find them. */
+    const named = build([pack,
+      { name: 'Mystery A', category: 'Other', weight: 0, layer: 'tool' },
+      { name: 'Mystery B', category: 'Other', weight: 0, layer: 'tool' }]);
+    ok(/Mystery A/.test(named.html) && /Mystery B/.test(named.html), 'a row the app cannot weigh is NAMED in the check, not just counted');
+    ok(/guessedMore/.test(SRC), 'and a long list is capped with an "and N more" tail rather than buried whole');
+  }
+
+  /* ── 17. every item is a BOX, not a card ────────────────────────────────
+     A z offset alone is invisible: seven flat rectangles rotate like seven
+     stickers, and the depth cue buys the reader nothing. Each box carries two
+     real side faces, and its THICKNESS is derived from its own edge \u2014 a fixed
+     depth would make the figure's volume claim a lie in the one place it
+     claims volume. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
+      { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' },
+      { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav' },
+      { name: 'Snacks', category: 'Other', weight: 300, layer: 'accessory' }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const boxes = html.match(/<button type="button" class="glmpack-item[^"]*"[\s\S]*?<\/button>/g) || [];
+    ok(boxes.length === m.rows.length, 'every row is a box (' + boxes.length + ' for ' + m.rows.length + ')');
+    ok(boxes.every((b) => (b.match(/class="glmpack-side glmpack-side-l"/g) || []).length === 1
+      && (b.match(/class="glmpack-side glmpack-side-r"/g) || []).length === 1),
+    'every item carries BOTH of its side faces');
+    ok(boxes.every((b) => /--glm-thick:\d+px/.test(b)), 'every item stamps its own thickness');
+    /* the two faces are decorative: hidden from assistive tech, and never
+       intercepting the tap that belongs to the item. */
+    ok(boxes.every((b) => (b.match(/class="glmpack-side glmpack-side-[lr]" aria-hidden="true"/g) || []).length === 2),
+      'the side faces are aria-hidden decoration, not extra content');
+    ok(/\.glmpack-side\{[^}]*pointer-events:none/.test(SRC), 'a tap still resolves to the item, never to its own edge');
+    /* THE THICKNESS FOLLOWS THE ITEM. A tent and a map are not drawn as
+       equally deep bricks; this is the assertion that keeps the volume cue
+       honest, and it is the half a "did you add a side face" check misses. */
+    const thickOf = (name) => {
+      const b = boxes.filter((x) => x.indexOf('data-row="' + name + '"') !== -1)[0] || '';
+      const t = /--glm-thick:(\d+)px/.exec(b);
+      return t ? Number(t[1]) : -1;
+    };
+    const tent = thickOf('Tent 2P'), map = thickOf('Map');
+    ok(tent > 0 && map > 0, 'both fixtures stamped a thickness (' + tent + ' / ' + map + ' px)');
+    ok(tent > map, 'a tent is drawn DEEPER than a map \u2014 thickness follows the item, not a constant (' + tent + ' > ' + map + ')');
+    ok(tent <= 30 && map >= 6, 'and it stays inside the clamp the renderer can carry (6\u201330px)');
+    /* the faces live in the SAME 3D scene \u2014 without preserve-3d the item
+       flattens its children and the sides vanish at any angle. */
+    ok(/\.glmpack-item\{[^}]*transform-style:preserve-3d/.test(SRC), 'the item keeps its children in the same 3D scene');
+    /* NO translateZ beside the rotate. A translateZ AFTER rotateY composes in
+       the ROTATED frame, where the new z axis is the old -x: it slides the face
+       to x=-thick/2 and opens a gap between the box\u0027s front and its side. The
+       hinge alone sweeps it back to z = 0 \u2026 -thick. */
+    ok(/\.glmpack-side-l\{[^}]*transform:rotateY\(90deg\);\}/.test(SRC)
+      && /\.glmpack-side-r\{[^}]*transform:rotateY\(-90deg\);\}/.test(SRC),
+    'each face is hinged on its own edge and swung back \u2014 no translateZ splitting it off the front');
   }
 
   done('GearLoadMapWidget.tests.js');
