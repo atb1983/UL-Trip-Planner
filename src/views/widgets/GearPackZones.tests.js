@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 
 import {
   PACK_ZONES, LAYER_TO_ZONE, DEFAULT_ZONE, isPackZone, assignPackZone,
-  packZoneIds, bodyZoneIds, attachmentZoneIds, summariseZones, populatedZones
+  packZoneIds, bodyZoneIds, attachmentZoneIds, summariseZones, populatedZones,
+  packZoneSource, PACK_BANDS, PACK_GUIDANCE
 } from './GearPackZones.mjs';
 
 const IDS = packZoneIds();
@@ -97,9 +98,74 @@ test('unknown input fails soft into core, which is never badly wrong', () => {
   assert.equal(assignPackZone({ layer: 42 }), DEFAULT_ZONE);
   assert.equal(DEFAULT_ZONE, 'core');
   // core is the zone against the spine: guessing base or crown could put a
-  // heavy item in the wrong third of the bag, core cannot.
-  assert.equal(assignPackZone({ layer: 'accessory' }), 'core');
+  // heavy item in the wrong third of the bag, so it cannot.
+  assert.equal(assignPackZone({ layer: 'other' }), 'core', '`other` is the deliberately unopinionated class');
+  assert.equal(assignPackZone({ layer: 'carry' }), 'core', 'and so is the pack itself, which is not in its own bag');
+  // …and a layer nobody has heard of lands there too, rather than nowhere.
+  assert.equal(assignPackZone({ layer: 'invented-next-year' }), 'core');
   assert.equal(assignPackZone({ layer: 'other' }), 'core');
+});
+
+test('dog gear goes low, DELIBERATELY and by name', () => {
+  // A reviewer meeting `dog -> base` with no dog in the sample data cannot tell a
+  // decision from a typo. Naming it here is what makes it checkable.
+  assert.equal(LAYER_TO_ZONE.dog, 'base', 'dog gear is ballast and packs low');
+  assert.equal(LAYER_TO_ZONE['dog-sleep'], 'base');
+});
+
+test('accessory is NOT the core default any more', () => {
+  // It had no table entry and fell through to `core`, so a closet full of small
+  // accessories silently inflated the core share and therefore the core verdict.
+  assert.ok(Object.prototype.hasOwnProperty.call(LAYER_TO_ZONE, 'accessory'),
+    'accessory must have an explicit entry rather than falling through');
+  assert.equal(assignPackZone({ layer: 'accessory' }), 'base',
+    'and it must not land in core, whose share the core check is computed from');
+});
+
+test('packZoneSource says how confident each placement is', () => {
+  assert.equal(packZoneSource({ layer: 'bag', packZone: 'lid' }), 'declared');
+  assert.equal(packZoneSource({ layer: 'bag' }), 'layer');
+  assert.equal(packZoneSource({ layer: 'not-a-layer' }), 'default',
+    'nothing decided this — the UI must be able to say so');
+  assert.equal(packZoneSource({ layer: 'bag', packZone: 'bogus' }), 'layer',
+    'a refused override falls back to the layer rule, not to "default"');
+  assert.equal(packZoneSource(null), 'default');
+});
+
+test('the SPACE bands and the MASS guidance are separate, and both declared', () => {
+  // The confusion this pins: the figure's core band is ~44% of the SPACE while
+  // the core check is about the core share of the MASS. Different quantities.
+  const sum = PACK_BANDS.reduce((a, b) => a + b.fraction, 0);
+  assert.equal(sum, 1, 'the three body bands must exactly fill the body');
+  assert.deepEqual(PACK_BANDS.map(b => b.zone), ['crown', 'core', 'base']);
+  // ORDER IS DELIBERATELY OPPOSITE between the two: PACK_BANDS is top-down (the
+  // order the figure draws them) and bodyZoneIds() is bottom-up (the order the
+  // 3D view stacks them, so the base sits at the bottom of the pack). They must
+  // cover the same ZONES; they must not be the same sequence.
+  assert.deepEqual(PACK_BANDS.map(b => b.zone).slice().sort(), bodyZoneIds().slice().sort(),
+    'the figure bands exactly the three zones the 3D view stacks');
+  assert.deepEqual(PACK_BANDS.map(b => b.zone), ['crown', 'core', 'base'],
+    'PACK_BANDS is top-down, because that is how the figure reads');
+  assert.deepEqual(bodyZoneIds(), ['base', 'core', 'crown'],
+    'bodyZoneIds is bottom-up, because that is how the pack stacks');
+  // Every zone the bands name must exist, and every body zone must be banded.
+  PACK_BANDS.forEach(b => assert.ok(isPackZone(b.zone), b.zone + ' must be a declared zone'));
+  bodyZoneIds().forEach(z => assert.ok(PACK_BANDS.some(b => b.zone === z), z + ' must have a band'));
+  // And the guidance is about mass, with a reason, not a bare number.
+  assert.ok(PACK_GUIDANCE.core.min > 0 && PACK_GUIDANCE.core.max > PACK_GUIDANCE.core.min);
+  assert.ok(PACK_GUIDANCE.crown.max > 0 && PACK_GUIDANCE.crown.max < 100);
+  assert.ok(PACK_GUIDANCE.base.min > 0 && PACK_GUIDANCE.base.min < 100);
+  assert.ok(PACK_GUIDANCE.comfort.maxPct === 100, 'comfort load is the one absolute ceiling');
+  Object.keys(PACK_GUIDANCE).forEach(k => {
+    assert.ok(PACK_GUIDANCE[k].why && PACK_GUIDANCE[k].why.length > 8, k + ' must say WHY it is a threshold');
+  });
+});
+
+test('the outside zone is labelled so a cold reader knows what it is', () => {
+  // "Strapped" reads as a condition, not a place. The id was always `outside`.
+  const out = PACK_ZONES.find(z => z.id === 'outside');
+  assert.equal(out.label, 'Outside');
+  assert.ok(!/strapped/i.test(out.label), 'the word on screen is the thing that was wrong');
 });
 
 test('assignPackZone is pure — the same input, the same answer, no mutation', () => {
