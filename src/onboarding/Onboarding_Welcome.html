@@ -1790,7 +1790,18 @@
   function globalGetSampleGearBreakdown() {
     const items = globalGenerateSampleGear();
     const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
-    const ORDER = ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion', 'Other'];
+    // The category order is GearTaxonomy's, not ours. This used to be a
+    // hand-written list of seven categories, and it was the copy that went
+    // stale: Backpack is a canonical PLANNED category (it leads the taxonomy's
+    // own ORDER), so the two Backpack items the starter closet generates fell
+    // through every group and vanished from the breakdown — the chips summed to
+    // 82 against a total of 84, and a pack the user is about to import simply
+    // was not in the "what does this contain" list. Asking the owner removes
+    // the second list, so a category added there appears here without an edit.
+    const FALLBACK_ORDER = ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion', 'Other'];
+    const ORDER = (tax && Array.isArray(tax.ORDER) && tax.ORDER.length)
+      ? tax.ORDER.slice()
+      : FALLBACK_ORDER;
     const counts = {};
     items.forEach(function (it) {
       // Item.category is a STORAGE id ending in the emoji (e.g. 'Clothing 🧥');
