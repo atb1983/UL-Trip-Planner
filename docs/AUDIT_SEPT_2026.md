@@ -18474,10 +18474,128 @@ that passes as unproven until something has been shown to make it fail.
 
 #### Notes / follow-ups
 
-- Probes: `.freebuff/glm-load-map.cjs` (61 checks), `.freebuff/gp-strat-pop-space.cjs` (14 checks). The popover probe needs
+- Probes: `.freebuff/glm-load-map.cjs` (61 checks **as measured then**; the scene was rebuilt afterwards and it now runs 60 —
+  §25.100), `.freebuff/gp-strat-pop-space.cjs` (14 checks). The popover probe needs
   `serviceWorkers: 'block'` in its browser context — the app's own service worker caches module URLs, and without it a re-run
   after a rebuild silently measures the **previous** build, which is how two rounds of "the fix did nothing" were wrong.
 - A 2D/3D Load Map was built and **removed from the working tree by a concurrent change** before it could be verified; it is
   not in this record and its model (`_packSummaryModel`, `gearRowWeight`, `GearPackZones`) is unaffected.
 - `audit:emoji-presentation` still WARNs on families migrated only part-way (the `⛅` bare-vs-selected family, and chrome
   glyphs in `CrewQuickEditor`, `InsightCard`, `MapView`). Those are warnings, not findings, and are the obvious next sweep.
+
+### §25.100 — Thirteen hand-written layer colours, a consumer that shipped without its producer, and five probe questions asked of markup that never existed
+
+Three defects with one shape: **a second copy of a fact that already had an owner, and nothing measuring whether the copy
+was still true.** Two were in the app; the third was in the instrument that was supposed to be looking at them.
+
+#### 1. A pack row's caption colour was a hand-copy of `LAYERS` (`88e5a574` → `e5ed457f`)
+
+`GearPackCore.LAYERS` is the owner: **31 entries**, each a `{ cls, label, color }`, and the render reads `color` for the
+3.5px layer strip. The CSS then kept its own copy of those colours as thirteen hand-written rules
+(`.gp-layer-strip.gp-ls-<layer> ~ .gp-info .gp-sub { color:#… }`). Measured rule by rule against the table:
+
+| drift | measured |
+|---|---|
+| classes with **no** rule | **20 of 31** — `carry, dog, dog-sleep, top, tarp, bivy, ground, stakes, stove, winter-fuel, cookware, filter, bottle, food, nav, first, light, repair, sun, other` |
+| rules naming a class LAYERS no longer has | **2** — `cook`, `companion` (those rows classify as `stove`/`cookware`/`…` and `dog`/`dog-sleep`) |
+| live rules carrying the **wrong** colour | **1** — `gloves` wore shell's `#93c5fd` while LAYERS says `#fda4af` |
+
+So twenty rows showed a **coloured strip beside an untinted caption**, including `carry` — the pack's own layer, added
+when the pack became a planned category (§25.85) — whose class had no rule at all. The drift was never one event: the
+wrong `gloves` hex is as old as the family.
+
+**The replacement landed in two halves, and the half that was visible broke the thing.** `88e5a574` — committed under a
+message about the strategy popover's row heights, which is why the regression was invisible in review — deleted the
+thirteen rules and left ONE rule — `.gp-item .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)) }` — and
+pointed the strip at the same property (`background:var(--gp-layer-color, currentColor)`). But **nothing set the
+property**: `git grep -- "--gp-layer-color" 88e5a574` matches that one file. The strip survived on its inline
+`background`, so the net effect was the exact opposite of the fix — the new rule's fallback is `var(--text-tertiary)`,
+i.e. **all 31 captions grey**. The obvious mid-flight reaction, restoring the thirteen rules, measures the symptom
+correctly and the cause not at all; it was reverted once the missing producer was named.
+
+`e5ed457f` is the producer. The colour moves onto the **row** as an inline custom property, read from the same
+`LAYERS[…].color` the strip already used, and the strip keeps only `data-gp-layer="<cls>"` and takes its `background`
+from the property. **The row, not the strip** — the strip and `.gp-info` are SIBLINGS, and a custom property inherits DOWN
+a subtree only, so a property set on the strip is out of scope for the caption beside it. One `LAYERS` entry now feeds
+both readings, so the family cannot drift again, and `data-gp-layer` keeps the layer name machine-readable for a probe
+without making it a styling hook. Specificity is unchanged from the rules it replaces (0,3,0) and the rule still sits
+after `.gp-item.gp-checked .gp-sub`, so a packed row keeps the caption colour it had.
+
+**What the test asserts is the CONTRACT, not one hex** — the row must carry `--gp-layer-color:#fdba74` *and*
+`data-gp-layer="active"` (the colour and the name travel together), and after **comments are stripped** no `gp-ls-`
+survives in the widget. Comment-stripping is load-bearing: the source must NAME the family it retired, so a raw text
+search matches the explanation of why it is gone, and an assertion a fix's own documentation can break is an assertion
+that gets "fixed" by deleting the comment.
+
+The comment the fix shipped with also carried a wrong number — "thirty-two" live layer classes where the table has
+**31**. Corrected in both files, with the measured breakdown written in place of the rounded claim (11 covered, 20
+uncovered, 1 wrong colour, 2 dead names).
+
+#### 2. Five of the Load Map probe's questions were asked of markup that does not exist
+
+`.freebuff/glm-load-map.cjs` measured the Pack Load Map on the served app. Run at `HEAD` against the same build it
+reports **47/59** — and all **12** failures are the probe's own selectors, not the widget's:
+
+| what it asked for | what the markup has | what it measured |
+|---|---|---|
+| `.glm-rows li.is-out` | the container is right, the element is not: `.glm-rows` holds `<button class="glm-row">`, and the filter's `is-out` class is on the button | `0` dimmed rows, always — so "it dims the rows in other zones" could not pass |
+| `.glmpack-orbit` (the rotate target) | `.glmpack-stage` | `{error:'no-orbit'}` for all six orbit checks (focus, rotate, announce, zoom, readout, reset) |
+| `.glmpack-items > button.glmpack-item` | the chips are `<button class="glmpack-item">` in the scene itself — `.glmpack-items` exists nowhere in the tree | `0` — so "the in-bag items are real `<button>`s" was reading a wrapper that does not exist |
+| `.glmpack-aside[data-zone]` | only the four zone HEADS (`.glmpack-att-head`) carry it — and one chip per packed row carries its own | **8** against an assertion of 4: a phantom duplicate instead of the question |
+| `/of the comfort load/` | `50% of the 14.0 kg comfort load` | a string the shipped copy no longer contains; the regex now states the share **and what it is a share of**, so a bare percentage with no denominator cannot satisfy it |
+
+Corrected: **60/60**. The one ADDED check is the mirror of a removed one. `.glmpack-orbit` was in the decoration list
+asserting `pointer-events: none` — and it is not decoration, it is the drag viewport, so a rig-level `none` inherited
+into it would kill the drag while every synthetic `.click()` still worked (the defect that file was written for). The
+list drops it and a new check asserts the stage computes `pointer-events: auto` (measured `auto`).
+
+Every one of these read plausibly, which is the point: a selector the markup does not have does not fail loudly, it
+reports `0` — and `0` is exactly what a "nothing is dimmed" assertion wants to see.
+
+#### 3. The landing page's weather glyph, and what the emoji selector would have cost
+
+`audit:emoji-presentation` was failing with **3 findings** (`chrome-icon-emoji`): `🌤️` U+1F324 is text-default, and in
+all three positions (`.feature-icon-emoji`, `.plugin-tile-icon`, `.plugin-line-icon`) the glyph is the element's **only**
+content, which is the rule's icon-position shape. Replaced by `⛅` U+26C5 — fully emoji-presentation, outside the
+text-default family, and the shape the app's own Conditions control already ships (`#td-env-forecast-btn`).
+
+The selector was a question, so it was measured through the audit's own return value rather than argued:
+
+| Landing ships | findings | warnings |
+|---|---|---|
+| `🌤️` (at `HEAD`) | **3** | 94 |
+| `⛅️` (selected) | 0 | **125** |
+| `⛅` (bare) — shipped | 0 | **94** |
+
+Both variants retire the findings. Selecting U+26C5 makes that file the tree's first *selected* site for the codepoint,
+and the audit's derived rule then warns at every BARE `⛅` in the symbol blocks — 31 of them. So it ships **bare**:
+identical rendering, and no new noise anywhere else in the app. (A first measurement of this delta double-counted the
+chrome warnings and reported 6 findings / 163 warnings; the table is the re-measurement.)
+
+#### Verification
+
+- `src/views/widgets/GearPackWidget.tests.js` — **1803 passed, 0 failed**, including the two contract rows above.
+- `.freebuff/gp-modal-audit.cjs` — **35/35**. This is the falsifier for item 1 and it was written as one: for every
+  **visible** strip it compares the caption's computed colour against the strip's background and names the layer. The
+  Edit Pack segment compared **7 rows, 0 mismatches**; Dead Weight and Summary compare 0 (no visible strips).
+- `.freebuff/glm-load-map.cjs` — **60/60** after the corrections; **47/59** at `HEAD` on the same build, every failure one
+  of the probe's own selectors (measured by running the `HEAD` probe from a copy over the same served app, not by reading
+  the diff).
+- `audit:emoji-presentation` — exit 0, **0 findings / 94 warnings** (was 3 findings).
+- `audit:landing` — `21 app plugin(s), 20 advertised, 20 listed + 6 tiles … 4 copy claim(s) over 8 evidence
+  predicate(s)`, exit 0. `src/views/Landing.ux.tests.js` **17/17**.
+- `npm run build` → `check:public-freshness` **OK, 487/487**; `check:html-scripts` 136 files / 244 scripts parse;
+  `eslint` clean on the two widget files; `prune:served` removed 0.
+
+#### Notes / follow-ups
+
+- **A probe should be re-measured before its verdict is believed in either direction.** Item 2 is the mirror of §25.99's
+  false truncation finding: there a *passing* check was unproven, here twelve *failing* ones were the instrument. Both
+  were only separable by running the old and new probe over the same build.
+- The remaining 94 emoji warnings are the documented part-way migrations (chrome glyphs in `CrewQuickEditor`,
+  `InsightCard`, `MapView`, and the symbol blocks that deliberately ship text glyphs). Warnings, not findings, and the
+  obvious next sweep.
+- The Load Map's 2D/3D build is gone (see §25.99's notes); this probe measures the single orbit scene, which is why its
+  check count moved from 61 to 60.
+- `data-gp-layer` is a data hook, not a styling contract. Nothing in the app's CSS may key on it; the caption colour is
+  the property's job, and the probe reads the attribute only to name a layer in a failure message.
