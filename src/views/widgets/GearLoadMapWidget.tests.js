@@ -846,6 +846,73 @@ const run = async () => {
     'each face is hinged on its own edge and swung back \u2014 no translateZ splitting it off the front');
   }
 
+  /* ── 18. the bag GROWS to contain what is packed in it ─────────────────
+     Group 11 pins that every row is DRAWN even when a pile is taller than
+     its band. That is right, and it made a second defect possible: a cap on
+     the band height meant the surplus was still PLACED, just above the bag's
+     own top edge — outside the shell, floating in mid-air, with nothing but a
+     dashed border. Measured at 44 rows in one zone: 10 of 45 items drawn
+     outside the pack. An item drawn outside the bag is a lie about where the
+     gear is, which is the one thing this figure exists to answer. */
+  {
+    const pack = { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 };
+    /* A pile far taller than any band's share, all in ONE zone. */
+    const many = [pack];
+    for (let i = 0; i < 44; i++) {
+      many.push({ name: 'Core bit ' + (i + 1), category: 'Cook & Hydration', weight: 120 + i * 9, layer: 'cookware' });
+    }
+    const packed = {}; many.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items: many, packed });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+
+    /* No cap: the band is as tall as its contents need. */
+    ok(!/BAND_MAX/.test(SRC.replace(/THE BAG GROWS[\s\S]*?\*\//, '')),
+      'no band-height cap remains \u2014 the bag grows instead of clipping its contents');
+    ok(/var h = Math\.max\(Math\.round\(BODY_H_FLOOR \* b\.fraction\), want\);/.test(SRC),
+      'a band is its declared share OR what the contents need, whichever is taller');
+
+    /* The derived body height carries the pile, so the bag CONTAINS it.
+       An item's `top` is ABSOLUTE: `placeBand` is handed `areaTop = b.y + CAP_H + 2`,
+       which already includes the band's own offset. Group 11's overlap check adds
+       `bandTop` again, which is harmless there (it only compares ordering) and
+       WRONG for a containment test \u2014 reading it that way reported 5 escapes in a
+       layout the browser draws with none. The bands stack, so the body height is
+       the bottom of the LAST band. */
+    const bandH = {};
+    let bodyBottom = 0;
+    (html.match(/data-zone-band="([a-z]+)"[^>]*style="top:(-?[0-9.]+)px;height:([0-9.]+)px/g) || []).forEach((chunk) => {
+      const zone = /data-zone-band="([a-z]+)"/.exec(chunk)[1];
+      const top = parseFloat(/top:(-?[0-9.]+)px/.exec(chunk)[1]);
+      const h = parseFloat(/height:([0-9.]+)px/.exec(chunk)[1]);
+      bandH[zone] = h;
+      bodyBottom = Math.max(bodyBottom, top + h);
+    });
+    ok(bodyBottom > 240, 'the body is TALLER than the old 240px cap \u2014 the pile is inside the bag (' + bodyBottom + 'px)');
+
+    /* Every drawn item lies within the bag's own extent. This is the assertion
+       the defect failed: it is about ABSOLUTE placement, not about whether the
+       row was drawn, so group 11 could not have caught it. */
+    const boxes = [];
+    (html.match(/class="glmpack-item[^"]*"[^>]*data-zone="([a-z]+)"[^>]*style="left:(-?[0-9.]+)px;top:(-?[0-9.]+)px;width:([0-9.]+)px;height:([0-9.]+)px/g) || [])
+      .forEach((chunk) => {
+        boxes.push({
+          zone: /data-zone="([a-z]+)"/.exec(chunk)[1],
+          y: parseFloat(/top:(-?[0-9.]+)px/.exec(chunk)[1]),
+          h: parseFloat(/height:([0-9.]+)px/.exec(chunk)[1])
+        });
+      });
+    ok(boxes.length === m.rows.length,
+      'the whole pile is still drawn \u2014 growth did not become pruning (' + boxes.length + ' of ' + m.rows.length + ')');
+    const escaping = boxes.filter((bx) => bx.y < -0.5 || (bx.y + bx.h) > bodyBottom + 0.5);
+    ok(escaping.length === 0,
+      'and not one of them is drawn OUTSIDE the bag \u2014 the defect this group exists for (' + escaping.length + ' escaping)');
+    /* The mark now means something a reader can act on: this zone wants more of
+       the bag than its share, rather than "a renderer ran out of room". */
+    ok(/data-overflow/.test(SRC) && /overflow: want > Math\.round\(BODY_H_FLOOR \* b\.fraction\) \+ 1/.test(SRC),
+      'the dashed mark means "wants more than its share", not "the renderer gave up"');
+  }
+
   done('GearLoadMapWidget.tests.js');
 };
 

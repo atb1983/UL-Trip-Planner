@@ -230,7 +230,6 @@ var BODY_W = 240, PACK_D = 118;
    ends up on a label. */
 var CAP_H = 20, V_PAD = 3, H_PAD = 5, GAP = 2;
 var EDGE_MAX = 54, EDGE_FLOOR = 32;
-var BAND_MAX = 240;
 /* PACK_BANDS is a FLOOR, not a fraction of the drawn height: a band is at least
    its share of this baseline and grows when its contents need the room. Treating
    the fractions as fixed is how a quilt ends up squeezed into 78px. */
@@ -359,8 +358,23 @@ function bandLayout(plans) {
   return (PACK_BANDS || []).map(function (b) {
     var plan = plans[b.zone];
     var want = plan ? plan.contentH + CAP_H + 2 + V_PAD : 0;
-    var h = Math.min(BAND_MAX, Math.max(Math.round(BODY_H_FLOOR * b.fraction), want));
-    var o = { zone: b.zone, y: y, h: h, plan: plan, overflow: want > h + 1 };
+    /* THE BAG GROWS TO CONTAIN WHAT IS PACKED IN IT. `BAND_MAX` used to cap a
+       band, and everything above the cap was still PLACED by `placeBand` — so a
+       zone holding more gear than 240px of wall drew its surplus ABOVE the bag's
+       own top edge: outside the shell, floating in mid-air, clipped by the
+       stage. Measured on the served app at 44 rows in one zone: 10 of 45 items
+       drawn outside the pack, and the only signal a dashed amber border. An
+       item drawn outside the bag is a LIE about where the gear is, and the whole
+       point of this figure is where the gear is.
+       So the cap is gone and `h` is the band the contents actually need. The
+       bandLayout comment already promised this ("a bag taller than the scene
+       scrolls rather than being silently clipped by it") and `--glm-bh` drives
+       the stage height, so the scene grows with the bag rather than clipping it.
+       `overflow` now means the honest thing: the contents need more than the
+       band's declared SHARE — which is guidance the reader can act on, not a
+       rendering failure. */
+    var h = Math.max(Math.round(BODY_H_FLOOR * b.fraction), want);
+    var o = { zone: b.zone, y: y, h: h, plan: plan, overflow: want > Math.round(BODY_H_FLOOR * b.fraction) + 1 };
     y += h;
     return o;
   });
@@ -1170,8 +1184,11 @@ function injectGearLoadMapStyles(doc) {
     '.glmpack-slab{position:absolute;left:0;right:0;border-radius:10px;border:1px solid currentColor;} ' +
     '.glmpack-slab[data-face="near"]{opacity:.62;transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
     '.glmpack-slab[data-face="far"]{opacity:.26;transform:translateZ(calc(var(--glm-pd,118px) / -2 + 1px));} ' +
-    /* A band whose contents need more room than `BAND_MAX` is MARKED, not
-       silently clipped: the anti-clipping rule is a visible state here. */
+    /* A band whose contents need more than its declared SHARE of the bag is
+       MARKED. The bag grows to hold them, so this is no longer a clipping
+       failure \u2014 it is the one place the figure says "this zone wants more of
+       the bag than it is used to getting", which is exactly what a packer
+       reorganising needs to see. */
     '.glmpack-slab[data-overflow]{border-style:dashed;border-color:#fbbf24;} ' +
     '.glmpack-band{position:absolute;left:0;width:100%;} ' +
     /* Pinned to the TOP of the band, inside the `CAP_H` strip the packer reserved
