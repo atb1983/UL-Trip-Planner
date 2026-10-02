@@ -6382,11 +6382,19 @@ as if the seed did not exist.
 comment the way other empty-surface entries do — or an unfinished wiring. This is a product
 decision, not a defect, and it belongs in the fixture's own comments rather than in a bug list.
 
-**4. Check the widget gallery's display maps against the fixture.** `__WIDGET_PLUGIN_ICONS` declares 28 keys and three of them
-(`nutrition`, `hydration`, `trends`) are not plugin ids; `__WIDGET_PLUGIN_LABELS` declares 18 and
-is missing 7. `audit:widget-plugins` validates the `pluginId` on catalogue entries but not the keys of
-these two maps, so the drift is currently invisible. Widening that gate is a small, self-contained
-change — and it is the kind of check that would have caught D5's dead family years earlier.
+**4. ~~Check the widget gallery's display maps against the fixture.~~ MEASURED, and two thirds of it was not a defect (§25.101).**
+The counts were right — `__WIDGET_PLUGIN_ICONS` declared 28 keys with three that are not plugin ids
+(`nutrition`, `hydration`, `trends`), `__WIDGET_PLUGIN_LABELS` declared 18 and was missing 7 — and the gate
+genuinely read neither map. What the counts did not say is **which** of them was drift. Measured: the icons map is
+**byte-equal to the fixture's `icon` for all 25 plugins** (no drift at all), the labels map is **not a stale copy but
+a deliberately shorter gallery vocabulary** (16 of 18 differ from the plugin `label` on purpose: `Weather` for
+`Detailed Forecast`, `Map` for `In-App Map`), and the 7 unlabelled plugins — `statusBar`, `ultralight`, `mock`,
+`adventureTeam`, `activities`, `network`, `notifications` — **own no widget and no registry meta**, so nothing can
+read a label for any of them and the fallback never fires. So the only real defect was **three phantom keys**, and
+the honest gate is narrower than "the maps must match the fixture": keys must be plugin ids, widget owners must be
+named and drawn, the icon map must equal the fixture (it is a copy), and the label TEXT must be left alone because it
+is a product decision. Shipped as check 7 in §25.101, with the phantom keys deleted and the source comment that
+promised enforcement replaced by the contract the gate actually enforces.
 
 **5. Verify D1 in the running app before shipping the refusal.** Every claim in §6 D1 is
 established from source, and the store behaviour is not in doubt — but whether a user *sees* the
@@ -18599,3 +18607,98 @@ chrome warnings and reported 6 findings / 163 warnings; the table is the re-meas
   check count moved from 61 to 60.
 - `data-gp-layer` is a data hook, not a styling contract. Nothing in the app's CSS may key on it; the caption colour is
   the property's job, and the probe reads the attribute only to name a layer in a failure message.
+
+### §25.101 — The gallery's plugin display maps were read by nobody, and two thirds of the "drift" was not drift
+
+§21 item 4 asked a small question — "check the widget gallery's display maps against the fixture" — and the answer
+needed three measurements before it could become a gate, because **the arithmetic was right and the diagnosis was not.**
+
+#### What was measured, and what it changed about the question
+
+| claim | measured | verdict |
+|---|---|---|
+| `__WIDGET_PLUGIN_ICONS` has drifted from the fixture | **25 of 25 byte-equal** to `plugin.icon`; the map has no drift at all | false |
+| three of its keys are not plugin ids (`nutrition`, `hydration`, `trends`) | true — and both read sites key on `w.pluginId`, which checks 1/5 already require to be a real plugin, so all three are **unreachable** | real, and inert |
+| `__WIDGET_PLUGIN_LABELS` is a stale copy missing 7 keys | it is **not a copy**: 16 of its 18 values deliberately differ from the plugin `label` (`Weather` for `Detailed Forecast`, `Map` for `In-App Map`, `System` for `System Core`) | false premise |
+| those 7 missing labels are a live defect | the 7 (`statusBar`, `ultralight`, `mock`, `adventureTeam`, `activities`, `network`, `notifications`) own **no gallery widget and no registry meta**, and own no AT/inspector panel either — so nothing can ask for one | unreachable today |
+| nothing polices these maps | a comment in the file claimed `scripts/audit-widget-plugin-mappings.mjs` enforced the ids; the gate read **neither** map, and its own docstring listed six checks, none of them these | real |
+
+So the honest contract is three different facts, and the gate says so instead of flattening them:
+
+- **`__WIDGET_PLUGIN_ICONS` is a COPY** of the fixture's `icon` (the generated `pluginList` carries the same value), so
+  it is held to **byte-equality**. A divergence is a second copy drifting, which is the only way a gate can catch it
+  before a user does — and the fixture is where a fix belongs.
+- **`__WIDGET_PLUGIN_LABELS` is NOT a copy.** It is the gallery's own shorter vocabulary, so the gate checks its
+  **shape** (every key a real plugin id; every widget-owning plugin present) and never its **words**. A gate that
+  policed the wording would have forced the fixture's longer names onto the gallery — a product change disguised as a
+  lint fix.
+- **`__WIDGET_PLUGIN_SVG` is twenty hand-written filenames** under `assets/svg/plugins/`, and a rename in the assets
+  directory breaks every gallery glyph at once while nothing else in the app notices. Every path must resolve to a
+  file that exists. All 20 do today; the check is what keeps that true.
+
+Three phantom keys deleted, and the comment that promised enforcement replaced by the contract the gate enforces.
+
+#### Why only widget OWNERS are required to have a label
+
+The gallery resolves a group header through `widget.gallery.plugin.<id>` → `__WIDGET_PLUGIN_LABELS` → the raw id, and
+`widget-renderer`'s icon lookup falls back to 🔌. So a plugin that owns a widget with no label is a header reading
+`adventureTeam`. The seven unlabelled plugins own nothing, so requiring all 25 to be labelled would demand 7 entries
+nothing reads — dead data that looks like coverage, which is the same defect as the phantom keys this change deleted.
+The pressure lands where it matters instead: **a widget added under any of the seven fails the gate** until it gets a
+label, which is the moment a label would first be read.
+
+#### Check 7, and the anti-no-op floor that makes it unfalsifiable-by-accident
+
+`auditDisplayMaps()` in `scripts/audit-widget-plugin-mappings.mjs`, wired into `check:all`/`check:gates` and `npm test`
+through the existing entry point. Five findings: `display-map-missing` (the map itself is not an object — a renamed
+global), `display-map-unknown-plugin`, `display-map-owner-unlabelled` / `owner-unglyphed`, `display-map-icon-drift`,
+`display-map-svg-missing-file`.
+
+Every one of those is a statement **about a corpus it read**, so the run also reports `stats` and fails below
+`DISPLAY_MAP_FLOORS` (20 plugins / 20 widgets / 10 owners / 10 labels / 20 icons / 10 svgs — sized with headroom,
+never to the exact count). The loader now returns the module's **whole window** rather than only `__WIDGETS_CATALOGUE`,
+so the maps come from the same evaluation as the catalogue: a second loader would be a second thing that can silently
+stop finding them. The CLI banner prints what it measured —
+
+```
+[audit:widget-plugins] OK — … (25 plugin(s), 29 gallery widget(s), 17 widget-owning plugin(s);
+display maps: 18 label(s), 25 icon(s), 20 brand svg(s))
+```
+
+— so a run over a smaller corpus is visible **in the log**, not only in the exit code.
+
+#### Verification
+
+- `scripts/audit-widget-plugin-mappings.tests.js` — all assertions pass, **nine new rows**: one per finding kind (a
+  phantom key in each of the two maps, an owner with no label, an owner with no icon, an icon that disagrees with the
+  fixture, an SVG that resolves to no file), the **renamed-map row** (a global the gate cannot read must fail, and must
+  trip its floor — not pass vacuously), and the floor assertions against a real corpus. Each row matches on the
+  **message text its own branch emits**, so a row can only pass if that branch ran.
+- The `tempCopy` helper now **throws when a mutation changes nothing**. Three rows in this file already carried a
+  comment about a needle that silently stopped matching; a `String.replace` that no-ops returns the input, so the row
+  asserts against the unmutated tree and passes for the wrong reason. A harness that cannot tell that apart from a
+  passing check is indistinguishable from a disabled gate.
+- Mutation-proved once, at the seam that matters: with the check-7 call replaced by an empty stub the suite **fails**
+  (`actual: 3, expected: 0` — the floors firing on the baseline), and passes again with the file restored
+  (sha256-checked restore, so the peer was never at risk).
+- `audit:widget-plugins` — OK, with the counts above. `retired-dashboard-widgets.tests.js` and `ids.tests.js` (the two
+  suites that evaluate the real catalogue) pass. `eslint` clean on both audit files (`widget-catalogue.mjs` is
+  eslint-ignored by design — a classic include). `npm run build` → `check:public-freshness` **OK, 487/487**.
+- `docs/widget-plugin-architecture.md` §5 now carries the three-map table, §7/§8's checklists tell a person adding a
+  widget or a plugin what the gate now demands of them, and §10 lists the new check and the floors.
+
+#### Notes / follow-ups
+
+- **A count is not a diagnosis.** Two of this item's four premises were false and one of the two real ones was inert;
+  all four were arithmetically correct. The audit's own §21 framing ("the drift is currently invisible") is corrected in
+  place rather than left to be quoted.
+- The remaining option, not taken: **derive** `__WIDGET_PLUGIN_ICONS` from the generated `pluginList` instead of gating a
+  copy. That is the better end state (§25.100's rule), but `pluginList` is published by `PluginCatalog.generated.html`,
+  inlined through `PluginsManager.html` — reading it from the catalogue at evaluation time would create exactly the
+  include-order coupling `audit:include-order` fails on, and at call time it means touching all six consumers. The gate
+  is the small slice; the derivation is a deliberate follow-up with its own include-order work.
+- `__WIDGET_ICON_SVG` (6 widget-id keys) and `__PANEL_ICON_SVG` (26 panel-id keys) are the same kind of hand-written map
+  in the same file and are **not** gated: the first is keyed by widget/Full-panel ids that live in no single registry,
+  and the second by rail panel ids. Measured clean today (every path resolves; the only "unknown" keys are tripSlot
+  aliases and Full-panel names). Widening check 7 to them needs a key registry to be authoritative about, which is a
+  separate piece of work rather than a line in this one.
