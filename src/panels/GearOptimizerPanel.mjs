@@ -618,6 +618,29 @@
     // Backpack items lead: they route to the Backpack main category before
     // any canonical check (user request: the pack is a first-class carry).
     if (_isBackpackItem(item)) return 'Backpack';
+    // ONE owner for "which category is this row": GearTaxonomy
+    // `resolveCategory`. This used to be a private copy of the same question,
+    // and the copies drifted: this one also matched the SUBCATEGORY string
+    // for 'clothing', so an item stored as `Clothing 🧥 > Sun Protection`
+    // stayed here in the Clothing column while the pack rendered it under
+    // Essentials — one row, two columns, and the optimizer's category rail
+    // disagreed with both the closet and the checklist (user report: "in the
+    // gear checklist some elements aren't shown in their right sections …
+    // after ankle liner socks the rest are still showing under clothing …
+    // i.e. sunscreen"). The hand-rolled list below is the DEGRADE path for a
+    // missing taxonomy bridge, not a second rule.
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    if (tax && typeof tax.resolveCategory === 'function' && tax.CATEGORIES) {
+      var resolved = tax.resolveCategory(item);
+      // Only a CANONICAL key answers here. `resolveCategory` deliberately
+      // passes an unknown label through as its raw text ('Footwear', so
+      // distinct legacy groups keep their own header), and this function's
+      // callers index `CATS[key].cols` with the result — a non-canonical key
+      // would render the row NOWHERE instead of in 'Other'. The legacy string
+      // list below stays the answer for that case.
+      if (resolved && Object.prototype.hasOwnProperty.call(tax.CATEGORIES, resolved)) return resolved;
+    }
     var cat = String(item.category || '').toLowerCase();
     var sub = String(item.subcategory || '').toLowerCase();
     if (cat.indexOf('clothing') !== -1 || sub.indexOf('clothing') !== -1) return 'Clothing';
@@ -4972,7 +4995,7 @@
   // LISTS the food rows (user: the summary "was not showing the Cook &
   // Hydration's food section"). Nothing is withheld from the reader to make a
   // total come out.
-  function _packSummaryModel() {
+  function _simPackRows() {
     var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
     // The simulated trip commits to ONE activity (the badge shows it):
     // Hiking when 'all' is selected, otherwise the active filter; 'any' for
@@ -4982,7 +5005,7 @@
 
     var packedWt = 0, wornWt = 0;
     var closetFoodG = 0;
-    var sectionsHtml = '';
+    var rows = [];
     // Shared seen-set: a Clothing item cross-reused into Sleep is packed
     // once (weight counted once) across the whole pack summary.
     var packSeen = {};
@@ -4996,6 +5019,101 @@
       var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
       var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, packSeen);
       if (!catItems.length) continue;
+      for (var ri = 0; ri < catItems.length; ri++) {
+        var rit = catItems[ri];
+        var rRole = _simRole(rit, catKey);
+        // _wtG parses the display weight ('150 g' / '124 g') — suggestions
+        // carry only wt, so _wtNum (weightNum-based) would count them as 0.
+        var rWt = _wtG(rit);
+        if (rRole === 'packed') packedWt += rWt;
+        else if (rRole === 'worn') wornWt += rWt;
+        else if (rRole === 'consumable') closetFoodG += rWt;
+        rows.push({
+          item: rit, cat: catKey, catIcon: cat.icon, role: rRole, wtG: rWt,
+          col: (LAYER_COLS[rit.layer] || NO_ENTRY).label || rit.layer,
+          // Suggestions are NOT in the closet — the summary assumes everything
+          // on the table is packed (user request), but the purple NOT-IN-CLOSET
+          // marker keeps the identity honest (same signal as the matrix chips).
+          isSug: !rit.raw,
+          brand: String(rit.brand || '').trim()
+        });
+      }
+    }
+    return { rows: rows, packedWt: packedWt, wornWt: wornWt, closetFoodG: closetFoodG };
+  }
+
+  // The projected pack, ROWS FIRST and markup second. The Pack Summary dialog
+  // and the Pack Load Map used to be two independent walks over the simulated
+  // table, and they disagreed: the summary listed what the temperature called
+  // for while the map read the ticked checklist, so opening the map from here
+  // showed an empty bag beside a full set of recommendations (user report). One
+  // projection, two renderers — and the map takes these rows verbatim rather
+  // than re-deriving a pack the table had already decided.
+  //
+  // `pack` is the Backpack row the projection chose, handed over so the map can
+  // name the bag without running its own carry-item search over a list that does
+  // not contain closet records.
+  function _simLoadMapPopulation() {
+    var proj = _simPackRows();
+    var pack = null;
+    for (var i = 0; i < proj.rows.length; i++) {
+      var r = proj.rows[i];
+      /* THE PACK ROW. Tested by CATEGORY, against the taxonomy's own
+         descriptor: `_isBackpackItem` routes a pack here (flag, name, or the
+         `>Pack` subcategory token) and the Backpack category has exactly one
+         column. Testing the layer key instead was measured to find nothing on a
+         populated fixture, because a CATALOG pack row carries no `layer` field —
+         so the map was handed rows and no bag, and the dialog fell back to
+         reading the checklist for a pack. */
+      if (pack || r.cat !== GTX_PACK.key) continue;
+      pack = {
+        name: r.item.name,
+        // A projected pack is a CATALOG row unless the user owns one, and a
+        // catalog row carries neither a capacity nor a comfort load. The map
+        // treats both as absent (its documented "state C"), so passing them
+        // through keeps it from inventing a verdict.
+        capacityL: r.item.capacityL != null ? r.item.capacityL : null,
+        comfortWeightG: r.item.comfortWeightG != null ? r.item.comfortWeightG : null
+      };
+    }
+    return {
+      rows: proj.rows.map(function (r) {
+        return {
+          name: r.item.name,
+          cat: r.cat,
+          // The map asks its own vocabulary for a weight only when it has to
+          // estimate one; a projected row has already been measured here, so
+          // the number travels rather than being derived a second time.
+          weightG: r.wtG,
+          layer: r.item.layer,
+          packZone: (r.item.raw && r.item.raw.packZone) || '',
+          role: r.role,
+          ghost: r.isSug
+        };
+      }),
+      pack: pack
+    };
+  }
+
+  function _packSummaryModel() {
+    var proj = _simPackRows();
+    var packedWt = proj.packedWt, wornWt = proj.wornWt, closetFoodG = proj.closetFoodG;
+    var sectionsHtml = '';
+    // Grouped for DISPLAY only, over the one projection's rows. Taxonomy order
+    // is the order `_simPackRows` already walked, so the sections come out in
+    // the same sequence this loop used to produce them.
+    var byCat = {};
+    for (var bi = 0; bi < proj.rows.length; bi++) {
+      var ck = proj.rows[bi].cat;
+      if (!byCat[ck]) byCat[ck] = [];
+      byCat[ck].push(proj.rows[bi]);
+    }
+    for (var ci = 0; ci < TAXONOMY.ORDER.length; ci++) {
+      var catKey = TAXONOMY.ORDER[ci];
+      var catRows = byCat[catKey];
+      if (!catRows || !catRows.length) continue;
+      var cat = CATS[catKey];
+      var catItems = catRows;
       // FOOD is a row of the kitchen, and it is SHOWN as one (user: the
       // Simulated Trip Pack Summary was "not showing the Cook & Hydration's
       // food section"). It used to be filtered out here on the argument that
@@ -5010,9 +5128,13 @@
       // ribbon's Consumables tile. The section header therefore counts the
       // gear it lists and says how much food is riding along, so the number on
       // screen and the rows on screen cannot quietly disagree.
+      //
+      // The roles and weights are READ here rather than recomputed: they are the
+      // projection's, and recomputing them was how this dialog and the Load Map
+      // came to describe different packs out of the same table.
       var gearCount = 0, foodCount = 0;
       for (var gc = 0; gc < catItems.length; gc++) {
-        if (_simRole(catItems[gc], catKey) === 'consumable') foodCount++;
+        if (catItems[gc].role === 'consumable') foodCount++;
         else gearCount++;
       }
 
@@ -5025,31 +5147,18 @@
         '<div class="summary-cat-items">';
 
       for (var i = 0; i < catItems.length; i++) {
-        var it = catItems[i];
-        var role = _simRole(it, catKey);
-
-        // _wtG parses the display weight ('150 g' / '124 g') — suggestions
-        // carry only wt, so _wtNum (weightNum-based) would count them as 0.
-        var wt = _wtG(it);
-        if (role === 'packed') packedWt += wt;
-        else if (role === 'worn') wornWt += wt;
-        else if (role === 'consumable') closetFoodG += wt;
-
-        var col = (LAYER_COLS[it.layer] || NO_ENTRY).label || it.layer;
-        // Suggestions are NOT in the closet — the summary assumes everything
-        // on the table is packed (user request), but the purple NOT-IN-CLOSET
-        // marker keeps the identity honest (same signal as the matrix chips).
-        var isSug = !it.raw;
-        var brand = String(it.brand || '').trim();
+        var r = catItems[i];
+        var it = r.item;
+        var role = r.role;
 
         sectionsHtml += '<div class="summary-item-row">' +
           '<div class="sum-item-left">' +
             '<span class="summary-item-visual" aria-hidden="true">' + _itemVisual(it, cat.icon) + '</span>' +
             '<div class="summary-item-copy">' +
               '<span class="summary-item-name">' + _esc(it.name) + '</span>' +
-              '<span class="summary-item-meta">(' + _esc(col) + ')' +
-              (brand ? ' <span class="summary-item-brand">' + _esc(brand) + '</span>' : '') +
-              (isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
+              '<span class="summary-item-meta">(' + _esc(r.col) + ')' +
+              (r.brand ? ' <span class="summary-item-brand">' + _esc(r.brand) + '</span>' : '') +
+              (r.isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
               '</span>' +
             '</div>' +
           '</div>' +
@@ -7259,12 +7368,23 @@
     // import the module). Resolved at CALL TIME, not captured here, because a
     // module script has no defined order against an inlined include. Read-only:
     // it never writes to the pack, so there is no refresh to run afterwards.
+    //
+    // The projected pack TRAVELS with the call. The map's own default population
+    // is the ticked `td_gear_checklist`, and a live simulator's recommendations
+    // are in this panel's in-memory state and never reach that key — so opening
+    // the map from here without an argument showed an empty bag beside a full set
+    // of recommendations (user report). `_simLoadMapPopulation()` is the SAME
+    // projection the Pack Summary renders, so the two surfaces cannot now
+    // describe different packs.
     var openLoadMapBtn = container.querySelector('#btn-open-sim-loadmap');
     if (openLoadMapBtn) {
       openLoadMapBtn.addEventListener('click', function () {
         var bridge = (typeof window !== 'undefined' && window.GearLoadMap) || null;
         if (!bridge || typeof bridge.open !== 'function') return;
-        try { bridge.open(); } catch (_) { /* no modal host — stay put */ }
+        var population = null;
+        try { population = _simLoadMapPopulation(); } catch (_) { population = null; }
+        if (!population || !population.rows.length) return;
+        try { bridge.open(population); } catch (_) { /* no modal host — stay put */ }
       });
     }
     if (closePackBtn && packModal) {

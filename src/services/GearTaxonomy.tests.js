@@ -148,6 +148,142 @@ function run() {
   assert.deepEqual(norm(t.subs('Shelter')),
     ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'],
     'Shelter subs keep their canonical order');
+
+  // ── a subcategory that belongs to ANOTHER category ──────────────────
+  // The reported defect (user: "in the gear checklist some elements aren't
+  // shown in their right sections. after ankle liner socks (socks) the rest are
+  // still showing under clothing … i.e. sunscreen"). Measured with
+  // .freebuff/gp-sections2.cjs: a row stored as `Clothing 🧥 > Sun Protection`
+  // rendered in the Clothing group with NO section — `_rowSub` matches only
+  // that category's subs, so it fell to the flat tail, which paints right
+  // after the last section (Socks → Shoes → orphan), while the Essentials
+  // group's Sun Protection section was gone. Same shape, both directions.
+  assert.equal(t.resolveCategory({ name: 'Sunscreen SPF50', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' }), 'Essentials',
+    'a Clothing-stored sunscreen resolves to the category that owns Sun Protection');
+  assert.equal(t.resolveCategory({ name: 'Daily Sunscreen SPF50', category: 'Clothing', subcategory: 'Sun Protection' }), 'Essentials',
+    '…from the bare keys too, not just the emoji storage ids');
+  assert.equal(t.resolveCategory({ name: 'Headlamp', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Headlamp' }), 'Essentials',
+    'the rule is the general form, not a sunscreen special case');
+  assert.equal(t.resolveCategory({ name: 'Stove', category: 'Clothing', subcategory: 'Clothing 🧥>Stove' }), 'Cook & Hydration',
+    '…and it crosses categories in the other direction');
+  assert.equal(t.resolveCategory({ name: 'Bivy', category: 'Clothing', subcategory: 'Clothing 🧥>Bivy' }), 'Shelter',
+    'a Clothing-stored bivy lands in Shelter');
+
+  // Every canonical sub must be reachable by this rule EXCEPT the ones shared
+  // between two categories — an anti-no-op floor. Without it, a resolver that
+  // silently stopped matching reads exactly like a clean tree.
+  const SHARED = ['Bottoms', 'Accessories'];
+  let reachable = 0;
+  const unreachable = [];
+  for (const cat of Object.keys(t.CATEGORIES)) {
+    for (const sub of t.CATEGORIES[cat].subs) {
+      const owners = Object.keys(t.CATEGORIES).filter((k) => t.subs(k).some((s) => s.toLowerCase() === sub.toLowerCase()));
+      if (owners.length !== 1) continue;             // ambiguous → the rule must decline
+      if (t.resolveCategory({ name: 'X', category: cat, subcategory: cat + '>' + sub }) === owners[0]) reachable++;
+      else unreachable.push(cat + '>' + sub);
+    }
+  }
+  const uniqueSubs = Object.keys(t.CATEGORIES)
+    .flatMap((c) => t.CATEGORIES[c].subs)
+    .filter((s) => !SHARED.includes(s)).length;
+  assert.ok(uniqueSubs >= 20, 'the taxonomy still has a corpus to sweep (' + uniqueSubs + ' unique subs — is the enum truncated?)');
+  assert.ok(reachable >= uniqueSubs - 2, 'every uniquely-owned subcategory resolves to its owner (' + reachable + '/' + uniqueSubs + ')');
+  assert.deepEqual(unreachable, [], 'no uniquely-owned subcategory fails to resolve');
+
+  // ── and the three rules that keep it a correction, not a guess ───────
+  assert.equal(t.resolveCategory({ name: 'Base Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer' }), 'Clothing',
+    'a sub that matches this category’s OWN subs never moves it');
+  // AMBIGUITY has to be a stored sub that matches NONE of its OWN category's
+  // subs and MORE THAN ONE other category's. A 'Bottoms' row stored under
+  // Sleep does NOT test it — Sleep owns Bottoms, so the rule never runs (a
+  // mutation of the unique-owner guard passes that row, which is how the
+  // first version of this assertion read clean against a broken guard).
+  assert.equal(t.resolveCategory({ name: 'Spare bottoms', category: 'Other', subcategory: 'Bottoms' }), 'Other',
+    'Bottoms is owned by BOTH Clothing and Sleep, so the ambiguous case must decline, not pick one');
+  assert.equal(t.resolveCategory({ name: 'Spare bottoms', category: 'Other', subcategory: 'Accessories' }), 'Other',
+    '…and Accessories is shared by Clothing and Sleep too');
+  assert.equal(t.resolveCategory({ name: 'Odd extras', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Accessories' }), 'Shelter',
+    '…for any storing category, not just Other');
+  assert.equal(t.resolveCategory({ name: 'Sneaky Thing', category: 'Footwear', subcategory: 'Footwear>Shoes' }), 'Footwear',
+    'a NON-canonical category is never merged into another group (legacy labels keep their own header)');
+  assert.equal(t.resolveCategory({ name: 'Trail Runner', category: 'Clothing', subcategory: 'Clothing 🧥>Shoes' }), 'Clothing',
+    'a Shoes row under Clothing stays Clothing (the reported layout for the healthy case)');
+  assert.equal(t.resolveCategory({ name: 'No sub at all', category: 'Clothing' }), 'Clothing',
+    'no subcategory → no re-filing (the field simply is not present)');
+  assert.equal(t.resolveCategory({ name: 'Semi-joined', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer;Clothing 🧥>Sun Protection' }), 'Clothing',
+    'a multi-valued sub that DOES match this category’s own subs is left alone');
+  assert.equal(t.resolveCategory({ name: 'Array sub', category: 'Clothing', subcategory: ['Clothing 🧥>Sun Protection'] }), 'Essentials',
+    'the stored subcategory may be an array of tokens — the rule reads it too');
+  assert.equal(t.resolveCategory({ name: 'Solar', category: 'Essentials', subcategory: 'Essentials 🧭>Sun Protection' }), 'Essentials',
+    'the correct stored pair still resolves to itself (the fix is idempotent)');
+  assert.equal(t.resolveCategory({ name: 'Bag', category: 'Clothing', subcategory: 'Clothing 🧥>Pack' }), 'Backpack',
+    'the backpack rule still wins over the general subcategory rule (its own check runs first)');
+  // …and this is the case that DISCRIMINATES the two rules: 'Backpack' is the
+  // legacy sub token `isBackpackSubcategory` answers true for, but it is NOT
+  // the Backpack category's canonical sub ('Pack'), so the general rule alone
+  // would leave the row in Essentials. With the pack checks removed the row
+  // silently stops being a backpack — the exact defect those checks document.
+  assert.equal(t.resolveCategory({ name: 'Ranch 40', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Backpack' }), 'Backpack',
+    'the legacy Essentials>Backpack token still resolves to Backpack, which the general rule alone cannot see');
+
+  // ── correctedCategoryPair — the WRITE side of the same rule ──────────
+  // `resolveCategory` is the read answer; this is the stored pair that makes
+  // every surface reading the raw label agree with it. The Gear Closet groups
+  // from `_catLabel(item.category)` and the optimizer had its own copy of the
+  // question, so a read-only fix left one row in three groups.
+  const pair = (o) => norm(t.correctedCategoryPair(o));
+  assert.deepEqual(pair({ name: 'Sunscreen', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' }),
+    { category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Sun Protection' },
+    'a mispaired sunscreen is stored under the category that owns its sub, and the sub is re-parented');
+  assert.equal(pair({ name: 'Base Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' }), null,
+    'a correctly paired item is not rewritten (the heal must be dirty-detecting)');
+  assert.equal(pair({ name: 'Spare bottoms', category: 'Other', subcategory: 'Bottoms' }), null,
+    'the ambiguous case is not rewritten either — a heal must not guess where the read declines');
+  assert.equal(pair({ name: 'Sneaky', category: 'Footwear', subcategory: 'Shoes' }), null,
+    'a non-canonical category is never rewritten');
+  assert.equal(pair({ name: 'Kestrel 48', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }), null,
+    'a pack row is left to the backpack heal (it drops the Pack sub; this must not re-parent it)');
+  assert.equal(pair({ name: 'No sub', category: 'Clothing' }), null,
+    'no subcategory → nothing to correct');
+  assert.deepEqual(pair({ name: 'Multi', category: 'Clothing', subcategory: ['Clothing 🧥>Sun Protection', 'Clothing 🧥>Headlamp'] }),
+    { category: 'Essentials 🧭', subcategory: ['Essentials 🧭>Sun Protection', 'Essentials 🧭>Headlamp'] },
+    'an array subcategory stays an array, and every token is re-parented');
+  assert.deepEqual(pair({ name: 'Joined', category: 'Clothing', subcategory: 'Clothing 🧥>Sun Protection;Clothing 🧥>Headlamp' }),
+    { category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Sun Protection;Essentials 🧭>Headlamp' },
+    'a ;-joined subcategory string stays a ;-joined string');
+  assert.equal(pair({ name: 'Half-own', category: 'Clothing', subcategory: 'Clothing 🧥>Sun Protection;Clothing 🧥>Shell' }), null,
+    'a multi-valued sub that still contains one of THIS category’s own subs is left alone (same guard as the read rule)');
+  assert.deepEqual(pair({ name: 'Bare token', category: 'Clothing', subcategory: 'Sun Protection' }),
+    { category: 'Essentials 🧭', subcategory: 'Sun Protection' },
+    'a bare (unprefixed) token has no parent to move, so it is carried over verbatim');
+  // The pair and the read must NEVER disagree — that is the whole point of
+  // deriving one from the other rather than restating the rule.
+  for (const cat of Object.keys(t.CATEGORIES)) {
+    for (const sub of t.CATEGORIES[cat].subs) {
+      const owners = Object.keys(t.CATEGORIES).filter((k) => t.subs(k).some((s) => s.toLowerCase() === sub.toLowerCase()));
+      if (owners.length !== 1) continue;
+      const item = { name: 'X', category: cat, subcategory: cat + '>' + sub };
+      assert.equal(t.resolveCategory(item), owners[0], 'read: ' + cat + '>' + sub + ' → ' + owners[0]);
+      // 'Pack' is uniquely owned by Backpack, but the pair helper deliberately
+      // declines it: a pack row is relocated by appDataStore's backpack heal
+      // (which also drops the now-redundant 'Pack' sub), so re-parenting it
+      // here would fight that pass. Pinned above instead of swept here.
+      if (cat === 'Backpack' || owners[0] === 'Backpack') continue;
+      const p = t.correctedCategoryPair(item);
+      // A row stored under its OWN sub's owner is already correct, and "not
+      // rewritten" is the ONLY right answer for it — asserting a pair there
+      // would be asserting a rewrite of healthy data. The sweep's subject is
+      // the mispaired row: stored under a category that does NOT own the sub.
+      if (cat === owners[0]) {
+        assert.equal(p, null, 'a correctly stored ' + cat + '>' + sub + ' is not rewritten');
+        continue;
+      }
+      assert.ok(p && p.category === t.storageId(owners[0]),
+        'the stored pair agrees with the read for ' + cat + '>' + sub + ' (got ' + JSON.stringify(p) + ')');
+      assert.equal(t.normalizeCategory(p.category), owners[0],
+        '…and the healed pair reads back as the same group the read rule chose');
+    }
+  }
 }
 
 run();

@@ -833,7 +833,51 @@ const run = async () => {
     const tent = thickOf('Tent 2P'), map = thickOf('Map');
     ok(tent > 0 && map > 0, 'both fixtures stamped a thickness (' + tent + ' / ' + map + ' px)');
     ok(tent > map, 'a tent is drawn DEEPER than a map \u2014 thickness follows the item, not a constant (' + tent + ' > ' + map + ')');
-    ok(tent <= 30 && map >= 6, 'and it stays inside the clamp the renderer can carry (6\u201330px)');
+    ok(tent <= 34 && map >= 7, 'and it stays inside the clamp the renderer can carry (7\u201334px)');
+    /* A CLOSED BOX, not a shell. Two left/right faces left every item open at the
+       top and bottom, so tilting the bag showed the inside of a trough. Measured
+       on the served app, every row reported 2 of 4 faces at every angle; the
+       top/bottom walls are what make the depth read when the pack is pitched. */
+    ok(/class="glmpack-side glmpack-side-t"/.test(SRC) && /class="glmpack-side glmpack-side-b"/.test(SRC),
+      'each item carries a TOP and a BOTTOM wall, so it is a closed box');
+    /* The top wall must swing BACKWARD. rotateX maps (0,y,0) to (0,y\u00b7cos\u03b8,y\u00b7sin\u03b8): a
+       top-hinged face extends DOWNWARD (+y), so only -90\u00b0 sends it behind the
+       front face. +90\u00b0 folds it forward, in front of the label \u2014 a wall in
+       front of the text it is supposed to give depth to. */
+    ok(/\.glmpack-side-t\{[^}]*transform:rotateX\(-90deg\)/.test(SRC),
+      'the top wall swings backward, not forward over the label');
+    ok(/\.glmpack-side-b\{[^}]*transform:rotateX\(90deg\)/.test(SRC),
+      'and the bottom wall does the same');
+    /* Depth that survives the DEFAULT view. Every wall is hinged BACKWARD, so at
+       yaw 0 a wall is edge-on and projects to ~2px however deep the box is \u2014
+       measured on the served app, 2.0px mean visible wall at rest against 13.6px
+       at 40\u00b0. Geometry cannot fix that, so the FRONT face has to carry it, and it
+       has to be an inset shadow: `background` is stamped inline per item (zone
+       colour, or the loose-fill hatch), and an inline background beats any
+       stylesheet rule \u2014 a gradient emboss would have applied to nothing. */
+    /* Depth that survives the DEFAULT view. Every wall is hinged BACKWARD, so at
+       yaw 0 a wall is edge-on and projects to ~2px however deep the box is \u2014
+       measured on the served app, 2.0px mean visible wall at rest against 13.6px
+       at 40\u00b0. Geometry cannot fix that, so the FRONT FACE has to carry it, and the
+       mechanism is a PLATE inset inside a visible RIM of the wall colour \u2014 a
+       structural cue rather than a shading one.
+
+       A shading approach was tried first and MEASURED as not working: an inset
+       box-shadow bevel scored 2 of 7 items as bevelled and 3 as INVERTED, because
+       the item background is ~19% alpha and the bag interior behind dominates
+       whatever the face does. That is why this is a plate and not a gradient. */
+    ok(/class="glmpack-plate"/.test(SRC), 'each item carries a front PLATE, inset inside the box edge');
+    ok(/\.glmpack-plate\{[^}]*inset:var\(--glm-bevel/.test(SRC), 'the plate is inset by a bevel, so a rim of the wall colour shows');
+    /* And the LABEL must not be inset with it: an earlier attempt shrank the
+       label container, which would have re-fitted every name in the bag for a
+       rendering change. The rim is decorative chrome around the text. */
+    ok(/\.glmpack-in\{[^}]*inset:0/.test(SRC),
+      'the label keeps its full box \u2014 the rim costs no text width');
+    /* And the light must MOVE when the pack turns, or the boxes read as printed
+       cards at any angle: `applyOrbit` writes the gradient direction from the
+       yaw sign. */
+    ok(/--glm-face-dir/.test(SRC) && /rig\.style\.setProperty\('--glm-face-dir'/.test(SRC),
+      'the wall lighting follows the orbit, from the yaw sign');
     /* the faces live in the SAME 3D scene \u2014 without preserve-3d the item
        flattens its children and the sides vanish at any angle. */
     ok(/\.glmpack-item\{[^}]*transform-style:preserve-3d/.test(SRC), 'the item keeps its children in the same 3D scene');
@@ -966,6 +1010,155 @@ const run = async () => {
     const fm = full.buildModel();
     ok(!/class="glm-empty"/.test(full.bodyHtml(fm, { zone: '', row: '', sort: 'zone', mode: 'both' })),
       'a pack that HAS items never shows the empty state');
+  }
+
+  /* ── 17. AN EXPLICIT POPULATION (the Gear Optimizer's live simulator) ──────
+     The defect this pins (user report: "pack load map calling it from the gear
+     optimizer doesn't show any items … the gear optimizer live simulator IS
+     showing me recommendations"): the map's default population is the ticked
+     `td_gear_checklist`, and the simulator's recommendations live in the
+     panel's own in-memory state and never reach that key. The map therefore
+     rendered an empty bag beside a full set of recommendations, because there
+     was no seam through which they could arrive.
+
+     The assertions below are about the CONTRACT, not the pixels: a projected row
+     must appear with the weight the caller MEASURED (the map must not run a
+     second estimation engine over it), it must land in a zone by the same
+     vocabulary as a checklist row, and the dialog must say where the pack came
+     from rather than presenting advice as a record of the reader's own kit. */
+  {
+    /* The projected pack a simulator would hand over, in the map's row shape.
+       `static` and `acc` are the panel's engine layer keys, NOT `LAYERS[].cls`
+       — the exact vocabulary trap AGENTS.md §8 calls out. */
+    const projection = {
+      rows: [
+        { name: 'Kestrel 48', cat: 'Backpack', weightG: 1100, layer: 'carry', role: 'packed', ghost: false },
+        { name: 'Down Parka', cat: 'Clothing', weightG: 450, layer: 'static', role: 'packed', ghost: false },
+        { name: 'Rain Shell', cat: 'Clothing', weightG: 320, layer: 'shell', role: 'packed', ghost: true },
+        { name: 'Trail Runner', cat: 'Clothing', weightG: 600, layer: 'shoes', role: 'worn', ghost: false },
+        { name: 'Buff', cat: 'Clothing', weightG: 55, layer: 'acc', role: 'packed', ghost: true },
+        { name: 'Quilt 20F', cat: 'Sleep', weightG: 540, layer: 'bag', role: 'packed', ghost: false },
+        { name: 'Food 3 days', cat: 'Cook & Hydration', weightG: 2300, layer: 'food', role: 'consumable', ghost: false }
+      ],
+      pack: { name: 'Kestrel 48', capacityL: 48, comfortWeightG: 14000 }
+    };
+    /* A closet + checklist that is EMPTY — the exact state the report describes:
+       the simulator is full, the checklist holds nothing. */
+    const w = makeWorld({ items: [], packed: {} });
+
+    ok(w.buildModel().rows.length === 0, 'the fixture reproduces the report: the ticked checklist is empty');
+    ok(!w.buildModel().packName, 'and it has no pack, so nothing can be drawn from it');
+
+    const m = w.buildModel(projection);
+    ok(m.rows.length === 5, 'every projected PACKED row is placed, not dropped (' + m.rows.length + ' of 7)', m.rows.length);
+    ok(m.rows.some(r => r.name === 'Down Parka'), 'the projected rows are the ones on screen');
+    ok(!m.rows.some(r => r.name === 'Trail Runner'), 'WORN stays out of the bag on a projected pack too');
+    ok(m.rows.some(r => r.name === 'Food 3 days'), 'and CONSUMABLES stay in, as on the checklist path');
+    /* The PACK travels as one of the projection's rows (the Pack Summary lists
+       it), so the map is where "the bag is not inside itself" has to be decided.
+       Drawing the pack in the crown of itself is the one placement no reader
+       would call an answer. */
+    ok(!m.rows.some(r => r.name === 'Kestrel 48'), 'and the PACK is not drawn inside itself');
+
+    /* The weight is the caller's NUMBER. The map's `gearRowWeight` asks a gear
+       engine this row was never in, so re-estimating here would print a
+       confident-looking figure that is not the one the simulator showed. */
+    ok(m.rows.find(r => r.name === 'Down Parka').weightG === 450,
+      'a projected row keeps the weight the caller measured');
+    ok(m.totalG === 450 + 320 + 55 + 540 + 2300, 'and the bag totals from those same numbers (' + m.totalG + ')');
+
+    /* THE VOCABULARY. A `static` layer that missed `LAYER_TO_ZONE` would fall to
+       DEFAULT_ZONE and put the heaviest thing a hiker wears against their spine
+       — the wrong third of the bag, and a guess rendered as a decision. */
+    ok(m.rows.find(r => r.name === 'Down Parka').layer === 'insulation',
+      "the panel's `static` key is translated to the canonical `insulation` class");
+    ok(m.rows.find(r => r.name === 'Down Parka').zone === 'crown',
+      'so the static layer lands in the crown, not the default core');
+    ok(m.rows.find(r => r.name === 'Down Parka').source === 'layer',
+      'and the placement is reported as DERIVED, not guessed');
+    ok(m.rows.find(r => r.name === 'Buff').layer === 'accessory',
+      "the panel's `acc` key is translated to the canonical `accessory` class");
+    ok(m.rows.find(r => r.name === 'Buff').zone === 'base', 'so an accessory lands in the base');
+    ok(m.rows.find(r => r.name === 'Rain Shell').ghost === true,
+      'a NOT-IN-CLOSET suggestion keeps the ghost marker the checklist path gives it');
+    ok(m.rows.find(r => r.name === 'Food 3 days').zone === 'base', 'food is ballast on this path too');
+
+    /* The pack travels rather than being re-derived from a list of projected
+       rows that contains no closet records for _isCarryItem to search. */
+    ok(m.packName === 'Kestrel 48', 'the caller\'s pack is the bag the map names');
+    ok(m.comfortG === 14000, 'with its comfort load, so the verdict is measured not withheld');
+
+    /* HONESTY. The same geometry is drawn for both populations, so nothing on
+       screen distinguishes advice from a record of the reader's own kit. */
+    ok(m.origin === 'simulator', 'a projected model says it is projected');
+    ok(w.buildModel().origin === 'checklist', 'and the ticked one says it is the checklist');
+    const ph = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/Projected by the Gear Optimizer/.test(ph), 'and the dialog STATES the provenance on open');
+    ok(/class="glmpack-item"/.test(ph), 'the projected rows are actually drawn as items');
+
+    /* The empty state must not send a simulator reader to a panel they never
+       opened, for a checklist that would not produce the pack they were shown. */
+    const simEmpty = w.buildModel({ rows: [], pack: projection.pack });
+    const sh = w.bodyHtml(simEmpty, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/Nothing projected for these conditions/.test(sh),
+      'a projected pack that is empty is named as EMPTY FOR THESE CONDITIONS');
+    ok(!/class="glm-empty"[^>]*><b>Nothing packed/.test(sh),
+      'and does NOT blame the ticked checklist for it');
+    ok(/simulator/i.test(sh), 'it points at the simulator instead');
+    /* A MALFORMED override must fail soft to the checklist, not to a crash and
+       not to an empty bag: a caller handing over junk must not blank the map. */
+    const junk = w.buildModel({ rows: 'not an array' });
+    ok(junk.origin === 'checklist' && junk.rows.length === 0,
+      'a malformed override falls back to the checklist population rather than throwing');
+  }
+
+  /* The alias table is read back out of the PANEL, so a third key that is not
+     already `LAYERS[].cls` cannot be added to one side and missed on the other.
+     This is the assertion that keeps the translation above from quietly becoming
+     a second vocabulary.
+
+     BOTH sides are read from their own source file rather than typed here. That
+     matters for the canonical set specifically: it is `GearPackCore`'s `LAYERS`,
+     NOT `GearPackZones.LAYER_TO_ZONE`, and the two are not the same list —
+     `socks`, `shoes` and `carry` are canonical classes that appear in no zone
+     entry. Reading the zone table instead reported three real classes as
+     unresolved, which is how a check like this turns into noise a maintainer
+     learns to ignore. */
+  {
+    const panelSrc = fs.readFileSync(path.join(HERE, '../../panels/GearOptimizerPanel.mjs'), 'utf8');
+    /* Scoped to the LAYER_COLS block: `key:` also appears on strategy modes
+       ('manual', 'recommended', 'ultralight') and on activity filters ('any'),
+       and an unscoped sweep folds those into the layer vocabulary. */
+    const colsBlock = (panelSrc.match(/var LAYER_COLS = \{([\s\S]*?)\n  \};/) || [])[1] || '';
+    const keys = [...colsBlock.matchAll(/key:\s*'([a-z-]+)'/g)].map((m) => m[1]);
+    const uniq = [...new Set(keys)];
+    ok(uniq.length >= 25, 'the panel really does publish a layer vocabulary (' + uniq.length + ' keys)', uniq.length);
+    ok(!uniq.includes('manual') && !uniq.includes('any'),
+      'and the sweep did not swallow strategy modes or activity filters');
+
+    /* The canonical classes, read from their OWNER: `LAYERS` in GearPackCore. */
+    const coreSrc = fs.readFileSync(path.join(HERE, 'GearPackCore.mjs'), 'utf8');
+    const layersBlock = (coreSrc.match(/var LAYERS = \{([\s\S]*?)\n  \};/) || [])[1] || '';
+    const clsKeys = new Set(
+      [...layersBlock.matchAll(/^\s*'?([a-z][a-z-]*)'?\s*:\s*\{\s*cls:/gm)].map((m) => m[1])
+    );
+    ok(clsKeys.size >= 30, 'GearPackCore really does publish the class vocabulary (' + clsKeys.size + ' classes)', clsKeys.size);
+    /* The floor that stops an empty read passing as a clean tree. */
+    ok(['carry', 'socks', 'shoes', 'insulation', 'accessory', 'food'].every((c) => clsKeys.has(c)),
+      'and it really was read (spot-check: carry, socks, shoes, insulation, accessory, food)');
+
+    const aliases = (SRC.match(/var LAYER_ALIASES = \{([^}]*)\}/) || [])[1] || '';
+    const aliased = [...aliases.matchAll(/([a-z-]+):\s*'([a-z-]+)'/g)].map((m) => [m[1], m[2]]);
+    /* Every panel key must EITHER already be canonical OR be aliased. */
+    const unresolved = uniq.filter((k) => !clsKeys.has(k) && !aliased.some(([a]) => a === k));
+    ok(unresolved.length === 0,
+      'every panel layer key resolves to a canonical class (alias or identity): ' + unresolved.join(', '), unresolved);
+    /* And every alias must be a real disagreement: it must fix a key that IS a
+       class but is spelled differently, so the table cannot rot into a copy. */
+    const bogus = aliased.filter(([a, b]) => a === b || clsKeys.has(a) || !clsKeys.has(b));
+    ok(bogus.length === 0,
+      'every alias fixes a genuine spelling mismatch onto a real class: ' + bogus.map((r) => r.join('->')).join(', '));
+    ok(aliased.length === 2, 'and it is the two keys the comments name (' + aliased.length + ')');
   }
 
   done('GearLoadMapWidget.tests.js');
