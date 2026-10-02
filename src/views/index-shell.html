@@ -1920,6 +1920,15 @@
     // bridge is a second door to one vocabulary, not a second vocabulary.
     import '/js/widgets/GearPackZones.mjs';
 
+    // The Pack Load Map (src/views/widgets/GearLoadMapWidget.mjs). The pack's
+    // footer button imports the module directly, but the Gear Optimizer's
+    // Explore card lives in an INLINED include that cannot import, so it
+    // reaches the dialog through the module's frozen `window.GearLoadMap`
+    // bridge at CALL TIME. Listed here for the same reason as GearPackZones
+    // above: a bridge that exists only because an unrelated consumer happened
+    // to load the module is not a bridge.
+    import '/js/widgets/GearLoadMapWidget.mjs';
+
     // The ONE resolver for a trip's distance across the alias family
     // (js/trip-distance.mjs: km / distanceKm / distance / missionParams.* /
     // tripDistance / estimatedDistance). Loaded here because every consumer is an

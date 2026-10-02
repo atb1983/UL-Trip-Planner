@@ -413,6 +413,9 @@
     "src/components/GearItemDetail.mjs": [
       "GearItemDetail"
     ],
+    "src/views/widgets/GearLoadMapWidget.mjs": [
+      "GearLoadMap"
+    ],
     "src/components/gearLibraryStore.js": [
       "__storageDiagnosticEmitted",
       "globalAdjustGearTableFont",
