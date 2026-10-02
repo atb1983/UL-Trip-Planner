@@ -17,7 +17,7 @@
   // Status enum: done | partial | open
   // Owners: S = source work, D = deployment/ops, P = product/privacy decision,
   //         B = browser/E2E evidence
-  "updated": "2026-08-29",
+  "updated": "2026-10-02",
   "prs": [
     { "id": "PR-R0.1", "title": "Secret hygiene and environment contract", "status": "done", "owners": ["S", "D"], "evidence": ["server/env-contract.js", "scripts/audit-secrets.mjs", ".github/workflows/security.yml"] },
     { "id": "PR-R0.2", "title": "Session, cookie, and security-header baseline", "status": "done", "owners": ["S", "D"], "evidence": ["server/security-baseline.js", "scripts/audit-static-surface.mjs"] },
@@ -57,6 +57,7 @@
     { "id": "PR-R5.5", "title": "Concurrency, browser-flow, and resilience test matrix", "status": "partial", "owners": ["S", "B"], "evidence": ["server/rpc-concurrency.tests.js"] },
     { "id": "PR-R5.6", "title": "Browser support, accessibility, and performance budgets", "status": "partial", "owners": ["S", "P", "B"], "evidence": ["docs/browser-support-matrix.md", "docs/accessibility-checklist.md"] },
     { "id": "PR-R5.7", "title": "Threat model, privacy, and telemetry decision record", "status": "done", "owners": ["S", "P"], "evidence": ["docs/threat-model.md", "docs/adr/ADR-001-telemetry-privacy-and-release-policy.md"] },
-    { "id": "PR-R5.8", "title": "Logging standardization and console hygiene", "status": "done", "owners": ["S"], "evidence": ["src/utils/Logger.mjs", "server/operational-log.js", "scripts/audit-console.mjs", "eslint.config.mjs", "vite.config.mjs"] }
+    { "id": "PR-R5.8", "title": "Logging standardization and console hygiene", "status": "done", "owners": ["S"], "evidence": ["src/utils/Logger.mjs", "server/operational-log.js", "scripts/audit-console.mjs", "eslint.config.mjs", "vite.config.mjs"] },
+    { "id": "PR-R5.9", "title": "WeatherNext forecast provider slice (second provider behind the IWeatherProvider seam)", "status": "open", "owners": ["S", "D"], "evidence": ["docs/adr/ADR-003-weathernext-forecast-provider-slice.md"] }
   ]
 }
