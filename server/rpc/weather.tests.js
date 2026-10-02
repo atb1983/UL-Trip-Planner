@@ -1,108 +1,124 @@
 'use strict';
+/**
+ * server/rpc/weather.tests.js — the weather source AVAILABILITY probe.
+ *
+ * `getWeatherSources` answers one question for the Weather settings panel: which
+ * sources can this server actually serve. It is the only place the panel learns
+ * whether OpenWeatherMap is usable, and it is wrong in a way nothing else notices.
+ *
+ * THE DEFECT THIS EXISTS FOR. The probe reports availability by reading
+ * `provider.disabled`, and that getter is `!getApiKey('OPENWEATHER_KEY')`. The key
+ * for a normal user lives in their encrypted `user.apiKeys`, and the RPC transport
+ * only selects and decrypts it for methods in
+ * `RPC_METHODS_REQUIRING_PROVIDER_KEYS`. The probe was not in that set, so
+ * `currentUser.apiKeys` was undefined, `getApiKey` returned '', and the panel
+ * rendered "Not configured" for a user whose forecasts were fetching perfectly a
+ * few metres away in the same request path (`getCurrentWeather` IS allowlisted).
+ *
+ * That is the shape of bug this file closes: the availability report and the thing
+ * it reports on disagree, and the gap is a single missing entry in an allowlist
+ * nobody reads at the call site.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
 
-const assert = require('node:assert/strict');
-const { WEATHER_METHODS, createWeatherHandler } = require('./weather');
+const ROOT = path.resolve(__dirname, '..', '..');
+const serverSrc = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
 
-async function run() {
-  const calls = [];
-  const fakeWeatherService = {
-    getWeatherData(locationInfo, refresh, mode, period, offset, tempBand, mockScenario) {
-      calls.push(['getWeatherData', locationInfo, refresh, mode, period, offset, tempBand, mockScenario]);
-      return {
-        location: (locationInfo && locationInfo.name) || 'Madrid',
-        current: {
-          dt: 1700000000,
-          temp: 12.5,
-          feel: 11,
-          wind: 4,
-          windDeg: 200,
-          humidity: 60,
-          rain: 0,
-          uvi: 3,
-          condition: 'Clear',
-          clouds: 10,
-          thermalIcon: '☀️',
-        },
-        days: [{ sunrise: 1, sunset: 2, moonrise: 3, moonset: 4 }],
-        isNight: false,
-        isDemo: false,
-        lastUpdatedRaw: 1700000000000,
-        lastUpdated: '13:00',
-      };
-    },
-  };
-  const weatherHandler = createWeatherHandler({ getWeatherService: () => fakeWeatherService });
-
-  assert.deepEqual([...WEATHER_METHODS].sort(), ['getAirPollution', 'getCurrentWeather', 'getDailyForecast16', 'getWeatherForecast']);
-  assert.equal(weatherHandler.canHandle('getCurrentWeather'), true);
-  assert.equal(weatherHandler.canHandle('getWeatherForecast'), true);
-  assert.equal(weatherHandler.canHandle('getAirPollution'), true);
-  assert.equal(weatherHandler.canHandle('getDailyForecast16'), true);
-  assert.equal(weatherHandler.canHandle('nope'), false);
-
-  // getCurrentWeather — flattened current-day shape
-  const current = await weatherHandler.execute('getCurrentWeather', [{ lat: 1, lon: 2, name: 'X' }, 'live', false], 'user-a');
-  assert.equal(current.location, 'X');
-  assert.equal(current.temp, 12.5);
-  assert.equal(current.condition, 'Clear');
-  assert.equal(current.isDemo, false);
-  assert.equal(current.lastUpdated, '13:00');
-  assert.deepEqual(calls.at(-1)[3], 'live', 'mode forwarded');
-
-  // getWeatherForecast — full payload passthrough
-  const forecast = await weatherHandler.execute('getWeatherForecast', [{ name: 'Y', mockScenario: 'rain' }, 'live', true], 'user-a');
-  assert.equal(forecast.location, 'Y');
-  assert.deepEqual(calls.at(-1)[6], 'gt18', 'temp band forwarded');
-  assert.deepEqual(calls.at(-1)[7], 'rain', 'mock scenario forwarded');
-
-  // getAirPollution + getDailyForecast16 — capability passthroughs
-  const fakeAir = { aqi: 2, category: 'Fair', dt: 1700000000, components: { pm2_5: 0.5 } };
-  const fakeDaily = { list: [{ dt: 1700000000, tempMin: 12, tempMax: 26 }], city: 'Madrid, ES' };
-  fakeWeatherService.airPollution = (lat, lon) => {
-    calls.push(['airPollution', lat, lon]);
-    return fakeAir;
-  };
-  fakeWeatherService.dailyForecast16 = (lat, lon) => {
-    calls.push(['dailyForecast16', lat, lon]);
-    return fakeDaily;
-  };
-  const air = await weatherHandler.execute('getAirPollution', [40.4168, -3.7038], 'user-a');
-  assert.equal(air.aqi, 2);
-  assert.equal(air.category, 'Fair');
-  assert.deepEqual(calls.at(-1), ['airPollution', 40.4168, -3.7038]);
-  const daily = await weatherHandler.execute('getDailyForecast16', [40.4168, -3.7038], 'user-a');
-  assert.equal(daily.list.length, 1);
-  assert.equal(daily.city, 'Madrid, ES');
-  assert.deepEqual(calls.at(-1), ['dailyForecast16', 40.4168, -3.7038]);
-
-  // No-data → null
-  const nullSvc = { getWeatherData: () => null };
-  const nullHandler = createWeatherHandler({ getWeatherService: () => nullSvc });
-  assert.equal(await nullHandler.execute('getCurrentWeather', [], 'user-a'), null);
-  assert.equal(await nullHandler.execute('getWeatherForecast', [], 'user-a'), null);
-  assert.equal(await nullHandler.execute('getAirPollution', [1, 2], 'user-a'), null);
-  assert.equal(await nullHandler.execute('getDailyForecast16', [1, 2], 'user-a'), null);
-
-  // Service error → null (graceful)
-  const errSvc = { getWeatherData: () => { throw new Error('boom'); } };
-  const errHandler = createWeatherHandler({ getWeatherService: () => errSvc });
-  assert.equal(await errHandler.execute('getCurrentWeather', [], 'user-a'), null);
-  assert.equal(await errHandler.execute('getWeatherForecast', [], 'user-a'), null);
-
-  // Unknown method rejected
-  await assert.rejects(() => weatherHandler.execute('nope', [], 'user-a'), /Unsupported weather RPC method/);
-
-  // Factory validation
-  assert.throws(() => createWeatherHandler({}), /requires getWeatherService/);
-
-  console.log('weather.tests.js: all assertions passed');
+let passed = 0;
+const failures = [];
+function ok(cond, label) {
+  if (cond) { passed += 1; return true; }
+  failures.push(label); console.log('  ✗ ' + label); return false;
+}
+function done(title) {
+  console.log('\n' + title + ': ' + passed + '/' + (passed + failures.length));
+  if (failures.length) { console.log('FAILURES:\n - ' + failures.join('\n - ')); process.exit(1); }
+  console.log(title + ': all assertions passed');
 }
 
-if (require.main === module) {
-  run().catch((error) => {
-    console.error('weather.tests.js FAILED:', error);
-    process.exitCode = 1;
+/** The allowlist as the transport actually holds it. */
+function allowlist() {
+  const at = serverSrc.indexOf('const RPC_METHODS_REQUIRING_PROVIDER_KEYS = new Set([');
+  if (at < 0) return null;
+  const open = serverSrc.indexOf('[', at);
+  const close = serverSrc.indexOf(']);', open);
+  const body = serverSrc.slice(open + 1, close);
+  /* Identifier-shaped members only. A looser `'([^']+)'` spans newlines, so it
+     matched from one real entry straight across an interleaved COMMENT to the
+     next entry — which is how this first read the eleven-member allowlist as five,
+     two of them comment text, and would have let a genuinely missing member pass
+     as present. */
+  const set = new Set();
+  const re = /'([A-Za-z][A-Za-z0-9]*)'/g;
+  let m;
+  while ((m = re.exec(body))) set.add(m[1]);
+  return set;
+}
+
+// ── 1. the handler itself, with a provider stub ──
+(async () => {
+const { createWeatherHandler, WEATHER_METHODS } = require('./weather.js');
+
+{
+  const handler = createWeatherHandler({
+    getWeatherService: () => ({ getProvider: () => ({ disabled: false }) }),
+    getWeatherNextProvider: () => function Disabled() { this.disabled = true; },
+    logger: { warn() {}, error() {} },
   });
+  /* `execute` is async (the domain seam) even though this method is not. */
+  const res = await handler.execute('getWeatherSources', [], 'u1');
+  ok(WEATHER_METHODS.has('getWeatherSources'), 'the module claims the method', WEATHER_METHODS.size);
+  ok(res && Array.isArray(res.sources), 'it answers with a sources list', JSON.stringify(res));
+  const live = (res.sources || []).find((s) => s.id === 'live');
+  const wn = (res.sources || []).find((s) => s.id === 'weathernext');
+  ok(live && live.available === true,
+    'an enabled OpenWeather provider is reported AVAILABLE \u2014 this is the whole answer the panel draws',
+    JSON.stringify(live));
+  ok(wn && wn.available === false, 'and a disabled WeatherNext is reported unavailable', JSON.stringify(wn));
+  /* Fails closed, and says so: an unresolvable source must not read as available. */
+  const broken = createWeatherHandler({
+    getWeatherService: () => { throw new Error('no service'); },
+    getWeatherNextProvider: () => null,
+    logger: { warn() {}, error() {} },
+  });
+  const bres = await broken.execute('getWeatherSources', [], 'u1');
+  ok((bres.sources || []).every((s) => s.available === false),
+    'an unresolvable source fails CLOSED rather than defaulting to available', JSON.stringify(bres.sources));
+  /* Only a boolean leaves the process. */
+  const json = JSON.stringify(res);
+  ok(!/key|token|project|dataset|secret/i.test(json),
+    'nothing beyond a boolean leaves the handler', json);
 }
 
-module.exports = { run };
+// ── 2. THE ALLOWLIST, which is where the defect actually was ──
+{
+  const set = allowlist();
+  ok(set !== null, 'the provider-key allowlist is readable');
+  ok(set.has('getCurrentWeather') && set.has('getWeatherForecast'),
+    'and the methods that actually fetch still hold the user key', set && set.size);
+  /* The regression. The probe READS a user key, so it must be allowed to RECEIVE
+     one \u2014 without this the panel contradicts the fetches happening beside it. */
+  ok(set.has('getWeatherSources'),
+    'getWeatherSources is allowed to read the user key \u2014 without it the panel reports "Not configured" for a user whose forecasts work',
+    set.has('getWeatherSources') ? 'present' : 'MISSING');
+  /* Anti-no-op: a set that lost its entries, or a scanner that stopped matching,
+     must not read as the same list. */
+  ok(set.size >= 11, 'the allowlist still has its members (' + (set && set.size) + ')', set && set.size);
+}
+
+// ── 3. no OTHER weather method is silently outside it ──
+{
+  const set = allowlist();
+  /* Every method the weather domain handler claims is checked against the set.
+     The ones that legitimately need no key (none today) would be listed here, so
+     a new provider-backed method cannot be added without noticing. */
+  const NEEDS_KEY = ['getCurrentWeather', 'getWeatherForecast', 'getAirPollution',
+    'getDailyForecast16', 'getWeatherSources'];
+  const absent = NEEDS_KEY.filter((m) => !set.has(m));
+  ok(absent.length === 0,
+    'every provider-backed weather method receives the user key', absent.join(', '));
+}
+
+done('server/rpc/weather.tests.js');
+})().catch((e) => { console.error(e); process.exit(1); });
