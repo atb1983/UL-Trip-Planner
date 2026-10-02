@@ -719,6 +719,33 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
   // demo payloads read as stale too, and a refresh there could only be a
   // dead affordance.
   var staleBtn = card.querySelector('#td-env-stale-badge');
+  /* THE REFRESH ACTION, ONE OWNER. The card has two entrances to it — the
+     header Stale chip and the button inside the empty strip — and they are the
+     SAME action: refresh the trip (the cells that are missing or stale, plus
+     the place the card is showing), falling back to the place-level fetch.
+     Two copies of that sequence is how the second one drifts.
+     The strip's button exists because the strip tells the user to refresh
+     (user report: "there is not refresh button"): the chip is visible only when
+     a payload is `stale` or the trip has gaps, and a card with NO payload has
+     neither — so the one control the copy pointed at was not on screen. An
+     affordance that only exists in one of the two states it describes is the
+     defect, not the copy. */
+  function _tdEnvDoRefresh() {
+    var state = tdGetState();
+    // The card has ONE refresh control, so it refreshes the WHOLE trip: the
+    // route cells that are missing or stale (never the fresh ones — which is
+    // what makes a second press free) plus the place the card is showing.
+    // A null return means the trip-wide seam declined (not live, no
+    // transport), so the place-level fetch keeps the old behaviour there.
+    if (typeof tdEnvRefreshTripForecast === 'function') {
+      try {
+        if (tdEnvRefreshTripForecast(null, state)) return;
+      } catch (_) { /* fall through to the place-level fetch */ }
+    }
+    if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
+      tdRefreshForecastForLocation(null, state, true);
+    }
+  }
   if (staleBtn && !staleBtn._wired) {
     staleBtn._wired = true;
     // The chip's LABEL, its visibility and its disabled state belong to the
@@ -728,20 +755,18 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       // The chip lives inside the card's toggle header — keep the click from
       // also collapsing the card (the header handler also skips <button>s).
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      var state = tdGetState();
-      // The card has ONE refresh control, so it refreshes the WHOLE trip: the
-      // route cells that are missing or stale (never the fresh ones — which is
-      // what makes a second press free) plus the place the card is showing.
-      // A null return means the trip-wide seam declined (not live, no
-      // transport), so the place-level fetch keeps the old behaviour there.
-      if (typeof tdEnvRefreshTripForecast === 'function') {
-        try {
-          if (tdEnvRefreshTripForecast(null, state)) return;
-        } catch (_) { /* fall through to the place-level fetch */ }
-      }
-      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
-        tdRefreshForecastForLocation(null, state, true);
-      }
+      _tdEnvDoRefresh();
+    });
+  }
+  /* The empty strip's own button. Wired the same way (a real <button>, so no
+     keydown shim), and its own LABEL/visibility belong to the renderer for the
+     same reason the chip's do. */
+  var emptyRefresh = card.querySelector('#td-env-empty-refresh');
+  if (emptyRefresh && !emptyRefresh._wired) {
+    emptyRefresh._wired = true;
+    emptyRefresh.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _tdEnvDoRefresh();
     });
   }
   // Demo-data badge → canonical API-key config flow (user request: same

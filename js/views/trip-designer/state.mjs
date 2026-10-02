@@ -719,6 +719,16 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
           <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
         </div>
+        <!-- THE REFRESH THE STRIP TALKS ABOUT. The strip says "Hit Refresh",
+             so the control it names has to be HERE: the header Stale chip only
+             renders when a payload is stale or the trip has coverage gaps, and a
+             card with no payload at all has neither (user report: "there is not
+             refresh button"). Shown only when a refresh can actually act
+             (tdForecastRefreshAvailable) — a button that cannot fetch is worse
+             than no button, and the copy beside it states that case instead. -->
+        <button type="button" class="td-env-empty-act" id="td-env-empty-refresh"
+          data-i18n="designer.env.refresh.act" data-i18n-aria-label="designer.env.refresh.ariaLabel"
+          aria-label="Fetch conditions for this location" hidden>Refresh</button>
       </div>
     </div>
     <!-- Day selector row (v2, user request): the day-selector chips.

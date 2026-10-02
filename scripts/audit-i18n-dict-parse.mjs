@@ -180,7 +180,12 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4.8K.
-       charcountMax:   790_000, // raised 768K → 790K (2026-10, i18n parity fix):
+       charcountMax:   805_000, // raised 790K → 805K (2026-10, Pack Load Map empty state
+     // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the
+     // raise, so the 790K cap was tripped by ~6.5K. Same reasoning as every prior
+     // raise: the bound exists to catch a runaway insertion or an accidental dict
+     // reset, not to cap localization. Headroom ~8.5K.
+     // (was) 790_000, raised 768K → 790K (2026-10, i18n parity fix):
      // added 4 missing EN keys for the Active Trip wrap CTA variants
      // (at.cta.returnToDashboardUpper / expeditionCompleteUpper /
      // finishTripWrap / finishTripWrapAria) that existed only in es.
