@@ -1961,6 +1961,10 @@
       isBackpack: prefill && prefill.isBackpack === true ? true : undefined,
       capacityL: (prefill && prefill.capacityL != null) ? prefill.capacityL : undefined,
       comfortWeightG: (prefill && prefill.comfortWeightG != null) ? prefill.comfortWeightG : undefined,
+      // Optional declared pack zone (GearPackZones.mjs). Empty = derive from the
+      // layer class, which is why this is carried as an empty-able string rather
+      // than a default: sending a default would silently override every row.
+      packZone: (prefill && prefill.packZone != null) ? String(prefill.packZone) : '',
       _forceCreate: true
     };
     window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
@@ -2508,6 +2512,22 @@
     // backpack too — the drawer opens, Counts As hides, Carry is forced.
     const _bpByCat = String(currentCategory).indexOf('Backpack') === 0;
     const currentIsBackpack = !!(itemData.isBackpack === true || _bpByName || _bpBySub || _bpByCat);
+    // The zone vocabulary arrives through the frozen `window.GearPackZones`
+    // bridge at CALL TIME (this is an inlined include: it cannot import, and a
+    // module script has no defined order against it). Read once here, at open.
+    const _packZones = (typeof window !== 'undefined' && window.GearPackZones) ? window.GearPackZones : null;
+    const _packZoneList = _packZones && Array.isArray(_packZones.PACK_ZONES) ? _packZones.PACK_ZONES : [];
+    const currentPackZone = (_packZones && typeof _packZones.isPackZone === 'function' && _packZones.isPackZone(itemData.packZone))
+      ? String(itemData.packZone) : '';
+    // The options are built from the ONE vocabulary rather than restated here: a
+    // hand-written copy of seven zone ids in a legacy include is a second owner
+    // of the thing this module exists to own, and it would drift the moment a
+    // zone is added. If the bridge is absent the select still renders, with only
+    // its "derive it" option — the field degrades to "no opinion" rather than
+    // offering zones that may not exist.
+    const _packZoneOptionsHtml = (selected) => _packZoneList.map(z =>
+      '<option value="' + String(z.id).replace(/"/g, '&quot;') + '"' + (z.id === selected ? ' selected' : '') + '>' +
+      String(z.label).replace(/</g, '&lt;') + '</option>').join('');
     const currentCapacityL = (itemData.capacityL != null && !isNaN(Number(itemData.capacityL))) ? Number(itemData.capacityL) : '';
     const currentComfortWeightG = (itemData.comfortWeightG != null && !isNaN(Number(itemData.comfortWeightG))) ? Number(itemData.comfortWeightG) : '';
     const currentWeightType = currentIsBackpack ? 0 : parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
@@ -2993,6 +3013,21 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
+          <!-- Pack zone: the ONE optional per-item pack field. It sits outside the
+               Backpack Specs group on purpose — a zone applies to every item, not
+               only to the pack itself, and lid / belt / outside are reachable only
+               through it (the map derives everything else from the layer class).
+               "Derive it" is the default rather than an empty control, because an
+               unset zone is the common case and a blank select reads as an error. -->
+          <div class="field-group" id="pack-zone-group">
+            <div class="field-label" style="font-size:11px;">Pack zone <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
+            <select id="edit-gear-pack-zone" class="gear-select" style="width:100%;">
+              <option value="">Derive it from the item type</option>
+              ${_packZoneOptionsHtml(currentPackZone)}
+            </select>
+            <span class="bp-spec-hint">Where this item goes in the Pack Load Map. Leave it on <b>Derive it</b> unless this one item is an exception — the map works out the rest from the item's type.</span>
+          </div>
+
           <!-- 7. Advanced / Optional Specs Drawer Toggle -->
           <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
             <span id="adv-toggle-text">✨ Optional Specs</span>
@@ -3419,6 +3454,10 @@
         onChange: (kg) => syncComfortUI(kg, true)
       }, { value: bpComfortKgVal !== null ? bpComfortKgVal : 10, unitSystem: 'kg', unit: 'kg',
           min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG, doc: topDoc });
+    }
+    const packZoneSelect = topDoc.getElementById('edit-gear-pack-zone');
+    if (packZoneSelect && packZoneSelect.addEventListener) {
+      packZoneSelect.addEventListener('change', () => { _gearFieldsTouched = true; });
     }
     const bpCapacityChip = topDoc.getElementById('bp-capacity-chip');
     if (bpCapacityChip) bpCapacityChip.addEventListener('click', (e) => togglePopover('bp-capacity-popover', e));
@@ -3893,6 +3932,11 @@
       ? Number(capacityRaw) : undefined;
     const comfortWeightG = (comfortRaw != null && String(comfortRaw).trim() !== '' && !isNaN(Number(comfortRaw)))
       ? Number(comfortRaw) : undefined;
+    // The declared pack zone. Sent as '' for "derive it", which the closet merge
+    // turns back into undefined — the empty string is a deliberate CLEARING, not
+    // an omission, so the two must not be conflated on the way through.
+    const _pzRaw = String(topDoc.getElementById('edit-gear-pack-zone')?.value || '').trim().toLowerCase();
+    const packZone = (_pzRaw && _packZones && typeof _packZones.isPackZone === 'function' && _packZones.isPackZone(_pzRaw)) ? _pzRaw : '';
     const effectiveWeightType = backpackFlag ? 0 : markedAsWeightType;
 
     const updatedItem = {
@@ -3907,6 +3951,8 @@
       // A backpack is always carried — the flag forces the hidden weight-type
       // input to 0 on save even if the UI was opened with a legacy value.
       markedAsWeightType: effectiveWeightType,
+      // The optional declared pack ZONE (GearPackZones.mjs). '' means derive it.
+      packZone: packZone,
       // Backpack-as-gear spec fields (undefined when the item isn't a
       // backpack or the fields were left blank).
       isBackpack: backpackFlag || undefined,

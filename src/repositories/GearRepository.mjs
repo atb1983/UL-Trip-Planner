@@ -286,6 +286,10 @@ export default class GearRepository {
     const idxIsBackpack      = findIdx(['isbackpack']);
     const idxCapacityL       = findIdx(['capacityl']);
     const idxComfortWeightG  = findIdx(['comfortweightg']);
+    // Optional declared pack ZONE ('base'|'core'|'crown'|'lid'|'belt'|'side'|
+    // 'outside'). Empty means "no opinion" — the map then derives the zone from
+    // the layer class instead. See src/views/widgets/GearPackZones.mjs.
+    const idxPackZone        = findIdx(['packzone']);
 
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
@@ -334,7 +338,8 @@ export default class GearRepository {
         // reads the sheets library — so this read is what survives a save.
         isBackpack: idxIsBackpack !== -1 && row[idxIsBackpack] ? String(row[idxIsBackpack]).trim() === '1' : undefined,
         capacityL: idxCapacityL !== -1 && String(row[idxCapacityL] == null ? '' : row[idxCapacityL]).trim() !== '' ? Number(row[idxCapacityL]) : undefined,
-        comfortWeightG: idxComfortWeightG !== -1 && String(row[idxComfortWeightG] == null ? '' : row[idxComfortWeightG]).trim() !== '' ? Number(row[idxComfortWeightG]) : undefined
+        comfortWeightG: idxComfortWeightG !== -1 && String(row[idxComfortWeightG] == null ? '' : row[idxComfortWeightG]).trim() !== '' ? Number(row[idxComfortWeightG]) : undefined,
+        packZone: idxPackZone !== -1 && String(row[idxPackZone] == null ? '' : row[idxPackZone]).trim() !== '' ? String(row[idxPackZone]).trim().toLowerCase() : undefined
       };
     }).filter(i => !!i.item);
   }
@@ -497,6 +502,7 @@ export default class GearRepository {
     const idxIsBackpack      = findIdxOrCreate(['isbackpack'], 'isBackpack');
     const idxCapacityL       = findIdxOrCreate(['capacityl'], 'capacityL');
     const idxComfortWeightG  = findIdxOrCreate(['comfortweightg'], 'comfortWeightG');
+    const idxPackZone        = findIdxOrCreate(['packzone'], 'packZone');
     let found = false;
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i];
@@ -523,6 +529,7 @@ export default class GearRepository {
         row[idxIsBackpack]      = updatedItem.isBackpack === true ? '1' : '';
         row[idxCapacityL]       = updatedItem.capacityL != null ? String(updatedItem.capacityL) : '';
         row[idxComfortWeightG]  = updatedItem.comfortWeightG != null ? String(updatedItem.comfortWeightG) : '';
+        row[idxPackZone]        = updatedItem.packZone != null && String(updatedItem.packZone).trim() !== '' ? String(updatedItem.packZone).trim().toLowerCase() : '';
         found = true;
         break;
       }
@@ -573,6 +580,7 @@ export default class GearRepository {
     const idxIsBackpack = findIdxOrCreate(['isbackpack'], 'isBackpack');
     const idxCapacityL = findIdxOrCreate(['capacityl'], 'capacityL');
     const idxComfortWeightG = findIdxOrCreate(['comfortweightg'], 'comfortWeightG');
+    const idxPackZone = findIdxOrCreate(['packzone'], 'packZone');
     const newName = (newItem.item || newItem.name || '').toString().trim();
     for (let i = 1; i < rows.length; i++) {
       const rowName = (rows[i][idxItem] || '').toString().trim();
@@ -601,6 +609,7 @@ export default class GearRepository {
     newRow[idxIsBackpack]      = newItem.isBackpack === true ? '1' : '';
     newRow[idxCapacityL]       = newItem.capacityL != null ? String(newItem.capacityL) : '';
     newRow[idxComfortWeightG]  = newItem.comfortWeightG != null ? String(newItem.comfortWeightG) : '';
+    newRow[idxPackZone]        = newItem.packZone != null && String(newItem.packZone).trim() !== '' ? String(newItem.packZone).trim().toLowerCase() : '';
     rows.push(newRow);
     await this.seedCategory(SHEETS.MASTER_GEAR, rows);
     return { success: true };

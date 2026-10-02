@@ -1902,6 +1902,14 @@
     // the legacy flat pair happens to mirror.
     import '/js/custom-activity.mjs';
 
+    // The ONE owner of the pack ZONE vocabulary (src/views/widgets/GearPackZones.mjs:
+    // the seven zones and the pure assignPackZone). Loaded here for the same
+    // reason — GearEditDialog is an INLINED include that cannot import, and it
+    // reaches the zone list through the module's frozen `window.GearPackZones`
+    // bridge at CALL TIME. The pack widget imports the module directly, so the
+    // bridge is a second door to one vocabulary, not a second vocabulary.
+    import '/js/widgets/GearPackZones.mjs';
+
     // The ONE resolver for a trip's distance across the alias family
     // (js/trip-distance.mjs: km / distanceKm / distance / missionParams.* /
     // tripDistance / estimatedDistance). Loaded here because every consumer is an

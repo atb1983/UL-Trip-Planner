@@ -1,0 +1,182 @@
+// GearPackZones.tests.js — the pack ZONE vocabulary and `assignPackZone`.
+//
+// Fixtures only, never the live tree or a live closet (AGENTS.md §6.5): the
+// point of this suite is to pin the RULE, and a rule asserted against whatever
+// the closet happens to hold is a rule that can be wrong and pass.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  PACK_ZONES, LAYER_TO_ZONE, DEFAULT_ZONE, isPackZone, assignPackZone,
+  packZoneIds, bodyZoneIds, attachmentZoneIds, summariseZones, populatedZones
+} from './GearPackZones.mjs';
+
+const IDS = packZoneIds();
+
+test('the vocabulary is exactly seven zones, in stack order', () => {
+  assert.equal(PACK_ZONES.length, 7);
+  assert.deepEqual(IDS, ['base', 'core', 'crown', 'lid', 'belt', 'side', 'outside']);
+  assert.deepEqual(PACK_ZONES.map(z => z.order), [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test('NOTHING is called top or bottom — those are live layer keys', () => {
+  // `LAYERS.top` is "Sleep top · Warmth" and `LAYERS.bottom` is "Bottom layer ·
+  // Legs". If a zone ever takes either name, one word means two things in the
+  // same panel. This is the assertion that stops it.
+  const banned = IDS.filter(id => id === 'top' || id === 'bottom');
+  assert.deepEqual(banned, [], 'a pack zone may not be named top or bottom');
+  // …and the layer table must therefore place BOTH sleep layers explicitly,
+  // rather than leaving them to the default by accident.
+  assert.equal(LAYER_TO_ZONE.top, 'base', 'LAYERS.top (a sleep top) is ballast, not crown geometry');
+  assert.equal(LAYER_TO_ZONE.bottom, 'base', 'LAYERS.bottom (leg layer) is ballast too');
+});
+
+test('the table is keyed on LAYERS[].cls, never on the label vocabulary', () => {
+  // AGENTS.md §8: `LAYER_LABELS` carries `acc`/`static` while `LAYERS[].cls`
+  // carries `accessory`/`insulation`/`other`. A key of `acc` here would be the
+  // documented confusion, and it would match nothing at runtime.
+  assert.ok(!Object.prototype.hasOwnProperty.call(LAYER_TO_ZONE, 'acc'),
+    '`acc` is the LABEL vocabulary, not the class vocabulary');
+  assert.ok(Object.prototype.hasOwnProperty.call(LAYER_TO_ZONE, 'accessory') === false
+    || LAYER_TO_ZONE.accessory !== undefined, 'accessory must resolve somehow');
+  // Every key must be a real layer class, and every real layer class that the
+  // table claims must actually exist.
+  const clsKeys = new Set(['active', 'insulation', 'shell', 'bottom', 'socks', 'shoes', 'gloves',
+    'pad', 'bag', 'tent', 'accessory', 'carry', 'dog', 'dog-sleep', 'top', 'tarp', 'bivy',
+    'ground', 'stakes', 'stove', 'winter-fuel', 'cookware', 'filter', 'bottle', 'food',
+    'nav', 'first', 'light', 'repair', 'sun', 'other']);
+  const unknown = Object.keys(LAYER_TO_ZONE).filter(k => !clsKeys.has(k));
+  assert.deepEqual(unknown, [], 'every key must be a real LAYERS[].cls value');
+});
+
+test('every layer class that means something resolves to a zone', () => {
+  // The 31 class keys, minus the three that are deliberately ambiguous and
+  // resolve to the default instead. Named here so adding a layer to
+  // GearPackCore.LAYERS forces a decision here rather than silently defaulting.
+  const mustResolve = ['bag', 'pad', 'tent', 'stove', 'cookware', 'filter', 'bottle', 'food',
+    'nav', 'first', 'light', 'repair', 'sun', 'shell', 'insulation', 'active', 'gloves',
+    'shoes', 'socks', 'dog', 'dog-sleep', 'tarp', 'bivy', 'ground', 'stakes', 'winter-fuel'];
+  const unresolved = mustResolve.filter(l => !isPackZone(assignPackZone({ layer: l })));
+  assert.deepEqual(unresolved, [], 'these layers must all resolve to a declared zone');
+});
+
+test('the derivation step places the load-bearing gear where it goes', () => {
+  // The placements a packing guide actually makes. If one of these moves, the
+  // map is giving advice the user would have to ignore.
+  assert.equal(assignPackZone({ layer: 'bag' }), 'base');        // sleeping bag low
+  assert.equal(assignPackZone({ layer: 'pad' }), 'base');        // pad low
+  assert.equal(assignPackZone({ layer: 'food' }), 'core');       // food central
+  assert.equal(assignPackZone({ layer: 'tent' }), 'core');       // tent central
+  assert.equal(assignPackZone({ layer: 'shell' }), 'crown');     // rain shell reachable
+  assert.equal(assignPackZone({ layer: 'first' }), 'crown');     // first aid reachable
+  assert.equal(assignPackZone({ layer: 'bottle' }), 'side');     // bottle at the edge
+});
+
+test('the declared override is step 2 and beats the derivation', () => {
+  assert.equal(assignPackZone({ layer: 'bag', packZone: 'lid' }), 'lid');
+  assert.equal(assignPackZone({ layer: 'food', packZone: 'belt' }), 'belt');
+  // Case and whitespace are the user's, not the store's.
+  assert.equal(assignPackZone({ layer: 'bag', packZone: '  LID ' }), 'lid');
+});
+
+test('an override the vocabulary does not declare is REFUSED, not obeyed', () => {
+  // The dangerous failure is a typo'd or retired zone silently blanking the
+  // derivation: the row would vanish from every zone while still being listed.
+  assert.equal(assignPackZone({ layer: 'bag', packZone: 'nope' }), 'base');
+  assert.equal(assignPackZone({ layer: 'bag', packZone: 'top' }), 'base',
+    '`top` is a layer key, not a zone, so it must not be honoured as one');
+  assert.equal(assignPackZone({ layer: 'food', packZone: 'middle' }), 'core');
+  assert.equal(assignPackZone({ layer: 'bag', packZone: 42 }), 'base');
+});
+
+test('unknown input fails soft into core, which is never badly wrong', () => {
+  assert.equal(assignPackZone(null), DEFAULT_ZONE);
+  assert.equal(assignPackZone(undefined), DEFAULT_ZONE);
+  assert.equal(assignPackZone({}), DEFAULT_ZONE);
+  assert.equal(assignPackZone({ layer: 'a-layer-from-the-future' }), DEFAULT_ZONE);
+  assert.equal(assignPackZone({ layer: 42 }), DEFAULT_ZONE);
+  assert.equal(DEFAULT_ZONE, 'core');
+  // core is the zone against the spine: guessing base or crown could put a
+  // heavy item in the wrong third of the bag, core cannot.
+  assert.equal(assignPackZone({ layer: 'accessory' }), 'core');
+  assert.equal(assignPackZone({ layer: 'other' }), 'core');
+});
+
+test('assignPackZone is pure — the same input, the same answer, no mutation', () => {
+  const item = Object.freeze({ layer: 'bag', packZone: 'lid' });
+  assert.equal(assignPackZone(item), 'lid');
+  assert.equal(assignPackZone(item), 'lid');
+  assert.deepEqual(Object.keys(item), ['layer', 'packZone'], 'the row is not mutated');
+});
+
+test('body zones and attachment zones are complementary and complete', () => {
+  assert.deepEqual(bodyZoneIds(), ['base', 'core', 'crown']);
+  assert.deepEqual(attachmentZoneIds(), ['lid', 'belt', 'side', 'outside']);
+  assert.deepEqual(bodyZoneIds().concat(attachmentZoneIds()), IDS,
+    'every zone is drawn in exactly one of the two representations');
+});
+
+test('summariseZones totals per zone and never loses a row', () => {
+  const rows = [
+    { name: 'Food', weightG: 2300, zone: 'core' },
+    { name: 'Tent', weightG: 1800, zone: 'core' },
+    { name: 'Bag', weightG: 780, zone: 'base' },
+    { name: 'Map', weightG: 120, zone: 'lid' }
+  ];
+  const s = summariseZones(rows);
+  assert.equal(s.totalG, 5000);
+  assert.equal(s.count, 4);
+  assert.equal(s.byZone.core.g, 4100);
+  assert.equal(s.byZone.core.n, 2);
+  assert.equal(s.byZone.base.g, 780);
+  assert.equal(s.byZone.lid.g, 120);
+  assert.deepEqual(s.unknownWeight, [], 'every row here has a real weight');
+  assert.deepEqual(populatedZones(s), ['base', 'core', 'lid'],
+    'populated zones come back in stack order, empty ones omitted');
+});
+
+test('a row the app cannot weigh is COUNTED and NAMED, not dropped', () => {
+  // This is the whole point of `unknownWeight`: a 0 g row must still appear in
+  // the list and in the count, or the zone shares quietly understate the bag.
+  const s = summariseZones([
+    { name: 'Chair', weightG: 0, zone: 'lid' },
+    { name: 'Cable', weightG: NaN, zone: 'crown' },
+    { name: 'Food', weightG: 1000, zone: 'core' }
+  ]);
+  assert.equal(s.count, 3, 'all three rows are counted');
+  assert.equal(s.totalG, 1000);
+  assert.deepEqual(s.unknownWeight.map(r => r.name), ['Chair', 'Cable']);
+  assert.equal(s.byZone.lid.n, 1, 'and the zero-weight row still occupies its zone');
+  assert.equal(s.byZone.crown.n, 1);
+});
+
+test('a row with no zone yet is resolved through assignPackZone', () => {
+  const s = summariseZones([{ name: 'Bag', weightG: 780, layer: 'bag' }]);
+  assert.equal(s.byZone.base.n, 1);
+  assert.equal(s.byZone.base.g, 780);
+});
+
+test('a row claiming a zone the vocabulary dropped still lands somewhere', () => {
+  const s = summariseZones([{ name: 'Ghost', weightG: 500, zone: 'retired-zone' }]);
+  assert.equal(s.count, 1);
+  assert.equal(s.byZone.core.g, 500, 'it falls into the default rather than vanishing');
+});
+
+test('summariseZones survives the empty and malformed cases', () => {
+  const empty = summariseZones([]);
+  assert.equal(empty.totalG, 0);
+  assert.equal(empty.count, 0);
+  assert.deepEqual(populatedZones(empty), []);
+  for (const zone of IDS) assert.equal(empty.byZone[zone].n, 0, 'every zone key exists even when empty');
+  // Nulls and non-objects must not throw — this runs on whatever the closet
+  // hands it, and a throw here would take the whole pack panel with it.
+  assert.doesNotThrow(() => summariseZones([null, undefined, 42, 'x', {}]));
+  assert.doesNotThrow(() => summariseZones(null));
+});
+
+test('a negative weight cannot make a zone total go backwards', () => {
+  const s = summariseZones([{ name: 'Bad', weightG: -500, zone: 'base' }]);
+  assert.equal(s.byZone.base.g, 0);
+  assert.equal(s.totalG, 0);
+  assert.equal(s.unknownWeight.length, 1, 'and it is reported as a row we cannot weigh');
+});

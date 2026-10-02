@@ -3550,6 +3550,10 @@
       isBackpack: item.isBackpack === true ? true : undefined,
       capacityL: item.capacityL != null ? item.capacityL : undefined,
       comfortWeightG: item.comfortWeightG != null ? item.comfortWeightG : undefined,
+      // The optional declared pack ZONE. Undefined means "no opinion", which is
+      // NOT the same as an empty string: the map derives a zone from the layer
+      // class instead of the user overriding it.
+      packZone: item.packZone != null ? item.packZone : undefined,
       price: item.price || '',
       quantity: (typeof item.quantity === 'number' && isFinite(item.quantity)) ? item.quantity : 1,
       unit: item.unit || 'g',
@@ -3775,6 +3779,13 @@
           }
           if (updatedItem.comfortWeightG != null && updatedItem.comfortWeightG !== '' && !isNaN(Number(updatedItem.comfortWeightG))) {
             merged.comfortWeightG = Number(updatedItem.comfortWeightG);
+          }
+          // An EMPTY packZone is a deliberate "derive it instead", so it is copied
+          // whenever the dialog sent the key at all — the opposite of the
+          // omission rule above, which exists so an unrelated edit cannot blank a
+          // backpack's spec. Clearing an override has to be possible.
+          if (typeof updatedItem.packZone !== 'undefined') {
+            merged.packZone = String(updatedItem.packZone || '').trim().toLowerCase() || undefined;
           }
           items[idx] = merged;
           window.cachedGearItems = items;
