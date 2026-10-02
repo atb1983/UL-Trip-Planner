@@ -27,12 +27,16 @@
  * `resolveCategory` additionally reclassifies a legacy 'Sleep' item whose
  * subcategory (or name) is a shelter element (Tent/Tarp/Bivy/Groundsheet/etc.)
  * into 'Shelter', so pre-existing saved 'Sleep 🛌 > Tent' rows keep rendering
- * correctly after the migration.
+ * correctly after the migration. It also generalises that rule: a stored
+ * subcategory that names a canonical sub of exactly one OTHER category, and
+ * none of its own category's subs, resolves to that category — so a sunscreen
+ * saved as `Clothing 🧥 > Sun Protection` files under Essentials instead of
+ * rendering as an orphan in the flat tail below the Clothing group.
  *
  * Usage:
  *   import { GearTaxonomy } from '/js/services/GearTaxonomy.mjs';
  *   GearTaxonomy.normalizeCategory('Nutrition 🍳') // → 'Cook & Hydration'
- *   GearTaxonomy.resolveCategory(item)             // Sleep→Shelter aware
+ *   GearTaxonomy.resolveCategory(item)             // subcategory-aware
  *   GearTaxonomy.label('Cook & Hydration')         // → 'Cook & Hydration'
  *   GearTaxonomy.icon('Essentials')                // → '🧭'
  *   GearTaxonomy.color('Shelter')                  // → '#60a5fa'
@@ -289,6 +293,36 @@ function _isShelterSub(sub) {
   return false;
 }
 
+/** Does `sub` name a canonical subcategory of `catKey`? Case-insensitive, and
+ *  segment-wise — a stored 'Clothing 🧥>Sun Protection' is compared on its last
+ *  segment, which is what `normalizeSubcategory` itself rewrites. */
+function _hasSub(catKey, segs) {
+  const m = CATEGORIES[catKey];
+  if (!m || !segs.length) return false;
+  return m.subs.some((s) => {
+    const t = String(s).trim().toLowerCase();
+    return segs.some((seg) => seg.toLowerCase() === t);
+  });
+}
+
+/** The ONE canonical category other than `exceptKey` whose subs own a segment
+ *  of `sub`, or null when none does — or when more than one does. Ambiguity is
+ *  a real answer here and must stay one: 'Bottoms' is a sub of BOTH Clothing
+ *  and Sleep and 'Accessories' of both Clothing and Sleep, so a guess would
+ *  move items between groups on a coin flip. */
+function _subOwnerExcept(sub, exceptKey) {
+  const segs = _tokenSegments(sub);
+  if (!segs.length) return null;
+  let owner = null;
+  for (const k of Object.keys(CATEGORIES)) {
+    if (k === exceptKey || k === 'Other') continue;
+    if (!_hasSub(k, segs)) continue;
+    if (owner && owner !== k) return null;
+    owner = k;
+  }
+  return owner;
+}
+
 /** Resolve an item's category, taking its subcategory + name into account.
  *  Legacy 'Sleep' items whose subcategory/name is a shelter element are
  *  reclassified into 'Shelter' (the pre-migration data stored tents as
@@ -307,6 +341,39 @@ function resolveCategory(item) {
   if (item.isBackpack === true) return BACKPACK.key;
   if (key === BACKPACK.key || key.indexOf('🎒') !== -1) return BACKPACK.key;
   if (key === 'Essentials' && isBackpackSubcategory(item.subcategory)) return BACKPACK.key;
+  // A subcategory that names a canonical sub of ANOTHER category — and none of
+  // this category's own — decides the category.
+  //
+  // This is the general form of the Sleep→Shelter rule above, and it exists
+  // because the category field alone is not trustworthy for every stored row.
+  // An item saved as `Clothing 🧥 > Sun Protection` (a sunscreen is a very
+  // ordinary thing to file beside the socks while adding gear, and the
+  // edit dialog falls back to the FIRST main category — Clothing — for any
+  // create with an empty or invalid prefill) used to render as an orphan at
+  // the BOTTOM of the Clothing group: `_rowSub` finds no match among
+  // Clothing's subs, so the row skipped every section and landed in the flat
+  // tail, which paints immediately after the last section. Measured: Clothing
+  // rendered Accessories → Gloves → Active Layer → Static → Shell → Bottoms →
+  // Socks → Shoes, then `Sunscreen SPF50` with no section of its own, while
+  // the Essentials group's Sun Protection section was gone (user report:
+  // "after ankle liner socks (socks) the rest are still showing under
+  // clothing … i.e. sunscreen"). The item is not misplaced data any more than
+  // a pre-migration tent was — it is the same rule the taxonomy already
+  // applies to one category, applied to all of them.
+  //
+  // Three rules keep this a correction rather than a guess:
+  //   • it only runs when the stored category is CANONICAL — a distinct legacy
+  //     label ('Footwear', 'Accessory') is never merged into another group;
+  //   • it only runs when the sub matches NONE of this category's own subs, so
+  //     a deliberately stored 'Clothing > Active Layer' never moves;
+  //   • it only runs on a UNIQUE other owner (see `_subOwnerExcept`).
+  if (isCanonical(key)) {
+    const segs = _tokenSegments(item.subcategory);
+    if (segs.length && !_hasSub(key, segs)) {
+      const owner = _subOwnerExcept(item.subcategory, key);
+      if (owner) return owner;
+    }
+  }
   return key;
 }
 
@@ -347,6 +414,64 @@ function storageId(key) {
   return m ? (m.label + ' ' + m.icon) : normalizeCategory(key);
 }
 
+/** Rewrite a stored subcategory value's PARENT segment, keeping every sub
+ *  token and the value's shape (array stays an array, a ';'-joined string
+ *  stays a string). A token with no `>` carries no parent to rewrite and is
+ *  left alone — inventing one would fabricate a subcategory. */
+function reparentSubcategoryValue(value, toParent) {
+  const one = (s) => {
+    const str = String(s == null ? '' : s);
+    const gt = str.lastIndexOf('>');
+    if (gt < 0) return str;                       // bare token: no parent to move
+    const sub = str.slice(gt + 1).trim();
+    return sub ? (toParent + '>' + sub) : str;    // an empty sub says nothing — keep it
+  };
+  if (Array.isArray(value)) return value.map(one).filter(Boolean);
+  if (typeof value === 'string' && value.trim()) {
+    return value.split(';').map(one).filter(Boolean).join(';');
+  }
+  return value;
+}
+
+/** The WRITE side of `resolveCategory`, for the one mispairing it corrects.
+ *
+ *  `resolveCategory` is the READ answer — "which group does this row belong
+ *  in" — and every seam that groups from the raw stored label (the Gear
+ *  Closet's `_computeGroups` reads `_catLabel(item.category)`, the Gear
+ *  Optimizer's `_catKeyFor` matches the raw string) answers a DIFFERENT
+ *  question from a different copy of the rule. A row stored as
+ *  `Clothing 🧥 > Sun Protection` therefore lands in the pack's Essentials
+ *  group and the closet's Clothing group at the same time, which is worse than
+ *  the orphan flat tail that started this: two surfaces, two answers, one row.
+ *
+ *  This returns the pair that makes the stored value say what every surface
+ *  already resolved it to — the canonical storage id of the owning category,
+ *  plus the subcategory tokens re-parented under it (`Clothing 🧥>Sun
+ *  Protection` → `Essentials 🧭>Sun Protection`), exactly as the gear edit
+ *  dialog re-parents a legacy `Sleep 🛌>Tent`. It is the same rule and the
+ *  same ambiguity guard `resolveCategory` uses, reached through the same two
+ *  helpers — so the read answer and the stored answer cannot drift.
+ *
+ *  @returns {{category: string, subcategory: *}|null} null when the stored
+ *    pair is already correct, so a caller can dirty-detect and stay idempotent.
+ */
+function correctedCategoryPair(item) {
+  if (!item) return null;
+  const key = normalizeCategory(item.category);
+  if (!isCanonical(key)) return null;              // a legacy label keeps its own group
+  const segs = _tokenSegments(item.subcategory);
+  if (!segs.length || _hasSub(key, segs)) return null;   // nothing mispaired
+  const owner = _subOwnerExcept(item.subcategory, key);
+  if (!owner) return null;                         // ambiguous / unowned → decline
+  // The Backpack rules own the pack; never re-parent a pack row here (the
+  // heal that relocates those is appDataStore's, and it drops the 'Pack' sub).
+  if (owner === BACKPACK.key) return null;
+  return {
+    category: storageId(owner),
+    subcategory: reparentSubcategoryValue(item.subcategory, storageId(owner)),
+  };
+}
+
 const GearTaxonomy = {
   ORDER,
   CATEGORIES,
@@ -355,6 +480,8 @@ const GearTaxonomy = {
   isBackpackSubcategory,
   SUBCATEGORY_ALIASES,
   normalizeCategory,
+  reparentSubcategoryValue,
+  correctedCategoryPair,
   normalizeSubcategory,
   normalizeSubcategoryValue,
   resolveCategory,

@@ -9654,6 +9654,65 @@ async function runTests() {
         'Recommended still fills a genuinely empty Sun Protection layer with one suggestion');
     }
 
+    // 10b-bis. The SAME row in every surface. `_catKeyFor` here used to be a
+    //      private copy of "which category is this item" and it matched the
+    //      SUBCATEGORY string for 'clothing' as well — so an item stored as
+    //      `Clothing 🧥 > Sun Protection` sat in the optimizer's Clothing
+    //      column while the Gear Pack rendered it under Essentials with its
+    //      Sun Protection section (user report: "in the gear checklist some
+    //      elements aren't shown in their right sections … after ankle liner
+    //      socks the rest are still showing under clothing … i.e. sunscreen").
+    //      `_catKeyFor` now answers through GearTaxonomy.resolveCategory, the
+    //      one owner of that question, so the columns cannot drift from the
+    //      checklist's groups.
+    {
+      const mispaired = [{
+        name: 'Daily Sunscreen SPF50',
+        category: 'Clothing 🧥',
+        subcategory: 'Clothing 🧥>Sun Protection',
+        bestForTemp: 'any',
+        bestForActivity: 'any',
+        weight: 50,
+      }];
+      const catHtml = (cat, items) => loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_cat: cat, td_gop_mode: 'recommended' }),
+        cachedGearItems: items,
+      })).GearOptimizerPanel.getContent({});
+
+      // MEASURED, and it decides what this group can honestly claim. The
+      // optimizer's matrix cells match an owned row by LAYER, so the mispaired
+      // sunscreen is found in the Essentials column WHETHER `_catKeyFor` says
+      // Clothing or Essentials; reverting it to its old private copy leaves the
+      // rendered DOM byte-identical. There is NO user-visible optimizer defect
+      // for this scenario, so no DOM assertion is claimed for one — inventing
+      // a "proof" here would be theatre.
+      //
+      // What the change really is, and what IS falsifiable: `_catKeyFor` used
+      // to be a SECOND copy of "which category is this item", and a second copy
+      // is exactly how the pack and the closet ended up disagreeing. This
+      // asserts the duplicate is gone and the question is answered by the
+      // taxonomy — a source contract, checked because it is the claim.
+      const gopSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+      const taxAt = gopSrc.indexOf("typeof tax.resolveCategory === 'function'");
+      const legacyAt = gopSrc.indexOf("sub.indexOf('clothing')");
+      t.assert(taxAt !== -1 && legacyAt !== -1 && taxAt < legacyAt,
+        'the taxonomy is consulted BEFORE the panel\'s own category string matcher, so one owner answers first');
+      t.assert(gopSrc.indexOf('is the DEGRADE path for a') !== -1,
+        'the hand-rolled list survives only as the documented missing-bridge fallback');
+      // …and only a CANONICAL key answers. `resolveCategory` passes an unknown
+      // label through as its raw text ('Footwear', so distinct legacy groups
+      // keep their own header), and `_mapCloset` then files the row with
+      // `CATS[catKey].items.push(...)` — a non-canonical key puts it nowhere.
+      t.assert(gopSrc.indexOf('hasOwnProperty.call(tax.CATEGORIES, resolved)') !== -1,
+        'a non-canonical resolved key is refused, so a legacy label keeps falling through to Other');
+
+      // The mispaired row must still mount in every view — the pre-condition
+      // for the source contract above meaning anything.
+      t.assert(typeof catHtml('Essentials', mispaired) === 'string'
+        && typeof catHtml('Clothing', mispaired) === 'string',
+        'a mispaired item renders in both views (the optimizer must not throw on it)');
+    }
+
     // 10c. An OWNED item is never also offered as a NOT-IN-CLOSET catalog
     //      recommendation in the same category. The reported case: an owned
     //      "Sleep Mask / Earplugs" chip in the pinned Any row while EVERY
@@ -15790,8 +15849,9 @@ async function runTests() {
 
       // Now with the bridge, as index-shell.html loads it.
       let opened = 0;
+      let handedOver = 'NOT CALLED';
       const win = loadPanel('GearOptimizerPanel.mjs', base());
-      win.GearLoadMap = Object.freeze({ open: function () { opened += 1; return true; } });
+      win.GearLoadMap = Object.freeze({ open: function (over) { opened += 1; handedOver = over; return true; } });
       const slot = mount(win);
       const btn = slot.querySelector('#btn-open-sim-loadmap');
       t.assert(btn !== null, 'the Load Map button renders in the Explore card');
@@ -15822,6 +15882,62 @@ async function runTests() {
       t.assert(/Load Map/.test(allText(btn)), 'and it names the feature it opens');
       btn.dispatchEvent(evt('click', { target: btn }));
       t.assert(opened === 1, 'a click opens the Pack Load Map exactly once');
+
+      // ── THE POPULATION MUST TRAVEL WITH THE CALL ─────────────────────────
+      // The reported defect (user: "pack load map calling it from the gear
+      // optimizer doesn't show any items … the gear optimizer live simulator IS
+      // showing me recommendations"). `opened === 1` above was TRUE while the
+      // map was broken, because the map's own population is the ticked
+      // `td_gear_checklist` and the simulator's recommendations never reach that
+      // key — so the dialog opened, and showed an empty bag beside a full set of
+      // recommendations. Counting the calls could never see it; asserting on the
+      // ARGUMENT can, and does.
+      t.assert(handedOver !== 'NOT CALLED' && handedOver !== undefined,
+        'and it hands the map a population rather than opening it blind');
+      t.assert(handedOver && Array.isArray(handedOver.rows) && handedOver.rows.length > 0,
+        'the population carries the projected rows (' + (handedOver && handedOver.rows ? handedOver.rows.length : 0) + ')');
+      /* Every row must carry what the map needs to place it — a row missing its
+         layer or its weight would draw as an unnamed, unweighable guess. Guarded
+         rather than chained: an unguarded `.rows.every` THREW on a
+         population-less call, and a throw aborts the remaining ~2000
+         assertions and suppresses the suite summary — so the defect it exists to
+         report was reported as a crash that also hid everything after it. */
+      const rows = (handedOver && Array.isArray(handedOver.rows)) ? handedOver.rows : [];
+      const wellFormed = rows.length > 0 && rows.every((r) =>
+        typeof r.name === 'string' && r.name.length > 0 &&
+        typeof r.weightG === 'number' && r.weightG >= 0 &&
+        typeof r.layer === 'string' && r.layer.length > 0);
+      t.assert(wellFormed, 'and every row names itself, weighs itself and states its layer');
+
+      // The shared fixture above owns NO pack, so it cannot exercise the pack
+      // hand-off. A fixture that DOES own one is the only thing that can: the
+      // pack row is found by the taxonomy's Backpack category, and asserting it
+      // against a packless closet would pass with the lookup removed entirely.
+      {
+        const PACKED = base({
+          cachedGearItems: [{ name: 'Kestrel 48', category: 'Backpack 🎒', subcategory: 'Pack', weight: 1100, comfortWeightG: 14000, capacityL: 48, bestForTemp: 'any', bestForActivity: 'hiking' }],
+        });
+        let over = 'NOT CALLED';
+        const pw = loadPanel('GearOptimizerPanel.mjs', PACKED);
+        pw.GearLoadMap = Object.freeze({ open: function (o) { over = o; return true; } });
+        const pslot = mount(pw);
+        const pbtn = pslot.querySelector('#btn-open-sim-loadmap');
+        t.assert(pbtn !== null, 'the Load Map button renders on the pack fixture too');
+        pbtn.dispatchEvent(evt('click', { target: pbtn }));
+        const prows = (over && Array.isArray(over.rows)) ? over.rows : [];
+        t.assert(over !== 'NOT CALLED' && prows.length > 0,
+          'the pack fixture also hands over its projection (' + prows.length + ' rows)');
+        t.assert(over && over.pack && over.pack.name === 'Kestrel 48',
+          'and the pack the projection chose is named (' + (over && over.pack ? over.pack.name : 'none') + ')');
+        t.assert(over && over.pack && over.pack.comfortWeightG === 14000,
+          'carrying its comfort load, so the map can grade against it rather than withholding a verdict');
+        /* The pack IS one of the projection's rows \u2014 the Pack Summary lists it, so the
+           hand-off must too, or the two surfaces would describe different packs.
+           Excluding it from the BAG is the map's rule, not this panel's, and it
+           is pinned there (`GearLoadMapWidget.tests.js` group 17). */
+        t.assert(prows.some((r) => r.layer === 'carry'),
+          'and the pack travels as one of the projected rows, so the two surfaces agree');
+      }
     }
 
     // 6b. Switching temperature bands does NOT flicker: the overlay element

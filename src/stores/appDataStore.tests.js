@@ -416,6 +416,61 @@ function loadStore(storage, returnSandbox) {
     t.assert(store.healGearSubcategories(items) === false, 'a second pass is a no-op');
   });
 
+  // An item whose stored CATEGORY disagrees with its stored SUBCATEGORY is
+  // filed by three different surfaces at once: the pack groups through
+  // GearTaxonomy.resolveCategory (so the sunscreen renders under Essentials,
+  // in its Sun Protection section), while the Gear Closet groups through
+  // `_catLabel(item.category)` and the Gear Optimizer had its own copy of the
+  // question — both still filing it under Clothing (user report: "in the gear
+  // checklist some elements aren't shown in their right sections … after ankle
+  // liner socks the rest are still showing under clothing … i.e. sunscreen").
+  // A read-only fix leaves that disagreement in place, so the STORED pair is
+  // rewritten on load instead, through the taxonomy's own
+  // `correctedCategoryPair`.
+  await tester.group('appDataStore: healGearCategories repairs a mispaired category/subcategory', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'Daily Sunscreen SPF50', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' },
+      { name: 'Spare Bottoms', category: 'Other', subcategory: 'Bottoms' },
+      { name: 'Odd Shoes', category: 'Footwear', subcategory: 'Shoes' },
+      { name: 'Base Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' },
+      { name: 'Osprey Aether 60', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' },
+      { name: 'Bare token', category: 'Clothing', subcategory: 'Sun Protection' },
+      { name: 'Arrayed', category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Sun Protection', 'Clothing 🧥>Headlamp'] },
+    ];
+    t.assert(store.healGearCategories(items) === true, 'the heal reports a change when any pair is mispaired');
+    t.assert(items[0].category === 'Essentials 🧭' && items[0].subcategory === 'Essentials 🧭>Sun Protection',
+      'the mispaired sunscreen is stored under the category that owns Sun Protection, sub re-parented');
+    t.assert(items[1].category === 'Other' && items[1].subcategory === 'Bottoms',
+      'the ambiguous Bottoms row is NOT guessed at (Bottoms belongs to both Clothing and Sleep)');
+    t.assert(items[2].category === 'Footwear', 'a non-canonical category is never merged into a canonical group');
+    t.assert(items[3].category === 'Clothing 🧥' && items[3].subcategory === 'Clothing 🧥>Active Layer',
+      'a correctly paired Clothing row is byte-identical');
+    t.assert(items[4].category === 'Essentials 🧭', 'a pack row is left entirely to the backpack heal');
+    t.assert(items[5].category === 'Essentials 🧭' && items[5].subcategory === 'Sun Protection',
+      'a bare (unparented) token is carried over verbatim — no parent is invented');
+    t.assert(JSON.stringify(items[6].subcategory) === JSON.stringify(['Essentials 🧭>Sun Protection', 'Essentials 🧭>Headlamp']),
+      'an array subcategory keeps its shape and every token is re-parented');
+    t.assert(store.healGearCategories(items) === false, 'a second pass is a no-op (clean loads never rewrite storage)');
+    t.assert(store.healGearCategories(null) === false && store.healGearCategories('nope') === false,
+      'non-array input returns false');
+  });
+
+  // The heal has to RUN on a real load, or the stored pair is only ever
+  // corrected for callers that remember to ask — and the closet does not.
+  await tester.group('appDataStore: getGearList() heals a mispaired pair on load', (t) => {
+    const items = [
+      { name: 'Daily Sunscreen SPF50', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' },
+      { name: 'Base Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' },
+    ];
+    const store = loadStore({ td_gear_closet: JSON.stringify(items) });
+    const loaded = store.getGearList();
+    t.assert(loaded.length === 2, 'the closet list still loads both rows');
+    t.assert(loaded[0].category === 'Essentials 🧭',
+      'getGearList heals the mispaired row on load, so the closet and the pack cannot disagree');
+    t.assert(loaded[1].category === 'Clothing 🧥', '…and leaves a correctly paired row alone');
+  });
+
   await tester.group('appDataStore: getGearList() migrates the renamed subcategory once', (t) => {
     const { store, sandbox } = loadStore({
       td_gear_closet: JSON.stringify([

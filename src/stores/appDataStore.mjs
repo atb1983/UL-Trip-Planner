@@ -264,6 +264,9 @@ var appDataStore = (function () {
           var healedMem = healGearTags(window.cachedGearItems);
           // …and the renamed subcategory value, in the same pass.
           if (healGearSubcategories(window.cachedGearItems)) healedMem = true;
+          // …and a category/subcategory pair that disagrees about which
+          // category the row belongs in.
+          if (healGearCategories(window.cachedGearItems)) healedMem = true;
           if (healedMem) {
             _persistGearCache(window.cachedGearItems);
           }
@@ -279,6 +282,7 @@ var appDataStore = (function () {
             // never rewrite storage).
             var healedStored = healGearTags(p);
             if (healGearSubcategories(p)) healedStored = true;
+            if (healGearCategories(p)) healedStored = true;
             if (healedStored) {
               _persistGearCache(p);
             }
@@ -350,6 +354,57 @@ var appDataStore = (function () {
         }
         changed = true;
       }
+    }
+    return changed;
+  }
+
+  /**
+   * Heal a gear item whose stored CATEGORY disagrees with its stored
+   * SUBCATEGORY — the one-pass migration for the mispairing
+   * `GearTaxonomy.resolveCategory` reads through
+   * (user report: "in the gear checklist some elements aren't shown in their
+   * right sections … after ankle liner socks the rest are still showing under
+   * clothing … i.e. sunscreen").
+   *
+   * The rows at issue are stored as `Clothing 🧥 > Sun Protection`: a very
+   * ordinary thing to file beside the socks while adding gear, and the gear
+   * edit dialog falls back to the FIRST main category — Clothing — for any
+   * create with an empty or invalid prefill. The pack groups from
+   * `resolveCategory`, so the row rendered under Essentials with its section,
+   * while the Gear Closet (`_computeGroups` → `_catLabel(item.category)`) and
+   * the Gear Optimizer (`_catKeyFor`, a hand-rolled string match) still filed
+   * it under Clothing. One row, three answers — so this rewrites the STORED
+   * pair, not the read, and every surface agrees because they all read the
+   * same field again.
+   *
+   * The rule is the taxonomy's (`correctedCategoryPair` — the write side of
+   * `resolveCategory`, sharing its ambiguity guard), never a copy of it, so the
+   * heal and every read seam cannot disagree about which items are mispaired.
+   * Dirty-detecting like `healGearTags`/`healGearSubcategories`, so a clean
+   * load never rewrites storage and a second pass is a no-op.
+   *
+   * The server's own gear rows keep their stored value until an item is next
+   * saved (the browser heals on every read of the fetched cache); a
+   * server-side migration is the optional complement, not a prerequisite —
+   * every surface normalizes on read either way.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item's pair was rewritten
+   */
+  function healGearCategories(items) {
+    if (!Array.isArray(items)) return false;
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    if (!tax || typeof tax.correctedCategoryPair !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item) continue;
+      var pair = tax.correctedCategoryPair(item);
+      if (!pair) continue;
+      item.category = pair.category;
+      if (item.subcategory != null) item.subcategory = pair.subcategory;
+      changed = true;
     }
     return changed;
   }
@@ -484,6 +539,7 @@ var appDataStore = (function () {
     getGearList: getGearList,
     healGearTags: healGearTags,
     healGearSubcategories: healGearSubcategories,
+    healGearCategories: healGearCategories,
     getCrewMembers: getCrewMembers,
     setCrewMembers: setCrewMembers,
     getCrewCount: getCrewCount,

@@ -96,37 +96,97 @@ function cssEscape(v) {
    ONE population (the summary's), ONE weight seam (`gearRowWeight`, which the
    summary now uses too), ONE zone vocabulary (the module's). Anything this file
    computed on its own would be a second answer to a question already answered. */
-function buildModel() {
-  var items = [];
-  try { items = _getGearItems() || []; } catch (_) { items = []; }
-  var packed = {};
-  try { packed = _getPackedState() || {}; } catch (_) { items = []; }
+/* THE TWO KEYS THAT ARE NOT ALREADY `LAYERS[].cls`.
+   `GearOptimizerPanel.mjs`'s `LAYER_COLS` publishes the ENGINE's layer keys, and
+   thirty of its thirty-two are spelled exactly as `LAYERS[].cls`. The two that
+   are not are the Clothing static role and the Accessories column, which the
+   optimizer spells `static` and `acc` while the canonical classes are
+   `insulation` and `accessory` (AGENTS.md §8 calls this exact trap out: "ask
+   the CLASSES", `LAYER_LABELS` is a different vocabulary). Handing either key to
+   `assignPackZone` as-is would miss `LAYER_TO_ZONE` entirely and fall to
+   `DEFAULT_ZONE`, so the static layer and every accessory would silently land in
+   the core — the wrong third of the bag for both, and a guess presented as a
+   decision. This is a two-entry translation of ONE vocabulary into the other,
+   not a second copy of either; `GearLoadMapWidget.tests.js` reads this panel's
+   `LAYER_COLS` back out of the file and fails if a third key ever appears here. */
+var LAYER_ALIASES = { static: 'insulation', acc: 'accessory' };
+/** The canonical `LAYERS[].cls` for a caller-supplied layer key. */
+function canonicalLayer(key) {
+  var k = String(key == null ? '' : key).trim().toLowerCase();
+  return LAYER_ALIASES[k] || k;
+}
 
-  var summary = _packSummaryModel(items, packed);
+/** ONE row builder, so both populations produce the SAME row shape and the zone
+ *  and shape vocabulary below is applied exactly once. The two callers differ
+ *  only in where the numbers came from — never in what a row IS. */
+function _mapRow(name, cat, layerKey, weightG, packZone, ghost) {
+  var layer = canonicalLayer(layerKey);
+  var w = Number(weightG);
+  if (!isFinite(w) || w < 0) w = 0;
+  return {
+    name: String(name == null ? '' : name),
+    cat: cat || 'Other',
+    weightG: w,
+    known: w > 0,
+    ghost: !!ghost,
+    layer: layer,
+    packZone: packZone || '',
+    zone: assignPackZone({ layer: layer, packZone: packZone }),
+    source: packZoneSource({ layer: layer, packZone: packZone })
+  };
+}
+
+/* THE DEFAULT POPULATION is the ticked checklist, read through the summary.
+   `over` is the OTHER population — see `openGearLoadMap`. */
+function buildModel(over) {
+  over = (over && typeof over === 'object') ? over : null;
   var rows = [];
-  Object.keys(summary.byCat || {}).forEach(function (cat) {
-    (summary.byCat[cat] || []).forEach(function (entry) {
-      if (!entry) return;
-      /* WORN is not in the bag. Consumables ARE — food, fuel and water are
-         what goes in a pack. */
-      if (entry.role === 'worn') return;
-      var item = entry.item || {};
-      var layer = '';
-      try { layer = _layer(item).cls; } catch (_) { layer = ''; }
-      var weightG = gearRowWeight(item);
-      rows.push({
-        name: entry.name,
-        cat: entry.cat,
-        weightG: weightG > 0 ? weightG : 0,
-        known: weightG > 0,
-        ghost: !item || (!item.name && !item.item),
-        layer: layer,
-        packZone: item.packZone || '',
-        zone: assignPackZone({ layer: layer, packZone: item.packZone }),
-        source: packZoneSource({ layer: layer, packZone: item.packZone })
+  var packedWt = 0;
+  var summary = { packedWt: 0 };
+  var items = [];
+  var explicit = !!(over && Array.isArray(over.rows));
+
+  if (explicit) {
+    /* An EXPLICIT population. The caller has already measured these rows (the
+       simulator projects a pack for conditions the checklist has never seen),
+       so the map takes the number it is given and asks no second engine what
+       the weight is. Everything after this — zone, shape, geometry, totals, the
+       load centre — is still computed here, so a simulator pack is drawn by the
+       same vocabulary as a checklist pack. */
+    for (var oi = 0; oi < over.rows.length; oi++) {
+      var orow = over.rows[oi] || {};
+      /* WORN is not in the bag, on either population. */
+      if (orow.role === 'worn') continue;
+      /* The PACK is not in itself. The checklist path can carry it as a ticked
+         row, but a projected pack always names one, and drawing the bag inside
+         the bag is the one thing no reader would call a placement. */
+      if (canonicalLayer(orow.layer) === 'carry') continue;
+      rows.push(_mapRow(orow.name, orow.cat, orow.layer, orow.weightG, orow.packZone, orow.ghost));
+    }
+  } else {
+    try { items = _getGearItems() || []; } catch (_) { items = []; }
+    var packed = {};
+    /* The catch cleared `items` rather than `packed`, so a storage read that
+       threw emptied the POPULATION and reported "No pack yet" for a closet that
+       was perfectly readable. */
+    try { packed = _getPackedState() || {}; } catch (_) { packed = {}; }
+
+    summary = _packSummaryModel(items, packed);
+    Object.keys(summary.byCat || {}).forEach(function (cat) {
+      (summary.byCat[cat] || []).forEach(function (entry) {
+        if (!entry) return;
+        /* WORN is not in the bag. Consumables ARE — food, fuel and water are
+           what goes in a pack. */
+        if (entry.role === 'worn') return;
+        var item = entry.item || {};
+        var layer = '';
+        try { layer = _layer(item).cls; } catch (_) { layer = ''; }
+        rows.push(_mapRow(entry.name, entry.cat, layer, gearRowWeight(item), item.packZone,
+          !item || (!item.name && !item.item)));
       });
     });
-  });
+  }
+  packedWt = summary.packedWt;
   rows.sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
 
   var totalG = 0;
@@ -140,12 +200,18 @@ function buildModel() {
   });
 
   /* The pack. `_isCarryItem` is the canonical predicate — asking the taxonomy
-     first and the layer class second — so this is not a name match. */
+     first and the layer class second — so this is not a name match. An EXPLICIT
+     population names its own pack, because the projection already knows which
+     row it chose and re-deriving it would be a second answer. */
   var pack = null;
-  items.forEach(function (it) {
-    if (pack) return;
-    try { if (it && _isCarryItem(it)) pack = it; } catch (_) { /* keep looking */ }
-  });
+  if (explicit) {
+    pack = over.pack || null;
+  } else {
+    items.forEach(function (it) {
+      if (pack) return;
+      try { if (it && _isCarryItem(it)) pack = it; } catch (_) { /* keep looking */ }
+    });
+  }
   var packName = pack ? String(pack.name || pack.item || '') : '';
   var capacityL = pack && pack.capacityL != null && isFinite(Number(pack.capacityL)) ? Number(pack.capacityL) : null;
   var comfortG = pack && pack.comfortWeightG != null && isFinite(Number(pack.comfortWeightG)) && Number(pack.comfortWeightG) > 0
@@ -156,7 +222,12 @@ function buildModel() {
     unknown: rows.filter(function (r) { return !r.known; }),
     guessed: rows.filter(function (r) { return r.source === 'default'; }),
     pack: pack, packName: packName, capacityL: capacityL, comfortG: comfortG,
-    packedWt: summary.packedWt
+    packedWt: packedWt,
+    /* WHERE THESE ROWS CAME FROM. A projected pack and a ticked pack are drawn
+       identically, so without this the dialog cannot tell the reader that
+       nothing here is actually ticked — and its empty state would then advise
+       ticking a checklist the reader never opened (see `emptyStateHtml`). */
+    origin: explicit ? 'simulator' : 'checklist'
   };
 }
 
@@ -750,16 +821,37 @@ function itemHtml(c, state, col) {
   }
   var on = state.row === c.row.name ? '1' : '';
   var lbl = chipAria(c.row.name, c.row.known, weight, c.zone);
-  /* THE ITEM IS A BOX, not a card. Without a side face every item is a flat
-     rectangle floating at a depth, and the depth buys nothing you can SEE: a
-     reader turning the bag sees seven cards rotate, not seven objects in a
-     container. So each box carries its two side faces, real children in the
-     same 3D scene, hinged on its own left and right edges. Which one you see is
-     the turn's business \u2014 that is the cue.
+  /* THE ITEM IS A BOX, not a card \u2014 and a box has FOUR walls.
+     Two left/right faces left every item a shell open at the top and bottom, so
+     tilting the bag showed the inside of a trough rather than a solid; measured
+     on the served app, a tilted row reported 2 of 4 faces at every angle. The
+     top and bottom walls are hinged on their own horizontal edges and swing the
+     same way the left/right ones do, so the box is closed from every angle the
+     orbit allows.
      Thickness is DERIVED from the item's own edge, so a 1.8 kg tent and a 60 g
      headlamp are not drawn as equally deep bricks: a fixed thickness would make
-     the volume cue a lie in the one place the figure claims to show volume. */
-  var thick = Math.max(6, Math.min(30, Math.round(Math.min(c.w, c.h) * 0.5)));
+     the volume cue a lie in the one place the figure claims to show volume. The
+     ratio is a little deeper than it was (0.5 \u2192 0.62 of the shorter edge),
+     which at the angled preset is the difference between a wall you can read and
+     a hairline. */
+  var thick = Math.max(7, Math.min(34, Math.round(Math.min(c.w, c.h) * 0.62)));
+  /* THE PLATE, and it is what carries the depth at the DEFAULT view.
+     Every wall is hinged BACKWARD, so at yaw 0 a wall is edge-on and projects
+     to ~2px however deep the box is (measured on the served app: 2.0px mean
+     visible wall at rest against 13.6px at 40°) — geometry cannot fix that,
+     because a wall perpendicular to the viewer projects to nothing at any
+     thickness. So the front face is inset inside a visible RIM of the wall
+     colour, and the plate itself is lit top-to-bottom. That is the picture-frame
+     reading of a solid: a raised face inside a box edge, visible head-on.
+     It is a separate element from `.glmpack-in` on purpose — the LABEL keeps
+     `inset:0` and its own box, so a 4px rim costs no label width and cannot make
+     a long name clip where it used to fit (an earlier attempt inset the label
+     container itself and would have re-fitted every name in the bag).
+     The gradient is PREPENDED to `bg` rather than layered in the stylesheet,
+     because `background` is stamped inline and an inline background beats any
+     stylesheet rule — a stylesheet emboss would have silently applied to
+     nothing, which is the same trap the old inset-shadow attempt fell into. */
+  var plateBg = 'linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 34%, rgba(0,0,0,.10) 62%, rgba(0,0,0,.34) 100%), ' + bg;
   return '<button type="button" class="glmpack-item' + (on ? ' is-on' : '') + '" ' +
     'data-row="' + _esc(c.row.name) + '" data-zone="' + _esc(c.zone) + '" data-shape="' + c.shape + '" ' +
     'data-zeroweight="' + (c.row.known ? 0 : 1) + '" data-heavy="' + (c.rank === 0 ? 1 : 0) + '" ' +
@@ -771,10 +863,15 @@ function itemHtml(c, state, col) {
     /* The side faces take the ZONE's own hue at a higher alpha than the front,
        so a box is one object rather than a coloured card next to a grey slab. */
     '--glm-sideA:' + col + 'C4;--glm-sideB:' + col + '74;' +
-    'background:' + bg + ';border-color:' + col + 'B0;color:#f8fafc;' +
+    /* The item's OWN background is now the WALL, not the face \u2014 it is only ever
+       seen as the rim around the plate and as the ground behind the walls. */
+    'background:' + col + '3d;border-color:' + col + 'B0;color:#f8fafc;' +
     'transform:translateZ(' + c.z.toFixed(1) + 'px)">' +
     '<span class="glmpack-side glmpack-side-l" aria-hidden="true"></span>' +
     '<span class="glmpack-side glmpack-side-r" aria-hidden="true"></span>' +
+    '<span class="glmpack-side glmpack-side-t" aria-hidden="true"></span>' +
+    '<span class="glmpack-side glmpack-side-b" aria-hidden="true"></span>' +
+    '<span class="glmpack-plate" style="background:' + plateBg + '" aria-hidden="true"></span>' +
     '<span class="glmpack-in"><span class="g" style="font-size:' + fs + 'px">' + body +
     (withW ? '<span class="gw">' + _esc(weight) + '</span>' : '') + '</span></span>' +
     '<span class="glmpack-hit" aria-hidden="true"></span>' +
@@ -789,6 +886,15 @@ function subHtml(m) {
      exactly how "75% of the 14.0 kg comfort load" silently became "75% of the
      comfort load". */
   var out = '<div class="glm-sub">';
+  /* WHERE THIS PACK CAME FROM, stated on every open. A projected pack and a
+     ticked pack are drawn by the same code, so without this the reader cannot
+     tell whether the boxes they are looking at are things they chose or things
+     a temperature was handed \u2014 which is the whole difference between advice
+     and a record of their own kit. */
+  if (m.origin === 'simulator') {
+    out += '<span class="glm-origin">' + _esc(_t('widget.gearPack.loadmap.originSimulator',
+      'Projected by the Gear Optimizer \u2014 nothing here is ticked')) + '</span>';
+  }
   out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
   out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
   /* State C is the COMMON case: both pack fields are optional, so a pack added
@@ -1047,15 +1153,27 @@ function guidanceHtml() {
  *  as a load-centre problem. */
 function emptyStateHtml(m) {
   if (m.rows.length) return '';
+  /* THREE causes need different words, and the third is the one this dialog
+     used to get wrong: a PROJECTED pack can be empty for a completely different
+     reason than a ticked one, and telling that reader to go and tick their
+     Gear Checklist sends them to a panel they never opened, for a checklist that
+     would not produce the pack they were just looking at (user report). */
+  var simulated = m.origin === 'simulator';
   var noPack = !m.packName;
-  var title = noPack
-    ? _t('widget.gearPack.loadmap.emptyNoPack', 'No pack yet')
-    : _t('widget.gearPack.loadmap.emptyNothingPacked', 'Nothing packed yet');
-  var body = noPack
-    ? _t('widget.gearPack.loadmap.emptyNoPackBody',
-      'This map shows where each item goes inside a pack. Add a backpack to your gear closet and this will show where everything sits in it.')
-    : _t('widget.gearPack.loadmap.emptyNothingPackedBody',
+  var title, body;
+  if (simulated) {
+    title = _t('widget.gearPack.loadmap.emptySimulated', 'Nothing projected for these conditions');
+    body = _t('widget.gearPack.loadmap.emptySimulatedBody',
+      'The live simulator recommends no gear for this temperature, weather and trip style \u2014 so there is nothing to place. Change the conditions, or pack items in the Gear Checklist to see them here.');
+  } else if (noPack) {
+    title = _t('widget.gearPack.loadmap.emptyNoPack', 'No pack yet');
+    body = _t('widget.gearPack.loadmap.emptyNoPackBody',
+      'This map shows where each item goes inside a pack. Add a backpack to your gear closet and this will show where everything sits in it.');
+  } else {
+    title = _t('widget.gearPack.loadmap.emptyNothingPacked', 'Nothing packed yet');
+    body = _t('widget.gearPack.loadmap.emptyNothingPackedBody',
       'Your pack is ready, but nothing is in it yet. Tick items in the Gear Checklist and this will show where each one belongs \u2014 and what it costs you to move it.');
+  }
   return '<p class="glm-empty" role="status">' +
     '<b>' + _esc(title) + '</b> ' + _esc(body) + '</p>';
 }
@@ -1135,6 +1253,9 @@ function injectGearLoadMapStyles(doc) {
     '.glm-empty b{color:#fff;margin-right:4px;} ' +
     '.glm-sub b{color:var(--glm-fg);font-size:14px;font-weight:700;} ' +
     '.glm-unknown{color:var(--warning,#fbbf24);} ' +
+    /* The provenance strip \u2014 an accent edge so it reads as a status, not as
+       another measurement competing with the kg beside it. */
+    '.glm-origin{color:#c4b5fd;border-left:2px solid rgba(167,139,250,.55);padding-left:8px;} ' +
     '.glm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px 22px 26px;align-items:start;} ' +
     '.glm-col{display:flex;flex-direction:column;gap:14px;min-width:0;} ' +
     '.glm-card{background:rgba(255,255,255,0.035);border:1px solid var(--glm-line);border-radius:14px;overflow:hidden;} ' +
@@ -1252,8 +1373,21 @@ function injectGearLoadMapStyles(doc) {
     '.glmpack-item{position:absolute;border:1px solid rgba(255,255,255,0.34);border-radius:5px;padding:0;color:#f8fafc;' +
       'cursor:pointer;overflow:visible;transform-style:preserve-3d;line-height:1.12;text-align:center;pointer-events:auto;' +
       'font-family:var(--font-body, Inter, system-ui, sans-serif);' +
-      'box-shadow:0 1px 3px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.14);' +
+      /* An inset shadow was tried here first and MEASURED as not working: an
+         earlier bevel pass scored 2 of 7 items as bevelled and 3 as inverted,
+         because the item background is only 19% alpha and the bag interior behind
+         it dominates whatever the surface does. The plate + rim below is a
+         structural cue rather than a shading one, so it survives a translucent
+         face. What is left is a cast shadow and the state glows \u2014 it sits
+         OUTSIDE the box, so it darkens the bag behind rather than the face. */
+      'box-shadow:0 3px 9px rgba(0,0,0,.5);' +
       'transition:background .1s, border-color .1s, box-shadow .1s, opacity .1s;} ' +
+    /* THE RIM AND THE PLATE. The plate is inset by `--glm-bevel`, so what shows
+       around it is the item's own wall colour \u2014 a visible edge that reads as the
+       box's edge even with the bag dead-on. The label is NOT inset (see
+       `itemHtml`), so this costs no text width. */
+    '.glmpack-plate{position:absolute;inset:var(--glm-bevel,4px);border-radius:3px;' +
+      'pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28);} ' + +
     '.glmpack-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
       'padding:1px 2px;overflow:hidden;border-radius:4px;} ' +
     '.glmpack-item:hover{background:rgba(255,255,255,0.26);border-color:rgba(255,255,255,0.6);} ' +
@@ -1284,17 +1418,38 @@ function injectGearLoadMapStyles(doc) {
        business; that IS the cue.
        They are decorative: `aria-hidden`, and `pointer-events:none` so a tap
        still resolves to the item, never to its own edge. */
-    '.glmpack-side{position:absolute;top:0;bottom:0;width:var(--glm-thick,10px);pointer-events:none;' +
-      'background:linear-gradient(90deg, var(--glm-sideA, rgba(7,11,22,0.9)), var(--glm-sideB, rgba(7,11,22,0.6)));' +
+    '.glmpack-side{position:absolute;pointer-events:none;' +
+      /* The LIGHT FOLLOWS THE TURN. `--glm-face-dir` is written by `applyOrbit`
+         from the yaw SIGN, so rotating the bag moves the bright end of every
+         wall to the side now facing the light. It did not before, and that is the
+         second half of "not in 3D": boxes lit identically at every angle read as
+         printed cards whatever their depth, because a solid under one light gets
+         darker as it turns away. A gradient ANGLE (not two colour sets) is what
+         carries it, because the item stamps its own zone hue inline and a
+         stylesheet rule cannot override that. */
+      'background:linear-gradient(var(--glm-face-dir,90deg), var(--glm-sideA, rgba(7,11,22,0.9)), var(--glm-sideB, rgba(7,11,22,0.6)));' +
       'border-radius:3px;} ' +
+    '.glmpack-side-l,.glmpack-side-r{top:0;bottom:0;width:var(--glm-thick,10px);} ' +
+    '.glmpack-side-t,.glmpack-side-b{left:0;right:0;height:var(--glm-thick,10px);' +
+      /* A top/bottom wall is lit across its own DEPTH, not along it: the run is
+         vertical so the gradient shades the wall from its outer edge (in
+         shadow) back to the box face, which is what a horizontal run on the
+         left/right walls already did. */
+      'background-image:linear-gradient(180deg, var(--glm-sideA, rgba(7,11,22,0.9)), var(--glm-sideB, rgba(7,11,22,0.6)));} ' +
     /* NO translateZ alongside the rotate: the hinge IS the geometry. CSS
        rotateY(90deg) maps local (x,0,0) to (0,0,-x), so the left face leaves the
        item's own left edge (x=0) and sweeps back to z=-thick unaided. A
        translateZ AFTER the rotate composes in the ROTATED frame, where the new
        z axis is the old -x: it would slide the face to x=-thick/2, opening a
-       visible gap between the box's front and its side. */
+       visible gap between the box's front and its side.
+       rotateX is signed the same way: a point (0,y,0) goes to (0,y\u00b7cos\u03b8, y\u00b7sin\u03b8), so the TOP wall must use -90\u00b0 to send its
+       downward extent (y>0) BACKWARD (z<0) and the BOTTOM wall +90\u00b0 to send
+       its upward extent backward. Getting these backwards folds both walls
+       forward, in front of the label. */
     '.glmpack-side-l{left:0;transform-origin:left center;transform:rotateY(90deg);} ' +
     '.glmpack-side-r{right:0;transform-origin:right center;transform:rotateY(-90deg);} ' +
+    '.glmpack-side-t{top:0;transform-origin:top center;transform:rotateX(-90deg);} ' +
+    '.glmpack-side-b{bottom:0;transform-origin:bottom center;transform:rotateX(90deg);} ' +
     /* SHAPE. `fill` CONFORMS — a full-width layer, dashed edge, loose-fill hatch
        set INLINE (an inline `background` shorthand would erase this image);
        `block` keeps its form; `nest` drops into a gap. */
@@ -1465,11 +1620,21 @@ function injectGearLoadMapStyles(doc) {
  * Open the map. Returns false (and says nothing) when the shared modal host is
  * not loaded — the same fail-soft every other `globalShowSharedModal` caller
  * uses, because a missing host must not take the pack panel with it.
+ *
+ * `over` names an EXPLICIT population (`{ rows, pack }`) instead of the ticked
+ * checklist. It is not an optimisation: the Gear Optimizer's live simulator
+ * projects a pack for conditions the user has never ticked anything against,
+ * and that projection lives in the panel's own in-memory state — never in
+ * `td_gear_checklist`, which is why opening this dialog from there used to show
+ * an empty bag beside a full set of recommendations (user report). Because
+ * `_wire` re-reads the model on every re-render, the population is held for the
+ * dialog's lifetime rather than threaded through every call.
  */
-export function openGearLoadMap() {
+export function openGearLoadMap(over) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   try {
-    var m = buildModel();
+    _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
+    var m = buildModel(_activeOverride);
     var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
     injectGearLoadMapStyles();
     var title = m.packName
@@ -1484,13 +1649,21 @@ export function openGearLoadMap() {
     });
     _wire();
     return true;
-  } catch (_) { return false; }
+  } catch (_) { _activeOverride = null; return false; }
 }
+
+/* The population THIS dialog was opened with. A module-scoped value rather than a
+   threaded argument because `_wire` rebuilds the model on every selection, zone
+   filter and sort, and a projected pack that reverted to the checklist after the
+   first tap would be the same defect one interaction later. It is SET on open
+   (and reset to `null` on a failed open), never read from a global a caller can
+   leave dirty. */
+var _activeOverride = null;
 
 function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
-  var m = buildModel();
+  var m = buildModel(_activeOverride);
   var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
   /* The orbit ANGLE is UI state, not part of the model, and it deliberately
      survives every re-render: selecting an item re-renders the subtree, and an
@@ -1566,6 +1739,10 @@ function _wire() {
     rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
     rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
     rig.style.setProperty('--glm-zoom', orbit.zoom.toFixed(3));
+    /* WHICH SIDE IS LIT, from the yaw sign \u2014 see `.glmpack-side`. The gradient
+       angle is what moves the highlight; a pair of colour sets would not,
+       because the item's own zone hue is stamped inline. */
+    rig.style.setProperty('--glm-face-dir', orbit.yaw > 0 ? '270deg' : '90deg');
     var lvl = root.querySelector('[data-zoom-level]');
     if (lvl) lvl.textContent = Math.round(orbit.zoom * 100) + '%';
     var st = root.querySelector('[data-orbit-status]');
@@ -1818,8 +1995,12 @@ function _wire() {
    same boolean `openGearLoadMap` does rather than throwing at a control. */
 if (typeof window !== 'undefined') {
   window.GearLoadMap = Object.freeze({
-    open: function () {
-      try { injectGearLoadMapStyles(); return openGearLoadMap(); } catch (_) { return false; }
+    /* `over` is passed straight through: a caller with its own population hands
+       it over, a caller without gets the ticked checklist. There is deliberately
+       no second entry point — one `open`, one population, whichever the caller
+       brings. */
+    open: function (over) {
+      try { injectGearLoadMapStyles(); return openGearLoadMap(over); } catch (_) { return false; }
     },
     injectStyles: injectGearLoadMapStyles
   });
