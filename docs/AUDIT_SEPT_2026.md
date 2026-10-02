@@ -337,6 +337,14 @@ Debt the gates already count, resolved to the plugin that owns the file (§4). O
 **reconcile against the baseline's own contents** are stated here; for the rest the owned files
 are named rather than counted, because a number nobody can re-derive is worse than a list.
 
+**The C7 and C11 columns are GENERATED and checked on every run** (§25.102):
+`node scripts/audit-plugin-debt.mjs --emit` regenerates them and `npm run audit:plugin-debt`
+fails when this table disagrees with the authorities in `fixtures/plugin-surfaces.json5` +
+`WidgetCatalogue.mjs`. Six rows changed when that gate landed (`weather` 24 → 20,
+`gearManager` 29 → 20, `system` 18 → 0, `discovery` 4 → 1, `sky` 2 → 1, shared 15 → 50) —
+every one of them a file no declared authority names, which is why the residue row grew
+by more than the plugins shrank. §20.2 carries the file-level view and the reason.
+
 **A correction this audit makes.** An earlier record described the font-contract debt as "110
 unshipped-family declarations across 47 files". Summing that baseline's own `files` map gives
 **99 declarations across 36 files** (and 207 no-family buttons across 60). The `--update` flag
@@ -346,28 +354,28 @@ to remove — a doc number that outlives the debt it described.
 
 | Owner | C7 attr-escaping (exact) | C11 font-contract (files owned) | other classes |
 |---|---|---|---|
-| `(platform / shared)` | **15** | 16 unshipped-family + 18 button files (auth, styles partials, shared chrome, print-export, PdfService, Terms/Landing, TripDesignerView, ActiveTripView.html) | C5/C9: `index-shell.html`, ModalsController, the whole gas-style baseline; the Trip Designer family — section 8 (**115** of the window-namespace baseline’s 1,699 entries); the Active Trip host — section 9; the Dashboard host — section 10 (**699** i18n entries in a second home, 101 `window.*` assignments across its three host files, and 41 canonical widget ids against 30 catalogue entries) |
-| `system` | **18** | 4 + 6 (PreferencesPanel, NotesFull, Notes, ApiKeysPanel, SpaceInvadersPanel, Footer/Rail/Shell) | C9: the retired-AGM chain |
-| `gearManager` | **29** | 7 + 8 (GearClosetPanel, GearOptimizerPanel, GearPack*, GearWeight, GearCategory, GearEditDialog, GearSwapDialog, AllGearManager) | **C10: the whole gear-storage baseline** (19 files / 26 key accesses — §18 item 5; the block spans several plugins, not just this one); C1/C2/C3/C6 — section 6 |
-| `weather` | **24** | 1 + 5 (Weather*, Forecast*) | — |
-| `lunar` | **8** | 1 + 0 (LunarForecastPanel, LunarPhaseDialog) | — |
-| `tripDialer` | **5** | 1 + 0 (TripDialerFullWidget) | C10: 3 files of the storage baseline (`td_gear_checklist` readers); **C1 ×2, C4, C5 — section 7.1** |
-| `discovery` | **4** | 0 + 3 (inspirationWidget, InspirationWidget, TripDatePicker) | — |
-| `adventureTeam` | **3** | 0 + 2 (CrewPanel, CrewQuickEditor) | **C3/C2 — section 7.4** |
-| `sky` | **2** | 0 + 0 | — |
-| `celestial` | **2** | 0 + 2 (CelestialOutlookWidget/Panel) | — |
-| `achievements` | **2** | 0 + 0 | **C9 (low) — section 7.7**; the batch's cleanest plugin |
-| `notifications` | **2** | 0 + 2 (NotificationFeedPanel, NotificationsConfigPanel) | — |
-| `map` | **1** | 1 + 2 (MapPanel, SavedRoutesPanel) | C4: coordinate-pair copies in the map/designer family |
-| `activities` | **1** | 0 + 2 (ActivitiesConfigPanel, CustomActivityPackPanel) | **C4/C2/C9 — section 7.5.** Note the C11 list already knows `CustomActivityPackPanel.mjs`; the fixture does not (D21) |
-| `lifetime` (Stats) | **1** | 0 + 1 (StatsPanel) | **C9/C4 — section 7.6** |
-| `insights` | **1** | 2 + 0 (ScoreWidget) | **C9, C4/C5 — section 7.2** |
-| `sponsorslideshow` | **1** | 0 + 1 (SponsorFullWidget) | — |
-| `history` | **0** | 0 + 2 (PastTripLogs, TripHistoryFullWidget) | **C5/C4, C9 — section 7.8** |
-| `locations` | **0** | 1 + 1 (FavouritesPanel) | — |
-| `journal` | **0** | 2 + 2 (JournalWidget.css, JournalFullWidget, JournalView) | — |
-| `pitch` | **0** | 0 + 1 (PitchGuidePanel) | — |
-| `tips` | **0** | 1 + 0 (AdviceTipsCard, Inspiration) | no findings of its own — section 7.3; owns the store D14 needs |
+| `(platform / shared)` | **50** | 96 unshipped-family + 193 button file(s) across 44 file(s) no authority claims | C5/C9: `index-shell.html`, ModalsController, the whole gas-style baseline; the Trip Designer family — section 8 (**115** of the window-namespace baseline’s 1,699 entries); the Active Trip host — section 9; the Dashboard host — section 10 (**699** i18n entries in a second home, 101 `window.*` assignments across its three host files, and 41 canonical widget ids against 30 catalogue entries) |
+| `system` | **0** | 0 unshipped-family + 0 button files | C9: the retired-AGM chain |
+| `gearManager` | **20** | 2 unshipped-family + 1 button files (GearPackWidget.mjs) | **C10: the whole gear-storage baseline** (19 files / 26 key accesses — §18 item 5; the block spans several plugins, not just this one); C1/C2/C3/C6 — section 6 |
+| `weather` | **20** | 0 unshipped-family + 3 button files | — |
+| `lunar` | **8** | 0 unshipped-family + 0 button files | — |
+| `tripDialer` | **5** | 10 unshipped-family + 0 button files (TripDialerFullWidget.mjs) | C10: 3 files of the storage baseline (`td_gear_checklist` readers); **C1 ×2, C4, C5 — section 7.1** |
+| `discovery` | **1** | 0 unshipped-family + 1 button files | — |
+| `adventureTeam` | **3** | 0 unshipped-family + 0 button files | **C3/C2 — section 7.4** |
+| `sky` | **1** | 0 unshipped-family + 0 button files | — |
+| `celestial` | **2** | 0 unshipped-family + 0 button files | — |
+| `achievements` | **2** | 0 unshipped-family + 0 button files | **C9 (low) — section 7.7**; the batch's cleanest plugin |
+| `notifications` | **2** | 0 unshipped-family + 0 button files | — |
+| `map` | **1** | 0 unshipped-family + 1 button files | C4: coordinate-pair copies in the map/designer family |
+| `activities` | **1** | 0 unshipped-family + 0 button files | **C4/C2/C9 — section 7.5.** Note the C11 list already knows `CustomActivityPackPanel.mjs`; the fixture does not (D21) |
+| `lifetime` (Stats) | **1** | 0 unshipped-family + 0 button files | **C9/C4 — section 7.6** |
+| `insights` | **1** | 0 unshipped-family + 0 button files | **C9, C4/C5 — section 7.2** |
+| `sponsorslideshow` | **1** | 0 unshipped-family + 1 button files | — |
+| `history` | **0** | 0 unshipped-family + 1 button files | **C5/C4, C9 — section 7.8** |
+| `locations` | **0** | 0 unshipped-family + 0 button files | — |
+| `journal` | **0** | 2 unshipped-family + 1 button files (JournalFullWidget.mjs) | — |
+| `pitch` | **0** | 0 unshipped-family + 0 button files | — |
+| `tips` | **0** | 0 unshipped-family + 0 button files | no findings of its own — section 7.3; owns the store D14 needs |
 | `statusBar`, `ultralight`, `mock` | — | — | nothing attributable — no declared surface owns a file |
 
 The C7 column sums to **119 findings across 49 files**, which is the baseline's own total — that
@@ -6159,8 +6167,8 @@ console.log(p.length, p.map(e=>e.id).join(" "));'
 **The baselines, by owner** (the C7/C11/other columns of §5.2): read
 `scripts/attr-escaping-baseline.json` → `files` and `scripts/font-contract-baseline.json` →
 `files`, then apply the §4 owner resolution. The C7 map that reconciles to 119/49 is printed in
-§20. A helper that emits the whole `§5.2` table from the baselines is the natural follow-up
-(see §21).
+§20. That whole table is now emitted: `node scripts/audit-plugin-debt.mjs --emit` /
+`--emit-files`, verified on every run by `npm run audit:plugin-debt` (§25.102).
 
 **The sweeps used as seeds** (§7), all read-only:
 
@@ -6289,38 +6297,51 @@ appendix C provenance's bare `19.x` refs re-pointed (§18 item 14) |
 
 ### 20.2 The C7 map, resolved by owner
 
-Sums to 119 findings across 49 files — the baseline's own total, which is why the C7 column of
-§5.2 is stated as exact. Shared files are marked; each is counted once.
+**Generated** by `node scripts/audit-plugin-debt.mjs --emit-files` and checked on
+every run by `npm run audit:plugin-debt` (§25.102). Sums to **119 findings across 49
+files** — the attr-escaping baseline's own total, which is why the C7 column of §5.2
+can be stated as exact: every finding is accounted for exactly once, on a plugin or
+in the residue row. Each file is counted once.
 
 | Owner | findings | files |
 |---|---|---|
-| `weather` | 24 | `WeatherTimelineWidget.mjs` 9, `WeatherTimelineFullWidget.mjs` 8, `WeatherFullWidget.mjs` 3, `ForecastFullWidget.mjs` 3, `shared/WeatherIcons.mjs` 1 |
-| `gearManager` | 29 | `GearOptimizerPanel.mjs` 13, `GearWeightWidget.mjs` 6, `GearClosetWidget.mjs` 3, `GearPackWidget.mjs` 3, `GearPackRender.mjs` 2, `GearClosetPanel.mjs` 1, `GearPackCore.mjs` 1 |
-| `system` | 18 | `widget-renderer.mjs` 4, `WidgetActionMenu.mjs` 3, `NotesFullWidget.mjs` 3, `NotesWidget.mjs` 3, `BaseWidget.mjs` 2, `HeroRing.mjs` 2, `ColorTintPanel.mjs` 1 |
-| *(shared — AT chrome)* | 3 | `ActiveTripView.mjs` 2, `ActiveTripFullWidget.mjs` 1 |
-| *(shared — kit)* | 8 | `card-toggle.mjs` 2, `trip-designer/renderers.mjs` 3, `print-export.mjs` 1, `shared-modal/core.mjs` 1, `trip-designer/wiring.mjs` 1 |
-| *(shared — chrome)* | 4 | `RailMounts.mjs` 1, `DashboardView.mjs` 1, `elevation-profile.mjs` 1, `trip-designer/custom-activity-picker.mjs` 1 |
-| `tripDialer` | 5 | `TripDialerWidget.mjs` 4, `TripDialerFullWidget.mjs` 1 |
-| `discovery` | 4 | `inspirationWidget.js` 2, `InspirationWidget.mjs` 1, `TripDatePicker.mjs` 1 |
+| `gearManager` | 20 | `GearOptimizerPanel.mjs` 13, `GearClosetWidget.mjs` 3, `GearPackWidget.mjs` 3, `GearClosetPanel.mjs` 1 |
+| `weather` | 20 | `WeatherTimelineWidget.mjs` 9, `WeatherTimelineFullWidget.mjs` 8, `ForecastFullWidget.mjs` 3 |
 | `lunar` | 8 | `LunarForecastPanel.mjs` 6, `LunarPhaseFullWidget.mjs` 2 |
+| `tripDialer` | 5 | `TripDialerWidget.mjs` 4, `TripDialerFullWidget.mjs` 1 |
 | `adventureTeam` | 3 | `CrewPanel.mjs` 3 |
-| `celestial` | 2 | `CelestialOutlookWidget.mjs` 2 |
-| `sky` | 2 | `SkytimePanel.mjs` 1, `SkytimePanelRender.mjs` 1 |
-| `map` | 1 | `MapPanel.mjs` 1 |
 | `achievements` | 2 | `AchievementsPanel.mjs` 1, `AchievementsWidget.mjs` 1 |
+| `celestial` | 2 | `CelestialOutlookWidget.mjs` 2 |
 | `notifications` | 2 | `NotificationsConfigPanel.mjs` 2 |
 | `activities` | 1 | `ActivitiesConfigPanel.mjs` 1 |
-| `lifetime` | 1 | `StatsPanel.mjs` 1 |
+| `discovery` | 1 | `InspirationWidget.mjs` 1 |
 | `insights` | 1 | `ScoreWidget.mjs` 1 |
+| `lifetime` | 1 | `StatsPanel.mjs` 1 |
+| `map` | 1 | `MapPanel.mjs` 1 |
+| `sky` | 1 | `SkytimePanel.mjs` 1 |
 | `sponsorslideshow` | 1 | `SponsorFullWidget.mjs` 1 |
+| *(no declared owner)* | 50 | `GearWeightWidget.mjs` 6, `widget-renderer.mjs` 4, `renderers.mjs` 3, `NotesFullWidget.mjs` 3, `NotesWidget.mjs` 3, `WeatherFullWidget.mjs` 3, `WidgetActionMenu.mjs` 3, `card-toggle.mjs` 2, `HeroRing.mjs` 2, `inspirationWidget.js` 2, `ActiveTripView.mjs` 2, `BaseWidget.mjs` 2, `GearPackRender.mjs` 2, `elevation-profile.mjs` 1, `print-export.mjs` 1, `core.mjs` 1, `custom-activity-picker.mjs` 1, `wiring.mjs` 1, `TripDatePicker.mjs` 1, `ColorTintPanel.mjs` 1, `SkytimePanelRender.mjs` 1, `WeatherIcons.mjs` 1, `RailMounts.mjs` 1, `DashboardView.mjs` 1, `ActiveTripFullWidget.mjs` 1, `GearPackCore.mjs` 1 |
 
-*Note on attribution.* Getting those two rows right is the whole argument for §4. A filename-keyed
-rule that tests `Forecast` before `Lunar` assigns `LunarForecastPanel.mjs` to `weather` and
-silently moves 6 findings; a rule that lists `elevation-profile.mjs` under both `map` and the
-shared kit double-counts it. Both happen in an automated pass — which is why §5.2 states the C7
-column as exact only after it reconciles to the baseline, and why the C11 column is a list of
-owned files rather than a count. Any helper written for §21 must key on the **declared owner**
-(§4), never on a substring of the path.
+*Note on attribution.* The last row is the **residue**: findings in files that no
+declared authority places. Three reasons a file lands there, all structural rather
+than accidental — the fixture names a `file` for its inspector panels and for **no**
+Active-Trip panel; a widget module reaches a plugin only through a
+`registerMeta('<Name>', { pluginId })` record, and the documented ungated metas
+(`BaseWidget`, `Notes`, `GearPack`, `Debrief`, `GearWeight`, `GearCategory`) carry
+none; and a helper module registers nothing at all, so its owner is its importer's
+business rather than anything declared.
+
+This table used to be hand-attributed, in three shared sub-rows grouped by path
+(`shared — AT chrome`, `shared — kit`, `shared — chrome`). That grouping was itself a
+path-prefix judgement — the exact rule §21 item 1 forbids — so it is gone and the
+residue is one machine-derived row. What it costs: **34 findings moved between rows**
+(`weather` 24 → 20, `gearManager` 29 → 20, `system` 18 → 0, `discovery` 4 → 1, `sky`
+2 → 1, shared 15 → 50), all of them files no authority names. The plugin totals are
+smaller and the residue row is larger, and every one of those files is still somebody's
+problem: `GearWeightWidget.mjs` (6) and `GearPackRender.mjs` (2) are gear-pack
+surfaces with no declared owner, which is a fixture question rather than a debt
+question, and the follow-up is to give those metas a `pluginId` (or declare the file)
+rather than to attribute them by resemblance.
 
 
 ### 20.3 Candidates checked and rejected
@@ -6359,15 +6380,18 @@ while reading and did not survive, and they are recorded so the next reader does
 
 Ordered by how much they improve the document rather than by size.
 
-**1. Generate §5.2 instead of maintaining it by hand.** The table is a join of six machine-readable
-baselines with the fixture's ownership contract, and every number in it is derivable. A script
-(`scripts/audit-plugin-debt.mjs`) that reads the baselines, resolves each file to its declared
-owner, and emits the table would make the ledger self-updating as debt is paid down — the one
-part of this document that can rot without anyone noticing. Two requirements, both learned while
-writing this section: it must key on the **declared owner** (§4), never on a path substring, or it
-silently moves findings between plugins; and it needs an **anti-no-op floor**, the way
-`scripts/audit-coordinate-pair-ownership.mjs` has one — a sweep that finds nothing, or an owner
-that loses its rule, must fail rather than report a clean tree.
+**1. ~~Generate §5.2 instead of maintaining it by hand.~~ DONE (§25.102), and it corrected six rows.**
+`scripts/audit-plugin-debt.mjs` reads the six baselines, resolves each file through the declared
+authorities only (§4), emits the §5.2 columns and the §20.2 file map, reconciles every class
+against the baseline it came from, carries anti-no-op floors, and **verifies this document's C7
+column on every run** — so the ledger is checked rather than asserted. Both requirements this item
+recorded are honoured: it keys on the declared owner (never a path substring, which is why the
+three hand-made shared sub-rows are gone) and it has floors. What it found is the more useful half:
+**the declared authorities cannot place a third of the C7 findings on any plugin**, because the
+fixture names a `file` for its inspector panels and for no Active-Trip panel, and a widget module
+reaches a plugin only through a meta that carries a `pluginId`. Closing that gap — declaring the
+missing files, or giving the ungated widget metas an owner — is the remaining half of this item, and
+it is an app change rather than an audit change.
 
 **2. Audit stages 3–5.** Sixteen plugins remain, in three batches (§7.9). Each is a self-contained
 addition to §6's shape, and each is cheaper than stage 2 was, for a reason stage 2 demonstrated
@@ -18702,3 +18726,106 @@ display maps: 18 label(s), 25 icon(s), 20 brand svg(s))
   and the second by rail panel ids. Measured clean today (every path resolves; the only "unknown" keys are tripSlot
   aliases and Full-panel names). Widening check 7 to them needs a key registry to be authoritative about, which is a
   separate piece of work rather than a line in this one.
+
+### §25.102 — The debt ledger is generated now, and generating it moved a third of the findings
+
+§21 item 1 asked for `scripts/audit-plugin-debt.mjs`: read the six baselines, resolve each file to
+its **declared** owner, emit §5.2's table. It exists, it is a gate, and the table it emits is the
+one in this document — verified on every run, so the ledger is checked rather than asserted.
+
+#### The three declared authorities, and how little they reach
+
+Nothing keys on a filename. §4 names three:
+
+| authority | what it resolves | files it reaches |
+|---|---|---|
+| panels | `fixtures/plugin-surfaces.json5` → `surfaces.inspector[].file` | **20** — the only authority that names a file at all |
+| widgets | the module's own `WidgetRegistry.register('<Name>')` + `WidgetCatalogue.mjs`'s `registerMeta('<Name>', { pluginId })`, with the app's `Full`→base fallback (InspectorSlot's rule) | **54 of 84** widget modules |
+| slots | `surfaces.widget[].slot` → pluginId | slot-keyed entries only |
+
+Across all six baselines (416 files) that places **72** on a plugin and leaves the rest in the
+residue row. The C7 column splits **69 / 50** — **42% of the attr-escaping debt belongs to no
+plugin** as far as anything in the repo declares.
+
+#### Why, structurally
+
+1. **The fixture names a file for its inspector panels and for no Active-Trip panel.** 14 plugins
+   declare `inspector: [{ panelId, file }]`; `surfaces.active[]` entries name `panel`, `atRef` and
+   `dataPanelName` — never a path. `rail`, `system` and `weather` own panels this way, which is
+   exactly where §5.2's hand attribution had put 18 + 24 findings.
+2. **A widget module reaches a plugin only through a meta that carries a `pluginId`.** The
+   documented ungated metas — `BaseWidget`, `Notes`, `GearPack`, `Debrief`, `GearWeight`,
+   `GearCategory` — carry none, so `GearWeightWidget.mjs` (6 C7 findings), `NotesWidget.mjs`,
+   `BaseWidget.mjs` and their Full twins belong to nobody. That is a *fixture* question, not a debt
+   question, and the fix is to declare the owner, never to attribute by resemblance.
+3. **A helper registers nothing.** `GearPackRender.mjs`, `GearPackCore.mjs`, `card-toggle.mjs`,
+   `elevation-profile.mjs` are reached through their host; their owner is their importer's business.
+
+`registerPanel` was measured as a fourth candidate authority and rejected: 41 panel ids register,
+31 are declared, and the two sets disagree on spelling (`pitch-guide` vs `pitch`,
+`trip-history` vs `history`) plus eight declared ids that register nothing. Making that the
+authority is a separate piece of work with its own reconciliation.
+
+#### The parser bug that produced a plausible, wrong ledger
+
+The first version read the meta table with `/registerMeta\('X'[\s\S]*?pluginId:\s*'(\w+)'/` and
+attributed **Notes → lunar, GearCategory → tips, GearWeight → tips**: a meta with no `pluginId`
+inherits the NEXT record's, because the regex runs past its closing brace. The numbers looked
+plausible — three real plugins, plausible counts — which is the failure mode this document keeps
+earning. Records are now extracted by brace matching and the field is read inside the record; a
+meta-less meta records `null` and stays unattributed. `audit-plugin-debt.tests.js` pins it with a
+three-record fixture whose middle entry has no `pluginId`.
+
+#### What the gate checks
+
+| check | fails when |
+|---|---|
+| baseline readable / has a `files` map | a column of §5.2 would be silently empty |
+| class reconciliation | what landed on plugins + the residue ≠ the baseline's own sum — a dropped or double-counted file, invisible in any single column. Exported (`classReconciliation`) because the invariant cannot be broken from outside the builder, so its rows drive it directly with a doctored ledger |
+| doc ledger | §5.2's C7 cell for an owner ≠ the derived number; a row naming a plugin id the fixture does not declare; no residue row; fewer than 10 comparable cells (the table's shape changed) |
+| anti-no-op floors | 6 baselines / 40 attributed files / 12 owner plugins / 40 attributable C7 / 25 meta records — a broken loader or a renamed global must fail, not report a smaller green tree |
+| stale baseline entries (warning) | a baseline names a file the tree no longer has — **14 today**, so those class counts are inflated until the owning audit is re-recorded with `--update` |
+
+`--emit` and `--emit-files` regenerate §5.2 and §20.2 and **suppress the doc findings on purpose**:
+a table that disagrees with the ledger is exactly when you want the generator.
+
+#### Six rows changed, and the direction is the finding
+
+`weather` 24 → 20, `gearManager` 29 → 20, `system` 18 → 0, `discovery` 4 → 1, `sky` 2 → 1,
+`(platform / shared)` 15 → 50. The total is unchanged at **119 across 49 files**, which is the check
+that matters: nothing was lost or double-counted, it moved from a resemblance judgement to a
+declared one. Three of the moved files (`WeatherFullWidget.mjs`, `SkytimePanelRender.mjs`,
+`GearWeightWidget.mjs`) are surfaces a plugin plainly owns and no authority says so — the residue
+row is a worklist for the fixture, and §21 item 1 keeps the second half open for exactly that.
+
+#### Verification
+
+- `scripts/audit-plugin-debt.tests.js` — **all assertions pass**, every row over a **temp fixture
+  corpus** (§6.5): panel attribution, widget attribution through the meta table, the `Full`→base
+  fallback, a meta-less meta staying `null`, residue counted apart from plugin rows, a contested
+  file reported and attributed once, the class reconciliation passing on a consistent ledger and
+  failing on a double-counted and on a dropped file, a missing baseline and a baseline without a
+  `files` map failing, and the shipped floors **failing the toy corpus** (the row that proves they
+  are load-bearing).
+- `audit:plugin-debt` on the live tree — OK: `6 baseline(s), 416 file(s), 22 plugin(s) own 72 of
+  them (C7: 69 attributable / 50 unattributed; 35 meta record(s) parsed)`.
+- `audit:doc-inventory`, `check:agents-manual`, `check:public-freshness` — clean. `eslint` clean on
+  both new files. Wired into `check:all` and `check:gates` after `audit:widget-plugins` (it reads the
+  same authorities) and into `npm test` by discovery.
+
+#### Notes / follow-ups
+
+- **A hand-attributed table is a table nobody can check.** The six deltas were all *downward* for
+  plugins and *upward* for shared chrome, which is the direction a resemblance judgement drifts:
+  the more specific a filename looks, the more confidently it gets claimed.
+- The C11 column changed shape too — it is now "N unshipped-family + M button files" with the file
+  list only where the derived count is non-zero, because a list attached to a count of 0 is a claim
+  the ledger cannot make. The old hand lists named files like `GearEditDialog.html` that no
+  authority attributes to anybody.
+- The remaining half of §21 item 1 is an **app** change: add `file:` to `surfaces.active[]` entries
+  and give the ungated widget metas a `pluginId` (or declare their files). Each one moves findings
+  out of the residue row on the next run of this gate, with the file-level table naming which.
+- `src/components/*.html` entries in the font-contract baseline (`CelestialOutlookPanel.html`,
+  `LunarForecastPanel.html`) name files that were consolidated into `src/panels/*.mjs` — the 14
+  stale entries are that plus `WeatherIcons.mjs`, and each owning audit re-records itself with
+  `--update`.
