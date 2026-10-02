@@ -223,11 +223,14 @@ async function runTests() {
     t.assert(/chartEl\.innerHTML\s*=\s*_buildSparkline\(elevPts,\s*300,\s*64\)/.test(mjsSrc), 'mount ties elevPts to the chart div at 64px (chart source)');
     t.assert(/<circle cx=".+" cy=".+" r="3\.5"/.test(mjsSrc), 'peak marker uses 3.5px radius (bigger for the inspector chart)');
     t.assert(/<circle cx=".+" cy=".+" r="3\.5"/.test(mjsSrc), 'trough marker uses 3.5px radius (bigger for the inspector chart)');
-    t.assert(/\+ " " \+ pTxt \+ 'm<\/text>'/.test(mjsSrc), 'peak altitude label renders as "NM" (N=number suffix)');
-    t.assert(/\+ " " \+ tTxt \+ 'm<\/text>'/.test(mjsSrc), 'trough altitude label renders');
-    // Triangle markers \u25B2 (▲) and \u25BC (▼) emitted
-    t.assert(/'\u25B2'/i.test(mjsSrc) || /\u25B2/.test(mjsSrc), 'upward triangle marker emitted in label');
-    t.assert(/'\u25BC'/i.test(mjsSrc) || /\u25BC/.test(mjsSrc), 'downward triangle marker emitted in label');
+    // Both extremes are marked by circles and their values are stated in the
+    // SVG's accessible label. This used to assert a <text> "N m" plus ▲/▼
+    // glyphs, all retired with them: the triangles were decoration no screen
+    // reader announced. What is pinned now is the STRONGER contract — the
+    // chart NAMES both extremes and their values with a unit, so the figure is
+    // not sighted-only.
+    t.assert(/aria-label="Elevation profile: peak ' /.test(mjsSrc) && /' m, low ' /.test(mjsSrc),
+      'the chart accessible label names BOTH extremes, each with its altitude in metres');
   });
 
   await tester.group('SVG a11y: role=img + aria-label', (t) => {

@@ -11048,10 +11048,16 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack Companion', 'gear panel has a 🎒 Gear Pack Companion head');
   const gp = ct.indexOf('at-side-gear-panel');
   const wIdx = ct.indexOf('id="at-side-gear-weight"');
-  const cIdx = ct.indexOf('id="at-side-gear-category"');
   const hIdx = ct.indexOf('id="at-side-gear-hydration"');
-  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && hIdx > cIdx && wIdx < cIdx,
-    'weight/category/hydration are wrapped inside the gear panel in order');
+  // The Category Distribution is no longer a card in this panel: it lives in
+  // the Packed Items Summary, which owns it (a second copy here is what made
+  // two cards describe the same split). So the panel wraps its two OWN cards —
+  // weight then hydration — and the category card is asserted GONE, because a
+  // card reappearing here is the drift this retired.
+  tester.assert(gp !== -1 && wIdx > gp && hIdx > wIdx,
+    'weight and hydration are wrapped inside the gear panel, in order');
+  tester.assert(ct.indexOf('id="at-side-gear-category"') === -1,
+    'the Category Distribution card is not duplicated in this panel (it lives in the Packed Items Summary)');
   tester.assertContains(ct, 'at-side-hydration-content', 'hydration card carries its widget content slot');
   // User request: the dedicated progress-host card was removed — the panel
   // now carries only the weight + category breakdown cards (the pack
@@ -11079,6 +11085,8 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   };
   const mounts = [];
   sandboxWindow.mountGearWeightWidget = function () { mounts.push('weight'); };
+  // Kept as a spy even though nothing calls it any more: the reveal must NOT
+  // resurrect the retired Category card (see the absence assertion below).
   sandboxWindow.mountGearCategoryWidget = function () { mounts.push('category'); };
   sandboxWindow.mountHydrationTrackerFull = function () { mounts.push('hydration'); };
   const hydCard = { style: { display: '' }, addEventListener: function () {} };
@@ -11112,8 +11120,10 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   tester.assert(gearPanel.style.display === '', 'gear-checklist: gear panel revealed');
   tester.assert(briefPanel.style.display === 'none', 'gear-checklist: briefing panel hidden while gear is active');
   tester.assert(mapCard.style.display === 'none', 'gear-checklist: Trip Map Preview hidden while gear panel is active');
-  tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('category') !== -1 && mounts.indexOf('hydration') !== -1,
-    'gear-checklist: weight + category + hydration widgets mounted on reveal');
+  tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('hydration') !== -1,
+    'gear-checklist: weight + hydration widgets mounted on reveal');
+  tester.assert(mounts.indexOf('category') === -1,
+    'gear-checklist: the retired Category widget is not mounted by the reveal');
 
   sandbox.window.globalShowPanel('weather');
   tester.assert(gearPanel.style.display === 'none', 'other panel: gear panel hidden again');
@@ -11133,12 +11143,16 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
   // aria-controls pointing at their widget content slots; weight stays plain.
   const sandboxTpl = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const ct = sandboxTpl.window.AT_CANVAS_TEMPLATE;
-  tester.assertContains(ct, 'at-side-collapsible" id="at-side-gear-category"', 'category card carries the .at-side-collapsible token');
+  // The Category Distribution card retired from this panel (the Packed Items
+  // Summary owns it now), so the two collapsible cards left are weight and
+  // hydration — and both are asserted, because a panel that lost its own
+  // collapse behaviour is a different regression than the one that retired.
+  tester.assertContains(ct, 'at-side-collapsible" id="at-side-gear-weight"', 'weight card carries the .at-side-collapsible token');
   tester.assertContains(ct, 'at-side-collapsible" id="at-side-gear-hydration"', 'hydration card carries the .at-side-collapsible token');
-  tester.assertContains(ct, 'data-at-collapse="category"', 'category chevron button present');
   tester.assertContains(ct, 'data-at-collapse="hydration"', 'hydration chevron button present');
-  tester.assertContains(ct, 'aria-controls="at-side-category-content"', 'category chevron controls its content slot');
   tester.assertContains(ct, 'aria-controls="at-side-hydration-content"', 'hydration chevron controls its content slot');
+  tester.assert(ct.indexOf('data-at-collapse="category"') === -1,
+    'no chevron is left wired to the retired category card');
   tester.assertContains(ct, 'data-at-collapse="weight"', 'weight card chevron present (user request: Weight Breakdown collapsible)');
   tester.assertContains(ct, 'aria-controls="at-side-weight-content"', 'weight chevron controls its content slot');
 

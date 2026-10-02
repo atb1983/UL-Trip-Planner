@@ -195,11 +195,16 @@ async function runTests() {
     const circleCount = (slot._innerHTML.match(/<circle cx=/g) || []).length;
     t.assert(circleCount === 2, 'renders exactly 2 SVG circles (peak + trough) -- got ' + circleCount);
     t.assert(slot._innerHTML.includes('480'), 'peak altitude 480 appears in rendered HTML');
-    t.assert(/50m/.test(slot._innerHTML), 'trough altitude label 50m is rendered');
-    const upCount = (slot._innerHTML.match(/\u25B2/g) || []).length;
-    const dnCount = (slot._innerHTML.match(/\u25BC/g) || []).length;
-    t.assert(upCount >= 1, 'peak upward-triangle (\u25B2) marker rendered -- got ' + upCount);
-    t.assert(dnCount >= 1, 'trough downward-triangle (\u25BC) marker rendered -- got ' + dnCount);
+    // The two extremes are marked by the circles asserted above, and their
+    // values are stated in the SVG's accessible label. This used to assert a
+    // <text> reading "50m" plus ▲/▼ glyphs — both retired: the triangles were
+    // decoration no screen reader announced, and the label carries the numbers
+    // WITH their unit instead. So the assertion is now the contract that
+    // actually matters (both extremes, named, with units) rather than a glyph
+    // that happened to sit next to them.
+    t.assert(/peak 480 m/.test(slot._innerHTML) && /low 50 m/.test(slot._innerHTML),
+      'the accessible label states BOTH extremes with their altitude'
+      + ' (peak 480 m, low 50 m)');
     t.assert(/\+380\b/.test(slot._innerHTML), 'persisted ascent 380 reaches the rendered HTML');
     t.assert(/-430\b/.test(slot._innerHTML), 'persisted descent 430 reaches the rendered HTML');
   });
