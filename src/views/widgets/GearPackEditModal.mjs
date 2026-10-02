@@ -208,7 +208,12 @@ function renderGearPackEditFooter(footEl, context) {
   var packDisabled = !hasChecklist && visibleNames.length === 0;
   var unpackDisabled = packedCount <= 0;
   var summaryDisabled = !hasChecklist && visibleNames.length === 0;
-  var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled;
+  /* Load Map draws the SAME population the Summary lists, so it is offered on
+     exactly the same condition — a control that is enabled with an empty bag
+     opens a dialog with nothing in it, which is a dead end rather than an
+     empty state worth offering. */
+  var loadMapDisabled = summaryDisabled;
+  var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled && loadMapDisabled;
   var esc = context.esc || escapeHtml;
   var t = context.t || function (_key, fallback) { return fallback; };
   var tFormat = context.tFormat || function (key, fallback, vars) {
@@ -270,6 +275,7 @@ function renderGearPackEditFooter(footEl, context) {
   var ICO_PACK = '📥';    // put everything in
   var ICO_UNPACK = '📤';    // take everything out
   var ICO_SUMMARY = '📊';   // the numbers
+  var ICO_LOADMAP = '🎒';   // where they go
   var ICO_WARN = '⚠️';  // U+26A0 + FE0F — see the note below
   var ICO_OK = '✅';
   var ICO_LOCK = '🔒';
@@ -335,6 +341,7 @@ function renderGearPackEditFooter(footEl, context) {
         '<button type="button" class="gw-pack-btn" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
         '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
         '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' + footIco(ICO_SUMMARY) + esc(t('widget.gearpack.modal.summary', 'Summary')) + '</button>' +
+        '<button type="button" class="gw-pack-btn" data-gw-load-map="1"' + disabledAttrs(loadMapDisabled) + (loadMapDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes')) + '"') + '>' + footIco(ICO_LOADMAP) + esc(t('widget.gearpack.modal.loadMap', 'Load Map')) + '</button>' +
       '</div>' +
     '</div>' +
     '<div class="gw-confirm-wrap">' +
@@ -361,6 +368,11 @@ function renderGearPackEditFooter(footEl, context) {
   }
   bind('[data-gw-summary]', function () {
     if (typeof context.onSummary === 'function') context.onSummary();
+  });
+  /* Read-only, so it opens the map and touches nothing — the same contract as
+     Summary, and deliberately NOT a refresh() path. */
+  bind('[data-gw-load-map]', function () {
+    if (typeof context.onLoadMap === 'function') context.onLoadMap();
   });
   bind('[data-gw-pack-all]', function () {
     if (typeof context.onPackAll === 'function') context.onPackAll(visibleNames.slice());
