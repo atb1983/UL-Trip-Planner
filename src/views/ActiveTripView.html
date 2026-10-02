@@ -3745,10 +3745,18 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* 28px, not the 22px it shipped at: this is a CONTROL now (a real
-       <button> with its own destination), and 22px was never a target anyone
-       could hit on purpose. 44px on coarse pointers is the coarse-pointer block
-       below, the same treatment .ha-tool-chip already gets. */
+    /* 28px painted, 44px hittable (2026-10-02). It was 22px, then 28px, and a
+       measured `getBoundingClientRect()` of 28×28 on a fine pointer is still a
+       target nobody hits on purpose — for the one control the capsule's own
+       comment calls "the only hazard affordance in the hero". Growing the box
+       to 44 would resize the dense capsule and everything measured around it
+       (the telemetry cell, the hero's reserved line), so the TARGET grows
+       instead: an absolutely-positioned pseudo-element centred on the bell,
+       which takes the clicks and nothing else. `elementFromPoint` at the box
+       corners is what proves it (a bounding rect cannot see a pseudo-element's
+       overflow) — `.freebuff/at-wx-warn-bell-hit.cjs`.
+       44px on coarse pointers is still the coarse-pointer block below; the two
+       now agree, so nothing changes on touch. */
     width: 28px;
     height: 28px;
     min-width: 28px;
@@ -3760,6 +3768,19 @@
     line-height: 1;
     cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  /* The hit area. Transparent, unpainted, and NOT a child of anything that
+     counts children — it must not affect the capsule's layout, and it must not
+     swallow a click meant for the temperature reading beside it, which is why
+     it is centred on the bell rather than stretched to the cell. */
+  .at-wx-warn-bell::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
   .at-wx-warn-bell:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);

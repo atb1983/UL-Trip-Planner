@@ -18924,3 +18924,83 @@ a probe that keeps asserting the shape it was written for is how the next change
   visibility rule, not a status line on a button.
 - The 44px coarse-pointer floor is unaffected (`.ha-tool-chip { min-height: 44px }` is not in the media query), and
   the touch target is now a 44×44 icon-only button — a larger target than the 137px chip it replaces.
+
+### §25.104 — The hazard bell gets an id and a 44px target, and an orphan emoji selector stops being announced
+
+Two small correctness defects the hero audit surfaced, both fixed here. The first is a control that was hard to
+hit and impossible to address; the second is a character that was being read aloud.
+
+#### 1. The advisory bell: addressable, and 44×44 hittable without growing the capsule
+
+`.at-wx-warn-bell` is 28×28 painted, 44×44 on coarse pointers, and the capsule's own comment calls it "the only
+hazard affordance in the hero". Two problems:
+
+- **It had no `id`** — only a class and a `data-wx-warn-bell` hook — so nothing could address it, no test could
+  assert it, and the clarity audit reported it as a bare `button#`.
+- **28px is not a target anyone hits on purpose with a mouse.** Growing the box to 44 would resize the dense
+  telemetry cell and everything measured around it (the reserved hero line, the hi/lo reading), so the TARGET
+  grows instead: `.at-wx-warn-bell::after`, a transparent 44×42 box centred on the bell, with `position: relative`
+  already on the button so the pseudo-element centres on the bell and not on the cell.
+
+**A bounding rect cannot see a pseudo-element's overflow**, so `getBoundingClientRect()` reports 28×28 no matter
+what the hit area is — a probe that trusted it would "prove" either outcome. `.freebuff/at-wx-warn-bell-hit.cjs`
+hit-tests with `document.elementFromPoint` at the centre, the four edge midpoints and two corners of the intended
+44px box, plus **four points just outside it** so an expansion that swallowed the temperature reading beside it
+would fail. All pass on both pointer types; the coarse-pointer box is still 44×44 and the desktop paint is still
+28×28, so the capsule did not move.
+
+The probe also had to remove the app's own overlays first: `#smc-server-error` (desktop) and
+`#smc-onboarding-welcome` (touch) sit above the harness host and answered every hit test, which made the bell look
+un-hittable at every point. Same trap the hero chip-jump probe records, met again.
+
+#### 2. An orphan U+FE0F was in the Brief step's accessible name
+
+`rm-step-icon-weather` rendered `${svgCloudSun || ''}` followed by a leftover **U+FE0F** from when the slot held a
+bare emoji. Because `.ha-si` is not `aria-hidden`, the selector went straight into the button's name — the clarity
+audit read it as `"️ 01 Brief Review hazards 🊩 1 · ⚠️ 1"`, a leading empty selector on every announcement. Removed
+at both sites (the envelope chip's icon too, where it was inert).
+
+**Two things worth recording about why it survived, one of which corrects an assumption.** My first explanation was
+that selecting U+26C5 there had made the audit demand the selector tree-wide; measured through the audit's own API
+with the file swapped in, the U+26C5 warning family is **0 both before and after** (94 warnings either way) — an
+orphan selector with no base character in front of it is simply not a pictograph occurrence, so the rule cannot see
+it. The real reason it survived is that gap: **`audit:emoji-presentation` cannot detect a U+FE0F that follows no
+pictograph.** A check for that is a legitimate follow-up (a selector inside a string literal with no base character
+before it), and until it exists the only defence is the convention now written at the call site.
+
+#### The trap I fell into twice, and what the gates did about it
+
+Both fixes are one line of markup plus a comment, and **both comments broke the served app.** Inside
+`AT_HERO_TEMPLATE` — a template literal — a backtick in prose closes the string and the rest of the sentence is
+parsed as code: once as `` `audit:emoji-presentation` `` ("Unexpected identifier 'audit'") and once as
+`` `.ha-si` `` ("si is not defined"). The app did not boot at all in between, and the harness reported it as a
+missing global rather than a parse error.
+
+**`node --check` did not catch the second one, and `check:html-scripts` caught neither** — it strips HTML comments
+before parsing, so a backtick *inside a comment inside a script* is invisible to it while remaining fatal to the
+browser. The gates reported green on a build that could not boot; only driving the real page found it. The rule is
+now written at the call site, and it is worth a gate later: a backtick inside an HTML comment inside a `<script>`
+block is always a bug.
+
+#### Verification
+
+- `.freebuff/at-wx-warn-bell-hit.cjs` — all checks pass on fine and coarse pointers.
+- `src/views/ActiveTripView.tests.js` — **2053 passed, 0 failed**, including four new source pins: the bell's `id`,
+  the 44×44 `::after`, `position: relative` as its positioning context, and the absence of U+FE0F in the stepper's
+  icon slot.
+- `.freebuff/at-hero-clarity-audit.cjs` — 5 ok / 0 findings, now reporting `button#at-wx-warn-bell` (and its PAINT
+  stand-in was updated to mirror the id, with a note that it must keep doing so).
+- `.freebuff/at-hero-weather.cjs` **10/10**, `.freebuff/at-hero-chip-jump.cjs` **63/63** — the capsule's geometry and
+  the hover-swap are unchanged. `ActiveTripView.3phase.tests.js` and `styles.tests.js` (41/41) pass.
+- `audit:emoji-presentation` 0 findings / 94 warnings (unchanged — see the correction above), `npm run lint` 0
+  errors, `check:html-scripts` 137 files / 244 scripts parse.
+
+#### Notes / follow-ups
+
+- **Two gate gaps, both recorded rather than fixed here:** a U+FE0F with no pictograph before it is invisible to
+  `audit:emoji-presentation`, and a backtick inside an HTML comment inside a `<script>` is invisible to
+  `check:html-scripts` and to `node --check`. Both are cheap to add and both were found by driving the app.
+- The bell's painted size is still 28px on a fine pointer. If you want it to *look* like a 44px target, that is a
+  capsule redesign, not a control fix — the hit area now matches the floor without it.
+- `check:public-freshness` is transiently red on `public/index.html` / `public/js/panels/GearOptimizerPanel.mjs`
+  from a concurrent session's edit made seconds after this build; this change touches no other served file.
