@@ -12496,14 +12496,21 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    Summary + the confirm CTA, one glyph each and no <svg> at all.
     t.assert(live.footHtml.indexOf('ul-ico-svg') === -1,
       'the footer draws no .ul-ico-svg — its five controls are emoji');
-    t.assert((live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length === 5,
-      'the footer status, the three bulk buttons and the confirm CTA each draw exactly one glyph (got '
+    // The footer gained a FOURTH report control, "Load Map" (data-gw-load-map),
+    // beside Summary — the same class of control, offering the same population
+    // drawn rather than listed. The assertion is therefore six, and it is written
+    // as six ON PURPOSE: the contract is "every footer control draws exactly one
+    // glyph", and a hard-coded count is what makes a fifth or seventh control fail
+    // here instead of silently passing a weaker per-button check.
+    t.assert((live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length === 6,
+      'the footer status, the FOUR bulk/report buttons and the confirm CTA each draw exactly one glyph (got '
         + (live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length + ')');
     t.assert(live.footHtml.indexOf('gp-em-foot-status-ico') !== -1
       && live.footHtml.indexOf('data-gw-pack-all') !== -1
       && live.footHtml.indexOf('data-gw-unpack-all') !== -1
-      && live.footHtml.indexOf('data-gw-summary') !== -1,
-      'the footer status and each bulk action carry their own glyph span');
+      && live.footHtml.indexOf('data-gw-summary') !== -1
+      && live.footHtml.indexOf('data-gw-load-map') !== -1,
+      'the footer status and each bulk/report action carry their own glyph span');
     // A colour emoji does not inherit `color:`, so the per-button semantic
     // colour rules are dead weight here. They are REMOVED, not left as a no-op,
     // and the three bulk actions are told apart by their glyph instead.
@@ -12546,9 +12553,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const bare = setup({ noUiIcons: true });
     t.assert(bare.footHtml.indexOf('ul-ico-svg') === -1
       && bare.footHtml.indexOf('data-gw-pack-all') !== -1
-      && bare.footHtml.indexOf('data-gw-summary') !== -1,
-      'without the registry the footer keeps every control and its emoji glyph');
-    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 5,
+      && bare.footHtml.indexOf('data-gw-summary') !== -1
+      && bare.footHtml.indexOf('data-gw-load-map') !== -1,
+      'without the registry the footer keeps every control and its emoji glyph — Load Map included');
+    // Six, for the same reason as above: the pre-boot path must keep ALL FOUR
+    // report/write controls, and a count that quietly follows the new total is
+    // what proves it rather than a substring match that would also pass with one
+    // control missing.
+    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 6,
       'the footer\'s glyphs are inline, so pre-boot cannot drop one of them');
     t.assert(bare.head.indexOf('class="gp-em-seg-ico"') === -1,
       'the missing-registry path emits no empty icon spans in the head chrome');

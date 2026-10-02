@@ -48,6 +48,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackEditFooter } from '/js/widgets/GearPackEditModal.mjs';
+// The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
+// an ordinary static dependency here rather than something resolved at call time.
+import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMapWidget.mjs';
 
   'use strict';
 
@@ -2289,6 +2292,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         try {
           if (typeof window._gwOpenPackSummary === 'function') window._gwOpenPackSummary(_getGearItems(), _getPackedState());
         } catch (_) {}
+      },
+      // Read-only. It reads the pack through the same seams the Summary uses, so
+      // it cannot drift from it, and it never calls refresh() — opening a map is
+      // not an edit.
+      onLoadMap: function () {
+        try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
       },
       onConfirmEmpty: function () {
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.needItem', '⚠️ Pack at least one item'), _tGp('widget.gearpack.modal.needItemHint', 'Select gear items before confirming.'));
