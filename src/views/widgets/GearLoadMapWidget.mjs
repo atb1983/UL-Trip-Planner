@@ -1029,6 +1029,37 @@ function guidanceHtml() {
   }).join('') + '</ol>';
 }
 
+/** An EMPTY BAG IS A STATE, NOT AN ABSENCE.
+ *
+ *  The map is reachable from the Gear Optimizer's Explore card, which works on
+ *  the gear LIBRARY rather than the pack. Someone who owns 20 items, has not
+ *  packed any of them, and clicks "Load Map" got an empty figure whose entire
+ *  message was "0 g in the bag / 0 items placed" and a bag with nothing in it
+ *  (user report: "not able to display any items"). That reads as a broken
+ *  feature rather than as "you have not packed anything yet", and the two
+ *  causes need different words:
+ *
+ *    · no PACK at all  \u2014 there is nothing to be inside
+ *    · a pack, but empty \u2014 the bag exists and nothing is in it yet
+ *
+ *  Both say what to do, and neither invents a number. A no-pack bag is NOT
+ *  reported as a full comfort-load verdict, and an empty one is not reported
+ *  as a load-centre problem. */
+function emptyStateHtml(m) {
+  if (m.rows.length) return '';
+  var noPack = !m.packName;
+  var title = noPack
+    ? _t('widget.gearPack.loadmap.emptyNoPack', 'No pack yet')
+    : _t('widget.gearPack.loadmap.emptyNothingPacked', 'Nothing packed yet');
+  var body = noPack
+    ? _t('widget.gearPack.loadmap.emptyNoPackBody',
+      'This map shows where each item goes inside a pack. Add a backpack to your gear closet and this will show where everything sits in it.')
+    : _t('widget.gearPack.loadmap.emptyNothingPackedBody',
+      'Your pack is ready, but nothing is in it yet. Tick items in the Gear Checklist and this will show where each one belongs \u2014 and what it costs you to move it.');
+  return '<p class="glm-empty" role="status">' +
+    '<b>' + _esc(title) + '</b> ' + _esc(body) + '</p>';
+}
+
 /** The whole dialog body. */
 function bodyHtml(m, state) {
   /* The SCENE is rendered FIRST and the header is built from its RESULT. The
@@ -1037,7 +1068,7 @@ function bodyHtml(m, state) {
      header first would print the PREVIOUS render's centre, or nothing at all on
      a first paint. */
   var scene = packSceneHtml(m, state);
-  return '<div class="glm">' + subHtml(m) +
+  return '<div class="glm">' + subHtml(m) + emptyStateHtml(m) +
     '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
         card('td_glm_pack_expanded', _t('widget.gearPack.loadmap.onBack', 'On your back'),
@@ -1094,6 +1125,14 @@ function injectGearLoadMapStyles(doc) {
   style.textContent =
     '.glm{--glm-fg:var(--text-primary,#f8fafc);--glm-dim:var(--text-secondary,#cbd5e1);--glm-mute:var(--text-tertiary,#94a3b8);--glm-line:rgba(255,255,255,0.10);color:var(--glm-fg);font-size:14px;} ' +
     '.glm-sub{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
+    /* The EMPTY state. It sits directly under the header strip, because that is
+       where a reader's eye already is after the "0 items placed" row told them
+       the bag is empty — the two have to read as one statement. `role=status`
+       on the node: the map is opened by a click, so the state is announced
+       without stealing focus. */
+    '.glm-empty{margin:0;padding:11px 22px;border-bottom:1px solid var(--glm-line);' +
+      'background:rgba(56,189,248,0.06);font-size:12.5px;line-height:1.5;color:var(--glm-fg);} ' +
+    '.glm-empty b{color:#fff;margin-right:4px;} ' +
     '.glm-sub b{color:var(--glm-fg);font-size:14px;font-weight:700;} ' +
     '.glm-unknown{color:var(--warning,#fbbf24);} ' +
     '.glm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px 22px 26px;align-items:start;} ' +

@@ -913,6 +913,61 @@ const run = async () => {
       'the dashed mark means "wants more than its share", not "the renderer gave up"');
   }
 
+  /* ── 19. an EMPTY BAG is a STATE, not an absence ─────────────────────────
+     The map is reachable from the Gear Optimizer's Explore card, which works on
+     the gear LIBRARY rather than the pack. Someone who owns gear, has packed
+     none of it, and clicks "Load Map" used to get an empty figure whose whole
+     message was "0 g in the bag / 0 items placed" (user report: "not able to
+     display any items") — which reads as a broken feature, not as "you have not
+     packed anything yet". The two causes need different WORDS, and neither may
+     invent a number. */
+  {
+    const empty = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+        { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' }],
+      packed: {}
+    });
+    const em = empty.buildModel();
+    const ehtml = empty.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/class="glm-empty"[^>]*role="status"/.test(ehtml),
+      'an empty pack STATES itself, and is announced as a status');
+    ok(/Nothing packed yet/.test(ehtml),
+      'a pack that exists but is empty says so \u2014 and says it in the fallback literal');
+    ok(/Gear Checklist/.test(ehtml), 'and points at the control that fills it');
+    /* And the figure is honest about being empty rather than drawing a verdict. */
+    ok((ehtml.match(/class="glmpack-item"/g) || []).length === 0,
+      'no boxes are invented for a bag with nothing in it');
+    /* NO PACK at all is a DIFFERENT state with different words \u2014 "nothing packed"
+       would blame the checklist for a missing bag. The pack is an item in the
+       closet, so the fixture has to genuinely lack one (a bare test world with
+       `items: []` is not a packless closet, it is an empty closet, and the
+       fixture must exercise the branch it claims to). */
+    const bare = makeWorld({
+      items: [{ name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' }],
+      packed: {}
+    });
+    ok(!bare.buildModel().packName, 'the no-pack fixture really has no pack (a packless CLOSET, not an empty one)');
+    const bm = bare.buildModel();
+    const bhtml = bare.bodyHtml(bm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/No pack yet/.test(bhtml), 'no pack at all is named as a MISSING PACK');
+    /* The TITLE is what names the state; the body may still mention the closet
+       in both messages. Asserting on the title keeps the negative honest \u2014 a
+       blanket "does not mention the checklist" would fail on good copy. */
+    const bTitle = (/class="glm-empty"[^>]*><b>([^<]*)</.exec(bhtml) || [])[1] || '';
+    ok(bTitle.indexOf('Nothing packed') === -1,
+      'and the TITLE does not blame the checklist for a missing bag (' + bTitle + ')');
+    ok(/gear closet/.test(bhtml), 'it says what to do instead');
+    /* A pack WITH contents must NOT show it. */
+    const full = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+        { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' }],
+      packed: { 'Down Parka': true }
+    });
+    const fm = full.buildModel();
+    ok(!/class="glm-empty"/.test(full.bodyHtml(fm, { zone: '', row: '', sort: 'zone', mode: 'both' })),
+      'a pack that HAS items never shows the empty state');
+  }
+
   done('GearLoadMapWidget.tests.js');
 };
 
