@@ -6190,18 +6190,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
       '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:40px; right:44px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
       '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
-      // ONE rule tints the row caption from the layer strip's own colour,
+      // ONE rule tints the row caption from the row's own layer colour,
       // replacing thirteen hand-written `.gp-ls-<layer>` rules. Those had
       // drifted from GearPackCore's LAYERS: twenty of its thirty-two layer
       // classes had no rule at all, so a tent stake, a cook item, a first-aid
       // kit or a backpack got a COLOURED strip beside an UNTINTED caption,
       // while two of the thirteen named classes LAYERS no longer has. The
-      // custom property is set inline from the same LAYERS entry that named
-      // the strip, so the caption cannot disagree with it and the family
-      // cannot go stale. Specificity is unchanged from the rules it replaces
-      // (0,3,0) and it still sits after `.gp-item.gp-checked .gp-sub`, so a
-      // packed row keeps the same caption colour it has today.
-      '.gp-layer-strip ~ .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)); } ' +
+      // custom property is set inline on the ROW from the same LAYERS entry,
+      // so the caption cannot disagree with the strip and the family cannot go
+      // stale. It must be the row, not the strip: the two are SIBLINGS and a
+      // custom property inherits DOWN a subtree only. Specificity matches the
+      // rules it replaces (0,3,0) and still sits after
+      // `.gp-item.gp-checked .gp-sub`, so a packed row keeps today's caption
+      // colour.
+      '.gp-item .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)); } ' +
       // User request: "🍵 Consumed" must stay on ONE row — the fixed 58px
       // width wrapped the longest label (Consumed) onto two lines. The pill
       // keeps a 58px MIN width (so Carry/Worn rows still align with the

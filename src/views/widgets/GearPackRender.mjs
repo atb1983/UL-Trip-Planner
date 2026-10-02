@@ -1149,8 +1149,22 @@ function _tierWord(which) {
         // pulse + the closest() target the Add-to-Closet flow resolves),
         // while an owned match carries the tint of the tier it states — red
         // for REQUIRED, amber for RECOMMENDED.
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
-          '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
+          // The layer colour travels as a CUSTOM PROPERTY, not as a per-layer
+          // CSS class. It used to be both: the strip carried an inline
+          // `background` AND a `gp-ls-<cls>` class, and thirteen hand-written
+          // per-layer rules copied the colour onto the row's caption. That
+          // family had drifted from GearPackCore's LAYERS - twenty of the
+          // thirty-two live layer classes had no rule (so their captions
+          // stayed untinted while their strip was coloured) and two rules
+          // named classes LAYERS no longer has. Reading the colour from the
+          // SAME LAYERS entry removes the second copy, so it cannot go stale.
+          //
+          // It sits on the ROW, not on the strip: the strip and the caption are
+          // SIBLINGS, and a custom property inherits DOWN a subtree only, so a
+          // property set on the strip is out of scope for the caption beside
+          // it. On the row both reach it.
+          '<span class="gp-layer-strip" data-gp-layer="' + m._layer.cls + '"></span>' +
           // The item's OWN visual, not the category's — the same `_itemVisual`
           // the quick-add results and the pack rows resolve through. It read
           // only `photo` before, so an item stored under `imgUrl`/`image` (or
@@ -1302,8 +1316,11 @@ function _tierWord(which) {
         var gCatClr = _catColor(gCatKey);
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + '>' +
-          '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + ' style="--gp-layer-color:' + lyr.color + '">' +
+          // The layer colour travels as a custom property (see the missing-item
+          // row above) so the strip and its caption read ONE LAYERS entry
+          // rather than a hand-written per-layer rule that can drift from it.
+          '<span class="gp-layer-strip" data-gp-layer="' + lyr.cls + '"></span>' +
           // ONE owner for "what does this item look like": `_itemVisual`
           // resolves photo → emoji/icon → category glyph, and accepts every
           // photo key the closet stores (photo/imgUrl/imageUrl/image) rather
