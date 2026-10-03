@@ -10399,15 +10399,34 @@ async function runTests() {
       'the caption moved OUT of the banner into the band cap (the scope attribution)');
     t.assert(/\.td-env-wx-side\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
       'the banner right side is a ROW, so the metrics share one line with the reading');
-    // The reveal target is the GRID, not the inner banner (user report: "it is
-    // not showing me the min and max temperatures when I hover over
-    // #td-env-weather-grid" — the grid's own padding/gap answered a hover with
-    // nothing), and the wind/rain metrics ride it (user request: "hide the wind
-    // and rain sections unless we hover over"). Hidden by OPACITY, so the box
-    // they occupy is reserved and revealing them shifts nothing.
-    t.assert(/\.td-env-weather-grid:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
+    // The reveal target is the CARD (user report: "trip condition's card got
+    // some hidden and showing elements depending on where we hover over … can we
+    // unify them … when we hover over the whole card we show all the hidden
+    // elements at once"), and the wind/rain metrics ride it (user request: "hide
+    // the wind and rain sections unless we hover over"). Hidden by OPACITY, so
+    // the box they occupy is reserved and revealing them shifts nothing.
+    t.assert(/\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
       && /\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
-      'hovering the WEATHER GRID reveals the wind/rain metrics, hidden at rest by OPACITY');
+      'hovering the CARD reveals the wind/rain metrics, hidden at rest by OPACITY');
+    // ONE trigger for every hidden line in the card. Each of the three used to
+    // be its own strip's hover, so the card revealed detail one piece at a time
+    // depending on where the pointer happened to sit — and a keyboard user had to
+    // find the strip that owned each line.
+    t.assert(htmlSrc.indexOf('.td-env-band:hover .td-env-band-more') === -1
+      && htmlSrc.indexOf('.td-env-weather-grid:hover') === -1
+      && htmlSrc.indexOf('.td-nowcast:hover .td-nowcast-detail') === -1,
+      'no per-strip reveal trigger survives: the band line, the wind/rain metrics and the '
+        + 'nowcast line are all disclosed by the same card hover');
+    t.assert(/\.td-canvas-env-card:hover \.td-env-band-more[\s\S]{0,200}?opacity:\s*1/.test(htmlSrc),
+      'the band secondary line rides the CARD hover too (one target, not one per band)');
+    t.assert(/\.td-canvas-env-card:hover \.td-env-band--plan \.td-nowcast-detail[\s\S]{0,120}?opacity:\s*1/.test(htmlSrc),
+      'and so does the nowcast\'s second line');
+    // The trigger is the CLASS, not the id: the Briefing panel mounts this same
+    // template as a clone under its own id, and an id-scoped rule would make the
+    // clone behave differently from the canvas card.
+    t.assert(htmlSrc.indexOf('#td-canvas-env:hover') === -1
+      && htmlSrc.indexOf('td-briefing-env') === -1,
+      'the card trigger names the CLASS only — both mounts (canvas + Briefing clone) share it');
     t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*opacity:\s*1/.test(htmlSrc),
       'a device with no pointer states the metrics instead of hiding them behind a hover it cannot do');
     t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
