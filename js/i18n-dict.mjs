@@ -1095,6 +1095,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.notes.toggle': 'Show or hide notes',
     'widget.notes.expandTip': 'Tap to expand or collapse',
     'widget.notes.open': 'open',
+    'widget.notes.openFull': 'Open full notes',
     'widget.notes.total': 'total',
     'widget.notes.today': 'Today',
     'widget.notes.yesterday': 'Yesterday',
@@ -2529,6 +2530,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Next Stop',
     'widget.activeTrip.tab.route': 'Route & Stops',
+    'widget.activeTrip.tabs.all': 'All',
     'widget.activeTrip.route.stopsOne': '{n} stop',
     'widget.activeTrip.route.stopsMany': '{n} stops',
     'widget.activeTrip.route.stopsCount': '{done}/{total} stops',
@@ -4835,6 +4837,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // The per-day write-in page in the journal PDF (user request): the blank
     // page's own hint line.
     'print.journal.writeIn': 'More about this day — notes, lessons, what to change next time.',
+    // The headings of the COMPOSED trip report. They were requested through
+    // `PrintExport._gt` but never declared here, and `globalT` echoes an
+    // unknown key, so every one of these pages printed its own key
+    // (`print.pack.gear`, `print.journal.title`, …). Values are byte-identical
+    // to the renderer's own English fallbacks.
+    'print.journal.title': 'Trip Journal',
+    'print.journal.sub': 'JOURNAL',
+    'print.journal.day': 'Day',
+    'print.pack.journal': 'Journal',
+    'print.pack.gear': 'Gear Pack',
+    'print.pack.pitch': 'Campsite Pitch Guide',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Download map',
     'panel.savedRoutes.cacheTitle': 'Download this route\'s map area for offline use',
@@ -7413,6 +7426,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.notes.removeAria': 'Eliminar nota',
     'widget.notes.editTitle': 'Editar nota',
     'widget.notes.open': 'pendientes',
+    'widget.notes.openFull': 'Abrir todas las notas',
     'widget.notes.total': 'en total',
     'widget.notes.today': 'Hoy',
     'widget.notes.yesterday': 'Ayer',
@@ -8743,6 +8757,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Próxima parada',
     'widget.activeTrip.tab.route': 'Ruta y paradas',
+    'widget.activeTrip.tabs.all': 'Todas',
     'widget.activeTrip.route.stopsOne': '{n} parada',
     'widget.activeTrip.route.stopsMany': '{n} paradas',
     'widget.activeTrip.route.stopsCount': '{done}/{total} paradas',
@@ -10923,6 +10938,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.map.alt': 'Mapa del área de la ruta',
     // Página en blanco por día en el PDF del diario (petición del usuario).
     'print.journal.writeIn': 'Más sobre este día: notas, aprendizajes y qué cambiar la próxima vez.',
+    // Encabezados del informe compuesto del viaje (ver nota EN arriba).
+    'print.journal.title': 'Diario del viaje',
+    'print.journal.sub': 'DIARIO',
+    'print.journal.day': 'Día',
+    'print.pack.journal': 'Diario',
+    'print.pack.gear': 'Equipamiento',
+    'print.pack.pitch': 'Guía de zonas de acampada',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Descargar mapa',
     'panel.savedRoutes.cacheTitle': 'Descarga el área del mapa de esta ruta para usarla sin conexión',

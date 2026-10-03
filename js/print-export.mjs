@@ -47,9 +47,33 @@
 
   // Optional i18n resolve with a stable fallback (the report has no hard i18n
   // dependency, so labels degrade to English when globalT is absent).
+  /* `globalT` echoes the KEY when the dictionary has no entry for it, so the
+     old `|| fallback` never fired for a missing key — the printed page headed
+     itself `print.pack.gear`, `print.journal.title` and `print.pack.pitch`. An
+     untranslated key is not content: prefer the module's own English fallback,
+     and only accept a value that is actually different from the key. */
   function _gt(key, fallback) {
-    try { if (typeof window !== 'undefined' && typeof window.globalT === 'function') { return window.globalT(key) || fallback; } } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) {}
     return fallback;
+  }
+
+  /* Gear weights are stored in GRAMS everywhere in the app — a closet item's
+     `weight`, `GearKit.estimatedWeight`, every `TYPICAL_LAYER_WEIGHTS` entry, and
+     `GearPackCore`'s typed-weight parse (which multiplies a typed 'kg' by 1000) —
+     and the app's own formatter (`GearWeightWidget._fmt`) divides by 1000 to
+     display kg. BOTH gear tables in this module printed the raw number with a
+     ' kg' suffix, so a 900 g sleeping bag read "900.00 kg" and a two-item pack
+     totalled 1220 kg. One owner for the conversion, so the summary table and the
+     pack page cannot disagree about the same item. */
+  function _fmtGearWeight(grams) {
+    var g = Number(grams);
+    if (!isFinite(g) || g <= 0) return '';
+    return (g / 1000).toFixed(2) + ' kg';
   }
 
   // Derive map points for the trip report from the shape the mission/journal
@@ -334,13 +358,14 @@
       var catRows = grouped[cat].map(function (it) {
         var worn = it.isWorn ? ' <span class="gear-tag worn">worn</span>' : '';
         var consumable = it.isConsumable ? ' <span class="gear-tag cons">cons</span>' : '';
-        var wt = it.weight != null ? it.weight.toFixed(2) + ' kg' : '';
+        var wt = _fmtGearWeight(it.weight);
         return '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + worn + consumable +
           '</td><td class="gear-wt">' + _esc(wt) + '</td></tr>';
       }).join('');
       return '<tr class="cat"><td colspan="2">' + _gearCatIcon(cat) + ' ' + _esc(cat) + '</td></tr>' + catRows;
     }).join('') + '</table>';
-    html += '<div class="gear-total"><span>Total Weight</span><span>' + totalWeight.toFixed(2) + ' kg</span></div></div>';
+    html += '<div class="gear-total"><span>Total Weight</span><span>'
+      + _esc(_fmtGearWeight(totalWeight) || '—') + '</span></div></div>';
     return html;
   }
 
@@ -850,14 +875,13 @@
         if (it.isWorn) tags += ' <span class="gear-tag worn">worn</span>';
         if (it.isConsumable) tags += ' <span class="gear-tag cons">cons</span>';
         if (it.isPacked === false) tags += ' <span class="gear-tag">not packed</span>';
-        var wt = Number(it.weight) || 0;
         rows += '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + tags +
-          '</td><td class="gear-wt">' + _esc(wt ? wt.toFixed(2) + ' kg' : '') + '</td></tr>';
+          '</td><td class="gear-wt">' + _esc(_fmtGearWeight(it.weight)) + '</td></tr>';
       });
     });
     return '<div class="stat-row" style="margin-bottom:14px;">' +
-      '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><span class="stat-ico">🎒</span><div class="stat-info"><span class="stat-val" style="color:#065f46;">' + _esc(totalG ? totalG.toFixed(2) + ' kg' : '—') + '</span><span class="stat-lbl" style="color:#047857;">Total Weight</span></div></div>' +
-      (wornG > 0 ? '<div class="stat-card" style="background:#fef3c7;border-color:#fde68a;"><span class="stat-ico">👕</span><div class="stat-info"><span class="stat-val" style="color:#92400e;">' + _esc(wornG.toFixed(2)) + ' kg</span><span class="stat-lbl" style="color:#b45309;">Worn Weight</span></div></div>' : '') +
+      '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><span class="stat-ico">🎒</span><div class="stat-info"><span class="stat-val" style="color:#065f46;">' + _esc(_fmtGearWeight(totalG) || '—') + '</span><span class="stat-lbl" style="color:#047857;">Total Weight</span></div></div>' +
+      (wornG > 0 ? '<div class="stat-card" style="background:#fef3c7;border-color:#fde68a;"><span class="stat-ico">👕</span><div class="stat-info"><span class="stat-val" style="color:#92400e;">' + _esc(_fmtGearWeight(wornG)) + '</span><span class="stat-lbl" style="color:#b45309;">Worn Weight</span></div></div>' : '') +
       '<div class="stat-card" style="background:#eff6ff;border-color:#bfdbfe;"><span class="stat-ico">📦</span><div class="stat-info"><span class="stat-val" style="color:#1e40af;">' + gear.length + '</span><span class="stat-lbl" style="color:#2563eb;">Items</span></div></div>' +
       '</div>' +
       '<div class="gear-wrap"><table class="gear">' + rows + '</table></div>';

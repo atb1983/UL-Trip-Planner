@@ -2789,7 +2789,25 @@ function _jfExportTripPackPdf(state, trip) {
       var opened = false;
       if (typeof window.PrintExport.openTripPackPdf === 'function') {
         var mission = _jfPackMission(state, trip);
-        var gear = (mission && Array.isArray(mission.totalList) && mission.totalList.length) ? mission.totalList : null;
+        /* The gear page is the PACK's own list — the SAME projection the gear
+           summary's standalone export renders (`GearPackCore._getGearItems`,
+           the plan ∪ the owned closet, deduped by normalized name). It used to
+           read `mission.totalList`, which is the trip RESULT: the page could
+           therefore list gear the user never packed, and once that result was
+           cleared (a live trip sets it to null) the trip export carried NO gear
+           page at all while the gear summary's own export was one button away
+           (user request: "the gear summary got an export PDF feature, we need to
+           use it and embed the generated pdf into our Export PDF").
+           `mission.totalList` stays as the FALLBACK for a caller with no pack of
+           its own, so a context that only has a result still prints something. */
+        var gear = null;
+        try {
+          var packItems = _gpGetGearItems();
+          if (Array.isArray(packItems) && packItems.length) gear = packItems;
+        } catch (_) {}
+        if (!gear && mission && Array.isArray(mission.totalList) && mission.totalList.length) {
+          gear = mission.totalList;
+        }
         var pitch = mission && mission.pitch ? mission.pitch : null;
         // Feature gating (user request): only include plugin pages for features
         // that were enabled/shown during the active trip. Follows the same

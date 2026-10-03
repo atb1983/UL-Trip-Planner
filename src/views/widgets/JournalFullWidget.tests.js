@@ -197,6 +197,21 @@ async function runTests() {
       'composed export passes gated journal + gear + pitch to the shared pack renderer');
     t.assert(mjsSrc.indexOf('_jfExportJournalPdf(state, trip)') !== -1 && mjsSrc.indexOf('openJournalPdf') !== -1,
       'journal-only export retained as the journal plugin\'s own PDF path');
+
+    // The gear page is the PACK's own list — the same projection the gear
+    // summary's standalone export renders. `mission.totalList` is the trip
+    // RESULT, so reading it here printed gear the user never packed, and printed
+    // NO gear page at all once that result was cleared (which a live trip does),
+    // while the gear summary's own export sat one button away (user request:
+    // "the gear summary got an export PDF feature, we need to use it and embed
+    // the generated pdf into our Export PDF").
+    t.assert(/var packItems = _gpGetGearItems\(\)/.test(mjsSrc)
+      && /if \(Array\.isArray\(packItems\) && packItems\.length\) gear = packItems;/.test(mjsSrc),
+      'the composed export asks GearPackCore._getGearItems for the gear page — the gear summary\'s own list');
+    t.assert(/if \(!gear && mission && Array\.isArray\(mission\.totalList\)/.test(mjsSrc),
+      '…and keeps mission.totalList only as the fallback for a caller with no pack of its own');
+    t.assert(/var gear = \(mission && Array\.isArray\(mission\.totalList\) && mission\.totalList\.length\) \? mission\.totalList : null;/.test(mjsSrc) === false,
+      'the result list is no longer the export\'s primary gear source');
   });
 
   await tester.group('Gear Packed tab: the live checklist and the dead weight', (t) => {
