@@ -10038,8 +10038,12 @@ async function runTests() {
         + idxPx + 'px, weekday ' + namePx + 'px)');
     t.assert(strip && strip._children[1] && strip._children[1]._children[0]
       && strip._children[1]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
-      && strip._children[1]._children[0].textContent === 'All',
-      'the ALL chip label is the keyed, translated string');
+      && strip._children[1]._children[0].textContent === 'Trip',
+      'the aggregate chip is labelled "Trip" — it selects the WHOLE TRIP, and it is still the keyed, '
+      + 'translated string (user: "rename ALL to Trip")');
+    t.assert(strip && strip._children[1] && strip._children[1].getAttribute('aria-label') === 'Whole trip',
+      'and its accessible NAME states the scope it selects ("Whole trip"), not the day-strip wording '
+      + '"All days" it replaced — the same rule the Stale chip follows');
     t.assert(strip && strip._children[2] && strip._children[2].className.indexOf('active') === -1,
       'default: no day chip reads active');
 
@@ -10363,7 +10367,7 @@ async function runTests() {
     t.assert(sb.sandbox.tdEnvPreviewIsNow(st) === false, 'leaving Now clears the flag');
     t.assert(bindText('env-temp-now') === '11–36°C',
       'ALL returns: the window range is back (got ' + bindText('env-temp-now') + ')');
-    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'All days',
+    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'Trip',
       'ALL: the band caption names the window again');
 
     // A day tap leaves Now too (it is a scope, not a sticky mode).
@@ -10394,7 +10398,7 @@ async function runTests() {
     t.assert(!/designer\.env\.hilo/.test(inspectorSrc)
       && !/designer\.env\.hilo/.test(htmlSrc),
       'the renderer no longer resolves the pair, and its i18n key is retired too');
-    // The caption is the BAND CAP's scope attribution now (All days / Day 2 ·
+    // The caption is the BAND CAP's scope attribution now (Trip / Day 2 ·
     // Sat 19), not a banner child — so the pair is not "left of the caption"
     // inside the banner any more; the banner holds the reading and the band
     // caption scopes it.
@@ -15448,7 +15452,7 @@ async function runTests() {
     });
     const beforePreviewDay = sb.sandbox.window._tdEnvPreviewDay;
     try {
-      t.assert(sb.sandbox.tdEnvBandScopeText(scopeCard(false), st) === 'All days',
+      t.assert(sb.sandbox.tdEnvBandScopeText(scopeCard(false), st) === 'Trip',
         'multi-day with no day selected → the caption names the window');
       sb.sandbox.window._tdEnvPreviewDay = '2026-08-07';
       sb.sandbox._tdEnvPreviewDay = '2026-08-07';

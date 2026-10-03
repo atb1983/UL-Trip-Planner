@@ -5365,7 +5365,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Assessment',
     'designer.env.band.route': 'Route',
-    'designer.env.band.scopeAll': 'All days',
+    'designer.env.band.scopeAll': 'Trip',
     'designer.env.band.scopeNow': 'Now',
     'designer.env.band.scopeDay': 'Day {n}',
     // The dotted caption underline is a hint that the band keeps a secondary
@@ -5450,11 +5450,15 @@ const TD_ATTR_BRIDGE_DICT = {
     // compare dialog's Your start / Now rows). Mirrors TripDesignerView.html.
     'designer.date.today': 'Today',
     'designer.date.tomorrow': 'Tomorrow',
-    // The day strip's ALL chip — the scope that describes the whole trip
-    // window instead of one day. Its aria-label says "days" because a bare
-    // "All" names nothing on its own.
-    'designer.env.day.all': 'All',
-    'designer.env.day.allAria': 'All days',
+    // The day strip's aggregate chip — the scope that describes the whole TRIP
+    // instead of one day. Renamed from "All" (user: "rename ALL to Trip"): the
+    // old word answered a question about the strip of DAYS ("all days?") rather
+    // than naming what the chip selects, and it sat beside "Now" and "Day 2" as
+    // if it were a peer of them. The accessible name still says more than the
+    // visible word — "Whole trip", not "Trip" — the same rule the Stale chip
+    // follows (visible state, named action/scope).
+    'designer.env.day.all': 'Trip',
+    'designer.env.day.allAria': 'Whole trip',
     'designer.env.day.now': 'Now',
     'designer.env.day.nowAria': 'Current conditions now',
     // Loading variant of the same strip: swapping forecast locations fetches
@@ -11324,7 +11328,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Valoración',
     'designer.env.band.route': 'Ruta',
-    'designer.env.band.scopeAll': 'Todos los días',
+    'designer.env.band.scopeAll': 'Viaje',
     'designer.env.band.scopeNow': 'Ahora',
     'designer.env.band.scopeDay': 'Día {n}',
     'designer.env.band.moreTitle': 'Más detalle',
@@ -11388,8 +11392,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.day.tomorrow': 'mañana',
     'designer.date.today': 'Hoy',
     'designer.date.tomorrow': 'Mañana',
-    'designer.env.day.all': 'Todo',
-    'designer.env.day.allAria': 'Todos los días',
+    'designer.env.day.all': 'Viaje',
+    'designer.env.day.allAria': 'Todo el viaje',
     'designer.env.day.now': 'Ahora',
     'designer.env.day.nowAria': 'Condiciones actuales ahora',
     // Loading variant of the same strip: swapping forecast locations fetches

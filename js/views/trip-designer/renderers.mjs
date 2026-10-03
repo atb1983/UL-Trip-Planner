@@ -483,15 +483,19 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     });
   })(nowChip);
   strip.appendChild(nowChip);
-  // ALL chip (user request): a multi-day trip gets one caption that describes
-  // the WINDOW — variable conditions, hazards across every day — and the day
-  // chips narrow from it.
+  // TRIP chip (user request: "rename ALL to Trip"): it selects the WHOLE TRIP —
+  // variable conditions, hazards across every day — and the day chips narrow
+  // from it. The old word "All" answered a question about the STRIP OF DAYS
+  // ("all days?") rather than naming what the chip actually selects, and it sat
+  // next to "Now" and "Day 2" as if it were a peer of them. The band caption's
+  // sibling key (designer.env.band.scopeAll) carries the same word, so the chip
+  // and the caption it sits under cannot state one scope in two vocabularies.
   var allChip = document.createElement('button');
   allChip.type = 'button';
   allChip.className = 'td-env-day-chip td-env-day-chip--all wt-mn-tab' + (!isNow && scopeIdx < 0 ? ' active' : '');
   allChip.setAttribute('data-date', '');
   allChip.setAttribute('data-scope', 'all');
-  allChip.setAttribute('aria-label', tdI18nText('designer.env.day.allAria', 'All days'));
+  allChip.setAttribute('aria-label', tdI18nText('designer.env.day.allAria', 'Whole trip'));
   var allSpan = document.createElement('span');
   allSpan.className = 'td-env-day-all';
   // Rendered text AND the key: the strip is rebuilt on every conditions
@@ -499,7 +503,7 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   // keeps it translatable by the shell's walker if a locale switch ever lands
   // between two refreshes.
   allSpan.setAttribute('data-i18n', 'designer.env.day.all');
-  allSpan.textContent = tdI18nText('designer.env.day.all', 'All');
+  allSpan.textContent = tdI18nText('designer.env.day.all', 'Trip');
   allChip.appendChild(allSpan);
   (function (chipEl) {
     chipEl.addEventListener('click', function () {
@@ -1827,7 +1831,7 @@ globalThis.tdEnvBandScopeText = function tdEnvBandScopeText(card, state) {
     return tdI18nText('designer.env.band.scopeNow', 'Now');
   }
   if (idx < 0 && strip && strip.hidden === false) {
-    return tdI18nText('designer.env.band.scopeAll', 'All days');
+    return tdI18nText('designer.env.band.scopeAll', 'Trip');
   }
   var d = (typeof tdEnvPreviewDate === 'function') ? tdEnvPreviewDate(state) : state.startDate;
   var dt = d ? new Date(d) : null;

@@ -9904,8 +9904,15 @@
     'designer.env.band.plan': { en: 'Plan', es: 'Plan' },
     'designer.env.band.assessment': { en: 'Assessment', es: 'Evaluación' },
     'designer.env.band.route': { en: 'Route', es: 'Ruta' },
-    'designer.env.band.scopeAll': { en: 'All days', es: 'Todos los días' },
+    'designer.env.band.scopeAll': { en: 'Trip', es: 'Viaje' },
     'designer.env.band.scopeDay': { en: 'Day {n}', es: 'Día {n}' },
+    // The day-scope strip's aggregate chip. These two lived ONLY in
+    // js/i18n-dict.mjs, so a boot whose dictionary came from this view dict read
+    // the scope chips in English under a Spanish locale. Declared here with the
+    // same values — a key that exists in both places with different wording is
+    // exactly the drift this closes.
+    'designer.env.day.all': { en: 'Trip', es: 'Viaje' },
+    'designer.env.day.allAria': { en: 'Whole trip', es: 'Todo el viaje' },
     'designer.env.band.moreTitle': { en: 'More detail', es: 'Más detalle' },
     'designer.env.demo.badge': { en: 'Demo data', es: 'Datos de demostración' },
     'designer.env.demo.badgeAria': { en: 'Demo data — add API key', es: 'Datos de demostración — añadir clave de API' },
