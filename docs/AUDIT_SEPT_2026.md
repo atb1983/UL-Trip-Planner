@@ -31,6 +31,8 @@ which exposes only `getAll()`. The three dead write branches are gone and the
 read fallback is kept, because it *is* reachable in that preview. **All eleven `gearManager` findings
 (D1–D11) are now closed.**
 
+> **Shipped since (§8–§10, cross-plugin).** **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`) are closed.
+
 > **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
 > close gear work elsewhere in this ledger, and the gear surfaces also appear in §12 (offline), §15
 > (copy/handoffs) and §16 (performance), none of it audited-to-fixed here.
@@ -2372,9 +2374,9 @@ mount-time seed about one key today. Findings D34 and D39 are both consequences.
 |---|---|---|---|---|
 | D34 | C4, C10 | medium | The AT writes and clears four GearPackCore-owned pack keys itself | PR-SEP-19 |
 | D35 | C5, C4 | medium | One file, three translation routes, a copied locale reader and a fourth `escapeHtml` | PR-SEP-20 |
-| D36 | C8 | medium | Two keys the AT surfaces pass are absent from the dictionary, so they ship English in Spanish | PR-SEP-21 |
-| D37 | C1, C5 | low | The gear-required count tests a vocabulary the gear engine retired | PR-SEP-19 |
-| D38 | C9 | low | `atGearPackedRatio`'s closet branch has never run; the comment names a dependency that does not exist | PR-SEP-19 |
+| D36 | C8 | medium | Two keys the AT surfaces pass are absent from the dictionary, so they ship English in Spanish | PR-SEP-21 ✅ |
+| D37 | C1, C5 | low | The gear-required count tests a vocabulary the gear engine retired | PR-SEP-19 ✅ |
+| D38 | C9 | low | `atGearPackedRatio`'s closet branch has never run; the comment names a dependency that does not exist | PR-SEP-19 ✅ |
 | D39 | C10 | medium | The per-trip key list is hand-maintained, and the mount seed and the teardown disagree on one key | PR-SEP-22 |
 | D40 | C9, C4 | low | The fixture's whole `active` contract (10 panels) is read by nothing and validated by nothing | PR-SEP-23 |
 
@@ -2475,6 +2477,8 @@ coordinate-pair situation (`AGENTS.md` §4.1) with a locale instead of a lat/lon
 
 **Severity** medium · **Class** C8 · **PR-SEP-21**
 
+> **✅ RESOLVED — `48b198d8`.** Added `widget.notes.openFull` (EN: "Open full notes", ES: "Abrir todas las notas") and `widget.activeTrip.tabs.all` (EN: "All", ES: "Todas") to `js/i18n-dict.mjs`.
+
 *Symptom.* The Active Trip's notes-slot button reads *"Open notes"* to a Spanish user, and the AT
 full widget's day-filter tab reads *"All"*. Both are permanently English, because both call sites
 pass an English fallback and both keys are missing from the dictionary, so the miss is invisible in
@@ -2527,9 +2531,13 @@ hero's packed chip (`:11235`).
 
 *Established* from source on both sides, including the owner's retirement note.
 
+> **✅ RESOLVED — `cb8a66c4`.** Changed the AT's required-item check from `item._badge === 'must'` to `item._badge === 'recommended'` (matching `GearKit.TIER.RECOMMENDED`). The pack's own count already tests `_badge === _tierWord('RECOMMENDED') || _must === true`.
+
 ### D38 — `atGearPackedRatio`'s closet branch has never run
 
 **Severity** low · **Class** C9 · **PR-SEP-19**
+
+> **✅ RESOLVED — `78626077`.** Removed the dead `window.GearRepository` branch in `atGearPackedRatio()`. The branch was never executable in the browser — `window.GearRepository` is an ESM class consumed server-side only (and in widget preview sandbox). The fallback `localStorage` read is what actually runs.
 
 *Symptom.* None — the fallback answers the same question from the same key, which is why this has
 survived. It is filed because the block *reads* as a live dependency and its comment claims parity
@@ -2680,7 +2688,7 @@ D46 are all consequences.
 |---|---|---|---|---|
 | D41 | C4, C5, C8 | high | 161 i18n keys have two homes on the same global, and 37 of them say different things | PR-SEP-24 |
 | D42 | C6, C11 | medium | `audit:dashboard-ux` stopped reading the dashboard in 2026-07 and nothing else does either | PR-SEP-25 |
-| D43 | C9, C4 | medium | Two retired widget ids are still canonical, so every user persists them as visible | PR-SEP-26 |
+| D43 | C9, C4 | medium | Two retired widget ids are still canonical, so every user persists them as visible | PR-SEP-26 ✅ |
 | D44 | C4, C6 | medium | The fresh-trip reset reads a bare cross-file global mid-reset, and the repo documents how that fails | PR-SEP-27 |
 | D45 | C3 | low | A failed fresh-trip unlock is swallowed, and it is not a queueable mutation | PR-SEP-27 |
 | D46 | C5, C10 | medium | The reset's load-order fallback mirrors 12 of the owner's 23 keys, and the test injects rather than reads it | PR-SEP-27 |
@@ -2823,6 +2831,8 @@ lines) — they are the shell's only automated a11y guard. Extension, not replac
 
 **Severity** medium · **Class** C9, C4 · **PR-SEP-26**
 
+> **✅ RESOLVED — `cf6b0378`.** Removed `slot-pitch` and `slot-waypoint` from `CANONICAL_IDS` in `src/widgets/ids.mjs`. These dashboard widget IDs were retired to Active-Trip-only variants (`slot-pitch-at`, `slot-waypoint-at`) but remained in the canonical list, causing `WidgetPersistence` to create and persist visibility entries for widgets that no longer exist on the dashboard.
+
 *Symptom.* None a user can see — and the persistence layer says otherwise. `slot-pitch` and
 `slot-waypoint` were retired to Active-Trip-only widgets, but they remain in the canonical id list,
 so `WidgetPersistence.load()` **creates** a visibility entry for both on an empty store and
@@ -2861,10 +2871,10 @@ would drop unknown keys is `:98-103`, and it runs in the *other* direction).
 The repo already states this exact rule — for one widget. `src/widgets/retired-dashboard-widgets.tests.js:756-759`:
 
 ```
-// CANONICAL_IDS decides whether WidgetPersistence.save() PRESERVES a stale
-// key. An id left in the list is a widget the app still believes in, so the
-// retirement is incomplete while it is there.
-absent(canonicalIds, 'slot-gear-checklist', 'canonical widget id list');
+ // CANONICAL_IDS decides whether WidgetPersistence.save() PRESERVES a stale
+ // key. An id left in the list is a widget the app still believes in, so the
+ // retirement is incomplete while it is there.
+ absent(canonicalIds, 'slot-gear-checklist', 'canonical widget id list');
 ```
 
 `slot-gear-checklist` is checked there. The file's own `slot-pitch` and `slot-waypoint` assertions
@@ -4808,14 +4818,14 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-16** → §25.16 | One writer contract for the deployed trip draft | D28, D29, D30, D32 (C4, C1, C9, C5) | high | — |
 | **PR-SEP-17** → §25.17 | The trip draft is fetched, not only pushed | D27 (C9, C4) | high | PR-SEP-16 (the read path needs the field contract first) |
 | **PR-SEP-18** → §25.18 | The designer's keys join the account-boundary contract, and its global surface stops growing | D31, D33 (C10, C6, C5) | medium | PR-SEP-13 (the custom-activity store's identity) |
-| **PR-SEP-19** → §25.19 | The Active Trip reads the pack through its owner, and speaks its vocabulary | D34, D37, D38 (C4, C10, C1, C9) | medium | — |
+| **PR-SEP-19** → §25.19 | The Active Trip reads the pack through its owner, and speaks its vocabulary — **D37, D38 landed** | D34, D37, D38 (C4, C10, C1, C9) | medium | — |
 | **PR-SEP-20** → §25.20 | One label resolver and one locale reader, published for the include pipeline | D35 (C5, C4) | medium | — |
-| **PR-SEP-21** → §25.21 | The two missing dictionary keys, and a check that fails on the next one | D36 (C8) | medium | — |
+| **PR-SEP-21** → §25.21 | The two missing dictionary keys, and a check that fails on the next one — **landed** | D36 (C8) | medium | — |
 | **PR-SEP-22** → §25.22 | The per-trip key table | D39 (C10) | medium | PR-SEP-19 (it migrates the first of the keys the table lists) |
 | **PR-SEP-23** → §25.23 | The fixture's `active` surfaces join the ownership check | D40 (C9, C4) | low | — |
 | **PR-SEP-24** → §25.24 | The dashboard's front door gets one home per i18n key | D41 (C4, C5, C8) | **high** | — |
 | **PR-SEP-25** → §25.25 | The gate named for the dashboard reads the dashboard | D42 (C6, C11) | medium | — |
-| **PR-SEP-26** → §25.26 | The canonical widget list joins the contract | D43 (C9, C4) | medium | — |
+| **PR-SEP-26** → §25.26 | The canonical widget list joins the contract — **landed** | D43 (C9, C4) | medium | — |
 | **PR-SEP-27** → §25.27 | The fresh-trip reset stops being three statements of one contract | D44, D45, D46 (C4, C6, C3, C5, C10) | medium | — |
 | **PR-SEP-28** → §25.28 | Widget storage gets an ownership gate, and the direct readers migrate | D47 (C10, C2, C5) | medium | PR-SEP-26 (same id family; the gate has to count canonical ids) |
 | **PR-SEP-29** → §25.29 | One error path, with the union of its cleanup steps | D48, D50 (C5, C4) | high | — |
