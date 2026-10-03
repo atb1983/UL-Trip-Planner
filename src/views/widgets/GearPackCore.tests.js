@@ -332,7 +332,7 @@ async function runTests() {
       'a row classified by its SUBCATEGORY estimates that layer (350 g insulation), not the 60 g default');
     t.assert(real.api._ghostWeight({ wt: 0, sub: 'Clothing>Static' }, 'R1 Hoody') === 350,
       'and the ghost payload\'s own sub does the same');
-    t.assert(real.api.gearRowWeight({ name: 'Cerro del Turrillo', subcategory: 'Clothing>Bottoms' }) === 280,
+    t.assert(real.api.gearRowWeight({ name: 'Boreal Trail Tights', subcategory: 'Clothing>Bottoms' }) === 280,
       'another sub-only role lands on its own layer typical (280 g bottom)');
 
     // 4b. A WORN role is answered by the NAME, and both classifiers agree.
@@ -370,7 +370,7 @@ async function runTests() {
     // quietly answering a question nobody asked. The shell imports GearKit
     // before any gear widget, so this is the degraded path, not the normal one.
     const bare = buildCore({ gearKit: null });
-    t.assert(bare.api._typicalWeight({ name: 'Cerro del Turrillo', _layer: { cls: 'insulation' } }) === 0,
+    t.assert(bare.api._typicalWeight({ name: 'Boreal Merino Midlayer', _layer: { cls: 'insulation' } }) === 0,
       'without the engine an unknown item estimates 0 (honest), not a private table\'s 350');
     t.assert(bare.api._typicalWeight({ name: 'Pack', wt: 1100, _layer: { cls: 'carry' } }) === 1100,
       "but the weight the CALLER declared on the row still applies");
