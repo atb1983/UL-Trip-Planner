@@ -1806,6 +1806,66 @@
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* Refresh (user request: "trip's condition's card, we need a refresh
+     button"). The header's PERSISTENT refresh control, and a SECOND button
+     beside the ⛅ above rather than a reinterpretation of it: ⛅ opens the
+     Forecast full panel (a different surface), this re-fetches the conditions
+     in place. Same box as its sibling on purpose — the head is a small cluster
+     (status chip · refresh · open) and one control at a different size reads
+     as the important one. The glyph is inline SVG (`UL_ICONS.svgRefresh`), so
+     no font stack can answer it with a boxed code, and the button keeps the
+     dict's own name/title because it is icon-only. */
+  .td-env-head-refresh {
+    width: auto;
+    margin: 0;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    align-self: center;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--td-text-secondary, #94a3b8);
+    transition: background 0.15s, color 0.15s;
+  }
+  .td-env-head-refresh:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-head-refresh:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-env-head-refresh[disabled] { cursor: default; opacity: 0.55; }
+  /* A press is a fetch IN FLIGHT, so the control says so instead of sitting
+     inert for the length of a trip-wide fetch. `data-busy` is written by the
+     RENDER pass from the app's own in-flight marker, so the state cannot
+     outlive the fetch, and it is dropped entirely under reduced motion. */
+  .td-env-head-refresh[data-busy="1"] { cursor: progress; }
+  .td-env-head-refresh[data-busy="1"] > span {
+    display: inline-block;
+    animation: td-env-refresh-spin 0.9s linear infinite;
+  }
+  @keyframes td-env-refresh-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-head-refresh[data-busy="1"] > span { animation: none; }
+  }
+  /* Touch floor for BOTH head icon buttons, applied as real size rather than a
+     transparent 44×44 pseudo-element: at 8px of gap a pseudo hit area would
+     reach over the neighbour's own target and steal its press (the same
+     reasoning as `#at-wx-warn-bell`, where the control is alone and can afford
+     one). */
+  @media (pointer: coarse) {
+    .td-env-head-refresh,
+    .td-env-forecast-btn { min-width: 44px; min-height: 44px; }
+  }
   .td-canvas-env-card.td-env-demo {
     border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
   }
