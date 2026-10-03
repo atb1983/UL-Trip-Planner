@@ -711,32 +711,37 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       } catch (_) { /* best-effort */ }
     });
   }
-  // Header Stale chip → the forced refresh (user request: "if stale we
-  // need to tint this yellow and if click it should refresh"). The body ↻
-  // was removed from the location row — the chip is the Conditions card's
-  // refresh path. The chip must stay VISIBLE (it is status copy), so it is
-  // DISABLED — never hidden — when there is no live forecast to refresh:
-  // demo payloads read as stale too, and a refresh there could only be a
-  // dead affordance.
+  // Header refresh controls → the forced refresh (user request: "if stale we
+  // need to tint this yellow and if click it should refresh", then "trip's
+  // condition's card, we need a refresh button"). TWO buttons reach ONE action:
+  // the amber Stale chip (status copy that is also refreshable) and the head's
+  // persistent ↻ beside the ⛅ forecast button. The body ↻ was removed from the
+  // location row. The chip must stay VISIBLE (it is status copy), so it is
+  // DISABLED — never hidden — when there is no live forecast to refresh: demo
+  // payloads read as stale too, and a refresh there could only be a dead
+  // affordance.
   var staleBtn = card.querySelector('#td-env-stale-badge');
-  /* THE REFRESH ACTION, ONE OWNER. The card has two entrances to it — the
-     header Stale chip and the button inside the empty strip — and they are the
-     SAME action: refresh the trip (the cells that are missing or stale, plus
-     the place the card is showing), falling back to the place-level fetch.
-     Two copies of that sequence is how the second one drifts.
+  var headRefresh = card.querySelector('#td-env-head-refresh');
+  /* THE REFRESH ACTION, ONE OWNER. The card has three entrances to it — the
+     header Stale chip, the header ↻ and the button inside the empty strip — and
+     they are the SAME action: refresh the trip (the cells that are missing or
+     stale, plus the place the card is showing), falling back to the place-level
+     fetch. Three copies of that sequence is how the second one drifts.
      The strip's button exists because the strip tells the user to refresh
      (user report: "there is not refresh button"): the chip is visible only when
      a payload is `stale` or the trip has gaps, and a card with NO payload has
      neither — so the one control the copy pointed at was not on screen. An
      affordance that only exists in one of the two states it describes is the
-     defect, not the copy. */
+     defect, not the copy. The head ↻ answers the same defect for the OTHER
+     state: a perfectly fresh payload with nothing to report is exactly when a
+     user decides to re-fetch anyway. */
   function _tdEnvDoRefresh() {
     var state = tdGetState();
-    // The card has ONE refresh control, so it refreshes the WHOLE trip: the
-    // route cells that are missing or stale (never the fresh ones — which is
-    // what makes a second press free) plus the place the card is showing.
-    // A null return means the trip-wide seam declined (not live, no
-    // transport), so the place-level fetch keeps the old behaviour there.
+    // Every refresh refreshes the WHOLE trip: the route cells that are missing
+    // or stale (never the fresh ones — which is what makes a second press free)
+    // plus the place the card is showing. A null return means the trip-wide seam
+    // declined (not live, no transport), so the place-level fetch keeps the old
+    // behaviour there.
     if (typeof tdEnvRefreshTripForecast === 'function') {
       try {
         if (tdEnvRefreshTripForecast(null, state)) return;
@@ -754,6 +759,18 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
     staleBtn.addEventListener('click', function (e) {
       // The chip lives inside the card's toggle header — keep the click from
       // also collapsing the card (the header handler also skips <button>s).
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _tdEnvDoRefresh();
+    });
+  }
+  /* The head ↻. Same one action, and the same ownership rule: the RENDER pass
+     decides whether it is offered (`tdEnvRefreshControls().enabled`) and whether
+     it is mid-fetch (`data-busy`, from the app's own in-flight marker), so this
+     wiring must write neither — a press that flipped `hidden`/`disabled` here
+     would be a second owner for both. */
+  if (headRefresh && !headRefresh._wired) {
+    headRefresh._wired = true;
+    headRefresh.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       _tdEnvDoRefresh();
     });

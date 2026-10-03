@@ -127,6 +127,16 @@
     // "the whole forecast" next to ↻ refresh and a ▾ collapse chevron.
     svgForecast: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M3 20.5h18"></path><path d="M4.5 16 10 10.5l3.5 3.5L20 7"></path><path d="M15 7h5v5"></path></svg>',
+    // The REFRESH action's glyph — the one a card header reaches for when the
+    // data it shows must be fetched again. It was a `↻` (U+21BB) font glyph in
+    // the designer's Conditions header before that control existed there;
+    // chrome icons are inline SVG here, and this is the same shape the Active
+    // Trip card's own reload control draws. A single arc + one arrowhead,
+    // because the two-headed variant collapses into a blob at the 12px these
+    // icon buttons render at (same reasoning as svgForecast above, and the
+    // reason the SVG exists at all).
+    svgRefresh: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>',
     // 🗺 U+1F5FA is text-default too: a route/map glyph that a text font will
     // answer with a box. Used wherever a map or route is *illustrated* (empty
     // states, picker titles, preview cards).

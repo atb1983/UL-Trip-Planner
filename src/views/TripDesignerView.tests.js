@@ -16543,6 +16543,112 @@ async function runTests() {
 
   });
 
+  // Group — the head's PERSISTENT refresh control, which is a SECOND button
+  // beside the ⛅ forecast button and NOT a reinterpretation of it (user
+  // request: "trip's condition's card, we need a refresh button"; and, on the
+  // ⛅ that already sits there: "that button is not a refresh, it opens the
+  // right panel full widget forecast … we need 2 buttons then"). The chip stays
+  // what it always was — status copy that is also refreshable — and all three
+  // entry points call ONE action.
+  await tester.group('Conditions card: a persistent head refresh, distinct from the ⛅ forecast button', async (t) => {
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const renderSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
+    const flashSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+    const uikitSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'utils', 'UiKit.html'), 'utf8');
+    const viewCss = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.html'), 'utf8');
+
+    // (a) Markup. A real <button> (native Enter/Space + focus ring), named
+    //     through the SAME dict key the chip uses — one action, one wording —
+    //     and NOT the retired `#td-env-refresh-btn`, which belonged to the body
+    //     ↻ and is still referenced by two measurement probes.
+    t.assert(/<button type="button" class="ic-muted td-env-head-refresh" id="td-env-head-refresh"[^>]*data-i18n-aria-label="designer\.env\.refresh\.aria"[^>]*data-i18n-title="designer\.env\.refresh\.aria"[^>]*aria-label="Refresh forecast"[^>]*title="Refresh forecast"[^>]*hidden>/.test(stateSrc),
+      'the head refresh is a <button> that ships hidden and carries the shared refresh name/title');
+    t.assert(/id="td-env-head-refresh"[\s\S]{0,400}?svgRefresh/.test(stateSrc),
+      'its glyph is the shell\'s inline-SVG registry (UL_ICONS.svgRefresh), not a font pictograph');
+    t.assert(/svgRefresh:/.test(uikitSrc),
+      '…and that icon is defined in the one registry (chrome icons are SVG, never a glyph)');
+    t.assert(stateSrc.indexOf('id="td-env-refresh-btn"') === -1,
+      'the id is NOT the retired body ↻ — two stale probes still look that name up');
+    // It is a SEPARATE button from the forecast opener, not a relabelled one:
+    // both exist, in that order, and each keeps its own action.
+    const headBlock = stateSrc.slice(stateSrc.indexOf('td-env-head-refresh"'),
+      stateSrc.indexOf('td-env-forecast-btn"'));
+    t.assert(headBlock !== '' && /_tdEnvDoRefresh|_tdEnv|button/.test(headBlock),
+      'the refresh control and the ⛅ forecast opener are two distinct buttons in the head');
+    t.assert(/id="td-env-forecast-btn"[^>]*>⛅</.test(stateSrc),
+      'the ⛅ button still opens the Forecast full panel (it is not a refresh in disguise)');
+
+    // (b) The wiring: ONE action behind a second entrance, and the wiring owns
+    //     neither the visibility nor the ability of the control it serves.
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.tdGetState();
+    st.origin = 'Mock City';
+    st.startDate = '2026-08-07T12:00';
+    const forced = [];
+    const recorder = function (canvasEl, s, force) {
+      forced.push({ canvasEl: canvasEl, force: force === true, state: s });
+    };
+    sb.sandbox.tdRefreshForecastForLocation = recorder;
+    sb.sandbox.window.tdRefreshForecastForLocation = recorder;
+    function fakeControl() {
+      return {
+        _clickHandlers: {}, _attrs: {}, hidden: false, disabled: false,
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+        addEventListener(type, fn) {
+          (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn);
+        },
+      };
+    }
+    const head = fakeControl();
+    const card = {
+      querySelector(sel) { return sel === '#td-env-head-refresh' ? head : null; },
+    };
+    sb.sandbox.tdWireEnvRefresh(card);
+    t.assert((head._clickHandlers.click || []).length === 1,
+      'the head refresh carries exactly one click wiring');
+    t.assert(/headRefresh\.hidden\s*=|headRefresh\.disabled\s*=/.test(flashSrc2) === false,
+      'the wiring decides neither hidden nor disabled for it either (the render pass does)');
+    (head._clickHandlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {} });
+    });
+    t.assert(forced.length === 1 && forced[0] && forced[0].force === true && forced[0].canvasEl === null,
+      'pressing it runs the SAME forced trip refresh the chip runs (one action, two doors)'
+      + ' (got ' + JSON.stringify(forced) + ')');
+    t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
+      '…against the live designer state, never a stale copy');
+
+    // (c) The RENDER pass owns both halves of the control's state, from the SAME
+    //     predicate the chip reads: offered exactly when it can act (a control
+    //     that can only fail is not a control), and never in the "waiting for a
+    //     start date" state, where there is nothing to fetch.
+    t.assert(/refreshBtn\.hidden = ctl \? !ctl\.enabled/.test(renderSrc2)
+      && /refreshBtn\.disabled = ctl \? !ctl\.enabled/.test(renderSrc2),
+      'the head refresh takes visibility AND ability from tdEnvRefreshControls().enabled');
+    t.assert(/if \(badge \|\| refreshBtn\) \{/.test(renderSrc2)
+      && /var ctl = \(typeof tdEnvRefreshControls === 'function'\)/.test(renderSrc2),
+      'both header controls read ONE verdict computed once, not two rules');
+    t.assert(/tdForecastIsLoading/.test(renderSrc2) && /refreshBtn\.setAttribute\('data-busy'/.test(renderSrc2),
+      'a press in flight is stated from the app\'s own in-flight marker, so it cannot outlive the fetch');
+    t.assert(/if \(refreshBtn\) \{ refreshBtn\.hidden = true; refreshBtn\.disabled = true; \}/.test(renderSrc2),
+      'and it stands down with the no-start-date early return — there is nothing to refresh then');
+
+    // (d) The affordance itself: focus ring, a busy cursor, reduced motion, and
+    //     a coarse-pointer floor applied as REAL size (a transparent pseudo hit
+    //     area at this gap would steal the neighbour's press).
+    const headCss = (viewCss.match(/\.td-env-head-refresh\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+    t.assert(headCss !== '' && /flex:\s*0 0 auto/.test(headCss) && /width:\s*auto/.test(headCss),
+      'the control hugs its icon in the head row (the legacy unscoped `button` width leak neutralised)');
+    t.assert(/\.td-env-head-refresh:focus-visible\s*\{[\s\S]{0,120}?outline:/.test(viewCss),
+      'it has a visible focus ring (it is a keyboard-reachable button)');
+    t.assert(/@media \(pointer: coarse\) \{[\s\S]{0,200}?\.td-env-head-refresh,[\s\S]{0,80}?\.td-env-forecast-btn \{ min-width: 44px; min-height: 44px; \}/.test(viewCss),
+      'both head icon buttons reach the 44px touch floor together, so they cannot be told apart by size');
+    t.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,160}?\.td-env-head-refresh\[data-busy="1"\] > span \{ animation: none; \}/.test(viewCss),
+      'the busy spin is dropped under prefers-reduced-motion');
+  });
+
   // Group — the ↻ control's SCOPE: the trip's coverage gap, and nothing else.
   // The card has ONE refresh control, and the trip can need a refresh that the
   // shown place does not (route cells with no device copy, or with one that has

@@ -635,9 +635,29 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            refresh. A real <button> (native Enter/Space + focus ring) rather
            than a clickable span; the card's toggle header ignores clicks
            that land on a button, so the chip never collapses the card.
-           aria-label/title reuse the ↻ button's own key so the two refresh
-           entry points can never be described differently. -->
+           aria-label/title reuse the refresh control's own key so no two
+           refresh entry points can be described differently. -->
       <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden>Stale</button>
+      <!-- Refresh (user request: "trip's condition's card, we need a refresh
+           button"). This is the card's PERSISTENT action control, and it is a
+           SECOND button beside the ⛅ below, not a reinterpretation of it: ⛅
+           OPENS the Forecast full panel (a different surface entirely), while
+           this re-fetches the trip's conditions in place. The Stale chip above
+           stays as what it always was — STATUS copy that is also a refresh
+           entry point, and the only one on screen when the payload is merely
+           old — so the three controls stay three distinct statements.
+
+           Both entry points (plus the empty/error strip's own button) call the
+           ONE _tdEnvDoRefresh, so a press can never mean two things. The id is
+           deliberately NOT the retired "td-env-refresh-btn": that name belonged
+           to the body ↻ this control's own comment history describes, and two
+           stale measurement probes still look it up.
+
+           The hidden attribute ships ON: the RENDER pass owns this control's
+           visibility, read from the same tdEnvRefreshControls predicate the chip
+           asks (a control
+           that cannot act is not offered). Do not wire a mount-time rule. -->
+      <button type="button" class="ic-muted td-env-head-refresh" id="td-env-head-refresh" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden><span class="td-env-refresh-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || ''}</span></button>
       <!-- Full forecast (user request — an emoji, not the detail-view chart
            the chrome→SVG migration left here). The sun-behind-cloud U+26C5 is
            the glyph this app can actually ship in an emoji position: it is a
