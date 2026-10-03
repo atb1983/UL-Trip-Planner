@@ -10445,7 +10445,11 @@ function atGearToolStatus() {
     var packedKeys = _atPackedKeys();
     for (var i = 0; i < list.length; i++) {
       var item = list[i] || {};
-      var isRequired = item._must === true || item.must === true || item.required === true || item.mandatory === true || item._badge === 'must';
+      // Gear engine retired the 'must'/'auto' badge pair in favor of
+      // RECOMMENDED/OPTIONAL tiers. The pack's own count tests
+      // _badge === _tierWord('RECOMMENDED') || _must === true.
+      // GearKit.TIER.RECOMMENDED === 'recommended'.
+      var isRequired = item._must === true || item.must === true || item.required === true || item.mandatory === true || item._badge === 'recommended';
       if (!isRequired) continue;
       required++;
       var name = item.name || item.item || item._name || '';
