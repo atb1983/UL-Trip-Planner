@@ -846,8 +846,19 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var confirmBtn = slotEl.querySelector('[data-gw-confirm]');
       if (confirmBtn && confirmBtn.addEventListener) {
         confirmBtn.addEventListener('click', function () {
-          if (packedCount === 0) {
+          /* The count is read AT CLICK TIME from the one seam that owns it, and
+             never from the `packedCount` this card was PAINTED with. That
+             closure value was the hole: this card re-mounts itself after its own
+             Pack All / Unpack All / Confirm, but a pack changed on ANOTHER
+             surface (the pack canvas, the Edit Pack modal, a quick-add) does not
+             re-mount it — so a user could pack here, empty the checklist over
+             there, and still confirm a 0/N pack through a button whose label
+             said "(0/18)" (report: "it is possible to confirm the gear packed with
+             0 items packed"). A guard has to ask the state, not remember it. */
+          var live = gearPackChecklistProgress();
+          if (!live || !live.packed) {
             if (window.globalShowToast) window.globalShowToast('⚠️ Pack at least one item', 'Select gear items before confirming.');
+            _refreshSideAndPack();
             return;
           }
           if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {

@@ -1131,6 +1131,38 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
     t.assert(toasts.length === 1 && toasts[0].indexOf('Pack at least one item') !== -1,
       'empty pack Confirm warns the user to pack first');
 
+    // The 0-item guard must ask the LIVE state, not the count this card was
+    // painted with (report: "it is possible to confirm the gear packed with 0
+    // items packed"). The hole is a pack changed on ANOTHER surface: this card
+    // re-mounts after its own buttons, but the pack canvas / Edit Pack modal do
+    // not re-mount it, so a closure that trusted its render-time number armed
+    // the confirm while the label already read "(0/18)".
+    const sbStale = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    const staleToasts = [];
+    sbStale.sandbox.window.globalShowToast = function (title) { staleToasts.push(title); };
+    let staleFinished = false;
+    sbStale.sandbox.window.globalFinishPacking = function () { staleFinished = true; };
+    vm.runInContext(stripEsm(mjsSrc), sbStale.sandbox);
+    const slotStale = buildMockSlot({ wire: true });
+    sbStale.sandbox.window.mountGearWeightWidget(slotStale);
+    t.assert(slotStale._innerHTML.indexOf('(1/1)') !== -1 || slotStale._innerHTML.indexOf('1/1') !== -1,
+      'the card painted a packed count to confirm against (got: '
+        + (slotStale._innerHTML.match(/gw-confirm-lbl">[^<]*/) || ['?'])[0] + ')');
+    // Another surface empties the checklist. This card is NOT re-mounted, so its
+    // button keeps the DOM it was wired with — exactly the reported state.
+    sbStale.storage['td_gear_checklist'] = JSON.stringify({});
+    const staleConfirm = slotStale._handlers['[data-gw-confirm]'];
+    staleConfirm._handlers.click();
+    t.assert(staleFinished === false,
+      'a confirm pressed after the checklist was emptied ELSEWHERE does not confirm a 0/N pack');
+    t.assert(staleToasts.length === 1 && staleToasts[0].indexOf('Pack at least one item') !== -1,
+      '…it warns instead (got: ' + JSON.stringify(staleToasts) + ')');
+    t.assert(sbStale.storage['td_active_trip_confirm_state'] === undefined,
+      'and nothing is persisted as confirmed');
+
     // Confirm CTA routes through globalFinishPacking when present (the real
     // app seam the Gear Pack confirm bar uses).
     const sbGP = buildSandbox({
