@@ -10696,6 +10696,90 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     'after confirming (gp-confirm-wrap path) the gear CTA + its warning are gone');
 });
 
+// ─── Group 24-D10b: confirming gear DISMISSES the gear checklist panel ──
+// User request: "when confirmed gear we should close the gear checklist panel".
+// The panel has no close button, so its visibility is owned by the panel router
+// plus the state the hero chip DERIVES from it — which is exactly why the
+// dismissal cannot be a raw `style.display = 'none'` at the call site: the chip
+// would keep reading "open". Both halves are asserted, because either alone
+// passes a fix that does the other half wrong.
+tester.group('Group 24-D10b — confirming gear closes the gear checklist panel', function () {
+  const atvSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  // (a) The close is ONE function, next to the reader that decides whether the
+  //     panel is open, and it re-hydrates the hero so the chip agrees.
+  tester.assert(/function atCloseGearToolPanel\(\) \{[\s\S]*?at-side-gear-panel/.test(atvSrc)
+    && /function atCloseGearToolPanel\(\) \{[\s\S]*?atHydrateHeroTools\(canvas\)/.test(atvSrc),
+  'the dismissal lives beside atHeroToolPanelOpen and re-hydrates the hero chips (one owner, not a raw display write)');
+  tester.assert(/function atCloseGearToolPanel\(\) \{[\s\S]*?\.focus\(\)/.test(atvSrc),
+    'and it moves focus to the hero gear chip — the control that re-opens what it just closed, so a keyboard user does not fall to <body>');
+  // (b) It is called from the ONE confirm action, so the hero CTA and the
+  //     panel's own "Update gear" cannot disagree about the panel staying.
+  const finishBody = (atvSrc.match(/function globalFinishPacking\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  tester.assert(finishBody.indexOf('atCloseGearToolPanel()') !== -1,
+    'globalFinishPacking dismisses the panel — the single action both confirm buttons call');
+  tester.assert(finishBody.indexOf('atCloseGearToolPanel()') > finishBody.indexOf('globalUpdateTripUI'),
+    '…AFTER the repaint, so the dismiss is the last word (the repaint re-derives the chip state)');
+  // (c) It is a NO-OP when the panel is already closed, so confirming gear from
+  //     the hero (no panel open) changes nothing.
+  tester.assert(/function atCloseGearToolPanel\(\) \{[\s\S]*?if \(panel\.style\.display === 'none'\) return false;/.test(atvSrc),
+    'closing an already-closed panel does nothing (confirming from the hero CTA is unaffected)');
+
+  // (d) Behaviour, through the REAL function: the panel hides, the hero chip
+  //     stops claiming to be open, and focus lands on the control that re-opens
+  //     it. A custom document is the honest way in — the default stub synthesizes
+  //     elements with no `style`, so the dismiss would no-op and every
+  //     assertion here would pass for the wrong reason.
+  const gearPanel = { id: 'at-side-gear-panel', style: { display: '' } };
+  let chipFocused = 0;
+  const gearChip = { id: 'sc-gear', focus: function () { chipFocused++; } };
+  const canvasEl = {
+    id: 'shell-canvas',
+    querySelector: function (sel) { return sel === '#sc-gear' ? gearChip : null; },
+    querySelectorAll: function () { return []; },
+  };
+  const doc = {
+    getElementById: function (id) {
+      if (id === 'at-side-gear-panel') return gearPanel;
+      if (id === 'shell-canvas') return canvasEl;
+      return null;
+    },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    body: {}, head: {},
+  };
+  // The sandbox window needs its own localStorage (the harness window used by
+  // the other groups supplies one; a bare {} does not, and globalFinishPacking
+  // writes the confirm state).
+  const sbWindow = {
+    localStorage: (function () {
+      const store = {};
+      return {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      };
+    }()),
+  };
+  sbWindow.__document__ = doc;
+  const sb2 = runOrchestratorInSandbox(sbWindow);
+  sb2.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sb2.window.globalFinishPacking();
+  tester.assert(gearPanel.style.display === 'none',
+    'confirming gear HIDES the gear checklist panel (it had no close button of its own)');
+  tester.assert(chipFocused === 1,
+    'and focus moves to the hero gear chip, so the keyboard is not dropped on <body>');
+  // Confirming from the hero (no panel open) must change nothing — the same
+  // action cannot start hiding a panel that was never there.
+  gearPanel.style.display = 'none';
+  chipFocused = 0;
+  sb2.window.globalFinishPacking();
+  tester.assert(chipFocused === 0 && gearPanel.style.display === 'none',
+    'a second confirm (panel already closed) is a no-op — no focus stolen, nothing hidden twice');
+});
+
 // ─── Group 24-D10: gear CTA with 0 items asks for confirmation ──
 // User request: when 0/N items are packed, the confirm-gear CTA is orange
 // (warn-amber) and tapping it must ask the user whether they really want
