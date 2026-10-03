@@ -5771,11 +5771,11 @@ async function runTests() {
       'required items missing → badge RED with packed/left counts (got ' + JSON.stringify(g) + ')');
   });
 
-  await tester.group('Counts-as pill: Carry / Worn / Consumed per item (user request)', (t) => {
+  await tester.group('Counts-as pill: Carry / Worn / Consumable per item (user request)', (t) => {
     // The gp-worn-toggle shows the item's Counts-As type — Carry (🎒
-    // backpack), Worn (👕), Consumed (🍵) — matching the weight-breakdown
+    // backpack), Worn (👕), Consumable (🍵) — matching the weight-breakdown
     // palette, on EVERY row (consumables included, previously no pill at
-    // all for non-wearables). Clicking cycles Carry → Worn → Consumed.
+    // all for non-wearables). Clicking cycles Carry → Worn → Consumable.
     const gear = [
       { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450, weightType: 'worn' },
@@ -5798,12 +5798,12 @@ async function runTests() {
       'carry item shows the 🎒 Carry pill (cyan tint)');
     t.assert(html.indexOf('&#128085; Worn') !== -1 && html.indexOf('gp-worn-toggle is-worn') !== -1,
       'worn item shows the 👕 Worn pill (slate tint)');
-    t.assert(html.indexOf('&#127861; Consumed') !== -1 && html.indexOf('gp-worn-toggle--cons') !== -1,
+    t.assert(html.indexOf('&#127861; Consumable') !== -1 && html.indexOf('gp-worn-toggle--cons') !== -1,
       'consumable shows the 🍵 Consumed pill (amber tint) — non-wearable rows get the pill too');
     t.assert(html.indexOf('&#128146;') === -1 && html.indexOf('gp-worn-toggle--pack') === -1,
       'the old Pack label + chapel icon + --pack class are gone');
 
-    // Click the Carry pill → Worn → Consumed → Carry (full cycle).
+    // Click the Carry pill → Worn → Consumable → Carry (full cycle).
     const card = slot._card;
     const clickPill = (name) => {
       card.fire('click', {
@@ -5828,8 +5828,8 @@ async function runTests() {
     tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
     t.assert(worn['Tent'] !== true && tent.weightType === 'consumable',
       'cycle 2: Worn → Consumed (worn cleared, consumable persisted)');
-    t.assert(slot._innerHTML.indexOf('&#127861; Consumed') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--cons') !== -1,
-      'cycle 2: pill re-renders as Consumed');
+    t.assert(slot._innerHTML.indexOf('&#127861; Consumable') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--cons') !== -1,
+      'cycle 2: pill re-renders as Consumable');
 
     clickPill('Tent');
     tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
@@ -11682,8 +11682,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const foodRow = html.slice(foodIdx - 150, foodIdx + 900);
     t.assert(foodRow.indexOf('gp-checked') === -1,
       'Food Rations renders UNpacked by default (nothing auto-packed)');
-    t.assert(waterRow.indexOf('&#127861; Consumed') !== -1,
-      'derived rows count as Consumed (consumable weightType)');
+    t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,
+      'derived rows count as Consumable (consumable weightType)');
     t.assert(waterRow.indexOf('1.00 kg') !== -1,
       'Water Carry weight = 1.00 kg (1000 g formatted)');
 
