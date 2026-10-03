@@ -40,7 +40,7 @@
       'slot-lunar-phase', 'slot-gear-closet',
       'slot-hydration',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
-      'slot-celestial-outlook', 'slot-pitch', 'slot-waypoint',
+      'slot-celestial-outlook',
       // ── Active Trip grid slots (`slot-*-at`) ─────────────────────
       // The AT canvas mounts these in AT_STEP_FOCUS_SLOTS / AT_STEP_SECONDARY_SLOTS
       // (ActiveTripView.mjs). They are canonical so the gallery's per-surface
