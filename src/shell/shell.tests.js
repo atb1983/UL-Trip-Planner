@@ -2389,7 +2389,12 @@ async function runTests() {
     t.assert(sb._isCoordLikeName('38.9840, -3.9306') === true,
       'detected coords (38.9840, -3.9306) treated as coordinate-like');
     t.assert(sb._isCoordLikeName('Madrid') === false, 'place name is NOT coordinate-like');
-    t.assert(sb._isCoordLikeName('Cerro del Turrillo') === false,
+    // A multi-word, comma-free, digit-free place name — the shape that must not
+    // be read as a coordinate pair. The string is a REAL mountain on purpose (a
+    // placeholder like "Mount Example" invites "is this dummy?", and a leaked
+    // personal POI invites "why this place?"): it is only the SHAPE under test,
+    // so any real multi-word place states it.
+    t.assert(sb._isCoordLikeName('Mount Rainier') === false,
       'mountain name is NOT coordinate-like');
     t.assert(sb._isCoordLikeName('(no-server-geocoder) 38.9839, -3.9305') === true,
       'geocoder-fallback marker still detected as coordinate-like');

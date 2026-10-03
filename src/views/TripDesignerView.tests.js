@@ -8910,7 +8910,11 @@ async function runTests() {
       t.assert(sb.sandbox.tdIsHomeLabel(legacy) === true,
         'a persisted home label still resolves to home: "' + legacy + '"');
     }
-    for (const place of ['Madrid', 'Cerro del Turrillo', '38.9840, -3.9298', '', 'basement']) {
+    // A city, a remote multi-word place, a coordinate pair, nothing, and a
+    // nonsense word: five shapes that must all miss the home-label family. Only
+    // the SHAPES matter — the place strings are real places, never a fixture's
+    // own invention and never a personal one that reads as leaked data.
+    for (const place of ['Madrid', 'Mount Rainier', '38.9840, -3.9298', '', 'basement']) {
       t.assert(sb.sandbox.tdIsHomeLabel(place) === false,
         'a real place is NOT a home label: "' + place + '"');
     }
