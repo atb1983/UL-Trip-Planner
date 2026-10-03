@@ -16641,12 +16641,44 @@ async function runTests() {
     const headCss = (viewCss.match(/\.td-env-head-refresh\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
     t.assert(headCss !== '' && /flex:\s*0 0 auto/.test(headCss) && /width:\s*auto/.test(headCss),
       'the control hugs its icon in the head row (the legacy unscoped `button` width leak neutralised)');
-    t.assert(/\.td-env-head-refresh:focus-visible\s*\{[\s\S]{0,120}?outline:/.test(viewCss),
-      'it has a visible focus ring (it is a keyboard-reachable button)');
+    t.assert(/\.td-insp-head \.td-env-head-refresh:focus-visible,[\s\S]{0,160}?outline:/.test(viewCss),
+      'it has a visible focus ring, shared with its neighbour (it is a keyboard-reachable button)');
     t.assert(/@media \(pointer: coarse\) \{[\s\S]{0,200}?\.td-env-head-refresh,[\s\S]{0,80}?\.td-env-forecast-btn \{ min-width: 44px; min-height: 44px; \}/.test(viewCss),
       'both head icon buttons reach the 44px touch floor together, so they cannot be told apart by size');
     t.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,160}?\.td-env-head-refresh\[data-busy="1"\] > span \{ animation: none; \}/.test(viewCss),
       'the busy spin is dropped under prefers-reduced-motion');
+
+    // (e) "It doesn't seem to do anything" — a press must be visible WHILE it
+    //     travels and acknowledged when it lands. The spin alone was not enough
+    //     (a 26px control whose fetch settles inside a few frames), and the
+    //     settle needs its own cue: a refresh usually returns the SAME numbers,
+    //     so the numbers alone cannot tell "refreshed" from "dead control".
+    t.assert(/refreshBtn\._tdEnvBusy === true/.test(renderSrc2)
+      && /if \(wasBusy\) refreshBtn\.setAttribute\('data-done', ''\)/.test(renderSrc2),
+      'the settle is DERIVED from the previous paint (busy → done), not timed — no timer, nothing to clean up');
+    t.assert(/if \(busy\) \{[\s\S]{0,320}?removeAttribute\('data-done'\)/.test(renderSrc2),
+      'a new press clears the settle cue, so it cannot pile up');
+    t.assert(/\.td-env-head-refresh\[data-done\]\s*\{[\s\S]{0,200}?animation: td-env-refresh-done/.test(viewCss)
+      && /@keyframes td-env-refresh-done/.test(viewCss),
+      'the settle paints a short accent flash that ends on its own (a CSS animation, no JS timer)');
+    t.assert(/\.td-env-head-refresh\[data-busy="1"\]\s*\{[\s\S]{0,200}?box-shadow/.test(viewCss),
+      'the in-flight state is a ring + dimmed glyph, not only a spinner — legible at a glance');
+    // (f) One hover language for the cluster, and it must WIN the cascade. The
+    //     measured defect: the ⛅ wears the shared `.ic` chrome
+    //     (`.td-insp-head .ic`), which declares the same background/border/colour
+    //     at the same specificity — so a plain `.td-env-forecast-btn:hover` lost
+    //     the tie on source order and lit only its ring while the surface never
+    //     changed (↻ accent/18% + 60% border, ⛅ unchanged).
+    const sharedHover = (viewCss.match(/\.td-insp-head \.td-env-head-refresh:hover,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:hover\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+    t.assert(sharedHover !== '', 'the head cluster shares ONE hover rule for both controls');
+    t.assert(/border-color:[^;]*color-mix/.test(sharedHover)
+      && /box-shadow:[^;]*color-mix/.test(sharedHover)
+      && /transform:\s*translateY\(-1px\)/.test(sharedHover),
+      'and it is a full affordance — accent border, glow, lift — not a wash');
+    t.assert(/\.td-env-forecast-btn\s*\{[\s\S]{0,700}?border:\s*1px solid/.test(viewCss),
+      'the ⛅ keeps a 1px border at rest, or the hover border would resize the control by 2px');
+    t.assert(/\.td-insp-head \.td-env-head-refresh:active,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:active/.test(viewCss),
+      'both controls press back down on :active (a click is felt, not only seen)');
   });
 
   // Group — the ↻ control's SCOPE: the trip's coverage gap, and nothing else.

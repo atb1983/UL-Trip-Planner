@@ -742,17 +742,34 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
          and it reads the app's OWN in-flight marker (`__tdForecastFetched ===
          false`, the same seam the card's loading strip asks) rather than a
          timer this file would have to retire. Every settle re-paints the card,
-         so the busy state cannot outlive the fetch. */
+         so the busy state cannot outlive the fetch.
+         THE SETTLE IS ACKNOWLEDGED TOO (user: "refresh button doesn't seem to
+         do anything"). A refresh usually returns the SAME numbers, so the
+         numbers alone cannot distinguish "refreshed" from "dead control" — the
+         handover is derived, not timed: this paint saw the fetch leave, the
+         previous one saw it start, so `data-done` flashes the accent and the
+         CSS animation ends on its own (no timer, nothing to clean up, and the
+         next press clears it). The previous paint's answer is kept ON THE
+         CONTROL rather than in a module variable, because the card is mounted
+         more than once (canvas + Briefing clone) and one card's fetch must not
+         flash another's button. */
       var busy = (typeof tdForecastIsLoading === 'function') && tdForecastIsLoading(state);
+      var wasBusy = refreshBtn._tdEnvBusy === true;
       if (refreshBtn.setAttribute) {
-        if (busy) { refreshBtn.setAttribute('data-busy', '1'); refreshBtn.setAttribute('aria-busy', 'true'); }
-        else {
+        if (busy) {
+          refreshBtn.setAttribute('data-busy', '1');
+          refreshBtn.setAttribute('aria-busy', 'true');
+          if (refreshBtn.removeAttribute) refreshBtn.removeAttribute('data-done');
+        } else {
           if (refreshBtn.removeAttribute) {
             refreshBtn.removeAttribute('data-busy');
             refreshBtn.removeAttribute('aria-busy');
           }
+          if (wasBusy) refreshBtn.setAttribute('data-done', '');
+          else if (refreshBtn.removeAttribute) refreshBtn.removeAttribute('data-done');
         }
       }
+      refreshBtn._tdEnvBusy = !!busy;
     }
   }
   // ONE status survives here (user request removed the cache half, not the

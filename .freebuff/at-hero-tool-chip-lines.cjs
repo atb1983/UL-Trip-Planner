@@ -188,6 +188,77 @@ function line(m, key) {
       + ' alignContent=' + wide.gear.alignContent
       + ' minHeight=' + wide.gear.minHeight
       + ' maxWidth=' + wide.gear.maxWidth);
+
+    // ── REACTIVITY: a chip must LOOK clickable before it is clicked. The state
+    //    tints are the hard part of that here — a `.tool-ready` gear chip is
+    //    already green and the Journal chip already purple, so a weak wash has
+    //    nothing left to shift. Measure what the pointer actually changes, per
+    //    chip, with the hover asserted as REGISTERED (a pointer that landed on
+    //    empty canvas would otherwise read as "no hover style").
+    console.log('\n── hover ──');
+    const HOVER_LOOK = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const cs = window.getComputedStyle(el);
+      return {
+        hovered: el.matches(':hover'),
+        bg: cs.backgroundColor, border: cs.borderTopColor, color: cs.color,
+        shadow: cs.boxShadow,
+        transform: cs.transform, cursor: cs.cursor,
+      };
+    };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(400);
+    const rest = { gear: await page.evaluate(HOVER_LOOK, '#sc-gear'), journal: await page.evaluate(HOVER_LOOK, '#sc-journal') };
+    const hovered = {};
+    for (const [name, sel] of [['gear', '#sc-gear'], ['journal', '#sc-journal']]) {
+      hovered[name] = null;
+      for (let attempt = 0; attempt < 4 && !hovered[name]; attempt++) {
+        const pt = await page.evaluate((s) => {
+          const el = document.querySelector(s);
+          if (!el) return null;
+          el.scrollIntoView({ block: 'center', inline: 'center' });
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }, sel);
+        if (!pt) break;
+        await page.mouse.move(pt.x, pt.y);
+        await page.waitForTimeout(220);
+        const look = await page.evaluate(HOVER_LOOK, sel);
+        if (look && look.hovered) hovered[name] = look;
+      }
+      hovered[name] = hovered[name] || await page.evaluate(HOVER_LOOK, sel);
+    }
+    console.log('  rest:    ' + JSON.stringify(rest));
+    console.log('  gear:    ' + JSON.stringify(hovered.gear));
+    console.log('  journal: ' + JSON.stringify(hovered.journal));
+    const results = [];
+    const check = (ok, label, detail) => {
+      results.push({ ok: !!ok, label });
+      console.log((ok ? '  ok   ' : '  FAIL ') + label + (ok || detail === undefined ? '' : '  → ' + detail));
+    };
+    for (const name of ['gear', 'journal']) {
+      const r = rest[name], h = hovered[name];
+      check(!!(r && h) && h.hovered === true, name + ': the hover actually reached the chip',
+        JSON.stringify(h));
+      check(!!(r && h) && h.bg !== r.bg && h.border !== r.border,
+        name + ': hover repaints the surface AND the border (a wash alone is invisible on a tinted chip)',
+        'rest=' + JSON.stringify(r) + ' hover=' + JSON.stringify(h));
+      // Compare the shadow STRING, not "set vs none": these chips already ship
+      // an inset highlight at rest, so a presence check would pass on the
+      // unmodified chip and prove nothing.
+      check(!!(r && h) && h.shadow !== r.shadow && h.shadow !== 'none',
+        name + ': hover RAISES the shadow (a ring/glow over the resting inset highlight)',
+        'rest=' + (r ? r.shadow : '?') + ' hover=' + (h ? h.shadow : '?'));
+      check(!!(r && h) && h.transform !== r.transform,
+        name + ': hover lifts the chip (motion is the clearest "pressable" signal)',
+        'rest=' + (r ? r.transform : '?') + ' hover=' + (h ? h.transform : '?'));
+      check(!!(r && h) && h.cursor === 'pointer',
+        name + ': says it is clickable', h ? h.cursor : '?');
+    }
+    const failed = results.filter((x) => !x.ok).length;
+    console.log('\n  ' + (results.length - failed) + ' passed, ' + failed + ' failed');
+    if (failed) process.exitCode = 1;
   } finally {
     await browser.close();
     child.kill();

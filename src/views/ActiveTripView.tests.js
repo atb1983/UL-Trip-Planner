@@ -14472,6 +14472,37 @@ tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', 
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
 
+  // ── The two tool chips must LOOK clickable before they are clicked ────
+  // User request: "the Gear button needs to be a bit reactive when we hover
+  // over, so we know we can click on it (same with the journal)".
+  //
+  // The reason a wash was not enough is specific, and it is why this pins the
+  // BORDER + GLOW + LIFT rather than "a hover colour exists": both chips are
+  // already state-tinted (`.tool-warn` amber, `.tool-ready` green, `.tool-open`
+  // cyan, and the Journal's purple by id), so a 10% wash has almost nothing to
+  // shift. Measured on the served app: gear hover rgba(6,182,212,.10)→.16 with
+  // the border .42→.75, journal .18→.32 with .55→.95, both lifting 1px.
+  const chipHover = (cssSrc.match(/\.ha-tool-chip:hover,\s*\n\s*\.ha-tool-chip:focus-visible\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+  tester.assert(chipHover !== '' && /border-color:\s*rgba\(6,\s*182,\s*212,\s*0\.75\)/.test(chipHover)
+    && /box-shadow:/.test(chipHover), 'the Gear chip\'s hover raises a full-strength border AND a ring/glow'
+    + ' (a wash alone is invisible on a chip that is already tinted by its state)');
+  tester.assert(/transform:\s*translateY\(-1px\)/.test(chipHover),
+    '…and lifts it 1px, because motion is the clearest "pressable" signal');
+  tester.assert(/\.ha-tool-chip:active\s*\{[\s\S]{0,200}?transform:\s*translateY\(0\)/.test(cssSrc),
+    '…and presses back down on :active, so a click is felt as well as seen');
+  // The transition belongs to the BASE chip: a transition declared only in the
+  // state that introduces it animates the way IN and snaps the way out.
+  tester.assert(/\.ha-tool-chip\s*\{[\s\S]*?transition:[^;]*transform[^;]*;/.test(cssSrc),
+    'the hover/press transition is declared on the chip itself, not only in its hover rule');
+  // Journal: same affordance in its OWN purple (its id rule outranks the state
+  // colours, so it also needs its own hover or it would inherit the cyan one).
+  const journalHover = (cssSrc.match(/\.ha-tool-chip#sc-journal:hover,[\s\S]*?\n\s*\}/) || [''])[0];
+  tester.assert(journalHover !== '' && /139,\s*92,\s*246/.test(journalHover)
+    && /box-shadow:/.test(journalHover) && /translateY\(-1px\)/.test(journalHover),
+    'the Journal chip gets the same affordance in its own purple (border, glow, lift)');
+  tester.assert(/\.ha-tool-chip\s*\{[\s\S]*?cursor:\s*pointer/.test(cssSrc),
+    'both chips say they are clickable (cursor: pointer)');
+
   // ── Touch targets ──────────────────────────────────────────────────
   // Measured on a 390px iPhone before this block existed: the primary CTA
   // 884x36, the weather reading 135x27, the ⋯ menu 34x34, "Review Warnings"
