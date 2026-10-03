@@ -208,11 +208,27 @@
     line-height: 1.35;
     color: var(--td-text-tertiary, #64748b);
   }
-  /* The disclosure. On a pointer device that can hover, the secondary line is
-     held back until the band is hovered or something INSIDE it takes focus —
-     the chips, the refresh and the pills are all focusable, so the keyboard
-     reaches it too. On touch it is simply always visible: a gesture the
-     device cannot make must never be the only way to read it. */
+  /* THE DISCLOSURE — ONE HOVER TARGET FOR THE WHOLE CARD.
+     The card used to have THREE independent reveal triggers, and a reader had
+     to discover each one by hovering the exact strip that owned it: the band's
+     secondary line (`.td-env-band:hover`), the wind/rain metrics
+     (`#td-env-weather-grid:hover`) and the nowcast's second line
+     (`.td-nowcast:hover`). Hovering the middle of the card therefore showed
+     some of its detail and not the rest, which reads as "the card is showing me
+     whatever I happen to be pointing at" (user: "trip condition's card got some
+     hidden and showing elements depending on where we hover over … can we unify
+     them … when we hover over the whole card we show all the hidden elements at
+     once").
+     So the trigger is the CARD, for all three, and `:focus-within` shares it —
+     which also means ONE keyboard stop reaches every hidden line, instead of
+     having to find the strip that owns each. The card selector is the CLASS
+     (`.td-canvas-env-card`), not the id: the Briefing panel mounts this same
+     template as a clone under its own id, and a per-band rule would have made
+     the clone behave differently from the canvas card.
+     Hidden by OPACITY / a collapsed max-height (never display), so nothing
+     reflows when it is revealed, and a device with no pointer states all of it
+     instead (below) — a gesture the device cannot make is never the only way to
+     read a fact. */
   @media (hover: hover) and (pointer: fine) {
     .td-env-band-more {
       max-height: 0;
@@ -221,8 +237,8 @@
       overflow: hidden;
       transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
     }
-    .td-env-band:hover .td-env-band-more,
-    .td-env-band:focus-within .td-env-band-more {
+    .td-canvas-env-card:hover .td-env-band-more,
+    .td-canvas-env-card:focus-within .td-env-band-more {
       max-height: 5em;
       margin-top: 6px;
       opacity: 1;
@@ -1132,12 +1148,14 @@
   }
   /* The nowcast's second line is detail ABOUT the sentence above it (it
      restates the temperature and condition the Conditions band already shows),
-     so it follows the same disclosure rule as a band's secondary line. Opacity
-     rather than display: the row never changes height mid-read. */
+     so it follows the same disclosure rule as a band's secondary line — and the
+     same CARD-level trigger, so hovering anywhere in the card reveals it with
+     everything else instead of asking the reader to find this one strip.
+     Opacity rather than display: the row never changes height mid-read. */
   @media (hover: hover) and (pointer: fine) {
     .td-env-band--plan .td-nowcast-detail { opacity: 0; transition: opacity 0.18s ease; }
-    .td-env-band--plan .td-nowcast:hover .td-nowcast-detail,
-    .td-env-band--plan .td-nowcast:focus-within .td-nowcast-detail { opacity: 1; }
+    .td-canvas-env-card:hover .td-env-band--plan .td-nowcast-detail,
+    .td-canvas-env-card:focus-within .td-env-band--plan .td-nowcast-detail { opacity: 1; }
   }
   /* Nowcast severity variants */
   .td-nowcast.td-nowcast--rain {
@@ -1350,11 +1368,11 @@
      band hover lines follow), and so the nodes stay in the accessibility tree
      instead of existing only for pointer users.
 
-     The reveal target is the WHOLE GRID (user report: "it is not showing me the
-     min and max temperatures when I hover over #td-env-weather-grid" — the
-     trigger was the inner banner, so the grid's own padding/gap answered a
-     hover with nothing). The min/max pair that used to ride this same reveal
-     is RETIRED (user request): the banner temp already states the window
+     The reveal target is the CARD, with every other hidden line in it (see the
+     disclosure block above): the grid used to own this trigger, so the card
+     showed its detail one strip at a time depending on where the pointer
+     happened to be. The min/max pair that used to ride this same reveal is
+     RETIRED (user request): the banner temp already states the window
      range, so the pair only repeated it. */
   .td-env-wx-metrics {
     flex: 0 0 auto;
@@ -1365,8 +1383,8 @@
     transition: opacity 0.18s ease;
     pointer-events: none;
   }
-  .td-env-weather-grid:hover .td-env-wx-metrics,
-  .td-env-weather-grid:focus-within .td-env-wx-metrics {
+  .td-canvas-env-card:hover .td-env-wx-metrics,
+  .td-canvas-env-card:focus-within .td-env-wx-metrics {
     opacity: 1;
     pointer-events: auto;
   }
