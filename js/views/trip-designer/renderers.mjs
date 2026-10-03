@@ -644,6 +644,18 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   }
 };
 
+/**
+ * How long the Conditions card's refresh control must show its in-flight state.
+ *
+ * Measured on the served app with a warm device cache: the whole forced round
+ * trip settles inside ~2 animation frames, so a busy flag set and cleared
+ * between two paints is never seen — the press produced no visible state at all,
+ * which reads as a dead control (user: "I click here but doesn't seem to
+ * happen"). A cue has to survive at least one human glance, so the render pass
+ * holds it for this long. Deliberately short: it is a status, not a wait.
+ */
+var TD_ENV_REFRESH_MIN_BUSY_MS = 650;
+
 globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx) {
   // The freshness banner merged with the location selector into ONE bar
   // (user request): the bar now carries the LOCATION (and the temperatures it
@@ -743,33 +755,72 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
          false`, the same seam the card's loading strip asks) rather than a
          timer this file would have to retire. Every settle re-paints the card,
          so the busy state cannot outlive the fetch.
-         THE SETTLE IS ACKNOWLEDGED TOO (user: "refresh button doesn't seem to
-         do anything"). A refresh usually returns the SAME numbers, so the
-         numbers alone cannot distinguish "refreshed" from "dead control" — the
-         handover is derived, not timed: this paint saw the fetch leave, the
-         previous one saw it start, so `data-done` flashes the accent and the
-         CSS animation ends on its own (no timer, nothing to clean up, and the
-         next press clears it). The previous paint's answer is kept ON THE
-         CONTROL rather than in a module variable, because the card is mounted
-         more than once (canvas + Briefing clone) and one card's fetch must not
-         flash another's button. */
+         THE SETTLE IS ACKNOWLEDGED TOO (user: "I click here but doesn't seem to
+         happen"). A refresh usually returns the SAME numbers, so the numbers
+         alone cannot distinguish "refreshed" from "dead control" — the handover
+         is derived, not timed: this paint saw the fetch leave, the previous one
+         saw it start, so `data-done` flashes the accent and the CSS animation
+         ends on its own (no timer, nothing to clean up, and the next press
+         clears it). The previous paint's answer is kept ON THE CONTROL rather
+         than in a module variable, because the card is mounted more than once
+         (canvas + Briefing clone) and one card's fetch must not flash another's
+         button. */
       var busy = (typeof tdForecastIsLoading === 'function') && tdForecastIsLoading(state);
       var wasBusy = refreshBtn._tdEnvBusy === true;
-      if (refreshBtn.setAttribute) {
+      var setAttr = (typeof refreshBtn.setAttribute === 'function');
+      var delAttr = (typeof refreshBtn.removeAttribute === 'function');
+      /* MINIMUM VISIBLE WINDOW. Measured on the served app with a configured
+         key: the whole forced round trip settles inside ONE painted frame, so
+         `data-busy` was set and cleared before the browser ever showed it — the
+         press produced no visible state at all, which is exactly the report
+         ("I click here but doesn't seem to happen"). The busy state is
+         therefore HELD until the window has elapsed, and one bounded repaint
+         releases it. It repaints the CARD (never the button directly), so there
+         is still exactly one writer for every property here; the deadline lives
+         on the control, so a second press supersedes it instead of stacking;
+         and it no-ops on a detached card rather than throwing. The deadline is
+         stamped when the fetch STARTS, not on every busy repaint — otherwise a
+         slow fetch would keep pushing it out and the cue could never end. */
+      var heldFor = refreshBtn._tdEnvBusySince ? (Date.now() - refreshBtn._tdEnvBusySince) : TD_ENV_REFRESH_MIN_BUSY_MS;
+      var holdMore = !busy && wasBusy && heldFor < TD_ENV_REFRESH_MIN_BUSY_MS;
+      if (busy && !wasBusy) refreshBtn._tdEnvBusySince = Date.now();
+      if (setAttr) {
         if (busy) {
           refreshBtn.setAttribute('data-busy', '1');
           refreshBtn.setAttribute('aria-busy', 'true');
-          if (refreshBtn.removeAttribute) refreshBtn.removeAttribute('data-done');
-        } else {
-          if (refreshBtn.removeAttribute) {
+          if (delAttr) refreshBtn.removeAttribute('data-done');
+        } else if (!holdMore) {
+          if (delAttr) {
             refreshBtn.removeAttribute('data-busy');
             refreshBtn.removeAttribute('aria-busy');
           }
-          if (wasBusy) refreshBtn.setAttribute('data-done', '');
-          else if (refreshBtn.removeAttribute) refreshBtn.removeAttribute('data-done');
+          /* The flash only means something while the control is on screen: a
+             press that made it stand down has nothing to acknowledge, and a
+             lingering attribute is a cue that lies about the control's state. */
+          if (wasBusy && refreshBtn.hidden !== true) refreshBtn.setAttribute('data-done', '');
+          else if (delAttr) refreshBtn.removeAttribute('data-done');
         }
       }
-      refreshBtn._tdEnvBusy = !!busy;
+      if (refreshBtn._tdEnvBusyTimer) {
+        clearTimeout(refreshBtn._tdEnvBusyTimer);
+        refreshBtn._tdEnvBusyTimer = null;
+      }
+      if (holdMore) {
+        refreshBtn._tdEnvBusyTimer = setTimeout(function () {
+          refreshBtn._tdEnvBusyTimer = null;
+          if (refreshBtn.isConnected === false) return;
+          if (typeof tdRefreshEnvironmentPreview === 'function') {
+            try { tdRefreshEnvironmentPreview(null, state, card); } catch (_) {}
+          }
+        }, TD_ENV_REFRESH_MIN_BUSY_MS - heldFor);
+      }
+      if (refreshBtn.hidden === true && delAttr) refreshBtn.removeAttribute('data-done');
+      // While the state is HELD the control is still, truthfully, "busy": the
+      // fetch has settled but the cue has not finished being seen. Writing the
+      // raw marker here instead made the deadline repaint believe no fetch had
+      // been in flight, so the settle flash never arrived (the cue held, then
+      // simply stopped — measured: 0 settle frames).
+      refreshBtn._tdEnvBusy = !!(busy || holdMore);
     }
   }
   // ONE status survives here (user request removed the cache half, not the
