@@ -800,9 +800,14 @@ async function runTests() {
       'widget imports _buildBackpackAdvisory from GearPackRender');
     t.assert(!/body \+= _buildBackpackAdvisory\(/.test(mjsSrc),
       'checklist body no longer hosts the backpack advisory');
+    // The advisory is painted into the dock, and ONLY when its own markup
+    // moved: it is the third surface describing the same pack and this refresh
+    // runs on every checklist tick / mode switch / click, so an unconditional
+    // repaint is what made the side column flash in step with its siblings.
     t.assert(/\[data-gp-em-advisory\]/.test(mjsSrc)
-      && /bpEl\.innerHTML = _buildBackpackAdvisory\(/.test(mjsSrc),
-      'Edit Pack modal side paints the advisory into [data-gp-em-advisory]');
+      && /var bpHtml = _buildBackpackAdvisory\(/.test(mjsSrc)
+      && /if \(bpEl\._gpAdvSig !== bpHtml\) \{[\s\S]{0,120}bpEl\.innerHTML = bpHtml;/.test(mjsSrc),
+      'Edit Pack modal side paints the advisory into [data-gp-em-advisory], and only when its markup moved');
     t.assert(/<div data-gp-em-advisory><\/div>/.test(editModalSrc),
       'modal side ships the bare advisory slot between weight + category');
     t.assert(/class="gc-card gp-bp-advisory"/.test(renderSrc),
@@ -10752,7 +10757,7 @@ async function runTests() {
       && warmHtml.indexOf('Merino Wool Hiking Socks') === -1
       && warmHtml.indexOf('Warm Beanie') === -1
       && warmHtml.indexOf('Light Gloves / Liners') === -1
-      && warmHtml.indexOf('Down Parka') === -1 && warmHtml.indexOf('Fleece / Grid Jacket') === -1,
+      && warmHtml.indexOf('Down Jacket') === -1 && warmHtml.indexOf('Fleece / Grid Jacket') === -1,
       'warm trip (18°C) does NOT require boots/merino socks/beanie/gloves/insulation — band-scaled picks, matches the optimizer');
 
     // 2. Sub-freezing trip (tempLow -2 → lt0): the full 8-layer set — the
@@ -10771,7 +10776,7 @@ async function runTests() {
     cold.sandbox.window.mountGearPackWidget(coldSlot);
     const coldHtml = coldSlot._innerHTML;
     const coldLayers = ['Merino Base Layer', 'Insulated Pants', 'Trail Running Shoes',
-      'Merino Wool Hiking Socks', 'Softshell', 'Down Parka',
+      'Merino Wool Hiking Socks', 'Softshell', 'Down Jacket',
       'Thermal Gloves / Wind Mitts', 'Warm Beanie'];
     const missingCold = coldLayers.filter(function (n) { return coldHtml.indexOf(n) !== -1; });
     t.assert(missingCold.length === 8,

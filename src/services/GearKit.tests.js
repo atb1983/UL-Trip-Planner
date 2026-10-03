@@ -1700,9 +1700,37 @@ function run() {
     'a catalog item estimates to its own stated weight (150 g), not the layer average');
   // A catalog item the user's OWN pack also holds: the estimate must be the
   // catalog's own 450 g, so packing the recommendation and owning the real
-  // parka cannot state two different weights for the same thing.
+  // jacket cannot state two different weights for the same thing.
+  assert.equal(est('Down Jacket', 'static'), 450,
+    'a catalog item estimates to the SAME weight its recommendation states (450 g)');
+  // The RENAME (user: "rename down parkas, we prefer down jacket or down puff")
+  // is a name the engine KNOWS, not a key it forgets. The catalog says
+  // 'Down Jacket'; a parka the user already owns, and the other common
+  // spelling, must both still find that row — otherwise their item silently
+  // falls back to the layer typical (350 g) and the weight beside their own
+  // jacket changes by 100 g with nothing to explain it.
   assert.equal(est('Down Parka', 'insulation'), 450,
-    'a catalog item the user also owns estimates to the SAME weight its recommendation states');
+    "the RETIRED spelling still finds the catalog row (450 g, not the 350 g layer typical)");
+  assert.equal(est('down parka', 'static'), 450, '…through case and spacing, like every other lookup');
+  assert.equal(est('Down Puff', 'static'), 450, 'and so does the other common spelling of the same garment');
+  assert.equal(k.catalogNameFor('Down Parka'), 'Down Jacket', 'the alias resolves to the canonical catalog name');
+  assert.equal(k.catalogNameFor('  DOWN PUFF '), 'Down Jacket', '…however the user spelled or spaced it');
+  assert.equal(k.catalogNameFor('Cerro del Turrillo'), 'Cerro del Turrillo',
+    "a name the catalog does not carry is returned UNTOUCHED — the alias never rewrites the user's own wording");
+  assert.equal(k.catalogNameFor(''), '', 'and nothing resolves to nothing');
+  // One canonical spelling in the catalog itself: the rename must not have left
+  // two rows behind, which is how a "rename" turns into an extra recommendation.
+  // SUGGEST is bucketed by CATEGORY, so the row is found by name across the
+  // buckets rather than through a layer key.
+  const allRows = Object.keys(k.SUGGEST || {}).reduce(function (acc, key) {
+    return acc.concat(k.SUGGEST[key] || []);
+  }, []);
+  const downRows = allRows.filter(function (r) { return /down|jacket|parka|puff/i.test(r.name || ''); });
+  assert.equal(downRows.filter(function (r) { return r.name === 'Down Jacket'; }).length, 1,
+    'the catalog publishes "Down Jacket" exactly once');
+  assert.equal(downRows.filter(function (r) { return r.layer === 'static' && /parka|puff/i.test(r.name); }).length, 0,
+    'and publishes no second spelling of it as a static row (found: '
+      + downRows.filter(function (r) { return r.layer === 'static'; }).map(function (r) { return r.name; }).join(', ') + ')');
   // A name with no catalog twin → its layer's typical.
   assert.equal(est('Cerro del Turrillo', 'insulation'), 350,
     'a name with no catalog twin falls back to its layer typical (350 g)');
