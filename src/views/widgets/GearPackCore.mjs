@@ -2249,6 +2249,21 @@
       && !/shell|rain|waterproof/.test(rawName)) {
       return LAYERS.insulation;
     }
+    // WORN roles answer from the item's own NAME before the generic baselayer
+    // token does (user report: "Ankle Liner Socks … (active layer → socks)
+    // should usually be worn") — a worn layer filed as `Clothing > Active` is a
+    // filing slip, and the name is the better signal. The engine owns the words
+    // (`GearKit.wornRoleByName`, the same seam `isInsulatingGarment` above is),
+    // so this stays a question, not a second list, and the two classifiers
+    // cannot drift (pinned by GearPackCore.tests.js).
+    if (gkIns && typeof gkIns.wornRoleByName === 'function') {
+      var worn = gkIns.wornRoleByName(rawName);
+      if (worn && (sub.indexOf('active') >= 0 || sub.indexOf('base') >= 0)) {
+        if (worn === 'socks') return LAYERS.socks;
+        if (worn === 'shoes') return LAYERS.shoes;
+        if (worn === 'gloves') return LAYERS.gloves;
+      }
+    }
     if (sub.indexOf('active') >= 0 || sub.indexOf('baselayer') >= 0 || sub.indexOf('base layer') >= 0 || sub.indexOf('hiking clothing') >= 0) return LAYERS.active;
     // 'Static' is the Clothing static role, so the subcategory alone answers
     // it (the engine reads the same token) — an insulation garment whose NAME

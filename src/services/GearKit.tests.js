@@ -103,6 +103,37 @@ function run() {
   assert.equal(k.layerFor({ name: 'Four-Season Isobutane Fuel Mix', category: 'Cook & Hydration' }, 'Cook & Hydration'),
     'winter-fuel', 'fixture fuel keywords classify without a persisted subcategory');
 
+  // ── A WORN role is answered by the NAME, not by a slip in the filing ────
+  // User report: "Ankle Liner Socks … (active layer → socks) should usually be
+  // worn" — socks filed under `Clothing > Active` classified as the generic
+  // baselayer, because the token was read before the word "Socks" in the item's
+  // own name, so a WORN layer was filed as a carried baselayer. Same shape as
+  // the name-first insulation rule above it, and deliberately narrow: the three
+  // roles a name states unambiguously, and only against the GENERIC tokens.
+  assert.equal(k.layerFor({ name: 'Ankle Liner Socks', subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'),
+    'socks', 'a sock whose name says so is socks, even filed as Active');
+  assert.equal(k.layerFor({ name: 'Ankle Liner Socks', subcategory: 'Clothing 🧥>Base Layer' }, 'Clothing'),
+    'socks', '…and against the Base Layer spelling of the same generic role');
+  assert.equal(k.layerFor({ name: 'Ankle Liner Socks', subcategory: 'Clothing 🧥>Socks' }, 'Clothing'),
+    'socks', 'the correct filing still answers socks (unchanged)');
+  assert.equal(k.layerFor({ name: 'Trail Runners', subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'),
+    'shoes', 'footwear filed as Active is footwear');
+  assert.equal(k.layerFor({ name: 'Liner Gloves', subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'),
+    'gloves', 'gloves filed as Active are gloves');
+  // …and the rule must NOT swallow a name that states nothing worn, nor a
+  // SPECIFIC filing: a generic baselayer with no worn word is still active, and
+  // a deliberate filing outranks the name.
+  assert.equal(k.layerFor({ name: 'Merino Base Layer Tee', subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'),
+    'active', 'an Active item whose name says nothing worn is still active');
+  assert.equal(k.layerFor({ name: 'Ankle Liner Socks', subcategory: 'Clothing 🧥>Bottom' }, 'Clothing'),
+    'bottom', 'a specific filing still outranks the name — only the generic tokens yield');
+  assert.equal(k.wornRoleByName('Ankle Liner Socks'), 'socks', 'the seam answers the role from the name');
+  assert.equal(k.wornRoleByName('Wool Socks for Trail Shoes') === 'socks', true,
+    'socks outrank shoes when a name carries both');
+  assert.equal(k.wornRoleByName('Smartwool Ankle Liners'), '',
+    'a name that never says "sock" states no worn role — "liner" alone is a SLEEP word, not a Clothing one');
+  assert.equal(k.wornRoleByName(''), '', 'no name, no worn role');
+
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
   assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
   assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
