@@ -397,20 +397,29 @@ assert(/\.br-card-toggle\s*\{/.test(composedClean),
 // owners, and both are invisible to a cascade check that only looks for
 // duplicates — so they are pinned here by the property that fixes them.
 {
-  // (a) `.ha-tool-chip` is a TWO-row grid whose second row exists only because
-  //     the icon spans it. A chip that states one thing (Journal) has no
-  //     `.ha-tool-status`, so row 2 is empty — and a grid's default
-  //     `align-content: normal` behaves as `stretch`, growing row 1 to the top
-  //     half of the 34px chip while the icon, spanning both, centres across the
-  //     pair. `align-content: center` is what puts the name back on the icon's
-  //     centre, and it also keeps a two-line chip's block centred as a unit.
+  // (a) `.ha-tool-chip` states ONE thing — "Gear" / "Journal" — since its
+  //     visible status line was retired (2026-10-02, the count moved to the
+  //     hero chip row). So it is a single-row FLEX row, not the two-row GRID it
+  //     used to be: the icon's `grid-row: 1 / span 2` kept CREATING a phantom
+  //     second row for a chip that has none, and the icon then centred across
+  //     that empty pair. Measured on the served app, the label's centre sat
+  //     3.85px above the pictograph's, inside a 34px chip whose 26px content box
+  //     held an 11.5px line — one label, one line, two heights. One flex row with
+  //     centred children is what puts them on one centre, and `nowrap` is what
+  //     keeps it one line.
   const atv = fs.readFileSync(path.join(__dirname, '..', 'views', 'ActiveTripView.html'), 'utf8');
   const toolChip = (atv.match(/\.ha-tool-chip\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
-  assert(/align-content:\s*center/.test(toolChip),
-    '.ha-tool-chip centres its ROWS — a one-line chip has a phantom second row, and stretched rows '
-      + 'put the label in the top half while the icon spans both');
-  assert(/grid-row:\s*1\s*\/\s*span 2/.test(toolChip.replace(/[\s\S]*?grid-template-columns[\s\S]*?;/, '')),
-    '.ha-tool-chip still spans the icon across both rows (the two-row gear chip depends on it)');
+  assert(/display:\s*inline-flex/.test(toolChip) && /align-items:\s*center/.test(toolChip),
+    '.ha-tool-chip is ONE flex row with centred children — a two-row grid gives a one-line chip a '
+      + 'phantom row, and an icon spanning both rows then sits below its own label');
+  assert(/white-space:\s*nowrap/.test(toolChip),
+    '.ha-tool-chip keeps nowrap — "one line" is the contract whatever the label says');
+  assert(!/display:\s*(inline-)?grid/.test(toolChip),
+    '.ha-tool-chip is no longer a grid: there is no status row left for an icon to span');
+  const toolIco = (atv.match(/\.ha-tool-chip \.trip-chip-ico\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+  assert(toolIco !== '' && !/grid-row/.test(toolIco) && /flex-shrink:\s*0/.test(toolIco),
+    '…and its icon no longer spans a second row it cannot fill, while staying unshrinkable so a long '
+      + 'name is the thing that ellipsizes');
 
   // (b) The shared `.trip-chip` icon is a text-default pictograph. In a
   //     `line-height: 1` box its ink overflows (~1.2em) and NOT symmetrically, so

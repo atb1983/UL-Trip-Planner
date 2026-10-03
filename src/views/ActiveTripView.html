@@ -5609,9 +5609,11 @@
   /* Cross-phase hero tools (Gear / Journal): compact shortcuts sit at the
      right end of the hero footer, LEFT of the morphing CTA with a vertical
      separator (user request — the chip row was overflowing). They stay
-     outside the mandatory roadmap and keep a readable text status so color
-     is never the only signal. The auto margin pushes the whole tools +
-     CTA group to the right so the hint stays left. */
+     outside the mandatory roadmap and are NAMED (icon + one word), so colour
+     is never the only signal; the state each shortcut reports (pack count,
+     journal progress) lives in the chip ROW and in the chip's accessible name.
+     The auto margin pushes the whole tools + CTA group to the right so the
+     hint stays left. */
   .ha-tool-cluster {
     display: inline-flex;
     align-items: center;
@@ -5642,31 +5644,32 @@
     font: inherit;
     font-size: 10px;
     line-height: 1.15;
-    /* Two-row chip (icon spanning both rows, name over status): the gear
-       status ("Review gear first", "3/5 packed · 2 required") stays fully
-       readable inside the 150px cap instead of wrapping or clipping on the
-       one-row layout (user report). minmax(0, 1fr) lets the text column
-       shrink so a long status ellipsizes cleanly rather than bleeding. */
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    /* ONE row, ONE centre (user: "keep it in 1 line, all vertically centered").
+       This chip states ONE thing — "Gear" / "Journal" — and its visible status
+       line was retired when the count moved to the hero chip row (2026-10-02),
+       so the two-row GRID it needed ("icon spanning both rows, name over
+       status") no longer had a second row to lay out. It still CREATED one:
+       `grid-row: 1 / span 2` on the icon forces an implicit row even when the
+       chip has a single text child, and the icon then centred across that
+       empty pair. Measured on the served app: the label's centre sat 3.85px
+       ABOVE the pictograph's inside a 34px chip whose 26px content box held an
+       11.5px line — one label, one line, two heights. A single flex row with
+       centred children is what the markup has always described, and the shared
+       `.trip-chip` icon box (`height: 1.2em`, glyph centred inside it) is what
+       puts the pictograph's ink on the label's own optical centre. `nowrap`
+       keeps the one line whatever the label says, and `min-width: 0` on the
+       name (below) is what lets a long one ellipsize inside `max-width` instead
+       of pushing the pill wider. */
+    display: inline-flex;
     align-items: center;
-    /* The ROWS are centred as a block, never stretched to fill the 34px chip.
-       A grid's default `align-content: normal` behaves as `stretch`, so `auto`
-       rows grow to fill the box — and the icon's `grid-row: 1 / span 2` creates
-       row 2 even when the chip has NO status line (the Journal chip states one
-       thing, so its `.ha-tool-status` is absent). The result was the name
-       centred inside the stretched TOP row while the icon, spanning both, sat
-       centred across the pair: the icon visibly low against its own label
-       (user: "both should be vertically centered"). Centring the rows puts both
-       children on the same optical centre for a one-line chip AND keeps a
-       two-line chip's name/status block centred as a unit. */
-    align-content: center;
-    column-gap: 5px;
-    row-gap: 1px;
+    gap: 5px;
+    white-space: nowrap;
   }
+  /* The glyph must not be what shrinks when the name ellipsizes inside
+     `max-width` — the icon is the chip's whole identity at ≤900px, where the
+     name is dropped. */
   .ha-tool-chip .trip-chip-ico {
-    grid-row: 1 / span 2;
-    align-self: center;
+    flex-shrink: 0;
   }
   /* SVG icon inside the hero tool chips (Journal svg, …): the emoji glyphs
      sized via the chip font, images need explicit dimensions. */
@@ -5677,7 +5680,6 @@
     object-fit: contain;
   }
   .ha-tool-chip .ha-tool-name {
-    grid-column: 2;
     min-width: 0;
   }
   .ha-tool-chip:hover,
