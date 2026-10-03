@@ -1715,7 +1715,7 @@ function run() {
   assert.equal(est('Down Puff', 'static'), 450, 'and so does the other common spelling of the same garment');
   assert.equal(k.catalogNameFor('Down Parka'), 'Down Jacket', 'the alias resolves to the canonical catalog name');
   assert.equal(k.catalogNameFor('  DOWN PUFF '), 'Down Jacket', '…however the user spelled or spaced it');
-  assert.equal(k.catalogNameFor('Boreal Merino Midlayer'), 'Boreal Merino Midlayer',
+  assert.equal(k.catalogNameFor('My old merino midlayer'), 'My old merino midlayer',
     "a name the catalog does not carry is returned UNTOUCHED — the alias never rewrites the user's own wording");
   assert.equal(k.catalogNameFor(''), '', 'and nothing resolves to nothing');
   // One canonical spelling in the catalog itself: the rename must not have left
@@ -1732,7 +1732,7 @@ function run() {
     'and publishes no second spelling of it as a static row (found: '
       + downRows.filter(function (r) { return r.layer === 'static'; }).map(function (r) { return r.name; }).join(', ') + ')');
   // A name with no catalog twin → its layer's typical.
-  assert.equal(est('Boreal Merino Midlayer', 'insulation'), 350,
+  assert.equal(est('My old merino midlayer', 'insulation'), 350,
     'a name with no catalog twin falls back to its layer typical (350 g)');
   // Name matching is case/whitespace tolerant, like every other GearKit lookup.
   assert.equal(est('  merino base layer  ', 'active'), 150,
