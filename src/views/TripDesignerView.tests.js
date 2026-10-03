@@ -16673,8 +16673,27 @@ async function runTests() {
     //     settle needs its own cue: a refresh usually returns the SAME numbers,
     //     so the numbers alone cannot tell "refreshed" from "dead control".
     t.assert(/refreshBtn\._tdEnvBusy === true/.test(renderSrc2)
-      && /if \(wasBusy\) refreshBtn\.setAttribute\('data-done', ''\)/.test(renderSrc2),
+      && /if \(wasBusy && refreshBtn\.hidden !== true\) refreshBtn\.setAttribute\('data-done', ''\)/.test(renderSrc2),
       'the settle is DERIVED from the previous paint (busy → done), not timed — no timer, nothing to clean up');
+    t.assert(/if \(wasBusy && refreshBtn\.hidden !== true\)/.test(renderSrc2)
+      && /refreshBtn\.hidden === true && delAttr\) refreshBtn\.removeAttribute\('data-done'\)/.test(renderSrc2),
+      'and a control that stands down clears the cue instead of keeping a flash nobody can see');
+    // The MINIMUM VISIBLE WINDOW, from a measured defect: with a configured key
+    // the whole forced round trip settles inside ONE painted frame, so the busy
+    // flag was set and cleared before the browser showed it — the press had no
+    // visible state at all ("I click here but doesn't seem to happen").
+    t.assert(/var TD_ENV_REFRESH_MIN_BUSY_MS = \d+;/.test(renderSrc2)
+      && /holdMore = !busy && wasBusy && heldFor < TD_ENV_REFRESH_MIN_BUSY_MS/.test(renderSrc2),
+      'the busy state is HELD for a minimum visible window (measured: the round trip settles '
+        + 'inside one painted frame, so an unheld flag is never seen)');
+    t.assert(/refreshBtn\._tdEnvBusySince = Date\.now\(\)/.test(renderSrc2)
+      && /if \(busy && !wasBusy\)/.test(renderSrc2),
+      '…stamped when the fetch STARTS, not on every busy repaint (or a slow fetch would '
+        + 'keep pushing the deadline out and the cue could never end)');
+    t.assert(/refreshBtn\._tdEnvBusyTimer = setTimeout\(function \(\) \{[\s\S]{0,320}?isConnected === false\) return;/.test(renderSrc2)
+      && /tdRefreshEnvironmentPreview\(null, state, card\)/.test(renderSrc2),
+      '…released by ONE bounded repaint of the CARD (never the control directly, so there '
+        + 'is still one writer per property), which no-ops on a detached card');
     t.assert(/if \(busy\) \{[\s\S]{0,320}?removeAttribute\('data-done'\)/.test(renderSrc2),
       'a new press clears the settle cue, so it cannot pile up');
     t.assert(/\.td-env-head-refresh\[data-done\]\s*\{[\s\S]{0,200}?animation: td-env-refresh-done/.test(viewCss)
