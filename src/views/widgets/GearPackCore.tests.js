@@ -280,6 +280,70 @@ async function runTests() {
   // either table got a different answer for the same layer). Estimation is the
   // engine's job — "estimations should be done by the gear engine" — so the
   // duplicate is deleted and every estimate is ASKED.
+  // ── "Is there something to UNDO?" is not "does a snapshot exist" ────────
+  // User report: the pack advice card showed its Undo block with nothing to
+  // undo. The card asked the right seam; the seam answered the wrong question —
+  // it reported PRESENCE, so a snapshot equal to the current checklist (the
+  // restore changes nothing) still put a recovery control on screen, and because
+  // the snapshot lives in one device-local key it outlived its trip.
+  await tester.group('the Undo seam answers "is there a change to undo", not "is there a snapshot"', (t) => {
+    // No snapshot at all → nothing to undo.
+    const none = buildCore({ storage: {}, lastApiResult: null });
+    t.assert(none.api._hasPackPreApply() === false, 'no snapshot → nothing to undo');
+
+    // A snapshot that DIFFERS from the current checklist → there IS something.
+    const differs = buildCore({
+      storage: {},
+      lastApiResult: { packedItems: { Tent: true } },
+    });
+    differs.api._setPackPreApply();
+    differs.storage['td_gear_checklist'] = JSON.stringify({ Tent: false, 'Water Carry 2.7L': true });
+    t.assert(differs.api._hasPackPreApply() === true,
+      'a snapshot the restore would CHANGE offers the Undo');
+
+    // …and the case the report is about. The snapshot is taken of the state as it
+    // stands, so "identical" means: capture, then change NOTHING.
+    const same = buildCore({ storage: {} });
+    same.storage['td_gear_checklist'] = JSON.stringify({ Tent: true });
+    same.api._setPackPreApply();
+    t.assert(same.api._hasPackPreApply() === false,
+      'a snapshot equal to the current checklist is NOT an undo — the restore would change nothing');
+    same.storage['td_gear_checklist'] = JSON.stringify({ Tent: false, 'Water Carry 2.7L': true });
+    t.assert(same.api._hasPackPreApply() === true,
+      'and the answer follows the pack as it moves (it is asked, not remembered)');
+
+    // A spelling variant is the SAME item, not a difference — the comparison
+    // runs through the checklist's own normalization, like every other packed
+    // name comparison in this module.
+    const variant = buildCore({ storage: {} });
+    variant.storage['td_gear_checklist'] = JSON.stringify({ 'Down Parka': true });
+    variant.api._setPackPreApply();
+    variant.storage['td_gear_checklist'] = JSON.stringify({ 'Down Parka 🧥': true });
+    t.assert(variant.api._hasPackPreApply() === false,
+      'an emoji variant of the same item is not a change (normalized comparison)');
+
+    // One-shot: consuming the Undo removes the target, so the control retires.
+    // Captured with SOMETHING packed, then the pack moves — that difference is
+    // what the Undo offers to put back.
+    const oneShot = buildCore({ storage: {} });
+    oneShot.storage['td_gear_checklist'] = JSON.stringify({ Tent: true });
+    oneShot.api._setPackPreApply();
+    oneShot.storage['td_gear_checklist'] = JSON.stringify({ Tent: false, 'Water Carry 2.7L': true });
+    t.assert(oneShot.api._hasPackPreApply() === true, 'a captured change offers the Undo');
+    oneShot.api._restorePackPreApply();
+    t.assert(oneShot.api._hasPackPreApply() === false,
+      'and the restore retires it — a second Undo has nothing left to replay');
+
+    // A new trip starts with nothing to undo: the snapshot is trip-scoped state
+    // living in one device-local key, so it must go with the rest of it.
+    const fresh = buildCore({ storage: {} });
+    fresh.storage['td_gear_checklist'] = JSON.stringify({ Tent: true });
+    fresh.api._setPackPreApply();
+    fresh.api._resetTripPack();
+    t.assert(fresh.api._hasPackPreApply() === false,
+      'a fresh trip inherits no Undo — the snapshot does not outlive the pack it described');
+  });
+
   await tester.group('every weight estimate is asked of the gear engine', (t) => {
     // 1. The private table is gone from the source AND from the public API.
     // A source read, not a behaviour probe: a table that is merely unused
