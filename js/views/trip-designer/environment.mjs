@@ -745,6 +745,17 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   // unavailable (demo/seasonal payloads without a days array) the current
   // payload anchors a ± range and the seasonal sample covers the last-resort
   // case, so the line never reads "—". Returns null for single-day trips.
+  //
+  // That refusal is NOT the same decision as the scope strip's: the strip keeps
+  // NOW and TRIP on a one-day trip (user request: "if it's a daytrip we still
+  // need to show the NOW and TRIP tabs"), while this aggregate stays multi-day
+  // so a one-day trip's banner keeps stating the SINGLE live reading rather than
+  // a day range — the app's tested contract, 20+ assertions, and what the user
+  // sees as "today's weather". The two tabs are still distinct on a one-day trip:
+  // NOW is the current observation, TRIP the trip's window, and they differ in
+  // the caption, the wind/rain tiles and the hazard list even where the headline
+  // temperature coincides. Making them differ in THAT number too would be a
+  /// product change nobody asked for.
   if (!state || !state.startDate) return null;
   // The trip's CALENDAR span, from the shared resolver — NOT ceil(durationDays).
   // A 23:33 → 08:25 overnight is durationDays ≈ 0.37, so the old read answered

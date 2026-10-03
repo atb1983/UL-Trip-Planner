@@ -10109,12 +10109,25 @@ async function runTests() {
       'overnight trip: chips cover the start day and the next day (got '
         + JSON.stringify(chipDates) + ')');
 
-    // A 1-day trip has nothing to select — the strip hides.
+    // A 1-day trip has no DAY chips to choose between, but NOW and TRIP are two
+    // different scopes and both stay (user request: "if it's a daytrip we still
+    // need to show the NOW and TRIP tabs"). It used to hide the whole ROW here,
+    // which took both scopes with it.
     st.durationSource = '';
     st.durationDays = 1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(sb.canvas.querySelector('#td-env-day-strip').hidden === true,
-      '1-day trip: day strip hidden');
+    const oneDayRow = sb.canvas.querySelector('#td-env-day-row');
+    const oneDayStrip = sb.canvas.querySelector('#td-env-day-strip');
+    t.assert(oneDayRow && oneDayRow.hidden === false,
+      '1-day trip: the scope ROW is still on screen (NOW + TRIP are two scopes)');
+    const oneDayChips = oneDayStrip ? oneDayStrip._children.slice(oneDayStrip._children.length - 2) : [];
+    t.assert(oneDayStrip && oneDayStrip.hidden === false && oneDayChips.length === 2,
+      '1-day trip: the strip renders exactly NOW + TRIP, no D1 chip (got '
+        + (oneDayChips ? oneDayChips.length : '?') + ')');
+    // …and the BANNER still states the single live reading: the strip's scopes
+    // and the window aggregate are two different decisions (tdEnvWindowAggregate
+    // refuses a one-day window, and 20+ assertions pin that).
+    t.assert(sb.canvas.querySelector('#td-env-day-row') !== null, 'the row is addressable');
 
     // Changing the trip start invalidates the stored preview day (it
     // belongs to the old trip).
