@@ -36,6 +36,7 @@ function loadPrintExport(overrides) {
   };
   if (overrides.open) win.open = overrides.open;
   if (overrides.alert) win.alert = overrides.alert;
+  if (overrides.globalT) win.globalT = overrides.globalT;
   vm.createContext(sb);
   vm.runInContext(src, sb);
   return win.PrintExport;
@@ -353,15 +354,25 @@ group('buildJournalHtml: one ruled write-in page per day', (t) => {
 
 // ── Per-plugin PDF pages + composed trip pack (user request 2026-09) ────
 group('buildGearPageHtml: standalone gear-pack page', (t) => {
+  // Weights are GRAMS, as the app stores them everywhere (a closet `weight`,
+  // `GearKit.estimatedWeight`, `GearPackCore`'s 'kg' → ×1000 parse). The
+  // fixture used to pass kilograms, which is how the page shipped printing a
+  // 900 g bag as "900.00 kg": the renderer concatenated the raw number with a
+  // ' kg' suffix.
   const gear = [
-    { name: 'Tent', category: 'sleep', weight: 1.2 },
-    { name: 'Stove', category: 'cook', weight: 0.25, isConsumable: true },
-    { name: 'Puffy Jacket', category: 'clothing', weight: 0.4, isWorn: true },
+    { name: 'Tent', category: 'sleep', weight: 1200 },
+    { name: 'Stove', category: 'cook', weight: 250, isConsumable: true },
+    { name: 'Puffy Jacket', category: 'clothing', weight: 400, isWorn: true },
   ];
   const html = PE.buildGearPageHtml(gear);
   assert(t, html.indexOf('Gear Pack') > -1, 'renders the gear-pack title');
-  assert(t, /1\.85 kg/.test(html), 'renders total pack weight');
-  assert(t, /0\.40 kg/.test(html), 'renders worn weight');
+  assert(t, /1\.85 kg/.test(html), 'renders total pack weight (grams → kg)');
+  assert(t, /0\.40 kg/.test(html), 'renders worn weight (grams → kg)');
+  // `_fmtGearWeight` already carries the unit: a leftover ' kg' suffix printed
+  // "0.40 kg kg", and `/0\.40 kg/` matches that happily.
+  assert(t, html.indexOf('kg kg') === -1, 'the unit is never doubled');
+  assert(t, /0\.25 kg/.test(html) && !/250\.00 kg/.test(html) && !/1850\.00 kg/.test(html),
+    'a gram figure is never printed as kilograms');
   assert(t, /">3<\/span>/.test(html) && /Items/.test(html), 'renders item count');
   assert(t, /<td class="gear-cell">Tent/.test(html) && /<td class="gear-cell">Stove/.test(html),
     'renders item rows');
@@ -424,6 +435,78 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
   PEW3.openTripPackPdf(liveMission, {});
   assert(t, written.indexOf('Gear Pack') === -1 && written.indexOf('Campsite Pitch Guide') === -1,
     'no plugin sections when no plugin data is provided');
+});
+
+// ── Two renderers, one conversion; and a key is not a translation ────────
+group('the summary table and the pack page convert grams the same way', (t) => {
+  // `openTripReport`'s summary page carries its own gear table (`_renderGear`,
+  // fed `mission.gear`) — the SAME app items the pack page renders, so the two
+  // tables shipped the same 1000× error and now share `_fmtGearWeight`.
+  const gearItems = [
+    { name: 'Four-Season Sleeping Bag', category: 'Sleep', weight: 900, isWorn: true },
+    { name: 'Handmade Bivy Sack', category: 'Sleep', weight: 320 },
+  ];
+  // The summary page resolves its gear list through `_normalizeGear`, whose
+  // canonical source is `totalList` (the plan); the pack page is handed the
+  // user's pack. Two sources on purpose — ONE unit rule for both.
+  const mission = Object.assign({}, liveMission, { totalList: gearItems });
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  PEW.openTripReport(mission);
+  assert(t, /Four-Season Sleeping Bag/.test(written), 'the summary page lists the mission gear');
+  assert(t, /0\.90 kg/.test(written), 'a 900 g item reads 0.90 kg on the summary page');
+  assert(t, /1\.22 kg/.test(written), '…and the total is the sum of the grams');
+  assert(t, !/900\.00 kg/.test(written) && !/1220\.00 kg/.test(written),
+    'no gram figure is printed as kilograms');
+
+  // The pack page for the very same items must agree, row for row.
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  let packDoc = '';
+  fw2.document.write = (s) => { packDoc = s; };
+  const PEW2 = loadPrintExport({ units: UnitsMetric, open: open2 });
+  PEW2.openTripPackPdf(mission, { gear: gearItems });
+  assert(t, /0\.90 kg/.test(packDoc) && /1\.22 kg/.test(packDoc),
+    'the embedded gear page prints the same figures as the summary table');
+});
+
+group('a missing dictionary key prints the module\'s English, never the key', (t) => {
+  // `globalT` echoes the KEY for an entry the dictionary does not declare, so
+  // the old `_gt` (`globalT(key) || fallback`) returned the key and the printed
+  // page headed itself `print.pack.gear` / `print.journal.title`.
+  const echoing = loadPrintExport({ units: UnitsMetric, globalT: (k) => k });
+  const gearHtml = echoing.buildGearPageHtml([{ name: 'Tent', category: 'sleep', weight: 1200 }]);
+  assert(t, /Gear Pack/.test(gearHtml), 'the pack page still says "Gear Pack"');
+  assert(t, gearHtml.indexOf('print.pack.gear') === -1, '…and never prints the raw key');
+  const journalHtml = echoing.buildJournalHtml({ tripName: 'X', days: [] });
+  assert(t, journalHtml.indexOf('print.journal.') === -1, 'no journal heading prints a raw key');
+
+  // A REAL translation is used in preference to the fallback.
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const translated = loadPrintExport({
+    units: UnitsMetric,
+    open,
+    globalT: (k) => (k === 'print.pack.gear' ? 'Equipamiento' : k),
+  });
+  translated.openTripPackPdf(liveMission, { gear: [{ name: 'Tent', category: 'sleep', weight: 1200 }] });
+  if (!/Equipamiento/.test(written)) console.log('    [debug] h2s: ' + JSON.stringify((written.match(/<h2>[^<]*<\/h2>/g) || []).slice(0, 6)) + ' len=' + written.length);
+  assert(t, /Equipamiento/.test(written) && written.indexOf('print.pack.gear') === -1,
+    'a declared key is translated, not replaced by the fallback');
+
+  // Every key the module asks for is DECLARED in both locales — the mechanism
+  // above is the safety net, not the plan.
+  const dict = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, 'print-export.mjs'), 'utf8');
+  const keys = (src.match(/_gt\('(print\.[a-z.]+)'/g) || [])
+    .map((k) => k.match(/_gt\('([^']+)'/)[1]);
+  assert(t, keys.length >= 6, 'the module requests several print keys (corpus floor)');
+  keys.forEach((k) => {
+    assert(t, (dict.split("'" + k + "'").length - 1) === 2,
+      "declared in BOTH locales: " + k);
+  });
 });
 
 group('print-export: per-plugin PDF API exported (journal/gear/pitch/pack)', (t) => {
