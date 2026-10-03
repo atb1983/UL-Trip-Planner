@@ -327,12 +327,44 @@ async function runTests() {
     // 350 g insulated layer rendered at 60 g. The SENTINEL cannot catch this
     // (it ignores its arguments), so this asserts the real engine's answer.
     const real = buildCore();
+    const realGearKit = real.sandbox.window.GearKit;
     t.assert(real.api.gearRowWeight({ name: 'R1 Hoody', subcategory: 'Clothing>Static' }) === 350,
       'a row classified by its SUBCATEGORY estimates that layer (350 g insulation), not the 60 g default');
     t.assert(real.api._ghostWeight({ wt: 0, sub: 'Clothing>Static' }, 'R1 Hoody') === 350,
       'and the ghost payload\'s own sub does the same');
     t.assert(real.api.gearRowWeight({ name: 'Cerro del Turrillo', subcategory: 'Clothing>Bottoms' }) === 280,
       'another sub-only role lands on its own layer typical (280 g bottom)');
+
+    // 4b. A WORN role is answered by the NAME, and both classifiers agree.
+    // User report: "Ankle Liner Socks … (active layer → socks) should usually
+    // be worn" — filed as `Clothing > Active`, the generic baselayer token
+    // answered before the word "Socks" in the item's own name, so a worn layer
+    // was carried as a baselayer. The weight is the observable, and these two
+    // names ARE in the catalog, so the engine answers the CATALOG's own per-item
+    // weight (30 g / 60 g) rather than a layer typical: what matters is which of
+    // the two, because as a baselayer they weighed 150 g and 150 g of socks is
+    // exactly the bug.
+    t.assert(real.api.gearRowWeight({ name: 'Ankle Liner Socks', subcategory: 'Clothing>Active Layer' }) === 30,
+      'a sock filed as Active Layer is a SOCK (the catalog\'s own 30 g), not a 150 g baselayer');
+    t.assert(real.api.gearRowWeight({ name: 'Merino Wool Hiking Socks', subcategory: 'Clothing>Base Layer' }) === 60,
+      'and so does a hiking sock filed as Base Layer (60 g, not 150 g)');
+    t.assert(real.api.gearRowWeight({ name: 'Merino Base Layer Tee', subcategory: 'Clothing>Active Layer' }) === 150,
+      'an Active item whose name states nothing worn is still active (150 g) — the rule is narrow');
+    // The two classifiers must not drift: the pack asks the engine, so the same
+    // input has to produce the same LAYER both sides report. Compared against
+    // the ENGINE's own answer rather than a table written here — which is how a
+    // second opinion gets in.
+    const wornNames = ['Ankle Liner Socks', 'Merino Wool Hiking Socks', 'Trail Runners', 'Liner Gloves', 'Merino Base Layer Tee'];
+    const wornDrift = wornNames.filter(function (n) {
+      const engine = realGearKit.layerFor({ name: n, subcategory: 'Clothing > Active Layer' }, 'Clothing');
+      const pack = real.api.gearRowWeight({ name: n, subcategory: 'Clothing>Active Layer' });
+      return pack !== realGearKit.estimatedWeight(n, engine);
+    });
+    t.assert(wornDrift.length === 0,
+      'the pack and the engine agree on every worn role (drifted: ' + wornDrift.join(' | ') + ')');
+    t.assert(wornNames.slice(0, 4).every(function (n) {
+      return realGearKit.layerFor({ name: n, subcategory: 'Clothing > Active Layer' }, 'Clothing') !== 'active';
+    }), 'and none of the four worn items is classified as the generic baselayer any more');
 
     // 4. No engine, no estimate — an honest 0 rather than a private table
     // quietly answering a question nobody asked. The shell imports GearKit

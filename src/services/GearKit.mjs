@@ -752,6 +752,35 @@ function isWeatherproofByName(name) {
 }
 
 /**
+ * Does this NAME state one of the three WORN roles outright — socks, shoes,
+ * gloves? ('socks' | 'shoes' | 'gloves' | '')
+ *
+ * These three are the roles a name can state unambiguously and a filing can get
+ * wrong: they are whole garments, not layer types, so "Ankle Liner Socks" filed
+ * under `Clothing > Active` says Active when the item plainly says Socks (user
+ * report). The engine answers it once here, from the SAME alias lists
+ * `classifierLayer` reads — no second word list — and `GearPackCore._layer`
+ * asks this seam rather than keeping its own copy of the idea.
+ *
+ * Order matters and is the classifier's: socks before shoes, because a name can
+ * carry both ("Wool Socks for Trail Shoes" is socks) — and booties/liners stay
+ * with the foot, where the vocabulary files them.
+ */
+function wornRoleByName(name) {
+  var n = String(name || '').toLowerCase();
+  if (!n) return '';
+  var spec = LAYER_CLASSIFIER['Clothing'] || {};
+  var order = ['socks', 'shoes', 'gloves'];
+  for (var i = 0; i < order.length; i++) {
+    var list = spec[order[i]] || [];
+    for (var j = 0; j < list.length; j++) {
+      if (n.indexOf(list[j]) !== -1) return order[i];
+    }
+  }
+  return '';
+}
+
+/**
  * estimatedWeight(name, layer) — the engine's answer to "how heavy is this?"
  * for an item the user has NOT weighed.
  *
@@ -862,6 +891,21 @@ function layerFor(item, catKey) {
     // vocabulary is introduced and the fixture stays the only place the words
     // are declared.
     if (isInsulatingByName(name) && !isWeatherproofByName(name)) return 'static';
+    // NAME-FIRST for the WORN roles, for the same reason as the rule above: the
+    // name is the better signal than the filing (user report: "Ankle Liner
+    // Socks … (active layer → socks) should usually be worn" — socks filed under
+    // `Clothing > Active`, so the generic baselayer token answered before the
+    // word "Socks" in the item's own name was ever read, and a WORN layer was
+    // filed as a carried baselayer).
+    //
+    // Scoped to the three roles a name names unambiguously, and to the GENERIC
+    // tokens only (`active`, `base layer`): those describe a layer TYPE, not a
+    // garment, so nothing is lost when the name overrides them — whereas an
+    // explicit filing (`Bottom`, `Shell`) still wins below, because a specific
+    // filing is a decision rather than a slip. Same alias lists as everywhere
+    // else, so no new vocabulary and the fixture stays the only word list.
+    var wornRole = wornRoleByName(name);
+    if (wornRole && (token.indexOf('active') >= 0 || token.indexOf('base') >= 0)) return wornRole;
     if (token.indexOf('active') >= 0) return 'active';
     if (token.indexOf('camp') >= 0 || token.indexOf('insulation') >= 0 || token.indexOf('puffy') >= 0 || token.indexOf('down') >= 0) return 'static';
     if (token.indexOf('shell') >= 0) return 'shell';
@@ -2370,6 +2414,7 @@ var GearKit = {
   categoryInShape: categoryInShape,
   TIER: TIER,
   isInsulatingGarment: isInsulatingByName,
+  wornRoleByName: wornRoleByName,
   // The OTHER shape verdict, beside the category gate above and read by the
   // same caller family: the roles a shape REMOVES from a category it still
   // plans (a day fastpack keeps Cook & Hydration and drops its stove).
