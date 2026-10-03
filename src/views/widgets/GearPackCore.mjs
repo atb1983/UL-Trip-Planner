@@ -1080,6 +1080,17 @@
   function _clearTripScopedPackState() {
     _clearGhostPacked();
     _writeGearMap('td_gear_worn_state', {});
+    // The Undo SNAPSHOT is trip-scoped too: it lives in one device-local key
+    // (`td_gear_pack_snapshot`), so without this it survived the trip that wrote
+    // it and the advice card offered to "undo the last pack change" for a pack
+    // that no longer existed. A new trip starts with nothing to undo.
+    try {
+      var snap = _readPackSnapshot();
+      if (snap && snap.preApply) {
+        delete snap.preApply;
+        _writePackSnapshot(snap);
+      }
+    } catch (_) {}
   }
 
   // A FRESH trip's pack reset, as ONE call, so "what a new trip must not inherit"
@@ -1240,11 +1251,37 @@
       return true;
     } catch (_) { return false; }
   }
+  /**
+   * Is there a PACK CHANGE to undo?
+   *
+   * The card asks this to decide whether to offer its Undo at all, so it answers
+   * the question the control asks — not "does a snapshot object exist". Presence
+   * was the whole bug (user report: the Undo block shows with nothing to undo):
+   * a snapshot equal to the current checklist restores the very same map, so the
+   * button promises a recovery that does not exist, and because the snapshot
+   * lives in one device-local key it also outlives the trip that wrote it.
+   *
+   * The comparison runs through the checklist's OWN normalization
+   * (`_packedKeySet`), so a spelling or emoji variant of the same item is not
+   * mistaken for a difference — the same rule every other packed-name comparison
+   * in this module uses.
+   */
   function _hasPackPreApply() {
     try {
       var snap = _readPackSnapshot();
-      return !!(snap && snap.preApply && snap.preApply.checklist
-        && typeof snap.preApply.checklist === 'object');
+      if (!snap || !snap.preApply || !snap.preApply.checklist
+        || typeof snap.preApply.checklist !== 'object') return false;
+      var pre = _packedKeySet(snap.preApply.checklist);
+      var now = _packedKeySet(_getPackedState() || {});
+      var keys = {};
+      var k;
+      for (k in pre) if (Object.prototype.hasOwnProperty.call(pre, k)) keys[k] = 1;
+      for (k in now) if (Object.prototype.hasOwnProperty.call(now, k)) keys[k] = 1;
+      for (k in keys) {
+        if (!Object.prototype.hasOwnProperty.call(keys, k)) continue;
+        if (!!pre[k] !== !!now[k]) return true;
+      }
+      return false;
     } catch (_) { return false; }
   }
   function _restorePackPreApply() {
@@ -4749,4 +4786,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
