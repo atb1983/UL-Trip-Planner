@@ -10360,6 +10360,40 @@ function atHeroToolPanelOpen(id) {
   } catch (_) { return false; }
 }
 
+/**
+ * Close the hero's Gear Pack panel — the ONE way that panel is dismissed.
+ *
+ * User request: "when confirmed gear we should close the gear checklist panel".
+ * The panel has no close button of its own, so its visibility is owned by the
+ * panel router (`atRoutePanelToSideInspector`) plus the state the hero chip
+ * DERIVES from it (`.tool-open`, `aria-expanded`). A second raw
+ * `style.display = 'none'` at a call site would therefore hide the panel while
+ * the chip beside it still claimed to be open — which is the bug shape this repo
+ * keeps meeting. So the dismissal lives here, next to the reader that decides
+ * whether the panel is open, and it re-hydrates the hero so both agree.
+ *
+ * Focus: the control that pressed is usually INSIDE the panel we just hid, so
+ * focus would fall to <body> and a keyboard user loses their place. It goes to
+ * the hero's gear chip — the control that re-opens what we closed.
+ */
+function atCloseGearToolPanel() {
+  try {
+    var panel = document.getElementById('at-side-gear-panel');
+    if (!panel || !panel.style) return false;
+    if (panel.style.display === 'none') return false;
+    panel.style.display = 'none';
+    var canvas = document.getElementById('shell-canvas');
+    if (canvas) {
+      atHydrateHeroTools(canvas);
+      var chip = canvas.querySelector('#sc-gear');
+      if (chip && typeof chip.focus === 'function') {
+        try { chip.focus(); } catch (_) {}
+      }
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
 function atHydrateHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   // The hero's OTHER gear surface — the `🧰 n/m packed` row chip — is hydrated
@@ -12759,6 +12793,12 @@ function globalFinishPacking() {
       try { window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!'); } catch (_) {}
     }
   }
+  // Confirming gear is a "I am done with this" gesture, so it DISMISSES the gear
+  // checklist panel (user request) — and it does so here, in the one action both
+  // confirm buttons call, so the hero CTA and the panel's own "Update gear"
+  // cannot disagree about whether the panel stays. After the repaint, because the
+  // dismiss must be the last word: the repaint re-derives the chip state.
+  atCloseGearToolPanel();
 }
 
 
