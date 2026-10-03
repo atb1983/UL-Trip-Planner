@@ -5664,6 +5664,11 @@
     align-items: center;
     gap: 5px;
     white-space: nowrap;
+    /* The hover/press transition is declared HERE, not in the hover rule: a
+       transition listed only on the state that introduces it animates the way
+       IN and snaps the way out. */
+    transition: background 0.15s ease, border-color 0.15s ease,
+                box-shadow 0.15s ease, transform 0.12s ease;
   }
   /* The glyph must not be what shrinks when the name ellipsizes inside
      `max-width` — the icon is the chip's whole identity at ≤900px, where the
@@ -5684,9 +5689,26 @@
   }
   .ha-tool-chip:hover,
   .ha-tool-chip:focus-visible {
-    background: rgba(6,182,212,0.10);
-    border-color: rgba(6,182,212,0.42);
+    /* REACTIVE (user: "the Gear button needs to be a bit reactive when we hover
+       over, so we know we can click on it (same with the journal)"). The old
+       hover was a 10% wash and a 42% border — measurable, and in practice
+       invisible next to a chip that is ALREADY tinted by its state
+       (.tool-warn amber, .tool-ready green, .tool-open cyan, and the Journal's
+       purple), which is the whole problem: on a state-coloured chip the wash
+       has almost nothing to shift. So the affordance now moves the three things
+       a state colour cannot: the BORDER (a ring in the chip's own hue at full
+       strength), a soft outer GLOW, and a 1px LIFT — plus a real press-down on
+       :active, so a click is felt as well as seen. Focus shares the rule because
+       a keyboard user needs the same "you can act here" signal. */
+    border-color: rgba(6,182,212,0.75);
     color: var(--text-primary, #f8fafc);
+    background: rgba(6,182,212,0.16);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.28), 0 3px 10px rgba(2, 6, 23, 0.45);
+    transform: translateY(-1px);
+  }
+  .ha-tool-chip:active {
+    transform: translateY(0);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.35), inset 0 1px 3px rgba(2, 6, 23, 0.5);
   }
   .ha-tool-chip.tool-warn {
     background: rgba(245,158,11,0.10);

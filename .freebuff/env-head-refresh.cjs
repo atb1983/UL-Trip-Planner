@@ -201,6 +201,94 @@ const PRESS = async (which) => {
   };
 };
 
+/**
+ * Runs IN THE PAGE. What a press LOOKS like, frame by frame.
+ *
+ * "It doesn't seem to do anything" is a claim about pixels, so this samples the
+ * control's own computed presentation every animation frame instead of reading
+ * an attribute: how many frames carried the busy state, whether the spinner
+ * animation was actually RUNNING (an attribute can be set while the animation
+ * never starts — a wrong selector or a `display` that never resolves both read
+ * as "on"), and whether anything acknowledged the settle.
+ */
+const PRESS_FRAMES = async () => {
+  const canvas = document.getElementById('shell-canvas');
+  const card = canvas.querySelector('#td-canvas-env');
+  const btn = card.querySelector('#td-env-head-refresh');
+  if (!btn) return { error: 'no refresh control' };
+  const ico = btn.querySelector('span');
+  const frames = [];
+  let running = 0;
+  const sample = () => {
+    const cs = window.getComputedStyle(btn);
+    const anims = ico ? ico.getAnimations() : [];
+    const runningNow = anims.filter((a) => a.playState === 'running').length;
+    if (runningNow) running++;
+    frames.push({
+      busy: btn.getAttribute('data-busy') === '1',
+      done: btn.hasAttribute('data-done'),
+      bg: cs.backgroundColor,
+      transform: window.getComputedStyle(ico || btn).transform,
+      anims: anims.length,
+      running: runningNow,
+    });
+  };
+  sample();
+  btn.click();
+  await new Promise((resolve) => {
+    const t0 = performance.now();
+    const tick = () => {
+      sample();
+      if (performance.now() - t0 < 900) requestAnimationFrame(tick);
+      else resolve();
+    };
+    requestAnimationFrame(tick);
+  });
+  const distinctBg = frames.map((f) => f.bg).filter((v, i, a) => a.indexOf(v) === i);
+  return {
+    frameCount: frames.length,
+    busyFrames: frames.filter((f) => f.busy).length,
+    doneFrames: frames.filter((f) => f.done).length,
+    distinctBackgrounds: distinctBg,
+    distinctTransforms: frames.map((f) => f.transform).filter((v, i, a) => a.indexOf(v) === i).length,
+    runningAnimFrames: running,
+  };
+};
+
+/** Runs IN THE PAGE. Hover/focus presentation, so "reactive" is measurable. */
+const HOVER_LOOK = () => {
+  const canvas = document.getElementById('shell-canvas');
+  const card = canvas.querySelector('#td-canvas-env');
+  const look = (sel) => {
+    const el = card.querySelector(sel);
+    if (!el) return null;
+    const cs = window.getComputedStyle(el);
+    return {
+      hovered: el.matches(':hover'),
+      bg: cs.backgroundColor, border: cs.borderTopColor, color: cs.color,
+      shadow: cs.boxShadow === 'none' ? 'none' : 'set', transform: cs.transform,
+      cursor: cs.cursor,
+    };
+  };
+  return { refresh: look('#td-env-head-refresh'), forecast: look('#td-env-forecast-btn') };
+};
+
+/**
+ * Runs IN THE PAGE. Re-read a control's rect right before sampling it.
+ *
+ * The card re-paints itself (a settle lands, a band hides) and the designer
+ * canvas is its own scroll container, so a rect captured a moment earlier can
+ * be stale by the time the pointer arrives — which is how a hover probe ends up
+ * measuring "nothing changed" for a control that is plainly reactive.
+ */
+const RECT = (sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center', inline: 'center' });
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+};
+
 /** Runs IN THE PAGE. The head's own geometry, so "two buttons" is measurable. */
 const GEOMETRY = () => {
   const card = document.getElementById('shell-canvas').querySelector('#td-canvas-env');
@@ -334,6 +422,80 @@ const GEOMETRY = () => {
     ok('F1 the control shows `data-busy` while the fetch travels, and clears it',
       pressed.busySeen === true && pressed.busyCleared === true,
       'busySeen=' + pressed.busySeen + ' cleared=' + pressed.busyCleared);
+
+    // ── F2. …and a press is NEVER mute. "It doesn't seem to do anything" is a
+    //     claim about pixels, so this samples the control's own presentation per
+    //     animation frame — including whether the spinner actually RAN (an
+    //     attribute can be set while no animation ever starts).
+    await page.evaluate(SETUP, { source: 'live' });
+    const frames = await page.evaluate(PRESS_FRAMES);
+    console.log('  frames=' + JSON.stringify(frames));
+    ok('F2 the busy state survives more than one painted frame (a press is visible, not a flash)',
+      frames.busyFrames >= 3, 'busyFrames=' + frames.busyFrames);
+    ok('F3 the spinner animation actually RUNS while it is busy',
+      frames.runningAnimFrames >= 3, 'runningAnimFrames=' + frames.runningAnimFrames);
+    ok('F4 the control is DIMMED/SPUN while busy, so the eye can tell it apart',
+      frames.distinctTransforms >= 2, 'distinctTransforms=' + frames.distinctTransforms);
+
+    // ── F5. A press that returns the SAME numbers (the common case: the answer
+    //      is already cached) must still acknowledge itself, or the control is
+    //      indistinguishable from a dead one.
+    ok('F5 the settle is acknowledged (a `data-done` cue the busy state hands over to)',
+      frames.doneFrames >= 3, 'doneFrames=' + frames.doneFrames);
+
+    // ── F6. Hover is visible on BOTH head icon buttons.
+    console.log('\n  ── F6. hover ──');
+    await page.evaluate(SETUP, { source: 'live' });
+    const restLook = await page.evaluate(HOVER_LOOK);
+    // The harness boots under `#smc-server-error.shared-modal-overlay`, which
+    // covers the page and silently answers every hover (same trap as
+    // `.freebuff/at-hero-chip-jump.cjs`). Drop it, and then ASSERT the hover
+    // actually registered — an overlay that swallows the pointer would otherwise
+    // read as "the control has no hover style", which is the opposite finding.
+    await page.evaluate(() => {
+      document.querySelectorAll('.shared-modal-overlay').forEach((el) => el.remove());
+    });
+    // Move the real pointer to the control's own centre rather than using
+    // `page.hover`: Playwright's actionability check ("element receives pointer
+    // events") fights the shell's own layers, and the measurement here IS the
+    // hover, not the ability to click. The rect is re-read on every attempt and
+    // the hover must actually REGISTER (`matches(':hover')`) before the sample
+    // counts — otherwise a pointer that landed on empty canvas would read as
+    // "this control has no hover style", which is the opposite finding.
+    const hoverAt = async (sel) => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const pt = await page.evaluate(RECT, sel);
+        if (!pt) return null;
+        await page.mouse.move(pt.x, pt.y);
+        await page.waitForTimeout(220);
+        const look = await page.evaluate(HOVER_LOOK);
+        const read = sel === '#td-env-head-refresh' ? look.refresh : look.forecast;
+        if (read && read.hovered) return read;
+      }
+      const look = await page.evaluate(HOVER_LOOK);
+      return sel === '#td-env-head-refresh' ? look.refresh : look.forecast;
+    };
+    await hoverAt('#td-env-head-refresh');
+    const hovRefresh = await page.evaluate(HOVER_LOOK);
+    await hoverAt('#td-env-forecast-btn');
+    const hovForecast = await page.evaluate(HOVER_LOOK);
+    console.log('  rest:  ' + JSON.stringify(restLook.refresh));
+    console.log('  hover: ' + JSON.stringify(hovRefresh.refresh));
+    ok('F6a hovering the refresh visibly changes it (surface AND border)',
+      hovRefresh.refresh.hovered === true
+        && hovRefresh.refresh.bg !== restLook.refresh.bg
+        && hovRefresh.refresh.border !== restLook.refresh.border
+        && hovRefresh.refresh.transform !== restLook.refresh.transform,
+      'rest=' + JSON.stringify(restLook.refresh) + ' hover=' + JSON.stringify(hovRefresh.refresh));
+    ok('F6b the ⛅ beside it is equally reactive (one cluster, one hover language)',
+      hovForecast.forecast.hovered === true
+        && hovForecast.forecast.bg !== restLook.forecast.bg
+        && hovForecast.forecast.border !== restLook.forecast.border
+        && hovForecast.forecast.transform !== restLook.forecast.transform,
+      'rest=' + JSON.stringify(restLook.forecast) + ' hover=' + JSON.stringify(hovForecast.forecast));
+    ok('F6c both say they are clickable (cursor: pointer on the control itself)',
+      restLook.refresh.cursor === 'pointer' && restLook.forecast.cursor === 'pointer',
+      JSON.stringify([restLook.refresh.cursor, restLook.forecast.cursor]));
 
     // ── G. Two buttons, two boxes, 44px on touch ─────────────────────────
     console.log('\n  ── G. geometry ──');
