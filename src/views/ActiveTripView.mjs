@@ -2299,6 +2299,122 @@ function atBuildWeatherBridge() {
         slot.failedAt = Date.now();
       }
     };
+
+  // ── Today's WHOLE-CALENDAR-DAY temperature range ──────────────────────
+  //
+  // `days[0]` can only state the extremes of the 3-hourly steps in the
+  // payload, so it answers "the rest of today", not "today": late in a flat
+  // day every remaining block is the reading, and a day with no steps left
+  // carries none at all — the hero then printed a collapsed "21° / 21°"
+  // beside a "Now 21°C" (user report: the capsule should show the day's max
+  // and min).
+  //
+  // The whole-day max/min exists, in a different endpoint: OWM's daily list,
+  // already allowlisted as `getDailyForecast16` (6h client TTL, 1h server
+  // cache). It is attached to the payload as `wholeDays` — the SAME array the
+  // hero resolver and the Conditions card's 4-day tiles read — so both gain
+  // the real range from ONE fill.
+  //
+  // The key is NOT `daily`, deliberately. Three other surfaces read a payload
+  // `daily` (WeatherFullWidget expects `.high/.low`, aggregateWeather expects
+  // `temp_max/temp_min`, GearPackCore scans it for `days` fields), so writing
+  // the AT's `{tempMax, tempMin, icon}` shape under that name would hand them
+  // fields they cannot read. `atTodayHiLo` still accepts a `daily` entry as a
+  // fallback — its shape is pinned by the resolver's own tests — but only the
+  // AT's surfaces ever see `wholeDays`.
+  //
+  // It attaches NOTHING unless the list's own first entry is TODAY's local
+  // date, because `atTodayHiLo` reads `daily[0]` as today: splicing in a list
+  // that starts tomorrow would print another day's range, which is the same
+  // class of defect this closes. No key / offline / a rejected call fails
+  // closed and silent — the payload keeps the range it already had.
+  function atLocalDayKey(unixSec, tzOffsetSec) {
+    try {
+      if (typeof unixSec !== 'number' || !isFinite(unixSec)) return null;
+      var d = new Date((unixSec + (tzOffsetSec || 0)) * 1000);
+      if (isNaN(d.getTime())) return null;
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getUTCDate()).padStart(2, '0');
+    } catch (_) { return null; }
+  }
+  function buildWholeDays(list, tzOffsetSec) {
+    if (!Array.isArray(list) || !list.length) return null;
+    // A daily `dt` is the day's own noon, and the endpoint's convention for
+    // which midnight that noon sits on is not something the payload states.
+    // Accept the list when its first entry is today under the location's
+    // offset OR under UTC — either reading still rejects a list that starts
+    // TOMORROW, which is the one mistake this must not make.
+    var nowSec = Math.floor(Date.now() / 1000);
+    var firstKey = atLocalDayKey((list[0] && list[0].dt), tzOffsetSec);
+    var firstKeyUtc = atLocalDayKey((list[0] && list[0].dt), 0);
+    var todayHere = atLocalDayKey(nowSec, tzOffsetSec);
+    var todayUtc = atLocalDayKey(nowSec, 0);
+    if (!firstKey || (firstKey !== todayHere && firstKeyUtc !== todayUtc)) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      if (!d) continue;
+      var hi = (typeof d.tempMax === 'number' && isFinite(d.tempMax)) ? d.tempMax : null;
+      var lo = (typeof d.tempMin === 'number' && isFinite(d.tempMin)) ? d.tempMin : null;
+      if (hi == null && lo == null) continue;
+      out.push({
+        dt: d.dt,
+        tempMax: hi,
+        tempMin: lo,
+        icon: atConditionIcon(d.condition) || '⛅',
+        condition: d.condition || ''
+      });
+    }
+    return out.length ? out : null;
+  }
+  function kickWholeDaysFill(key, loc, payload) {
+    var slot = byOrigin[key];
+    if (!slot || !loc) return;
+    // The day a dt belongs to is decided with the location's UTC offset, and
+    // the first read of an origin happens before its payload has landed (so
+    // `tzOffset` is still unknown). When the payload arrives with a different
+    // offset, the entries were bucketed by the wrong day boundary — drop them
+    // and re-resolve rather than attach a near-midnight wrong-day range.
+    if (slot.wholeDays) {
+      var tzNow = (slot.data && typeof slot.data.tzOffset === 'number') ? slot.data.tzOffset : slot.wholeDaysTz;
+      if (tzNow === slot.wholeDaysTz) {
+        if (slot.data && !slot.data.wholeDays) slot.data.wholeDays = slot.wholeDays;
+        return;
+      }
+      slot.wholeDays = null;
+    }
+    // Coalesced, with a 10-minute backoff on failure — a rate-limited weather
+    // endpoint must not be re-asked on every hero hydration.
+    if (slot.wholeDaysInflight) return;
+    if (slot.wholeDaysFailedAt && (Date.now() - slot.wholeDaysFailedAt) <= 600000) return;
+    if (typeof window === 'undefined' || typeof window.cachedRpc !== 'function') return;
+    if (!isFinite(loc.lat) || !isFinite(loc.lon)) return;
+    var tz = (payload && typeof payload.tzOffset === 'number') ? payload.tzOffset : 0;
+    slot.wholeDaysInflight = true;
+    try {
+      window.cachedRpc('getDailyForecast16', loc.lat, loc.lon).then(function (res) {
+        slot.wholeDaysInflight = false;
+        var whole = buildWholeDays(res && res.list, tz);
+        if (!whole) { slot.wholeDaysFailedAt = Date.now(); return; }
+        slot.wholeDays = whole;
+        slot.wholeDaysTz = tz;
+        if (slot.data) {
+          slot.data.wholeDays = whole;
+          // Real data landed after the hero had already rendered from the
+          // 3-hourly range: the canonical weather event re-hydrates every
+          // consumer (the same seam the forecast fill uses).
+          emitWeatherUpdated();
+        }
+      }).catch(function () {
+        slot.wholeDaysInflight = false;
+        slot.wholeDaysFailedAt = Date.now();
+      });
+    } catch (_) {
+      slot.wholeDaysInflight = false;
+      slot.wholeDaysFailedAt = Date.now();
+    }
+  }
+
   return {
     __atLiveBridge: true,
     getWeatherData: function (origin, refresh, mode) {
@@ -2351,6 +2467,12 @@ function atBuildWeatherBridge() {
       var key = String(origin) || (loc.lat + ',' + loc.lon);
       var slot = byOrigin[key];
       if (!slot) { slot = { data: null, failedAt: 0, inflight: false }; byOrigin[key] = slot; }
+      // Today's whole-day range: attach a fill already fetched for these coords
+      // / start one. Coalesced and backoff-guarded inside, so calling it on
+      // every synchronous read (the hero, the score, the focus card all read
+      // here) issues at most one request per origin. No-op when the payload
+      // already carries `wholeDays`.
+      kickWholeDaysFill(key, loc, slot.data);
       if (slot.data) return slot.data;
       // Sync cache hit (real payload fetched earlier for these coords).
       // Memoize the peek per origin (5s): many surfaces call getWeatherData()
@@ -2375,6 +2497,7 @@ function atBuildWeatherBridge() {
             // background (same stale-read rule as the cachedRpc fallback).
             if (cached && cached.data && cached.data.days && cached.data.isDemo !== true) {
               slot.data = cached.data;
+              kickWholeDaysFill(key, loc, slot.data);
               publishEnvPreviewWeather(loc, slot.data);
               return slot.data;
             }
@@ -4489,17 +4612,9 @@ function atGearPackedRatio() {
     // uses, so the count matches the Weight Breakdown card.
     var closet = [];
     try {
-      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
-        var all = window.GearRepository.getAll();
-        if (Array.isArray(all) && all.length > 0) closet = all.slice();
-      }
+      var rawCloset = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
+      if (rawCloset) closet = JSON.parse(rawCloset);
     } catch (_) {}
-    if (!closet.length) {
-      try {
-        var rawCloset = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
-        if (rawCloset) closet = JSON.parse(rawCloset);
-      } catch (_) {}
-    }
     var seen = {};
     for (var i = 0; i < items.length; i++) {
       var nm = items[i] && (items[i].name || items[i].item || items[i]._name || '');
@@ -8694,11 +8809,14 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     atSetBind(canvas, 'ov-weather-badge', 'Unconfirmed');
   }
   // ── 4-day forecast tiles ─────────────────────────────────────
-  // TODO: regenerate ov-wx-spark SVG points from wData.daily so the
+  // TODO: regenerate ov-wx-spark SVG points from the whole-day list so the
   // sparkline matches the tile data instead of showing static mockup coords.
   var daysEl = canvas.querySelector('#ov-wx-days');
   if (daysEl && typeof daysEl.innerHTML !== 'undefined') {
-    var daily = (wData && wData.daily) ? wData.daily : [];
+    // The bridge's whole-day list (today first), or a payload `daily` when one
+    // is already present — the tiles' own read is unchanged, they were simply
+    // always empty before the fill existed.
+    var daily = (wData && (wData.wholeDays || wData.daily)) ? (wData.wholeDays || wData.daily) : [];
     var dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     var html = '';
     for (var d = 0; d < 4; d++) {
@@ -10574,6 +10692,23 @@ function atDeadWeightSnapshot() {
 }
 
 /**
+ * A weather condition → its glyph. ONE owner: the hero reading and the
+ * Conditions card's 4-day tiles both name a condition, and a second private
+ * map is how the same "Clouds" came to mean two different icons on one
+ * screen. Unknown / missing conditions return null so the caller keeps its
+ * own fallback (the intensity icon for the hero, the neutral ⛅ for a tile).
+ */
+var AT_COND_ICONS = {
+  clear: '☀️', sunny: '☀️', clouds: '⛅', overcast: '☁️', rain: '🌧️',
+  drizzle: '🌦️', snow: '❄️', thunderstorm: '⛈️', fog: '🌫️', mist: '🌫️',
+  haze: '🌫️', smoke: '🌫️', wind: '🌬️', tornado: '🌪️', dust: '🌪️'
+};
+function atConditionIcon(cond) {
+  var key = String(cond == null ? '' : cond).toLowerCase().trim();
+  return AT_COND_ICONS[key] || null;
+}
+
+/**
  * TODAY's high/low for the hero capsule + the focus weather card.
  *
  * A hi/lo pair is a DAY range, so today's own sources lead and the current
@@ -10596,6 +10731,19 @@ function atDeadWeightSnapshot() {
  * answer) → the current slot's pair. Nothing here invents a number: the caller
  * keeps its intensity heuristic for the empty case, and `null` is a real
  * answer.
+ *
+ * `wData.wholeDays` is the WHOLE calendar day, and it is the source that
+ * answers "today's max and min" rather than "the extremes of the 3-hour steps
+ * still ahead" (user report: the hero showed a collapsed pair beside a "Now
+ * 21°C" — the reading itself, because late in a day the remaining blocks are
+ * all the reading and a day with no blocks left falls back to the current
+ * slot). The weather pipeline does not carry it (the normalized payload is
+ * built from the 3-hourly list), so the AT bridge fills it from the
+ * `getDailyForecast16` RPC and `wholeDays[0]` is TODAY by construction — the
+ * bridge attaches nothing unless the list's own first entry IS today's local
+ * date, so this step can never print another day's range. (`daily` is still
+ * read as a fallback: its shape is pinned here by the resolver's own tests,
+ * and the bridge deliberately does not write that key — see the fill.)
  */
 function atTodayHiLo(wData) {
   var out = { hi: null, lo: null };
@@ -10604,11 +10752,22 @@ function atTodayHiLo(wData) {
     if (v == null || typeof v !== 'number' || !isFinite(v)) return null;
     return Math.round(v);
   };
+  // The whole calendar day, filled by the AT bridge (`wholeDays`). A payload
+  // `daily` entry is still accepted as a fallback — the resolver's own tests
+  // pin that shape — but it is never what the bridge writes.
+  var wd0 = (wData.wholeDays && wData.wholeDays[0]) ? wData.wholeDays[0] : null;
   var d0 = (wData.daily && wData.daily[0]) ? wData.daily[0] : null;
   var day0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
   var cur = wData.current || null;
-  // 1. Today's daily forecast range — the whole calendar day.
-  if (d0) { out.hi = num(d0.tempMax); out.lo = num(d0.tempMin); }
+  // 1. Today's daily forecast range — the whole calendar day, not just the
+  //    steps in hand. Attached by the bridge from `getDailyForecast16`, which
+  //    only ever splices a list whose OWN first entry is today, so index 0 is
+  //    today by construction and never the next day's range.
+  if (wd0) { out.hi = num(wd0.tempMax); out.lo = num(wd0.tempMin); }
+  if (d0) {
+    if (out.hi == null) out.hi = num(d0.tempMax);
+    if (out.lo == null) out.lo = num(d0.tempMin);
+  }
   if (day0) {
     // 2. Today's REAL extremes — the whole day, including the hours already
     //    behind us. For idx 0 the service answers these from the provider's
@@ -10674,13 +10833,8 @@ function atHydrateHeroWeather(canvas, draft) {
 
   if (hasLive) {
     // Icon from the live condition, falling back to the intensity icon.
-    var condIconMap = {
-      clear: '☀️', sunny: '☀️', clouds: '⛅', overcast: '☁️', rain: '🌧️',
-      drizzle: '🌦️', snow: '❄️', thunderstorm: '⛈️', fog: '🌫️', mist: '🌫️',
-      haze: '🌫️', smoke: '🌫️', wind: '🌬️', tornado: '🌪️', dust: '🌪️'
-    };
-    var cond = String(cur.condition || '').toLowerCase();
-    if (condIconMap[cond]) icon = condIconMap[cond];
+    var _condIcon = atConditionIcon(cur.condition);
+    if (_condIcon) icon = _condIcon;
 
     // Today's day range, through the ONE resolver (also used by the focus
     // card's low) — the current slot's pair is only a last resort.
