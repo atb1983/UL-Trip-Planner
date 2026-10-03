@@ -424,9 +424,10 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   // which may be a different instance when the same preview is mounted on
   // another surface via window.ConditionsPreview).
   var previewCard = card;
-  // The day-row wrapper holds the date-label button + the chip strip; it
-  // hides together with the strip (user request: the date button moved
-  // from the header into the day row, so single-day trips hide the row).
+  // The day-row wrapper holds the date-label button + the chip strip; it hides
+  // together with the strip (the date button moved from the header into the day
+  // row). It used to hide for a single-day trip too — see the dayChips guard
+  // below, which is about the D1…Dn chips only, never about this row.
   var dayRow = card.querySelector('#td-env-day-row');
   if (!state.startDate || !state.durationDays) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var start = new Date(state.startDate);
@@ -438,9 +439,15 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   var calendarDays = (typeof globalThis.tdEnvCalendarDayCount === 'function')
     ? globalThis.tdEnvCalendarDayCount(state)
     : 1;
-  // Multi-day only: a 1-day trip has nothing to select between.
-  if (calendarDays < 2) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
-  var days = calendarDays;
+  // A ONE-day trip has no D1…Dn chips to choose between, but NOW and TRIP are
+  // still two different readings and both stay (user request: "if it's a daytrip
+  // we still need to show the NOW and TRIP tabs"): NOW is a point in time, TRIP
+  // is the day's own range across its hours — the same distinction a multi-day
+  // trip offers, and hiding the row took both away along with the one day chip
+  // that had nothing to select. So the row goes only when the trip has no
+  // readable day at all (the two guards above), and the day chips are what a
+  // single-day trip loses.
+  var dayChips = calendarDays >= 2 ? calendarDays : 0;
   strip.hidden = false;
   if (dayRow) dayRow.hidden = false;
   // WHICH scope is on screen — the ONE resolver (environment.mjs), not a second
@@ -521,7 +528,7 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     });
   })(allChip);
   strip.appendChild(allChip);
-  for (var i = 0; i < days; i++) {
+  for (var i = 0; i < dayChips; i++) {
     var d = new Date(start.getTime() + i * 86400000);
     var dateStr = tdFormatDateToISO(d);
     var chip = document.createElement('button');

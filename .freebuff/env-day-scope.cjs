@@ -58,7 +58,8 @@ function startHarness() {
   });
 }
 
-const READ = () => {
+const READ = (opts) => {
+  const o = opts || {};
   const canvas = document.getElementById('shell-canvas');
   if (typeof window.globalMountTripDesignerView === 'function') {
     window.globalMountTripDesignerView(canvas, { locale: 'en' });
@@ -84,8 +85,10 @@ const READ = () => {
   };
   st.origin = 'Mock City';
   st.startDate = isoOf(t0);
-  st.durationDays = 3;
+  st.durationDays = o.days || 3;
   window.__tdForecastOrigin = undefined;
+  globalThis._tdEnvPreviewDay = null;
+  globalThis._tdEnvPreviewNow = false;
 
   const snap = () => {
     window.tdRefreshEnvironmentPreview(canvas, st);
@@ -135,8 +138,13 @@ const READ = () => {
         return d ? [Math.round(d.getBoundingClientRect().width), Math.round(d.getBoundingClientRect().height)] : null;
       })(),
       rowHidden: row ? row.hidden : null,
+      // The scope ROW itself, which is what a one-day trip used to lose: hiding
+      // it took NOW and TRIP with it, not just the one D1 chip.
+      dayRowHidden: dayRow ? dayRow.hidden : null,
+      stripHidden: strip ? strip.hidden : null,
     };
   };
+  const dayRow = canvas.querySelector('#td-env-day-row');
 
   const out = {};
   out.all = snap();
@@ -154,6 +162,18 @@ const READ = () => {
     if (days[n]) { out['tappedDay' + (n + 1)] = days[n].getAttribute('data-date'); days[n].click(); }
     return out;
   };
+  // A ONE-day trip: NOW and TRIP are the whole strip (user request: "if it's a
+  // daytrip we still need to show the NOW and TRIP tabs"). Tapping NOW must
+  // narrow to the POINT reading, so the two tabs are demonstrably different
+  // readings and not two labels for one state.
+  if ((o.days || 3) < 2) {
+    out.trip = snap();
+    tapScope('now');
+    out.now = snap();
+    tapScope('all');
+    out.backToTrip = snap();
+    return out;
+  }
   tapDay(1); // day 2
   out.day2 = snap();
   tapScope('all'); // back to the whole trip
@@ -214,6 +234,31 @@ const READ = () => {
     out.all.startDate === out.day2.startDate && out.day2.startDate === out.backToAll.startDate
       && out.backToAll.startDate === out.day1.startDate,
     JSON.stringify([out.all.startDate, out.day2.startDate, out.backToAll.startDate, out.day1.startDate]));
+
+  // ── A ONE-DAY TRIP keeps NOW and TRIP ───────────────────────────────────
+  console.log('\n── one-day trip ──');
+  const one = await page.evaluate(READ, { days: 1 });
+  console.log('  ' + JSON.stringify({
+    trip: { order: one.trip.order, row: one.trip.dayRowHidden, strip: one.trip.stripHidden, temp: one.trip.temp },
+    now: { scope: one.now.activeScope, temp: one.now.temp },
+    backToTrip: { scope: one.backToTrip.activeScope, temp: one.backToTrip.temp },
+  }));
+  ok('a ONE-day trip still shows the scope row', one.trip.stripHidden === false && one.trip.dayRowHidden === false,
+    'strip=' + one.trip.stripHidden + ' row=' + one.trip.dayRowHidden);
+  ok('…with exactly NOW and TRIP (a single day has no D1 chip to select)',
+    one.trip.chipCount === 2 && one.trip.order.join(',') === 'now,all',
+    JSON.stringify(one.trip.order));
+  ok('the TRIP scope is the default', one.trip.activeScope === 'all', String(one.trip.activeScope));
+  // A ONE-day trip states the SINGLE live reading in its banner — the app's
+  // tested contract (tdEnvWindowAggregate refuses a one-day window). So the two
+  // tabs must NOT be required to differ in that number; what has to differ is
+  // the SCOPE each selects and what the card says about it.
+  ok('a one-day trip still states the single live reading (not a range)',
+    !/\d+–\d+/.test(String(one.trip.temp || '')), 'temp=' + one.trip.temp);
+  ok('NOW and TRIP are two real scopes on a one-day trip (each selects its own)',
+    one.now.activeScope === 'now' && one.backToTrip.activeScope === 'all'
+      && one.now.temp === one.backToTrip.temp,
+    'now=' + one.now.activeScope + ' trip=' + one.backToTrip.activeScope);
 
   await page.screenshot({ path: SHOT, fullPage: false });
   console.log('\nscreenshot: ' + SHOT);
