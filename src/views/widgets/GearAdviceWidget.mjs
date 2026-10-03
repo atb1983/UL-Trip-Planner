@@ -22,6 +22,14 @@
  * column — so "one control, one owner" is one screen rather than two surfaces,
  * and the card never needs an "open the pack" link to a surface it is already
  * inside.
+ *
+ * ONE state overrides all of that: `needsForecast` (spec §9.1g). With no weather
+ * plugin or no API key the pack forces `manual`, so neither auto list runs and no
+ * row can carry the tier badge — and the card must say THAT rather than caption
+ * the strategy the user stored. In that state it names the gate, drops the
+ * comparison and the shortcut, and keeps offering its starter categories. The
+ * flag is the one fact it cannot read for itself; the MODE it reads itself, so
+ * the caption can never go stale behind a host's publish.
  */
 
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
@@ -30,12 +38,35 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
-// The mode's own label comes from the dict keys the strategy popover already
-// renders, so the card and the chip can never name the same mode differently.
-var MODE_LABEL = {
-  manual: ['widget.gearpack.strategy.manual', 'Your pack'],
-  recommended: ['widget.gearpack.strategy.recommended', 'Show Recommendations'],
-  ultralight: ['widget.gearpack.strategy.ultralight', 'Show Ultralight']
+// A mode has TWO dictionary names, and using the wrong one is a shipped defect,
+// not a style choice.
+//
+//   cta   the strategy popover's own choice label. It is an INSTRUCTION —
+//         "Show Recommendations" is what the radio says when you are being
+//         offered the list. `ultralight`/`recommended` are not adjectives
+//         here, they are the verbs those buttons carry.
+//   noun  the same mode as a THING, for a sentence that is about the list
+//         rather than offering it.
+//
+// The card's caption is "Showing {mode}": a statement about what is on screen.
+// It was given `cta`, and "Showing" + "Show Recommendations" rendered the
+// user-reported "Showing Show Recommendations" (both locales). The two forms
+// are separate keys rather than a stripped string, because a substring of a
+// translated sentence is not a phrase a translator signed off on — and
+// `scripts/audit-pack-mode-copy.mjs` is the gate that holds both of them to it.
+var MODE_LABELS = {
+  manual: {
+    cta: ['widget.gearpack.strategy.manual', 'Your pack'],
+    noun: ['widget.gearpack.mode.manual', 'Your pack']
+  },
+  recommended: {
+    cta: ['widget.gearpack.strategy.recommended', 'Show Recommendations'],
+    noun: ['widget.gearpack.mode.recommended', 'Recommendations']
+  },
+  ultralight: {
+    cta: ['widget.gearpack.strategy.ultralight', 'Show Ultralight'],
+    noun: ['widget.gearpack.mode.ultralight', 'Ultralight']
+  }
 };
 
 function _t(key, fallback, vars) {
@@ -43,25 +74,125 @@ function _t(key, fallback, vars) {
 }
 
 /**
- * How many of a starter category's items its chip PREVIEWS before it counts the
- * rest, and the cap is a measurement rather than a guess.
+ * Which category's items the starter list is showing.
  *
- * `_detectMissingMandatory` on a cold, wet night with a full closet answers
- * **17 rows**, and they are not spread thin: **Clothing holds 8** on its own
- * (measured — `.freebuff/probe-starter-counts.mjs`). An uncapped preview
- * therefore turns the empty pack's card into a 17-line list inside the modal's
- * narrow side column, on the one screen whose job is to say "start here" in one
- * glance. The chip is the affordance; the preview is the answer to "with WHAT".
- *
- * The overflow is STATED, never silently dropped: the count badge and the
- * `…and {n} more` line are both derived from the same `items` array the press
- * writes, so a preview that stops at four cannot claim the press adds four.
+ * Module scope, not per-paint, and the reason is measured rather than tidy: the
+ * card repaints on every checklist change, weight edit and click in the modal's
+ * main column, so a selection held in the render would snap back to the first
+ * category every time the user changed anything. The card is a singleton modal
+ * companion, so one variable is the whole lifetime of the selection. It stores
+ * the taxonomy's category KEY, not an index — the starters are regrouped and
+ * reordered on every recompute, so an index would point at a different category
+ * the moment the engine's answer changed.
  */
-var PREVIEW_ITEM_CAP = 4;
+var _starterSelKey = null;
 
-/** The chip's preview list's element id, for `aria-describedby`. */
-function _previewId(idx) {
-  return 'gpa-prev-' + (Number(idx) || 0);
+/** The items list's element id, the one every chip points `aria-controls` at. */
+function _itemsId() {
+  return 'gpa-items';
+}
+
+/**
+ * What a set of starter rows is worth, stated HONESTLY.
+ *
+ * A total that silently added the known weights and dropped the unknown ones
+ * would be a lie of the exact kind this card exists to avoid: on the trip that
+ * produced the report, one of five categories had **no weights at all** and the
+ * other four did, so a bare "1.21 kg" would read as the cost of the whole block
+ * while covering 9 of 13 items. So the unweighed count is carried alongside and
+ * the copy has a separate key for it — a total is never printed without saying
+ * how much of it is a floor.
+ *
+ * @param {Array} items — `{name, wt, …}` rows.
+ * @returns {{n: number, knownG: number, unweighed: number}}
+ */
+function _starterTotals(items) {
+  var list = Array.isArray(items) ? items : [];
+  var knownG = 0;
+  var unweighed = 0;
+  for (var i = 0; i < list.length; i++) {
+    var g = Number(list[i] && list[i].wt) || 0;
+    if (g > 0) knownG += g; else unweighed++;
+  }
+  return { n: list.length, knownG: knownG, unweighed: unweighed };
+}
+
+/**
+ * The sentence for a set of starter rows' weight, chosen so it is never
+ * nonsense.
+ *
+ * Three shapes, because the two obvious ones are both false or silly: a total
+ * that adds the known weights and drops the unknown ones reads as the cost of
+ * everything, and "0 g known" reads as a measurement nobody took. So an
+ * all-unweighed set says so, a partly-weighed one says how much is a floor, and
+ * only a fully-weighed one states a plain total.
+ */
+/**
+ * The FALLBACKS, one per key.
+ *
+ * `_t(key, fallback)` falls back whenever the dictionary lacks the key — and the
+ * unit sandboxes (and any paint before the dict loads) are exactly that case. The
+ * first version passed ONE plural fallback for all six shapes, so a single-item
+ * list printed "1 items · 0 g known" in every sandbox with no dictionary while
+ * the real app printed the right thing: a fallback that disagrees with its own
+ * key is a second, quieter vocabulary. So the fallback lives with the key.
+ */
+var CAT_TOTAL_FB = {
+  'widget.gearPack.advice.catTotalOne': '{n} item · {wt}',
+  'widget.gearPack.advice.catTotal': '{n} items · {wt}',
+  'widget.gearPack.advice.catTotalPartialOne': '{n} item · {wt} known · {u} unweighed',
+  'widget.gearPack.advice.catTotalPartial': '{n} items · {wt} known · {u} unweighed',
+  'widget.gearPack.advice.catTotalNoWeightsOne': '{n} item · weights unknown',
+  'widget.gearPack.advice.catTotalNoWeights': '{n} items · weights unknown'
+};
+
+var START_TOTAL_FB = {
+  'widget.gearPack.advice.startTotalOne': '{n} item · {wt} known',
+  'widget.gearPack.advice.startTotal': '{n} items · {wt} known',
+  'widget.gearPack.advice.startTotalPartialOne': '{n} item · {wt} known · {u} unweighed',
+  'widget.gearPack.advice.startTotalPartial': '{n} items · {wt} known · {u} unweighed',
+  'widget.gearPack.advice.startTotalNoWeightsOne': '{n} item · weights unknown',
+  'widget.gearPack.advice.startTotalNoWeights': '{n} items · weights unknown'
+};
+
+/** The picked category's caption key. */
+function _catTotalKey(t) {
+  if (t.knownG <= 0) {
+    return t.n === 1 ? 'widget.gearPack.advice.catTotalNoWeightsOne'
+      : 'widget.gearPack.advice.catTotalNoWeights';
+  }
+  // The `n` count needs BOTH numbers in the same key pair: the first version of
+  // this hard-pluralised every shape and printed "1 items" on a single-item
+  // list — caught by the test that pins the caption, not by reading it.
+  if (t.unweighed > 0) {
+    return t.n === 1 ? 'widget.gearPack.advice.catTotalPartialOne'
+      : 'widget.gearPack.advice.catTotalPartial';
+  }
+  return t.n === 1 ? 'widget.gearPack.advice.catTotalOne' : 'widget.gearPack.advice.catTotal';
+}
+
+/** The whole block's total key. */
+function _startTotalKey(t) {
+  if (t.knownG <= 0) {
+    return t.n === 1 ? 'widget.gearPack.advice.startTotalNoWeightsOne'
+      : 'widget.gearPack.advice.startTotalNoWeights';
+  }
+  if (t.unweighed > 0) {
+    return t.n === 1 ? 'widget.gearPack.advice.startTotalPartialOne'
+      : 'widget.gearPack.advice.startTotalPartial';
+  }
+  return t.n === 1 ? 'widget.gearPack.advice.startTotalOne' : 'widget.gearPack.advice.startTotal';
+}
+
+/**
+ * One weight cell. An unknown weight is an em dash, not a blank and not a "0 g":
+ * the column stays aligned across rows, and a dash reads as "not known" where a
+ * zero would read as "weighs nothing" — which is a different, and false, claim.
+ */
+function _wtCellHtml(wt) {
+  var g = Number(wt) || 0;
+  return '<span class="gpa-item-wt' + (g > 0 ? '' : ' gpa-item-wt--none') + '">'
+    + (g > 0 ? _esc(_fmtWt(g)) : '\u2014') + '</span>';
 }
 
 /**
@@ -117,45 +248,74 @@ function _groupStarters(rows) {
 /**
  * The card's whole state, read from the owners. No arithmetic of its own.
  *
- * @param {{starters?: Array, onSetMode?: Function}} [ctx] — what the HOST hands
- *   the card: the starter rows the mount already computed, and the one callback
- *   that changes the mode. Both are optional, so a card rendered without them
- *   offers neither (a control that cannot work is not offered).
- * @returns {{mode: string, progress: {packed: number, total: number},
+ * @param {{starters?: Array, onSetMode?: Function, needsForecast?: boolean}}
+ *   [ctx] — what the HOST hands the card: the starter rows the mount already
+ *   computed, the one callback that changes the mode, and whether the two auto
+ *   strategies are shut out for want of a forecast. All are optional, so a card
+ *   rendered without them offers what it cannot honour.
+ *
+ *   `needsForecast` is the ONE thing the card cannot read for itself — it is the
+ *   host's weather/key state. The mode is NOT passed in: the card reads the
+ *   stored strategy directly (the same seam it always did), because a mode
+ *   published by the HOST is only as fresh as the host's own publish, and a
+ *   stale one left the caption arguing for the mode the user had just left
+ *   (measured — the mode-switch group in `GearPackWidget.tests.js`).
+ * @returns {{mode: string, needsForecast: boolean,
+ *   progress: {packed: number, total: number},
  *   delta: (null|{dropped: Array, added: Array, dwG: number, identical: boolean}),
  *   canUndo: boolean, starters: Array, canSwitchMode: boolean}}
  */
 function gearPackAdviceModel(ctx) {
   var host = ctx || {};
+  // The mode the card ANSWERS is the host's when the host publishes it, and the
+  // fallback is the stored strategy. Reading storage alone was the lie: the pack
+  // forces `manual` whenever the auto lists have no forecast to answer, so the
+  // stored `recommended` stayed on the caption of a card describing a manual
+  // pack (measured: the caption named the STORED strategy while the list held
+  // no recommendation rows at all; the string it printed was "Showing Show
+  // Recommendations", which is the second half of why `MODE_LABELS` exists).
+  var needsForecast = host.needsForecast === true;
   var mode = 'manual';
   try { mode = _gearMode() || 'manual'; } catch (_) {}
+  // A gated pack IS a manual pack — the host forces it (see `_publishForecastGap`
+  // in GearPackWidget) — so the card answers the mode that is really running
+  // rather than the stored one it cannot honour. Read from `needsForecast` and
+  // not from a host-published mode, so this is fresh by construction: nothing to
+  // go stale between the mode write and the repaint that follows it.
+  if (needsForecast) mode = 'manual';
   var progress = { packed: 0, total: 0, pct: 0 };
   try { progress = gearPackChecklistProgress() || progress; } catch (_) {}
   // `_strategyModeDelta` is self-sufficient: with no weather context and no
   // draft it reads both itself, so the card states the engine's comparison
   // rather than a second one computed here. An unknown mode gets no delta —
-  // a comparison the engine never answered is not a result to render.
+  // a comparison the engine never answered is not a result to render. Neither
+  // does a GATED pack: the comparison is between two auto lists, and neither of
+  // them is the list on screen, so rendering it would state a trade the user
+  // cannot make while the key is missing.
   var delta = null;
-  if (MODE_LABEL[mode]) {
+  if (!needsForecast && MODE_LABELS[mode]) {
     try { delta = _strategyModeDelta('ultralight'); } catch (_) { delta = null; }
   }
   var canUndo = false;
   try { canUndo = _hasPackPreApply() === true; } catch (_) {}
   return {
     mode: mode,
+    needsForecast: needsForecast,
     progress: progress,
     delta: delta,
     canUndo: canUndo,
     starters: _groupStarters(host.starters),
     // The shortcut exists only where the host can honour it: it writes through
     // the SAME pair the strategy chip writes through, so the card is a shortcut
-    // to the chip's answer, never a second writer for the mode.
-    canSwitchMode: typeof host.onSetMode === 'function' && mode !== 'ultralight'
+    // to the chip's answer, never a second writer for the mode. A gated pack is
+    // never offered it — the chip beside it already states that the switch needs
+    // a forecast, and a control that cannot change the list is not a control.
+    canSwitchMode: !needsForecast && typeof host.onSetMode === 'function' && mode !== 'ultralight'
   };
 }
 
-function _modeLabel(mode) {
-  var key = MODE_LABEL[mode] || MODE_LABEL.manual;
+function _modeNoun(mode) {
+  var key = (MODE_LABELS[mode] || MODE_LABELS.manual).noun;
   return _t(key[0], key[1]);
 }
 
@@ -268,67 +428,180 @@ function _stateNote(mode) {
  * alone was a NUMBER where the user had been asked to make a decision: "3" does
  * not say whether one of the three is the 1.4 kg shelter they already own.
  */
-function _starterPreviewHtml(group, idx) {
+function _starterItemsHtml(group) {
   var items = (group && Array.isArray(group.items)) ? group.items : [];
   if (!items.length) return '';
-  var shown = items.length > PREVIEW_ITEM_CAP ? items.slice(0, PREVIEW_ITEM_CAP) : items;
+  // EVERY item, not a capped preview. The cap was measured against a block that
+  // showed all five categories at once: 13 rows rendered as **five
+  // content-width columns** that wrapped into three ragged rows, with five
+  // different left borders, in **307px** of a 360px side column (measured —
+  // `.freebuff/gp-starters-measure.cjs`). The list is now ONE category at a
+  // time and full width, so every row has the whole column and nothing is hidden
+  // behind an "and N more".
   var rows = '';
-  for (var i = 0; i < shown.length; i++) {
-    var it = shown[i] || {};
-    var wt = Number(it.wt) || 0;
-    rows += '<li class="gpa-preview-item"><span class="gpa-preview-name">'
-      + _esc(it.name || '') + '</span>'
-      + (wt > 0 ? '<span class="gpa-preview-wt">' + _esc(_fmtWt(wt)) + '</span>' : '')
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var name = String(it.name || '');
+    rows += '<li class="gpa-item">'
+      // `title` on a NAME is the one thing that makes the ellipsis readable. A
+      // gear name is USER DATA — the closet holds whatever was typed, and the
+      // Spanish catalogue is longer — so a clipped name must never be the only
+      // place that text exists. (Measured: 0 of 13 clipped at 360px with the
+      // default catalogue, which is exactly why this looked fine until it did
+      // not.)
+      + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
+      + _wtCellHtml(it.wt)
       + '</li>';
   }
-  if (items.length > shown.length) {
-    rows += '<li class="gpa-preview-more">' + _esc(_t('widget.gearPack.advice.previewMore',
-      '…and {n} more', { n: items.length - shown.length })) + '</li>';
-  }
-  return '<ul class="gpa-preview" id="' + _esc(_previewId(idx)) + '">' + rows + '</ul>';
+  return '<ul class="gpa-items" id="' + _esc(_itemsId()) + '">' + rows + '</ul>';
 }
 
+/**
+ * The starter block: a compact chip row, then ONE category's items.
+ *
+ * The chip used to be a WRITE — "Add 2 Clothing for this trip" — with the names
+ * printed underneath as a preview of what the press would do. Two problems, and
+ * they are the same problem:
+ *
+ *   1. A press wrote EVERY row in the category at once, from a control whose
+ *      label was a count. On the reported trip the block held 5 categories and
+ *      13 rows, and two of the five chips existed to carry a single item.
+ *   2. Five previews in one `flex-wrap` row is masonry, not a list — measured
+ *      column widths of 138 / 109 / 160 / 126 px across three ragged rows.
+ *
+ * So the chip now SELECTS and the list's own button WRITES. One writer, stated
+ * where it is pressed, and the list is bounded by what the user chose to open
+ * rather than by a cap somebody else picked for them.
+ */
 function _startersHtml(m) {
   var groups = m.starters || [];
   if (!groups.length) return '';
+  var sel = null;
+  for (var k = 0; k < groups.length; k++) {
+    if (groups[k] && groups[k].key === _starterSelKey) { sel = groups[k]; break; }
+  }
+  if (!sel) {
+    // The default selection is the BIGGEST category, not the first one. The
+    // groups arrive in taxonomy order, so "first" is Backpack — a single daypack
+    // — and the block's whole job is to say "start HERE". Measured on the
+    // reported trip: first-by-order opened a ONE-row list, largest opens four.
+    // Ties keep taxonomy order, so the default is stable rather than arbitrary.
+    sel = groups[0];
+    for (var b = 1; b < groups.length; b++) {
+      if (groups[b].items.length > sel.items.length) sel = groups[b];
+    }
+  }
+
   var chips = '';
   for (var i = 0; i < groups.length; i++) {
     var g = groups[i];
-    var action = _t('widget.gearPack.advice.addCategory', 'Add {n} {cat} for this trip',
-      { n: g.items.length, cat: g.label });
-    // The chip's NAME stays "Add 2 Clothing for this trip" (a verb and a count);
-    // the item list is its DESCRIPTION, so an AT user is told what a press does
-    // before doing it, and the visual preview is not announced twice.
-    var preview = _starterPreviewHtml(g, i);
-    chips += '<div class="gpa-starter">'
-      + '<button type="button" class="gpa-chip" data-gpa-starter="' + i + '"'
-      + ' title="' + _esc(action) + '" aria-label="' + _esc(action) + '"'
-      + (preview ? ' aria-describedby="' + _esc(_previewId(i)) + '"' : '') + '>'
+    var on = g === sel;
+    var t = _starterTotals(g.items);
+    var chipName = _t(t.n === 1 ? 'widget.gearPack.advice.showCategoryOne'
+      : 'widget.gearPack.advice.showCategory',
+    t.n === 1 ? 'Show the {n} {cat} item' : 'Show the {n} {cat} items',
+    { n: t.n, cat: g.label });
+    chips += '<button type="button" class="gpa-chip" data-gpa-starter="' + i + '"'
+      + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + ' aria-controls="' + _esc(_itemsId()) + '"'
+      + ' title="' + _esc(chipName) + '" aria-label="' + _esc(chipName) + '">'
       + '\u271A ' + _esc(g.label)
-      + ' <span class="gpa-chip-n" aria-hidden="true">' + g.items.length + '</span></button>'
-      + preview
-      + '</div>';
+      + ' <span class="gpa-chip-n">' + t.n + '</span>'
+      // The chip carries the category's weight, so choosing is a comparison
+      // rather than a guess. Omitted, not zeroed, when nothing is weighed.
+      + (t.knownG > 0 ? ' <span class="gpa-chip-wt">' + _esc(_fmtWt(t.knownG)) + '</span>' : '')
+      + '</button>';
   }
+
+  var every = [];
+  for (var j = 0; j < groups.length; j++) {
+    var gi = groups[j].items;
+    for (var q = 0; q < gi.length; q++) every.push(gi[q]);
+  }
+  var all = _starterTotals(every);
+  var totalKey = _startTotalKey(all);
+  var blockTotal = _t(totalKey, START_TOTAL_FB[totalKey],
+    { n: all.n, wt: _fmtWt(all.knownG), u: all.unweighed });
+
+  var st = _starterTotals(sel.items);
+  var capKey = _catTotalKey(st);
+  var cap = _t(capKey, CAT_TOTAL_FB[capKey],
+    { n: st.n, wt: _fmtWt(st.knownG), u: st.unweighed });
+  var selIdx = groups.indexOf(sel);
+  var addThese = _t(st.n === 1 ? 'widget.gearPack.advice.addTheseOne'
+    : 'widget.gearPack.advice.addThese',
+  st.n === 1 ? 'Add this {n} item' : 'Add these {n} items', { n: st.n });
+
   return '<div class="gpa-block gpa-starters">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.startTitle', 'Start with a category')) + '</div>'
     + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.startHint',
-      'Nothing is packed yet. These are the items this trip asks for — add one category to begin.')) + '</p>'
-    + '<div class="gpa-chips">' + chips + '</div>'
+      'Nothing is packed yet. These are the items this trip asks for — pick a category to see them.')) + '</p>'
+    + '<div class="gpa-chips" role="group" aria-label="' + _esc(_t('widget.gearPack.advice.pickCategory',
+      'Categories this trip asks for')) + '">' + chips + '</div>'
+    + '<div class="gpa-items-wrap" aria-live="polite">'
+    + '<div class="gpa-items-cap"><span class="gpa-items-cat">' + _esc(sel.label) + '</span> '
+    + '<span class="gpa-items-cap-t">' + _esc(cap) + '</span></div>'
+    + _starterItemsHtml(sel)
+    + '<div class="gpa-acts"><button type="button" class="gpa-btn" data-gpa-starter-add="' + selIdx + '"'
+    + ' title="' + _esc(_t('widget.gearPack.advice.addCategory', 'Add {n} {cat} for this trip',
+      { n: st.n, cat: sel.label })) + '">'
+    + _esc(addThese) + '</button></div>'
+    + '</div>'
+    + '<p class="gpa-note gpa-note--total">' + _esc(blockTotal) + '</p>'
     + '</div>';
 }
 
-function buildGearPackAdviceHtml(model) {
-  var m = model || gearPackAdviceModel();
-  var modeLabel = _modeLabel(m.mode);
-  var head = '<div class="gpa-head">'
+/**
+ * The head's mode caption — ONE function for the two places that paint it (the
+ * fresh build and the in-place body patch). Two expressions of the same sentence
+ * is how a caption drifts from the card it captions; the strategy popover had
+ * the same shape of bug.
+ *
+ * With no forecast there is no auto list to name, so the caption states the FACT
+ * instead of the stored mode — the same words the chip's own disabled radio
+ * shows (`widget.gearpack.strategy.needsForecast`), because the two surfaces are
+ * describing one condition and must not invent two names for it.
+ */
+function _captionText(m) {
+  if (m && m.needsForecast) return _t('widget.gearpack.strategy.needsForecast', 'Needs a forecast');
+  return _t('widget.gearPack.advice.showing', 'Showing {mode}', { mode: _modeNoun(m && m.mode) });
+}
+
+/**
+ * What the card says where a comparison would have gone, and why it is not the
+ * hero's count restated: a gated pack is not an empty one, so the copy names the
+ * MISSING KEY rather than the missing gear.
+ */
+function _forecastNeededHtml() {
+  return '<div class="gpa-empty">'
+    + '<div class="gpa-empty-t">' + _esc(_t('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</div>'
+    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.needsForecastHint',
+      'Add a weather key to get a suggested list for this trip. Until then the pack holds only what you put in it.')) + '</p>'
+    + '</div>';
+}
+
+function _gpaHeadHtml(m) {
+  return '<div class="gpa-head">'
     + '<span class="gpa-title">' + _esc(_t('widget.gearPack.advice.title', 'Pack advice')) + '</span>'
-    + '<span class="gpa-mode">' + _esc(_t('widget.gearPack.advice.showing', 'Showing {mode}', { mode: modeLabel })) + '</span>'
+    + '<span class="gpa-mode">' + _esc(_captionText(m)) + '</span>'
     + cardToggleButtonHtml({
       ariaLabel: _t('widget.gearPack.advice.toggleAria', 'Collapse or expand the pack advice'),
       title: _t('widget.gearPack.advice.toggleTitle', 'Collapse/Expand')
     })
     + '</div>';
+}
 
+/**
+ * The card's BODY — the one part of it that is genuinely re-rendered on update.
+ *
+ * Split out of `buildGearPackAdviceHtml` so the panel can replace the body's
+ * CONTENTS while leaving the CARD node in place: `.gc-card` is the element that
+ * carries the sheen sweep, the hover lift and the user's collapsed state, and a
+ * node that is destroyed and recreated restarts all of them. The head's two
+ * strings are static, so the head is not part of the update at all beyond its
+ * mode caption.
+ */
+function _gpaBodyHtml(m) {
   var body;
   var packed = Number((m.progress || {}).packed) || 0;
   if (packed <= 0) {
@@ -336,12 +609,25 @@ function buildGearPackAdviceHtml(model) {
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
     // to CHANGE, not merely join: "tick items off and this card will suggest
     // swaps" reads as a dead end on the one screen where nothing is packed.
+    //
+    // A GATED pack still gets its starters: those chips add the engine's missing
+    // rows through the one writer, and "what this trip is missing" is a fact the
+    // pack already computed with no forecast involved. Only the copy ABOUT
+    // suggestions changes, because there are none to promise.
     var starters = _startersHtml(m);
-    body = starters || ('<div class="gpa-empty">'
+    body = starters || (m.needsForecast ? _forecastNeededHtml() : ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
         'Once you tick items off, this card will suggest swaps that save weight.')) + '</p>'
-      + '</div>');
+      + '</div>'));
+  } else if (m.needsForecast) {
+    // The delta, the mode note and the two mode-dependent actions are all
+    // statements about an auto list. With no forecast the pack answers none of
+    // them, so the card states the one thing that is true instead of a trade the
+    // user cannot make. This is also where the "Switch to Ultralight" shortcut
+    // and the bulk Apply go quiet — they are inside `_deltaBlockHtml`, which this
+    // branch does not reach.
+    body = _forecastNeededHtml();
   } else if (!m.delta || m.delta.identical) {
     body = '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
@@ -367,8 +653,13 @@ function buildGearPackAdviceHtml(model) {
       + _esc(_t('widget.gearPack.advice.undo', 'Undo')) + '</button></div>'
     : '';
 
-  return '<div class="gc-card gpa-card" data-gp-advice-card>' + head
-    + '<div class="gpa-body">' + body + undo + '</div></div>';
+  return body + undo;
+}
+
+function buildGearPackAdviceHtml(model) {
+  var m = model || gearPackAdviceModel();
+  return '<div class="gc-card gpa-card" data-gp-advice-card>' + _gpaHeadHtml(m)
+    + '<div class="gpa-body">' + _gpaBodyHtml(m) + '</div></div>';
 }
 
 /**
@@ -433,33 +724,34 @@ function applyGearPackAdviceStarters(group) {
 }
 
 /**
- * Paint the card into its dock and wire its controls. Called by
- * GearPackWidget's modal companion refresh on every checklist change (the dock
- * is rewritten each time, so the toggle is re-wired rather than bound once).
+ * The card node inside its dock, or null.
  *
- * @param {Element} hostEl — the `[data-gp-em-advice]` dock.
- * @param {{refresh?: Function}} [ctx] — the host's repaint, run after a write.
- * @returns {boolean} true when the card was painted.
+ * The guard asks the DOM rather than only a memo: the dock is emptied outright
+ * when the panel leaves the Edit Pack segment, so a cached signature must never
+ * be able to skip the only paint a fresh dock can get. Requiring
+ * `querySelectorAll` on the card is what keeps a stub dock (the unit harness)
+ * from "patching" a non-DOM.
  */
-function mountGearPackAdvice(hostEl, ctx) {
-  if (!hostEl) return false;
-  ctx = ctx || {};
-  var repaint = function () {
-    if (typeof ctx.refresh === 'function') { try { ctx.refresh(); } catch (_) {} }
-  };
-  var model = gearPackAdviceModel({ starters: ctx.starters, onSetMode: ctx.onSetMode });
-  hostEl.innerHTML = buildGearPackAdviceHtml(model);
-  // The shared collapsible switch, under the card's OWN key (a missing key
-  // means expanded) — the same control and the same contract as the backpack
-  // advisory beside it, so neither card can collapse the other.
+function _gpaCard(hostEl) {
   try {
-    wireCardToggle(hostEl, {
-      card: '[data-gp-advice-card]',
-      key: 'td_pack_advice_expanded',
-      keep: '.gpa-head'
-    });
-  } catch (_) { /* a stub dock without a DOM never breaks the modal */ }
-  var applyBtn = hostEl.querySelector ? hostEl.querySelector('[data-gpa-apply]') : null;
+    if (!hostEl || typeof hostEl.querySelector !== 'function') return null;
+    var card = hostEl.querySelector('[data-gp-advice-card]');
+    if (!card || typeof card.querySelector !== 'function' || typeof card.querySelectorAll !== 'function') return null;
+    return card;
+  } catch (_) { return null; }
+}
+
+/**
+ * Bind the card's controls, rooted at `rootEl`.
+ *
+ * Bound per PAINT rather than once, because the body's controls are fresh nodes
+ * after a body re-render. The toggle is NOT here: the card and its head survive
+ * every update, so `wireCardToggle` binds it exactly once (a second binding
+ * would toggle the card twice per click).
+ */
+function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
+  if (!rootEl) return;
+  var applyBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-apply]') : null;
   if (applyBtn && applyBtn.addEventListener) {
     applyBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -467,7 +759,7 @@ function mountGearPackAdvice(hostEl, ctx) {
       repaint();
     });
   }
-  var undoBtn = hostEl.querySelector ? hostEl.querySelector('[data-gpa-undo]') : null;
+  var undoBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-undo]') : null;
   if (undoBtn && undoBtn.addEventListener) {
     undoBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -476,10 +768,17 @@ function mountGearPackAdvice(hostEl, ctx) {
       repaint();
     });
   }
-  // Starter chips. The index resolves against THIS render's grouped rows, so a
-  // chip cannot name a row the card did not render (no category name is
-  // interpolated into an attribute).
-  var starterChips = hostEl.querySelectorAll ? hostEl.querySelectorAll('[data-gpa-starter]') : [];
+  // Starter chips SELECT; the list's own button WRITES. The chip used to be the
+  // write, which meant a control labelled with a COUNT silently added every row
+  // in the category; the two are now different controls with different claims.
+  //
+  // `selfRepaint`, NOT the host's `repaint`: which category is on screen is the
+  // card's OWN state, and its only effect is the card's own picture. Routing it
+  // through `ctx.refresh()` made the chip a no-op on any host that does not
+  // supply a refresh — measured in a browser, where pressing a chip changed
+  // nothing at all. The host is still told after a WRITE, because that one
+  // really did change the list.
+  var starterChips = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-starter]') : [];
   for (var si = 0; si < starterChips.length; si++) {
     (function (chip) {
       chip.addEventListener('click', function (ev) {
@@ -487,16 +786,36 @@ function mountGearPackAdvice(hostEl, ctx) {
         var idx = parseInt(chip.getAttribute('data-gpa-starter') || '', 10);
         var group = (idx >= 0 && model.starters[idx]) ? model.starters[idx] : null;
         if (!group) return;
-        applyGearPackAdviceStarters(group);
-        repaint();
+        // Remember the CATEGORY, not the index: the starters are regrouped on
+        // every recompute, so an index would select a different category the
+        // moment the engine's answer changed.
+        _starterSelKey = group.key;
+        if (typeof selfRepaint === 'function') selfRepaint(); else repaint();
       });
     }(starterChips[si]));
+  }
+  // The one starter writer. It is bound only for the category actually on
+  // screen, so there is never a control in the DOM that writes a list the user
+  // cannot see.
+  var starterAdd = rootEl.querySelector ? rootEl.querySelector('[data-gpa-starter-add]') : null;
+  if (starterAdd && starterAdd.addEventListener) {
+    starterAdd.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var idx = parseInt(starterAdd.getAttribute('data-gpa-starter-add') || '', 10);
+      var group = (idx >= 0 && model.starters[idx]) ? model.starters[idx] : null;
+      if (!group) return;
+      applyGearPackAdviceStarters(group);
+      // The category is spent: its rows are in the checklist now, so leaving the
+      // selection on it would show a list the user has already taken.
+      _starterSelKey = null;
+      repaint();
+    });
   }
   // The Ultralight shortcut: one call to the host's owner of the mode. The host
   // re-renders the list, and the list's own mount re-renders this card + the
   // footer — so the card does NOT repaint itself here (a second repaint would
   // rebuild the same card twice for one press).
-  var modeBtn = hostEl.querySelector ? hostEl.querySelector('[data-gpa-mode]') : null;
+  var modeBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-mode]') : null;
   if (modeBtn && modeBtn.addEventListener && typeof ctx.onSetMode === 'function') {
     modeBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -507,10 +826,108 @@ function mountGearPackAdvice(hostEl, ctx) {
       ctx.onSetMode(modeBtn.getAttribute('data-gpa-mode') || 'ultralight');
     });
   }
+}
+
+/**
+ * Paint the card into its dock and wire its controls.
+ *
+ * This is called by GearPackWidget's modal companion refresh on every checklist
+ * change, by the modal's own `refresh()` (a click anywhere in the checklist
+ * column reaches it) and by the footer — i.e. far more often than the card's
+ * CONTENT moves. So it updates in place:
+ *
+ *   1. SAME RENDER → return. The rendered body string IS the signature (the
+ *      card is a pure function of the model), so "did anything change" is exact
+ *      rather than a guess at a second, hand-kept model summary.
+ *   2. SAME CARD → rewrite the body's contents and the head's mode caption. The
+ *      `.gc-card` node — the one carrying the sheen sweep, the hover lift and
+ *      the user's collapsed state — is never replaced, and the toggle keeps its
+ *      single binding.
+ *   3. NO CARD → build, toggling and all.
+ *
+ * @param {Element} hostEl — the `[data-gp-em-advice]` dock.
+ * @param {{refresh?: Function, starters?: Array, onSetMode?: Function,
+ *   needsForecast?: boolean}} [ctx]
+ * @returns {boolean} true when the card is in place.
+ */
+function mountGearPackAdvice(hostEl, ctx) {
+  if (!hostEl) return false;
+  ctx = ctx || {};
+  var repaint = function () {
+    if (typeof ctx.refresh === 'function') { try { ctx.refresh(); } catch (_) {} }
+  };
+  // The card repainting ITSELF, from the SAME model. Only the selection changed,
+  // so the model is not re-derived \u2014 `_startersHtml` reads the module-level
+  // selection, not the model \u2014 and the head's caption cannot move, so the whole
+  // card is left alone and only the body's contents are rewritten.
+  var selfRepaint = function () {
+    try {
+      var bodyEl = hostEl.querySelector('.gpa-body');
+      if (!bodyEl) return;
+      var fresh = _gpaBodyHtml(model);
+      if (hostEl._gpaBody === fresh) return;
+      bodyEl.innerHTML = fresh;
+      hostEl._gpaBody = fresh;
+      _gpaWireControls(bodyEl, model, selfRepaint, repaint, ctx);
+    } catch (_) { /* a stub dock without a DOM never breaks the modal */ }
+  };
+  var model = gearPackAdviceModel({
+    starters: ctx.starters,
+    onSetMode: ctx.onSetMode,
+    needsForecast: ctx.needsForecast
+  });
+  var modeText = _captionText(model);
+  var bodyHtml = _gpaBodyHtml(model);
+  var card = _gpaCard(hostEl);
+
+  if (card) {
+    var bodyEl = card.querySelector('.gpa-body');
+    var modeEl = card.querySelector('.gpa-mode');
+    if (bodyEl && modeEl) {
+      if (hostEl._gpaBody !== bodyHtml) {
+        bodyEl.innerHTML = bodyHtml;
+        hostEl._gpaBody = bodyHtml;
+        _gpaWireControls(bodyEl, model, selfRepaint, repaint, ctx);
+      }
+      if (hostEl._gpaMode !== modeText) {
+        modeEl.textContent = modeText;
+        hostEl._gpaMode = modeText;
+      }
+      return true;
+    }
+  }
+
+  hostEl.innerHTML = buildGearPackAdviceHtml(model);
+  hostEl._gpaBody = bodyHtml;
+  hostEl._gpaMode = modeText;
+  // The shared collapsible switch, under the card's OWN key (a missing key
+  // means expanded) — the same control and the same contract as the backpack
+  // advisory beside it, so neither card can collapse the other.
+  try {
+    wireCardToggle(hostEl, {
+      card: '[data-gp-advice-card]',
+      key: 'td_pack_advice_expanded',
+      keep: '.gpa-head'
+    });
+  } catch (_) { /* a stub dock without a DOM never breaks the modal */ }
+  _gpaWireControls(hostEl, model, selfRepaint, repaint, ctx);
   return true;
 }
 
+/**
+ * Empty the dock and drop the render memo with it. The memo is only a cache of
+ * "this dock currently shows X", and keeping it across an emptied dock would let
+ * a remount skip its first paint — the card guard also asks the DOM, so it
+ * recovers either way, but the cache must not outlive its content.
+ */
+function unmountGearPackAdvice(hostEl) {
+  if (!hostEl) return;
+  hostEl._gpaBody = null;
+  hostEl._gpaMode = null;
+  hostEl.innerHTML = '';
+}
+
 export {
-  mountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
-  applyGearPackAdvice, applyGearPackAdviceStarters, PREVIEW_ITEM_CAP
+  mountGearPackAdvice, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
+  applyGearPackAdvice, applyGearPackAdviceStarters
 };

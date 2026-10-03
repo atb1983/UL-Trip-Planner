@@ -326,6 +326,174 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     _gwSummaryOv = null;
   }
 
+  // ── The card's cheap-update contract (three paths, cheapest first) ─────────
+  // User report: the Weight Breakdown "blinkers everytime there is an update" —
+  // and it is re-mounted from the Edit Pack modal's companion refresh, from
+  // GearPackWidget's side-stack refresh and from ActiveTripView's gear side
+  // panel on every checklist tick, weight edit, worn toggle, confirm and mode
+  // switch. Each of those used to answer with `slotEl.innerHTML = html`, i.e. a
+  // brand-new element: the hero's pack <img> reloaded, the collapse/hover state
+  // reset, and the whole right column of the panel visibly refilled.
+  //
+  // So the render is the same three paths GearCategoryWidget established for the
+  // identical complaint, in the same cheapest-first order:
+  //   1. SAME MODEL, LIVE CARD → return. Most refreshes never move this card's
+  //      numbers (a worn toggle, a confirm, a mode switch, a click anywhere in
+  //      the checklist), and they used to rebuild the card anyway.
+  //   2. SAME SHAPE, NEW NUMBERS → write the numbers into the live nodes. The
+  //      card element, its gradients, its transitions and the user's collapsed
+  //      state all survive; only the digits and the bar widths move.
+  //   3. SHAPE CHANGED (the UL badge or the delta note appears/vanishes, the
+  //      packed backpack changes, the empty state comes and goes) → build,
+  //      because the node set is genuinely different.
+  //
+  // The guard always asks the DOM for the card, never only the expando: an
+  // unmount wipes the slot but not a cached signature, so a rebuild into a
+  // wiped slot must not be skipped.
+  function _gwLiveCard(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+      var card = slotEl.querySelector('.gw-card');
+      // A stub slot (the unit harness, a detached node) answers querySelector
+      // with a truthy stand-in that cannot be patched. Requiring querySelectorAll
+      // on the CARD is what keeps paths 1 and 2 from "succeeding" against a
+      // non-DOM and skipping the paint.
+      if (!card || typeof card.querySelector !== 'function' || typeof card.querySelectorAll !== 'function') return null;
+      return card;
+    } catch (_) { return null; }
+  }
+
+  // Everything the card paints, as one comparable string — the whole model, so a
+  // change in any of it (and only in it) produces a different signature.
+  function _gwSignature(m) {
+    return [
+      m.bpwNum, m.carryWt, m.wornWt, m.consWt, m.basePct, m.wornPct, m.consPct,
+      m.packedCount, m.totalCount, m.pctPacked,
+      m.emptyPack ? 1 : 0, m.over ? 1 : 0, m.delta,
+      m.noteMode, m.noteInner, m.badgeMode, m.badgeText,
+      m.hasPack ? 1 : 0, m.packKey, m.progressStatusText,
+      m.actionsDisabled ? 1 : 0, m.toPackN, m.toUnpackN,
+      m.ctaCls, m.ctaIco, m.ctaLbl, m.celebrate ? 1 : 0
+    ].join('|');
+  }
+
+  // The one-shot BPW celebration. It rides the model, so the toast fires on
+  // whichever of the three paths ran — the latch itself is `_prevUnder`, set
+  // where the model is built.
+  function _gwCelebrate(m) {
+    if (!(m && m.celebrate)) return;
+    if (window.globalShowToast) {
+      window.globalShowToast('BPW under ' + m.targetKg + ' kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(m.carryWt) + ' is now under the UL target.', variant: 'success' });
+    }
+  }
+
+  // Path 2: write the new numbers into the LIVE nodes, returning true only if
+  // the existing DOM is the shape this model expects.
+  //
+  // The whole shape is validated BEFORE a single value is written, so the card
+  // is either fully patched or left completely untouched — there is no third
+  // outcome in which it half-describes a pack it is not. `display` is never
+  // touched, so a card collapsed by its toggle stays collapsed across a patch.
+  function _gwPatch(slotEl, m) {
+    var card = _gwLiveCard(slotEl);
+    if (!card) return false;
+    var hero = card.querySelector('.gw-bpw-hero');
+    var numEl = card.querySelector('.gw-bpw-num');
+    var statusEl = card.querySelector('.gw-pp-status');
+    var fillEl = card.querySelector('.gw-pp-fill');
+    var actionsEl = card.querySelector('.gw-pp-actions');
+    var confirmEl = card.querySelector('.gw-confirm-btn');
+    var icoEl = confirmEl ? confirmEl.querySelector('.gw-confirm-ico') : null;
+    var lblEl = confirmEl ? confirmEl.querySelector('.gw-confirm-lbl') : null;
+    var packAll = card.querySelector('[data-gw-pack-all]');
+    var unpackAll = card.querySelector('[data-gw-unpack-all]');
+    var summaryBtn = card.querySelector('[data-gw-summary]');
+    var badgeEl = card.querySelector('.gw-bpw-badge');
+    var noteEl = card.querySelector('.gw-bpw-note');
+    var avEl = card.querySelector('.gw-bpw-pack-av');
+    var metaEl = card.querySelector('.gw-bpw-pack-meta');
+    if (!hero || !numEl || !statusEl || !fillEl || !actionsEl || !confirmEl || !icoEl || !lblEl || !packAll || !unpackAll) return false;
+    if (!fillEl.style || typeof fillEl.style !== 'object') return false;
+    // Structural identity: an element that must appear or disappear is a build,
+    // not a patch. The packed backpack is checked by IDENTITY (name/capacity/
+    // weight), because neither `_bpAvatarHtml` nor `_bpMetaHtml` is rewritten
+    // here — a different pack is a different node set.
+    if (!!badgeEl !== (m.badgeMode !== 'none')) return false;
+    if (!!noteEl !== (m.noteMode !== 'none')) return false;
+    if (!!avEl !== m.hasPack || !!metaEl !== m.hasPack) return false;
+    if (String(slotEl._gwPackKey == null ? '' : slotEl._gwPackKey) !== String(m.packKey == null ? '' : m.packKey)) return false;
+    var packBadge = packAll.querySelector('.gw-pp-badge');
+    var unpackBadge = unpackAll.querySelector('.gw-pp-badge');
+    if (!packBadge || !unpackBadge) return false;
+    var bars = card.querySelectorAll('.gw-wbar');
+    if (!bars || bars.length !== 3) return false;
+    var barVals = [];
+    var barFills = [];
+    for (var i = 0; i < bars.length; i++) {
+      var bv = bars[i].querySelector('.gw-wbar-val');
+      var bf = bars[i].querySelector('.gw-wbar-fill');
+      if (!bv || !bf || !bf.style) return false;
+      barVals.push(bv);
+      barFills.push(bf);
+    }
+
+    // ── Shape validated: from here on nothing may fail ─────────────────────
+    numEl.textContent = m.bpwNum;
+    var wtText = [m.carryWt.toLocaleString() + ' g', m.wornWt.toLocaleString() + ' g', m.consWt.toLocaleString() + ' g'];
+    var pcts = [m.basePct, m.wornPct, m.consPct];
+    for (var b = 0; b < 3; b++) {
+      barVals[b].textContent = wtText[b];
+      barFills[b].style.width = pcts[b] + '%';
+    }
+    statusEl.textContent = m.progressStatusText;
+    fillEl.style.width = m.pctPacked + '%';
+    fillEl.className = 'gw-pp-fill' + (m.emptyPack ? ' warn' : '');
+    actionsEl.className = 'gw-pp-actions' + (m.actionsDisabled ? ' is-disabled' : '');
+    if (m.actionsDisabled) actionsEl.setAttribute('title', m.actionTitle);
+    else actionsEl.removeAttribute('title');
+    var setBulk = function (btn, badge, n, title) {
+      if (m.actionsDisabled) {
+        btn.setAttribute('disabled', '');
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('title', m.actionTitle);
+      } else {
+        btn.removeAttribute('disabled');
+        btn.removeAttribute('aria-disabled');
+        btn.setAttribute('title', title);
+      }
+      badge.textContent = String(n);
+    };
+    setBulk(packAll, packBadge, m.toPackN, 'Pack all ' + m.toPackN + ' remaining');
+    setBulk(unpackAll, unpackBadge, m.toUnpackN, 'Unpack all ' + m.toUnpackN + ' packed');
+    if (summaryBtn) {
+      if (m.actionsDisabled) {
+        summaryBtn.setAttribute('disabled', '');
+        summaryBtn.setAttribute('aria-disabled', 'true');
+        summaryBtn.setAttribute('title', m.actionTitle);
+      } else {
+        summaryBtn.removeAttribute('disabled');
+        summaryBtn.removeAttribute('aria-disabled');
+        summaryBtn.setAttribute('title', 'View pack summary');
+      }
+    }
+    confirmEl.className = 'gw-confirm-btn' + m.ctaCls;
+    icoEl.innerHTML = m.ctaIco;
+    lblEl.textContent = m.ctaLbl;
+    if (noteEl) noteEl.innerHTML = m.noteInner;
+    if (badgeEl) {
+      badgeEl.className = 'gw-bpw-badge' + (m.badgeMode === 'over' ? ' over' : '');
+      badgeEl.setAttribute('role', 'img');
+      badgeEl.setAttribute('aria-label', m.badgeAria);
+      badgeEl.setAttribute('title', m.badgeTitle);
+      badgeEl.innerHTML = m.badgeText;
+    }
+    if (hero.classList) {
+      if (m.celebrate) hero.classList.add('celebrate');
+      else hero.classList.remove('celebrate');
+    }
+    return true;
+  }
+
   function mountGearWeightWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -378,9 +546,13 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // the progress row both read "0/0"): the row names what is missing instead
     // and the confirm CTA drops its pair.
     var hasChecklist = totalCount > 0;
-    var progressStatus = hasChecklist
-      ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
-      : '&#127890; ' + _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
+    // PLAIN TEXT, not an HTML entity: the same string is written by the patch
+    // path through `textContent`, and one value with two serializations is how a
+    // card ends up reading "&#127890; 3 of 5" after an update. One source, and
+    // the build escapes nothing it did not escape before.
+    var progressStatus = '\uD83C\uDF92 ' + (hasChecklist
+      ? packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
+      : _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet'));
     // Nothing to act on (user request: "class=\"gw-pp-actions\" disable this if
     // no items are in our gear checklist yet"): with an EMPTY checklist the
     // three actions have no subject — Pack All / Unpack All have no row to
@@ -452,14 +624,30 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         : '<span class="gw-note-under">&#10003; ' + Math.round(Math.abs(delta)) + 'g under ' + targetKg + 'kg UL Target</span>';
     }
 
-    var ulBadgeHtml = '';
+    // The badge is assembled from NAMED parts rather than one literal string,
+    // because the patch path rewrites it on the live node: a single literal can
+    // only ever be replaced wholesale, which is how a patched card ends up with
+    // a nested <span> where the attribute-only update was intended.
+    var badgeMode = 'none';
+    var badgeAria = '';
+    var badgeTitle = '';
+    var badgeText = '';
     if (!emptyPack) {
       if (over) {
-        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the ' + targetKg + ' kg ultralight target" title="Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#9650; Over</span>';
+        badgeMode = 'over';
+        badgeText = '&#9650; Over';
+        badgeAria = 'Over the ' + targetKg + ' kg ultralight target';
+        badgeTitle = 'Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.';
       } else {
-        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the ' + targetKg + ' kg ultralight target" title="You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#10003; UL</span>';
+        badgeMode = 'ul';
+        badgeText = '&#10003; UL';
+        badgeAria = 'At or under the ' + targetKg + ' kg ultralight target';
+        badgeTitle = 'You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.';
       }
     }
+    var ulBadgeHtml = badgeMode === 'none'
+      ? ''
+      : '<span class="gw-bpw-badge' + (badgeMode === 'over' ? ' over' : '') + '" role="img" aria-label="' + badgeAria + '" title="' + badgeTitle + '">' + badgeText + '</span>';
 
     // Confirm CTA state
     var confirmState = _readConfirmState();
@@ -555,7 +743,46 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
     html += '</div>';
 
+    // ── The cheap-update decision (see _gwLiveCard/_gwPatch above) ─────────
+    var _gwModel = {
+      carryWt: carryWt, wornWt: wornWt, consWt: consWt,
+      basePct: basePct, wornPct: wornPct, consPct: consPct,
+      packedCount: packedCount, totalCount: totalCount, pctPacked: pctPacked,
+      emptyPack: emptyPack, over: over, delta: delta, targetKg: targetKg,
+      progressStatusText: progressStatus,
+      noteMode: noteHtml ? (over ? 'over' : 'under') : 'none',
+      noteInner: noteHtml,
+      badgeMode: badgeMode, badgeAria: badgeAria, badgeTitle: badgeTitle, badgeText: badgeText,
+      bpwNum: (carryWt / 1000).toFixed(2),
+      hasPack: !!packedBp,
+      packKey: packedBp
+        ? ((packedBp.name || packedBp.item || '') + '|' + (packedBp.capacityL == null ? '' : packedBp.capacityL) + '|' + (Number(packedBp.weight) || 0))
+        : '',
+      actionsDisabled: actionsDisabled,
+      actionTitle: _tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first'),
+      toPackN: toPackN, toUnpackN: toUnpackN,
+      ctaCls: ctaCls, ctaIco: ctaIco, ctaLbl: ctaLbl,
+      celebrate: celebrate
+    };
+    var _gwSigNow = _gwSignature(_gwModel);
+
+    // Path 1 — nothing this card paints has moved. Return without touching a
+    // node: this is the pass that used to be a full rebuild.
+    if (slotEl._gwSig === _gwSigNow && _gwLiveCard(slotEl)) {
+      _gwCelebrate(_gwModel);
+      return;
+    }
+    // Path 2 — the same nodes, new numbers.
+    if (_gwPatch(slotEl, _gwModel)) {
+      slotEl._gwSig = _gwSigNow;
+      _gwCelebrate(_gwModel);
+      return;
+    }
+
+    // Path 3 — the shape changed: build and wire, as before.
     slotEl.innerHTML = html;
+    slotEl._gwSig = _gwSigNow;
+    slotEl._gwPackKey = _gwModel.packKey;
 
     // The card's own ▾ (canonical `.br-card-toggle`, user request). Wired on
     // every mount, because the whole card is rebuilt from innerHTML on every
@@ -637,9 +864,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // advice popover it replaced is gone with it.
     } catch (_) {}
 
-    if (celebrate && window.globalShowToast) {
-      window.globalShowToast('BPW under ' + targetKg + ' kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(carryWt) + ' is now under the UL target.', variant: 'success' });
-    }
+    _gwCelebrate(_gwModel);
   }
 
   // Re-render the whole gear side stack after a sidebar-initiated pack
@@ -667,7 +892,15 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // no orphaned overlay survives the card wipe. (The NOT-IN-CLOSET modal moved
     // to the pack advisory and is closed by its own owner.)
     _closePackSummary();
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // The rendered-model memo goes with the markup. It is only a cache of "this
+    // slot currently shows X", and keeping it across an unmount would let a
+    // remount into a wiped slot skip its first paint. The guard also asks the
+    // DOM, so it recovers either way — but the cache should not outlive its
+    // content.
+    slotEl._gwSig = null;
+    slotEl._gwPackKey = null;
+    slotEl.innerHTML = '';
   }
 
   // ── Inject styles ────────────────────────────────────────────────────

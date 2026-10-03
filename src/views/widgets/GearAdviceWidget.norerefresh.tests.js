@@ -1,0 +1,560 @@
+/**
+ * GearAdviceWidget.norerefresh.tests.js — the Pack advice card must not blink on update.
+ * ================================================================================
+ *
+ * The sibling suite (`GearWeightWidget.norerefresh.tests.js`) explains why this
+ * needs a REAL DOM: the blink is not in the markup, it is that the markup was
+ * ASSIGNED AGAIN, and a string comparison cannot see that.
+ *
+ * This card is the panel's third side surface, and it is repainted by
+ * GearPackWidget's companion refresh on every checklist tick, weight edit, mode
+ * switch and every click inside the modal's main column. Two contracts are
+ * measured here, and neither is visible to a source regex:
+ *
+ *   1. SAME RENDER → the dock is not written at all (the rendered body string is
+ *      the card's signature, so this is exact rather than a hand-kept summary).
+ *   2. SAME CARD → only the BODY's contents and the head's mode caption move. The
+ *      `.gc-card` node — the one carrying the sheen sweep, the hover lift and the
+ *      user's collapsed state — survives, and the toggle keeps ONE binding.
+ *
+ * Run:  node src/views/widgets/GearAdviceWidget.norerefresh.tests.js
+ * ========================================================================== */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach((f) => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = __dirname;
+const readSrc = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+const adviceSrc = readSrc(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'));
+const coreSrc = readSrc(path.join(WIDGET_DIR, 'GearPackCore.mjs'));
+const i18nBridgeSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-bridge.mjs'));
+const cardToggleSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'card-toggle.mjs'));
+// The card formats weights through GearPackCore’s `_fmtWt`, which asks the
+// shared gear engine (`window.GearKit`). Without it every weight renders as the
+// honest "--" fallback, and a suite that changed a weight would be measuring
+// nothing at all — the classic green assertion that proves nothing.
+const taxonomySrc = readSrc(path.join(WIDGET_DIR, '..', '..', 'services', 'GearTaxonomy.mjs'));
+const gearKitSrc = readSrc(path.join(WIDGET_DIR, '..', '..', 'services', 'GearKit.mjs'));
+
+// ─── the minimal DOM (same shape as the weight card's suite) ──────────────
+function createDom() {
+  let nid = 0;
+
+  function mkStyle() {
+    const props = {};
+    const style = {
+      _props: props,
+      setProperty(k, v) { props[k] = String(v); },
+      getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : ''; },
+      removeProperty(k) { delete props[k]; },
+    };
+    return new Proxy(style, {
+      get(t, k) { if (k in t) return t[k]; return props[k] === undefined ? '' : props[k]; },
+      set(t, k, v) { if (k in t) { t[k] = v; return true; } props[k] = String(v); return true; },
+    });
+  }
+
+  function decode(s) {
+    return String(s)
+      .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(parseInt(d, 10)))
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+  }
+
+  function matches(el, sel) {
+    return String(sel).split(',').some((part) => {
+      let rest = part.trim();
+      if (!rest) return false;
+      let ok = true;
+      const tagMatch = /^[a-zA-Z][\w-]*/.exec(rest);
+      if (tagMatch) {
+        if (el.tagName !== tagMatch[0].toUpperCase()) ok = false;
+        rest = rest.slice(tagMatch[0].length);
+      }
+      rest = rest.replace(/\.([\w-]+)/g, (mm, c) => {
+        if (String(el.className).split(/\s+/).indexOf(c) === -1) ok = false;
+        return '';
+      });
+      rest = rest.replace(/\[([\w:-]+)(?:="([^"]*)")?\]/g, (mm, name, value) => {
+        const has = name === 'class'
+          ? !!el.className
+          : Object.prototype.hasOwnProperty.call(el._attrs, name);
+        const actual = name === 'class' ? el.className : el._attrs[name];
+        if (!has) ok = false;
+        else if (value !== undefined && String(actual) !== String(value)) ok = false;
+        return '';
+      });
+      if (rest.trim()) return false;
+      return ok;
+    });
+  }
+
+  function parseInto(root, html) {
+    const stack = [root];
+    const re = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s>/]+(?:\s*=\s*"[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      if (m[5] !== undefined) {
+        const t = String(m[5]);
+        if (t.length) stack[stack.length - 1]._ownText += decode(t);
+        continue;
+      }
+      if (m[1] === '/') { if (stack.length > 1) stack.pop(); continue; }
+      const el = mkEl(m[2]);
+      const attrRe = /([^\s=/]+)(?:\s*=\s*"([^"]*)")?/g;
+      let a;
+      while ((a = attrRe.exec(m[3] || '')) !== null) {
+        const name = a[1];
+        const value = a[2] === undefined ? '' : decode(a[2]);
+        if (name === 'class') el.className = value;
+        else if (name === 'style') {
+          value.split(';').forEach((decl) => {
+            const i = decl.indexOf(':');
+            if (i === -1) return;
+            el.style[decl.slice(0, i).trim()] = decl.slice(i + 1).trim();
+          });
+        } else el._attrs[name] = value;
+      }
+      stack[stack.length - 1].appendChild(el);
+      if (m[4] !== '/') stack.push(el);
+    }
+  }
+
+  function mkEl(tag, cls) {
+    const el = {
+      _nid: ++nid,
+      tagName: String(tag || 'div').toUpperCase(),
+      className: cls || '',
+      style: mkStyle(),
+      children: [],
+      childNodes: [],
+      parentNode: null,
+      _attrs: {},
+      _listeners: {},
+      _ownText: '',
+      _html: '',
+      get textContent() {
+        if (!this.children.length) return this._ownText;
+        let s = this._ownText;
+        this.children.forEach((c) => { s += c.textContent; });
+        return s;
+      },
+      set textContent(v) {
+        this._ownText = String(v);
+        if (this.children.length) { this.children.length = 0; this.childNodes.length = 0; }
+      },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v);
+        this.children.length = 0;
+        this.childNodes.length = 0;
+        this._ownText = '';
+        parseInto(this, this._html);
+      },
+      get classList() {
+        const self = this;
+        const set = new Set(String(self.className).split(/\s+/).filter(Boolean));
+        return {
+          add(c) { set.add(c); self.className = Array.from(set).join(' '); },
+          remove(c) { set.delete(c); self.className = Array.from(set).join(' '); },
+          contains(c) { return set.has(c); },
+        };
+      },
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) {
+        if (k === 'class') return this.className;
+        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); },
+      removeAttribute(k) { delete this._attrs[k]; },
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+        this.childNodes.push(child);
+        return child;
+      },
+      removeChild(child) {
+        const i = this.children.indexOf(child);
+        if (i !== -1) { this.children.splice(i, 1); this.childNodes.splice(i, 1); }
+        child.parentNode = null;
+        return child;
+      },
+      addEventListener(evt, fn) {
+        (this._listeners[evt] = this._listeners[evt] || []).push(fn);
+      },
+      listenerCount(evt) { return (this._listeners[evt] || []).length; },
+      dispatch(evt, target) {
+        const list = (this._listeners[evt] || []).slice();
+        list.forEach((fn) => fn({ type: evt, target: target || this, stopPropagation() {} }));
+        return list.length;
+      },
+      matches(sel) { return matches(this, sel); },
+      contains(node) {
+        let n = node;
+        while (n) { if (n === this) return true; n = n.parentNode; }
+        return false;
+      },
+      closest(sel) {
+        let n = this;
+        while (n) { if (n.matches && n.matches(sel)) return n; n = n.parentNode; }
+        return null;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => {
+          n.children.forEach((c) => {
+            if (c.matches(sel)) out.push(c);
+            walk(c);
+          });
+        };
+        walk(this);
+        return out;
+      },
+    };
+    return el;
+  }
+
+  const documentEl = mkEl('body');
+  const document = {
+    createElement: (tag) => mkEl(tag),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    head: mkEl('head'),
+    body: documentEl,
+  };
+  return { document, mkEl, root: documentEl };
+}
+
+/** A slot/dock with a COUNTED innerHTML setter. */
+function buildRealSlot(dom) {
+  const slot = dom.mkEl('div');
+  const desc = Object.getOwnPropertyDescriptor(slot, 'innerHTML');
+  slot._writes = 0;
+  Object.defineProperty(slot, 'innerHTML', {
+    get() { return desc.get.call(slot); },
+    set(v) { slot._writes++; desc.set.call(slot, v); },
+    configurable: true,
+  });
+  return slot;
+}
+
+/** Count the writes made to an ALREADY-EXISTING node (the card's body). */
+function countWrites(el) {
+  const desc = Object.getOwnPropertyDescriptor(el, 'innerHTML');
+  el._writes = 0;
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return desc.get.call(el); },
+    set(v) { el._writes++; desc.set.call(el, v); },
+    configurable: true,
+  });
+  return el;
+}
+
+function buildSandbox(dom, opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const win = {
+    localStorage: {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
+    },
+    lastApiResult: opts.lastApiResult || null,
+    console,
+  };
+  const sb = {
+    console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: dom.document,
+    window: win,
+    Date,
+  };
+  vm.createContext(sb);
+  try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(i18nBridgeSrc), sb); } catch (e) { /* best-effort */ }
+  vm.runInContext(stripEsm(adviceSrc), sb);
+  return { sb, storage };
+}
+
+// An EMPTY pack, so the card renders its starters/empty state rather than the
+// weather-driven delta — this suite is about repaint behaviour, not the engine's
+// comparison (which the engine's own suite owns).
+const EMPTY_PACK = { storage: { td_gear_checklist: '{}' } };
+const STARTERS_A = [
+  { name: 'Merino Base Layer', cat: 'Clothing', wt: 220, must: true, rec: false },
+  { name: 'Rain Shell', cat: 'Clothing', wt: 320, must: true, rec: false },
+  { name: 'Beanie', cat: 'Accessories', wt: 60, must: false, rec: true }
+];
+const STARTERS_B = [
+  { name: 'Merino Base Layer', cat: 'Clothing', wt: 260, must: true, rec: false },
+  { name: 'Rain Shell', cat: 'Clothing', wt: 320, must: true, rec: false },
+  { name: 'Beanie', cat: 'Accessories', wt: 60, must: false, rec: true }
+];
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('the first paint builds the card into the dock', (t) => {
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    const ok = sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    t.assert(ok === true, 'the mount reports success');
+    t.assert(dock._writes === 1, 'exactly one markup write (got ' + dock._writes + ')');
+    t.assert(!!dock.querySelector('[data-gp-advice-card]'), 'the card is in the dock');
+    t.assert(!!dock.querySelector('.gpa-body'), 'the card carries a body');
+    t.assert(!!dock.querySelector('.gpa-mode'), 'and the mode caption');
+    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Your pack') !== -1,
+      'the caption names the mode the card is answering (got "' + dock.querySelector('.gpa-mode').textContent + '")');
+    t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 2,
+      'the two starter categories are offered (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
+  });
+
+  await tester.group('tier 1 — an update that changes NOTHING writes not one node', (t) => {
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+
+    const card1 = dock.querySelector('[data-gp-advice-card]');
+    const body1 = dock.querySelector('.gpa-body');
+    const dockWrites = dock._writes;
+    countWrites(body1);
+
+    // The realistic repeat: the modal's own refresh fires on a click anywhere in
+    // the checklist column, and the companion refresh runs on every list change
+    // — most of which do not move this card at all.
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+
+    t.assert(dock._writes === dockWrites,
+      'repeat updates write no markup on the dock (writes: ' + dockWrites + ' → ' + dock._writes + ')');
+    t.assert(body1._writes === 0,
+      'and none on the body (writes: ' + body1._writes + ')');
+    t.assert(dock.querySelector('[data-gp-advice-card]') === card1,
+      'the .gc-card node SURVIVES — its sheen sweep never restarts');
+    t.assert(dock.querySelector('.gpa-body') === body1, 'and the body is the same object');
+  });
+
+  await tester.group('tier 2 — a changed body keeps the CARD, replaces only its contents', (t) => {
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+
+    const card1 = dock.querySelector('[data-gp-advice-card]');
+    const body1 = countWrites(dock.querySelector('.gpa-body'));
+    const dockWrites = dock._writes;
+    const toggle1 = dock.querySelector('.br-card-toggle');
+    t.assert(!!toggle1, 'precondition: the head carries the shared collapse switch');
+    t.assert(dock.innerHTML.indexOf('220 g') !== -1, 'precondition: the first render states the 220 g base layer');
+
+    // The host hands a different starter set: one item’s weight moved. The card’s
+    // shape is identical, so only the body’s contents may be re-rendered.
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_B });
+
+    t.assert(dock._writes === dockWrites,
+      'the DOCK is not written again (writes: ' + dockWrites + ' → ' + dock._writes + ')');
+    t.assert(body1._writes === 1,
+      'only the body is re-rendered (writes: ' + body1._writes + ')');
+    t.assert(dock.querySelector('[data-gp-advice-card]') === card1,
+      'the card node survives the update — this is the blink the user reported');
+    t.assert(dock.querySelector('.gpa-body') === body1, 'and so does the body node (its contents changed, not its identity)');
+    t.assert(dock.querySelector('.br-card-toggle') === toggle1,
+      'the collapse switch is the same node, so its single binding is intact');
+    t.assert(toggle1.listenerCount('click') === 1,
+      'and it carries exactly ONE click listener (got ' + toggle1.listenerCount('click') + ')');
+    t.assert(body1.innerHTML.indexOf('260 g') !== -1,
+      'the new weight is painted into the surviving body (got a body still saying 220 g)');
+    t.assert(body1.innerHTML.indexOf('220 g') === -1,
+      'and the old figure is gone rather than stacked beside it');
+  });
+
+  await tester.group('tier 2 — the mode caption is patched, not rebuilt', (t) => {
+    const dom = createDom();
+    const { sb, storage } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    const card1 = dock.querySelector('[data-gp-advice-card]');
+    const mode1 = dock.querySelector('.gpa-mode');
+    const dockWrites = dock._writes;
+
+    // The mode is the engine’s (`td_gear_pack_strategy` owns it, through the
+    // strategy chip). Changing it changes only the caption.
+    storage.td_gear_pack_strategy = 'recommended';
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+
+    t.assert(dock._writes === dockWrites, 'a mode change does not rewrite the dock');
+    t.assert(dock.querySelector('[data-gp-advice-card]') === card1, 'the card survives');
+    t.assert(dock.querySelector('.gpa-mode') === mode1, 'the caption node survives');
+    t.assert(mode1.textContent.indexOf('Recommendations') !== -1,
+      'and states the new mode, as a NOUN rather than the popover\u2019s choice label (got "'
+      + mode1.textContent + '")');
+  });
+
+  await tester.group('unmount empties the dock and drops the memo', (t) => {
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    sb.unmountGearPackAdvice(dock);
+    t.assert(dock.innerHTML === '', 'the dock is emptied');
+    const writesAfterUnmount = dock._writes;
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    t.assert(dock._writes === writesAfterUnmount + 1,
+      'a remount into an emptied dock paints (writes: ' + writesAfterUnmount + ' → ' + dock._writes + ')');
+    t.assert(!!dock.querySelector('[data-gp-advice-card]'), 'and the card is back');
+  });
+
+  await tester.group('a stub dock never takes the cheap paths (the guard asks the DOM)', (t) => {
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    const writesAfterFirst = dock._writes;
+
+    // A dock whose card answers querySelector with something unpatchable. The
+    // memo must not be allowed to skip the only render this dock can get.
+    const realQs = dock.querySelector.bind(dock);
+    dock.querySelector = (sel) => (sel === '[data-gp-advice-card]' ? { querySelector: () => null } : realQs(sel));
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_B });
+    t.assert(dock._writes === writesAfterFirst + 1,
+      'an unpatchable card is rebuilt rather than skipped (writes: ' + writesAfterFirst + ' → ' + dock._writes + ')');
+  });
+
+  await tester.group('a pack with no forecast never captions a mode it cannot answer', (t) => {
+    // User report: "gear checklist, when using show recommendations or
+    // ultralight. we are missing the recommendations badge in the rows we used to
+    // have". The rows really are missing, and the reason is the pack's ONE gate:
+    // with no weather plugin (or no API key) `currentStrategy` is forced to
+    // `manual`, so neither auto list runs and no row is badged. The card's own
+    // defect was the other half — it captioned the STORED strategy, so it read
+    // "Showing Show Recommendations" over a list holding no recommendation rows
+    // \u2014 the stored strategy, and, in that string, the popover\u2019s own verb
+    // at all, and offered a shortcut that could not change anything.
+    //
+    // A PACKED pack on a COLD trip with the strategy stored as `recommended`: the
+    // delta branch is the one that would otherwise render, so the assertions
+    // below are about that branch being replaced rather than merely missing.
+    const PACKED = {
+      storage: {
+        td_gear_pack_strategy: 'recommended',
+        td_gear_checklist: JSON.stringify({ Tent: true, Quilt: true }),
+        td_gear_used_state: JSON.stringify({ Tent: true, Quilt: true }),
+        td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 })
+      }
+    };
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, PACKED);
+    const dock = buildRealSlot(dom);
+
+    // The model answers the mode the pack is REALLY running, folds the gate into
+    // `mode`, and refuses both the comparison and the shortcut.
+    const gated = sb.gearPackAdviceModel({ needsForecast: true });
+    t.assert(gated.needsForecast === true, 'the model carries the gate');
+    t.assert(gated.mode === 'manual',
+      'and answers the mode the pack is really running, not the stored one (got "' + gated.mode + '")');
+    t.assert(gated.delta === null,
+      'with no comparison to render: neither auto list is the list on screen');
+    t.assert(gated.canSwitchMode === false, 'and no shortcut to a mode that cannot be entered');
+    const withWriter = sb.gearPackAdviceModel({ needsForecast: true, onSetMode: () => {} });
+    t.assert(withWriter.canSwitchMode === false,
+      'a host that hands over a writer cannot re-enable the shortcut while the gate stands');
+
+    sb.mountGearPackAdvice(dock, { needsForecast: true, onSetMode: () => {} });
+    const html = dock.innerHTML;
+    t.assert(!!dock.querySelector('[data-gp-advice-card]'),
+      'the card still renders — a gate is not a teardown');
+    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Needs a forecast') !== -1,
+      'the caption states the missing forecast (got "' + dock.querySelector('.gpa-mode').textContent + '")');
+    t.assert(html.indexOf('Show Recommendations') === -1 &&
+      html.indexOf('Showing Recommendations') === -1,
+      'and it does NOT name the mode the pack is not running \u2014 in EITHER of the mode\u2019s '
+      + 'dictionary forms');
+    t.assert(html.indexOf('gpa-headline') === -1 && html.indexOf('Switching to Ultralight') === -1,
+      'no mode comparison is offered at all');
+    t.assert(dock.querySelector('[data-gpa-mode]') === null,
+      'and no shortcut that could not change the list');
+    t.assert(html.indexOf('Add a weather key') !== -1,
+      'the body says what is missing and how to get it');
+
+    // The falsifier: the SAME storage, without the gate, captions the mode and
+    // renders the comparison. So the flag — not the storage, and not the
+    // presence of a writer — is what decides.
+    sb.mountGearPackAdvice(dock, { needsForecast: false, onSetMode: () => {} });
+    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Recommendations') !== -1,
+      'ungated, the same storage captions the mode it answers (got "' + dock.querySelector('.gpa-mode').textContent + '")');
+    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Needs a forecast') === -1,
+      'and the gate line is gone from the caption');
+    // The body is read from its OWN node, not the dock's `innerHTML` string: the
+    // in-place path rewrites the body, so a snapshot of the dock would still be
+    // the gated markup and this assertion would prove nothing.
+    const openBody = dock.querySelector('.gpa-body').innerHTML;
+    t.assert(openBody.indexOf('Add a weather key') === -1,
+      'ungated, the gate copy is gone from the body too');
+    t.assert(sb.gearPackAdviceModel({}).delta !== null,
+      'ungated, the model carries the comparison again (the gate is the only thing that nulled it)');
+  });
+
+  await tester.group('a gated pack that is EMPTY still offers its starter categories', (t) => {
+    // The starters are the pack's own "what this trip is missing" rows, computed
+    // with no forecast involved, so the gate must not take them away: they are the
+    // one thing an empty pack has to offer, and they write through the checklist
+    // rather than through an auto list.
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A, needsForecast: true });
+    t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 2,
+      'the starter chips survive the gate (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
+    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Needs a forecast') !== -1,
+      'and the caption still states why no suggestions are promised');
+    t.assert(dock.innerHTML.indexOf('this card will suggest swaps') === -1,
+      'the promising empty copy is replaced rather than promised');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

@@ -1865,9 +1865,9 @@ async function runTests() {
     const ultra = render(withPlan());
     t.assert(ultra.indexOf('data-gp-advice-card') !== -1 && ultra.indexOf('gpa-card') !== -1,
       'the card renders as one card the shared collapse switch can find');
-    t.assert(ultra.indexOf('Pack advice') !== -1 && ultra.indexOf('Showing') !== -1 &&
-      ultra.indexOf('Show Ultralight') !== -1,
-      'the card names itself and the mode it is answering (the chip\'s own words)');
+    t.assert(ultra.indexOf('Pack advice') !== -1 && ultra.indexOf('Showing Ultralight') !== -1,
+      'the card names itself and the mode it is answering \u2014 with the mode\u2019s NOUN, not the '
+      + 'chip\u2019s choice label, which is what used to print "Showing Show Ultralight"');
     t.assert(ultra.indexOf('Drops') !== -1 && ultra.indexOf('Tent') !== -1 &&
       ultra.indexOf('Adds') !== -1 && ultra.indexOf('Tarp') !== -1,
       'both halves of the engine\'s comparison are stated as rows');
@@ -1926,7 +1926,7 @@ async function runTests() {
       startersCard.indexOf('\u271A Backpack') !== -1 && startersCard.indexOf('\u271A Clothing') !== -1,
       'the chips read like the closet\'s own empty-row chips (✚ Category)');
     t.assert(startersCard.indexOf('Add 2 Clothing for this trip') !== -1,
-      'a chip states what ONE press adds — the count and the category, in a translated sentence');
+      'the WRITE states what ONE press adds — the count and the category, in a translated sentence');
     t.assert(startersCard.indexOf('Nothing packed yet') === -1,
       '…and the dead-end copy is REPLACED, not stacked under the chips');
     t.assert(render(Object.assign({}, starterModel, { progress: { packed: 3, total: 3 } }))
@@ -1936,77 +1936,100 @@ async function runTests() {
       .indexOf('Nothing packed yet') !== -1,
       'with no starter rows the card keeps its plain empty state (never an empty chip row)');
 
-    // ── The starter PREVIEW: a chip says HOW MANY, and the user is being asked
-    //    to decide ── user request: "add a starter-chip preview so the pack
-    //    advice card shows which items a category chip would add". A badge
-    //    reading "3" is a number where the decision is: one of those three may
-    //    be the 1.4 kg shelter they already own, and the press adds it.
-    t.assert(startersCard.indexOf('gpa-preview') !== -1 &&
-      startersCard.indexOf('Kestrel 40') !== -1 && startersCard.indexOf('Down Parka') !== -1
-      && startersCard.indexOf('Liner Gloves') !== -1,
-      'each chip lists the item NAMES its press would add — not just a count');
-    t.assert(startersCard.indexOf('gpa-preview-wt">900 g') !== -1,
-      'and each item carries its own weight, because a name without grams cannot be judged');
-    // THE load-bearing property: the preview and the write read ONE array. If
-    // they ever read two, the card would promise an item and add another.
-    // `<\/span>` is escaped deliberately: a raw `</` inside a regex LITERAL
-    // closes it (the `/` is the terminator), so `/…([^<]*)</g` silently becomes
-    // the pattern `…([^<]*)<` and captures a trailing `<`.
-    const previewNames = [].concat(startersCard.match(/gpa-preview-name">([^<]*)<\/span>/g) || [])
-      .map((s) => s.replace(/^gpa-preview-name">|<\/span>$/g, ''));
-    t.assert(JSON.stringify(previewNames) ===
-      JSON.stringify(['Kestrel 40', 'Down Parka', 'Liner Gloves']),
-      'the preview is exactly the rows the chip writes, in the same order (got: '
-        + JSON.stringify(previewNames) + ')');
-    t.assert(startersCard.indexOf('aria-describedby="gpa-prev-0"') !== -1
-      && startersCard.indexOf('aria-describedby="gpa-prev-1"') !== -1
-      && (startersCard.match(/aria-describedby="gpa-prev-\d"/g) || []).length === 2,
-      'the chip NAMES the list as its description, so the answer reaches AT before the press');
-    t.assert(/<ul class="gpa-preview" id="gpa-prev-0">/.test(startersCard) &&
-      /<ul class="gpa-preview" id="gpa-prev-1">/.test(startersCard),
-      '…and every describedby resolves to a real list (a dangling id is silence)');
-    t.assert(startersCard.indexOf('aria-label="Add 2 Clothing for this trip"') !== -1,
-      'the chip keeps its verb-and-count NAME; the names are the description, not the name');
-    t.assert((startersCard.match(/<button[^>]*gpa-chip/g) || []).length === 2 &&
-      (startersCard.match(/gpa-preview-item/g) || []).length === 3,
-      'the preview is a LIST, not a second control: still exactly two write buttons');
+    // ── Starter SELECTORS + one full-width list ── user request: "improve how
+    //    we show" this block. The old shape was five `flex-wrap` preview
+    //    columns: measured at 138/109/160/126px across three ragged rows in a
+    //    360px side column, a different left border on each, no aggregate
+    //    weight anywhere, and a chip whose press silently wrote every row in the
+    //    category. Now the chips SELECT and one full-width list is both the
+    //    thing you read and the thing you act on.
+    t.assert(startersCard.indexOf('aria-pressed="true"') !== -1 &&
+      (startersCard.match(/aria-pressed="false"/g) || []).length === 1,
+      'the chips are SELECTORS: exactly one is pressed, and it is the one the list shows');
+    t.assert(startersCard.indexOf('aria-controls="gpa-items"') !== -1 &&
+      /<ul class="gpa-items" id="gpa-items">/.test(startersCard),
+      'every chip points aria-controls at the ONE list, and that id resolves (a dangling id is silence)');
+    t.assert(startersCard.indexOf('aria-label="Show the 2 Clothing items"') !== -1,
+      'a chip says what it SHOWS, not what it adds — it no longer writes');
+    t.assert(startersCard.indexOf('Show the 1 Backpack item') !== -1,
+      '…and it counts in the right number: "the 1 Backpack item", not "1 items"');
 
-    // The cap, and it is a measurement: `_detectMissingMandatory` on a cold, wet
-    // night answers 17 rows with **8 in Clothing alone**
-    // (`.freebuff/probe-starter-counts.mjs`), so an uncapped preview would turn
-    // the empty pack's card into a 17-line list in the modal's narrow column.
-    // The overflow must be STATED rather than silently dropped — and the count
-    // is the same total the press writes, so "4 of 7" is never implied.
-    const CAP = 4;
+    // THE load-bearing property: the list and the write read ONE array. If they
+    // ever read two, the card would promise an item and add another. The
+    // `<\/span>` in a regex LITERAL is escaped deliberately: a raw `</` closes
+    // the literal (the `/` is its terminator), so `/…([^<]*)</g` silently
+    // becomes the pattern `…([^<]*)<` and captures a trailing `<`.
+    const listNames = [].concat(startersCard.match(/gpa-item-name" title="([^"]*)"/g) || [])
+      .map((s) => s.replace(/^gpa-item-name" title="|"$/g, ''));
+    t.assert(JSON.stringify(listNames) === JSON.stringify(['Down Parka', 'Liner Gloves']),
+      'the list is exactly the rows the write adds, in the same order (got: '
+        + JSON.stringify(listNames) + ')');
+    t.assert(listNames.every((n) => startersCard.indexOf('>' + n + '</span>') !== -1),
+      'every listed name is also the visible text — the title duplicates it, it does not replace it');
+    t.assert(startersCard.indexOf('gpa-item-wt">450 g') !== -1,
+      'each row carries its own weight, because a name without grams cannot be judged');
+    t.assert(/gpa-chip-wt">540 g/.test(startersCard),
+      'and each CHIP carries its category total, so choosing is a comparison rather than a guess');
+
+    // The DEFAULT selection is the biggest category, not the first one: the
+    // groups arrive in taxonomy order, so "first" is Backpack — a single
+    // daypack — on a block whose whole job is to say "start HERE".
+    t.assert(listNames.indexOf('Kestrel 40') === -1 && listNames.indexOf('Down Parka') !== -1,
+      'a two-category block opens on the LARGER category, not the taxonomy-first one');
+    t.assert(startersCard.indexOf('data-gpa-starter-add="1"') !== -1,
+      'the write is bound to the SELECTED category, so there is never a control that writes a list you cannot see');
+
+    // No cap any more: the list is bounded by what the user opened, and the old
+    // "…and N more" hid rows the press would still write.
     const big = { key: 'Clothing', cat: 'Clothing', label: 'Clothing', items: [] };
     for (let i = 0; i < 7; i++) big.items.push({ name: 'Item ' + i, wt: 100, must: true, rec: false });
     const bigCard = render(Object.assign({}, starterModel, { starters: [big] }));
-    t.assert((bigCard.match(/gpa-preview-item/g) || []).length === CAP,
-      'a big category previews exactly CAP items, not all of them (got '
-        + (bigCard.match(/gpa-preview-item/g) || []).length + ')');
-    t.assert(bigCard.indexOf('gpa-preview-more') !== -1 && bigCard.indexOf('…and 3 more') !== -1,
-      'and the rest are STATED as a count, never silently dropped');
-    t.assert(bigCard.indexOf('gpa-chip-n" aria-hidden="true">7<') !== -1,
-      'the badge still states the TRUE total — the preview is bounded, the press is not');
-    t.assert(bigCard.indexOf('Item 4') === -1 && bigCard.indexOf('Item 6') === -1,
-      'the hidden tail is genuinely not rendered, so it cannot be read by AT twice');
-    const exact = { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
-      items: big.items.slice(0, CAP) };
-    const exactCard = render(Object.assign({}, starterModel, { starters: [exact] }));
-    t.assert(exactCard.indexOf('gpa-preview-more') === -1 && exactCard.indexOf('Item 3') !== -1,
-      'a category that FITS shows every item and no "and N more" line');
-    // Escaping: an item name is user-shaped (the closet holds whatever the user
-    // typed), and it is interpolated into markup.
+    t.assert((bigCard.match(/class="gpa-item"/g) || []).length === 7,
+      'a big category shows EVERY item — nothing hides behind an "and N more" (got '
+        + (bigCard.match(/class="gpa-item"/g) || []).length + ')');
+    t.assert(bigCard.indexOf('gpa-preview-more') === -1 && bigCard.indexOf('Item 6') !== -1,
+      '…and the old overflow line is gone with the cap it belonged to');
+    t.assert(bigCard.indexOf('Add these 7 items') !== -1,
+      'the write states the TRUE count the press will add');
+
+    // A total is never printed without saying how much of it is a FLOOR. One
+    // category with no weights and four with weights is the reported shape.
+    const mixed = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: 'Sun Hoody', wt: 0, must: true, rec: false },
+          { name: 'Hoodie', wt: 300, must: true, rec: false }] },
+      { key: 'Essentials', cat: 'Essentials', label: 'Essentials',
+        items: [{ name: 'Map', wt: 85, must: true, rec: false }] }] }));
+    t.assert(mixed.indexOf('2 items · 300 g known · 1 unweighed') !== -1,
+      'a partly-weighed list says how much of its total is a floor');
+    t.assert(mixed.indexOf('3 items · 385 g known · 1 unweighed') !== -1,
+      'and so does the block total — never a bare sum that reads as the cost of everything');
+    const allDark = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: 'Sun Hoody', wt: 0, must: true, rec: false }] }] }));
+    t.assert(allDark.indexOf('1 item · weights unknown') !== -1 && allDark.indexOf('0 g known') === -1,
+      '"0 g known" is not a measurement anyone took: an all-unweighed set says so instead');
+    t.assert(allDark.indexOf('gpa-chip-wt') === -1,
+      'and a chip with nothing weighed OMITS its weight rather than printing a zero');
+
+    // An unknown weight is a dash, not a blank: the column stays aligned across
+    // rows, and a dash reads as "not known" where a 0 g reads as "weighs nothing".
+    const wtZero = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: 'Tarp', wt: 0, must: true, rec: false }] }] }));
+    t.assert(/gpa-item-wt gpa-item-wt--none">—</.test(wtZero) && wtZero.indexOf('Tarp') !== -1,
+      'a zero/unknown weight is an em dash in the gutter, never a "0 g" claim');
+
+    // Escaping: an item name is USER data (the closet holds whatever the user
+    // typed), and it is interpolated into markup AND into a title attribute.
     const nasty = render(Object.assign({}, starterModel, { starters: [
       { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
         items: [{ name: '<img src=x onerror=alert(1)>', wt: 10, must: true, rec: false }] }] }));
     t.assert(nasty.indexOf('<img src=x') === -1 && nasty.indexOf('&lt;img src=x') !== -1,
       'an item name is escaped at this boundary like every other (XSS)');
-    const wtZero = render(Object.assign({}, starterModel, { starters: [
-      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
-        items: [{ name: 'Tarp', wt: 0, must: true, rec: false }] }] }));
-    t.assert(wtZero.indexOf('gpa-preview-wt') === -1 && wtZero.indexOf('Tarp') !== -1,
-      'a zero/unknown weight shows the name alone rather than a "0 g" claim');
+    t.assert(/gpa-item-name" title="&lt;img src=x/.test(nasty),
+      '…including in the title, which is a TEXT attribute and would otherwise terminate on the quote');
+
 
     // ── The Ultralight SHORTCUT (user request) ──────────────────────────────
     // It replaces the "set it with the chip" punt, and only exists when the host
@@ -2045,6 +2068,16 @@ async function runTests() {
     sbEs.sandbox.window.i18nDict = {
       'widget.gearPack.advice.title': { en: 'Pack advice', es: 'Consejo de mochila' },
       'widget.gearPack.advice.showing': { en: 'Showing {mode}', es: 'Mostrando {mode}' },
+      // The mode's NOUN, which is a different key from the strategy popover's
+      // CHOICE label on purpose: "Showing " + "Show Ultralight" is the shipped
+      // "Showing Show Ultralight". Both are stubbed here so the caption is
+      // measured against the pair it is choosing between.
+      'widget.gearpack.mode.manual': { en: 'Your pack', es: 'Tu mochila' },
+      'widget.gearpack.mode.recommended': { en: 'Recommendations', es: 'Recomendaciones' },
+      'widget.gearpack.mode.ultralight': { en: 'Ultralight', es: 'Ultraligero' },
+      'widget.gearpack.strategy.manual': { en: 'Your pack', es: 'Tu mochila' },
+      'widget.gearpack.strategy.recommended': { en: 'Show Recommendations', es: 'Mostrar recomendaciones' },
+      'widget.gearpack.strategy.ultralight': { en: 'Show Ultralight', es: 'Mostrar ultraliviana' },
       'widget.gearPack.advice.deltaSaves': { en: 'Switching to Ultralight would save {wt}', es: 'Cambiar a Ultraligero ahorraría {wt}' },
       'widget.gearPack.advice.deltaSavesHere': { en: 'Ultralight saves {wt} on this pack', es: 'Ultraligero ahorra {wt} en esta mochila' },
       'widget.gearPack.delta.drops': { en: 'drops', es: 'quita' },
@@ -2053,9 +2086,12 @@ async function runTests() {
     vm.runInContext(stripEsm(adviceSrc), sbEs.sandbox);
     const esCard = sbEs.sandbox.buildGearPackAdviceHtml(withPlan());
     t.assert(esCard.indexOf('Consejo de mochila') !== -1 &&
-      esCard.indexOf('Mostrando Show Ultralight') !== -1 &&
+      esCard.indexOf('Mostrando Ultraligero') !== -1 &&
       esCard.indexOf('Pack advice') === -1,
       'the ES locale renders the dict, not the English literal');
+    t.assert(esCard.indexOf('Mostrar ultraliviana') === -1,
+      'and the caption never quotes the popover\u2019s CHOICE label \u2014 that was the shipped '
+        + '"Mostrando Mostrar ultraliviana"');
     t.assert(esCard.indexOf('Ultraligero ahorra 600 g en esta mochila') !== -1,
       'the weight is interpolated into the localized sentence, in the mode the card is answering');
     t.assert(sbEs.sandbox.buildGearPackAdviceHtml(withPlan({ mode: 'recommended' }))
@@ -2114,9 +2150,37 @@ async function runTests() {
           }
           return out;
         },
+        // The starter WRITE is its own control now, and it is bound only for the
+        // category on screen \u2014 so the double only offers it when that control is
+        // really in the painted HTML, and a test cannot fire a writer the user
+        // could not have pressed.
+        querySelector(sel) {
+          if (sel === '[data-gpa-starter-add]') {
+            const at = /data-gpa-starter-add="(\d+)"/.exec(this._html);
+            if (!at) return null;
+            const add = button('starterAdd');
+            add.getAttribute = (k) => (k === 'data-gpa-starter-add' ? at[1] : null);
+            return add;
+          }
+          if (sel === '[data-gpa-apply]') {
+            return this._html.indexOf('data-gpa-apply') !== -1 ? (this._apply = this._apply || button('apply')) : null;
+          }
+          if (sel === '[data-gpa-undo]') {
+            return this._html.indexOf('data-gpa-undo') !== -1 ? (this._undo = this._undo || button('undo')) : null;
+          }
+          if (sel === '[data-gpa-mode]') {
+            const m = /data-gpa-mode="([^"]*)"/.exec(this._html);
+            if (!m) return null;
+            const mode = button('mode');
+            mode.getAttribute = (k) => (k === 'data-gpa-mode' ? m[1] : null);
+            return mode;
+          }
+          return null;
+        },
         fireApply() { if (handlers.apply) handlers.apply({ stopPropagation() {} }); },
         fireUndo() { if (handlers.undo) handlers.undo({ stopPropagation() {} }); },
         fireStarter(i) { if (handlers['starter' + i]) handlers['starter' + i]({ stopPropagation() {} }); },
+        fireStarterAdd() { if (handlers.starterAdd) handlers.starterAdd({ stopPropagation() {} }); },
         fireMode() { if (handlers.mode) handlers.mode({ stopPropagation() {} }); },
       };
     }
@@ -2186,30 +2250,45 @@ async function runTests() {
     });
     t.assert((starterDock._html.match(/data-gpa-starter="/g) || []).length === 2,
       'the host\'s starter rows arrive grouped into two category chips');
+    // A CHIP PRESS IS NOT A WRITE. This is the whole point of the split: a chip
+    // labelled with a count used to add every row in the category at once.
     starterDock.fireStarter(1);
+    t.assert(starterWrites.length === 0,
+      'pressing a chip only SELECTS — it writes nothing (got '
+        + JSON.stringify(starterWrites.map((w) => w[1].name)) + ')');
+    t.assert(starterOrder.length === 0,
+      '…and it takes no snapshot, because it is not a write to undo');
+    t.assert((starterDock._html.match(/aria-pressed="true"/g) || []).length === 1,
+      'exactly one chip is pressed after the press');
+    t.assert(/aria-pressed="true"[^>]*data-gpa-starter="1"|data-gpa-starter="1"[^>]*aria-pressed="true"/
+      .test(starterDock._html),
+      'and it is the one that was pressed — the selection moved to Clothing');
+    starterDock.fireStarterAdd();
     t.assert(starterOrder[0] === 'snapshot',
-      'a starter captures the snapshot BEFORE its write, like the bulk apply — the Undo must exist first');
+      'the LIST\'S button captures the snapshot BEFORE its write, like the bulk apply — the Undo must exist first');
     t.assert(starterWrites.length === 2 && starterWrites[0][1].name === 'Down Parka' &&
       starterWrites[0][1].category === 'Clothing' && starterWrites[0][1].weight === 450 &&
       starterWrites[1][1].name === 'Liner Gloves' && starterWrites[1][1].rec === true,
       'one press writes exactly that category\'s rows through the ONE checklist writer, tier included');
     t.assert(starterWrites.every((w) => w[0] === 'add'),
       'a starter only ADDS — it never drops anything a pack already holds');
-    // THE preview's load-bearing property, asserted through the REAL press:
-    // what the card PAINTED under chip 1 and what that press WROTE are the same
-    // names, in the same order. A preview that reads a second list is a card
-    // promising one item and adding another — and no per-chip snapshot test can
-    // see it, because each would still be self-consistent.
-    const previewChunks = starterDock._html.split('class="gpa-preview"');
-    const chipOneNames = [].concat(
-      (previewChunks[2] || '').match(/gpa-preview-name">([^<]*)<\/span>/g) || [])
-      .map((s) => s.replace(/^gpa-preview-name">|<\/span>$/g, ''));
-    t.assert(JSON.stringify(chipOneNames) === JSON.stringify(['Down Parka', 'Liner Gloves']),
-      'the painted preview of chip 1 is exactly what its press writes (painted '
-        + JSON.stringify(chipOneNames) + ', wrote '
+    // THE list's load-bearing property, asserted through the REAL press:
+    // what the card PAINTED in the selected list and what that press WROTE are
+    // the same names, in the same order. A list that reads a second array is a
+    // card promising one item and adding another — and no snapshot test can see
+    // it, because each would still be self-consistent.
+    const paintedNames = [].concat(
+      starterDock._html.match(/gpa-item-name" title="([^"]*)"/g) || [])
+      .map((s) => s.replace(/^gpa-item-name" title="|"$/g, ''));
+    t.assert(JSON.stringify(paintedNames) === JSON.stringify(['Down Parka', 'Liner Gloves']),
+      'the painted list of the selected category is exactly what its press writes (painted '
+        + JSON.stringify(paintedNames) + ', wrote '
         + JSON.stringify(starterWrites.map((w) => w[1].name)) + ')');
     t.assert(starterRepaints.length === 1,
-      'and it asks the host to repaint the list it just changed (so the footer follows)');
+      'the WRITE asks the host to repaint the list it just changed (so the footer follows) \u2014 and the '
+      + 'chip SELECT did NOT: it changed nothing about the list, only which category the card shows. '
+      + 'The selection repaints the CARD ITSELF; routing it through the host made the chip a no-op on '
+      + 'any host without a `refresh` (measured in a browser).');
 
     // The mode shortcut lives where the OLD "set it with the chip" note lived —
     // the comparison block, i.e. once there is a pack to compare. So it is
@@ -2242,6 +2321,63 @@ async function runTests() {
     t.assert(/gearPackChecklistMutation\('remove'/.test(adviceCode) &&
       /gearPackChecklistMutation\('add'/.test(adviceCode),
       'its only writes are the checklist writer\'s drop and add actions');
+  });
+
+  await tester.group('Edit Pack modal: the caption names the mode as a NOUN, in both locales', (t) => {
+    // User request: the caption read "Showing Show Recommendations". The card
+    // held ONE label per mode \u2014 the strategy popover's CHOICE \u2014 and dropped it
+    // into "Showing {mode}", so the button\u2019s verb became the sentence\u2019s noun.
+    //
+    // Two dictionary keys per mode now, and these stubs carry the SHIPPED
+    // values from `js/i18n-dict.mjs` verbatim: the caption must use the noun
+    // ("Recommendations"), never the choice ("Show Recommendations"). The gate
+    // that holds this over the whole 12-cell grid is
+    // `scripts/audit-pack-mode-copy.mjs`; this is the same contract at the
+    // surface, in the two languages the user actually reads.
+    const STUB = {
+      'widget.gearPack.advice.showing': { en: 'Showing {mode}', es: 'Mostrando {mode}' },
+      'widget.gearpack.mode.manual': { en: 'Your pack', es: 'Tu mochila' },
+      'widget.gearpack.mode.recommended': { en: 'Recommendations', es: 'Recomendaciones' },
+      'widget.gearpack.mode.ultralight': { en: 'Ultralight', es: 'Ultraligero' },
+      'widget.gearpack.strategy.manual': { en: 'Your pack', es: 'Tu mochila' },
+      'widget.gearpack.strategy.recommended': { en: 'Show Recommendations', es: 'Mostrar recomendaciones' },
+      'widget.gearpack.strategy.ultralight': { en: 'Show Ultralight', es: 'Mostrar ultraliviana' },
+    };
+    const inLocale = (locale, mode) => {
+      const sb = buildSandbox({ storage: { td_locale: locale } });
+      sb.sandbox.window.i18nDict = STUB;
+      vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
+      return sb.sandbox.buildGearPackAdviceHtml({
+        mode,
+        progress: { packed: 2, total: 7 },
+        delta: null,
+        canUndo: false,
+        starters: [],
+        needsForecast: false,
+        canSwitchMode: false,
+      });
+    };
+    const caption = (html) => (html.match(/class="gpa-mode">([^<]*)</) || ['', ''])[1];
+
+    t.assert(caption(inLocale('en', 'recommended')) === 'Showing Recommendations',
+      'the English caption is the shipped "Showing Recommendations", got "'
+        + caption(inLocale('en', 'recommended')) + '"');
+    t.assert(caption(inLocale('en', 'ultralight')) === 'Showing Ultralight',
+      'and the same for Ultralight: ' + caption(inLocale('en', 'ultralight')));
+    t.assert(caption(inLocale('en', 'manual')) === 'Showing Your pack',
+      'manual is unchanged \u2014 its label was ALREADY a noun: ' + caption(inLocale('en', 'manual')));
+    t.assert(caption(inLocale('es', 'recommended')) === 'Mostrando Recomendaciones',
+      'and Spanish gets the noun in Spanish: ' + caption(inLocale('es', 'recommended')));
+    t.assert(caption(inLocale('es', 'ultralight')) === 'Mostrando Ultraligero',
+      'same for Ultralight: ' + caption(inLocale('es', 'ultralight')));
+    for (const locale of ['en', 'es']) {
+      for (const mode of ['recommended', 'ultralight']) {
+        const html = inLocale(locale, mode);
+        t.assert(html.indexOf(STUB['widget.gearpack.strategy.' + mode][locale]) === -1,
+          'the ' + locale + ' ' + mode + ' caption never quotes the popover\u2019s choice label "'
+            + STUB['widget.gearpack.strategy.' + mode][locale] + '"');
+      }
+    }
   });
 
   await tester.group('Edit Pack modal: the advice card\u2019s Ultralight shortcut repaints every caption', async (t) => {
@@ -2295,7 +2431,7 @@ async function runTests() {
     t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
       'the shortcut wrote the mode through the chip\u2019s own seam');
     const after = adviceEl._innerHTML;
-    t.assert(/Showing Show Ultralight/.test(after) && /Showing Your pack/.test(after) === false,
+    t.assert(/Showing Ultralight/.test(after) && /Showing Your pack/.test(after) === false,
       'the advice card names the mode it is now answering');
     t.assert(/Switching to Ultralight/.test(after) === false &&
       /Ultralight (saves|adds)/.test(after),
@@ -2306,6 +2442,75 @@ async function runTests() {
       'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered');
     t.assert(foot.innerHTML !== footBefore,
       'the footer follows the same switch (one seam, whichever control started it)');
+  });
+
+  await tester.group('Edit Pack modal: a pack with no forecast says so instead of captioning a mode', async (t) => {
+    // User report: "gear checklist, when using show recommendations or ultralight.
+    // we are missing the recommendations badge in the rows we used to have".
+    //
+    // The rows are correctly absent, and this group pins WHY rather than the
+    // absence: the pack has ONE gate (`hasWeather` = the weather plugin enabled
+    // AND an API key), and when it is closed `currentStrategy` is forced to
+    // `manual`, so neither auto list runs and no row can be badged. The defect
+    // was that nothing SAID so — the advice card captioned the STORED strategy,
+    // so it named a recommended list over a pack holding no recommendation rows
+    // at all, and offered a shortcut that changed nothing.
+    //
+    // The two sandboxes differ in ONE thing (the plugin flag), which is what makes
+    // the second half a falsifier rather than a restatement: the same stored
+    // strategy captions itself the moment the pack can answer it.
+    const advise = (pluginValue) => {
+      const sb = buildSandbox({
+        storage: {
+          'plugin_weather': pluginValue,
+          'td_gear_pack_strategy': 'recommended',
+          'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }),
+          'td_gear_used_state': JSON.stringify({ Tent: true, Quilt: true }),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+        },
+        gear: [
+          { name: 'Tent', category: 'Shelter', weight: 1200 },
+          { name: 'Quilt', category: 'Sleep', weight: 540 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ],
+      });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      const adviceEl = ov.querySelector('[data-gp-em-advice]');
+      const mainEl = ov.querySelector('[data-gp-em-main]');
+      return { advice: adviceEl._innerHTML, main: mainEl._innerHTML };
+    };
+
+    const gated = advise('false');
+    t.assert(gated.advice.indexOf('data-gp-advice-card') !== -1,
+      'the advice card renders in a gated pack too — the gate is not a teardown');
+    t.assert(/class="gpa-mode">[^<]*Needs a forecast/.test(gated.advice),
+      'the caption states the missing forecast (got: '
+        + (gated.advice.match(/class="gpa-mode">([^<]*)/) || ['', '?'])[1] + ')');
+    t.assert(gated.advice.indexOf('Show Recommendations') === -1,
+      'and it does NOT caption the mode the pack is not running');
+    t.assert(gated.advice.indexOf('data-gpa-mode=') === -1,
+      'with no shortcut it cannot honour');
+    t.assert(gated.advice.indexOf('Switching to Ultralight') === -1 &&
+      gated.advice.indexOf('gpa-headline') === -1,
+      'and no comparison between two auto lists, neither of which is on screen');
+    t.assert(gated.main.indexOf('gp-badge-rec') === -1,
+      'and the checklist carries no recommendation badge at all — the row-level half of the report');
+
+    const open = advise('true');
+    t.assert(/class="gpa-mode">[^<]*Showing Recommendations/.test(open.advice),
+      'with the plugin on, the same stored strategy captions itself — the gate decides, not storage');
+    t.assert(open.advice.indexOf('Needs a forecast') === -1,
+      'and the gate line is gone from the whole card');
+    t.assert(open.main.indexOf('gp-badge-rec') !== -1,
+      'and the recommendation badge the user is missing comes back with the gate open');
   });
 
   await tester.group('Edit Pack modal: an out-of-band list change re-renders the footer', async (t) => {
@@ -2399,7 +2604,7 @@ async function runTests() {
     // that is what they are FOR — while the MODE it answers is the mode that
     // was just set.
     t.assert(adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1 &&
-      adviceEl._innerHTML.indexOf('Showing Show Recommendations') !== -1 &&
+      adviceEl._innerHTML.indexOf('Showing Recommendations') !== -1 &&
       adviceEl._innerHTML.indexOf('Showing Manual') === -1 &&
       /data-gpa-starter="0"/.test(adviceEl._innerHTML),
       'the advice card follows the same change: the new mode is stated, and an empty pack '
@@ -5799,11 +6004,20 @@ async function runTests() {
     t.assert(html.indexOf('&#128085; Worn') !== -1 && html.indexOf('gp-worn-toggle is-worn') !== -1,
       'worn item shows the 👕 Worn pill (slate tint)');
     t.assert(html.indexOf('&#127861; Consumable') !== -1 && html.indexOf('gp-worn-toggle--cons') !== -1,
-      'consumable shows the 🍵 Consumed pill (amber tint) — non-wearable rows get the pill too');
+      'consumable shows the 🍵 Consumable pill (amber tint) — non-wearable rows get the pill too');
     t.assert(html.indexOf('&#128146;') === -1 && html.indexOf('gp-worn-toggle--pack') === -1,
       'the old Pack label + chapel icon + --pack class are gone');
 
     // Click the Carry pill → Worn → Consumable → Carry (full cycle).
+    //
+    // THE PERSISTED VALUE IS `td_gear_worn_state`, and cycle 2 is the whole
+    // point: the map used to be a BOOLEAN, so choosing Consumed wrote `false` —
+    // indistinguishable from Carry — and the actual choice was written to
+    // `window.lastApiResult.totalList[].weightType`, which is the trip RESULT.
+    // The pill therefore showed Consumed until anything re-read the plan, then
+    // snapped back to Carry (user report: "as soon as I pack it. then it changes
+    // the type to 'carried'"). These assertions pin the STORED value, and the
+    // remount below pins that it survives one.
     const card = slot._card;
     const clickPill = (name) => {
       card.fire('click', {
@@ -5817,26 +6031,94 @@ async function runTests() {
     };
     clickPill('Tent');
     let worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
-    let tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
-    t.assert(worn['Tent'] === true && tent.weightType === 'worn',
-      'cycle 1: Carry → Worn (worn state + weightType persisted)');
+    t.assert(worn['Tent'] === true,
+      'cycle 1: Carry → Worn persists to the Counts-As map');
     t.assert(slot._innerHTML.indexOf('&#128085; Worn') !== -1 && slot._innerHTML.indexOf('is-worn') !== -1,
       'cycle 1: pill re-renders as Worn');
 
     clickPill('Tent');
     worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
-    tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
-    t.assert(worn['Tent'] !== true && tent.weightType === 'consumable',
-      'cycle 2: Worn → Consumed (worn cleared, consumable persisted)');
+    t.assert(worn['Tent'] === 'consumable',
+      'cycle 2: Worn → Consumed persists as its OWN value, not as Carry (got ' + JSON.stringify(worn['Tent']) + ')');
     t.assert(slot._innerHTML.indexOf('&#127861; Consumable') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--cons') !== -1,
       'cycle 2: pill re-renders as Consumable');
 
+    /* AND IT SURVIVES A RE-MOUNT, which is the assertion the old contract could
+       not make: it wrote the choice into memory and read it back from memory.
+       A FRESH slot, not the one already rendered — re-reading the same markup
+       would pass even if the value were lost, which is exactly what makes this
+       kind of check worthless. */
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot2);
+    const tentRow = (html) => {
+      const i = html.indexOf('data-gp-item="Tent"');
+      return i === -1 ? '' : html.slice(i, i + 2600);
+    };
+    t.assert(tentRow(slot2._innerHTML).indexOf('&#127861; Consumable') !== -1,
+      'cycle 2: the Consumable choice survives a re-mount into a FRESH slot (still ' + '&#127861; Consumable' + ')',
+      'row after remount: ' + tentRow(slot2._innerHTML).slice(0, 200));
+
     clickPill('Tent');
-    tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
-    t.assert(tent.weightType === 'carry',
-      'cycle 3: Consumed → Carry (back to default)');
+    worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
+    t.assert(worn['Tent'] === false,
+      'cycle 3: Consumable → Carry clears the choice (back to default)');
     t.assert(slot._innerHTML.indexOf('&#127890; Carry') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--carry') !== -1,
       'cycle 3: pill re-renders as Carry');
+  });
+
+  /* PACKING MUST NOT RESET THE COUNTS-AS. The report was "I got this but as soon
+     as I pack it. then it changes the type to 'carried'" — packing a row answers
+     "is it in the bag", the pill answers "how does it count", and a reader who
+     marked five things as worn has just been told the app forgot.
+     
+     The path that lost it: packing a NOT-IN-CLOSET row promotes it to a GHOST,
+     and the ghost record was written as `{cat, wt, layer, must, rec}` — no
+     Counts-As — while `_mergeGhostRows` rehydrated it without one. Measured on
+     the built app: a ghost seeded with `weightType: 'worn'` or
+     `'consumable'` rendered 🎒 Carry. */
+  await tester.group('packing a row keeps its Counts-As (Carry/Worn/Consumable)', (t) => {
+    const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
+
+    /* THE GHOST RECORD CARRIES IT. Asserted on the SOURCE for both halves,
+       because the defect is a field that is simply absent from an object
+       literal — there is no render to inspect, and a ghost that rehydrates
+       without the field is silently Carry. */
+    const toggleGhost = (coreSrc.match(/if \(opts\.missing && !opts\.inCloset && !ghosts\[name\]\) \{[\s\S]*?weightType: opts\.countsAs \|\| _countsAs\(name, opts\.item\)/g) || []).length;
+    t.assert(toggleGhost === 2,
+      'BOTH ghost-writing branches (toggle and set) carry the Counts-As, so a bulk pack cannot reset a type either',
+      'found ' + toggleGhost);
+    t.assert(/weightType: \(gd && \(gd\.weightType \|\| gd\.markedAsWeightType\)\) \|\| ''/.test(coreSrc),
+      'and _mergeGhostRows REHREADS it, so the value survives a reload as well as the render');
+    /* The rehydration is on the GHOST row, which is the object the pill reads —
+       asserted next to the write because a write with no read is a field that
+       goes nowhere, which is the shape this bug had in reverse. */
+    t.assert(/_ghost: true, packed: true,\s*\n\s*\/\/ The Counts-As travels WITH the ghost[\s\S]{0,400}weightType: \(gd &&/.test(coreSrc),
+      'the rehydrated weightType is on the ghost ROW itself, not a sibling');
+
+    /* The Counts-As is ONE decision with ONE reader. Four surfaces used to
+       re-derive it, and each re-derived it slightly differently — a preview
+       counting a Consumed row as base weight while the row's own pill said
+       Consumed is the measured shape of that. */
+    ['GearPackRender.mjs', 'GearPackWidget.mjs', 'ActiveTripFullWidget.mjs'].forEach((f) => {
+      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      const derived = (src.match(/weightType === 'worn' \|\| Number\(it\.weightType\) === 1/g) || []).length
+        + (src.match(/weightType === 'consumable' \|\| Number\(it\.weightType\) === 2/g) || []).length;
+      t.assert(derived === 0,
+        f + ' reads the Counts-As through _countsAs instead of re-deriving it from weightType (' + derived + ' left)');
+    });
+    /* And the resolver PREFERS the stored choice over the item's own field —
+       that order is the fix, not a detail: reading the item first is exactly how
+       a ghost came back as Carry. */
+    t.assert(/function _countsAs\(name, item\)[\s\S]{0,700}?if \(stored === true \|\| stored === 'worn'\) return 'worn';[\s\S]{0,300}?if \(stored === 'consumable'\) return 'consumable';[\s\S]{0,300}?_wtType\(item\)/.test(coreSrc),
+      '_countsAs reads the STORED choice first and the item weightType only as a fallback');
+    /* The pill writes through the one writer. The old handler wrote the worn
+       map AND `window.lastApiResult.totalList[].weightType`, i.e. it persisted
+       Consumed to the trip RESULT, which is re-fetched. */
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(/_setCountsAs\(wName, nextType\);/.test(widgetSrc),
+      'the pill persists through the one writer');
+    t.assert(!/window\.lastApiResult\.totalList\[wi\]\.weightType = nextType/.test(widgetSrc),
+      'and no longer writes the Counts-As into the trip result, which is re-fetched');
   });
 
   await tester.group('Counts-as pill stays on ONE row: min-width + nowrap, never a fixed width', (t) => {
@@ -13443,6 +13725,226 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the optimizer summary resolves the same role key, so both summaries share one vocabulary');
   });
 
+  await tester.group('the Packed Items Summary carries the SAME badges the pack row carries', (t) => {
+    // User report: a summary row read "Sun Hat / Cap  () [NOT IN CLOSET]
+    // carried 45 g" with no recommended badge. The summary carried its OWN copy
+    // of the badge rule and kept only the ghost half, so it silently dropped the
+    // tier the engine had assigned — the two surfaces were the same list
+    // disagreeing about one row.
+    const mk = (o) => Object.assign({
+      _name: o.name, name: o.name, category: o.cat, weight: o.wt,
+      _ghost: !!o.ghost, _must: !!o.must, _layer: { label: 'Active Layer' },
+      _category: o.cat, _subcategory: null,
+    }, o.badge ? { _badge: o.badge } : {});
+    const items = [
+      // The reported row: a ghost the engine recommended, packed from the
+      // recommendation. `must` is what carries the tier onto the ghost.
+      mk({ name: 'Sun Hat / Cap', cat: 'Accessories', wt: 45, ghost: true, must: true }),
+      mk({ name: 'Plain Bandana', cat: 'Accessories', wt: 30, ghost: true }),
+      mk({ name: 'Owned Socks', cat: 'Clothing', wt: 60, badge: 'recommended' }),
+      mk({ name: 'Down Parka', cat: 'Clothing', wt: 450 }),
+    ];
+    const packed = { 'Sun Hat / Cap': true, 'Plain Bandana': true, 'Owned Socks': true, 'Down Parka': true };
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+
+    const rowFor = (name) => {
+      const chunk = html.split('summary-item-row').slice(1)
+        .find((c) => c.indexOf('>' + name + '<') !== -1);
+      return chunk ? chunk.split('sum-item-left')[0] + chunk.split('sum-item-left')[1] : '';
+    };
+    const rec = (name) => /gp-badge-rec/.test(rowFor(name));
+    const missing = (name) => /gp-badge-missing/.test(rowFor(name));
+
+    t.assert(rec('Sun Hat / Cap') && missing('Sun Hat / Cap'),
+      'THE REPORT: a recommended ghost carries BOTH the recommendation and NOT IN CLOSET');
+    t.assert(!rec('Plain Bandana') && missing('Plain Bandana'),
+      'an UNTIERED ghost carries NOT IN CLOSET and no recommendation \u2014 the tier is not invented');
+    t.assert(rec('Owned Socks') && !missing('Owned Socks'),
+      'an owned RECOMMENDED row carries the badge');
+    t.assert(!rec('Down Parka') && !missing('Down Parka'),
+      'the user\u2019s own untiered gear carries no badge at all (this removes a severity, it does not badge every row)');
+    t.assert((html.match(/gp-badge-rec/g) || []).length === 2
+      && (html.match(/gp-badge-missing/g) || []).length === 2,
+      'and the totals add up \u2014 exactly the rows that should be badged are badged');
+
+    // The tooltip is the DICTIONARY\u2019s, so it translates. The pack row used to
+    // carry a hardcoded English sentence for the same badge.
+    t.assert(/gp-badge-missing" title="Packed as a placeholder\. Add it to the closet to make it real\."/
+      .test(html), 'the ghost tooltip is the dict key, in both surfaces');
+
+    // THE structural pin, which is the one that stops it happening again: there
+    // is ONE rule. A summary that carries its own copy can only ever be a stale
+    // half of the row, and nothing in the output can see that \u2014 both are self
+    // consistent. So the assertion is on the OWNERSHIP, not the markup.
+    const src = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+    t.assert((src.match(/_packedRowBadges\(/g) || []).length === 4,
+      'the badge rule has one owner called from both surfaces (the helper + 3 call sites, got '
+        + (src.match(/_packedRowBadges\(/g) || []).length + ')');
+    const sections = src.slice(src.indexOf('function _packSummarySectionsHtml'),
+      src.indexOf('function _tR'));
+    t.assert(sections.indexOf('gp-badge-missing') === -1 && sections.indexOf('_recBadge') === -1,
+      'the summary section renderer holds NO badge markup of its own \u2014 so it cannot drift again');
+  });
+
+
+  await tester.group('Gear Pack v2: a packed row the app cannot weigh is SHOWN, not dropped', (t) => {
+    // User report, verbatim from the Active Trip gear tab: "100% / 15 / 15
+    // items packed for this trip / 0 g pack weight" sitting directly above "No
+    // items packed yet".
+    //
+    // Root cause, reproduced in a browser (not inferred): in MANUAL the two
+    // halves of this card read DIFFERENT seams. The FRACTION comes from
+    // `gearPackChecklistProgress`, whose universe in manual IS the checklist;
+    // the ROWS come from `allItems` (plan u closet u ghosts) narrowed to the
+    // checklist. A checklist name the app holds no record of - the realistic
+    // case being an OWNED item later deleted from the closet, which leaves its
+    // name in `td_gear_checklist` and writes no ghost, because ghosts are only
+    // written for not-owned recommendations - is counted by one half and
+    // rendered by neither.
+    //
+    // A count without the rows is not a summary of a pack. It is two surfaces
+    // disagreeing, which is the exact thing the count was moved ONTO the
+    // checklist to prevent. So every packed name that produced no row becomes
+    // a row, its weight prints as a DASH (a zero is a measurement; this is the
+    // absence of one) and the header states the total as a FLOOR.
+    const ORPHANS = ['Tent', 'Quilt', 'Puffy Jacket', 'Rain Shell', 'Trail Shoes',
+      'Merino Socks', 'Hiking Pants', 'Base Layer', 'Hat', 'Sunglasses', 'Map',
+      'Headlamp', 'First Aid Kit', 'Water Filter', 'Freeze-Dried Meal'];
+    const orphanPacked = ORPHANS.reduce((a, n) => { a[n] = true; return a; }, {});
+
+    // ── THE REPORT ──
+    (function () {
+      const sb = buildSandbox();
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: [],                    // closet, plan and ghosts all empty
+        packed: orphanPacked,            // 15 ticked names
+        progress: { packed: 15, total: 15, pct: 100 },
+      });
+      t.assert(m.packedRows.length === 15,
+        'every packed name the pack list could not resolve still paints a row (got '
+          + m.packedRows.length + ' of 15)');
+      t.assert(m.unresolved === 15 && m.packedRows.every((r) => r.unresolved === true),
+        'and each is flagged unresolved, which is what makes its weight a dash');
+      t.assert(m.totalCount === 15 && m.packedCount === 15,
+        'the counts are NOT double-counted by the sweep - the progress fallback already held them (got '
+          + m.packedCount + '/' + m.totalCount + ')');
+      t.assert(m.state === 'packed' && m.pct === 100,
+        'the state is still "packed", because the user did pack it');
+
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(html.indexOf('gp2-empty') === -1,
+        'THE REPORT: the "No items packed yet" empty state is gone');
+      t.assert((html.match(/wt--unknown/g) || []).length === 15,
+        'all 15 rows print a dash, never a fabricated "0 g" (got '
+          + (html.match(/wt--unknown/g) || []).length + ')');
+      t.assert((html.match(/class="wt wt--unknown">\u2014<\/span>/g) || []).length === 15,
+        'the dash IS the rendered weight, not just a class');
+      t.assert(/with no recorded weight/.test(html),
+        'the header states the total as a FLOOR: "0 g total pack weight (15 with no recorded weight)"');
+      t.assert(html.indexOf('15 / 15') !== -1 && html.indexOf('100%') !== -1,
+        'the count and the percentage are unchanged - the fix adds the rows, it does not argue with the fraction');
+    }());
+
+    // ── The healthy path must be untouched ──
+    // The same sweep, against a closet that DOES carry the weights: not one
+    // dash, not one floor sentence, and the total is the real sum. This is the
+    // anti-no-op floor - a sweep that fires on every row would still satisfy
+    // every assertion above.
+    (function () {
+      const sb = buildSandbox();
+      const items = ORPHANS.map((n, i) => ({ _name: n, category: 'Clothing', weight: 100 + i * 10 }));
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: items, packed: orphanPacked, progress: { packed: 15, total: 15, pct: 100 },
+      });
+      t.assert(m.unresolved === 0 && m.packedRows.length === 15,
+        'a fully resolved pack adds no phantom rows');
+      t.assert(m.totalG === items.reduce((s, it) => s + it.weight, 0),
+        'and its total is the real sum (got ' + m.totalG + ')');
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(html.indexOf('wt--unknown') === -1 && html.indexOf('with no recorded weight') === -1,
+        'no dash and no floor sentence appear on the healthy path');
+    }());
+
+    // ── The MIXED case, which is what a real closet looks like ──
+    // One owned item resolved, one orphan. The floor sentence must carry the
+    // ONE unresolved row, and the real weight must survive beside it.
+    (function () {
+      const sb = buildSandbox();
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: [{ _name: 'Tent', category: 'Shelter', weight: 1200 }],
+        packed: { Tent: true, Quilt: true },
+        progress: { packed: 2, total: 2, pct: 100 },
+      });
+      t.assert(m.packedRows.length === 2 && m.unresolved === 1,
+        'the resolved row and the orphan row share one list');
+      t.assert(m.baseG === 1200 && m.totalCount === 2 && m.packedCount === 2,
+        'the one known weight is kept and the counts stay 2 / 2 (got ' + m.baseG + ' g, '
+          + m.packedCount + '/' + m.totalCount + ')');
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(/\(1 with no recorded weight\)/.test(html),
+        'the floor counts ONLY the rows it could not weigh (got: '
+          + (/with no recorded weight\)/.exec(html) || ['<none>'])[0] + ')');
+    }());
+
+    // ── Why it runs AFTER the progress fallback (a structural pin) ──
+    // Reordering the sweep above the fallback would print 15 / 30, which is a
+    // number no assertion above can produce, so it is pinned on the ORDER.
+    const iFallback = renderSrc.indexOf('countsFromProgress = true');
+    const iSweep = renderSrc.indexOf('var unresolved = 0;')
+    t.assert(iFallback !== -1 && iSweep !== -1 && iFallback < iSweep,
+      'the sweep runs AFTER the progress fallback - reordering it double-counts to 15 / 30');
+    t.assert(/if \(!countsFromProgress\) \{ packedCount\+\+; totalCount\+\+; \}/.test(renderSrc),
+      'and it only touches the counts when the LIST, not the fallback, supplied them');
+  });
+
+  await tester.group('Gear Pack v2: "No pack needed for this day trip" cannot sit above 15 packed rows', (t) => {
+    // Found while measuring the fix above, in a real browser: the orphan case
+    // on a DAY TRIP still lied, one level up. `noPackNeeded` was gated on
+    // `baseG === 0` alone, so a day trip whose packed rows could not be weighed
+    // took the day-trip branch and printed "No pack needed for this day trip"
+    // — a dash instead of a fraction, no floor sentence — DIRECTLY ABOVE the
+    // very rows the user had packed. The rows and the header were describing
+    // two different trips.
+    //
+    // The day-trip state is a CLAIM about the list, so it has to be answered by
+    // the list's own count. A day trip with anything packed has something to
+    // carry, and "0%" would be the same lie the count was moved onto the
+    // checklist to prevent.
+    (function () {
+      const sb = buildSandbox();
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: [],
+        packed: { Tent: true, Quilt: true },
+        progress: { packed: 2, total: 2, pct: 100 },
+        isDayTrip: true,
+      });
+      t.assert(m.state !== 'daytrip',
+        'a day trip with packed rows is NOT in the day-trip state (got ' + m.state + ')');
+      t.assert(m.pct === 100,
+        'it states its real completion instead of a dash (got ' + m.pct + ')');
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(html.indexOf('No pack needed') === -1,
+        'and the card never claims "No pack needed" beside those rows');
+      t.assert(/with no recorded weight/.test(html),
+        'the floor sentence survives the day-trip branch too');
+    }());
+
+    // The state itself is untouched where it is TRUE: a day trip with nothing
+    // packed is still first class, and must keep saying so.
+    (function () {
+      const sb = buildSandbox();
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: [], packed: {}, progress: { packed: 0, total: 0, pct: 0 }, isDayTrip: true,
+      });
+      t.assert(m.state === 'daytrip' && m.tone === 'ok',
+        'a day trip with an empty checklist still reads "No pack needed"');
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(html.indexOf('No pack needed') !== -1 && /gp2-pct--ok">\u2014/.test(html),
+        'with the em dash pill the existing test already pinned');
+    }());
+  });
 
   await tester.group('PR-GP-3: an ABSENT strategy key means `manual` (the honest first-run state)', (t) => {
     // The change under test: only the meaning of an ABSENT key moved. Manual is

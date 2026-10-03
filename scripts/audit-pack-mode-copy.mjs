@@ -41,9 +41,10 @@
  *     while the surface is answering any OTHER mode.
  *   ▪ `cta` — the shortcut that CHANGES the mode: it must be offered exactly
  *     when the host provides a writer and the mode is not already its target.
- *   ▪ `caption` — the mode caption must contain the answering mode's own label
+ *   ▪ `caption` — the mode caption must contain the answering mode's own NOUN
  *     for the locale under test, so a renamed label or a wrong branch cannot
- *     leave it naming another mode.
+ *     leave it naming another mode \u2014 and must NOT contain the mode's control
+ *     label, which is the shipped "Showing Show Recommendations".
  *   ▪ `pair-locale` — every registered key must exist, non-empty, in BOTH
  *     locales; a half-translated pair is a silent contradiction in one language.
  *   ▪ `token-real` — the gate's own mode vocabulary must still occur in that
@@ -111,15 +112,48 @@ export const MODE_TOKENS = {
     // badges every layer the plan asks for and appears in a dozen strings that
     // have nothing to do with a strategy. The sweep was built with it in and
     // flagged `recActive` / `badge.recommended` / `recReason.recommended` — the
-    // detector was wrong, not the copy.
-    recommended: ['Show Recommendations'],
+    // detector was wrong, not the copy. "Recommendations" (plural, the NOUN) is a
+    // DIFFERENT word and is listed here: the caption speaks in nouns, and a
+    // detector that only knew the choice labels could not see it name a mode.
+    recommended: ['Show Recommendations', 'Recommendations'],
     ultralight: ['Show Ultralight', 'Ultralight'],
   },
   es: {
     manual: ['Tu mochila'],
-    recommended: ['Mostrar recomendaciones'],
+    recommended: ['Mostrar recomendaciones', 'Recomendaciones'],
     ultralight: ['Mostrar ultraliviana', 'Ultraligero', 'ultraligero'],
   },
+};
+
+/**
+ * The mode's name as a NOUN \u2014 the dictionary key, per mode.
+ *
+ * A mode has two labels and they are not interchangeable: `strategy.*` is the
+ * popover's CHOICE, which is an instruction ("Show Recommendations"), and this
+ * is the same mode as a THING. The advice caption is "Showing {mode}", a
+ * statement about the list on screen, and it was built from the choice \u2014 so it
+ * shipped the user-reported "Showing Show Recommendations" in both locales.
+ *
+ * This map is what the `caption` rule checks, and it is checked in BOTH
+ * directions: the caption must contain the noun, and it must NOT contain the
+ * choice label where the two differ. Containment alone cannot catch the shipped
+ * defect \u2014 "Show Recommendations" CONTAINS "Recommendations" \u2014 so a caption in
+ * the wrong form would have satisfied a substring test.
+ *
+ * It is DATA rather than a convention so the gate fails loudly if a mode gains a
+ * caption and nobody registers its noun form here.
+ */
+export const MODE_NOUN_KEYS = {
+  manual: 'widget.gearpack.mode.manual',
+  recommended: 'widget.gearpack.mode.recommended',
+  ultralight: 'widget.gearpack.mode.ultralight',
+};
+
+/** The mode's CHOICE label \u2014 the popover's own key, per mode. */
+export const MODE_CHOICE_KEYS = {
+  manual: 'widget.gearpack.strategy.manual',
+  recommended: 'widget.gearpack.strategy.recommended',
+  ultralight: 'widget.gearpack.strategy.ultralight',
 };
 
 /**
@@ -156,9 +190,41 @@ export const LABEL_LITERALS = {
  * so every entry here is a decision somebody had to make on the record.
  */
 export const MODE_WORDED = {
-  'widget.gearpack.strategy.manual': { kind: 'label', reason: 'the menu label for the base list' },
-  'widget.gearpack.strategy.recommended': { kind: 'label', reason: 'the menu label for the engine list' },
-  'widget.gearpack.strategy.ultralight': { kind: 'label', reason: 'the menu label for the trimmed list' },
+  'widget.gearpack.strategy.manual': {
+    kind: 'label',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the strategy POPOVER renders these three, not the advice card \u2014 which '
+      + 'is the point of splitting them: while the caption borrowed them, this grid resolved all '
+      + 'three by accident, so the grid could not tell a card naming a mode from a card quoting a '
+      + 'radio. The check runs in the other direction now: the exemption FAILS the moment an '
+      + 'advice-card cell resolves one, which is the shipped defect returning',
+    reason: 'the menu label for the base list',
+  },
+  'widget.gearpack.strategy.recommended': {
+    kind: 'label',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'see `widget.gearpack.strategy.manual` \u2014 the popover owns the choice labels',
+    reason: 'the menu label for the engine list',
+  },
+  'widget.gearpack.strategy.ultralight': {
+    kind: 'label',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'see `widget.gearpack.strategy.manual` \u2014 the popover owns the choice labels',
+    reason: 'the menu label for the trimmed list',
+  },
+  'widget.gearpack.mode.manual': {
+    kind: 'label',
+    reason: 'the mode as a NOUN, for sentences about the list rather than offering it',
+  },
+  'widget.gearpack.mode.recommended': {
+    kind: 'label',
+    reason: 'the mode as a NOUN; without it the caption could only borrow the choice label '
+      + '"Show Recommendations" and render "Showing Show Recommendations"',
+  },
+  'widget.gearpack.mode.ultralight': {
+    kind: 'label',
+    reason: 'the mode as a NOUN, for the same reason as the recommended pair above',
+  },
   'widget.gearPack.advice.showing': {
     kind: 'caption',
     reason: 'states the mode the card is answering, so it must be that mode',
@@ -444,6 +510,8 @@ export function runAudit(dict, opts = {}) {
   const locales = opts.locales || LOCALES;
   const registry = opts.modeWorded || MODE_WORDED;
   const tokens = opts.modeTokens || MODE_TOKENS;
+  const nounKeys = opts.modeNounKeys || MODE_NOUN_KEYS;
+  const choiceKeys = opts.modeChoiceKeys || MODE_CHOICE_KEYS;
   const legacy = opts.legacyLiterals || LEGACY_LITERALS;
   const cellFloor = opts.cellFloor === undefined ? CELL_FLOOR : opts.cellFloor;
   const requiredCells = opts.requiredCells || REQUIRED_CELLS;
@@ -492,12 +560,41 @@ export function runAudit(dict, opts = {}) {
     // The caption must name the mode it is answering, in this locale's words.
     const caption = cell.resolved.find((r) => registry[r.key] && registry[r.key].kind === 'caption');
     if (caption) {
-      const label = (dict[cell.locale] || {})['widget.gearpack.strategy.' + cell.mode] || '';
+      // The NOUN, not the choice: the caption describes the list on screen, and
+      // the choice label is an instruction aimed at a control. See
+      // `MODE_NOUN_KEYS` \u2014 the two used to be one key, which is the defect.
+      const nounKey = nounKeys[cell.mode];
+      const label = nounKey ? ((dict[cell.locale] || {})[nounKey] || '') : '';
+      const choiceKey = choiceKeys[cell.mode];
+      const choice = choiceKey ? ((dict[cell.locale] || {})[choiceKey] || '') : '';
       const named = modesNamedIn(caption.value, cell.locale, tokens);
-      if (label && caption.value.indexOf(label) === -1) {
+      // Case-insensitively: a translator is free to sentence-case a noun, and
+      // Spanish's own noun ("Recomendaciones") is not even a substring of its
+      // choice label ("Mostrar recomendaciones"), so a case-sensitive test would
+      // report the two forms as unrelated vocabulary.
+      const has = (needle) => Boolean(needle)
+        && caption.value.toLowerCase().indexOf(String(needle).toLowerCase()) !== -1;
+      if (!nounKey) {
         findings.push(finding('caption', cell, {
           key: caption.key, value: caption.value,
-          fix: 'the caption does not contain this mode\u2019s label (' + label + ')',
+          fix: 'no noun label is registered for ' + cell.mode
+            + ' in MODE_NOUN_KEYS \u2014 a caption the gate cannot check is not a caption it guards',
+        }));
+      } else if (label && !has(label)) {
+        findings.push(finding('caption', cell, {
+          key: caption.key, value: caption.value,
+          fix: 'the caption does not contain this mode\u2019s noun label (' + label + ')',
+        }));
+      } else if (choice && choice.toLowerCase() !== label.toLowerCase() && has(choice)) {
+        // Containment cannot catch this on its own \u2014 "Show Recommendations"
+        // contains "Recommendations" \u2014 so the shipped string has to be refused
+        // by name. Manual is exempt for a measured reason, not a convenience:
+        // ITS label is already a noun in both locales ("Your pack" / "Tu
+        // mochila"), so the caption has nothing else to say.
+        findings.push(finding('caption', cell, {
+          key: caption.key, value: caption.value,
+          fix: 'the caption quotes this mode\u2019s CHOICE label (' + choice + ') \u2014 a caption '
+            + 'states what is shown, it does not repeat the button that offers it',
         }));
       } else if (named.some((m) => m !== cell.mode)) {
         findings.push(finding('caption', cell, {
