@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -33,6 +33,35 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 // One builder for all three call sites. They had drifted into three
 // hand-written copies of the same chip, which is how the ghost row ended up
 // with a different tooltip from the plain one.
+/**
+ * The Counts-As pill's vocabulary — ONE list, asked by both render sites.
+ *
+ * The pill states what an item COUNTS AS in this pack (Carry 🎒 · Worn 👕 ·
+ * Consumable 🍵), and it is a class, not a past event: the shipped label read
+ * "Consumed" while its own tooltip read "Counts As: Consumable", so one control
+ * stated two different things about the same row (user report: "instead of
+ * consumed, it should say consumible"). The two render sites — the pack list row
+ * and the Pack Summary dock — each carried their own hand-written copy of the
+ * three-way vocabulary, which is how they drifted (one said "Carried in pack",
+ * the other "Carry"), so the wording now lives here once.
+ *
+ * The STORED value is untouched: the cycle writes `weightType`
+ * (carry / worn / consumable), so this is a label change with no migration.
+ * The weight-breakdown metric ("In Bag / Worn / Consumed / Total") is a
+ * different statement — an aggregate BUCKET of weight, not an item's class —
+ * and deliberately keeps its own word.
+ */
+export function countsAsPill(countsAs) {
+  var type = (countsAs === 'worn' || countsAs === 'consumable') ? countsAs : 'carry';
+  if (type === 'worn') {
+    return { cls: ' is-worn', label: '&#128085; Worn', word: 'Worn' };
+  }
+  if (type === 'consumable') {
+    return { cls: ' gp-worn-toggle--cons', label: '&#127861; Consumable', word: 'Consumable' };
+  }
+  return { cls: ' gp-worn-toggle--carry', label: '&#127890; Carry', word: 'Carried in pack' };
+}
+
 function _recBadge(reason) {
   var label = resolveText('widget.gearPack.badge.recommended', 'Recommended');
   var tip = reason ? (label + ' \u00b7 ' + reason) : label;
@@ -98,10 +127,15 @@ function _tierWord(which) {
       var wt = gearRowWeight(it);
       var weightKey = _checklistKeyFor(wo, name);
       if (wo && wo[weightKey] != null) wt = Number(wo[weightKey]) || 0;
-      var stateKey = _checklistKeyFor(wornState, name);
-      var role = 'packed';
-      if (wornState[stateKey] === true || _wtType(it) === 'worn') role = 'worn';
-      else if (_wtType(it) === 'consumable') role = 'consumable';
+      /* The Counts-As resolver's vocabulary is 'carry' | 'worn' | 'consumable';
+         this model's is 'packed' | 'worn' | 'consumable', because `role` has
+         always been compared against 'packed' everywhere downstream. The
+         translation happens HERE, at the boundary, so every consumer below keeps
+         one meaning rather than a second one that starts as 'carry' and has to
+         be renamed in a dozen places (and is exactly the kind of vocabulary
+         drift that made a Carry row render as Worn). */
+      var countsAs = _countsAs(name, it);
+      var role = countsAs === 'carry' ? 'packed' : countsAs;
       if (role === 'worn') wornWt += wt;
       else if (role === 'consumable') consWt += wt;
       else packedWt += wt;
@@ -1093,10 +1127,25 @@ function _tierWord(which) {
         // pill is now a real button (user: "gp-worn-toggle is-worn is not
         // working — the button I mean") — it used to be an aria-hidden hint.
         var wornRowKey = match ? (match.name || match.item || '') : m._name;
-        var mWornExplicit = wornState[wornRowKey] != null ? wornState[wornRowKey] : null;
-        var mIsWorn = match
-          ? ((wornState[wornRowKey] === true) || (_wtType(match) === 'worn'))
-          : (mWornExplicit != null ? !!mWornExplicit : mWornCls);
+        /* ONE resolver, for the pill AND the role this row plays. The pill used
+           to read the worn map with a RAW index (`wornState[wornRowKey]`) while
+           the packed row read it through `_checklistKeyFor` — two spellings of
+           one lookup, so a row whose stored key was not byte-identical to its
+           rendered name showed one Counts-As on the recommendation row and a
+           DIFFERENT one the moment it was packed. `_countsAs` also prefers the
+           stored choice over the item's own `weightType`, which is what lets a
+           ghost keep what the reader picked for it. */
+        var mCountsAs = _countsAs(wornRowKey, match || m);
+        /* A recommendation row with no closet match has no item to carry a
+           `weightType`, so the layer heuristic (`mWornCls`) is the ONLY default
+           it has. It is used ONLY as a fallback for a name with no stored
+           choice — never to overrule one, which is what let a row read Worn on
+           the recommendation and Carry the moment it was packed. */
+        var mIsWorn = mCountsAs === 'worn'
+          || (mCountsAs === 'carry' && !match && mWornCls);
+        // The pill's own vocabulary (countsAsPill) — a worn-by-clothing row is
+        // 'worn' even when the persisted Counts-As says 'carry'.
+        var mPill = countsAsPill(mIsWorn ? 'worn' : mCountsAs);
         var mTitle = match
           ? 'In your gear closet — not packed. Click Pack to add it.'
           : 'Not found in your gear closet. Click to add. (' + (mWornCls ? 'Worn on body' : 'Carried in pack') + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
@@ -1182,7 +1231,7 @@ function _tierWord(which) {
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + (mIsWorn ? 'Worn' : (_wtType(match || m) === 'consumable' ? 'Consumed' : 'Carried in pack')) + ' \u2014 click to change">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
+          '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + mPill.word + ' \u2014 click to change">' + mPill.label + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
@@ -1289,19 +1338,18 @@ function _tierWord(which) {
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
         // and never crashes on a non-string flag (seen: WidgetRegistry
         // mountProfile threw on (1).toLowerCase).
-        var wornKey = _checklistKeyFor(wornState, g._name);
-        var isWorn = (wornState[wornKey] === true) || (_wtType(g) === 'worn');
+        var countsAsType = _countsAs(g._name, g);
+        var isWorn = countsAsType === 'worn';
 
         // Counts-as pill (user request): EVERY item shows how it counts
-        // toward the pack — Carry (🎒 backpack), Worn (👕), Consumed (🍵) —
-        // matching the weight-breakdown palette instead of a Pack/Worn
-        // toggle. Clicking cycles Carry → Worn → Consumed.
-        var countsAsType = isWorn ? 'worn' : (_wtType(g) === 'consumable' ? 'consumable' : 'carry');
-        var countsAsCls = countsAsType === 'worn' ? ' is-worn' : (countsAsType === 'consumable' ? ' gp-worn-toggle--cons' : ' gp-worn-toggle--carry');
-        var countsAsLabel = countsAsType === 'worn' ? '&#128085; Worn' : (countsAsType === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry');
+        // toward the pack — Carry (🎒 backpack), Worn (👕), Consumable (🍵) —
+        // matching the weight-breakdown palette instead of a Pack/Worn toggle.
+        // Clicking cycles Carry → Worn → Consumable. The vocabulary is
+        // `countsAsPill`, shared with the pack list row so the two cannot drift.
+        var countsAsP = countsAsPill(countsAsType);
         var wornBtnHtml =
-          '<span class="gp-worn-toggle' + countsAsCls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + (countsAsType.charAt(0).toUpperCase() + countsAsType.slice(1)) + ' — click to change">' +
-            countsAsLabel +
+          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + countsAsP.word + ' — click to change">' +
+            countsAsP.label +
           '</span>';
 
         var gSub = _rowSub(g, false, canonSubs);
@@ -1690,8 +1738,13 @@ function _tierWord(which) {
       if (!_packedKeyHas(packedKeys, nm)) continue;
       packedCount++;
       var row = { name: nm, icon: it._thumb || _thumb(it), wt: wt, tag: '' };
-      var isWorn = wornState[_checklistKeyFor(wornState, nm)] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
-      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      /* ONE resolver for base weight, so the mini preview can never disagree
+         with the pill beside it: the pill reads `_countsAs`, and a preview that
+         re-derived worn/consumed from `weightType` alone counted a Consumed row
+         as base weight. */
+      var nmCountsAs = _countsAs(nm, it);
+      var isWorn = nmCountsAs === 'worn';
+      var isCons = nmCountsAs === 'consumable';
       if (isWorn) { wornG += wt; row.tag = 'worn'; wornRows.push(row); }
       else if (isCons) { consG += wt; row.tag = 'cons'; consRows.push(row); }
       else {
