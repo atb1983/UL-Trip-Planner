@@ -28,7 +28,14 @@ function ok(label, cond, detail) {
 }
 
 async function launchAny() {
-  const tries = [{}, { channel: 'msedge' }, { channel: 'chrome' }];
+  const fs = require('fs');
+  // Playwright's own chromium build is the reliable one here (same trick the
+  // other probes use); a missing system Chrome is a fallback, not the path.
+  const CACHED = '/Users/alex/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/'
+    + 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const tries = [];
+  if (fs.existsSync(CACHED)) tries.push({ executablePath: CACHED });
+  tries.push({}, { channel: 'msedge' }, { channel: 'chrome' });
   let last = null;
   for (const a of tries) {
     try { return await chromium.launch(Object.assign({ headless: true }, a)); }
@@ -90,12 +97,20 @@ const READ = () => {
     const risks = canvas.querySelector('#td-env-risks');
     const countEl = canvas.querySelector('#td-env-risks-count');
     const first = chips[0];
+    // Which chip is pressed, by IDENTITY (its own attribute) rather than by
+    // position: `activeScope` is what the user sees selected, and an index here
+    // silently robs every assertion below of meaning the moment a chip is added.
+    const active = chips.find((c) => c.classList.contains('active'));
+    const tripChip = chips.find((c) => c.getAttribute('data-scope') === 'all') || null;
     return {
       chipCount: chips.length,
       labels: chips.map((c) => String(c.textContent).replace(/\s+/g, ' ').trim()),
-      activeIdx: chips.findIndex((c) => c.classList.contains('active')),
+      activeIdx: chips.indexOf(active),
+      activeScope: active ? (active.getAttribute('data-scope') || ('day:' + active.getAttribute('data-date'))) : null,
+      order: chips.map((c) => c.getAttribute('data-scope') || ('day:' + (c.getAttribute('data-date') || '?'))),
       allIsFirst: !!first && first.getAttribute('data-scope') === 'all',
-      allAria: first ? first.getAttribute('aria-label') : null,
+      allAria: tripChip ? tripChip.getAttribute('aria-label') : null,
+      allLabel: tripChip ? String(tripChip.textContent).replace(/\s+/g, ' ').trim() : null,
       stripRows: strip ? new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size : null,
       stripOverflow: strip ? getComputedStyle(strip).overflowX : null,
       temp: temp ? String(temp.textContent) : null,
@@ -113,26 +128,37 @@ const READ = () => {
       widest: chips.length ? Math.round(chips.reduce((a, c) => Math.max(a, c.getBoundingClientRect().width), 0)) : 0,
       // The ALL chip must sit in the same box height as the day chips — a first
       // chip that is taller/shorter than its neighbours reads as a broken row.
-      allBox: first ? [Math.round(first.getBoundingClientRect().width),
-        Math.round(first.getBoundingClientRect().height)] : null,
-      dayBox: chips[1] ? [Math.round(chips[1].getBoundingClientRect().width),
-        Math.round(chips[1].getBoundingClientRect().height)] : null,
+      allBox: tripChip ? [Math.round(tripChip.getBoundingClientRect().width),
+        Math.round(tripChip.getBoundingClientRect().height)] : null,
+      dayBox: (function () {
+        const d = chips.find((c) => (c.getAttribute('data-date') || '') !== '');
+        return d ? [Math.round(d.getBoundingClientRect().width), Math.round(d.getBoundingClientRect().height)] : null;
+      })(),
       rowHidden: row ? row.hidden : null,
     };
   };
 
   const out = {};
   out.all = snap();
-  const tapIdx = (i) => {
+  // Tap by identity: the aggregate chip by its scope, a day chip by its date.
+  const tapScope = (scope) => {
     const strip = canvas.querySelector('#td-env-day-strip');
-    const chip = strip.querySelectorAll('button')[i];
+    const chip = Array.prototype.slice.call(strip.querySelectorAll('button'))
+      .find((c) => c.getAttribute('data-scope') === scope);
     if (chip) chip.click();
   };
-  tapIdx(2); // day 2
+  const tapDay = (n) => {
+    const strip = canvas.querySelector('#td-env-day-strip');
+    const days = Array.prototype.slice.call(strip.querySelectorAll('button'))
+      .filter((c) => (c.getAttribute('data-date') || '') !== '');
+    if (days[n]) { out['tappedDay' + (n + 1)] = days[n].getAttribute('data-date'); days[n].click(); }
+    return out;
+  };
+  tapDay(1); // day 2
   out.day2 = snap();
-  tapIdx(0); // back to ALL
+  tapScope('all'); // back to the whole trip
   out.backToAll = snap();
-  tapIdx(1); // day 1
+  tapDay(0); // day 1
   out.day1 = snap();
   return out;
 };
@@ -151,34 +177,39 @@ const READ = () => {
   const out = await page.evaluate(READ);
   console.log('\n' + JSON.stringify(out, null, 2));
 
-  ok('the strip renders the ALL chip + 3 day chips',
-    out.all.chipCount === 4 && out.all.allIsFirst, JSON.stringify(out.all.labels));
+  ok('the strip renders the aggregate (TRIP) chip + a NOW chip + 3 day chips',
+    out.all.chipCount === 5 && /(^|,)all(,|$)/.test(out.all.order.join(',')),
+    JSON.stringify(out.all.order));
+  ok('the aggregate chip is LABELLED "Trip" (user: "rename ALL to Trip")',
+    out.all.allLabel === 'Trip', JSON.stringify(out.all.allLabel));
+  ok('…and its accessible name states the scope it selects, not the retired "All days"',
+    out.all.allAria === 'Whole trip', JSON.stringify(out.all.allAria));
   ok('the strip is still ONE scrollable row',
     out.all.stripRows === 1 && out.all.stripOverflow === 'auto', out.all.stripRows + '/' + out.all.stripOverflow);
-  ok('ALL is active by default', out.all.activeIdx === 0, String(out.all.activeIdx));
-  ok('the ALL chip has an accessible name', !!out.all.allAria, out.all.allAria);
-  ok('the ALL chip sits in the same box as the day chips',
+  ok('the whole TRIP is the default scope', out.all.activeScope === 'all', String(out.all.activeScope));
+  ok('the TRIP chip sits in the same box as the day chips',
     !!out.all.allBox && !!out.all.dayBox && out.all.allBox[1] === out.all.dayBox[1],
     JSON.stringify([out.all.allBox, out.all.dayBox]));
-  ok('ALL: the banner states the window range', out.all.temp === '11–36°C', out.all.temp);
-  ok('ALL: the caption says the window is variable',
+  ok('TRIP scope: the banner states the window range', out.all.temp === '11–36°C', out.all.temp);
+  ok('TRIP scope: the caption says the window is variable',
     out.all.cond === 'Variable conditions across the window', out.all.cond);
-  ok('ALL: both window hazards are listed', out.all.weatherRisks === 2,
+  ok('TRIP scope: both window hazards are listed', out.all.weatherRisks === 2,
     out.all.weatherRisks + ' | ' + out.all.riskText);
 
-  ok('day 2 tap: that chip is the active one', out.day2.activeIdx === 2, String(out.day2.activeIdx));
+  ok('day 2 tap: THAT chip is the active one (by its own date, not "not the trip")',
+    out.day2.activeScope === 'day:' + out.tappedDay2, String(out.day2.activeScope) + ' vs day:' + out.tappedDay2);
   ok('day 2 tap: the banner states that DAY\u2019s range', out.day2.temp === '11–20°C', out.day2.temp);
   ok('day 2 tap: the caption is that day\u2019s own condition', out.day2.cond === 'Rain', out.day2.cond);
   ok('day 2 tap: only that day\u2019s weather hazard is listed', out.day2.weatherRisks === 1,
     String(out.day2.weatherRisks));
 
-  ok('back to ALL: the window returns',
-    out.backToAll.activeIdx === 0 && out.backToAll.temp === '11–36°C'
+  ok('back to TRIP: the window returns',
+    out.backToAll.activeScope === 'all' && out.backToAll.temp === '11–36°C'
       && out.backToAll.weatherRisks === 2,
     JSON.stringify([out.backToAll.activeIdx, out.backToAll.temp, out.backToAll.weatherRisks]));
-  ok('day 1 is its own scope, not ALL',
-    out.day1.activeIdx === 1 && out.day1.temp === '12–22°C' && out.day1.cond === 'Clear',
-    JSON.stringify([out.day1.activeIdx, out.day1.temp, out.day1.cond]));
+  ok('day 1 is its own scope, not the whole trip',
+    out.day1.activeScope === 'day:' + out.tappedDay1 && out.day1.temp === '12–22°C' && out.day1.cond === 'Clear',
+    JSON.stringify([out.day1.activeScope, out.day1.temp, out.day1.cond]));
   ok('the trip\u2019s start date was never touched by any tap',
     out.all.startDate === out.day2.startDate && out.day2.startDate === out.backToAll.startDate
       && out.backToAll.startDate === out.day1.startDate,

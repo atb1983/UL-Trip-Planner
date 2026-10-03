@@ -31,7 +31,14 @@ function ok(label, cond, detail) {
 }
 
 async function launchAny() {
-  const tries = [{}, { channel: 'msedge' }, { channel: 'chrome' }];
+  const fs = require('fs');
+  // Playwright's own chromium build is the reliable one here (same trick the
+  // other probes use); a missing system Chrome is a fallback, not the path.
+  const CACHED = '/Users/alex/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/'
+    + 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const tries = [];
+  if (fs.existsSync(CACHED)) tries.push({ executablePath: CACHED });
+  tries.push({}, { channel: 'msedge' }, { channel: 'chrome' });
   let last = null;
   for (const a of tries) {
     try { return await chromium.launch(Object.assign({ headless: true }, a)); }
