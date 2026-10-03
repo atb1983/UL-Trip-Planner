@@ -302,6 +302,12 @@
         // under the same sub across reloads.
         subcategory: (gd && gd.sub) ? String(gd.cat || 'Essentials') + '>' + gd.sub : undefined,
         weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
+        // The Counts-As travels WITH the ghost. Without it a packed NOT-IN-CLOSET
+        // row is unconditionally 🎒 Carry: the reader picked Worn or Consumed on
+        // the recommendation row, packing promoted the row to a ghost, and the
+        // type went with the recommendation — measured, a ghost seeded with
+        // `weightType: 'worn'` or `'consumable'` rendered Carry.
+        weightType: (gd && (gd.weightType || gd.markedAsWeightType)) || '',
         // Re-attach the missing row's essential flag (persisted on
         // ghost-pack) so the ghost keeps the MUST badge next to NOT IN
         // CLOSET across reloads, and its layer so the row strips + buckets
@@ -2809,10 +2815,54 @@
   // Worn state is separate from packing: an item can be packed and still be
   // carried/worn rather than counted as pack base weight. Persist the boolean
   // through Core so all Gear Pack surfaces share the same key and shape.
+  //
+  // IT IS NOW A THREE-STATE VALUE, and the shape widened rather than a second key
+  // being added, because this map is already the pack's own Counts-As store:
+  //   `true`             → worn     (every pre-existing value; unchanged)
+  //   `false` / absent   → carry    (every pre-existing value; unchanged)
+  //   `'consumable'`     → consumed (the case that had nowhere to live)
+  //
+  // Why "Consumed" needed a home at all: the pill offered Carry → Worn →
+  // Consumed, but `_setWornState` only ever wrote a BOOLEAN, so choosing
+  // Consumed wrote `false` — indistinguishable from Carry — and the pill's
+  // consumable state lived on `window.lastApiResult.totalList[].weightType`,
+  // which is the current RESULT, not the closet. So the choice was lost on the
+  // next render, and every surface that decided base weight re-read the item's
+  // own `weightType` and agreed with itself while disagreeing with the pill.
+  // Keeping `true`/`false` valid means nothing already on disk moves.
   function _setWornState(name, worn) {
+    return _setCountsAs(name, worn === true ? 'worn' : 'carry');
+  }
+
+  /** The Counts-As of a row: 'carry' | 'worn' | 'consumable'.
+   *
+   *  THE OVERRIDE WINS OVER THE ITEM, and the item's own `weightType` is the
+   *  fallback. That order is the fix: the row's stored map entry is what the
+   *  reader just chose, while `weightType` is a default that may have been set
+   *  in the closet or by the engine. Reading the item first is exactly how a
+   *  ghost re-rendered as Carry, and reading the map second is exactly how
+   *  "Consumed" could not be remembered.
+   *
+   *  `item` is optional \u2014 a caller with only a name (a ghost, a chip, a summary
+   *  row) still gets the override. */
+  function _countsAs(name, item) {
+    var map = _getWornState() || {};
+    var key = name ? _checklistKeyFor(map, name) : '';
+    var stored = key ? map[key] : undefined;
+    if (stored === true || stored === 'worn') return 'worn';
+    if (stored === 'consumable') return 'consumable';
+    var t = '';
+    try { t = _wtType(item); } catch (_) { t = ''; }
+    if (t === 'worn' || t === 'consumable') return t;
+    return 'carry';
+  }
+
+  /** Write the Counts-As. ONE writer, so no surface can invent a fourth value. */
+  function _setCountsAs(name, type) {
     if (!name) return _getWornState();
     var state = _getWornState();
-    state[name] = worn === true;
+    var key = _checklistKeyFor(state, name) || name;
+    state[key] = (type === 'worn') ? true : (type === 'consumable' ? 'consumable' : false);
     _writeGearMap('td_gear_worn_state', state);
     return state;
   }
@@ -4388,7 +4438,12 @@
             // (not essential) row keeps its RECOMMENDED badge across reloads
             // instead of degrading to the bare NOT-IN-CLOSET identity. An
             // older ghost has no `rec` and keeps its previous rendering.
-            rec: opts.rec ? true : undefined
+            rec: opts.rec ? true : undefined,
+            // And the Counts-As the row carried. `opts.countsAs` is the pill's
+            // own reading of the row AT THE MOMENT OF PACKING, which is the
+            // only place it exists: the recommendation object is discarded the
+            // moment the row becomes a ghost. Read it here or lose it.
+            weightType: opts.countsAs || _countsAs(name, opts.item)
           };
         }
       } else {
@@ -4419,7 +4474,11 @@
             wt: Number(opts.weight) || _typicalWeight(opts.item || { name: name }),
             layer: opts.layer,
             must: opts.must ? true : undefined,
-            rec: opts.rec ? true : undefined
+            rec: opts.rec ? true : undefined,
+            // Same reason as `toggle`: a ghost with no Counts-As is always
+            // Carry, so a bulk pack would reset the type of every row it
+            // touched \u2014 the same defect one row at a time.
+            weightType: opts.countsAs || _countsAs(name, opts.item)
           };
         }
       } else {
@@ -4690,4 +4749,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };

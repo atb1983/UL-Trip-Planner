@@ -69,6 +69,9 @@ const FIXTURE_DICT = {
     'widget.gearpack.strategy.manual': 'Your pack',
     'widget.gearpack.strategy.recommended': 'Show Recommendations',
     'widget.gearpack.strategy.ultralight': 'Show Ultralight',
+    'widget.gearpack.mode.manual': 'Your pack',
+    'widget.gearpack.mode.recommended': 'Recommendations',
+    'widget.gearpack.mode.ultralight': 'Ultralight',
     'widget.gearPack.advice.showing': 'Showing {mode}',
     'widget.gearPack.advice.deltaSaves': 'Switching to Ultralight would save {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
@@ -84,6 +87,9 @@ const FIXTURE_DICT = {
     'widget.gearpack.strategy.manual': 'Tu mochila',
     'widget.gearpack.strategy.recommended': 'Mostrar recomendaciones',
     'widget.gearpack.strategy.ultralight': 'Mostrar ultraliviana',
+    'widget.gearpack.mode.manual': 'Tu mochila',
+    'widget.gearpack.mode.recommended': 'Recomendaciones',
+    'widget.gearpack.mode.ultralight': 'Ultraligero',
     'widget.gearPack.advice.showing': 'Mostrando {mode}',
     'widget.gearPack.advice.deltaSaves': 'Cambiar a Ultraligero ahorraría {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',
@@ -118,12 +124,15 @@ function dictWithout(locale, key) {
  *   residentExpr   which delta key the headline uses
  *   shortcutExpr   when the "switch to Ultralight" control is offered
  *   noteExpr       when the per-mode state note is rendered
+ *   nounExpr       'false' to caption the mode with its CHOICE label instead
+ *                  of its noun \u2014 the shipped "Showing Show Recommendations"
  *   static         appended source, for the static half's own fixtures
  */
 function fixtureSurface(cfg = {}) {
   const resident = cfg.residentExpr || "mode === 'ultralight'";
   const shortcut = cfg.shortcutExpr || "mode !== 'ultralight'";
   const note = cfg.noteExpr || "mode === 'recommended'";
+  const noun = cfg.nounExpr || 'true';
   return `
 function _fxT(key, fallback, vars) { return resolveText(key, fallback, vars); }
 function _fxMode() {
@@ -139,11 +148,21 @@ function mountGearPackAdvice(host, ctx) {
   // it reads the key a few characters either side of the literal, not the whole
   // file. A fixture that hoisted the keys into a lookup table would be testing
   // a call shape the pack does not have.
-  var label = mode === 'manual'
-    ? _fxT('widget.gearpack.strategy.manual', 'Your pack')
-    : (mode === 'ultralight'
-      ? _fxT('widget.gearpack.strategy.ultralight', 'Show Ultralight')
-      : _fxT('widget.gearpack.strategy.recommended', 'Show Recommendations'));
+  //
+  // The caption names the mode with its NOUN, which is what the real card does:
+  // the choice label is what the popover's radio says, and "Showing " + "Show
+  // Recommendations" is the shipped defect.
+  var label = ${noun}
+    ? (mode === 'manual'
+      ? _fxT('widget.gearpack.mode.manual', 'Your pack')
+      : (mode === 'ultralight'
+        ? _fxT('widget.gearpack.mode.ultralight', 'Ultralight')
+        : _fxT('widget.gearpack.mode.recommended', 'Recommendations')))
+    : (mode === 'manual'
+      ? _fxT('widget.gearpack.strategy.manual', 'Your pack')
+      : (mode === 'ultralight'
+        ? _fxT('widget.gearpack.strategy.ultralight', 'Show Ultralight')
+        : _fxT('widget.gearpack.strategy.recommended', 'Show Recommendations')));
   var h = '<p>' + _fxT('widget.gearPack.advice.showing', 'Showing {mode}', { mode: label }) + '</p>';
   h += '<p>' + _fxT((${resident})
     ? 'widget.gearPack.advice.deltaSavesHere'
@@ -243,13 +262,43 @@ test('withholding the shortcut from a pack the host can re-list is a cta gap', (
   assert.deepEqual([...new Set(hits.map((f) => f.mode))].sort(), ['manual', 'recommended']);
 });
 
-test('a caption that drops the answering mode\u2019s own label is a caption lie', () => {
+test('a caption that drops the answering mode\u2019s own noun label is a caption lie', () => {
   const r = auditFixture({}, { dict: dictWith('en', {
     'widget.gearPack.advice.showing': 'Showing a plan',
   }) });
   const hits = r.findings.filter((f) => f.kind === 'caption' && f.locale === 'en');
   assert.ok(hits.length > 0, 'a caption with no mode in it was not caught: ' + JSON.stringify(r.kinds));
-  assert.match(hits[0].detail.fix, /does not contain this mode’s label/);
+  assert.match(hits[0].detail.fix, /does not contain this mode’s noun label/);
+});
+
+test('a caption that quotes the mode\u2019s CHOICE label is a caption lie \u2014 the shipped defect', () => {
+  // "Showing Show Recommendations" reads because the caption was handed the
+  // popover's radio label. Containment alone CANNOT catch it \u2014 "Show
+  // Recommendations" contains "Recommendations" \u2014 so the rule has to refuse the
+  // choice label by name, and this is the proof it does, in both locales.
+  const r = auditFixture({ nounExpr: 'false' });
+  const hits = r.findings.filter((f) => f.kind === 'caption');
+  assert.ok(hits.length > 0, 'the shipped caption was not caught: ' + JSON.stringify(r.kinds));
+  // Manual's label is ALREADY a noun in both locales ("Your pack" / "Tu
+  // mochila"), so quoting it is correct copy and must not be reported.
+  assert.deepEqual([...new Set(hits.map((f) => f.mode))].sort(), ['recommended', 'ultralight']);
+  assert.deepEqual([...new Set(hits.map((f) => f.locale))].sort(), ['en', 'es']);
+  assert.equal(hits.length, 2 * STATES.length * LOCALES.length,
+    'every state of both modes in both languages quotes the radio: ' + hits.length);
+  // The exact string the user reported, and the exact diagnosis it must get.
+  const shipped = hits.find((h) => h.cell === 'advice.recommended.packed.en');
+  assert.ok(shipped, 'the shipped English caption was not reported');
+  assert.equal(shipped.detail.value, 'Showing Show Recommendations');
+  assert.match(shipped.detail.fix, /CHOICE label/,
+    'the finding must name the choice label, got ' + shipped.detail.fix);
+  // Spanish says the same thing with a different verb ("Mostrar
+  // recomendaciones"), so the same rule has to reach it \u2014 a gate that only
+  // knew the English phrasing would report one language and call it a pass.
+  const spanish = hits.find((h) => h.cell === 'advice.recommended.packed.es');
+  assert.ok(spanish, 'the Spanish caption quoting the radio was not reported');
+  assert.equal(spanish.detail.value, 'Mostrando Mostrar recomendaciones');
+  assert.match(spanish.detail.fix, /CHOICE label/,
+    'the Spanish finding must be the choice-label rule too, got ' + spanish.detail.fix);
 });
 
 test('a caption that names a mode other than the one it is answering is a caption lie', () => {

@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _getUsedState, _toggleUsedState, gearPackChecklistMutation } from '/js/widgets/GearPackCore.mjs';
+import { _countsAs, _getUsedState, _toggleUsedState, gearPackChecklistMutation } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -251,8 +251,12 @@ function _getGearPackChecklist() {
       if (!name) continue;
       var wt = Number(it.weight || it.weightG) || 0;
       var nk = _normGearName(name);
-      var isWorn = (worn[name] === true) || (nk && worn[nk] === true) || it.weightType === 'worn' || Number(it.weightType) === 1;
-      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      // The Gear Pack card's Counts-As is the authority (see _countsAs), so the
+      // deploy summary reads it rather than re-deriving worn/consumed from
+      // `weightType` and arriving at a different split for the same pack.
+      var atCountsAs = _countsAs(name, it);
+      var isWorn = atCountsAs === 'worn';
+      var isCons = atCountsAs === 'consumable';
       var packed = (nk && packedKeys[nk] === true);
       out.items.push({ name: name, category: it.category || 'Essentials', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '' });
       out.total++;

@@ -136,11 +136,36 @@ function _mapRow(name, cat, layerKey, weightG, packZone, ghost) {
   };
 }
 
+/* A WORN row. It has every fact a bag row has EXCEPT a placement: it is on your
+   body, so it has no zone, no depth rank and no share of the bag's mass.
+
+   Worn rows exist because the simulator's OWN tables list them — the matrix
+   chips and the Pack Summary both carry a `worn` role — and dropping them here
+   made the Load Map read as though most of the clothing had gone missing (user
+   report: the load map shows "some elements shown in the live simulator's
+   tables. but not everything — ie. most of the clothing"). The bad fix is to put
+   them in the bag (they are not carried); the other bad fix is to keep hiding
+   them. They are shown beside the bag, labelled, and counted OUT of every bag
+   number — see `subHtml` and `listHtml`. */
+function _wornRow(name, cat, layerKey, weightG, ghost) {
+  var w = Number(weightG);
+  if (!isFinite(w) || w < 0) w = 0;
+  return {
+    name: String(name == null ? '' : name),
+    cat: cat || 'Other',
+    weightG: w,
+    known: w > 0,
+    ghost: !!ghost,
+    layer: canonicalLayer(layerKey)
+  };
+}
+
 /* THE DEFAULT POPULATION is the ticked checklist, read through the summary.
    `over` is the OTHER population — see `openGearLoadMap`. */
 function buildModel(over) {
   over = (over && typeof over === 'object') ? over : null;
   var rows = [];
+  var worn = [];
   var packedWt = 0;
   var summary = { packedWt: 0 };
   var items = [];
@@ -155,8 +180,13 @@ function buildModel(over) {
        same vocabulary as a checklist pack. */
     for (var oi = 0; oi < over.rows.length; oi++) {
       var orow = over.rows[oi] || {};
-      /* WORN is not in the bag, on either population. */
-      if (orow.role === 'worn') continue;
+      /* WORN is not IN the bag on either population — but it is not invisible
+         either: it goes to the worn bucket, which the dialog renders beside the
+         bag and excludes from its mass, zones and load centre. */
+      if (orow.role === 'worn') {
+        worn.push(_wornRow(orow.name, orow.cat, orow.layer, orow.weightG, orow.ghost));
+        continue;
+      }
       /* The PACK is not in itself. The checklist path can carry it as a ticked
          row, but a projected pack always names one, and drawing the bag inside
          the bag is the one thing no reader would call a placement. */
@@ -175,19 +205,27 @@ function buildModel(over) {
     Object.keys(summary.byCat || {}).forEach(function (cat) {
       (summary.byCat[cat] || []).forEach(function (entry) {
         if (!entry) return;
-        /* WORN is not in the bag. Consumables ARE — food, fuel and water are
-           what goes in a pack. */
-        if (entry.role === 'worn') return;
         var item = entry.item || {};
         var layer = '';
         try { layer = _layer(item).cls; } catch (_) { layer = ''; }
-        rows.push(_mapRow(entry.name, entry.cat, layer, gearRowWeight(item), item.packZone,
-          !item || (!item.name && !item.item)));
+        var ghost = !item || (!item.name && !item.item);
+        /* WORN is not in the bag. Consumables ARE — food, fuel and water are
+           what goes in a pack. The two populations share ONE rule: worn goes to
+           the worn bucket, so a ticked pack and a projected one describe the
+           same kit in the same two places. */
+        if (entry.role === 'worn') {
+          worn.push(_wornRow(entry.name, entry.cat, layer, gearRowWeight(item), ghost));
+          return;
+        }
+        rows.push(_mapRow(entry.name, entry.cat, layer, gearRowWeight(item), item.packZone, ghost));
       });
     });
   }
   packedWt = summary.packedWt;
   rows.sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
+  // Heaviest worn item first, for the same reason the bag list does it: the
+  // heaviest thing on your body is the one worth naming first.
+  worn.sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
 
   var totalG = 0;
   rows.forEach(function (r) { totalG += r.weightG; });
@@ -217,8 +255,15 @@ function buildModel(over) {
   var comfortG = pack && pack.comfortWeightG != null && isFinite(Number(pack.comfortWeightG)) && Number(pack.comfortWeightG) > 0
     ? Number(pack.comfortWeightG) : null;
 
+  var wornG = 0;
+  worn.forEach(function (r) { wornG += r.weightG; });
+
   return {
     rows: rows, byZone: byZone, totalG: totalG, count: rows.length,
+    /* ON YOUR BODY, not in the bag — kept OUT of `rows`, `byZone` and every
+       total, and rendered as its own labelled group so the dialog shows the
+       whole projected kit without inflating what is carried. */
+    worn: worn, wornG: wornG, wornCount: worn.length,
     unknown: rows.filter(function (r) { return !r.known; }),
     guessed: rows.filter(function (r) { return r.source === 'default'; }),
     pack: pack, packName: packName, capacityL: capacityL, comfortG: comfortG,
@@ -577,6 +622,17 @@ function chipAria(name, known, weight, zone) {
   return name + ', ' + zoneLabel(zone) + ', ' +
     (known ? weight : _t('widget.gearPack.loadmap.noWeightKnown', 'no weight known'));
 }
+/** The WORN chip's two sentences, and they are separate from the pair above on
+ *  purpose: a worn row is on your BODY, so it has no zone, and asking
+ *  `zoneLabel` for one would print the fail-soft zone as though it had been
+ *  decided. Same shape, truthful subject. */
+function wornChipTitle(name, weight) {
+  return name + ' \u00b7 ' + weight + ' \u00b7 ' + _t('widget.gearPack.loadmap.wornOnBody', 'worn on body');
+}
+function wornChipAria(name, known, weight) {
+  return name + ', ' + _t('widget.gearPack.loadmap.wornOnBody', 'worn on body') + ', ' +
+    (known ? weight : _t('widget.gearPack.loadmap.noWeightKnown', 'no weight known'));
+}
 
 /**
  * THE SCENE. One renderer, orbitable, sized from its own contents.
@@ -608,36 +664,93 @@ function packSceneHtml(m, state) {
      across its whole box, so the rig would otherwise swallow those clicks. */
   out += '<div class="glmpack-rig">';
 
-  /* The six faces of the box. OUTLINE-ONLY, because a filled panel would hide
-     the contents and the whole point is that you look INTO a container. The near
-     face is the panel that touches your back (hatched, with the spine line); the
-     far face is the outer shell with its lid, pocket and straps. The shell
-     DECORATION paints only in `Pack` mode: the straps are the one decoration
-     that would cross a label, and the lid and pocket sit on the far face, so in
-     `Both` they showed through the chips as unexplained grey rectangles. */
+  /* ── THE PACK ITSELF: ONE silhouette layer ───────────────────────────────
+     Its DEPTH is the MODE's decision, not a display toggle.
+
+     · `Outside` draws it on the FRONT plane \u2014 that is the pack you are looking
+       at, complete with its lid, pocket and straps.
+     · `Both` draws the SAME drawing on the BACK plane, BEHIND the items. The lid,
+       the panel seams and the compression straps are then read around and behind
+       the gear, and nothing can cross a label, because a mark 118px behind a chip
+       is pulled AWAY from it by the perspective rather than toward it.
+     · `Inside` hides it with the rest of the shell (`.only-outside`).
+
+     That depth rule is the whole reason the decorations used to be switched OFF
+     in `Both` (user report: "the both figure shows only inside doesn't show the
+     backpack figure"): a pack drawn full-strength on the FRONT plane really did
+     sit its straps and pocket over the chips. Moving the pack behind the
+     contents is the honest fix; hiding the pack was not.
+
+     ONE drawing, too. The old build split "the pack" between the outer face
+     (lid, pocket, straps) and the back face (shoulder straps), so the two halves
+     could never be read together. This single SVG carries the body, the lid, the
+     haul loop, the panel and the edge straps; the shoulder straps stay on the
+     SPINE face below, because that is where they physically are.
+
+     The SHAPE answers the second half of the report ("it looks like a backpack
+     but it is very square"): a tapered, rounded body \u2014 narrower at the
+     shoulders, widest across the middle, drawn back in at the base \u2014 with a
+     lid seam that CURVES rather than a straight line across the top. The front
+     panel is an OUTLINE, never a fill, so it reads as a seam instead of the
+     unexplained grey block the old filled lid/pocket made.
+
+     The silhouette carries no placement claim: "this item is inside the bag" is
+     stated by the bands and the front outline, so the shell does not have to
+     contain the content box to the pixel \u2014 it has to READ as the pack those
+     contents are in. */
   out += '<div class="glmpack-shell only-outside" data-part="outside">';
+  /* The TAPER is the shape, so it is stated in numbers, measured on the\.\*\* 
+     built app. The old outline was `M30,0 H210 … H40` \u2014 two nearly-straight
+     verticals 180px apart at the top and 160px at the bottom, i.e. a rounded
+     RECTANGLE, which is exactly the "very square" report. This one goes:
+       · 140px across the SHOULDERS (x 50\u2013190) \u2014 a roll-top is the narrowest
+         part of a pack, and a flat 180px top is what made it read as a box;
+       · 184px across the WIDEST point (x 28\u2013212) at y 152 \u2014 the load, low;
+       · 148px at the BASE corners (x 46\u2013194), so it is drawn back IN;
+     and the top is a DOME, not a straight line. A `preserveAspectRatio="none"`
+     stretch to the pack's box distorts the radii with the box, which is what
+     keeps the taper proportional at every contents height. */
+  out += '<div class="glmpack-shellart"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    + '<path d="M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,250 194,278 '
+    + 'C188,294 176,300 160,300 L80,300 C64,300 52,294 46,278 C34,250 28,200 28,152 '
+    + 'C28,110 34,54 50,18 Z" '
+    + 'fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.30)" stroke-width="2"/>'
+    + '<path d="M32,50 Q120,66 208,50" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="2.4"/>'
+    + '<path d="M33,58 Q120,74 207,58" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2"/>'
+    + '<path d="M104,13 Q120,0 136,13" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.4" stroke-linecap="round"/>'
+    /* The front panel is an OUTLINE, and it TAPERS with the body: a straight
+       rounded rect inside a tapered shell is the "two objects" tell. */
+    + '<path d="M52,116 C52,110 56,106 62,106 H178 C184,106 188,110 188,116 C190,166 189,214 186,240 '
+    + 'C185,248 180,252 172,252 H68 C60,252 55,248 54,240 C51,214 50,166 52,116 Z" '
+    + 'fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.6"/>'
+    /* Compression straps, CURVED so they follow the taper \u2014 four straight bars
+       read as a shipping crate. Each crosses the shell edge to the buckles. */
+    + '<g stroke="rgba(255,255,255,0.20)" stroke-width="5" stroke-linecap="round" fill="none">'
+    + '<path d="M22,120 Q60,114 96,120"/><path d="M144,120 Q180,114 218,120"/>'
+    + '<path d="M22,206 Q60,212 96,206"/><path d="M144,206 Q180,212 218,206"/></g>'
+    + '<g fill="rgba(255,255,255,0.26)">'
+    + '<rect x="42" y="112" width="13" height="16" rx="3"/><rect x="185" y="112" width="13" height="16" rx="3"/>'
+    + '<rect x="42" y="198" width="13" height="16" rx="3"/><rect x="185" y="198" width="13" height="16" rx="3"/></g>'
+    + '<rect x="196" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
+    + '</svg></div>';
+  /* The spine panel \u2014 the face the pack is against, plus the shoulder straps,
+     which live here because a shoulder strap is on the BACK of a pack. Both are
+     always painted now: this face is at `-pd/2` in every mode, so it is behind
+     the items in `Both` and cannot cross a label there. */
   out += '<div class="glmpack-face glmpack-f-back"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
     + '<defs><pattern id="glmpack-hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'
     + '<line x1="0" y1="0" x2="0" y2="7" stroke="rgba(255,255,255,0.075)" stroke-width="2"/></pattern></defs>'
     + '<rect x="0" y="0" width="240" height="300" rx="14" fill="url(#glmpack-hatch)"/>'
     + '<line x1="120" y1="8" x2="120" y2="292" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="5 5"/>'
-    + '<g class="glmpack-decor" fill="none" stroke="rgba(6,182,212,0.75)" stroke-width="11" stroke-linecap="round">'
+    + '<g fill="none" stroke="rgba(6,182,212,0.75)" stroke-width="11" stroke-linecap="round">'
     + '<path d="M62,10 Q20,74 14,168"/><path d="M178,10 Q220,74 226,168"/></g>'
-    + '<g class="glmpack-decor" fill="none" stroke="rgba(6,182,212,0.35)" stroke-width="1.5">'
+    + '<g fill="none" stroke="rgba(6,182,212,0.30)" stroke-width="1.5">'
     + '<path d="M62,10 Q20,74 14,168" stroke-dasharray="4 4"/><path d="M178,10 Q220,74 226,168" stroke-dasharray="4 4"/></g>'
     + '</svg></div>';
-  out += '<div class="glmpack-face glmpack-f-outer"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-    + '<g class="glmpack-decor">'
-    + '<path d="M0,60 Q0,26 24,20 L216,20 Q240,26 240,60 L240,70 L0,70 Z" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.22)"/>'
-    + '<path d="M108,20 Q120,3 132,20" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="4" stroke-linecap="round"/>'
-    + '<rect x="44" y="152" width="152" height="126" rx="14" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.18)"/>'
-    + '<line x1="52" y1="176" x2="188" y2="176" stroke="rgba(255,255,255,0.14)" stroke-dasharray="3 3"/>'
-    + '<g stroke="rgba(255,255,255,0.20)" stroke-width="4" fill="none" stroke-linecap="round">'
-    + '<path d="M10,118 L230,118"/><path d="M10,206 L230,206"/></g>'
-    + '<g fill="rgba(255,255,255,0.24)"><rect x="104" y="108" width="32" height="18" rx="4"/>'
-    + '<rect x="104" y="196" width="32" height="18" rx="4"/></g>'
-    + '<rect x="186" y="150" width="44" height="86" rx="12" fill="rgba(251,191,36,0.10)" stroke="rgba(251,191,36,0.4)"/>'
-    + '</g></svg></div>';
+  /* The front face is a SPACER: the silhouette above IS the pack's front, and two
+     overlapping outlines read as two objects. It keeps its place in the box so
+     the six-face geometry stays whole. */
+  out += '<div class="glmpack-face glmpack-f-outer"></div>';
   out += '<div class="glmpack-face glmpack-f-left"></div><div class="glmpack-face glmpack-f-right"></div>';
   out += '<div class="glmpack-face glmpack-f-top"></div><div class="glmpack-face glmpack-f-bottom"></div>';
   out += '</div>';
@@ -729,6 +842,10 @@ function packSceneHtml(m, state) {
 
   out += guides + bandsOut;
   out += '</div>';
+
+  /* THE BODY RING. A child of the STAGE and not of the rig \u2014 see
+     `wornRingHtml` for why that placement is the meaning, not a layout detail. */
+  out += wornRingHtml(m, state);
 
   /* The HUD lives in SCREEN space, so it never rotates with the pack. The pack
      occupies the middle of the stage, so the controls live at its EDGES \u2014 and
@@ -897,6 +1014,15 @@ function subHtml(m) {
   }
   out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
   out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
+  /* What you are WEARING, stated beside the bag so the projected kit is whole
+     without pretending the clothing is carried. The values sit OUTSIDE the
+     translated fragments for the reason above. */
+  if (m.wornCount) {
+    out += '<span class="glm-worn"><b>' + m.wornCount + '</b> ' +
+      _esc(_t('widget.gearPack.loadmap.wornOnBody', 'worn on body')) + ' \u00b7 <b>' +
+      _esc(fmtKg(m.wornG)) + '</b> ' +
+      _esc(_t('widget.gearPack.loadmap.wornNotInBag', 'not in the bag')) + '</span>';
+  }
   /* State C is the COMMON case: both pack fields are optional, so a pack added
      without them is an ordinary row. The verdict is withheld, not invented. */
   if (m.comfortG != null) {
@@ -966,12 +1092,94 @@ function distributionHtml(m, state) {
     '<ul class="glm-legend">' + leg + '</ul>';
 }
 
+/**
+ * THE BODY RING — what you are WEARING, drawn on the figure itself (user
+ * request: "show worn items on the Pack Load Map figure itself as an on-body
+ * ring outside the pack, so the whole projected kit reads at a glance without
+ * opening the list").
+ *
+ * It sits INSIDE the stage but NOT inside the rig, and that placement is the
+ * whole meaning: the bag orbits, the body does not. A worn item drawn in the
+ * bag's scene would swing away from you as you turned the pack, which is a lie
+ * about where it is; a worn item drawn as a chip on the ring stays with the
+ * body the bag is strapped to.
+ *
+ * It is shown in EVERY mode, including `Inside`: the ring is the one thing on
+ * this figure that is true regardless of whether you are looking at the pack or
+ * into it — and the confusion it removes ("why is the clothing missing?") is
+ * exactly a reader looking INTO the bag and finding no clothes there.
+ *
+ * The chips are the SAME selection as the rows and the bag chips: `data-row`, a
+ * real <button>, one `selectRow`. They carry no zone, dim under no filter, and
+ * contribute to none of the bag numbers — the ring hugs the pack, it is not
+ * part of it.
+ */
+function wornRingHtml(m, state) {
+  if (!m.wornCount) return '';
+  /* Heaviest first, alternating sides, so a two-item kit reads as a pair of
+     rails rather than a lopsided column. */
+  var rails = { left: [], right: [] };
+  m.worn.forEach(function (r, i) { rails[i % 2 ? 'right' : 'left'].push(r); });
+  function rail(side) {
+    var list = rails[side];
+    if (!list.length) return '';
+    var out = '<div class="glmpack-wornrail" data-rail="' + side + '">';
+    list.forEach(function (r) {
+      var w = r.known ? fmtKg(r.weightG) : '0 g';
+      var on = state.row === r.name;
+      out += '<button type="button" class="glmpack-wornchip' + (on ? ' is-on' : '') + '" ' +
+        'data-row="' + _esc(r.name) + '" data-zeroweight="' + (r.known ? 0 : 1) + '" ' +
+        'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+        'title="' + _esc(wornChipTitle(r.name, w)) + '" ' +
+        'aria-label="' + _esc(wornChipAria(r.name, r.known, w)) + '">' +
+        '<span class="g">' + _esc(r.name) + '</span><span class="gw">' + _esc(w) + '</span></button>';
+    });
+    return out + '</div>';
+  }
+  return '<div class="glmpack-bodyring" role="group" aria-label="' +
+    _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) + '">' +
+    '<span class="glmpack-ring" aria-hidden="true"></span>' +
+    /* The caption and the note are CENTRED above and below the pack, which is the
+       one strip of the stage the HUD never occupies — the view angles sit in the
+       top-right corner and the readout in the bottom-left. */
+    '<p class="glmpack-ring-cap">' + _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) +
+    ' <b>' + _esc(fmtKg(m.wornG)) + '</b><i>' + m.wornCount + '</i></p>' +
+    rail('left') + rail('right') +
+    '<p class="glmpack-ring-note">' + _esc(_t('widget.gearPack.loadmap.wornNotInBag', 'not in the bag')) + '</p>' +
+    '</div>';
+}
+
+/* The WORN group: the items the simulator's tables list as worn, shown beside
+   the bag instead of silently dropped. Built ONCE and appended to every exit of
+   `listHtml` so a sort or a zone filter cannot hide a fact — a group that only
+   appeared in one branch is exactly how the report this fixes was produced.
+   It contributes to NONE of the bag numbers: not the tabs, not the bar, not the
+   totals, not the load centre. */
+function wornHtml(m, state) {
+  if (!m.wornCount) return '';
+  var out = '<div class="glm-zonegroup glm-worngroup" data-zonegroup="worn"' +
+    (state && state.zone && state.zone !== 'worn' ? ' hidden' : '') + '>' +
+    '<h4 class="glm-zonehead"><span class="glm-sw glm-worn-sw"></span>' +
+    _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) +
+    '<span class="glm-zsum">' + _esc(fmtKg(m.wornG) + ' \u00b7 ' + m.wornCount) + '</span></h4>' +
+    '<p class="glm-wornnote">' + _esc(_t('widget.gearPack.loadmap.wornSub',
+      'You are wearing these — they are not in the bag.')) + '</p>';
+  m.worn.forEach(function (r) {
+    out += '<div class="glm-rows"><div class="glm-row is-static" data-zone-row="worn">' +
+      '<span class="glm-nm">' + _esc(r.name) + '</span>' +
+      (r.ghost ? '<span class="glm-tag">' + _esc(_t('widget.gearPack.loadmap.ghost', 'not in closet')) + '</span>' : '') +
+      '<span class="glm-wt' + (r.known ? '' : ' is-zero') + '">' +
+      _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></div></div>';
+  });
+  return out + '</div>';
+}
+
 function listHtml(m, state) {
   var out = '<div class="glm-sort" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.sort', 'Sort items')) + '">' +
     '<button type="button" data-sort="zone" aria-pressed="' + (state.sort !== 'weight') + '">' + _esc(_t('widget.gearPack.loadmap.sortZone', 'by zone')) + '</button>' +
     '<button type="button" data-sort="weight" aria-pressed="' + (state.sort === 'weight') + '">' + _esc(_t('widget.gearPack.loadmap.sortWeight', 'heaviest')) + '</button></div>';
   if (!m.rows.length) {
-    return out + '<p class="glm-empty">' + _esc(_t('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.')) + '</p>';
+    return out + '<p class="glm-empty">' + _esc(_t('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.')) + '</p>' + wornHtml(m, state);
   }
   /* GROUPED BY ZONE, or sorted by weight. The group header carries the zone's own
      kg and share, so the list states the same numbers the figure and the bar do
@@ -995,7 +1203,7 @@ function listHtml(m, state) {
     });
     out += '<div class="glm-zonegroup" data-zonegroup="all">';
     all.forEach(function (r) { out += rowHtml(r); });
-    return out + '</div>';
+    return out + '</div>' + wornHtml(m, state);
   }
   PACK_ZONES.forEach(function (z) {
     var bucket = m.byZone[z.id];
@@ -1013,7 +1221,7 @@ function listHtml(m, state) {
     }).forEach(function (r) { out += rowHtml(r); });
     out += '</div>';
   });
-  return out;
+  return out + wornHtml(m, state);
 }
 
 /* Every check reads only what this model can measure, and quotes the thresholds
@@ -1251,6 +1459,16 @@ function injectGearLoadMapStyles(doc) {
     '.glm-empty{margin:0;padding:11px 22px;border-bottom:1px solid var(--glm-line);' +
       'background:rgba(56,189,248,0.06);font-size:12.5px;line-height:1.5;color:var(--glm-fg);} ' +
     '.glm-empty b{color:#fff;margin-right:4px;} ' +
+    /* The WORN group. Read-only — these items are on your body, not in the bag,
+       so they carry no zone swatch colour, no tap target and no share. The
+       dashed rule marks it off from the bag's own groups; purple matches the
+       not-in-closet identity already used by the tag inside a worn row. */
+    '.glm-worn{color:#c4b5fd;} ' +
+    '.glm-worngroup{margin-top:6px;border-top:1px dashed var(--glm-line);} ' +
+    '.glm-worn-sw{background:#a78bfa;} ' +
+    '.glm-wornnote{margin:0;padding:0 12px 9px;font-size:11.5px;color:var(--glm-mute);} ' +
+    '.glm-row.is-static{cursor:default;} ' +
+    '.glm-row.is-static:hover{background:transparent;} ' +
     '.glm-sub b{color:var(--glm-fg);font-size:14px;font-weight:700;} ' +
     '.glm-unknown{color:var(--warning,#fbbf24);} ' +
     /* The provenance strip \u2014 an accent edge so it reads as a status, not as
@@ -1301,6 +1519,10 @@ function injectGearLoadMapStyles(doc) {
        depth order has to read without a fill. */
     '.glmpack-face{position:absolute;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.015);} ' +
     '.glmpack-f-outer{inset:0;border-radius:14px;overflow:hidden;transform:translateZ(calc(var(--glm-pd,118px) / 2));} ' +
+    /* The front face is a SPACER and draws nothing: the silhouette below IS the
+       pack's front, and two overlapping outlines read as two objects. It keeps
+       its place in the box so the six-face geometry stays whole. */
+    '.glmpack-f-outer{border:0;background:none;} ' +
     '.glmpack-f-back{inset:0;border-radius:14px;border-style:dashed;transform:translateZ(calc(var(--glm-pd,118px) / -2));} ' +
     '.glmpack-f-left,.glmpack-f-right{top:0;height:100%;width:var(--glm-pd,118px);left:50%;margin-left:calc(var(--glm-pd,118px) / -2);} ' +
     '.glmpack-f-right{transform:rotateY(90deg) translateZ(calc(var(--glm-bw,240px) / 2));} ' +
@@ -1309,13 +1531,19 @@ function injectGearLoadMapStyles(doc) {
     '.glmpack-f-top{transform:rotateX(90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
     '.glmpack-f-bottom{transform:rotateX(-90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
     '.glmpack-face svg{display:block;width:100%;height:100%;} ' +
-    /* The shell DECORATION — lid flap, front pocket, haul loop, compression
-       straps, shoulder straps — paints only in `Outside`. Two reasons, and only
-       the first is cosmetic: the straps are the one decoration that would cross a
-       label, and the lid and pocket sit on the OUTER face, so in `Both` they
-       showed through the chips as unexplained grey rectangles. */
-    '.glmpack-decor{display:none;} ' +
-    '.glmpack[data-mode="outside"] .glmpack-decor{display:block;} ' +
+    /* ── THE PACK'S OWN SILHOUETTE, and its DEPTH is the MODE's decision.
+       `Outside` puts it on the FRONT plane — that is the pack you are looking at.
+       `Both` puts it on the BACK plane, BEHIND the items: the lid, the panel and
+       the compression straps are then read around and behind the gear, and
+       nothing can cross a label, because a mark 118px behind a chip is pulled
+       AWAY from it by the perspective rather than toward it. That is why the
+       decoration no longer has to be switched off in `Both` (user report: "the
+       both figure shows only inside doesn't show the backpack figure") — depth
+       answers it, and hiding the pack was never the right answer. */
+    '.glmpack-shellart{position:absolute;inset:0;} ' +
+    '.glmpack[data-mode="outside"] .glmpack-shellart{transform:translateZ(calc(var(--glm-pd,118px) / 2 + 1px));} ' +
+    '.glmpack[data-mode="both"] .glmpack-shellart{transform:translateZ(calc(var(--glm-pd,118px) / -2 + 1px));} ' +
+    '.glmpack-shellart svg{display:block;width:100%;height:100%;} ' +
     /* What you are looking at, orthogonal to HOW you turned it. `only-outside` is
        the pack itself plus the attachment column (those items are worn on the
        outside); `only-inside` is what is in the bag. */
@@ -1387,7 +1615,15 @@ function injectGearLoadMapStyles(doc) {
        box's edge even with the bag dead-on. The label is NOT inset (see
        `itemHtml`), so this costs no text width. */
     '.glmpack-plate{position:absolute;inset:var(--glm-bevel,4px);border-radius:3px;' +
-      'pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28);} ' + +
+      /* ONE trailing `+`. There were TWO here, and that is not a typo with no
+         consequence: `a + +b` is a UNARY plus, so this line's successor was
+         evaluated as a NUMBER, became `NaN`, and `.glmpack-in{position:absolute;
+         inset:0;display:flex;align-items:center;justify-content:center;` was
+         never in the injected sheet at all — the item labels lost their flex
+         centring and rendered as unpositioned inline text. Nothing threw, and
+         `audit:injected-styles` passed, because a line that ends in `+ +` still
+         ends in `+`. */
+      'pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28);} ' +
     '.glmpack-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
       'padding:1px 2px;overflow:hidden;border-radius:4px;} ' +
     '.glmpack-item:hover{background:rgba(255,255,255,0.26);border-color:rgba(255,255,255,0.6);} ' +
@@ -1598,6 +1834,81 @@ function injectGearLoadMapStyles(doc) {
       'border-radius:50%;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.4);color:#7dd3fc;' +
       'font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;} ' +
     '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
+    /* ── THE BODY RING: what you are wearing, ON the figure.
+       It is a child of the STAGE, so it hugs the pack without orbiting with it —
+       the bag turns, the body does not. It is centred on the SAME `--glm-bw` /
+       `--glm-bh` the rig is (so it stays locked to the pack at every contents
+       height), and it carries the rig's ZOOM: `applyOrbit` publishes the scale on
+       the STAGE and the rig reads it from there, so one value drives both and a
+       zoomed pack keeps its ring.
+       The box is the pack plus a rail either side plus a caption/note strip, and
+       the rails sit IN the ring rather than outside it — that is what makes the
+       dashed frame read as the body the pack is strapped to.
+
+       THE BOX IS BUILT FROM ONE VARIABLE, `--glm-rail`, so its width and the
+       rails' width cannot drift apart: `bw + 2 * (inset + rail + gap)`, which
+       makes the ring FLUSH with the rails by construction — the two rails then
+       read as the sides of the body rather than as a second border on the bag.
+
+       THE RAIL WIDTH IS BOUND BY THE STAGE, and the binding edge is the LEFT
+       one. The ring is centred on `left:46%` so it shares the pack's axis (the
+       stage's `perspective-origin` is `46% 42%`, and a ring on a different axis
+       reads as a second object), which means `halfRing <= 0.46 * stageW`. With
+       `bw` 240 and `inset` 8 / `gap` 6 the left edge is the constraint: a 90px
+       rail gives a 448px ring whose left edge lands at -2px in a 458px stage
+       (measured) and is clipped. 70px puts the same ring at 408px, left edge at
+       +7px, and still leaves a 70x44 chip — comfortably above the touch floor. */
+    '.glmpack-bodyring{--glm-rail:70px;--glm-inset:8px;--glm-rgap:6px;position:absolute;left:46%;top:46%;' +
+      'width:calc(var(--glm-bw,240px) + 2 * (var(--glm-inset) + var(--glm-rail) + var(--glm-rgap)));' +
+      'height:calc(var(--glm-bh,300px) + 56px);' +
+      'margin-left:calc((var(--glm-bw,240px) + 2 * (var(--glm-inset) + var(--glm-rail) + var(--glm-rgap))) / -2);' +
+      'margin-top:calc((var(--glm-bh,300px) + 56px) / -2);' +
+      'transform:scale(var(--glm-zoom,1));transform-origin:50% 50%;pointer-events:none;} ' +
+    '.glmpack-bodyring>*{pointer-events:auto;} ' +
+    '.glmpack-ring{position:absolute;inset:0;border:1px dashed rgba(167,139,250,0.42);' +
+      'border-radius:30px;pointer-events:none;} ' +
+    '.glmpack-ring-cap{position:absolute;left:50%;top:-7px;transform:translate(-50%,-100%);margin:0;white-space:nowrap;' +
+      'font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ddd6fe;' +
+      'background:rgba(10,14,24,0.86);border:1px solid rgba(167,139,250,0.45);border-radius:5px;padding:2px 7px;} ' +
+    '.glmpack-ring-cap b{color:#fff;font-variant-numeric:tabular-nums;} ' +
+    '.glmpack-ring-cap i{font-style:normal;color:#c4b5fd;margin-left:5px;} ' +
+    '.glmpack-ring-note{position:absolute;left:50%;bottom:-7px;transform:translate(-50%,100%);margin:0;white-space:nowrap;' +
+      'font-size:9.5px;color:#c4b5fd;background:rgba(10,14,24,0.7);border-radius:4px;padding:1px 6px;} ' +
+    '.glmpack-wornrail{position:absolute;top:34px;bottom:34px;width:var(--glm-rail,70px);display:flex;flex-direction:column;' +
+      'gap:5px;justify-content:center;overflow-y:auto;} ' +
+    '.glmpack-wornrail[data-rail="left"]{left:var(--glm-inset,8px);} ' +
+    '.glmpack-wornrail[data-rail="right"]{right:var(--glm-inset,8px);} ' +
+    '.glmpack-wornchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;' +
+      'min-height:44px;padding:3px 5px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
+      'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.45);' +
+      'border-radius:8px;cursor:pointer;} ' +
+    '.glmpack-wornchip .g{max-width:100%;overflow-wrap:anywhere;} ' +
+    '.glmpack-wornchip .gw{opacity:.78;font-variant-numeric:tabular-nums;font-weight:600;} ' +
+    '.glmpack-wornchip:hover{filter:brightness(1.3);} ' +
+    '.glmpack-wornchip.is-on{background:rgba(167,139,250,0.5);border-color:#ddd6fe;} ' +
+    '.glmpack-wornchip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-wornchip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
+    /* Where the STAGE is too narrow to hold a rail either side of the pack, the
+       ring is REMOVED rather than clipped or squeezed: it is a second statement
+       of the worn group the list already carries, so nothing is lost by the
+       figure declining to draw it — and half a ring, or a rail over the pack,
+       would be a worse answer than none.
+
+       IT IS A CONTAINER QUERY, and that is the fix, not a preference. The rule
+       used to be `@media (max-width:820px)` — keyed to the VIEWPORT — but the
+       ring's fit depends on the STAGE, and those are not the same number.
+       Measured at a 1440px viewport: the shared modal is 760px wide, the card's
+       14px padding and the 176px attachment column leave the stage at 458px,
+       and the ring (then `bw + 236px` = 476px) was 18px wider than the box
+       `overflow:hidden` clips it to — the right rail was cut off on a desktop
+       and every gate was green, because a viewport media query cannot see the
+       column that took the width. `container-type:inline-size` on the stage asks
+       the right question: 448px of ring inside 458px of stage. */
+    '.glmpack-stage{container-type:inline-size;} ' +
+    /* 450px is where the ring stops fitting, from the constraint above:
+       `halfRing(204) / 0.46 = 444`, rounded up. Below it the ring is removed,
+       not squeezed. */
+    '@container (max-width:450px){.glmpack-bodyring{display:none;}} ' +
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
     /* Below this the scene and the attachment column stack rather than squeeze
@@ -1738,7 +2049,13 @@ function _wire() {
        stylesheet is animating. */
     rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
     rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
-    rig.style.setProperty('--glm-zoom', orbit.zoom.toFixed(3));
+    /* The ZOOM is published on the STAGE, not on the rig, because TWO things
+       scale with it: the pack and the body ring around it. On the rig alone the
+       ring stayed at 100% while the pack grew, which is the ring drifting off the
+       body it is meant to be strapped to. The rig reads it by inheritance — its
+       own transform already uses `var(--glm-zoom,1)`. */
+    var stageEl = root.querySelector('.glmpack-stage');
+    if (stageEl) stageEl.style.setProperty('--glm-zoom', orbit.zoom.toFixed(3));
     /* WHICH SIDE IS LIT, from the yaw sign \u2014 see `.glmpack-side`. The gradient
        angle is what moves the highlight; a pair of colour sets would not,
        because the item's own zone hue is stamped inline. */
@@ -1812,7 +2129,22 @@ function _wire() {
     if (!name) { el.textContent = idle; return; }
     var row = null;
     m.rows.forEach(function (r) { if (r.name === name) row = r; });
+    /* A WORN row is on the body, so it is named by its body and carried by NO
+       zone. The bag branches below would ask it for a zone and print the
+       fail-soft answer as though it had been decided, which is the one reading a
+       worn row must never get. */
+    var onBody = false;
+    if (!row) {
+      m.worn.forEach(function (r) { if (r.name === name) { row = r; onBody = true; } });
+    }
     if (!row) { el.textContent = idle; return; }
+    if (onBody) {
+      el.innerHTML = '<b>' + _esc(row.name) + '</b> · <span class="glmpack-rz">' +
+        _esc(_t('widget.gearPack.loadmap.wornOnBody', 'worn on body')) + '</span> · <b>' +
+        _esc(row.known ? fmtKg(row.weightG) : '0 g') + '</b> <span class="glmpack-why">— ' +
+        _esc(_t('widget.gearPack.loadmap.wornNotInBag', 'not in the bag')) + '</span>';
+      return;
+    }
     var src = row.source === 'declared' ? _t('widget.gearPack.loadmap.srcDeclared', 'chosen on the item')
       : (row.source === 'layer' ? _t('widget.gearPack.loadmap.srcLayer', 'derived from its layer')
         : _t('widget.gearPack.loadmap.srcDefault', 'a guess \u2014 no rule matched'));
@@ -1926,6 +2258,7 @@ function _wire() {
       var sel = '[data-row="' + cssEscape(name) + '"]';
       var back = root.querySelector('.glmpack-item' + sel)
         || root.querySelector('.glmpack-chip' + sel)
+        || root.querySelector('.glmpack-wornchip' + sel)
         || root.querySelector('.glm-row' + sel);
       if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) {} }
     }
@@ -1941,7 +2274,7 @@ function _wire() {
   root.addEventListener('click', function (ev) {
     /* A pack item and an attachment chip are the same selection, so they both go
        through `selectRow` — one selection across the scene and the list. */
-    var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip') : null;
+    var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-wornchip') : null;
     if (chip) { selectRow(chip.dataset.row, ev.detail === 0); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
     if (row) { selectRow(row.dataset.row, ev.detail === 0); return; }

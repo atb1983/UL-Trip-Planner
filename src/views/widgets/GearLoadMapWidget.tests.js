@@ -691,8 +691,19 @@ const run = async () => {
     ['glmpack-f-back', 'glmpack-f-outer', 'glmpack-f-left', 'glmpack-f-right', 'glmpack-f-top', 'glmpack-f-bottom']
       .forEach((f) => { ok(html.indexOf('class="glmpack-face ' + f + '"') !== -1, 'the box has a ' + f.replace('glmpack-', '') + ' face'); });
     ok(/\.glmpack-f-back\{[^}]*translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2\)\)/.test(SRC), 'the back face is the spine plane (negative z)');
-    ok(/\.glmpack\[data-mode="outside"\] \.glmpack-decor\{display:block/.test(SRC),
-      'the shell decoration paints in `Outside` only \u2014 in `Both` the straps crossed the labels');
+    /* THE PACK'S DEPTH IS THE MODE'S DECISION. `Outside` draws the silhouette on
+       the FRONT plane (that is the pack you are looking at) and `Both` draws the
+       SAME drawing on the BACK plane, behind the items \u2014 which is what lets the
+       pack be visible in `Both` at all. The old rule switched the decoration off
+       instead, because on the front plane a strap really did sit on a chip (user
+       report: "the both figure shows only inside doesn't show the backpack
+       figure"). */
+    ok(/\.glmpack\[data-mode="outside"\] \.glmpack-shellart\{transform:translateZ\(calc\(var\(--glm-pd[^)]*\) \/ 2 \+ 1px\)\)/.test(SRC),
+      'the pack silhouette is drawn on the FRONT plane in `Outside`');
+    ok(/\.glmpack\[data-mode="both"\] \.glmpack-shellart\{transform:translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2 \+ 1px\)\)/.test(SRC),
+      'and on the BACK plane in `Both`, behind every item, so nothing it draws can cross a label');
+    ok(!/glmpack-decor/.test(SRC),
+      'the old half-and-half decoration gate is gone \u2014 one silhouette layer, painted in every mode');
     /* the HUD: three named angles, a zoom row with a LEVEL, and a reset. */
     ok(['front', 'angled', 'side'].every((v) => html.indexOf('data-view="' + v + '"') !== -1),
       'Front / Angled / Side are real buttons, not a free-form drag only');
@@ -740,6 +751,260 @@ const run = async () => {
        rule points back at what the figure actually does. */
     ok((html.match(/<li><b>[^<]*<\/b>/g) || []).length === 9, 'nine guidance rules, not five (' + (html.match(/<li><b>/g) || []).length + ')');
     ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
+  }
+
+  /* ── 20. the PACK ITSELF, and the BODY RING around it ──────────────────────
+     Three halves of one report about the FIGURE.
+
+     (a) "it looks like a backpack but it is very square" — so the shell is ONE
+     tapered silhouette with a CURVED lid seam and an OUTLINE front panel \u2014 the
+     old build drew a straight-topped filled lid and a filled pocket, which is
+     where the squareness came from.
+     (b) "the both figure shows only inside doesn't show the backpack figure" —
+     so the silhouette's DEPTH is the MODE's decision: the FRONT plane in
+     `Outside`, the BACK plane in `Both` (behind every item, so nothing it draws
+     can cross a label), and never a display toggle.
+     (c) "show worn items on the Pack Load Map figure itself as an on-body ring
+     outside the pack" — so the ring is drawn as a SIBLING of the rig, because
+     the bag orbits and the body does not. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+      { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' },
+      { name: 'Trail Runner', category: 'Clothing', weight: 600, layer: 'shoes', isWorn: true },
+      { name: 'Buff', category: 'Clothing', weight: 55, layer: 'accessory', isWorn: true }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed });
+    const m = w.buildModel();
+    ok(m.wornCount === 2, 'the fixture really does carry two WORN rows (' + m.wornCount + ')');
+    ok(m.totalG === 1100 + 700, 'and the worn weight is in NONE of the bag numbers (' + m.totalG + ' g carried)');
+
+    /* (c) THE RING is drawn in EVERY mode, including `Inside`: it is the one
+       statement on this figure that is true whichever side of the pack you are
+       looking at — and the confusion it removes ("why is the clothing missing?")
+       is exactly a reader looking INTO the bag and finding no clothes there. */
+    ['outside', 'both', 'inside'].forEach((mode) => {
+      const h = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode });
+      ok(h.indexOf('class="glmpack-bodyring"') !== -1, 'the body ring is drawn in `' + mode + '` too');
+      const chips = (h.match(/class="glmpack-wornchip[^"]*"/g) || []).length;
+      ok(chips === m.wornCount, '`' + mode + '`: every worn item is a chip on the ring (' + chips + ' of ' + m.wornCount + ')');
+    });
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+
+    /* STRUCTURE, at string level: the ring is a SIBLING of the rig, not a child.
+       Walk the divs opened between the rig's own `<div` and the ring's and check
+       the depth is back to ZERO — a ring drawn INSIDE the rig would swing away
+       from the body as the pack turned, which is a lie about where it is. This
+       cannot be asserted on a screenshot, and it is the whole meaning of the
+       placement. */
+    const rigOpen = html.indexOf('<div class="glmpack-rig"');
+    /* Start AFTER the rig's own opening tag: counting from the `<` would make the
+       rig itself the first unclosed div and the check would fail on a correct
+       tree, which is a floor that cannot tell "inside" from "the tag I began
+       at". */
+    const rigBodyAt = html.indexOf('>', rigOpen) + 1;
+    const ringAt = html.indexOf('class="glmpack-bodyring"');
+    const between = html.slice(rigBodyAt, ringAt);
+    const depth = (between.match(/<div/g) || []).length - (between.match(/<\/div>/g) || []).length;
+    ok(rigOpen !== -1 && ringAt > rigOpen && depth === 0,
+      'the ring is a SIBLING of the rig, not a child (div depth at the ring: ' + depth + ')');
+    ok(/class="glmpack-stage"[\s\S]*class="glmpack-rig"/.test(html),
+      'and the rig it is a sibling of is still inside the stage');
+    ok(/out \+= wornRingHtml\(m, state\);/.test(SRC), 'and the scene calls it, so the ring is part of the figure and not a second card');
+
+    /* The chips are the SAME selection as the items and the rows: `data-row`, a
+       real <button>, one `selectRow`. */
+    ok(/class="glmpack-wornchip[^"]*"[^>]*data-row="/.test(html), 'a worn chip is addressed by the SAME `data-row` the items and the rows use');
+    ok(/class="glmpack-wornchip[^"]*"[^>]*aria-pressed="false"/.test(html), 'and it is a real toggle button, not a decoration');
+    ok(/class="glmpack-wornchip[^"]*"[^>]*data-zeroweight="0"/.test(html), 'carrying whether its weight is known');
+    ok(/closest\('\.glmpack-item, \.glmpack-chip, \.glmpack-wornchip'\)/.test(SRC),
+      'and a ring chip goes through the ONE click delegation, not a second handler');
+    ok(/root\.querySelector\('\.glmpack-wornchip' \+ sel\)/.test(SRC),
+      'and a keyboard user is handed focus back on the SAME chip after the re-render');
+
+    /* The SPOKEN name. A worn row has no zone, so asking `zoneLabel` for one
+       would print the fail-soft zone as though it had been decided — the one
+       reading a worn row must never get. */
+    const chipAria = (/class="glmpack-wornchip[^"]*"[^>]*aria-label="([^"]*)"/.exec(html) || [])[1] || '';
+    ok(chipAria.indexOf('worn on body') !== -1, 'the chip\u2019s spoken name says "worn on body" (' + chipAria + ')');
+    ok(chipAria.indexOf('Trail Runner') === 0, 'and it names the heaviest worn item first (' + chipAria + ')');
+    ok(!PACK_ZONES.some((z) => chipAria.indexOf(z.id) !== -1),
+      'and never names a bag zone for a row with no placement (' + chipAria + ')');
+    ok(/function wornChipTitle\(name, weight\)/.test(SRC) && /function wornChipAria\(name, known, weight\)/.test(SRC),
+      'the worn pair is its OWN builder, so a zone cannot leak into it');
+
+    /* The caption states the worn total and count itself, and it contributes to
+       nothing else: the bag total, the zone tabs and the bar are all unchanged. */
+    const cap = (/class="glmpack-ring-cap">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
+    ok(cap.indexOf('655 g') !== -1 && cap.indexOf('<i>2</i>') !== -1,
+      'the ring states its own total and count (' + cap.replace(/<[^>]*>/g, '') + ')');
+    ok(/class="glmpack-ring-note">not in the bag<\/p>/.test(html), 'and says what the ring means: not in the bag');
+    ok(/class="glm-zonegroup glm-worngroup"/.test(html), 'the list still states what is worn, so the ring is a second telling and not the only one');
+    const tabs = html.match(/class="glm-tabs"[\s\S]*?<\/div>/)[0];
+    ok(tabs.indexOf('Trail Runner') === -1, 'and the worn rows are in NO zone tab, because they are in no zone');
+
+    /* The readout. `renderReadout` must decide a row is ON BODY before it asks
+       the row for a zone — and the branch has to RETURN, or the zone branch
+       below prints the fail-soft answer for a placement that was never made. */
+    ok(/if \(!row\) \{\s*m\.worn\.forEach\(function \(r\) \{ if \(r\.name === name\) \{ row = r; onBody = true; \} \}\);/.test(SRC),
+      'the readout looks the name up in the WORN bucket, and remembers that it did');
+    const onBodyAt = SRC.indexOf('if (onBody) {');
+    const zoneAt = SRC.indexOf("var src = row.source === 'declared'");
+    ok(onBodyAt !== -1 && zoneAt > onBodyAt,
+      'and the on-body branch RETURNS before the zone branch can print a fail-soft zone');
+    ok(/widget\.gearPack\.loadmap\.wornOnBody/.test(SRC.slice(onBodyAt, zoneAt)), 'printing the body, not a zone');
+
+    /* A pack with NOTHING worn draws no ring at all — an empty rail would be a
+       statement about nothing. */
+    const bare = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }],
+      packed: { 'Kestrel 48': true }
+    });
+    const bm = bare.buildModel();
+    ok(bm.wornCount === 0 && bare.bodyHtml(bm, { zone: '', row: '', sort: 'zone', mode: 'both' }).indexOf('glmpack-bodyring') === -1,
+      'a pack with nothing worn draws no ring at all');
+
+    /* THE RING IS OUTSIDE THE PACK. Its box is the bag plus a rail either side,
+       and the rails sit INSIDE the ring — that is what makes the dashed frame
+       read as the body the bag is strapped to rather than a second border on the
+       bag. */
+    /* The ring's WIDTH is built from the same `--glm-rail` the rails use, so the
+       two cannot drift: `bw + 2 * (inset + rail + gap)` is FLUSH with the rails,
+       and a ring narrower than the rails would clip them. */
+    ok(/\.glmpack-bodyring\{[^}]*--glm-rail:70px/.test(SRC)
+      && /\.glmpack-bodyring\{[^}]*width:calc\(var\(--glm-bw,240px\) \+ 2 \* \(var\(--glm-inset\) \+ var\(--glm-rail\) \+ var\(--glm-rgap\)\)\)/.test(SRC),
+      'the ring box is the pack plus a rail either side, from ONE variable');
+    ok(/\.glmpack-wornrail\{[^}]*width:var\(--glm-rail,70px\)/.test(SRC)
+      && /\.glmpack-wornrail\[data-rail="left"\]\{left:var\(--glm-inset,8px\);\}/.test(SRC)
+      && /\.glmpack-wornrail\[data-rail="right"\]\{right:var\(--glm-inset,8px\);\}/.test(SRC),
+      'and the two rails sit inside it, one per side, off the same two variables');
+    /* THE ZOOM is published on the STAGE, because TWO things scale with it. On
+       the rig alone the ring stayed at 100% while the pack grew \u2014 the ring
+       drifting off the body it is meant to be strapped to. */
+    ok(/var stageEl = root\.querySelector\('\.glmpack-stage'\);/.test(SRC)
+      && /stageEl\.style\.setProperty\('--glm-zoom'/.test(SRC),
+      'the ZOOM is published on the STAGE, so the ring scales with the pack');
+    ok(/\.glmpack-bodyring\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the ring reads it');
+    /* Where there is no room for a rail either side, the ring is REMOVED rather
+       than clipped: half a ring, or a rail over the pack, is a worse answer than
+       none \u2014 and the worn group in the list still carries the fact.
+
+       THE QUESTION IS THE STAGE'S WIDTH, NOT THE VIEWPORT'S, and the difference
+       is a real clipped rail: the rule was `@media (max-width:820px)` while the
+       ring's fit depends on the stage, which at a 1440px viewport is 458px wide
+       (760px modal \u2212 padding \u2212 a 176px attachment column) and was clipping a
+       476px ring. A viewport query cannot see that, so the assertion pins the
+       CONTAINER query and the `container-type` that makes it mean anything. */
+    ok(/\.glmpack-stage\{container-type:inline-size;\}/.test(SRC),
+      'the stage is a size container, so the ring can ask how wide the STAGE is');
+    ok(/@container \(max-width:450px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
+      'and the ring is removed by a CONTAINER query \u2014 a viewport query cannot see the column that took the width');
+    ok(!/@media \(max-width:820px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
+      'the old viewport rule is gone, because it was green while the rail was clipped at 1440px');
+
+    /* (a) THE SHAPE \u2014 MEASURED, not string-matched. The report is "it looks like
+       a backpack but it is very square", and a regex on a path literal cannot
+       tell a taper from a rounded rectangle: it can only tell that the literal
+       changed. So the OUTLINE is parsed as numbers and its WIDTH is read at the
+       three heights that carry the shape \u2014 shoulders, widest point, base \u2014 and
+       the assertions are about the profile those widths describe. The old
+       outline (`M30,0 H210 ... H40`) was 180px at the top and 160px at the
+       bottom, i.e. essentially parallel: this is the assertion that would have
+       failed on it. */
+    const outline = (/<path d="(M50,18[^"]*)"/.exec(SRC) || [])[1] || '';
+    ok(outline.length > 80, 'the pack outline is a real path, not a stub');
+    const pts = (outline.match(/-?[0-9]+(?:\.[0-9]+)?/g) || []).map(Number);
+    /* `M x,y` then `C x1,y1 x2,y2 x,y` triples \u2014 so the anchor points are the
+       first pair and then every THIRD pair after it. */
+    const anchors = [];
+    for (let i = 0; i + 1 < pts.length; i += 2) anchors.push([pts[i], pts[i + 1]]);
+    const curves = [];
+    for (let i = 0; i + 5 < pts.length; i += 6) curves.push([pts[i], pts[i + 1], pts[i + 2], pts[i + 3], pts[i + 4], pts[i + 5]]);
+    ok(curves.length >= 6, 'the outline is drawn from several curves (' + curves.length + ')');
+    /* The width AT a y, from the control/anchor points that bound it. Read as the
+       span of every x on the curve whose y is within a window of the target. */
+    const widthAt = (y, win) => {
+      const xs = [];
+      curves.forEach((c) => {
+        for (let k = 0; k < 6; k += 2) {
+          if (Math.abs(c[k + 1] - y) <= win) xs.push(c[k]);
+        }
+      });
+      if (xs.length < 2) return 0;
+      return Math.max.apply(null, xs) - Math.min.apply(null, xs);
+    };
+    const shoulder = widthAt(18, 30);
+    const widest = widthAt(152, 40);
+    const base = widthAt(278, 24);
+    ok(widest > shoulder + 30,
+      'the body TAPERS: ' + shoulder + 'px across the shoulders vs ' + widest + 'px at its widest');
+    ok(base < widest - 30,
+      'and it is drawn back IN at the base (' + base + 'px vs ' + widest + 'px)');
+    ok(shoulder < 200 && widest < 240 && base < 220,
+      'none of the three is the full box width \u2014 a straight side is what "square" meant');
+    /* The TOP is a DOME: the outline's first curve is a `C` whose control points
+       are ABOVE its anchors, which is the only shape a roll-top has. */
+    ok(/^M50,18 C54,2 /.test(outline), 'the top is a DOME, not the straight line the old build drew across it');
+    ok(!/^M30,0 H210/.test(outline), 'and the old square-shouldered outline is gone');
+    /* The LID SEAM curves \u2014 a `Q` (quadratic) \u2014 where the old one was a straight
+       line, and there is a dark second line under it so the seam has thickness. */
+    ok(/<path d="M32,50 Q120,66 208,50"/.test(SRC), 'the lid seam CURVES across the pack');
+    ok(/<path d="M33,58 Q120,74 207,58"[^>]*stroke="rgba\(0,0,0/.test(SRC), 'and casts a dark line under itself, so it reads as a seam');
+    /* The front panel is an OUTLINE and it TAPERS with the shell: a straight
+       rounded rect inside a tapered body is the "two objects" tell. */
+    /* The panel's path is split across TWO concatenated literals, so it is read
+       as the JOINED string \u2014 a single-literal regex finds half a path and
+       silently reports a correct drawing as missing. */
+    const panelAt = SRC.indexOf('M52,116');
+    const panel = panelAt === -1 ? '' : SRC.slice(panelAt, panelAt + 260);
+    ok(panel.indexOf('M52,116') === 0 && panel.indexOf('52,116 Z') !== -1,
+      'the front panel is drawn, as an outline, and CLOSED');
+    ok(!/<rect x="34" y="118"[^>]*fill="none"/.test(SRC), 'and it is a PATH, not the straight rounded rect it used to be');
+    ok(/<path d="M104,13 Q120,0 136,13"/.test(SRC), 'a haul loop, so the top reads as a pack and not a box');
+    /* The compression straps CURVE too \u2014 four straight bars read as a crate. */
+    ok((SRC.match(/<path d="M22,120 Q60,114 96,120"\/><path d="M144,120 Q180,114 218,120"\/>/g) || []).length === 1,
+      'the compression straps CURVE to follow the taper, twice over');
+    ok((SRC.match(/glmpack-shellart/g) || []).length >= 3,
+      'the silhouette is ONE layer, drawn once and positioned by the mode');
+    ok(!/glmpack-decor/.test(SRC), 'and the old split decoration (outer face / back face) is gone');
+    /* The front face keeps its place in the six-face box but DRAWS NOTHING: the
+       silhouette above IS the pack's front, and two overlapping outlines read as
+       two objects. */
+    ok(/\.glmpack-f-outer\{border:0;background:none;\}/.test(SRC),
+      'the front face is a spacer \u2014 one pack outline, not two');
+
+    /* (b) THE PACK IN `Both`. Its depth is the mode's decision, so the assertion
+       is about the TRANSFORM and about the pack never being switched off. */
+    ok(/\.glmpack\[data-mode="both"\] \.glmpack-shellart\{transform:translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2 \+ 1px\)\)/.test(SRC),
+      'in `Both` the pack is drawn on the BACK plane, BEHIND every item');
+    ok(!/data-mode="both"\][^{]*\.glmpack-shellart\{[^}]*display:none/.test(SRC),
+      'and never switched OFF there \u2014 depth answers it, not a display toggle');
+    /* The spine face carries the shoulder straps and is painted in EVERY mode,
+       because it is at `-pd/2` in all of them \u2014 behind the items in `Both`, so
+       it cannot cross a label. */
+    ok(/\.glmpack-f-back\{[^}]*translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2\)\)/.test(SRC)
+      && /out \+= '<div class="glmpack-face glmpack-f-back">/.test(SRC),
+      'the spine face (with the shoulder straps) is painted in every mode, at the spine plane');
+    ok(!/glmpack-f-back only-outside/.test(SRC), 'and it is not gated on `outside`, which is what made `Both` show only the inside');
+
+    /* THE SEVERED CONCATENATION, measured on the sheet the browser actually gets.
+       The `.glmpack-plate` rule's continuation line ended `+ +`: `a + +b` is a
+       UNARY plus, so the next literal was evaluated as a NUMBER, became `NaN`,
+       and `.glmpack-in{...}` was never in the injected sheet at all \u2014 the item
+       labels lost their flex centring and nothing threw. Asserting that the
+       SOURCE contains the rule cannot catch it; the assembled text can. */
+    const sheet = { textContent: '' };
+    const fakeDoc = { head: { appendChild(n) { sheet.textContent = n.textContent; } }, createElement() { return { id: '', textContent: '' }; } };
+    ok(w.injectGearLoadMapStyles(fakeDoc) === true, 'the stylesheet is injected once');
+    ok(sheet.textContent.length > 4000, 'and it really was built (' + sheet.textContent.length + ' chars)');
+    ok(sheet.textContent.indexOf('.glmpack-in{position:absolute') !== -1,
+      'the label container rule SURVIVED the concatenation \u2014 a severed `+ +` dropped it silently');
+    ok(sheet.textContent.indexOf('NaN') === -1,
+      'and no literal was swallowed into `NaN`, the signature of `a + +b`');
+    ok(sheet.textContent.indexOf('.glmpack-bodyring{') !== -1 && sheet.textContent.indexOf('.glmpack-wornchip{') !== -1,
+      'the ring\u2019s own rules are in the same sheet, not a second injected block');
+    console.log('  ✓ the pack silhouette and the on-body ring: one drawing, mode-deep, sibling of the rig');
   }
 
   /* ── 16. the CHECKS give DIFFERENT advice for the two failures ────────────
@@ -1059,6 +1324,30 @@ const run = async () => {
        Drawing the pack in the crown of itself is the one placement no reader
        would call an answer. */
     ok(!m.rows.some(r => r.name === 'Kestrel 48'), 'and the PACK is not drawn inside itself');
+
+    /* WORN is not IN the bag — but it is not INVISIBLE either. The simulator's
+       own tables (and its Pack Summary) list the clothing you wear as a `worn`
+       row, and dropping it made this map read as though most of the clothing had
+       gone missing (user report: the map shows "some elements shown in the live
+       simulator's tables. but not everything — ie. most of the clothing"). It is
+       kept in its own bucket, counted out of every bag number, and drawn beside
+       the bag. */
+    ok(m.wornCount === 1 && m.worn.length === 1, 'a WORN row is KEPT, not dropped (got ' + m.wornCount + ')');
+    ok(m.worn[0].name === 'Trail Runner', 'and it is the worn row the caller sent');
+    ok(!Object.keys(m.byZone).some((z) => m.byZone[z].rows.some((r) => r.name === 'Trail Runner')),
+      'it is in NO bag zone — worn is not carried');
+    ok(m.wornG === 600, 'its weight is stated separately (' + m.wornG + ')');
+    ok(m.totalG === 450 + 320 + 55 + 540 + 2300,
+      'and never enters the bag total (' + m.totalG + ')');
+    const wh = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/class="glm-zonegroup glm-worngroup"/.test(wh), 'the dialog renders the worn group beside the bag');
+    ok(/Trail Runner/.test(wh), 'naming the worn item the tables list');
+    ok(/not in the bag/.test(wh), 'and stating that it is not carried');
+    /* ONE RULE, TWO POPULATIONS: a ticked pack and a projected one describe the
+       same kit in the same two places, so the checklist path routes worn rows
+       through the same bucket rather than dropping them. */
+    ok(/entry\.role === 'worn'\) \{[\s\S]{0,120}?worn\.push/.test(SRC),
+      'the checklist population routes worn rows to the same worn bucket');
 
     /* The weight is the caller's NUMBER. The map's `gearRowWeight` asks a gear
        engine this row was never in, so re-estimating here would print a

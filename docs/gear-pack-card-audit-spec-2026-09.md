@@ -494,6 +494,123 @@ narrowest width, and all three `describedby` ids resolving. A screenshot could
 not be captured in that environment, so the layout claims are geometry, not a
 seen render.
 
+#### 9.1g The no-forecast state — the card names the GATE, never the mode
+
+User report: *"gear checklist, when using show recommendations or ultralight. we
+are missing the recommendations badge in the rows we used to have".*
+
+The rows are correctly absent, and the cause is the pack's **one** gate: the mount
+forces `currentStrategy = 'manual'` whenever `hasWeather` is false, and
+`hasWeather` needs the weather plugin **and** an API key
+(`PluginKeyAvailability.computeStatus('weather')` answering `available: true`,
+`demo: false`). With the gate closed neither auto list runs, so no row can carry
+the ✨ tier badge. Measured in Chromium against the built app
+(`.freebuff/gp-rec-badge-key.cjs`, 21 checks): keyless → **0 of 4 rows badged** in
+both modes; key present → every recommended/ultralight row badged, 26×18.3 px,
+`U+2728`, visible. The badge itself was never broken.
+
+What WAS broken is the card's half of it. It captioned the **stored** strategy, so
+it read `Showing Show Recommendations` over a list holding no recommendation rows,
+and it offered a shortcut that could not change anything. A ✨ row cannot appear
+in a mode the pack is not running, so the honest fix is not to fabricate one: the
+card states the gate.
+
+The contract, as shipped:
+
+- **`_gpWeatherState()`** in `GearPackWidget.mjs` is the gate's ONE owner. The
+  mount (which forces `manual`) and the modal's side column (which explains it)
+  both read it, so they cannot disagree. It is deliberately **not** a per-mount
+  published flag: the Edit Pack modal can be opened for a slot that was never
+  mounted — it renders the checklist from its own draft and closet reads — and a
+  mount-only flag is missing exactly there.
+- `mountGearPackAdvice(host, { …, needsForecast })` carries the one fact the card
+  cannot read for itself. `needsForecast` folds into the model as
+  `mode: 'manual'` (the mode really running), `delta: null` (a comparison between
+  two auto lists, neither of which is on screen), and `canSwitchMode: false`
+  (a writer cannot re-enable a shortcut that cannot work).
+- **The mode is NOT passed in.** The card reads `_gearMode()` itself, because a
+  host-published mode is only as fresh as the host's publish — a stale one left
+  the caption arguing for the mode the user had just left (caught by the
+  mode-switch group in `GearPackWidget.tests.js` before it shipped).
+- The caption (`_captionText`, one owner for the two paint paths) and the body's
+  replacement block (`_forecastNeededHtml`) both use the chip's own existing
+  `widget.gearpack.strategy.needsForecast` wording, so the two surfaces state one
+  condition in one vocabulary. The body adds
+  `widget.gearPack.advice.needsForecastHint` (EN + ES).
+- A gated **empty** pack keeps its starter categories: those chips write through
+  the checklist, and "what this trip is missing" is a fact the pack computed with
+  no forecast involved.
+
+Pinned by `GearAdviceWidget.norerefresh.tests.js` (2 new groups) and
+`GearPackWidget.tests.js` (1 new group, whose second half flips the plugin flag
+only — the same stored strategy captions itself and the badge comes back, so the
+flag is what decides). Mutation-proved both ways: forcing `_captionText` ungated
+fails 2 assertions, publishing the gate as `false` fails 4 with the user's exact
+symptom.
+
+#### 9.1h A packed row the app cannot weigh is SHOWN, never dropped
+
+User report, verbatim from the Active Trip gear tab: `100% / 15 of 15 items
+packed / 0 g pack weight` sitting directly above **“No items packed yet”**.
+
+Reproduced exactly in Chromium against the built app
+(`.freebuff/gp-at-empty2.cjs`, scenario `orphans`): the checklist holds 15
+names, the closet is empty, the ghost map is empty, so the universe is **0**
+rows while `gearPackChecklistProgress()` reports **15/15**.
+
+The cause is that in MANUAL the two halves of the v2 card read **different
+seams**. The fraction comes from `gearPackChecklistProgress()`, whose
+`_gearUniverse` in manual *is* the checklist. The rows come from `allItems`
+(plan ∪ closet ∪ ghosts) narrowed to the checklist. A checklist name the app
+holds no record of is counted by one half and rendered by neither. The
+realistic source is an OWNED item later deleted from the closet: its name stays
+in `td_gear_checklist` and no ghost is written, because ghosts are only written
+for not-owned recommendations.
+
+A count without the rows is not a summary of a pack. It is two surfaces
+disagreeing, which is the exact thing the count was moved ONTO the checklist to
+prevent (§4, “both halves of the same list, or the count lies about the list it
+sits next to”).
+
+The contract, as shipped:
+
+- `buildGearPackSummaryV2Model` sweeps `o.packed` after the `o.progress`
+  fallback and pushes `{ name, icon, wt: 0, tag: '', unresolved: true }` for
+  every packed name that produced no row. **The sweep runs after the fallback on
+  purpose**: the fallback is where we learn which seam supplied the counts, and
+  `progress` already counted these names. Running it first would print 15/30.
+  Both facts are pinned structurally (the ORDER, not just the outcome).
+- **A dash, never `0 g`.** A zero is a measurement; an unresolved row is the
+  absence of one, so it prints `—` in `.wt--unknown`.
+- **The total becomes a FLOOR and says so**:
+  `widget.gearpack.v2.totalFloor` → “(15 with no recorded weight)”, EN + ES.
+  A total that silently covered rows it could not weigh is the lie this pass
+  exists to remove.
+- `noPackNeeded` (the day-trip state) is gated on `packedCount === 0` as well as
+  `baseG === 0`. Found while measuring the fix: on a day trip the orphan case
+  still lied one level up, printing “No pack needed for this day trip” — a dash,
+  no fraction, no floor — directly above the 15 rows the user had packed. The
+  day-trip state is a claim about the list, so it has to be answered by the
+  list's own count.
+
+What this deliberately does **not** do is guess a weight. Auto-matching an
+orphan name to a closet row by normalized key would invent a number the user
+never entered; the honest outcome is a visible row, a dash, and a stated floor.
+
+Measured: `.freebuff/gp-at-empty2.cjs` (three scenarios, EN) — `owned` and
+`ghosts` unchanged at 2.55 kg / 1.80 kg with no dash and no floor sentence;
+`orphans` → 15 rows, 15 dashes, floor text present, empty state gone. Then at
+the **mount** level, not just the builder: `.freebuff/gp-at-orphan-core.cjs`
+mounts the real `mountGearPackWidget` into `slot-gearpack-at` in both
+locales, 14/14.
+
+Pinned by two new groups in `GearPackWidget.tests.js` (1873/0), each with a
+**healthy-path anti-no-op floor** — a fully resolved pack must produce zero
+phantom rows, zero dashes and no floor sentence, since a sweep that fired on
+every row would satisfy every other assertion. Mutation-proved both ways:
+disabling the sweep fails 9 assertions and returns the user's exact symptom
+(`empty: true`, 0 rows); restoring the `baseG`-only day-trip gate fails 3.
+
 ### 9.2 Removed controls
 
 - **"Apply to my checklist"** — removed. The popover no longer writes.

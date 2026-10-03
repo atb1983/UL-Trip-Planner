@@ -69,6 +69,61 @@ function _recBadge(reason) {
     '" title="' + _esc(tip) + '">\u2728</span>';
 }
 
+/**
+ * The badges a PACKED row carries — ONE owner, two surfaces.
+ *
+ * The pack row and the Packed Items Summary are the same list twice, and they
+ * used to carry the same RULE written down twice. The Summary kept only half of
+ * it: it printed the purple NOT-IN-CLOSET badge and dropped the yellow tier
+ * badge entirely, so a ghost the engine had recommended read "NOT IN CLOSET"
+ * with no recommendation on it (user report: "here it is missing the
+ * recommended badge"). Two copies of a rule means the summary can only ever be
+ * a stale half of the row.
+ *
+ * `cls` is the row TINT and belongs to the pack row; the summary paints no tint,
+ * so it reads `html` and ignores the rest. That asymmetry is deliberate — the
+ * alternative is a second argument that means "ignore this bit".
+ *
+ * @param {object} g — the merged row (`_ghost`, `_must`, `_badge`).
+ * @returns {{html: string, cls: string}}
+ */
+function _packedRowBadges(g) {
+  var row = g || {};
+  // The ghost reason is resolved ONLY for a ghost row. The first version resolved
+  // it for EVERY row, which meant the summary called the resolver once per item
+  // \u2014 and a sandbox without the i18n module (the weight card's own suite loads
+  // none) threw before the modal could mount at all. A row with no badge must not
+  // be able to fail because a string it never prints could not be translated.
+  // `try` because the same module is loaded bare by several harnesses.
+  var ghostReason = 'Packed as a placeholder. Add it to the closet to make it real.';
+  if (row._ghost) {
+    try {
+      ghostReason = resolveText('widget.gearPack.badge.recGhost', ghostReason) || ghostReason;
+    } catch (_) { /* a bare harness with no i18n module keeps the fallback */ }
+  }
+  var notInCloset = '<span class="gp-badge gp-badge-missing" title="' + _esc(ghostReason) +
+    '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
+  // Ghost-packed rows keep the tier their recommendation row carried (persisted
+  // with the ghost, so packing a suggested row never strips its badge) PLUS the
+  // purple identity — packing must NOT flip a not-owned item to RECOMMENDED
+  // (user: "if something is not in closet and we pack it, don't change the badge
+  // to recommended"). The tint stays purple (missing).
+  if (row._ghost) {
+    var tiered = row._must === true || row._badge === _tierWord('OPTIONAL');
+    return {
+      html: (tiered ? _recBadge(ghostReason) : '') + notInCloset,
+      cls: ' gp-item-missing'
+    };
+  }
+  // Both engine tiers land on the same badge. An untiered row (the user's own
+  // gear, no engine verdict) still gets no badge: this removes a severity, it
+  // does not badge every row.
+  if (row._badge === _tierWord('RECOMMENDED') || row._badge === _tierWord('OPTIONAL')) {
+    return { html: _recBadge(), cls: ' gp-item-rec' };
+  }
+  return { html: '', cls: '' };
+}
+
 function _tierWord(which) {
   const gk = _gk();
   if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
@@ -162,17 +217,18 @@ function _tierWord(which) {
         '<div class="summary-cat-items">';
       for (var r = 0; r < list.length; r++) {
         var row = list[r];
-        // A ghost row is a placeholder the user packed from a recommendation, so
-        // it carries the SAME NOT IN CLOSET badge the pack row carries (and the
-        // dict's own tooltip). A summary that lists it as an ordinary packed
-        // item is a list claiming it is in the closet when it is not.
-        var ghostBadge = row.item && row.item._ghost === true
-          ? '<span class="gp-badge gp-badge-missing" title="' + _esc(_tR('widget.gearPack.badge.recGhost', 'Packed as a placeholder. Add it to the closet to make it real.')) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
-          : '';
+        // The SAME badges the pack row carries, from the SAME helper. This used
+        // to be a local copy that kept only the ghost half, so a recommended
+        // ghost printed "NOT IN CLOSET" and lost its recommendation — the two
+        // surfaces disagreed about one list. A summary that lists a placeholder
+        // as an ordinary packed item is a list claiming it is in the closet when
+        // it is not; a summary that drops its tier is a list that hides why the
+        // engine picked it.
+        var rowBadges = _packedRowBadges(row.item);
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
           '<div><span style="font-weight:750; color:#fff;">' + _esc(row.name) + '</span> ' +
-          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span>' + ghostBadge + '</div></div>' +
+          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span>' + rowBadges.html + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
@@ -595,7 +651,7 @@ function _tierWord(which) {
         fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
         actionsHtml:
           (hasCollision
-            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + deltaLabel + ')">&#128260; Swap</button>'
+            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">&#128260; Swap</button>'
             : '') +
           '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
       }) +
@@ -1231,7 +1287,7 @@ function _tierWord(which) {
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + mPill.word + ' \u2014 click to change">' + mPill.label + '</span>' +
+          '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + _esc(mPill.word) + ' \u2014 click to change">' + mPill.label + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
@@ -1309,15 +1365,14 @@ function _tierWord(which) {
         // The AUTO-derived branch is exclusive: derived rows never fall
         // through to the ghost/must/auto chain (their _badge is 'auto').
         else if (g._ghost) {
-          // Ghost-packed recommendations keep the tier their recommendation
-          // row carried (persisted with the ghost, so packing a suggested row
-          // never strips its badge) +
-          // the purple NOT IN CLOSET identity. The tint stays purple (missing).
-          badgeHtml = (g._must === true || g._badge === _tierWord('OPTIONAL')
-            ? _recBadge(resolveText('widget.gearPack.badge.recGhost', 'Packed as a placeholder. Add it to the closet to make it real.'))
-            : '') +
-            '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
-          tierCls = ' gp-item-missing';
+          // Ghost-packed rows keep the tier their recommendation row carried
+          // plus the purple NOT IN CLOSET identity; owned tiered rows keep the
+          // yellow badge. ONE rule, shared with the Packed Items Summary — see
+          // `_packedRowBadges`, which exists because the two drifted apart and
+          // the summary ended up printing half a rule.
+          var packedBadges = _packedRowBadges(g);
+          badgeHtml = packedBadges.html;
+          tierCls = packedBadges.cls;
         }
         // Both engine tiers land on the same badge, and the `!isManual` gate
         // is gone: it made the distinction half-dead exactly where the user hit
@@ -1325,7 +1380,11 @@ function _tierWord(which) {
         // RECOMMENDED next to it, so there was nothing to distinguish FROM.
         // An untiered row (the user's own gear, no engine verdict) still gets
         // no badge: this removes a severity, it does not badge every row.
-        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) { badgeHtml = _recBadge(); tierCls = ' gp-item-rec'; }
+        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) {
+          var recBadges = _packedRowBadges(g);
+          badgeHtml = recBadges.html;
+          tierCls = recBadges.cls;
+        }
         var lyr = _layer(g);
         // Real category · subcategory caption (user): the item's own
         // taxonomy beats the layer heuristic label (e.g. 'Clothing · Active
@@ -1348,7 +1407,7 @@ function _tierWord(which) {
         // `countsAsPill`, shared with the pack list row so the two cannot drift.
         var countsAsP = countsAsPill(countsAsType);
         var wornBtnHtml =
-          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + countsAsP.word + ' — click to change">' +
+          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + _esc(countsAsP.word) + ' — click to change">' +
             countsAsP.label +
           '</span>';
 
@@ -1753,7 +1812,6 @@ function _tierWord(which) {
         packedRows.push(row);
       }
     }
-    var totalG = baseG + wornG + consG;
 
     // The completion PAIR describes the LIST this card draws, exactly as the
     // Edit Pack footer was corrected to do (see `docs/AUDIT_SEPT_2026.md` §24,
@@ -1770,10 +1828,61 @@ function _tierWord(which) {
     // FALLBACK for the no-rows case only — so a direct model call with an empty
     // list still reports the checklist rather than claiming "0 / 0".
     var prog = o.progress;
+    var countsFromProgress = false;
     if (!totalCount && prog && prog.total !== undefined && prog.total !== null) {
       totalCount = Math.max(0, Number(prog.total) || 0);
       packedCount = Math.min(Math.max(0, Number(prog.packed) || 0), totalCount);
+      countsFromProgress = true;
     }
+
+    // ── Rows the checklist holds that the pack list could NOT resolve ──────
+    // A packed row must never disappear.
+    //
+    // In MANUAL mode the two halves of this card read DIFFERENT seams: the
+    // fraction comes from `gearPackChecklistProgress`, whose universe IS the
+    // checklist, while the rows come from `allItems` (plan ∪ closet ∪ ghosts)
+    // narrowed to the checklist. So a checklist name the app has no record of —
+    // the realistic case being an OWNED item later deleted from the closet,
+    // which leaves its name in `td_gear_checklist` and writes no ghost, because
+    // ghosts are only written for not-owned recommendations — is counted as
+    // packed by one half and rendered by neither.
+    //
+    // The result was measured, not imagined: "100% · 15 / 15 items packed for
+    // this trip · 0 g total pack weight" directly above "Nothing packed yet"
+    // (user report). A count without the rows is not a summary of a pack; it is
+    // two surfaces disagreeing, which is the exact thing the count was moved
+    // onto the checklist to prevent.
+    //
+    // So every packed name that produced no row becomes a row. Its weight is 0
+    // because we do not know it — the row prints a dash, never a "0 g" claim —
+    // and the totals stay a FLOOR, which the header already reports honestly.
+    //
+    // It runs AFTER the progress fallback because that is where we learn which
+    // seam supplied the counts: if `progress` did, these names are already
+    // counted and adding them again would print 15 / 30.
+    var unresolved = 0;
+    var packedMap = o.packed || {};
+    for (var ck in packedMap) {
+      if (!Object.prototype.hasOwnProperty.call(packedMap, ck) || !packedMap[ck]) continue;
+      var cnm = String(ck);
+      if (!cnm) continue;
+      var has = false;
+      for (var ri = 0; ri < packedRows.length && !has; ri++) { if (packedRows[ri].name === cnm) has = true; }
+      for (var wi = 0; wi < wornRows.length && !has; wi++) { if (wornRows[wi].name === cnm) has = true; }
+      for (var ci = 0; ci < consRows.length && !has; ci++) { if (consRows[ci].name === cnm) has = true; }
+      if (has) continue;
+      packedRows.push({ name: cnm, icon: '\u2753', wt: 0, tag: '', unresolved: true });
+      unresolved++;
+      // Only add to the counts when the LIST supplied them — otherwise these are
+      // exactly the names `progress` already counted.
+      if (!countsFromProgress) { packedCount++; totalCount++; }
+    }
+    if (unresolved) {
+      // The floor, stated where the numbers are: a total that silently covered
+      // rows it could not weigh is the lie this whole pass exists to remove.
+    }
+
+    var totalG = baseG + wornG + consG;
 
     // Drift = closet items THIS TRIP'S RULES keep out of the pack list (a day
     // trip drops Sleep gear, no companion drops Companion gear). The pack's
@@ -1792,7 +1901,14 @@ function _tierWord(which) {
     var pct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
     // Day-trip state is first class: nothing to carry, so there is no pack to
     // complete and the card says so instead of showing 0%.
-    var noPackNeeded = !!o.isDayTrip && baseG === 0;
+    // …and only when there is NOTHING in the checklist. Gating on `baseG`
+    // alone let a day trip print "No pack needed for this day trip" — a dash,
+    // no fraction, no floor — directly above the very rows the user packed,
+    // whenever none of those rows could be weighed. The state is a claim about
+    // the LIST, so it has to be answered by the list's own count: a day trip
+    // with 15 packed rows has something to carry, and "0%" would be the lie
+    // the count was moved onto the checklist to prevent.
+    var noPackNeeded = !!o.isDayTrip && baseG === 0 && packedCount === 0;
     // 'empty' = nothing in the checklist: there is no fraction to state, so the
     // card says so instead of "0/0 packed".
     var state = missing.length ? 'missing'
@@ -1831,6 +1947,9 @@ function _tierWord(which) {
       baseG: baseG, wornG: wornG, consG: consG, totalG: totalG,
       missing: missing, packedRows: packedRows, wornRows: wornRows, consRows: consRows,
       driftCount: driftCount,
+      // How many packed rows the app has no weight for. The header states the
+      // total as a FLOOR rather than pretending it covered them.
+      unresolved: unresolved,
       t: tt, fill: fill
     };
   }
@@ -1859,7 +1978,12 @@ function _tierWord(which) {
         tt(K + 'packedForTrip', 'packed for this trip');
       line2 = m.state === 'missing'
         ? '<span class="gp2-warn">' + fill(tt(K + 'missingLine', '{n} REQUIRED items still need to go in the bag'), { n: m.missing.length }) + '</span>'
-        : fill(tt(K + 'totalWeight', '{w} total pack weight'), { w: _fmtWt(m.totalG) });
+        : fill(tt(K + 'totalWeight', '{w} total pack weight'), { w: _fmtWt(m.totalG) }) +
+        // A total that covered rows it could not weigh is a FLOOR, and saying so
+        // is the difference between a number and a claim.
+        (m.unresolved
+          ? ' ' + fill(tt(K + 'totalFloor', '({n} with no recorded weight)'), { n: m.unresolved })
+          : '');
     }
     html += '<div class="gp2-status gp2-status--' + m.tone + '">' +
       '<div class="gp2-pct gp2-pct--' + m.tone + '">' + pctTxt + '</div>' +
@@ -1909,7 +2033,10 @@ function _tierWord(which) {
             ? (r.must ? '<span class="gp2-tag must">' + tagOf('must') + '</span>' : '') +
               '<span class="meta">' + tt(K + 'notPacked', 'NOT PACKED') + '</span>'
             : (r.tag ? '<span class="gp2-tag ' + r.tag + '">' + tagOf(r.tag) + '</span>' : '') +
-              '<span class="wt">' + _fmtWt(r.wt) + '</span>') +
+              // A row the app has no record of prints a DASH, not "0 g": a zero
+              // is a measurement, and this is the absence of one.
+              '<span class="wt' + (r.unresolved ? ' wt--unknown' : '') + '">'
+              + (r.unresolved ? '\u2014' : _fmtWt(r.wt)) + '</span>') +
           '</div>';
       }
       return out;

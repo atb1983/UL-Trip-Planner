@@ -36,11 +36,11 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
-import { mountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
+import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -1506,8 +1506,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (!it) continue;
       var wt = Number(it.weight || it.weightG) || 0;
       var isPk = _packedKeyHas(_packedKeySet(packed), it._name || it.name || it.item);
-      var isWorn = (wornState[it._name || it.name || it.item] === true) || it.weightType === 'worn' || Number(it.weightType) === 1;
-      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      // ONE resolver, as everywhere else: a summary that re-derived the type
+      // from `weightType` alone would call a Consumed row base weight while the
+      // row's own pill said Consumed — two numbers for one pack.
+      var nmItemCountsAs = _countsAs(it._name || it.name || it.item, it);
+      var isWorn = nmItemCountsAs === 'worn';
+      var isCons = nmItemCountsAs === 'consumable';
       if (isPk) {
         packedCount++;
         if (isWorn) wornG += wt;
@@ -1852,7 +1856,38 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return true;
   }
 
-  function _refreshEditModalCompanion(ov, mode, repaint, starterList) {
+  /**
+   * The pack's weather inputs, read from their owners.
+   *
+   * ONE owner for the pack's only mode gate, because two surfaces read it and
+   * they must never disagree: the mount, which forces `manual` when there is no
+   * forecast to answer, and the Edit Pack modal's side column, which has to say
+   * WHY rather than caption a mode that is not running.
+   *
+   * It deliberately does NOT ride a per-mount channel. The Edit Pack modal can be
+   * opened for a slot that was never mounted — it renders the checklist from its
+   * own draft and closet reads — and a gate published only by a mount is missing
+   * exactly there, which is the case that captioned "Showing Show
+   * Recommendations" over a manual list.
+   */
+  function _gpWeatherState() {
+    var pluginEnabled = _isPluginEnabled('weather');
+    var apiKeyMissing = false;
+    try {
+      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA && typeof PKA.computeStatus === 'function') {
+        var wst = PKA.computeStatus('weather');
+        if (wst && (wst.available === false || wst.demo === true)) apiKeyMissing = true;
+      }
+    } catch (_) {}
+    return {
+      pluginEnabled: pluginEnabled,
+      apiKeyMissing: apiKeyMissing,
+      available: pluginEnabled && !apiKeyMissing
+    };
+  }
+
+  function _refreshEditModalCompanion(ov, mode, repaint, starterList, needsForecast) {
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
     if (wEl && typeof window.mountGearWeightWidget === 'function') {
@@ -1875,11 +1910,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             // like `missingItems`), so the card offers the same list the pack's
             // "still need" CTAs already offer instead of a second opinion.
             starters: starterList || [],
-            onSetMode: _gpApplyStrategyFromAdvice
+            onSetMode: _gpApplyStrategyFromAdvice,
+            // Whether the auto lists are gated. The card answers the mode the
+            // pack is really running from this, so the caption and the list can
+            // never describe different packs — see `_gpWeatherState`.
+            needsForecast: needsForecast === true
           });
         } catch (_) { aEl.innerHTML = ''; }
-      } else if (aEl.innerHTML) {
-        aEl.innerHTML = '';
+      } else if (aEl.innerHTML || aEl._gpaBody) {
+        // Emptied through the card's own teardown, so its render memo goes with
+        // the markup it describes: a report must never hold a writer, and a
+        // stale memo must never be able to skip the next Edit Pack paint.
+        try { unmountGearPackAdvice(aEl); } catch (_) { aEl.innerHTML = ''; }
       }
     }
     // Backpack advisory: own gc-card sibling (user request). Empty slot
@@ -1891,37 +1933,48 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var listBp = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
           ? window.lastApiResult.totalList
           : _getGearItems();
-        bpEl.innerHTML = _buildBackpackAdvisory(listBp, packedBp) || '';
+        var bpHtml = _buildBackpackAdvisory(listBp, packedBp) || '';
+        // ── The advisory is the THIRD surface describing the same pack ──────
+        // and this refresh runs on every checklist tick, weight edit, mode
+        // switch and click in the modal's main column. Rebuilding it when its
+        // own markup did not move is what made the side column flash in step
+        // with its siblings — the user's "when I change something in 1, the
+        // other widget need[s] to fully refresh". The markup IS this card's
+        // signature (a pure function of the two lists), so the comparison is
+        // exact rather than a second, hand-kept summary of the model.
+        if (bpEl._gpAdvSig !== bpHtml) {
+          bpEl.innerHTML = bpHtml;
+          bpEl._gpAdvSig = bpHtml;
+          // Re-wire on every PAINT, not once: this card is rebuilt from scratch
+          // when its markup changes, so a toggle bound to the previous markup
+          // is gone. `wireCardToggle` re-reads the stored state and re-applies
+          // it, which is what makes a collapsed advisory STAY collapsed while
+          // its numbers keep updating underneath the caption. Its own key, so
+          // this never shares state with the weight card's toggle beside it.
+          try {
+            wireCardToggle(bpEl, {
+              card: '[data-gp-bp-advisory]',
+              key: 'td_gp_backpack_advisory_expanded',
+              keep: '.gp-bp-cap'
+            });
+          } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+          // NOT-IN-CLOSET warning → View all → summary modal (teleported to
+          // <body> so the advisory card's containing block cannot trap the
+          // overlay). Re-bound with the markup; the modal itself is closed
+          // first so a second click never stacks two.
+          try {
+            _closeGhostSummary();
+            var ghostBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-ghost-view]') : null;
+            if (ghostBtn && ghostBtn.addEventListener) {
+              ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
+            }
+          } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+        }
         // Snapshot AFTER the paint: the View-all modal lists exactly the items this
         // render flagged, and a later repaint cannot change what the open modal
         // says.
         _gpGhostNow = _gpGhostDetailsSnapshot();
-      } catch (_) { bpEl.innerHTML = ''; }
-      // Re-wire on EVERY paint, not once: this card is rebuilt from scratch
-      // after each checklist toggle, so a toggle bound to the previous markup
-      // is gone. `wireCardToggle` re-reads the stored state and re-applies it,
-      // which is what makes a collapsed advisory STAY collapsed while its
-      // numbers keep updating underneath the caption. Its own key, so this
-      // never shares state with the weight card's toggle beside it.
-      try {
-        wireCardToggle(bpEl, {
-          card: '[data-gp-bp-advisory]',
-          key: 'td_gp_backpack_advisory_expanded',
-          keep: '.gp-bp-cap'
-        });
-      } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
-      // NOT-IN-CLOSET warning → View all → summary modal (teleported to <body>
-      // so the advisory card's containing block cannot trap the overlay).
-      // The card is rebuilt from scratch on every paint, so this re-binds each
-      // time; the modal itself is closed first so a second click never stacks
-      // two.
-      try {
-        _closeGhostSummary();
-        var ghostBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-ghost-view]') : null;
-        if (ghostBtn && ghostBtn.addEventListener) {
-          ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
-        }
-      } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+      } catch (_) { bpEl.innerHTML = ''; bpEl._gpAdvSig = null; }
     }
   }
 
@@ -2752,18 +2805,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
     var draft = _readDraft();
     var wxCtx = _getWeather(draft);
-    var weatherPluginEnabled = _isPluginEnabled('weather');
-    var isApiKeyMissing = false;
-    try {
-      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-      if (PKA && typeof PKA.computeStatus === 'function') {
-        var wst = PKA.computeStatus('weather');
-        if (wst && (wst.available === false || wst.demo === true)) {
-          isApiKeyMissing = true;
-        }
-      }
-    } catch (_) {}
-    var hasWeather = weatherPluginEnabled && !isApiKeyMissing;
+    // The gate's inputs come from the ONE owner (`_gpWeatherState`), so the
+    // mount's forced-manual decision and the side column's explanation of it
+    // cannot disagree about whether a forecast is available.
+    var _wxState = _gpWeatherState();
+    var weatherPluginEnabled = _wxState.pluginEnabled;
+    var isApiKeyMissing = _wxState.apiKeyMissing;
+    var hasWeather = _wxState.available;
 
     // Pack strategy — mirrors the Gear Optimizer's Optimization Mode exactly
     // (manual / recommended / ultralight), because the pack IS the optimizer
@@ -4145,10 +4193,29 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         return;
       }
 
-      // Counts-as cycle (user request): Carry → Worn → Consumed, mirroring
-      // the pill labels. Persists the type on the item (weightType) and the
-      // worn boolean for the Worn state; the Weight/Category side widgets
-      // re-mount via _refreshSideWidgets and count it correctly.
+      /** The plan row for a name, for the ONE place that needs the item's own
+       *  `weightType` as a DEFAULT (the pill cycle). Read from the pack's own
+       *  item list, not from `window.lastApiResult` \u2014 that is the trip RESULT,
+       *  which is re-fetched, so writing the chosen Counts-As there was writing
+       *  to a value the next render replaces. Returns null when there is no
+       *  matching row, and `_countsAs` then falls back to the stored Counts-As,
+       *  which is the honest answer for a row outside this trip's plan. */
+      function _planItemNamed(name, items) {
+        try {
+          var list = items || [];
+          for (var i = 0; i < list.length; i++) {
+            var it = list[i];
+            if (it && _normGearName(it.name || it.item || it._name || '') === _normGearName(name)) return it;
+          }
+        } catch (_) { /* no plan \u2014 fall back to the stored Counts-As */ }
+        return null;
+      }
+
+  // Counts-as cycle (user request): Carry → Worn → Consumed, mirroring
+      // the pill labels. ONE writer (`_setCountsAs`) persists the choice to the
+      // pack's own Counts-As map; the Weight/Category side widgets re-mount via
+      // _refreshSideWidgets and read the same resolver, so they cannot
+      // disagree with the pill.
       // Simple mode (data-gp-worn-simple — unowned recommendation rows):
       // toggles Worn ↔ Carry only, since there is no real closet item to
       // carry a consumable weightType.
@@ -4163,33 +4230,19 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           return;
         }
         if (wName) {
-          var wState = _getWornState();
-          var curType = wState[wName] === true ? 'worn' : 'carry';
-          try {
-            if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-              for (var fi = 0; fi < window.lastApiResult.totalList.length; fi++) {
-                var fIt = window.lastApiResult.totalList[fi];
-                if ((fIt.name || fIt.item || '') === wName) { curType = _wtType(fIt) || curType; break; }
-              }
-            }
-          } catch (_) {}
+          /* ONE reader and ONE writer. This used to read the type by hand (the
+             worn map, then `window.lastApiResult.totalList[].weightType`) and
+             write it back to BOTH — which meant "Consumed" was persisted to a
+             RESULT, not to storage: it was gone on the next render, and every
+             surface that decided base weight re-read the item's own
+             `weightType` and disagreed with the pill (user report: "as soon as
+             I pack it. then it changes the type to 'carried'"). `_countsAs` and
+             `_setCountsAs` are the only spellings of this decision now. */
+          var curType = _countsAs(wName, _planItemNamed(wName, allItems));
           var nextType = wornBtn.getAttribute('data-gp-worn-simple') === '1'
             ? (curType === 'worn' ? 'carry' : 'worn')
             : (curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry'));
-          _setWornState(wName, nextType === 'worn');
-          try {
-            if (window.lastApiResult && window.lastApiResult.totalList) {
-              for (var wi = 0; wi < window.lastApiResult.totalList.length; wi++) {
-                var itName = (window.lastApiResult.totalList[wi].name || window.lastApiResult.totalList[wi].item || '');
-                if (itName === wName) {
-                  window.lastApiResult.totalList[wi].weightType = nextType;
-                  if (window.lastApiResult.totalList[wi].markedAsWeightType != null) {
-                    window.lastApiResult.totalList[wi].markedAsWeightType = nextType;
-                  }
-                }
-              }
-            }
-          } catch (_) {}
+          _setCountsAs(wName, nextType);
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
         }
@@ -5555,38 +5608,45 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // "this is the write" (`gpa-btn--primary`).
       '.gpa-btn--ghost { background:rgba(167,139,250,0.10); border-color:rgba(167,139,250,0.40); color:#c4b5fd; } ' +
       '.gpa-btn--ghost:hover { background:rgba(167,139,250,0.18); } ' +
-      // Starter chips: the closet's own empty-row chip shape (`✚ Pack`) at the
-      // card's scale. 44px target, `margin:0` so the shared form-control reset
-      // stays the only owner of the margin (§5.1).
-      '.gpa-chips { display:flex; flex-wrap:wrap; gap:9px 6px; } ' +
+      // Starter chips: the closet's own empty-row chip shape (`\u271A Pack`) at
+      // the card's scale. 44px target, `margin:0` so the shared form-control
+      // reset stays the only owner of the margin (§5.1).
+      //
+      // They are a compact ROW of SELECTORS now, not columns of previews: the
+      // chip picks which category the one list below shows, and that list's own
+      // button is the write. Measured reason — five `flex-wrap` preview columns
+      // rendered at 138/109/160/126px across three ragged rows in a 360px side
+      // column, with a different left border on each (`.freebuff/gp-starters-measure.cjs`).
+      '.gpa-chips { display:flex; flex-wrap:wrap; gap:6px; } ' +
       '.gpa-chip { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:9px; border:1px solid rgba(6,182,212,0.42); background:rgba(6,182,212,0.10); color:#7dd3fc; font:inherit; font-size:11px; font-weight:700; cursor:pointer; } ' +
       '.gpa-chip:hover { background:rgba(6,182,212,0.20); color:#e0f2fe; } ' +
       '.gpa-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // The SELECTED chip is filled, not merely tinted: with the list below it,
+      // "which of these am I looking at" has to be answerable at a glance.
+      '.gpa-chip[aria-pressed="true"] { background:rgba(6,182,212,0.30); border-color:rgba(6,182,212,0.75); color:#e0f2fe; } ' +
       '.gpa-chip-n { font-size:9.5px; font-variant-numeric:tabular-nums; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.22); color:#a5f3fc; } ' +
-      // The starter PREVIEW: the item names a chip's press would add, under the
-      // chip that adds them. It is a LIST, not a second control — the chip stays
-      // the only thing in a starter that writes — and its id is the chip's
-      // `aria-describedby`, so the same information reaches AT as the control's
-      // description instead of as a second read of the same sentence.
+      '.gpa-chip-wt { font-size:9.5px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#64748b); } ' +
+      // ONE list, full width, for the selected category.
       //
-      // The type scale is the CARD's own 11px, but on `--text-secondary`, and
-      // DELIBERATELY not on `.gpa-note`'s `--text-tertiary`. That is a measured
-      // choice, not a preference: composited against the card's real background
-      // (its gradient over the scrim, the gradient's LIGHTER stop so the number
-      // is a floor) `#64748b` is **3.71:1** and `#94a3b8` is **6.88:1** at the
-      // same 11px (`src/styles/styles/_tokens.css` resolves tertiary to
-      // `#64748b`; the `#94a3b8` FALLBACK in this string is what makes tertiary
-      // look safe when the file is read). These are the item names the user is
-      // about to put in their pack — the payload, not a footnote — so they take
-      // the tier that passes AA. `.gpa-note`/`.gpa-undo-lbl` still sit on
-      // tertiary; that is pre-existing and is a card-wide decision, not one to
-      // change while adding a list.
-      '.gpa-starter { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; max-width:100%; } ' +
-      '.gpa-preview { margin:0; padding:0 0 0 9px; list-style:none; max-width:100%; border-left:1px solid rgba(6,182,212,0.28); display:flex; flex-direction:column; gap:1px; } ' +
-      '.gpa-preview-item { display:flex; align-items:baseline; gap:6px; min-width:0; max-width:100%; font-size:11px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
-      '.gpa-preview-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gpa-preview-wt { flex:none; font-variant-numeric:tabular-nums; } ' +
-      '.gpa-preview-more { font-size:11px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      // The weight is `flex:none` at the right edge and the name is `flex:1`, so
+      // the grams form a GUTTER that lines up down the column — which is what the
+      // old five-column layout could not do, and the reason one category with no
+      // weights used to look broken next to one with weights everywhere.
+      '.gpa-items-wrap { display:flex; flex-direction:column; gap:8px; margin-top:10px; } ' +
+      '.gpa-items-cap { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-items-cat { font-weight:700; color:var(--text-primary,#f8fafc); } ' +
+      '.gpa-items { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; min-width:0; } ' +
+      '.gpa-item { display:flex; align-items:baseline; gap:10px; min-width:0; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-item:last-child { border-bottom:0; } ' +
+      '.gpa-item-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      // Tertiary is RIGHT here and it is measured, not lazy: composited against
+      // the card's real background `#64748b` is **3.71:1** and `#94a3b8` is
+      // **6.88:1** at the same 11px. Grams are a lookup aid beside a name the
+      // user is reading, not the payload — but they still have to clear AA, so
+      // they take the same tier as the names rather than the note's.
+      '.gpa-item-wt { flex:none; font-variant-numeric:tabular-nums; } ' +
+      '.gpa-item-wt--none { color:var(--text-tertiary,#64748b); } ' +
+      '.gpa-note--total { margin:10px 0 0; } ' +
       '.gpa-undo { display:flex; align-items:center; gap:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.06); } ' +
       '.gpa-undo-lbl { flex:1; min-width:0; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-empty { display:flex; flex-direction:column; gap:5px; } ' +
@@ -6495,6 +6555,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var footEntry = _gpMountEntry(session && session.slot, false);
       var footMissing = footEntry && footEntry.missingItems ? footEntry.missingItems : [];
       var footStarters = footEntry && footEntry.starterItems ? footEntry.starterItems : [];
+      // Whether the auto lists are shut out, read from the gate's ONE owner
+      // rather than from the mount record: this modal renders for a slot that may
+      // never have been mounted, which is exactly where a published flag would be
+      // missing (see `_gpWeatherState`).
+      var footNeedsForecast = !_gpWeatherState().available;
       // A write made from the side column changes the CHECKLIST, so its repaint
       // re-renders the LIST first and then asks the controller for the rest
       // (companions + footer) through the one refresh path. Without the list pass
@@ -6519,7 +6584,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           }
         }
       };
-      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters);
+      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast);
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
       if (foot) {
         renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
