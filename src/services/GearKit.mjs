@@ -796,8 +796,49 @@ function wornRoleByName(name) {
  * matches nothing on a layer nothing claims is genuinely unknown — 0 is honest
  * there, and callers decide what an unknown row means.
  */
+/**
+ * Retired and alternate spellings of a CATALOG item, mapped to the canonical
+ * name the app now publishes. Lower-cased keys; the values are catalog names.
+ *
+ * A catalog rename would otherwise be a silent data change: the per-item
+ * lookup below matches by EXACT name, so a user's own `Down Parka` — and every
+ * row, ghost and stored name that says it — would stop finding the catalog's
+ * 450 g and quietly fall back to the layer typical (350 g). The recommendation
+ * would say `Down Jacket` and the weight next to the user's parka would change
+ * by 100 g with nothing to explain it.
+ *
+ * So the rename is a NAME the engine knows, not a key it forgets: this table is
+ * the one place a spelling is retired, and both the weight lookup and any
+ * surface comparing a recommendation with an owned row ask it. Deliberately NOT
+ * a migration of the user's data — `td_gear_checklist` is keyed by the name an
+ * item was packed under, so renaming a stored item would orphan its packed
+ * state; the item keeps the name the user gave it and the engine recognises it.
+ *
+ * 'Down Puff' is here because it is the same garment in the other common
+ * spelling (and a brand-ish one), and a user who typed it should get the same
+ * 450 g rather than the layer fallback.
+ */
+var CATALOG_NAME_ALIASES = {
+  'down parka': 'Down Jacket',
+  'down puff': 'Down Jacket',
+};
+
+/**
+ * The canonical CATALOG name for a name, or '' when it is not a catalog name at
+ * all. Asks the alias table only — an unlisted name is returned untouched by
+ * `catalogNameFor` callers that pass it through, so this never rewrites a
+ * user's own wording.
+ */
+function catalogNameFor(name) {
+  var raw = String(name == null ? '' : name).trim();
+  if (!raw) return '';
+  var key = raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (Object.prototype.hasOwnProperty.call(CATALOG_NAME_ALIASES, key)) return CATALOG_NAME_ALIASES[key];
+  return raw;
+}
+
 function estimatedWeight(name, layer) {
-  var want = String(name == null ? '' : name).toLowerCase().trim();
+  var want = catalogNameFor(name).toLowerCase().trim();
   if (want) {
     for (var layerKey in SUGGEST) {
       if (!Object.prototype.hasOwnProperty.call(SUGGEST, layerKey)) continue;
@@ -2231,7 +2272,11 @@ var SUGGEST = {
     // none, and a column the ladder never asked for should stay empty. The
     // layer an OVERNIGHT plan carries at those bands is the shape-gated entry
     // below, so a night out can NAME the layer its requirement adds.
-    { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
+    // RENAMED from 'Down Parka' (user: "rename down parkas, we prefer down
+    // jacket or down puff"). One canonical name, not two spellings in the
+    // catalog — and the retired spelling lives in CATALOG_NAME_ALIASES, so a
+    // user's own parka keeps the name they gave it AND keeps this row's 450 g.
+    { name: 'Down Jacket',          icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
@@ -2415,6 +2460,8 @@ var GearKit = {
   TIER: TIER,
   isInsulatingGarment: isInsulatingByName,
   wornRoleByName: wornRoleByName,
+  catalogNameFor: catalogNameFor,
+  CATALOG_NAME_ALIASES: CATALOG_NAME_ALIASES,
   // The OTHER shape verdict, beside the category gate above and read by the
   // same caller family: the roles a shape REMOVES from a category it still
   // plans (a day fastpack keeps Cook & Hydration and drops its stove).

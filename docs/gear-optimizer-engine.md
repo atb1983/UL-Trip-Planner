@@ -303,7 +303,7 @@ that reason):
 ### The NAME beats the filing, for a warm garment in the shell bucket
 
 `layerFor` resolves a garment's role from its SUBCATEGORY, with the name only as
-a fallback. That made `shell` a broad outerwear bucket: a Down Parka filed
+a fallback. That made `shell` a broad outerwear bucket: a down jacket filed
 under `Clothing > Shell` classified as a shell and then **satisfied a rain
 requirement**, so the Gear Pack offered a down bag where the Gear Optimizer
 named a Fleece / Grid Layer for the same layer. The same item filed as
@@ -354,7 +354,7 @@ either word is how the two drifted apart in the first place.
   *OPTIONAL — suggested* and takes the ✦ treatment.
 
 The catalogue carries a **separate** flag on each entry, `recommended: true`,
-meaning "this is THE pick for this band" (the Down Parka is the only `static`
+meaning "this is THE pick for this band" (the Down Jacket is the only `static`
 below 3 °C) — not "this is required". The rename preserved that distinction
 rather than flattening it, so the pack can still say which pick is the
 definitive one. `_recTier` has two branches and both are pinned: a catalogue

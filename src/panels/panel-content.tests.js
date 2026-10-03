@@ -12300,7 +12300,7 @@ async function runTests() {
         && names.indexOf('Trail Running Shoes') !== -1
         && names.indexOf('Warm Beanie') !== -1,
         'lt0 recommended suggests socks + gloves + shoes + beanie (got: ' + names + ')');
-      t.assert(names.indexOf('Down Parka') !== -1 && names.indexOf('Softshell') !== -1
+      t.assert(names.indexOf('Down Jacket') !== -1 && names.indexOf('Softshell') !== -1
         && names.indexOf('Merino Base Layer') !== -1 && names.indexOf('Insulated Pants') !== -1,
         'lt0 keeps the deep-cold picks (got: ' + names + ')');
     }
@@ -12333,7 +12333,7 @@ async function runTests() {
       t.assert(warmTxt.indexOf('Sun Hoody') !== -1 && warmTxt.indexOf('Trail Pants / Shorts') !== -1
         && warmTxt.indexOf('Trail Sandals') !== -1 && warmTxt.indexOf('Ankle Liner Socks') !== -1,
         'warm rows suggest Sun Hoody + Trail Pants + Trail Sandals + Ankle Liner Socks — footwear/socks show at hot temps (user report) (got: ' + warmTxt + ')');
-      t.assert(warmTxt.indexOf('Down Parka') === -1 && warmTxt.indexOf('Merino Base Layer') === -1
+      t.assert(warmTxt.indexOf('Down Jacket') === -1 && warmTxt.indexOf('Merino Base Layer') === -1
         && warmTxt.indexOf('Warm Beanie') === -1 && warmTxt.indexOf('Merino Wool Hiking Socks') === -1
         && warmTxt.indexOf('Trail Running Shoes') === -1,
         'warm rows never show the cold catalog (got: ' + warmTxt + ')');
@@ -12385,19 +12385,19 @@ async function runTests() {
       toRecommended(slot);
       const names25 = sugNames(slot);
       t.assert(names25.indexOf('Sun Hoody') !== -1 && names25.indexOf('Merino Base Layer') === -1
-        && names25.indexOf('Down Parka') === -1,
+        && names25.indexOf('Down Jacket') === -1,
         'compact 25°C suggests warm gear only (got: ' + names25 + ')');
       slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
       const namesM5 = sugNames(slot);
       t.assert(namesM5.indexOf('Merino Wool Hiking Socks') !== -1 && namesM5.indexOf('Thermal Gloves') !== -1
-        && namesM5.indexOf('Down Parka') !== -1 && namesM5.indexOf('Merino Base Layer') !== -1,
+        && namesM5.indexOf('Down Jacket') !== -1 && namesM5.indexOf('Merino Base Layer') !== -1,
         'compact −5°C suggests the cold full set (got: ' + namesM5 + ')');
     }
 
     // 4. Item-details badges carry their TYPE colors (user: the popover
     //    showed badges as one flat gray): the layer badge is neutral-blue,
     //    the MUST badge red, and the not-in-closet meta line purple — so
-    //    "🧥 Down Parka · Static · MUST — essential · Not in your
+    //    "🧥 Down Jacket · Static · MUST — essential · Not in your
     //    closet" reads at a glance.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
@@ -12407,9 +12407,9 @@ async function runTests() {
       const chips = slot.querySelectorAll('[data-chip-sug]');
       let parkaChip = null;
       for (const c of chips) {
-        if (chipText(c).indexOf('Down Parka') !== -1) { parkaChip = c; break; }
+        if (chipText(c).indexOf('Down Jacket') !== -1) { parkaChip = c; break; }
       }
-      t.assert(parkaChip !== null, 'found the Down Parka suggestion chip');
+      t.assert(parkaChip !== null, 'found the Down Jacket suggestion chip');
       parkaChip.dispatchEvent(evt('click', { target: parkaChip }));
       const pop = slot.querySelector('.gop-chip-pop');
       t.assert(pop && pop.classList.contains('gop-open'), 'suggestion popover opens');
