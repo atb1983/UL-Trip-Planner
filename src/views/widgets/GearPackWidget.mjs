@@ -1847,15 +1847,27 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (!mode) return false;
     if (!_gearPackEditModalController.isOpen()) return false;
     var session = _gearPackEditModalController.session();
-    var main = null;
-    try { main = _gearPackEditModalController.main(); } catch (_) {}
-    if (!session || !main) return false;
+    // `_applyPackStrategy` takes a WIDGET SLOT — it re-renders by calling
+    // `mountGearPackWidget(slotEl, props)`. This shortcut used to hand it the
+    // MODAL's `[data-gp-em-main]` CONTENT container, which is not a slot (that
+    // is where the modal paints its own summary/edit views, and the controller
+    // switches `main` between them). So pressing "Switch to Ultralight" mounted
+    // the whole Gear Pack card into the modal and it appeared over the
+    // checklist the user was editing — the card rendering its own summary
+    // metrics where the list should have been.
+    //
+    // The session carries the slot the modal was opened FOR — `ownsSlot` is
+    // built on that same field — so write through it, exactly as the strategy
+    // chip does, and then let the modal repaint its own list from the state
+    // that write just made.
+    if (!session || !session.slot) return false;
     try { _setGearMode(mode); } catch (_) {}
     try {
-      _applyPackStrategy(main, session.props || {}, mode);
+      _applyPackStrategy(session.slot, session.props || {}, mode);
     } catch (_) {
       return false;
     }
+    try { _gearPackEditModalController.refresh(); } catch (_) {}
     return true;
   }
 

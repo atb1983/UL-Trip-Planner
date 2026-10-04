@@ -1841,6 +1841,36 @@ async function runTests() {
     started.ov.fire('click', segClick('edit'));
     t.assert(started.advice._innerHTML.indexOf('data-gp-advice-card') !== -1,
       'switching to Edit Pack mounts the advice card into the dock');
+
+    // ── The shortcut re-renders the SLOT, never the modal's own content ──
+    // Pressing "Switch to Ultralight" used to mount the whole Gear Pack card
+    // into the modal. `_applyPackStrategy` re-renders by calling
+    // `mountGearPackWidget(slotEl, props)`, and the shortcut handed it the
+    // modal's `[data-gp-em-main]` CONTENT container — which is not a slot, it is
+    // where the modal paints its own summary/edit views — so the pack card
+    // appeared over the checklist the user was editing. The session carries the
+    // slot the modal was opened FOR (`ownsSlot` is built on that field), so that
+    // is what the shortcut must write through, exactly as the strategy chip does.
+    const modeBtnPainted = started.advice._innerHTML.indexOf('data-gpa-mode') !== -1;
+    t.assert(modeBtnPainted,
+      'precondition: the Ultralight shortcut is painted on the card in the recommended mode');
+    // The press itself is pinned at the SOURCE, and deliberately so. The advice
+    // widget wires its controls against the `.gpa-body` node INSIDE the dock,
+    // which the modal double does not build (it paints the dock as one flat
+    // string), so a press cannot be driven through this harness without
+    // reshaping a mock that a dozen other groups share. And there is nothing
+    // else to observe anyway: the defect was never a rendered state, it was one
+    // wrong argument — `_applyPackStrategy` re-renders by calling
+    // `mountGearPackWidget(slotEl)`, and it was handed the modal's content
+    // container instead of a slot.
+    const shortcutSrc = (mjsSrc.match(/function _gpApplyStrategyFromAdvice[\s\S]*?\n {2}\}/) || [''])[0];
+    t.assert(shortcutSrc.length > 0, 'the advice shortcut exists at all');
+    t.assert(/_applyPackStrategy\(session\.slot,/.test(shortcutSrc),
+      'the shortcut re-renders the session SLOT — the widget the modal was opened for');
+    t.assert(!/_applyPackStrategy\(main,/.test(shortcutSrc),
+      "the shortcut never hands _applyPackStrategy the modal's [data-gp-em-main] content container");
+    t.assert(!/main\(\)/.test(shortcutSrc),
+      'and does not read main() at all (that container hosts the modal\'s own summary/edit views)');
     started.ov.fire('click', segClick('deadweight'));
     t.assert(!started.advice._innerHTML,
       'switching back to Dead Weight removes it again (a report never holds a writer)');
