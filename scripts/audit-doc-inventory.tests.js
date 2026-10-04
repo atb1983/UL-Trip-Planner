@@ -24,8 +24,13 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEBT_KINDS,
   FLOOR,
   REQUIRED_DOCS,
+  SELF_CHECK_KINDS,
+  baselineEntries,
+  findingKey,
+  gateFindings,
   liveMentions,
   referencedPaths,
   runAudit,
@@ -409,4 +414,104 @@ test('importing the gate does not RUN it', () => {
   assert.equal(typeof runAudit, 'function');
   assert.equal(typeof liveMentions, 'function');
   assert.equal(typeof referencedPaths, 'function');
+});
+
+// ───────────────────────────────────────────────────────────────────────────
+// 9. THE BASELINE-AND-GROWTH GATE
+//
+// A baseline is a promise that a known defect stops blocking while it is paid
+// down. The two ways that promise can be broken are the two ways this can be
+// broken: a finding that ISN'T in the baseline must still fail (otherwise the
+// gate is decoration), and a SELF-CHECK must fail no matter what the baseline
+// says (otherwise a broken instrument reports a smaller, cleaner corpus).
+// ───────────────────────────────────────────────────────────────────────────
+const f = (kind, doc) => ({ kind, doc: doc || '(manifest)', detail: {} });
+
+test('a baselined debt finding is known debt, not a blocking finding', () => {
+  const g = gateFindings(
+    [f('orphan-growth', 'docs/a.md'), f('unreferenced-tombstone', 'docs/b.md')],
+    { debt: ['orphan-growth\tdocs/a.md', 'unreferenced-tombstone\tdocs/b.md'] },
+  );
+  assert.equal(g.newDebt.length, 0, 'known debt must not block the build');
+  assert.equal(g.knownDebt.length, 2);
+  assert.equal(g.findings.length, 0);
+});
+
+test('the SAME finding without its baseline entry is new debt and blocks', () => {
+  const g = gateFindings(
+    [f('orphan-growth', 'docs/a.md')],
+    { debt: ['orphan-growth\tdocs/something-else.md'] },
+  );
+  assert.equal(g.newDebt.length, 1, 'the gate that cannot fail on growth is decoration');
+  assert.equal(g.findings.length, 1);
+  assert.equal(g.knownDebt.length, 0);
+});
+
+test('one new doc among known debt still fails — the debt does not hide it', () => {
+  const g = gateFindings(
+    [f('orphan-growth', 'docs/known.md'), f('orphan-growth', 'docs/new.md')],
+    { debt: ['orphan-growth\tdocs/known.md'] },
+  );
+  assert.equal(g.newDebt.length, 1);
+  assert.equal(g.newDebt[0].doc, 'docs/new.md');
+  assert.equal(g.knownDebt.length, 1, 'and the paid-down debt stays visible, not deleted');
+});
+
+test('paying debt down never fails the build', () => {
+  const g = gateFindings([], { debt: ['orphan-growth\tdocs/was-orphan.md'] });
+  assert.equal(g.findings.length, 0);
+  assert.deepEqual(g.staleEntries, ['orphan-growth\tdocs/was-orphan.md'],
+    'a healed entry is reported as slack so --update can prune it — not as a failure');
+});
+
+test('a SELF-CHECK is never baselinable: the instrument is not debt', () => {
+  const keys = SELF_CHECK_KINDS.map((k) => k + '\tdocs/roadmap-status.json5');
+  const g = gateFindings(
+    [f('probe-missing', 'docs/roadmap-status.json5')],
+    { debt: keys },
+  );
+  assert.equal(g.selfChecks.length, 1,
+    'an anchor document that vanished means the gate cannot see part of the corpus — '
+    + 'baselining that converts a blind instrument into a green one');
+  assert.equal(g.newDebt.length, 0);
+  assert.equal(g.knownDebt.length, 0);
+  assert.equal(g.findings.length, 1, 'and it still blocks');
+});
+
+test('the debt and self-check kinds are disjoint and cover what the gate emits', () => {
+  const overlap = DEBT_KINDS.filter((k) => SELF_CHECK_KINDS.includes(k));
+  assert.deepEqual(overlap, [], 'a kind in both lists would be blocking or baselinable depending on the day');
+  for (const k of ['dangling-manifest', 'archived-but-referenced', 'unreferenced-tombstone', 'orphan-growth']) {
+    assert.ok(DEBT_KINDS.includes(k), k + ' is real debt and must be baselinable');
+  }
+  for (const k of ['probe-missing', 'floor', 'baseline-drift']) {
+    assert.ok(SELF_CHECK_KINDS.includes(k), k + ' is a self-check and must never be baselinable');
+  }
+});
+
+test('the legacy orphans baseline still means the same thing', () => {
+  assert.deepEqual(baselineEntries({ orphans: ['docs/a.md'] }), ['orphan-growth\tdocs/a.md'],
+    'a v1 baseline must keep working — otherwise re-recording would drop the debt it holds');
+  assert.deepEqual(baselineEntries({ debt: ['x\ty'] }), ['x\ty']);
+  assert.deepEqual(baselineEntries({}), [], 'an unreadable baseline admits nothing');
+});
+
+test('a finding key is stable across runs and unique per kind+subject', () => {
+  assert.equal(findingKey(f('orphan-growth', 'docs/a.md')), 'orphan-growth\tdocs/a.md');
+  assert.notEqual(findingKey(f('orphan-growth', 'docs/a.md')), findingKey(f('stale-baseline', 'docs/a.md')),
+    'the same document failing two different ways is two debts');
+  assert.equal(findingKey(f('dangling-manifest')), 'dangling-manifest\t(manifest)');
+});
+
+test('a growth-gated run of the LIVE repo blocks only on self-checks', () => {
+  // Not "passes": the repo has three missing anchors today, and the point of the
+  // split is that they are NOT quietly absorbed into the debt list.
+  const r = runAudit();
+  assert.ok(r.baselineCount > 0, 'the debt list is not empty — a gate with nothing to compare against is vacuous');
+  assert.equal(r.newDebt.length, 0,
+    'every debt finding in the live tree is recorded: ' + r.newDebt.map(findingKey).join(' | '));
+  assert.ok(r.selfChecks.length > 0, 'and the missing anchors are still reported as self-checks');
+  for (const s of r.selfChecks) {
+    assert.ok(SELF_CHECK_KINDS.includes(s.kind), s.kind + ' is not a self-check kind');
+  }
 });

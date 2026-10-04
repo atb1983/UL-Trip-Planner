@@ -23,6 +23,7 @@
     "audit:dead-source:report": "node scripts/detect-dead-source.mjs",
     "audit:dead-source:update": "node scripts/detect-dead-source.mjs --update",
     "audit:doc-inventory": "node scripts/audit-doc-inventory.mjs",
+    "audit:doc-inventory:strict": "node scripts/audit-doc-inventory.mjs --gate",
     "audit:landing": "node scripts/audit-landing.mjs",
     "audit:i18n-parity": "node scripts/audit-i18n-locale-parity.mjs",
     "check:index-shell-graph": "node scripts/check-index-shell-graph.mjs --baseline scripts/index-shell-graph-baseline.json",
