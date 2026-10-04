@@ -53,6 +53,12 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryFullWidge
 // copy of the counting rule was removed (audit O4), so the harness must
 // exercise the service the app actually runs.
 const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
+// GearPackCore is the ghost store's owner and `_ghostRow`'s home. Injected as
+// REAL source for the same reason as GearLogicCore above: the widget imports it
+// as a module, so a harness that omitted it would leave `_ghostRow` undefined
+// and the surrounding try/catch would swallow the whole ghost read — which is
+// exactly how five assertions failed before the harness learned about it.
+const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -128,6 +134,9 @@ function buildSandbox(opts) {
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   vm.runInContext(stripEsm(gearLogicSrc), sb);
+  // Best-effort, like every other Core-injection harness in this tree: a bare
+  // sandbox without the pack keys must still mount the widget.
+  try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* see note above */ }
   return { sandbox: sb };
 }
 
@@ -135,7 +144,12 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('PackWeightSummaryFullWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // This file is loaded as a MODULE (`import '/js/widgets/PackWeightSummaryFullWidget.mjs'`
+    // in index-shell.html), so it CAN import — this assertion used to pin a
+    // file that simply had no reason to. It grew one when its private copy of
+    // the ghost row started disagreeing with Core's owner about `weightType`.
+    t.assert(!/^\s*import\s+(?!\{ _ghostRow \})/m.test(mjsSrc),
+      'the only import is Core\'s `_ghostRow` — the ghost row has one owner');
     t.assert(/window\.mountPackWeightSummaryFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPackWeightSummaryFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('PackWeightSummaryFull'/.test(mjsSrc), 'WidgetRegistry.register called');
@@ -196,6 +210,52 @@ async function runTests() {
       'base = 3.5 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-base"]').textContent + '")');
     t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent === '3.5 kg',
       'hero total = 3.5 kg');
+  });
+
+  await tester.group('a WORN and a CONSUMABLE ghost land in their OWN stats', (t) => {
+    // The same one-field omission the Weight Breakdown card had, on the surface
+    // that shares its reader: this panel rebuilds a packed placeholder from the
+    // ghost store, and the rebuild left `weightType` behind, so
+    // `computePackWeightSummary` counted every placeholder as CARRY. A ghost is
+    // a row the pack built and threw away, and the type recorded at pack time is
+    // the only place the answer exists.
+    const sb = buildSandbox({
+      totalList: [{ name: 'Tent', weight: 1500, weightType: 'carry' }],
+      localStorage: {
+        td_gear_checklist: '{"Tent":true,"Sun Hoody":true,"Freeze-Dried Meal":true}',
+        td_gear_packed_missing: JSON.stringify({
+          'Sun Hoody': { cat: 'Clothing', wt: 180, weightType: 'worn' },
+          'Freeze-Dried Meal': { cat: 'Cook & Hydration', wt: 320, weightType: 'consumable' },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    const read = (k) => (slot.querySelector('[data-bind="' + k + '"]') || {}).textContent;
+    t.assert(read('at-insp-pack-worn') === '0.2 kg',
+      'the WORN ghost adds 180 g to the worn stat (got "' + read('at-insp-pack-worn') + '")');
+    t.assert(read('at-insp-pack-cons') === '0.3 kg',
+      'the CONSUMABLE ghost adds 320 g to the consumables stat (got "' + read('at-insp-pack-cons') + '")');
+    t.assert(read('at-insp-pack-carry') === '1.5 kg',
+      'and neither one leaks into carry (got "' + read('at-insp-pack-carry') + '")');
+    t.assert(read('at-insp-pack-base') === '2.0 kg',
+      'the base total still counts all three (got "' + read('at-insp-pack-base') + '")');
+    // The legacy numeric spelling of the same field, on the same reader — a
+    // ghost written by an older writer must not land back in carry.
+    const legacy = buildSandbox({
+      totalList: [{ name: 'Tent', weight: 1500, weightType: 'carry' }],
+      localStorage: {
+        td_gear_checklist: '{"Tent":true,"Sun Hoody":true}',
+        td_gear_packed_missing: JSON.stringify({ 'Sun Hoody': { cat: 'Clothing', wt: 180, markedAsWeightType: '1' } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), legacy.sandbox);
+    const legacySlot = buildMockSlot();
+    legacy.sandbox.window.mountPackWeightSummaryFull(legacySlot);
+    const legacyRead = (k) => (legacySlot.querySelector('[data-bind="' + k + '"]') || {}).textContent;
+    t.assert(legacyRead('at-insp-pack-worn') === '0.2 kg',
+      'a ghost stored with the legacy markedAsWeightType is still worn (got "' + legacyRead('at-insp-pack-worn') + '")');
   });
 
   await tester.group('over-target: hero warns + tip + scale fill', (t) => {

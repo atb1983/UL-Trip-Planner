@@ -295,9 +295,17 @@
         // field wins; otherwise resolve it the SAME way the list does, so the
         // published row and a bare row object both answer with the painted
         // category instead of a literal.
-        var cat = row._displayCategory || row.category || row.cat || '';
+        var explicitCat = row._displayCategory || row.category || row.cat || '';
+        var cat = explicitCat;
         if (!cat) { try { cat = _catOfItem(row); } catch (_) { cat = ''; } }
-        if (cat && cat !== 'Other') m.category = cat;
+        // `'Other'` is DROPPED only when it was DERIVED. `_catOfItem` answers
+        // 'Other' both for "this row really is Other" (`SUGGEST['Other']` — the
+        // multi-tool, the pack liner) and for "I could not classify it", and
+        // dropping the first one filed a packed Other placeholder under
+        // Clothing (user report: the Multi-tool row is painted under Other and
+        // lands in the Clothing section the moment it is packed). A category
+        // the row STATES is never ambiguous, so it always travels.
+        if (cat && (cat !== 'Other' || explicitCat)) m.category = cat;
         try { var w = gearRowWeight(row); if (w > 0) m.weight = w; } catch (_) {}
         var nm = _normGearName(n);
         if (nm) meta[nm] = m;
@@ -334,6 +342,25 @@
   //
   // One builder, so the four can never disagree again.
 
+  /** The category the shared GearKit SUGGEST catalogue files `name` under — the
+   *  row's ORIGIN, and the one table above this widget that states it outright.
+   *  Exact name, or catalog name as a prefix (the pack's rows like 'Rain Pants
+   *  / Shorts' are catalog picks). '' when the catalogue does not list it. */
+  function _catalogCategory(name) {
+    var gkS = _gk();
+    if (!gkS || !gkS.SUGGEST || !name) return '';
+    var nm = String(name);
+    for (var c in gkS.SUGGEST) {
+      if (!Object.prototype.hasOwnProperty.call(gkS.SUGGEST, c)) continue;
+      var list = gkS.SUGGEST[c] || [];
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && e.name && (e.name === nm || nm.indexOf(e.name) === 0)) return c;
+      }
+    }
+    return '';
+  }
+
   /** The canonical subcategory to store. An explicit one (quick add) wins;
    *  otherwise the layer's, from `LAYER_CLS_SUB` — the same map the pack
    *  buckets rows into, so the ghost files under the section its recommendation
@@ -343,6 +370,16 @@
     if (o.sub) return String(o.sub);
     var layerCls = o.layer || (o.item && o.item._layer && o.item._layer.cls) || '';
     return LAYER_CLS_SUB[layerCls] || '';
+  }
+
+  /** Did the caller (or the row itself) STATE a category? 'Other' is a real
+   *  canonical category as well as the resolver's "could not classify" answer,
+   *  so the two are only separable at the seam that received the field. */
+  function _ghostStatesCategory(o) {
+    var opt = o || {};
+    if (opt.category) return true;
+    var it = opt.item;
+    return !!(it && (it._displayCategory || it.category));
   }
 
   /** The category to STORE on a ghost. Never a bare literal — always resolved.
@@ -361,7 +398,11 @@
     if (!direct && o.category) {
       try { direct = _catOfItem({ name: name, category: o.category, subcategory: o.sub || undefined }); } catch (_) { direct = ''; }
     }
-    if (direct && direct !== 'Other') return direct;
+    // `direct === 'Other'` means "unclassified" ONLY when nothing stated a
+    // category. A row that SAYS it is Other (the catalog's own Other
+    // recommendations — the multi-tool, the pack liner) is a classified row,
+    // and treating it as unknown sent it through the Clothing seed below.
+    if (direct && (direct !== 'Other' || _ghostStatesCategory(o))) return direct;
     // 2. The canonical-seed path. Only reached when the row itself carries no
     //    usable category — a NOT-IN-CLOSET recommendation usually does not,
     //    because it came from the engine's SUGGEST catalogue and has no closet
@@ -410,7 +451,41 @@
     };
   }
 
-  // Merge ghost-packed rows back into a list, IN PLACE (the caller's array is
+  /** The row EVERY surface builds for a packed placeholder.
+ *
+ *  A ghost is a row the pack built and threw away: the recommendation object the
+ *  user clicked is discarded the moment the row is ticked, so every fact the row
+ *  must still render is read back out of the ghost store. Four surfaces did that
+ *  read with their own object literal, and they disagreed — two of them omitted
+ *  `weightType`, so a placeholder the user had explicitly packed as WORN or
+ *  CONSUMABLE was rebuilt with no type and counted as CARRY, in the Weight
+ *  Breakdown's bars and in the Pack Weight Summary's stats (user report: the
+ *  breakdown cannot show worn ghost items even when marked as such, nor the
+ *  consumables).
+ *
+ *  It is deliberately the FULL fact set. A field a reader can classify on belongs
+ *  in here, not in a caller's literal — that is the whole defect this removes.
+ *  `weightType` also reads the legacy `markedAsWeightType` spelling, because the
+ *  same reader accepts both and a placeholder written by an older writer must
+ *  not land back in carry.
+ *
+ *  `_mergeGhostRows` below builds the PACK's row (packed, tiered, bucketed);
+ *  this is the plain one every other surface gets, and the two agree because
+ *  both read this store through the helpers here. */
+function _ghostRow(name, entry) {
+  var gd = entry || {};
+  return {
+    name: String(name == null ? '' : name),
+    item: String(name == null ? '' : name),
+    _name: String(name == null ? '' : name),
+    category: gd.cat || undefined,
+    weight: _ghostWeight(gd, name),
+    weightType: (gd.weightType || gd.markedAsWeightType) || undefined,
+    _ghost: true
+  };
+}
+
+// Merge ghost-packed rows back into a list, IN PLACE (the caller's array is
   // mutated, which is the contract the widget's render has always relied on).
   //
   // A recommendation the user packed without first creating it in the closet
@@ -450,6 +525,18 @@
       var gSub = _ghostSub({ sub: gd.sub, layer: gd.layer });
       var gCat = gd.cat || '';
       if (gSub) gCat = _ghostCategory({ name: gk, category: (gCat && gCat !== 'Clothing') ? gCat : '', sub: gSub }, gSub);
+      // A placeholder already sitting in a user's storage under the legacy
+      // 'Clothing' seed would stay there FOREVER without this: the write-side
+      // repair above can only re-derive from a sub, and the ambiguous ones
+      // ('Accessories', 'Other') resolve straight back to the seed. The row
+      // came from the shared GearKit SUGGEST table, and that table STATES the
+      // category it belongs to — `SUGGEST['Other']` holds the multi-tool and the
+      // pack liner. Gated on the stored category being exactly that legacy seed,
+      // so a row whose catalogue entry really is Clothing is untouched.
+      if (gCat === 'Clothing') {
+        var gOrigin = _catalogCategory(gk);
+        if (gOrigin && gOrigin !== 'Clothing') gCat = gOrigin;
+      }
       if (!gCat) gCat = 'Essentials';
       var gWeightType = gd.weightType || gd.markedAsWeightType
         || _ghostWeightType({ name: gk, layer: gd.layer }, gSub);
@@ -2183,6 +2270,15 @@
     // that layer (the same flag the optimizer's chip for that entry paints).
     var REC = _recTierValue('RECOMMENDED');
     var OPT = _recTierValue('OPTIONAL');
+    /* A layer the MODE demotes is optional whatever the catalogue row says.
+       This check moved ABOVE the `pick` test, and the order is the point: the
+       catalogue's `recommended` flag answers "is this the definitive pick for
+       this band", and reading it as a severity let a mode's demotion be
+       overruled by a flag that knows nothing about modes — an Ultralight plan
+       demoted the phone to optional and the row still painted MUST. The
+       engine's tier projection outranks the flag, and it only speaks for a
+       layer the mode actually demoted, so every other row is unaffected. */
+    if (spec && Array.isArray(spec.optional) && spec.optional.indexOf(layerKey) !== -1) return OPT;
     if (pick) return pick.recommended === true ? REC : OPT;
     // No catalog entry: the layer's own TIER from the requirement table —
     // recommended for the base kit, the temperature ladder and the weather,
@@ -2190,12 +2286,6 @@
     // this fallback cannot invent a severity either.
     if (spec && spec.req && spec.req.indexOf(layerKey) !== -1) {
       return (spec.tiers && spec.tiers[layerKey] === OPT) ? OPT : REC;
-    }
-    // A layer the mode OFFERS but does not require: the engine says so in its
-    // own tier projection, so the row is badged OPTIONAL — the same word the
-    // optimizer's cell and the plan's reason use.
-    if (spec && Array.isArray(spec.optional) && spec.optional.indexOf(layerKey) !== -1) {
-      return OPT;
     }
     return REC;
   }
@@ -2410,6 +2500,7 @@
     bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
     food:         { cls: 'food',        label: 'Cook · Food',                     color: '#f472b6' },
     nav:          { cls: 'nav',         label: 'Essentials · Navigation',         color: '#f59e0b' },
+    phone:       { cls: 'phone',       label: 'Essentials · Phone',             color: '#fbbf24' },
     first:        { cls: 'first',       label: 'Essentials · First aid',          color: '#f59e0b' },
     light:        { cls: 'light',       label: 'Essentials · Headlamp',           color: '#f59e0b' },
     repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
@@ -2883,7 +2974,7 @@
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
     ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
-    nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    nav: 'Navigation', phone: 'Phone', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
     other: 'Other'
   };
 
@@ -3235,6 +3326,30 @@
     var tx = _tax();
     if (tx) return tx.resolveCategory(item);
     return String((item && item.category) || '').trim() || 'Other';
+  }
+
+  /** The category a row STATES — '' when it states none.
+   *
+   *  `_catOfItem` answers 'Other' for two different things: a row that really
+   *  IS 'Other' (`SUGGEST['Other']` — the multi-tool, the pack liner) and a row
+   *  it could not classify at all. A ghost writer that forwards the RESOLVED
+   *  value claims 'Other' on behalf of rows that have no category, which skips
+   *  the reclassification seed and files a Sunscreen under Other when it
+   *  belongs to Essentials > Sun Protection. Only the row's own field can tell
+   *  the two apart, so the writers read the field through here — and the
+   *  returned value is still resolved the way every reader resolves it, so the
+   *  backpack rule and the sub reclassification still apply. */
+  function _statedCategory(row) {
+    var r = row || {};
+    var raw = r._displayCategory || r.category || '';
+    if (!raw) {
+      var ctype = String(r.categoryType || '').trim().toLowerCase();
+      if (_CATEGORY_TYPE_MAP[ctype]) raw = _CATEGORY_TYPE_MAP[ctype];
+    }
+    if (!raw) return '';
+    try {
+      return _catOfItem({ name: r._name || r.name || r.item, category: raw, subcategory: r.subcategory });
+    } catch (_) { return String(raw).trim(); }
   }
 
   // Insert an entry at the START of its category so a packed ghost lands
@@ -3663,7 +3778,7 @@
     ground: LAYERS.ground, stakes: LAYERS.stakes,
     stove: LAYERS.stove, 'winter-fuel': LAYERS['winter-fuel'], cookware: LAYERS.cookware, filter: LAYERS.filter,
     bottle: LAYERS.bottle, food: LAYERS.food,
-    nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
+    nav: LAYERS.nav, phone: LAYERS.phone, first: LAYERS.first, light: LAYERS.light,
     repair: LAYERS.repair, sun: LAYERS.sun,
     dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
     // 'carry' maps the SUGGEST 'Backpack' entry (which the catalog files under
@@ -4815,7 +4930,7 @@
             // groups it by) and its own Counts-As.
             ghosts[recName] = _ghostPayload({
               name: recName,
-              category: recItem._displayCategory || _catOfItem(recItem),
+              category: _statedCategory(recItem),
               layer: recItem._layer && recItem._layer.cls,
               must: recItem._must === true,
               rec: (recItem._badge === 'optional' && recItem._must !== true),
@@ -5059,4 +5174,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType };

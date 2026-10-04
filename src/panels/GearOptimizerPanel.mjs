@@ -430,6 +430,12 @@
     'Bottle':           { key: 'bottle', ico: '🧴', label: 'Bottle' },
     'Food':             { key: 'food',   ico: '🥣', label: 'Food' },
     'Navigation':       { key: 'nav',    ico: '🧭', label: 'Navigation' },
+    // The PHONE gets its own column because it is its own taxonomy sub (see
+    // `GearTaxonomy.CATEGORIES.Essentials.subs`). The matrix builds one column
+    // per sub and looks the layer up BY SUB NAME, so without this row the phone
+    // would have had no column to sit in and its chip would have nowhere to
+    // render in the optimizer at all.
+    'Phone':            { key: 'phone', ico: '📱', label: 'Phone' },
     'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
     'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
