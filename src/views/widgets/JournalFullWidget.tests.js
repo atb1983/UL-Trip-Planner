@@ -70,7 +70,7 @@ const IMPORT_STUBS = {
   _gpGetUsedState: function () { return {}; },
 };
 
-/** Every local name the source imports, as `alias <- imported` pairs. */
+/** Every local name the source imports — the ALIAS wherever one is declared. */
 function importedSeams(src) {
   const out = [];
   const re = /import\s+([\s\S]*?)\s+from\s+['"][^'"]+['"]/g;
