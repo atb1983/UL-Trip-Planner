@@ -5,8 +5,10 @@ const {
   SESSION_MAX_AGE_MS,
   applyPrivateCacheHeaders,
   applySecurityHeaders,
+  applyCspHeaders,
   getSessionClearCookieOptions,
   getSessionCookieOptions,
+  isProduction,
 } = require('./security-baseline');
 
 function responseStub() {
@@ -59,5 +61,143 @@ assert.equal(developmentResponse.headers.has('Strict-Transport-Security'), false
 const productionResponse = responseStub();
 applySecurityHeaders(productionResponse, { NODE_ENV: 'production' });
 assert.equal(productionResponse.headers.get('Strict-Transport-Security'), 'max-age=31536000; includeSubDomains');
+
+// ── The env parameter is the contract ────────────────────────────────────────
+// This file declared every helper TWICE, and JavaScript lets the trailing
+// declaration win. Those copies read `process.env` while accepting an `env`
+// argument, so a caller that passed an explicit environment was overruled by
+// whatever the process happened to be running as. `csrf.js` does exactly that
+// (`secure: isProduction(env)`), so the regression reached a real security
+// decision: ask for a production cookie in a test and get `secure: false`.
+//
+// These assertions therefore PIN THE PARAMETER, not just the value: they pass
+// an env that is deliberately the OPPOSITE of `process.env` (this suite runs
+// under NODE_ENV=test, so 'production' can only come from the argument).
+assert.equal(isProduction({ NODE_ENV: 'production' }), true,
+  'isProduction reads its ARGUMENT');
+assert.equal(isProduction({ NODE_ENV: 'PRODUCTION' }), true,
+  'and matches case-insensitively');
+assert.equal(isProduction({ NODE_ENV: '  production  ' }), true,
+  'and tolerates surrounding whitespace');
+assert.equal(isProduction({ NODE_ENV: 'development' }), false);
+assert.equal(isProduction({}), false,
+  'an env with no NODE_ENV is not production');
+
+assert.equal(getSessionCookieOptions({ NODE_ENV: 'production' }).secure, true,
+  'getSessionCookieOptions honours the passed env, not process.env');
+assert.equal(getSessionCookieOptions({ NODE_ENV: 'production' }).maxAge, SESSION_MAX_AGE_MS,
+  'and the max-age is the exported constant rather than a second literal');
+assert.equal(getSessionCookieOptions({ NODE_ENV: 'development' }).secure, false);
+assert.equal(getSessionClearCookieOptions({ NODE_ENV: 'production' }).secure, true,
+  'getSessionClearCookieOptions honours the passed env too');
+assert.equal(getSessionClearCookieOptions({ NODE_ENV: 'development' }).secure, false);
+
+const envProduction = responseStub();
+applySecurityHeaders(envProduction, { NODE_ENV: 'production' });
+assert.equal(envProduction.headers.get('Strict-Transport-Security'), 'max-age=31536000; includeSubDomains',
+  'HSTS is emitted when the PASSED env is production');
+assert.match(envProduction.headers.get('Content-Security-Policy'), /upgrade-insecure-requests/);
+
+const envDevelopment = responseStub();
+applySecurityHeaders(envDevelopment, { NODE_ENV: 'development' });
+assert.equal(envDevelopment.headers.has('Strict-Transport-Security'), false,
+  'and is absent when the PASSED env is development');
+assert.equal(envDevelopment.headers.get('Content-Security-Policy').includes('upgrade-insecure-requests'), false,
+  'upgrade-insecure-requests is production-only (it would break the local dev server)');
+
+// ── The policy itself ────────────────────────────────────────────────────────
+// Read per-environment off applyCspHeaders rather than parsing a response that
+// went through applySecurityHeaders, so a change to one cannot quietly change
+// the other.
+function cspFor(nodeEnv) {
+  const res = responseStub();
+  applyCspHeaders(res, { NODE_ENV: nodeEnv });
+  return res.headers.get('Content-Security-Policy');
+}
+
+function directives(csp) {
+  return String(csp).split(';').map((d) => d.trim()).filter(Boolean);
+}
+
+function directive(csp, name) {
+  return directives(csp).find((d) => d.split(' ')[0] === name);
+}
+
+/** The source list of one directive, without its name. */
+function sources(csp, name) {
+  const line = directive(csp, name);
+  return line === undefined ? undefined : line.split(' ').slice(1);
+}
+
+const prod = cspFor('production');
+const dev = cspFor('development');
+
+// The regression that broke the app. A nonce in a source list makes the
+// browser IGNORE 'unsafe-inline' in that same list, and this app inlines 93
+// script blocks that carry no nonce — so the nonce did not harden anything, it
+// switched the inline allowance OFF and took the app's scripts with it.
+assert.equal(prod.includes('nonce-'), false,
+  'production CSP carries NO nonce: nothing stamps one, and a nonce disables '
+    + "'unsafe-inline' in its own directive");
+assert.equal(dev.includes('nonce-'), false, 'development CSP carries no nonce either');
+
+for (const [label, csp] of [['production', prod], ['development', dev]]) {
+  assert.match(directive(csp, 'script-src'), /'unsafe-inline'/,
+    label + ": inline scripts run — the GAS include pipeline inlines them by architecture");
+  assert.match(directive(csp, 'style-src'), /'unsafe-inline'/,
+    label + ': inline styles run');
+  assert.equal(sources(csp, 'style-src-attr').join(' '), "'unsafe-inline'",
+    label + ': style ATTRIBUTES are stated explicitly rather than left to fall back');
+  assert.equal(sources(csp, 'object-src').join(' '), "'none'", label + ': no plugins/objects');
+  assert.equal(sources(csp, 'base-uri').join(' '), "'self'", label + ': base URI is pinned');
+  assert.equal(sources(csp, 'form-action').join(' '), "'self'", label + ': forms post same-origin only');
+  assert.equal(sources(csp, 'frame-ancestors').join(' '), "'none'", label + ': cannot be framed');
+  assert.equal(sources(csp, 'default-src').join(' '), "'self'", label + ': default is same-origin');
+  assert.equal(sources(csp, 'frame-src').join(' '), "'self'",
+    label + ": every frame this app creates is a same-origin srcdoc document");
+
+  // Every source-list directive must carry 'self' WITH ITS QUOTES. A bare
+  // `self` is not a host-source at all: the browser reads it as a hostname,
+  // matches nothing, and the whole allowance silently evaporates. This one
+  // shipped once already — the served header read `script-src self
+  // 'unsafe-inline'`, so the app could not load a single same-origin script —
+  // and no assertion here noticed until the header was read off a live server.
+  for (const name of ['script-src', 'style-src', 'font-src', 'connect-src', 'img-src']) {
+    assert.ok(sources(csp, name).includes("'self'"),
+      label + ": " + name + " allows 'self' (quoted) — got " + JSON.stringify(sources(csp, name).slice(0, 2)));
+    assert.equal(sources(csp, name).includes('self'), false,
+      label + ': ' + name + ' has no UNQUOTED self, which matches no origin at all');
+  }
+}
+
+// Production drops 'unsafe-eval': no eval( or new Function( exists in the
+// browser sources, so nothing in the shipped app needs it.
+assert.equal(directive(prod, 'script-src').includes("'unsafe-eval'"), false,
+  "production does NOT ship 'unsafe-eval' (the Vite dev client needs it, the app does not)");
+assert.equal(directive(dev, 'script-src').includes("'unsafe-eval'"), true,
+  'development keeps it for the dev server');
+assert.match(directive(dev, 'connect-src'), /http:\/\/localhost:\*/,
+  'development may reach the loopback dev server');
+assert.equal(directive(prod, 'connect-src').includes('localhost'), false,
+  'production does not');
+
+assert.match(prod, /block-all-mixed-content/, 'production blocks mixed content');
+assert.equal(dev.includes('block-all-mixed-content'), false,
+  'development does not (it is served over http)');
+
+// Every host appears exactly once per directive. The list this replaced carried
+// api.mapbox.com three times and two whole font-src lines, which is how an edit
+// lands in one copy and silently does nothing.
+for (const name of ['connect-src', 'font-src', 'script-src', 'style-src']) {
+  const sources = directive(prod, name).split(' ').slice(1);
+  const dupes = sources.filter((s, i) => sources.indexOf(s) !== i);
+  assert.deepEqual(dupes, [], name + ' has no duplicated source: ' + JSON.stringify(dupes));
+}
+
+assert.deepEqual(
+  directives(prod).filter((d) => d.split(' ')[0] === 'font-src'),
+  [directive(prod, 'font-src')],
+  'exactly ONE font-src line (the old policy emitted two, the second overriding the first)'
+);
 
 console.log('security-baseline.tests.js: all assertions passed');

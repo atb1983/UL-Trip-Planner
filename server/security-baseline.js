@@ -1,23 +1,114 @@
 'use strict';
 
-const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const CSP_NONCE_BYTES = 16;
-
 /**
- * Generate a CSP nonce and attach it to the response for use in templates.
- * @param {Object} res - Express response object
- * @returns {string} The generated nonce
+ * server/security-baseline.js — the response security baseline.
+ *
+ * One owner for four things: the Content-Security-Policy, the transport/privacy
+ * headers that sit beside it, the private-cache headers for user-specific
+ * responses, and the session cookie shape.
+ *
+ * ── Why there is no nonce ────────────────────────────────────────────────────
+ *
+ * This file previously generated a CSP nonce per response and published it as
+ * `res.locals.cspNonce` — and NOTHING ever stamped it onto an element. That is
+ * worse than not having it, because of a CSP rule that is easy to miss:
+ *
+ *     If a source list contains a nonce or a hash, 'unsafe-inline' is IGNORED.
+ *
+ * So `script-src 'self' 'nonce-X' 'unsafe-eval'` with zero nonces in the
+ * document does not fall back to 'unsafe-inline' — it blocks all inline script.
+ * Measured on the served app: 93 inline `<script>` blocks in the built
+ * `public/index.html`, zero carrying a `nonce` attribute, and the browser
+ * refused to execute them ("blocked an inline script (script-src-elem)"), which
+ * took the app's script half down with it. Styles broke the same way.
+ *
+ * Real nonces need the nonce threaded into every emitted `<script>`/`<style>`
+ * tag by the template layer. That is a build/template change, deliberately out
+ * of scope here. Until that exists, `'unsafe-inline'` is the honest directive
+ * and it actually works.
+ *
+ * ── The 'unsafe-inline' exception (AGENTS.md §1.3 / §3.6) ───────────────────
+ *
+ * `'unsafe-inline'` on `script-src` and `style-src` is a DOCUMENTED, BOUNDED
+ * exception, not an oversight:
+ *
+ *   • AGENTS.md §1.3: the GAS-style include pipeline INLINES `.html`/`.mjs`
+ *     sources into the served document — `server/build-legacy-pipeline.js`
+ *     resolves `<?!= include('...') ?>` at build time. Those blocks are inline by
+ *     architecture, so a policy without `'unsafe-inline'` cannot serve this app
+ *     without the nonce work described above.
+ *   • AGENTS.md §1.3 is explicit that this is a legacy exception and that new
+ *     code must NOT add inline blocks. `npm run audit:gas-style` gates growth.
+ *   • AGENTS.md §3.6 still governs what may be IN those blocks: escape at the
+ *     output boundary, prefer `textContent`/DOM construction over `innerHTML`,
+ *     and never interpolate user data into an inline event handler. The CSP
+ *     does not weaken that — it is the last line, not the first.
+ *
+ * What the policy DOES buy, and is worth having: `object-src 'none'`,
+ * `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, an explicit
+ * `connect-src` allow-list, and no `'unsafe-eval'` outside development.
+ *
+ * ── 'unsafe-eval' ───────────────────────────────────────────────────────────
+ *
+ * Development only, for the Vite dev server's HMR client. Production omits it:
+ * no `eval(` or `new Function(` call exists anywhere in the browser sources
+ * (`src/**`, `js/**`), so nothing in the shipped app needs it.
+ *
+ * ── X-Frame-Options vs frame-ancestors ──────────────────────────────────────
+ *
+ * Both are emitted. They disagree on purpose-free legacy reasons
+ * (`SAMEORIGIN` here, `frame-ancestors 'none'` in the CSP), and a modern browser
+ * honours the CSP and ignores the header — which is the stricter of the two. See
+ * the note in docs/runbooks/production-deploy.md about the documented `DENY`.
  */
-function generateCspNonce(res) {
-  const bytes = Buffer.alloc(16);
-  for (let i = 0; i < 16; i++) {
-    bytes[i] = Math.floor(Math.random() * 256);
-  }
-  const nonce = bytes.toString('base64');
-  res.locals = res.locals || {};
-  res.locals.cspNonce = nonce;
-  return nonce;
-}
+
+// ── Policy inputs ────────────────────────────────────────────────────────────
+// Declared once and de-duplicated. The list this replaces carried the same
+// hosts two and three times over (`api.mapbox.com` three times,
+// `api.weather.gov` twice, and a whole duplicate `font-src` line), which makes a
+// real edit easy to get wrong: adding a host to one copy and not the others
+// looks done and changes nothing.
+
+// fetch/XHR/WebSocket. Every host the app calls out to; `telemetry` and
+// `report-uri` are intentionally absent — this policy sends nothing to a
+// third-party collector.
+const CONNECT_HOSTS = [
+  'https://api.mapbox.com',
+  'https://api.open-meteo.com',
+  'https://api.openstreetmap.org',
+  'https://api.openrouteservice.org',
+  'https://api.openweathermap.org',
+  'https://api.resend.com',
+  'https://api.unsplash.com',
+  'https://api.weather.gov',
+  'https://api.weatherapi.com',
+  'https://earthquake.usgs.gov',
+  'https://maps.googleapis.com',
+  'https://nominatim.openstreetmap.org',
+  'https://www.google.com',
+  'https://www.gstatic.com',
+  'https://www.openstreetmap.org',
+];
+
+// Scripts loaded cross-origin. Google's script hosts and Mapbox's API are the
+// only ones; everything else the app serves is same-origin.
+const SCRIPT_HOSTS = [
+  'https://api.mapbox.com',
+  'https://apis.google.com',
+  'https://maps.googleapis.com',
+  'https://www.google.com',
+  'https://www.gstatic.com',
+];
+
+// Stylesheets: Google Fonts' CSS endpoint.
+const STYLE_HOSTS = ['https://fonts.googleapis.com'];
+
+// Font files. `fonts.googleapis.com` is a CSS endpoint, not a file host, so it
+// is not strictly needed here — it is kept because the previous policy allowed
+// it and dropping it is a behaviour change, not a cleanup.
+const FONT_HOSTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+
+const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Check if running in production environment.
@@ -29,87 +120,107 @@ function isProduction(env = process.env) {
 }
 
 /**
- * Generate a CSP nonce and attach it to the response for use in templates.
- * @param {Object} res - Express response object
- * @returns {string} The generated nonce
+ * The directive list for one environment.
+ *
+ * Split out from the setter so the POLICY is testable on its own: a test can
+ * read the directives for a given `env` without stubbing a response object, and
+ * so that prod and dev cannot drift by being written in two places.
+ *
+ * @param {boolean} production
+ * @returns {string[]}
  */
-function generateCspNonce(res) {
-  const bytes = Buffer.alloc(16);
-  for (let i = 0; i < 16; i++) {
-    bytes[i] = Math.floor(Math.random() * 256);
-  }
-  const nonce = bytes.toString('base64');
-  res.locals = res.locals || {};
-  res.locals.cspNonce = nonce;
-  return nonce;
-}
+function buildCspDirectives(production) {
+  const connect = ["'self'"].concat(CONNECT_HOSTS);
+  const script = ["'self'", "'unsafe-inline'"].concat(SCRIPT_HOSTS);
+  const style = ["'self'", "'unsafe-inline'"].concat(STYLE_HOSTS);
+  const font = ["'self'", 'data:'].concat(FONT_HOSTS);
 
-/**
- * Apply Content Security Policy headers.
- * Uses nonce-based policy for scripts/styles to support the GAS include pipeline.
- * @param {Object} res - Express response object
- * @param {Object} env - Environment variables
- * @returns {Object} Response object with CSP headers set
- */
-function applyCspHeaders(res, env = process.env) {
-  const nonce = generateCspNonce(res);
-  const isProd = isProduction(process.env);
-
-  const prodDirectives = [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'unsafe-eval' https://apis.google.com https://www.google.com https://www.gstatic.com https://maps.googleapis.com https://api.mapbox.com`,
-    `style-src 'self' 'nonce-${nonce}' 'unsafe-inline' https://fonts.googleapis.com`,
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: https: blob:",
-    "connect-src 'self' https://api.mapbox.com https://api.mapbox.com https://api.openweathermap.org https://api.openweathermap.org https://nominatim.openstreetmap.org https://api.openrouteservice.org https://api.openstreetmap.org https://nominatim.openstreetmap.org https://api.unsplash.com https://api.resend.com https://api.open-meteo.com https://api.weather.gov https://www.openstreetmap.org https://maps.googleapis.com https://www.google.com https://www.gstatic.com https://api.mapbox.com https://api.weatherapi.com https://api.weather.gov https://earthquake.usgs.gov",
-    "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    "block-all-mixed-content",
-    "upgrade-insecure-requests",
-  ];
-
-  if (!isProduction(process.env)) {
-    // In development, allow unsafe-eval for Vite HMR and allow localhost connections
-    const devDirectives = [
+  if (!production) {
+    // The dev server serves the app from the loopback interface and Vite's HMR
+    // client evaluates code, so development alone needs 'unsafe-eval' and the
+    // localhost origins. Neither belongs in a production header.
+    connect.push('http://localhost:*', 'http://127.0.0.1:*');
+    script.push('ws://localhost:*', 'ws://127.0.0.1:*', "'unsafe-eval'");
+    return [
       "default-src 'self'",
-      `script-src 'self' 'nonce-${res.locals.cspNonce}' 'unsafe-eval' http://localhost:* http://127.0.0.1:* https://apis.google.com https://www.google.com https://www.gstatic.com https://maps.googleapis.com https://api.mapbox.com`,
-      `style-src 'self' 'nonce-${res.locals.cspNonce}' 'unsafe-inline' https://fonts.googleapis.com`,
-      "font-src 'self' data: https://fonts.gstatic.com",
+      'script-src ' + script.join(' '),
+      'style-src ' + style.join(' '),
+      // Explicit, because `style-src` carries 'unsafe-inline' today and a reader
+      // should not have to know that style ATTRIBUTES fall back to it. The app
+      // sets widths/heights through `style="..."` in many places.
+      "style-src-attr 'unsafe-inline'",
+      'font-src ' + font.join(' '),
       "img-src 'self' data: https: blob:",
-      "connect-src 'self' http://localhost:* http://127.0.0.1:* https://api.mapbox.com https://api.openweathermap.org https://api.openweathermap.org https://nominatim.openstreetmap.org https://api.openrouteservice.org https://api.openstreetmap.org https://nominatim.openstreetmap.org https://api.unsplash.com https://api.resend.com https://api.open-meteo.com https://api.weather.gov https://www.openstreetmap.org https://maps.googleapis.com https://www.google.com https://www.gstatic.com https://api.mapbox.com https://api.weatherapi.com https://api.weather.gov https://earthquake.usgs.gov",
-      "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com",
+      'connect-src ' + connect.join(' '),
+      "frame-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
     ];
-
-    const csp = devDirectives.join('; ');
-    return res.setHeader('Content-Security-Policy', csp);
   }
 
-  const csp = prodDirectives.join('; ');
-  res.setHeader('Content-Security-Policy', csp);
-  return res;
+  return [
+    "default-src 'self'",
+    'script-src ' + script.join(' '),
+    'style-src ' + style.join(' '),
+    "style-src-attr 'unsafe-inline'",
+    'font-src ' + font.join(' '),
+    "img-src 'self' data: https: blob:",
+    'connect-src ' + connect.join(' '),
+    // Every frame this app creates is a same-origin `srcdoc`/`about:blank`
+    // document (shared-modal, the journal and export print views). Nothing
+    // frames a third party, so `'self'` states that rather than leaving it to
+    // `default-src`.
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    // The strictest framing answer available, and it outranks the
+    // `X-Frame-Options: SAMEORIGIN` header set below.
+    "frame-ancestors 'none'",
+    'block-all-mixed-content',
+    // Production is served over HTTPS; this is what upgrades any http:// asset
+    // a stale cached document still references. It is absent in development
+    // because upgrading localhost to https breaks the dev server.
+    'upgrade-insecure-requests',
+  ];
 }
 
-function isProduction(env = process.env) {
-  return String((env && env.NODE_ENV) || '').trim().toLowerCase() === 'production';
+/**
+ * Apply the Content-Security-Policy header for one environment.
+ * @param {Object} res - Express response object
+ * @param {Object} env - Environment variables
+ * @returns {Object} The response, with the header set
+ */
+function applyCspHeaders(res, env = process.env) {
+  const csp = buildCspDirectives(isProduction(env)).join('; ');
+  return res.setHeader('Content-Security-Policy', csp);
 }
 
+/**
+ * The session cookie options for one environment.
+ *
+ * @param {Object} env - Environment variables
+ * @returns {{httpOnly: boolean, secure: boolean, sameSite: string, maxAge: number}}
+ */
 function getSessionCookieOptions(env = process.env) {
   const production = isProduction(env);
   return {
     httpOnly: true,
     secure: production,
     sameSite: 'lax',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
+    maxAge: SESSION_MAX_AGE_MS,
   };
 }
 
+/**
+ * The options for CLEARING the session cookie. `secure` must match the cookie
+ * it deletes or the browser keeps the original alongside it.
+ *
+ * @param {Object} env - Environment variables
+ * @returns {{httpOnly: boolean, secure: boolean, sameSite: string, path: string}}
+ */
 function getSessionClearCookieOptions(env = process.env) {
   return {
     httpOnly: true,
@@ -119,6 +230,11 @@ function getSessionClearCookieOptions(env = process.env) {
   };
 }
 
+/**
+ * Headers for a response that must not be cached by a shared or browser cache.
+ * @param {Object} res - Express response object
+ * @returns {Object} The response, with the headers set
+ */
 function applyPrivateCacheHeaders(res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
@@ -127,72 +243,40 @@ function applyPrivateCacheHeaders(res) {
   return res;
 }
 
+/**
+ * Apply the full response security baseline.
+ *
+ * Every branch reads the `env` ARGUMENT. The previous copy of this file
+ * declared each helper twice and let the trailing declaration win, and those
+ * copies read `process.env` instead of `env` — so a caller that passed an
+ * explicit environment (as `csrf.js` does) was silently overruled by the real
+ * process environment.
+ *
+ * @param {Object} res - Express response object
+ * @param {Object} env - Environment variables
+ * @returns {Object} The response, with the headers set
+ */
 function applySecurityHeaders(res, env = process.env) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
 
-  if (isProduction(process.env)) {
+  if (isProduction(env)) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
-  // Apply CSP headers
-  applyCspHeaders(res, process.env);
-
-  return res;
-}
-
-function getSessionCookieOptions(env = process.env) {
-  const production = isProduction(process.env);
-  return {
-    httpOnly: true,
-    secure: production,
-    sameSite: 'lax',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-  };
-}
-
-function getSessionClearCookieOptions(env = process.env) {
-  return {
-    httpOnly: true,
-    secure: isProduction(process.env),
-    sameSite: 'lax',
-    path: '/',
-  };
-}
-
-function applyPrivateCacheHeaders(res) {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.setHeader('Vary', 'Cookie');
-  return res;
-}
-
-function applySecurityHeaders(res, env = process.env) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
-
-  if (isProduction(process.env)) {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  }
-
-  // Apply CSP headers
-  applyCspHeaders(res, process.env);
+  applyCspHeaders(res, env);
 
   return res;
 }
 
 module.exports = {
-  SESSION_MAX_AGE_MS: 30 * 24 * 60 * 60 * 1000,
+  SESSION_MAX_AGE_MS,
   applyPrivateCacheHeaders,
   applySecurityHeaders,
+  applyCspHeaders,
   getSessionClearCookieOptions,
   getSessionCookieOptions,
   isProduction,
-  generateCspNonce,
-  applyCspHeaders,
 };
