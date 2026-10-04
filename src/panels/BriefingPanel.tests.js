@@ -605,10 +605,21 @@ async function runTests() {
 
     // Both renderers: the legacy GAS include and the canonical ESM card, which
     // are documented as the two known copies of this markup.
-    for (const [name, src] of [['BriefingPanel.mjs', mjsSrc], ['TripDialerCompanionCard.mjs', companionSrc]]) {
+    //
+    // The canonical card grew a FIFTH `.br-tp-val`: the on-trail cells share one
+    // helper (trailCell) that renders the same label+value shape, so the
+    // ellipsis contract applies to them exactly as it did to the four prep
+    // cells. The count is therefore stated per renderer rather than as one
+    // number for both, and the invariant that matters is unchanged: NO value
+    // renders without its title.
+    for (const [name, src, expected] of [
+      ['BriefingPanel.mjs', mjsSrc, 4],
+      ['TripDialerCompanionCard.mjs', companionSrc, 5],
+    ]) {
       const cells = src.match(/<strong class="br-tp-val"/g) || [];
       const titles = src.match(/<strong class="br-tp-val" title="/g) || [];
-      t.assert(cells.length === 4, name + ': all four Trip Prep cells render a value (' + cells.length + ')');
+      t.assert(cells.length === expected, name + ': all ' + expected
+        + ' Trip Prep value cells render a value (' + cells.length + ')');
       t.assert(titles.length === cells.length,
         name + ': every value carries a title, so the ellipsis loses no text ('
         + titles.length + '/' + cells.length + ')');

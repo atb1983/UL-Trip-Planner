@@ -386,6 +386,110 @@
   line-height: 1.35;
 }
 
+/* ── On-trail additions (the ACTIVE phase of the companion card) ──────
+   While the trip is running the card reports state instead of preparation:
+   progress along the route, the daylight deadline, and three CONTROLS that
+   open Weather / Hydration / the emergency-contact dialog. All class-scoped
+   (AGENTS.md 5.1: no unscoped defaults). */
+.br-ot-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.br-ot-dist {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+  color: var(--text-primary, #f8fafc);
+}
+/* The route track: same geometry as .br-tp-track, plus the position marker
+   that makes "where am I" readable at a glance. */
+.br-ot-route {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(255, 255, 255, 0.08);
+  margin: 2px 0 6px;
+}
+.br-ot-route i {
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  border-radius: var(--radius-full, 9999px);
+  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success, #10b981));
+}
+.br-ot-route b {
+  position: absolute;
+  top: 50%;
+  width: 11px; height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  background: var(--text-primary, #f8fafc);
+  border: 2px solid var(--br-accent, #818cf8);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+}
+.br-ot-next {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  margin-bottom: 10px;
+}
+.br-ot-next b { color: var(--text-primary, #f8fafc); font-weight: 800; }
+/* Daylight: amber while there is time, red inside the last 45 minutes. */
+.br-ot-sun {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 9px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: var(--text-warning, #fbbf24);
+}
+.br-ot-sun.ok {
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: var(--text-success, #34d399);
+}
+.br-ot-sun.crit {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--critical, #ef4444);
+}
+/* A trail cell is a CONTROL (it opens a panel), so it takes the cell's own
+   button reset rather than the global one, plus a visible hover/focus ring. */
+.br-tp-cell--action {
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.br-tp-cell--action:hover {
+  background: rgba(0, 0, 0, 0.4);
+  border-color: var(--br-accent, #818cf8);
+}
+.br-tp-cell--action:focus-visible {
+  outline: 2px solid var(--accent, #22d3ee);
+  outline-offset: 1px;
+}
+.br-ot-pre {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+}
+.br-ot-pre.ok { color: var(--text-success, #34d399); }
+
 /* ── Icon chips (colored tile behind each section emoji) ─────────── */
 .br-chip {
   display: inline-flex;

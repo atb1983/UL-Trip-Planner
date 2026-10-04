@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Dialer — on-trail card mockup</title>
+<style>
+  /* Tokens mirrored from src/styles/styles/_tokens.css (fallbacks keep this
+     file standalone-readable). Dark theme only, as the briefing rail is. */
+  :root {
+    --accent: #06b6d4;
+    --success: #10b981;
+    --text-success: #34d399;
+    --warning: #f59e0b;
+    --text-warning: #fbbf24;
+    --critical: #ef4444;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --radius-full: 9999px;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 72px;
+    background: radial-gradient(1200px 600px at 20% -10%, #0d1526 0%, #070b16 60%);
+    color: var(--text-primary);
+    font: 15px/1.55 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+  }
+  .wrap { width: 100%; max-width: 780px; }
+  h1 { font-family: Sora, Inter, sans-serif; font-size: 22px; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-family: Sora, Inter, sans-serif; font-size: 15px; margin: 0 0 4px; letter-spacing: 0.2px; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); margin: 0 0 12px; }
+  p.lede { color: var(--text-secondary); margin: 0 0 4px; font-size: 13.5px; }
+  .note { color: var(--text-tertiary); font-size: 12px; margin: 8px 0 0; }
+
+  /* ── shipped card, verbatim class vocabulary ─────────────────────── */
+  .br-card {
+    position: relative; overflow: hidden;
+    background: linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+    --br-accent: #818cf8;
+  }
+  .br-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .br-card-title { display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 800;
+    color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; }
+  .br-card-sub { font-weight: 700; color: var(--text-secondary); letter-spacing: 0.5px; }
+  .br-chip { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 7px; font-size: 12px; line-height: 1; background: color-mix(in srgb, var(--br-accent) 16%, transparent);
+    color: var(--br-accent); }
+  .br-card-toggle { background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); color: var(--text-secondary);
+    border-radius: 6px; font-size: 11px; width: 24px; height: 22px; cursor: pointer; }
+  .br-card-sep { height: 1px; background: var(--border-subtle); margin-bottom: 8px; }
+  .br-tp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .br-tp-pill { font-size: 10px; font-weight: 800; letter-spacing: 0.4px; padding: 3px 9px;
+    border-radius: var(--radius-full); background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); }
+  .br-tp-pill.live { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.45); color: var(--accent); }
+  .br-tp-pill.success { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); color: var(--text-success); }
+  .br-tp-pill.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.4); color: var(--text-warning); }
+  .br-tp-pct { font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--br-accent); }
+  .br-tp-track { height: 5px; border-radius: var(--radius-full); background: rgba(255,255,255,0.08); overflow: hidden; margin-bottom: 10px; }
+  .br-tp-track i { display: block; height: 100%; border-radius: var(--radius-full);
+    background: linear-gradient(90deg, var(--br-accent), var(--success)); }
+  .br-micro-radar { display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border-subtle); border-radius: 8px; padding: 5px 8px; margin-bottom: 8px; }
+  .br-radar-pillar { display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; color: var(--text-secondary); }
+  .br-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 5px rgba(16,185,129,0.4); }
+  .br-dot.warn { background: var(--warning); box-shadow: 0 0 5px rgba(245,158,11,0.4); }
+  .br-tp-blocker { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; line-height: 1.3;
+    color: var(--text-warning); background: rgba(245,158,11,0.09); border: 1px solid rgba(245,158,11,0.28);
+    border-radius: 8px; padding: 6px 9px; margin-bottom: 8px; width: 100%; text-align: left; font-family: inherit; }
+  .br-tp-blocker-cta { margin-left: auto; font-size: 12px; line-height: 1; opacity: 0.75; }
+  .br-tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .br-tp-cell { display: flex; flex-direction: column; min-height: 44px; justify-content: center; gap: 1px;
+    background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 7px 9px; }
+  .br-tp-cell--wide { grid-column: 1 / -1; }
+  .br-tp-ico { font-size: 11px; line-height: 1; }
+  .br-tp-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-tertiary); margin-top: 2px; }
+  .br-tp-val { font-size: 11.5px; font-weight: 800; color: var(--text-primary); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+
+  /* ── proposed on-trail additions (new: br-ot-*) ──────────────────── */
+  .br-ot-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .br-ot-dist { font-family: var(--font-mono); font-size: 20px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; }
+  .br-ot-dist small { font-size: 12px; color: var(--text-secondary); font-weight: 700; }
+  .br-ot-eta { text-align: right; }
+  .br-ot-eta b { display: block; font-family: var(--font-mono); font-size: 14px; }
+  .br-ot-eta span { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary); }
+  /* Route track with a position marker: the distance travelled IS the headline. */
+  .br-ot-route { position: relative; height: 8px; border-radius: var(--radius-full);
+    background: rgba(255,255,255,0.08); margin: 2px 0 6px; }
+  .br-ot-route i { position: absolute; inset: 0 auto 0 0; width: 59%; border-radius: var(--radius-full);
+    background: linear-gradient(90deg, var(--br-accent), var(--success)); }
+  .br-ot-route b { position: absolute; top: 50%; left: 59%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%; background: var(--text-primary); border: 2px solid var(--br-accent);
+    box-shadow: 0 0 0 3px rgba(129,140,248,0.2); }
+  .br-ot-next { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary);
+    margin-bottom: 10px; }
+  .br-ot-next b { color: var(--text-primary); font-weight: 800; }
+  .br-ot-sun { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700;
+    padding: 7px 9px; border-radius: 8px; margin-bottom: 8px;
+    background: rgba(245,158,11,0.09); border: 1px solid rgba(245,158,11,0.28); color: var(--text-warning); }
+  .br-ot-sun.ok { background: rgba(16,185,129,0.09); border-color: rgba(16,185,129,0.28); color: var(--text-success); }
+  .br-ot-sun.crit { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.45); color: var(--critical); }
+  .br-ot-sun small { margin-left: auto; font-weight: 700; opacity: 0.85; white-space: nowrap; padding-left: 8px; }
+  .br-ot-sun > span { min-width: 0; }
+  .br-ot-pre { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700;
+    color: var(--text-tertiary); margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+  .br-ot-pre.ok { color: var(--text-success); }
+
+  /* ── mockup chrome ──────────────────────────────────────────────── */
+  .variant { display: none; }
+  .variant.on { display: block; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+  .tabs button { font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; color: var(--text-secondary);
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border-subtle); border-radius: 9999px; padding: 6px 12px; }
+  .tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--br-accent) 20%, transparent);
+    border-color: var(--br-accent); color: var(--text-primary); }
+  .callout { border-left: 2px solid var(--warning); padding: 2px 0 2px 12px; margin: 12px 0 0;
+    font-size: 12.5px; color: var(--text-secondary); }
+  .callout b { color: var(--text-primary); }
+  .flag { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
+    border-radius: 50%; background: var(--warning); color: #111827; font-size: 10px; font-weight: 900;
+    margin-right: 6px; vertical-align: 2px; }
+  .flag.crit { background: var(--critical); color: #fff; }
+  .rel { position: relative; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary); }
+  td code { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+  .section { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Trip Dialer — the card while you are on trail</h1>
+    <p class="lede">Mockup for the <code style="color:var(--accent)">active</code> phase of the Briefing companion card
+      (<code style="color:var(--accent)">src/components/TripDialerCompanionCard.mjs</code>). The prep card is unchanged —
+      this is only what the card should say after the trip has started.</p>
+  </header>
+
+  <!-- ══ A · as shipped ══════════════════════════════════════════════ -->
+  <section class="section">
+    <h2>A · As shipped today, mid-trip</h2>
+    <p class="lede">Reproduced from the markup you pasted. Four things on it are wrong for this stage.</p>
+    <div class="br-card rel">
+      <div class="br-card-head">
+        <span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer<span class="br-card-sub"> · Live</span></span>
+        <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details">▾</button>
+      </div>
+      <div class="br-card-sep"></div>
+      <div class="br-tp-row">
+        <span class="br-tp-pill live">🟢 On Trail</span>
+        <span class="br-tp-pct">50%</span>
+        <span class="flag crit">1</span>
+      </div>
+      <div class="br-tp-track"><i style="width:50%"></i></div>
+      <div class="br-micro-radar" aria-label="4-pillar readiness summary">
+        <div class="br-radar-pillar"><span class="br-dot warn"></span><span>Route</span></div>
+        <div class="br-radar-pillar"><span class="br-dot"></span><span>Weather</span></div>
+        <div class="br-radar-pillar"><span class="br-dot"></span><span>Gear</span></div>
+        <div class="br-radar-pillar"><span class="br-dot warn"></span><span>SOS</span></div>
+      </div>
+      <button type="button" class="br-tp-blocker br-tp-blocker--action" data-br-blocker-action="fix-start">
+        <span class="br-tp-ico" aria-hidden="true">🗺️</span> Start date passed — update it
+        <span class="br-tp-blocker-cta" aria-hidden="true">→</span>
+      </button>
+      <span class="flag crit">2</span>
+      <div class="br-tp-grid">
+        <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">Today</strong></div>
+        <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> Window</span><strong class="br-tp-val">Oct 4 14:16 – 16:40</strong></div>
+        <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">16/16 pkd</strong></div>
+      </div>
+      <span class="flag">3</span>
+    </div>
+
+    <div class="callout"><b><span class="flag crit">1</span>A percentage that can only go down.</b>
+      The 50 % is pre-departure readiness, and the Route pillar is <code>done: hasRoute &amp;&amp; !startPassed</code>
+      (TripDialerCompanionCard.mjs:60). An in-progress trip has a passed
+      start date <i>by definition</i>, so the trip can never clear it. The bar measures work that was already finished
+      before you left — and it shows 50 % with no word saying what 50 % means.</div>
+
+    <div class="callout"><b><span class="flag crit">2</span>The blocker is not just wrong, it is destructive.</b>
+      “Start date passed — update it” is the top blocker on a trip that is <i>happening</i>, and it is a real button wired to
+      <code>tdFixPastStart()</code>, which rewrites <code>startDate</code> to <i>now + 5 min</i>
+      (TripDialerCompanionCard.mjs:146–152). One tap re-anchors the
+      window of the trip you are standing in.</div>
+
+    <div class="callout"><b><span class="flag crit">3</span>Every cell is a pre-trip fact.</b>
+      Departs / Window / Gear are correct answers to questions you stopped asking when you started walking. Nothing on the
+      card answers the ones you now have: where am I, when do I finish, is it getting dark, do I have water, is the next leg OK.</div>
+
+    <div class="callout"><b><span class="flag">4</span>Weather and SOS are scored, not reported.</b>
+      “Weather” is a <i>forecast reviewed</i> gate and SOS is 25 % of a score — both frozen the moment you leave. On trail an
+      emergency contact matters <i>more</i>, and weather stops being a to-do and becomes a live condition.</div>
+  </section>
+
+  <!-- ══ B · proposed ═══════════════════════════════════════════════ -->
+  <section class="section">
+    <h2>B · Proposed on-trail card</h2>
+    <p class="lede">Same shell, same tokens, same collapse control. The headline is progress, the grid is
+      <i>trail</i> facts, pre-trip checks fold into one quiet line, and the blocker slot is reserved for things that are
+      time-sensitive right now.</p>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-v="v1">Steady progress</button>
+      <button role="tab" aria-selected="false" data-v="v2">Golden hour + hazard ahead</button>
+      <button role="tab" aria-selected="false" data-v="v3">No emergency contact</button>
+    </div>
+
+    <!-- B1 -->
+    <div class="variant on" id="v1">
+      <div class="br-card">
+        <div class="br-card-head">
+          <span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer<span class="br-card-sub"> · On trail 1h 24m</span></span>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details">▾</button>
+        </div>
+        <div class="br-card-sep"></div>
+        <div class="br-ot-hero">
+          <div class="br-ot-dist">12.4 <small>/ 21.0 km</small></div>
+          <div class="br-ot-eta"><span>Finish</span><b>17:20</b><span>in 2h 04m</span></div>
+        </div>
+        <div class="br-ot-route" role="img" aria-label="59 percent of the route covered"><i></i><b></b></div>
+        <div class="br-ot-next">📍 <span>Next <b>Collado del Lobo</b> · 3.1 km · ETA 16:05 · pace 2.9 km/h (plan 3.2)</span></div>
+        <div class="br-ot-sun ok">🌇 <span>Sunset 20:14 — <b>3h 39m</b> of light left</span><small>camp by 19:40</small></div>
+        <div class="br-tp-grid">
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🌡️</span> Now</span><strong class="br-tp-val">14° feels 12°</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💨</span> Wind</span><strong class="br-tp-val">18 km/h SW</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💧</span> Water</span><strong class="br-tp-val">2.1 L · next in 25m</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">📡</span> SOS</span><strong class="br-tp-val">📞 Ana · saved</strong></div>
+        </div>
+        <div class="br-ot-pre ok">✓ Pre-trip checks confirmed 5/5 · 0 open</div>
+      </div>
+      <p class="note">Elapsed replaces the readiness percentage. Distance, ETA and the route marker are the headline.
+        Daylight gets its own line because “pack before dark” is the one deadline you cannot renegotiate.</p>
+    </div>
+
+    <!-- B2 -->
+    <div class="variant" id="v2">
+      <div class="br-card">
+        <div class="br-card-head">
+          <span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer<span class="br-card-sub"> · On trail 4h 51m</span></span>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details">▾</button>
+        </div>
+        <div class="br-card-sep"></div>
+        <div class="br-ot-hero">
+          <div class="br-ot-dist">17.8 <small>/ 21.0 km</small></div>
+          <div class="br-ot-eta"><span>Finish</span><b>20:10</b><span>in 1h 09m</span></div>
+        </div>
+        <div class="br-ot-route" role="img" aria-label="85 percent of the route covered"><i style="right:auto;width:85%"></i><b style="left:85%"></b></div>
+        <div class="br-ot-next">📍 <span>Next <b>Fuente de los Navarros</b> · 3.2 km · ETA 19:20 · pace <b>1.4 km/h</b> (plan 3.2)</span></div>
+        <div class="br-ot-sun crit">🌇 <span>Sunset 20:14 — <b>24 min</b> of light left. You will not make the summit push.</span><small>turn back?</small></div>
+        <div class="br-tp-grid">
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🌡️</span> Now</span><strong class="br-tp-val">9° feels 6°</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💨</span> Wind</span><strong class="br-tp-val">46 km/h NW ⚠</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💧</span> Water</span><strong class="br-tp-val">0.6 L · <span style="color:var(--critical)">refill at the spring</span></strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">⚠️</span> Next 3 h</span><strong class="br-tp-val">gusts 60 km/h at 18:00</strong></div>
+        </div>
+        <div class="br-ot-pre">✓ Pre-trip checks confirmed 5/5 · 0 open</div>
+      </div>
+      <p class="note">When something is time-critical it takes the blocker slot and escalates to critical red. Note what
+        is <i>not</i> a blocker any more: the start date.</p>
+    </div>
+
+    <!-- B3 -->
+    <div class="variant" id="v3">
+      <div class="br-card">
+        <div class="br-card-head">
+          <span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer<span class="br-card-sub"> · On trail 2h 06m</span></span>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details">▾</button>
+        </div>
+        <div class="br-card-sep"></div>
+        <div class="br-ot-hero">
+          <div class="br-ot-dist">8.1 <small>/ 21.0 km</small></div>
+          <div class="br-ot-eta"><span>Finish</span><b>18:05</b><span>in 3h 02m</span></div>
+        </div>
+        <div class="br-ot-route" role="img" aria-label="39 percent of the route covered"><i style="right:auto;width:39%"></i><b style="left:39%"></b></div>
+        <div class="br-ot-next">📍 <span>Next <b>Collado del Lobo</b> · 6.4 km · ETA 17:10 · pace 2.7 km/h (plan 3.2)</span></div>
+        <div class="br-ot-sun ok">🌇 <span>Sunset 20:14 — <b>3h 12m</b> of light left</span><small>camp by 19:40</small></div>
+        <div class="br-tp-grid">
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🌡️</span> Now</span><strong class="br-tp-val">16° feels 15°</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💨</span> Wind</span><strong class="br-tp-val">12 km/h SW</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">💧</span> Water</span><strong class="br-tp-val">1.8 L · next in 20m</strong></div>
+          <div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">📡</span> SOS</span><strong class="br-tp-val" style="color:var(--warning)">Not set</strong></div>
+        </div>
+        <button type="button" class="br-tp-blocker br-tp-blocker--action" data-br-blocker-action="emergency"
+          style="margin-top:8px"><span class="br-tp-ico" aria-hidden="true">📡</span>
+          No emergency contact — anyone searching for you has no number
+          <span class="br-tp-blocker-cta" aria-hidden="true">→</span></button>
+        <div class="br-ot-pre">✓ Pre-trip checks confirmed 4/5 · 1 open</div>
+      </div>
+      <p class="note">SOS stays the one pre-trip fact that is still on-trail news — and it is phrased as what it costs you,
+        not as a quarter of a score.</p>
+    </div>
+  </section>
+
+  <!-- ══ C · the rules ═══════════════════════════════════════════════ -->
+  <section class="section">
+    <h2>C · What each row reads, and who owns it</h2>
+    <table>
+      <thead><tr><th>Row</th><th>Answers</th><th>Source of truth</th></tr></thead>
+      <tbody>
+        <tr><td>Elapsed / Finish / pace</td><td>how far along am I</td><td><code>mission_deployed_at</code> + route length + last check-in (already in the AT seam)</td></tr>
+        <tr><td>Route marker</td><td>progress along the planned line</td><td>route nodes + <code>tdTripEnvelopeRemaining</code> re-anchor after a check-in</td></tr>
+        <tr><td>Next waypoint</td><td>where am I going next</td><td>route waypoints ordered by <code>distKm</code> beyond the last check-in</td></tr>
+        <tr><td>Daylight</td><td>will I make it before dark</td><td><code>TripTimeAdvisor.sunTimesFor</code> — the one solar calculator, per day</td></tr>
+        <tr><td>Now / Wind / Next 3 h</td><td>what is happening around me</td><td>the AT weather bridge at the <i>current</i> point, plus the envelope hazards for the next leg</td></tr>
+        <tr><td>Water</td><td>do I have enough left</td><td><code>calculateScenario</code> (hydration) once it sizes from the trip window instead of the departure instant</td></tr>
+        <tr><td>Pre-trip line</td><td>is anything still open</td><td>the existing <code>computeCompanionReadiness</code> verdict, demoted to a count</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><b>The one rule.</b> While the trip is running, the card reports <i>state</i>; it does not score
+      <i>preparation</i>. Preparation becomes a quiet, expandable line. A blocker on this card must be something that gets
+      worse with time — light running out, water, a hazard in the next leg, nobody to call.</div>
+  </section>
+
+</div>
+<script>
+  // Mockup-only tab switching. No inline handlers on the cards themselves.
+  document.querySelectorAll('.tabs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tabs button').forEach(function (o) { o.setAttribute('aria-selected', String(o === b)); });
+      document.querySelectorAll('.variant').forEach(function (v) { v.classList.toggle('on', v.id === b.dataset.v); });
+    });
+  });
+</script>
+</body>
+</html>

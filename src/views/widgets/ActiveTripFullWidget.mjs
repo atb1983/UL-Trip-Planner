@@ -1977,6 +1977,24 @@ function _wireCompanionCard(slotEl) {
     var activate = function (ev) {
       if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
       if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      // An ON-TRAIL control (Weather / Water / SOS) wins over the card's own
+      // activation, for the same nesting reason as the blocker below: each is a
+      // real <button> inside this role="button" card. One resolver, shared with
+      // the Briefing host (TripDialerCompanionCard.runTrailAction).
+      var trailActionEl = ev && ev.target && ev.target.closest
+        ? ev.target.closest('[data-br-trail-action]')
+        : null;
+      if (trailActionEl) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        try {
+          if (window.TripDialerCompanionCard
+              && typeof window.TripDialerCompanionCard.runTrailAction === 'function') {
+            window.TripDialerCompanionCard.runTrailAction(trailActionEl.getAttribute('data-br-trail-action'));
+          }
+        } catch (_) { /* never break the card */ }
+        return;
+      }
       // A blocker's own action wins, and the card's activation does NOT also run.
       // The blocker is a real <button> NESTED inside this role="button" card, so
       // without this the activation below opened the Trip Dialer on top of the
