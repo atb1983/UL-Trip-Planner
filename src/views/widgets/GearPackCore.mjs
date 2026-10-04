@@ -1914,6 +1914,52 @@ function _scanTripTemps(dayArr, draft) {
     } catch (_) { return null; }
   }
 
+  // The route-wide hazards from the same `actionable` tier `_envelopeTripBand`
+  // reads: the trip's own near days across EVERY stop, not one place's rows.
+  //
+  // `actionable` is the only half that may choose gear. The envelope's
+  // top-level `wind`/`rainHi` deliberately include the 'watch' tier — the far
+  // days that stay visible as advisories — and reading those here would put
+  // precisely the far-day storm back into the band that the lead-time cap was
+  // added to keep out of it.
+  //
+  // UV has NO envelope source: the aggregate's per-entry reading folds wind,
+  // rain and humidity out of each day row, so `actionable` states no `uvi`.
+  // `uvi` is left null rather than inferred from cloud cover or a temperature —
+  // the same "null means stated nothing" rule the day-row scan follows.
+  function _envelopeTripHazard() {
+    var out = { rain: null, wind: null, uvi: null };
+    try {
+      if (typeof window === 'undefined') return out;
+      var env = window.__tdTripEnvelope;
+      if (!env || typeof env !== 'object') return out;
+      var a = env.actionable;
+      // A normals-only envelope (past the forecast horizon) and a fully
+      // checked-in route carry no `actionable` half; they state no near-day
+      // hazard, and saying so is better than widening from climate normals.
+      if (!a || typeof a !== 'object') return out;
+      if (typeof a.rain === 'number' && isFinite(a.rain)) out.rain = a.rain;
+      if (typeof a.wind === 'number' && isFinite(a.wind)) out.wind = a.wind;
+    } catch (_) { /* leave every key null */ }
+    return out;
+  }
+
+  // Widen the context's hazards by MAX, re-deriving each display string from the
+  // widened NUMBER so the string/number pair can never disagree. Either side's
+  // `null` means "stated nothing" and loses; a null is never read as a 0.
+  function _widenCtxHazard(ctx, haz) {
+    if (!haz) return;
+    if (haz.rain != null && (ctx.rain == null || haz.rain > ctx.rain)) {
+      ctx.rain = haz.rain;
+      ctx.precip = ctx.rain + '%';
+    }
+    if (haz.wind != null && (ctx.windKmh == null || haz.wind > ctx.windKmh)) {
+      ctx.windKmh = haz.wind;
+      ctx.wind = ctx.windKmh + ' km/h';
+    }
+    if (haz.uvi != null && (ctx.uvi == null || haz.uvi > ctx.uvi)) ctx.uvi = haz.uvi;
+  }
+
   // Real (never demo) env-preview payload — the seam the designer/AT publish
   // after a forecast lands. Shape is flat (temp/wind/days), not {current}.
   function _envPreviewPayload() {
@@ -2030,15 +2076,7 @@ function _scanTripTemps(dayArr, draft) {
         (Array.isArray(w.days) && w.days.length) ? w.days
           : (Array.isArray(w.daily) ? w.daily : []),
         draft);
-      if (hazW.rain != null && (ctx.rain == null || hazW.rain > ctx.rain)) {
-        ctx.rain = hazW.rain;
-        ctx.precip = ctx.rain + '%';
-      }
-      if (hazW.wind != null && (ctx.windKmh == null || hazW.wind > ctx.windKmh)) {
-        ctx.windKmh = hazW.wind;
-        ctx.wind = ctx.windKmh + ' km/h';
-      }
-      if (hazW.uvi != null && (ctx.uvi == null || hazW.uvi > ctx.uvi)) ctx.uvi = hazW.uvi;
+      _widenCtxHazard(ctx, hazW);
       // No early return: a live payload with no low still lets the draft
       // fill the missing side (and wind/rain/sky the live slot omitted).
     }
@@ -2050,6 +2088,20 @@ function _scanTripTemps(dayArr, draft) {
     // A live `current` is not a requirement for knowing the trip's range.
     if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
     if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
+
+    // …and the envelope's ROUTE-WIDE hazards widen the context on the same
+    // terms, which is the other half of "the band is the trip's, not this
+    // place's". The temperature union above widened the band's TEMPERATURES from
+    // the envelope while its rain, wind and UV still came from whichever single
+    // place the bridge answered — so a four-day route whose third stop was
+    // getting 100% rain and 60 km/h wind packed a shell-less list and no Rainy
+    // trigger, with the Conditions card two panels over naming the storm.
+    //
+    // Applied HERE, after the live slot, deliberately: the live instant has to
+    // take part in the max rather than overwrite the route's worst hour, which
+    // is the same ordering reason the live slot reads `current` first and the
+    // day-row scan after it.
+    _widenCtxHazard(ctx, _envelopeTripHazard());
 
     if (draft) {
       var intensity = draft.intensity || 'mod';
