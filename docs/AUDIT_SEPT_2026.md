@@ -31,7 +31,7 @@ which exposes only `getAll()`. The three dead write branches are gone and the
 read fallback is kept, because it *is* reachable in that preview. **All eleven `gearManager` findings
 (D1–D11) are now closed.**
 
-> **Shipped since (§8–§10, cross-plugin).** **D30** (draft-autosave call-site comments — `c824cbad`), **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`), **D55** (boot-log legend icons now emitted per stage) are closed.
+> **Shipped since (§8–§10, cross-plugin).** **D30** (draft-autosave call-site comments — `c824cbad`), **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`), **D55** (boot-log legend icons now emitted per stage), **D40** (active contract now validated — `0e325040`) are closed.
 
 > **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
 > close gear work elsewhere in this ledger, and the gear surfaces also appear in §12 (offline), §15
@@ -2380,7 +2380,7 @@ mount-time seed about one key today. Findings D34 and D39 are both consequences.
 | D37 | C1, C5 | low | The gear-required count tests a vocabulary the gear engine retired | PR-SEP-19 ✅ |
 | D38 | C9 | low | `atGearPackedRatio`'s closet branch has never run; the comment names a dependency that does not exist | PR-SEP-19 ✅ |
 | D39 | C10 | medium | The per-trip key list is hand-maintained, and the mount seed and the teardown disagree on one key | PR-SEP-22 |
-| D40 | C9, C4 | low | The fixture's whole `active` contract (10 panels) is read by nothing and validated by nothing | PR-SEP-23 |
+| D40 | C9, C4 | low | The fixture's whole `active` contract (10 panels) is read by nothing and validated by nothing | PR-SEP-23 ✅ |
 
 ### D34 — the AT writes and clears four of GearPackCore's pack keys itself
 
@@ -2593,6 +2593,8 @@ registry in `js/trip-dialed-storage.mjs`.
 
 **Severity** low · **Class** C9, C4 · **PR-SEP-23**
 
+> **✅ RESOLVED — `0e325040`.** Added check 8 to `audit-widget-plugin-mappings.mjs` validating the fixture's `active` arrays against registered panels and FullWidget `data-panel-name` attributes. Fixed fixture to only declare active panels with matching FullWidget components.
+
 *Symptom.* A declared AT panel that stops rendering is invisible to every gate, which is the shape
 of D22 (`slot-trends-at`, declared in the fixture, the catalogue and both AT profiles, registered by
 nothing) in the dimension that *is* checked. In the dimension that is *not* checked, the same class
@@ -2602,11 +2604,11 @@ can be present ten times and no one would know.
 
 ```
 grep -rn "atRef" src js scripts fixtures   → the fixture's own definition lines + the schema
-                                             comment at fixtures/plugin-surfaces.json5:55. No reader.
+                                              comment at fixtures/plugin-surfaces.json5:55. No reader.
 grep -o 'data-panel-name="…"' src/views/ActiveTripView.html → 1 hit ('score'), against 10 declared
-                                             dataPanelName values
+                                              dataPanelName values
 grep -n "active" scripts/audit-widget-plugin-mappings.mjs   → 0 hits in 317 lines; the script
-                                             validates surfaces.widget / .inspector / .sidebar only
+                                              validates surfaces.widget / .inspector / .sidebar only
 ```
 
 *Established* by the three greps above. PR-SEP-23 is a validator change, not an app change: the
@@ -4826,7 +4828,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-20** → §25.20 | One label resolver and one locale reader, published for the include pipeline | D35 (C5, C4) | medium | — |
 | **PR-SEP-21** → §25.21 | The two missing dictionary keys, and a check that fails on the next one — **landed** | D36 (C8) | medium | — |
 | **PR-SEP-22** → §25.22 | The per-trip key table | D39 (C10) | medium | PR-SEP-19 (it migrates the first of the keys the table lists) |
-| **PR-SEP-23** → §25.23 | The fixture's `active` surfaces join the ownership check | D40 (C9, C4) | low | — |
+| **PR-SEP-23** → §25.23 | The fixture's `active` surfaces join the ownership check — **landed** | D40 (C9, C4) | low | — |
 | **PR-SEP-24** → §25.24 | The dashboard's front door gets one home per i18n key | D41 (C4, C5, C8) | **high** | — |
 | **PR-SEP-25** → §25.25 | The gate named for the dashboard reads the dashboard | D42 (C6, C11) | medium | — |
 | **PR-SEP-26** → §25.26 | The canonical widget list joins the contract — **landed** | D43 (C9, C4) | medium | — |
