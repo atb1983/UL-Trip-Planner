@@ -21,10 +21,25 @@
        is reported as its own state rather than as an empty field. -->
   <script>
     (function () {
-      var PREFIX = '🚀';
+      var ICON_FOR = {
+        BOOT: '🚀',
+        DB: '🗄️',
+        CACHE: '💾',
+        AUTH: '🛂',
+        CONFIG: '⚙️',
+        STORAGE: '📦',
+        CORE: '🖥️',
+        PLUGIN: '🔧',
+        BUILD: '🏗️',
+        SHUTDOWN: '🛑',
+        CSV: '📊',
+        RPC: '🔌',
+        LEGACY: '🧱'
+      };
       function bootLog(stage, msg, level) {
         var stageToken = (typeof stage === 'string' && stage.length > 0) ? stage : 'BOOT';
-        var line = PREFIX + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
+        var icon = ICON_FOR[stageToken] || '🚀';
+        var line = icon + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
         if (level === 'error') console.error(line);
         else if (level === 'warn') console.warn(line);
         else console.log(line); // console-seam: boot-log mirror runs before Logger.mjs loads (BootLog contract)

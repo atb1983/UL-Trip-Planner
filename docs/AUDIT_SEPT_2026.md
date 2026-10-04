@@ -31,7 +31,7 @@ which exposes only `getAll()`. The three dead write branches are gone and the
 read fallback is kept, because it *is* reachable in that preview. **All eleven `gearManager` findings
 (D1–D11) are now closed.**
 
-> **Shipped since (§8–§10, cross-plugin).** **D30** (draft-autosave call-site comments — `c824cbad`), **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`) are closed.
+> **Shipped since (§8–§10, cross-plugin).** **D30** (draft-autosave call-site comments — `c824cbad`), **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`), **D55** (boot-log legend icons now emitted per stage) are closed.
 
 > **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
 > close gear work elsewhere in this ledger, and the gear surfaces also appear in §12 (offline), §15
@@ -3339,8 +3339,10 @@ overridden for that exact element.
 
 ### D55 — the boot-log legend lists eight icons the implementation cannot emit (C6) — low
 
+> **✅ RESOLVED.** Added `ICON_FOR` map in `src/utils/BootLog.mjs` and mirrored in `src/views/index-shell.html` inline script. Each stage token now emits its documented icon: BOOT=🚀, DB=🗄️, CACHE=💾, AUTH=🛂, CONFIG=⚙️, STORAGE=📦, CORE=🖥️, PLUGIN=🔧, plus BUILD=🏗️, SHUTDOWN=🛑, CSV=📊, RPC=🔌, LEGACY=🧱. Unknown stages fall back to 🚀.
+
 *Evidence.* `src/utils/BootLog.mjs:20-30` documents a per-stage icon legend — 🚀 `[BOOT]`, 🗄️ `[DB]`,
-💾 `[CACHE]`, 🛂 `[AUTH]`, ⚙️ `[CONFIG]`, 📦 `[STORAGE]`, 🖥️ `[CORE]`, 🔧 `[PLUGIN]` — and `:54` is
+💾 `[CACHE]`, 🛂 `[AUTH]`, ⚙️ `[CONFIG]`, 📦 `[STORAGE]`, 🖥️ `[CORE]`, 🔧 `[PLUGIN]` — and `:54` was
 `const PREFIX = '🚀'`, used for every line regardless of stage (`:60`). The claim that "any drift would
 be spotted immediately because the icon would differ" cannot hold when the icon is a constant. The stage
 tokens callers actually pass are `BUILD` (29), `CONFIG` (12), `DB` (8), `BOOT` (5), `CORE` (4), `STORAGE`,
@@ -3364,7 +3366,7 @@ sequence, and a legend that cannot be produced sends the reader looking for a �
 | PR-SEP-32 | D52 | medium | The loader announces its stage and exposes the bar as a progressbar |
 | PR-SEP-33 | D53 | medium | A boot watchdog with an honest "taking longer" stage |
 | PR-SEP-34 | D54 | medium | Write down the `.hidden` class contract and give the gate the reach to enforce it |
-| PR-SEP-35 | D55 | low | Emit the legend, or delete the icon rows and pin the two copies |
+| PR-SEP-35 | D55 | low | Emit the legend, or delete the icon rows and pin the two copies — **landed** |
 
 Each PR's spec is in §25 (`§25.29`–`§25.35`); the index rows are in §17.
 
@@ -4836,7 +4838,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-32** → §25.32 | The loader announces its stage and exposes the bar as a progressbar | D52 (C11) | medium | — |
 | **PR-SEP-33** → §25.33 | A boot watchdog with an honest "taking longer" stage | D53 (C4) | medium | PR-SEP-32 |
 | **PR-SEP-34** → §25.34 | Write down the `.hidden` class contract, and give the gate the reach | D54 (C5, C10) | medium | — |
-| **PR-SEP-35** → §25.35 | Emit the boot-log legend, or delete it and pin the two copies | D55 (C6) | low | — |
+| **PR-SEP-35** → §25.35 | Emit the boot-log legend, or delete it and pin the two copies — **landed** | D55 (C6) | low | — |
 | **PR-SEP-36** → §25.36 | One write queue, one owner, one pending count | D56, D57 (C5, C4, C3) | **high** | — |
 | **PR-SEP-37** → §25.37 | The three resets say what they clear, and the factory reset checks its own answer | D58 (C6, C4) | medium | PR-SEP-36 |
 | **PR-SEP-38** → §25.38 | The offline-support setting governs what is stored, not only what is served | D59 (C4, C6) | medium | — |

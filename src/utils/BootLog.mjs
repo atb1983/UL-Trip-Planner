@@ -77,13 +77,28 @@
  * diagnostic people stop running.
  */
 
-const PREFIX = '🚀';
+const ICON_FOR = {
+  BOOT: '🚀',
+  DB: '🗄️',
+  CACHE: '💾',
+  AUTH: '🛂',
+  CONFIG: '⚙️',
+  STORAGE: '📦',
+  CORE: '🖥️',
+  PLUGIN: '🔧',
+  BUILD: '🏗️',
+  SHUTDOWN: '🛑',
+  CSV: '📊',
+  RPC: '🔌',
+  LEGACY: '🧱'
+};
 
 function bootLog(stage, msg, level) {
-  // Defensive: a missing stage would produce `🚀 [] message` which is
+  // Defensive: a missing stage would produce `[] message` which is
   // hard to grep. Fall back to 'BOOT' so every line has a stage token.
   var stageToken = (typeof stage === 'string' && stage.length > 0) ? stage : 'BOOT';
-  var line = PREFIX + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
+  var icon = ICON_FOR[stageToken] || '🚀';
+  var line = icon + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
   if (level === 'error') {
     console.error(line);
   } else if (level === 'warn') {
