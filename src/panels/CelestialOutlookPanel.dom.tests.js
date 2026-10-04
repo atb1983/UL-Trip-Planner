@@ -120,4 +120,20 @@ assert.ok(rootTag, 'the full-view root is rendered');
 assert.match(rootTag[1], /data-cel-view="(cards|grid|table)"/,
   'the rendered root states which of the three views is live (got: ' + rootTag[1].trim() + ')');
 
+// ONE vocabulary for the three view names. `_buildCelViewButtons` renders the
+// chips and owns the EN + ES strings; the mount path's VIEW_CYCLE used to carry
+// its own `label` copy that nothing read, and it had already drifted - the Grid
+// entry was a hardcoded English string with no Spanish value, and the Cards
+// fallback read "Cards" where the renderer's own fallback says "3D Flow". A
+// dead second copy of the same three words is a drift source, not a safety net.
+const viewCycle = (fs.readFileSync(PANEL, 'utf8').match(/var VIEW_CYCLE = \[[\s\S]*?\];/) || [''])[0];
+assert.ok(viewCycle, 'precondition: the mount path still declares VIEW_CYCLE');
+assert.ok(!/\blabel\s*:/.test(viewCycle),
+  'VIEW_CYCLE carries no label copy; _buildCelViewButtons is the one owner of the view vocabulary'
+    + ' (got: ' + viewCycle.replace(/\s+/g, ' ') + ')');
+['_buildCelViewButtons'].forEach((owner) => {
+  assert.ok(new RegExp('function ' + owner).test(fs.readFileSync(PANEL, 'utf8')),
+    'precondition: ' + owner + ' is still the renderer that owns those labels');
+});
+
 console.log('CelestialOutlookPanel.dom.tests.js: rendered structure is balanced and single-view');
