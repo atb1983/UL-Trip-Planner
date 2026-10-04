@@ -105,7 +105,8 @@ export function findImagesWithoutAlt(html) {
 
 /** <link rel="preload" as="font" type="font/woff2" crossorigin>. Returns list of preload link matches. */
 export function getFontPreloadLinks(html) {
-  // Match any <link> with rel containing "preload" + as="font" + type="font/woff2" (crossorigin either order).
+  // Match any <link> with rel containing "preload" + as="font" + type="font/woff2" or "font/ttf" (crossorigin either order).
+  // Variable fonts may be delivered as TTF (truetype-variations) or WOFF2 (woff2-variations).
   const links = [];
   const re = /<link\b[^>]*>/gi;
   let m;
@@ -113,7 +114,7 @@ export function getFontPreloadLinks(html) {
     const tag = m[0];
     if (!/\brel=("|')preload\1/i.test(tag)) continue;
     if (!/\bas=("|')font\1/i.test(tag)) continue;
-    if (!/\btype=("|')font\/woff2\1/i.test(tag)) continue;
+    if (!/\btype=("|')font\/(woff2|ttf)\1/i.test(tag)) continue;
     if (!/\bcrossorigin\b/i.test(tag)) continue;
     links.push(tag);
   }

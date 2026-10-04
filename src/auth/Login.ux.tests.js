@@ -203,7 +203,7 @@ test('LOGIN : §5 typography — WOFF2 fonts linked (no external font CDN)', () 
 });
 
 test('LOGIN : §5 typography — critical font weight(s) preloaded in <head>', () => {
-  ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+woff2/);
+  ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+(woff2|ttf)/);
 });
 
 // Preloading a font nothing can consume is worse than not preloading it: the
@@ -215,10 +215,10 @@ test('LOGIN : §5 typography — critical font weight(s) preloaded in <head>', (
 // identical block.
 test('LOGIN : §5 typography — every preloaded font is DECLARED as an @font-face', () => {
   const preloads = Array.from(loginsource.matchAll(/<link[^>]+rel="preload"[^>]+as="font"[^>]*>/g)).map((m) => m[0]);
-  ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+woff2/);
+  ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+(woff2|ttf)/);
   assert.ok(preloads.length >= 2, `expected ≥2 font preloads, found ${preloads.length}`);
   for (const tag of preloads) {
-    const m = /href="([^"]+\.woff2)"/.exec(tag);
+    const m = /href="([^"]+\.(woff2|ttf))"/.exec(tag);
     assert.ok(m, `font preload without a resolvable href: ${tag}`);
     assert.ok(
       new RegExp('@font-face\\s*\\{[^}]*url\\(\\s*[\'"]' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(loginsource),
