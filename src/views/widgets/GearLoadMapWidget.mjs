@@ -66,7 +66,7 @@
  * segment or legend entry FILTERS the panel.
  */
 
-import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, gearRowWeight, _layer } from '/js/widgets/GearPackCore.mjs';
+import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
@@ -195,6 +195,28 @@ function buildModel(over) {
     }
   } else {
     try { items = _getGearItems() || []; } catch (_) { items = []; }
+    /* THE SAME POPULATION THE CHECKLIST RENDERS, and this is the fix for a real
+       report: "I packed items using the checklist but I don't see them in the
+       pack load map".
+
+       `_getGearItems()` is the trip list plus the closet, and it does NOT
+       contain the GHOST-PACKED rows — the recommendations the user packed
+       without owning, persisted in the ghost store. The Checklist modal
+       DOES have them: it runs the same list through `_mergeGhostRows` before it
+       draws a single row, so every NOT-IN-CLOSET row the user ticked renders
+       there as a real packed row. Packing a recommendation is the ordinary way
+       a checklist gets filled, so the map was dropping exactly the rows the user
+       had just created — and it dropped them SILENTLY, because a population is
+       not something a figure can look wrong about.
+
+       Merged through Core's seam rather than by reading the key, so the two
+       surfaces cannot describe different collections (AGENTS.md §9.6: the pack
+       keys have ONE owner). `_getGearItems()` builds a fresh array, so the
+       in-place merge Core performs cannot touch a shared list. Everything
+       downstream already handles a ghost row: `_packSummaryModel` derives its
+       role from `_countsAs` (so a ghost packed as WORN lands in the worn bucket),
+       and `gearRowWeight` reads the weight recorded at pack time. */
+    try { _mergeGhostRows(items); } catch (_) { /* a bare harness with no ghost store keeps the plain list */ }
     var packed = {};
     /* The catch cleared `items` rather than `packed`, so a storage read that
        threw emptied the POPULATION and reported "No pack yet" for a closet that
@@ -208,7 +230,12 @@ function buildModel(over) {
         var item = entry.item || {};
         var layer = '';
         try { layer = _layer(item).cls; } catch (_) { layer = ''; }
-        var ghost = !item || (!item.name && !item.item);
+        /* A GHOST is Core's own marker (`_ghost: true`, set by `_mergeGhostRows`
+           on a packed row with no closet twin), not merely "a row with no
+           record". The old test could only ever fire on a malformed entry, so a
+           merged ghost rendered as ordinary owned gear while the checklist
+           beside it badged the same row NOT IN CLOSET. */
+        var ghost = !item || (!item.name && !item.item) || item._ghost === true;
         /* WORN is not in the bag. Consumables ARE — food, fuel and water are
            what goes in a pack. The two populations share ONE rule: worn goes to
            the worn bucket, so a ticked pack and a projected one describe the
@@ -2661,10 +2688,36 @@ function _wire() {
     applySel();
     applyRowSel();
   }
+  /* THE SCENE NODES `applyOrbit` NEEDS, LOOKED UP ONCE PER RENDER.
+   *
+   *  A drag runs `applyOrbit` on every animation frame, and it made five
+   *  `querySelector` calls each time \u2014 overhead bolted onto the style work that
+   *  actually mattered. The memo is keyed on the rig still being IN THE
+   *  DOCUMENT, so a re-render (which replaces the scene wholesale) invalidates it
+   *  by itself and no caller has to remember to clear it.
+   *
+   *  `zoom` and `faceDir` live HERE rather than beside `orbit`, and that is
+   *  deliberate: they are "the last value written to THIS scene", not state the
+   *  dialog owns, so they must be dropped in the same breath as the nodes they
+   *  describe. A memo that survived a re-render while remembering the old zoom
+   *  would SKIP the write the fresh stage needs, and the zoom would silently snap
+   *  back to its fallback on every re-render. */
+  var orbitEls = null;
+  function orbitNodes() {
+    if (orbitEls && orbitEls.rig && orbitEls.rig.isConnected) return orbitEls;
+    orbitEls = {
+      rig: root.querySelector('.glmpack-rig'),
+      stage: root.querySelector('.glmpack-stage'),
+      level: root.querySelector('[data-zoom-level]'),
+      status: root.querySelector('[data-orbit-status]'),
+      zoom: null, faceDir: null
+    };
+    return orbitEls;
+  }
   /** The spoken angle, in ONE place, because it is now written on a schedule of
    *  its own rather than on every state change (see `applyOrbit`'s `quiet`). */
   function orbitStatus() {
-    var st = root.querySelector('[data-orbit-status]');
+    var st = orbitNodes().status;
     if (!st) return;
     st.textContent = _t('widget.gearPack.loadmap.orbitStatus',
       'View rotated {yaw}°, tilted {pitch}°, zoom {zoom} percent.', {
@@ -2672,7 +2725,8 @@ function _wire() {
       });
   }
   function applyOrbit(opts) {
-    var rig = root.querySelector('.glmpack-rig');
+    var els = orbitNodes();
+    var rig = els.rig;
     if (!rig) return;
     /* The angle is pushed as CSS custom properties, so the transform has exactly
        ONE definition (the stylesheet) and a probe can read the same numbers the
@@ -2680,18 +2734,30 @@ function _wire() {
     rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
     rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
     /* The ZOOM is published on the STAGE, not on the rig, because TWO things
-       scale with it: the pack and the body ring around it. On the rig alone the
-       ring stayed at 100% while the pack grew, which is the ring drifting off the
-       body it is meant to be strapped to. The rig reads it by inheritance — its
-       own transform already uses `var(--glm-zoom,1)`. */
-    var stageEl = root.querySelector('.glmpack-stage');
-    if (stageEl) stageEl.style.setProperty('--glm-zoom', orbit.zoom.toFixed(3));
+       scale with it: the pack and the body figures around it — on the rig alone
+       the figures stayed at 100% while the pack grew. The rig reads it by
+       inheritance: its own transform already uses `var(--glm-zoom,1)`.
+       WRITTEN ONLY WHEN IT CHANGES. Zoom is CONSTANT through a drag, and it is
+       inherited by the whole widget, so the old unconditional write
+       re-invalidated that subtree once per frame to say nothing had changed. The
+       level readout moved in with it: it is a percentage of the same number, so
+       it cannot change while the zoom string does not. */
+    var zoomStr = orbit.zoom.toFixed(3);
+    if (els.zoom !== zoomStr) {
+      if (els.stage) els.stage.style.setProperty('--glm-zoom', zoomStr);
+      if (els.level) els.level.textContent = Math.round(orbit.zoom * 100) + '%';
+      els.zoom = zoomStr;
+    }
     /* WHICH SIDE IS LIT, from the yaw sign \u2014 see `.glmpack-side`. The gradient
        angle is what moves the highlight; a pair of colour sets would not,
        because the item's own zone hue is stamped inline. */
-    rig.style.setProperty('--glm-face-dir', orbit.yaw > 0 ? '270deg' : '90deg');
-    var lvl = root.querySelector('[data-zoom-level]');
-    if (lvl) lvl.textContent = Math.round(orbit.zoom * 100) + '%';
+    /* It INHERITS (52 wall spans read it), so it is written only on the frame
+       the sign actually flips \u2014 once per gesture, not once per frame. */
+    var dir = orbit.yaw > 0 ? '270deg' : '90deg';
+    if (els.faceDir !== dir) {
+      rig.style.setProperty('--glm-face-dir', dir);
+      els.faceDir = dir;
+    }
     /* THE LIVE REGION IS NOT WRITTEN PER FRAME. `[data-orbit-status]` is an
        `aria-live` node, so a drag that wrote it 60\u2013120 times a second queued
        that many announcements and forced a layout for each one \u2014 the reader
