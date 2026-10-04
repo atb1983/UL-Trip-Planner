@@ -7225,11 +7225,36 @@ function atFooterReviewPending(state, cs) {
 // lists the unconfirmed pack as its first row, the CTA's title says "gear pack
 // also pending", and the hero Gear tool chip comes BACK for it (this predicate
 // is what that chip reads, so the two can never disagree).
+//
+// The CTA-ownership exclusion (user request): once the weather step is
+// satisfied the confirm-weather CTA is REPURPOSED as the gear-review action
+// ("REVIEW GEAR & CONTINUE (n/m)", amber, opens the same gear checklist).
+// Showing the "Review gear pack" pill beside it put TWO identical gear nudges
+// in one footer row — the exact duplication the hero chip already stands down
+// for — so the pill yields to the CTA and the hero chip keeps standing down
+// for BOTH (see atCtaShowsGearReview in atHydrateHeroTools).
+function atCtaShowsGearReview(state, cs) {
+  try {
+    if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
+    if (!atGearPackCautionText()) return false;
+    cs = cs || tdTripConfirmState || atLoadConfirmState();
+    if (atHazardsNeedAcknowledgement(cs)) return false;
+    return atWeatherStepSatisfied(cs);
+  } catch (_) { return false; }
+}
+
 function atFooterGearPillShown(state, cs) {
   try {
     if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
     if (!atGearPackCautionText()) return false;
-    return !atHazardsNeedAcknowledgement(cs || tdTripConfirmState || atLoadConfirmState());
+    cs = cs || tdTripConfirmState || atLoadConfirmState();
+    // Two independent exclusions, and BOTH must be named: the hazard review
+    // (nothing competes with the red CTA) and the CTA-owns-the-gear-review
+    // state. Written as `!atCtaShowsGearReview` alone, the hazard case would
+    // RE-SHOW the pill — ctaShowsGearReview is false there precisely because
+    // the hazard review is owed.
+    if (atHazardsNeedAcknowledgement(cs)) return false;
+    return !atCtaShowsGearReview(state, cs);
   } catch (_) { return false; }
 }
 
@@ -7349,15 +7374,17 @@ function atHydrateDeployBtn(canvas) {
     }
     if (wxCta.classList) {
       wxCta.classList.remove('warn-red', 'warn-amber', 'amber', 'emerald');
-      // Red hazards outrank every other tint; a pending pack holds the
-      // amber attention tint until confirmed (scenario 1 amber → scenario 2
-      // green once packedComplete lands and this CTA hides). The plain
-      // amber default is kept for the no-warning hydrated state.
-      // Gear-only review (optional, no weather warnings) uses plain amber,
-      // not warn-amber (which signals weather MED advisories).
-      if (redPending || counts.high > 0) wxCta.classList.add('warn-red', 'amber');
-      else if (yellowOnly && !gearPending) wxCta.classList.add('emerald');
+      // Red is reserved for a hazard review that is still OWED (redPending).
+      // An ACKNOWLEDGED high advisory no longer owns this CTA's tint —
+      // otherwise the optional gear review inherited a red button
+      // (user report: "review the gear is optional so the colour should be
+      // amber"). gearOnly therefore wins over the acknowledged-high red.
+      // Gear-only review (optional) uses plain amber, not warn-amber (which
+      // signals weather MED advisories).
+      if (redPending) wxCta.classList.add('warn-red', 'amber');
       else if (gearOnly) wxCta.classList.add('amber');
+      else if (yellowOnly && !gearPending) wxCta.classList.add('emerald');
+      else if (counts.high > 0) wxCta.classList.add('warn-red', 'amber');
       else if (gearPending) wxCta.classList.add('warn-amber', 'amber');
       else wxCta.classList.add('amber');
     }
@@ -7516,11 +7543,14 @@ function atHydrateDeployBtn(canvas) {
   // full panel where the pack gets packed + confirmed. Same chrome family
   // as the weather Review Warnings pill (hint-warn-btn warn-amber).
   //
-  // It stands down while serious hazards are unacknowledged (user request) —
-  // see atFooterGearPillShown for why, and for where the pack stays
-  // reachable. `gearCaution` is still read above for the CTA label, the title
-  // and the hint, so the pack is not dropped from the footer, only from this
-  // second CTA beside the red one.
+  // It stands down in two states (both user requests): while serious hazards
+  // are unacknowledged — the red CTA is the one instruction, and the pack is
+  // not what blocks — and once the weather step is satisfied, when the CTA
+  // itself becomes the gear-review action (atCtaShowsGearReview). See
+  // atFooterGearPillShown for the full rule. `gearCaution` is still read above
+  // for the CTA label, the title and the hint, so the pack is not dropped from
+  // the footer, only from this second button beside the one that already owns
+  // it.
   var gearBtn = canvas.querySelector('#at-footer-gear-btn');
   var showGearBtn = atFooterGearPillShown(state, cs);
   if (gearBtn) {
@@ -9320,28 +9350,27 @@ function globalActiveTripOnModeChange(mode) {
 
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
-  // Offline trip read (offline-app §4.2): a fresh device (no local draft)
-  // can still render the active trip from the per-user scoped cache of the
-  // SERVER copy (getTripDraft). Hydrate the local draft key + re-render so
-  // the hero/header surfaces appear; best-effort and async, never blocks
-  // the online path (online mount re-fetches via the normal save/sync path).
+  // Trip draft fetch (PR-SEP-17): server copy is authoritative when a session
+  // exists and it's not older than local; local draft is the offline/signed-out
+  // fallback. This replaces the AppCache.peek-only offline path (offline-app §4.2).
   if (!atReadTripDraft()) {
     try {
-      if (typeof window !== 'undefined' && window.ConnectionMonitor
-          && typeof window.ConnectionMonitor.getSnapshot === 'function'
-          && window.ConnectionMonitor.getSnapshot().status === 'offline'
-          && window.AppCache && typeof window.AppCache.peek === 'function') {
-        var serverDraft = window.AppCache.peek('getTripDraft', 'active');
-        if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
-            && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
-          try {
-            window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(serverDraft.data));
-          } catch (_) { /* quota — best-effort */ }
-          atHydrateHeaderFromDraft(canvas);
-          atRefreshTripMapPreview(canvas);
-        }
+      if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
+          if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
+              && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
+            try {
+              window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(serverDraft.data));
+            } catch (_) { /* quota — best-effort */ }
+            atHydrateHeaderFromDraft(canvas);
+            atRefreshTripMapPreview(canvas);
+          }
+        }).catch(function (_) {
+          // Fetch failed (offline, no session, etc.) — fall back to local draft
+          // which atReadTripDraft already checked. Silent; mount continues.
+        });
       }
-    } catch (_) { /* best-effort — offline fallback must never break mount */ }
+    } catch (_) { /* best-effort — fetch must never break mount */ }
   }
   // Wire the hero SOS chip → the Active Trip widget's shared emergency flow
   // (window.runEmergencySosAction). Guarded so mode transitions can't double-wire.
@@ -10550,8 +10579,14 @@ function atHydrateHeroTools(canvas) {
   // them disagree, AND when the pill stands down for an unacknowledged hazard
   // this chip comes BACK — which is what keeps the gear review reachable
   // instead of the pill's removal quietly deleting it from the screen.
+  //
+  // The chip also stands down for the confirm-weather CTA when THAT owns the
+  // gear review (pack pending, weather satisfied, no hazard owed): the pill is
+  // gone in that state, so without this second clause the chip would return and
+  // duplicate the "REVIEW GEAR & CONTINUE" CTA instead (user request).
   var footerGearShown = atFooterGearPillShown();
-  var gearChipOn = gearOn && !footerGearShown;
+  var ctaGearReview = atCtaShowsGearReview();
+  var gearChipOn = gearOn && !footerGearShown && !ctaGearReview;
   var cluster = canvas.querySelector('#at-hero-tools');
   var sep = canvas.querySelector('.hf-tool-sep');
   var clusterVisible = gearChipOn || journalOn;

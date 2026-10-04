@@ -106,7 +106,9 @@ export const CACHE_POLICIES = {
   getGearData:          { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'none' },
   // Active trip draft (server cross-device copy) — scoped so the trip
   // renders offline on a fresh device (docs/offline-capability-audit-2026-09.md
-  // §2/§3). Invalidated by the outbox's trip.save replay + the designer save.
+  // §2/§3). Read path: ActiveTripView.mjs mount + TripDesigner tdHydrateEditDraft/
+  // tdLoadMostRecentDraft call cachedRpc('getTripDraft'). Invalidated by the
+  // outbox's trip.save replay + the designer save.
   getTripDraft:         { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'trip-mutation' },
 
   // ── the rest of the user's own data (added 2026-09: these are the reads the
