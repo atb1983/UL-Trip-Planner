@@ -262,13 +262,39 @@
   // the shell chrome, the category cards, the Active Trip view) states the
   // same denominator as the rows on screen.
   var _renderedExtraCache = [];
-  function _setRenderedExtraRows(names) {
-    var out = [];
-    for (var i = 0; i < (names || []).length; i++) {
-      var n = names[i] && (names[i].name || names[i]._name || names[i]);
-      if (n && out.indexOf(n) === -1) out.push(n);
+  /* …AND WHAT EACH ONE IS, not only what it is called. The count needs the
+     names; a BULK PACK needs the row. A published row has no closet twin by
+     construction (that is what makes it published), so the checklist entry
+     alone cannot re-render it — `packAll` has to register the same ghost the
+     row's own checkbox writes, and a ghost built from a bare name resolves its
+     category through the canonical-seed path (Essentials) instead of the layer
+     the recommendation was actually painted with. The list's owner already
+     hands over the row object; this keeps the three facts the payload needs.
+     A bare NAME is still accepted — the count's own callers pass strings — and
+     `_renderedExtraRows()` still answers with names. */
+  var _renderedExtraMeta = {};
+  function _setRenderedExtraRows(rows) {
+    var out = [], meta = {};
+    for (var i = 0; i < (rows || []).length; i++) {
+      var row = rows[i] || {};
+      var n = row.name || row._name || row;
+      if (typeof n !== 'string' || !n || out.indexOf(n) !== -1) continue;
+      out.push(n);
+      if (typeof row === 'object') {
+        var m = {};
+        var layerCls = (row._layer && row._layer.cls) || row.layer || '';
+        if (layerCls && LAYERS[layerCls]) m.layer = layerCls;
+        var sub = row.subcategory || row.subCategory || row.sub || '';
+        if (sub) m.sub = sub;
+        if (row._must === true) m.must = true;
+        if (row._badge === _recTierValue('OPTIONAL') && row._must !== true) m.rec = true;
+        try { var w = gearRowWeight(row); if (w > 0) m.weight = w; } catch (_) {}
+        var nm = _normGearName(n);
+        if (nm) meta[nm] = m;
+      }
     }
     _renderedExtraCache = out;
+    _renderedExtraMeta = meta;
   }
   function _renderedExtraRows() { return _renderedExtraCache; }
 
@@ -4831,7 +4857,11 @@
       var ghostMeta = opts.ghostMeta && typeof opts.ghostMeta === 'object' ? opts.ghostMeta : {};
       var registerGhost = function (ghostName) {
         if (!ghostName || ghosts[ghostName]) return;
-        var meta = ghostMeta[ghostName] || ghostMeta[_normGearName(ghostName)] || {};
+        var nm = _normGearName(ghostName);
+        // The caller's own metadata first (the Edit Pack modal knows the row it
+        // is looking at), then the row the MOUNT published — which is the only
+        // source the no-names caller has, and is exactly the row being packed.
+        var meta = ghostMeta[ghostName] || ghostMeta[nm] || _renderedExtraMeta[nm] || {};
         // Same payload as the row's own checkbox — including the Counts-As. This
         // writer used to be the one that recorded none of the three fields, which
         // is why a bulk Pack All reset every Worn/Consumable row to Carry and
@@ -4863,7 +4893,23 @@
         var universe = _gearUniverse({ planItems: plan, ghosts: ghosts });
         for (var ui = 0; ui < universe.length; ui++) {
           var un = universe[ui].name;
+          var usrc = universe[ui].source;
           if (un) state[_checklistKeyFor(state, un)] = true;
+          // A RENDERED row is the one the pack can only NAME: the NOT-IN-CLOSET
+          // gap-fill recommendation it DREW, which has no closet twin. Writing
+          // the checklist entry alone left it packed in `td_gear_checklist` and
+          // present in NOTHING ELSE, so the next render dropped it — the row the
+          // user had just packed simply vanished, while the progress fraction
+          // went on counting it (user report). It registers the same ghost its
+          // own checkbox writes, through the same `registerGhost`.
+          //
+          // `plan` and `closet` rows are OWNED — `_getGearItems()` re-finds them
+          // by name, so a ghost there would badge the user's own gear "not in
+          // closet". `ghost` rows already have their payload. `checklist` rows
+          // are deliberately NOT included: that source mixes owned and unowned
+          // (a ticked closet row is a `checklist` key too), so a blanket ghost
+          // would relabel owned gear; its own writers register theirs.
+          if (usrc === 'rendered') registerGhost(un);
         }
         for (var pl = 0; pl < plan.length; pl++) {
           var pIt2 = plan[pl] || {};
