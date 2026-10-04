@@ -200,7 +200,112 @@ function calculateScenario(input) {
 }
 
 /**
- * Resolve the real temperature (°C) a trip draft carries.
+ * The temperature stated for "this trip" when NOTHING states one.
+ *
+ * It needs one owner because two surfaces used to invent their own and
+ * disagree: the full planner fell back to the `mild` band's 22 °C while the
+ * compact widget hard-coded 20 °C, so the same trip with no weather answered
+ * two different environment multipliers — and that card is required to state
+ * the SAME number as the planner and the pack's Water Carry row.
+ */
+var DEFAULT_TRIP_TEMP_C = TEMPERATURES.mild.tempC;
+
+/** The widest high across a forecast's day rows, over the trip's own days. */
+function _worstDayHigh(days) {
+  var hi = null;
+  for (var i = 0; i < days.length; i++) {
+    var day = days[i] || {};
+    var v = null;
+    if (typeof day.actualHigh === 'number' && isFinite(day.actualHigh)) v = day.actualHigh;
+    else if (day.peak && typeof day.peak.temp === 'number' && isFinite(day.peak.temp)) v = day.peak.temp;
+    else if (typeof day.max === 'number' && isFinite(day.max)) v = day.max;
+    else if (typeof day.tempMax === 'number' && isFinite(day.tempMax)) v = day.tempMax;
+    if (v == null) continue;
+    if (hi == null || v > hi) hi = v;
+  }
+  return hi;
+}
+
+/**
+ * How many forecast days this trip actually covers — the same window
+ * GearPackCore reads, so both scan the same rows instead of one spanning a
+ * 7-day forecast for a 1-day trip (which would size water for a week-long
+ * heatwave the user will never walk in).
+ */
+function _tripForecastDayCount(draft) {
+  if (!draft) return 0;
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
+  var nights = Math.round(Number(draft.nights) || 0);
+  if (nights > 0) return nights + 1;
+  var days = Number(draft.durationDays) || 0;
+  if (days > 0) return Math.max(1, Math.ceil(days));
+  var hrs = Number(draft.durationHours) || 0;
+  if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
+  return 0;
+}
+
+/**
+ * The trip's WORST HOUR across the whole route, in °C — the warmest reading
+ * the trip will actually be walked in, not the origin's temperature right now.
+ *
+ * Water is sized by heat, and a day's peak is when you drink. Sizing from
+ * `current.temp` under-counted every trip whose warm part was not at the
+ * trailhead — a route climbing into a hot valley, a late start from a cool
+ * origin — and the shortfall was silent, because the maths is a smooth curve
+ * and the pack simply carried less than the walk needed.
+ *
+ * Sources, in order:
+ *   1. The trip weather ENVELOPE's `actionable.hi`. It samples the route and
+ *      reads each point at its own ETA day, and its `actionable` half already
+ *      excludes the far days whose forecast skill no longer justifies
+ *      re-packing for. The whole-trip `hi` is the fallback when no sample was
+ *      actionable: a wider band still beats one place's reading.
+ *   2. The origin forecast's own day rows, widest over the trip's window.
+ *   3. null — never a guess. Callers fall back to DEFAULT_TRIP_TEMP_C rather
+ *      than having a temperature invented here.
+ *
+ * Read through the published envelope rather than imported from GearPackCore
+ * because the pack already imports THIS module; importing back would close a
+ * cycle. Same envelope, so hydration and the pack's weather band cannot
+ * describe different trips.
+ */
+function resolveTripWorstHourC(draft) {
+  draft = draft || {};
+  try {
+    var env = (typeof window !== 'undefined') ? window.__tdTripEnvelope : null;
+    if (env && typeof env === 'object') {
+      var act = env.actionable;
+      if (act && typeof act.hi === 'number' && isFinite(act.hi)) return act.hi;
+      if (typeof env.hi === 'number' && isFinite(env.hi)) return env.hi;
+    }
+  } catch (_) { /* fall through to the forecast rows */ }
+  try {
+    var ws = (typeof window !== 'undefined') && (
+      window.__tdWeatherService ||
+      window.WeatherInteractor ||
+      (typeof window.WeatherService === 'function' && window.MockWeatherProvider
+        ? new window.WeatherService(new window.MockWeatherProvider()) : null));
+    if (ws && typeof ws.getWeatherData === 'function') {
+      var data = ws.getWeatherData(draft.origin || '', false, draft.forecastSource || 'live');
+      var days = (data && Array.isArray(data.days) && data.days.length)
+        ? data.days
+        : ((data && Array.isArray(data.daily) && data.daily.length) ? data.daily : null);
+      if (days) {
+        var wanted = _tripForecastDayCount(draft);
+        var limit = (wanted > 0 && wanted < days.length) ? wanted : days.length;
+        var hi = _worstDayHigh(days.slice(0, limit));
+        if (hi != null) return hi;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * Resolve the real temperature (°C) a trip draft carries — THE owner of that
+ * question for the full planner, the compact widget and the pack's derived
+ * rows. They used to carry two copies that could disagree; see
+ * DEFAULT_TRIP_TEMP_C for the concrete case.
  *
  * When opts.weatherPrimary is true (Active Trip mode), the weather service
  * takes precedence over the draft's temperature picker. The draft's
@@ -212,11 +317,10 @@ function calculateScenario(input) {
  * draft's temperature picker is the primary source and weather is only
  * a fallback.
  *
- * Returns null when no source is available (falls back to the mild
- * default). Mirrors the compact widget's weather resolution so both
- * planner surfaces agree.
+ * Returns null when no source is available (the caller falls back to the mild
+ * default / DEFAULT_TRIP_TEMP_C — one answer, two spellings).
  */
-function _resolveTripTempC(draft, opts) {
+function resolveTripTempC(draft, opts) {
   opts = opts || {};
   draft = draft || {};
   if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
@@ -228,6 +332,12 @@ function _resolveTripTempC(draft, opts) {
     var num = parseFloat(draft.temperature);
     if (!isNaN(num)) return num;
   }
+  // The trip's worst hour across the whole route, BEFORE the origin's current
+  // temperature: `current.temp` is NOW and only where the trailhead is, which
+  // is the narrower question. Order matters — an origin reading would
+  // otherwise always win and this band would never be reached.
+  var worstHour = resolveTripWorstHourC(draft);
+  if (worstHour != null) return worstHour;
   try {
     if (typeof window !== 'undefined' && window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
       var origin = draft.origin || '';
@@ -312,7 +422,7 @@ function tripDraftScenario(draft, opts) {
   // touched it (a run was watered as a moderate hike) and can be stale beside a
   // renamed activity. See js/services/EffortGrade.mjs.
   var intensity = _scenarioIntensityOf(effortGrade(draft));
-  var tempC = _resolveTripTempC(draft, opts);
+  var tempC = resolveTripTempC(draft, opts);
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
   var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);
   return normalizeScenario({
@@ -404,4 +514,4 @@ function deriveHydrationRows(result, t) {
   return rows;
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC };

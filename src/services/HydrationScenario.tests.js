@@ -204,5 +204,110 @@ function assert(condition, message) {
   assert(localized[0].name.indexOf('Agua para llevar') === 0, 't() lookup localizes row names');
 })();
 
+// Water is sized by HEAT, and a day's peak is when you drink. Both hydration
+// surfaces used to resolve the temperature from the ORIGIN's `current.temp` —
+// now, at the trailhead — so a route whose warm part was a hot valley three
+// hours in was watered for the cool morning it started from, and the shortfall
+// was silent because the maths is a smooth curve. This pins the band: the
+// trip's worst hour across the WHOLE route, not one place's reading now.
+(function tripWorstHourAcrossTheRoute() {
+  const TRIP = { origin: 'Cold trailhead', activity: 'hike', durationDays: 2, startDate: '2026-10-10' };
+  function sandboxWith(opts) {
+    opts = opts || {};
+    const win = {
+      NUTRITION_CONFIG,
+      localStorage: { getItem: () => null },
+      __tdWeatherService: opts.weather ? { getWeatherData: () => opts.weather } : undefined,
+      __tdTripEnvelope: opts.envelope || null,
+    };
+    const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    loadScenario(sb);
+    return sb;
+  }
+
+  // The reported case: cool origin right now, 34 °C somewhere on the route.
+  const routed = sandboxWith({
+    envelope: { hi: 34, actionable: { hi: 34, entries: 3 } },
+    weather: { current: { temp: 11 } },
+  });
+  assert(routed.resolveTripWorstHourC(TRIP) === 34,
+    'the worst hour comes from the route envelope, not the origin (got ' + routed.resolveTripWorstHourC(TRIP) + ')');
+  assert(routed.resolveTripTempC(TRIP) === 34,
+    'and it is what the scenario resolves as the trip temperature');
+
+  // The consequence: the same trip now carries what a 34 °C trip carries, and
+  // MORE than the cool-origin trip it used to be watered as.
+  const hotOrigin = sandboxWith({ weather: { current: { temp: 34 } } });
+  const coolOrigin = sandboxWith({ weather: { current: { temp: 11 } } });
+  const water = (sb) => sb.calculateScenario(sb.tripDraftScenario(TRIP)).totalWater;
+  const routedWater = water(routed);
+  assert(isFinite(routedWater) && routedWater > 0, 'the routed scenario yields real litres');
+  assert(routedWater === water(hotOrigin),
+    'a route-34 trip carries exactly what a 34 °C origin carries');
+  assert(routedWater > water(coolOrigin),
+    'and more than the cool-origin trip it used to be watered as ('
+    + routedWater + ' > ' + water(coolOrigin) + ')');
+  assert(routed.calculateScenario(routed.tripDraftScenario(TRIP)).temperature.tempC === 35,
+    'the resolved band is the hot one, not the origin\'s mild reading');
+
+  // An envelope with no actionable half still states a band; a wider one beats
+  // a single place's reading, and the far days are not dropped silently.
+  const farOnly = sandboxWith({ envelope: { hi: 38 }, weather: { current: { temp: 11 } } });
+  assert(farOnly.resolveTripTempC(TRIP) === 38,
+    'a whole-trip high is used when no sample was actionable');
+
+  // The forecast-rows fallback, bounded to the trip\'s own days.
+  const wideForecast = sandboxWith({
+    weather: {
+      current: { temp: 11 },
+      days: [{ actualHigh: 12 }, { actualHigh: 34 }, { actualHigh: 40 }, { actualHigh: 41 }],
+    },
+  });
+  assert(wideForecast.resolveTripWorstHourC(TRIP) === 34,
+    'a 2-day trip reads only its own days, not a longer forecast (got '
+    + wideForecast.resolveTripWorstHourC(TRIP) + ')');
+  assert(wideForecast.resolveTripWorstHourC({ origin: 'x' }) === 41,
+    'a trip with no stated length spans what the forecast states, rather than nothing');
+
+  // An explicit statement about the trip still outranks a measurement — the
+  // user setting a temperature is a decision, not a stale default.
+  assert(routed.resolveTripTempC(Object.assign({}, TRIP, { tempC: 8 })) === 8,
+    'a deliberate draft override is not overwritten by the route band');
+})();
+
+// The compact Hydration card carried its OWN copy of the temperature resolver,
+// and the two disagreed twice: the copy always honoured the draft\'s
+// temperature picker (the planner skips it in Active Trip mode), and it
+// answered "no weather anywhere" with a hard-coded 20 °C while the planner used
+// the mild band\'s 22. The card is required to state the SAME number as the
+// planner and the pack\'s Water Carry row, so the copy has to be gone rather
+// than kept in step by hand.
+(function oneTemperatureResolver() {
+  const widgetSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'views', 'widgets', 'HydrationTrackerWidget.mjs'), 'utf8');
+
+  assert(!/getWeatherData/.test(widgetSrc.match(/function _resolveWeatherTemp\([\s\S]*?\n  \}/)?.[0] || ''),
+    'the compact card no longer resolves weather itself');
+  assert(/resolveTripTempC/.test(widgetSrc),
+    'it asks the service owner for the trip temperature');
+  assert(!/\breturn 20;/.test(widgetSrc),
+    'and its hard-coded 20 °C fallback is gone — the owner states the default');
+  assert(/DEFAULT_TRIP_TEMP_C/.test(widgetSrc),
+    'using the owner\'s stated no-weather value instead of a second opinion');
+
+  // …and the owner states ONE value. The planner\'s no-weather answer was the
+  // mild band\'s 22 °C, so that is the number the compact card now uses; two
+  // surfaces must not disagree about a trip with no weather at all.
+  const sb = { window: { NUTRITION_CONFIG, localStorage: { getItem: () => null } }, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sb);
+  loadScenario(sb);
+  assert(sb.DEFAULT_TRIP_TEMP_C === 22,
+    'the no-weather temperature is 22 °C — the mild band both surfaces already used (got '
+    + sb.DEFAULT_TRIP_TEMP_C + ')');
+  assert(sb.resolveTripTempC({ activity: 'hike' }) === null,
+    'the owner still reports "nothing stated" as null, and leaves the default to the caller');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
