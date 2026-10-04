@@ -2109,8 +2109,13 @@ const run = async () => {
     ok(!Object.keys(m.byZone).some((z) => m.byZone[z].rows.some((r) => r.name === 'Trail Runner')),
       'it is in NO bag zone — worn is not carried');
     ok(m.wornG === 600, 'its weight is stated separately (' + m.wornG + ')');
-    ok(m.totalG === 450 + 320 + 55 + 540 + 2300,
-      'and never enters the bag total (' + m.totalG + ')');
+    /* Every PACKED row except the bag, then the bag itself: the bag is not
+       DRAWN, but it is carried, so its grams belong in the total on this path
+       exactly as on the checklist path. */
+    const KIT_G = 450 + 320 + 55 + 540 + 2300;
+    const BAG_G = 1100;
+    ok(m.totalG === KIT_G + BAG_G,
+      'worn never enters the bag total, but the backpack\'s own grams do (' + m.totalG + ')');
     const wh = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
     ok(/class="glm-zonegroup glm-worngroup"/.test(wh), 'the dialog renders the worn group beside the bag');
     ok(/Trail Runner/.test(wh), 'naming the worn item the tables list');
@@ -2126,7 +2131,53 @@ const run = async () => {
        confident-looking figure that is not the one the simulator showed. */
     ok(m.rows.find(r => r.name === 'Down Parka').weightG === 450,
       'a projected row keeps the weight the caller measured');
-    ok(m.totalG === 450 + 320 + 55 + 540 + 2300, 'and the bag totals from those same numbers (' + m.totalG + ')');
+    ok(m.totalG === KIT_G + BAG_G,
+      'and the bag totals those same numbers PLUS the backpack\'s own grams (' + m.totalG + ')');
+
+    /* ── THE BAG IS CARRIED, ON BOTH POPULATIONS ──────────────────────────────
+       The explicit population skipped the pack row outright, weight and all, so
+       the SAME kit read a kilo lighter projected by the simulator than ticked on
+       the checklist — and a comfort load quoted against it moved with it. The
+       placement is dropped; the mass is not. This block states the agreement as
+       a comparison between the two models rather than as a number, because the
+       claim IS the agreement. */
+    ok(/if \(canonicalLayer\(orow\.layer\) === 'carry'\) \{[\s\S]{0,1200}?packWeightG \+= [\s\S]{0,200}?continue;/.test(SRC),
+      'the explicit population accumulates the skipped pack row\'s grams before it drops the row');
+    const ticked = makeWorld({
+      items: [
+        { name: 'Kestrel 48', category: 'Backpack', weight: BAG_G, isBackpack: true, comfortWeightG: 14000 },
+        { name: 'Down Parka', category: 'Clothing', weight: 450, layer: 'static' },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320, layer: 'shell' },
+        { name: 'Buff', category: 'Clothing', weight: 55, layer: 'acc' },
+        { name: 'Quilt 20F', category: 'Sleep', weight: 540, layer: 'bag' },
+        { name: 'Food 3 days', category: 'Cook & Hydration', weight: 2300, layer: 'food', isConsumable: true },
+        { name: 'Trail Runner', category: 'Clothing', weight: 600, layer: 'shoes', isWorn: true }
+      ],
+      packed: {
+        'Kestrel 48': true, 'Down Parka': true, 'Rain Shell': true, 'Buff': true,
+        'Quilt 20F': true, 'Food 3 days': true, 'Trail Runner': true
+      }
+    }).buildModel();
+    ok(ticked.totalG === m.totalG,
+      'the SAME kit weighs the same on both populations (ticked ' + ticked.totalG
+      + ' g, projected ' + m.totalG + ' g)');
+    ok(ticked.wornG === m.wornG,
+      'and so does what is worn on the body (' + ticked.wornG + ' g vs ' + m.wornG + ' g)');
+    ok(!ticked.rows.some(r => r.name === 'Kestrel 48') && !m.rows.some(r => r.name === 'Kestrel 48'),
+      'neither population draws the bag inside itself');
+    /* An UNWEIGHED bag row must contribute nothing, not poison every number on
+       the dialog: one `NaN` in `totalG` turns the verdict, the zone bars and the
+       load centre into "NaN" everywhere. The checklist path normalises through
+       `gearRowWeight`; this one normalises at the accumulator. */
+    const unweighed = w.buildModel({
+      rows: [
+        { name: 'Mystery Pack', cat: 'Backpack', layer: 'carry', role: 'packed' },
+        { name: 'Down Parka', cat: 'Clothing', weightG: 450, layer: 'static', role: 'packed' }
+      ],
+      pack: { name: 'Mystery Pack' }
+    });
+    ok(isFinite(unweighed.totalG) && unweighed.totalG === 450,
+      'a bag row the caller could not weigh contributes nothing rather than NaN (' + unweighed.totalG + ')');
 
     /* THE VOCABULARY. A `static` layer that missed `LAYER_TO_ZONE` would fall to
        DEFAULT_ZONE and put the heaviest thing a hiker wears against their spine
