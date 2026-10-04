@@ -31,7 +31,7 @@ which exposes only `getAll()`. The three dead write branches are gone and the
 read fallback is kept, because it *is* reachable in that preview. **All eleven `gearManager` findings
 (D1–D11) are now closed.**
 
-> **Shipped since (§8–§10, cross-plugin).** **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`) are closed.
+> **Shipped since (§8–§10, cross-plugin).** **D30** (draft-autosave call-site comments — `c824cbad`), **D36** (two missing i18n keys — `48b198d8`), **D37** (retired 'must' badge → 'recommended' tier — `cb8a66c4`), **D38** (dead `window.GearRepository` branch — `78626077`), **D43** (retired widget ids in canonical list — `cf6b0378`) are closed.
 
 > **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
 > close gear work elsewhere in this ledger, and the gear surfaces also appear in §12 (offline), §15
@@ -2058,7 +2058,7 @@ no client calls. Findings D27–D33 are almost all consequences of that one fact
 | D27 | C9, C4, C1 | high | The server trip state is write-only: `getTripDraft` and `getMissionState` have no client caller | PR-SEP-17 |
 | D28 | C4, C1 | high | Four surfaces write three fields the designer's save does not emit, so a designer save discards them | PR-SEP-16 |
 | D29 | C1, C6 | medium | "Add to Current Trip" reports success for a field no surface reads | PR-SEP-16 |
-| D30 | C9, C6 | low | The draft-autosave seam is a deliberate no-op, and its four call sites read as persistence | PR-SEP-16 |
+| D30 | C9, C6 | low | The draft-autosave seam is a deliberate no-op, and its four call sites read as persistence | PR-SEP-16 ✅ |
 | D31 | C10, C6 | medium | 12 of the designer's 13 storage keys are outside both account-boundary wipe lists | PR-SEP-18 |
 | D32 | C5 | low | The draft-key resolution is re-implemented nine times, once inside the designer itself | PR-SEP-16 |
 | D33 | C5, C9 | low | 115 of the repo's 1,699 window-namespace entries are this family, whose 399 globals carry 1,073 assignment sites | PR-SEP-18 |
@@ -2188,6 +2188,8 @@ and offer the action; it may not be the trip's writer.
 
 **Severity** low · **Class** C9, C6 · **PR-SEP-16**
 
+> **✅ RESOLVED — `c824cbad`.** Added comments at all four call sites in `js/views/trip-designer/store.mjs` noting that `tdSaveDraft` is a deliberate no-op (fresh-start drafts are a user request) and the calls are kept so re-enabling is a one-line change.
+
 *Symptom.* None today — it is a trap for the next reader rather than a user-facing fault. The state
 store calls `tdSaveDraft` on every write, and the function it calls does nothing.
 
@@ -2203,7 +2205,7 @@ js/views/trip-designer/draft.mjs:48-56
     return;   // ← always
   };
 js/views/trip-designer/store.mjs:47, :55, :78, :90   four call sites, each guarded only by
-                                                     `window.__tdIsMounted && window.__tdAutoSaveDraft`
+                                                      `window.__tdIsMounted && window.__tdAutoSaveDraft`
 js/views/trip-designer/mount.mjs:117, :424           the flag that gate reads, set to true on mount
 ```
 
@@ -4815,7 +4817,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-13** → §25.13 | One custom activity, one writer, one store **— landed** | D20, D21 (C4, C9) | medium ✅ | — |
 | **PR-SEP-14** → §25.14 | The Trends surface gets a widget or goes **— landed** | D22, D24 (C9) | medium ✅ | — |
 | **PR-SEP-15** → §25.15 | One trip-distance accessor, one trip-count reconciliation, and the registry/fixture mirror check | D23, D25, D26 (C4, C5, C9) | medium | — |
-| **PR-SEP-16** → §25.16 | One writer contract for the deployed trip draft | D28, D29, D30, D32 (C4, C1, C9, C5) | high | — |
+| **PR-SEP-16** → §25.16 | One writer contract for the deployed trip draft — **D30 landed** | D28, D29, D30, D32 (C4, C1, C9, C5) | high | — |
 | **PR-SEP-17** → §25.17 | The trip draft is fetched, not only pushed | D27 (C9, C4) | high | PR-SEP-16 (the read path needs the field contract first) |
 | **PR-SEP-18** → §25.18 | The designer's keys join the account-boundary contract, and its global surface stops growing | D31, D33 (C10, C6, C5) | medium | PR-SEP-13 (the custom-activity store's identity) |
 | **PR-SEP-19** → §25.19 | The Active Trip reads the pack through its owner, and speaks its vocabulary — **D37, D38 landed** | D34, D37, D38 (C4, C10, C1, C9) | medium | — |
