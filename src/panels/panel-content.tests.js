@@ -14491,20 +14491,26 @@ async function runTests() {
         return sugNames(s);
       };
       const night = cookNames({ 'td_gop_sim': '1', 'td_gop_style': 'overnight' });
-      for (const layer of ['UL Canister Stove', 'UL Cook Pot + Pan', 'Water Filter', 'Collapsible Bottle', 'Freeze-Dried Meal']) {
+      for (const layer of ['UL Canister Stove', 'UL Cook Pot + Pan', 'Water Filter', 'Collapsible Bottle']) {
         t.assert(night.indexOf(layer) !== -1, 'Cook kit suggests ' + layer + ' (got: ' + night + ')');
       }
       t.assert(night.indexOf('Winter Gas Mix') === -1,
         'warm Cook kit does not present winter fuel as a second stove');
       // The simulator-off view: every category is still listed (this is not the
       // category gate) but the day fastpack carries no kitchen, so the same
-      // list loses the stove and the pot and keeps the water kit and the food.
+      // list loses the stove and the pot and keeps the water kit.
+      // The catalogue deliberately ships NO food row: food is a consumable
+      // derived from trip length, so suggesting one 120 g "Freeze-Dried Meal"
+      // made a one-meal pack look complete and double-counted against the food
+      // the user owns. A meal they actually own is still classified correctly —
+      // consumedRoleByName reads the NAME, not this catalogue.
+      t.assert(night.indexOf('Freeze-Dried Meal') === -1,
+        'the Cook kit does not suggest a food row; food is derived from trip length (got: ' + night + ')');
       const simOff = cookNames({});
       t.assert(simOff.indexOf('UL Canister Stove') === -1 && simOff.indexOf('UL Cook Pot + Pan') === -1,
         'the simulator-off Cook kit is a DAY fastpack, so it carries no kitchen (got: ' + simOff + ')');
-      t.assert(simOff.indexOf('Water Filter') !== -1 && simOff.indexOf('Collapsible Bottle') !== -1
-        && simOff.indexOf('Freeze-Dried Meal') !== -1,
-        '...while the water kit and the food are still filled — no cook is not no water');
+      t.assert(simOff.indexOf('Water Filter') !== -1 && simOff.indexOf('Collapsible Bottle') !== -1,
+        '...while the water kit is still filled — no cook is not no water');
     }
 
     // 3b. Freezing Cook coverage exposes winter fuel as its own role, while
@@ -15948,11 +15954,11 @@ async function runTests() {
       // names ACTUALLY EXISTS (a typo renders no mark and looks like a no-op).
       const optSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
       const btnBlock = optSrc.slice(optSrc.indexOf('id="btn-open-sim-loadmap"') - 400, optSrc.indexOf('id="btn-open-sim-loadmap"') + 400);
-      t.assert(/UL_ICONS \|\| \{\}\)\.svgBox/.test(btnBlock),
+      t.assert(/UL_ICONS \|\| \{\}\)\.svgLayers/.test(btnBlock),
         'the icon comes from the shared UL_ICONS registry, not a hand-inlined path');
       const uiKit = readSrc(path.join(__dirname, '..', 'utils', 'UiKit.html'), 'utf8');
-      t.assert(new RegExp('svgBox:').test(uiKit),
-        'and svgBox is a real registry key, so the mark is not an empty slot');
+      t.assert(new RegExp('svgLayers:').test(uiKit),
+        'and svgLayers is a real registry key, so the mark is not an empty slot');
       t.assert(/Load Map/.test(allText(btn)), 'and it names the feature it opens');
       btn.dispatchEvent(evt('click', { target: btn }));
       t.assert(opened === 1, 'a click opens the Pack Load Map exactly once');
