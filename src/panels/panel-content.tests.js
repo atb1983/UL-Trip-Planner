@@ -15158,9 +15158,36 @@ async function runTests() {
         cachedGearItems: snowItems,
       }));
       const snowSlot = mount(snowWin);
-      const shellCell = snowSlot.querySelector('[data-gop-cell="range15_18|hiking|shell"]');
-      t.assert(shellCell !== null && shellCell.classList.contains('cell-req-missing-slot'),
-        'the Shell cell reports the required layer as missing');
+      // The Shell cell is FILLED, not empty. The catalogue answers the shell
+      // column at this band (a Packable Windbreaker and a Light Rain Shell),
+      // so the cell draws NOT-IN-CLOSET purchase advice rather than blank
+      // space. The assertion this replaced demanded an empty
+      // `cell-req-missing-slot`, on the stated premise that "neither has a
+      // catalog entry for the band" - that premise is no longer true, and
+      // making it true again would delete real advice from the cell.
+      //
+      // What must never come back is the lie the report actually named: a cell
+      // claiming the layer is assigned to gear the user does not have, beside
+      // a row badge and a gauge that say the opposite. So the pin is the cell's
+      // OWN contents - it names the shell advice and carries neither the
+      // missing-slot chrome nor the "no gear assigned" title.
+      const tdOfFirstHit = (needleList) => {
+        let at = -1;
+        for (const n of needleList) {
+          const i = snowSlot.innerHTML.indexOf(n);
+          if (i !== -1 && (at === -1 || i < at)) at = i;
+        }
+        if (at === -1) return '';
+        const s = snowSlot.innerHTML.lastIndexOf('<td', at);
+        const e = snowSlot.innerHTML.indexOf('</td>', at);
+        return s === -1 || e === -1 ? '' : snowSlot.innerHTML.slice(s, e);
+      };
+      const shellTd = tdOfFirstHit(['Light Rain Shell', 'Packable Windbreaker', 'Storm Shell']);
+      t.assert(shellTd !== '',
+        'the Shell cell draws curated shell advice rather than blank space (precondition)');
+      t.assert(shellTd.indexOf('cell-req-missing-slot') === -1
+        && shellTd.indexOf('no gear assigned') === -1,
+        'the Shell cell offers that advice and never claims the layer is assigned');
       // The row badge for that exact cell must agree with it.
       const rowState = snowSlot.querySelector('.gop-row-state--covered[title*="range15_18"]')
         || snowSlot.querySelector('.gop-row-state--covered[title*="15"][title*="18"]');
