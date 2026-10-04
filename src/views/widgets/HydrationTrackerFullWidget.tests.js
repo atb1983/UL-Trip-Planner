@@ -398,10 +398,12 @@ function assert(condition, message) {
     source.indexOf("_resultsHtml(nextResult, inTrip, packAdjust)") !== -1 &&
     source.indexOf("animFirst ? ' htfp-fill-init' : ''") !== -1,
     'fill animation plays once (mount passes animFirst → htfp-fill-init); updates re-render with zero animation');
-  assert(source.indexOf('_hasOwnedDerivedRows') !== -1 &&
-    source.indexOf("_writePackMode('MANUAL')") !== -1 &&
-    source.indexOf('packOwnershipToast') !== -1,
-    'ownership: user-packed derived row flips AUTO → MANUAL (one-way, with toast)');
+  assert(source.indexOf("_writePackMode('MANUAL')") === -1,
+    'the user\'s choice is never rewritten: nothing forces MANUAL behind their back');
+  assert(source.indexOf('_packedDerivedConflicts') !== -1 &&
+    source.indexOf('data-htfp-pack-adopt') !== -1 &&
+    source.indexOf('packAutoConflict') !== -1,
+    'AUTO is kept, and what it could not reconcile is stated with a one-click resolve');
   assert(source.indexOf('map[key] !== true') !== -1,
     'ownership: AUTO sync never prunes a PACKED derived row (user owns it)');
   assert(source.indexOf('_pluginEnabled(\'gearManager\')') !== -1,
@@ -469,28 +471,60 @@ function assert(condition, message) {
     trip.html.indexOf('>AUTO<') !== -1,
     'chip is a BUTTON toggle labeled AUTO when auto mode is active');
 
-  // OWNERSHIP (user request: "if the user changes the auto recommendation,
-  // the auto becomes MANUAL"): packing a derived row means the user OWNS it.
-  // AUTO hands over one-way — the persisted mode flips to MANUAL, the pack
-  // is left exactly as-is (never pruned/overwritten), and the strip renders
-  // the MANUAL already-added state with the real packed count.
-  // Real-flow fixture: AUTO had synced all three rows, the user packed the
-  // water row → the planner hands over to MANUAL and leaves the pack alone.
-  const tripOwnedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({
-    'Water Carry 1.0L': true, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false
-  }) } });
-  assert(tripOwnedLs.store['htfp_pack_mode'] === 'MANUAL',
-    'ownership: a user-packed derived row flips persisted mode AUTO → MANUAL at mount');
-  assert(tripOwnedLs.html.indexOf('>MANUAL<') !== -1 &&
-    /data-htfp-pack-mode[^>]*aria-pressed="false"/.test(tripOwnedLs.html),
-    'ownership: chip shows MANUAL after the hand-over');
-  assert(tripOwnedLs.html.indexOf('Already added') !== -1 &&
-    tripOwnedLs.html.indexOf('1 of ') !== -1,
-    'ownership: strip keeps the packed count (Already added · 1 of 3) — the pack is untouched');
+  // OWNERSHIP (user report: "we should persist this — if the user switches to
+  // auto especially"). Packing a derived row means the user OWNS it: AUTO must
+  // never delete or rewrite it. It must ALSO not cancel the user's choice —
+  // the previous one-way latch rewrote the stored mode to MANUAL at mount, so
+  // the chip read MANUAL for a trip whose mode was AUTO and tapping it to AUTO
+  // did nothing visible. Now the choice persists, the packed row survives, and
+  // the one case AUTO cannot finish (a packed row the plan no longer names) is
+  // stated with a button that resolves it.
+  // The plan's own row names, read from the strip the app itself rendered, so
+  // these fixtures stay honest whatever the scenario resolves to (the water
+  // figure moves with the weather seam).
+  function planNamesOf(html) {
+    const m = /htfp-pack-rows">([^<]*)</.exec(html);
+    return (m ? m[1] : '').split(' · ').filter(Boolean);
+  }
+  const planNames = planNamesOf(mountWith({ storage: {} }).html);
+  const waterRow = planNames.filter(function (n) { return n.indexOf('Water Carry') === 0; })[0];
+  assert(!!waterRow, 'precondition: the strip rendered the plan\'s water row (' + JSON.stringify(planNames) + ')');
+
+  // Fixture 1: the packed row IS the plan's row → nothing to reconcile at all.
+  const owned = {}; owned[waterRow] = true;
+  const tripOwnedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify(owned) } });
+  assert(tripOwnedLs.store['htfp_pack_mode'] !== 'MANUAL',
+    'a user-packed derived row no longer rewrites the persisted mode');
+  assert(tripOwnedLs.html.indexOf('>AUTO<') !== -1 &&
+    /data-htfp-pack-mode[^>]*aria-pressed="true"/.test(tripOwnedLs.html),
+    'the chip keeps the mode the user chose');
+  assert(tripOwnedLs.html.indexOf('class="htfp-pack-conflict"') === -1,
+    'the packed row IS the plan\'s row, so there is nothing for AUTO to report');
+  assert(tripOwnedLs.html.indexOf('1 of ') !== -1,
+    'the strip keeps the packed count');
   const ownedChecklist = JSON.parse(tripOwnedLs.store['td_gear_checklist']);
-  assert(ownedChecklist['Water Carry 1.0L'] === true &&
-    Object.keys(ownedChecklist).indexOf('Water Carry 1.0L') !== -1,
-    'ownership: the user-packed row survives (no AUTO prune/overwrite)');
+  assert(ownedChecklist[waterRow] === true &&
+    Object.keys(ownedChecklist).indexOf(waterRow) !== -1,
+    'the user-packed row survives (no AUTO prune/overwrite)');
+
+  // Fixture 2: a packed row for the same thing with a STALE amount. AUTO keeps
+  // the mode, keeps the pack, and says what it could not do.
+  const staleRow = waterRow.replace(/[\d.]+L$/, '9.9L');
+  assert(staleRow !== waterRow, 'precondition: the stale row name differs from the plan\'s');
+  const stale = {}; stale[staleRow] = true;
+  const staleLs = mountWith({ storage: { td_gear_checklist: JSON.stringify(stale) } });
+  assert(staleLs.store['htfp_pack_mode'] !== 'MANUAL',
+    'a stale packed row still does not rewrite the mode');
+  assert(staleLs.html.indexOf('class="htfp-pack-conflict"') !== -1 &&
+    staleLs.html.indexOf('data-htfp-pack-adopt="' + staleRow + '"') !== -1,
+    'AUTO states the exception and offers the resolve button for the stale row');
+  assert(staleLs.html.indexOf(waterRow) !== -1,
+    'and it names the row the plan actually wants');
+  assert(/data-htfp-pack-mode[^>]*aria-pressed="true"/.test(staleLs.html),
+    'and the chip still reads AUTO — the user\'s choice persisted');
+  const staleChecklist = JSON.parse(staleLs.store['td_gear_checklist']);
+  assert(staleChecklist[staleRow] === true,
+    'the stale row is NOT removed behind the user\'s back; the button asks first');
 
   // A derived row that is merely PRESENT but unpacked (false) is still AUTO-
   // owned — no flip; the planner keeps syncing it.
@@ -645,10 +679,10 @@ function assert(condition, message) {
     __htfpCleanup: null,
   };
   esOwnedSb.window.mountHydrationTrackerFull(esOwnedSlot, {});
-  assert(esOwnedW.localStorage.getItem('htfp_pack_mode') === 'MANUAL',
-    'localized: a user-packed localized row triggers the ownership hand-over (the name pattern is locale-aware)');
-  assert(esOwnedHtml.indexOf('>MANUAL<') !== -1 && esOwnedHtml.indexOf('1 of ') !== -1,
-    'localized: the strip reports the MANUAL already-added state with the real packed count');
+  assert(esOwnedW.localStorage.getItem('htfp_pack_mode') !== 'MANUAL',
+    'localized: a user-packed localized row never rewrites the mode (the name pattern is locale-aware)');
+  assert(esOwnedHtml.indexOf('>AUTO<') !== -1 && esOwnedHtml.indexOf('1 of ') !== -1,
+    'localized: the strip keeps AUTO and still reports the real packed count');
 
   // Gear manager disabled → nothing to report, strip gone.
   const offW = Object.assign({}, window, {

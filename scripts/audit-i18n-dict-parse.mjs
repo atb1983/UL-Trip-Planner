@@ -180,7 +180,14 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4.8K.
-       charcountMax:   810_000, // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
+     // (was) 810_000, raised 810K → 815K (2026-10): the on-trail Trip Dialer
+     // card (23 keys x 2 locales) and the Gear Pack sync-mode conflict copy
+     // (2 keys x 2 locales, replacing the deleted ownership toast) measured
+     // 810,045 at this raise, so the 810K cap was tripped by ~0.05K. Same
+     // reasoning as every prior raise: the bound exists to catch a runaway
+     // insertion or an accidental dict reset, not to cap localization.
+     // Headroom kept at ~4.9K.
+       charcountMax:   815_000, // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the
      // raise, so the 790K cap was tripped by ~6.5K. Same reasoning as every prior
      // raise: the bound exists to catch a runaway insertion or an accidental dict
