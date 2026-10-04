@@ -108,6 +108,7 @@ function makeFooterNode(rowNames) {
     '[data-gw-pack-all]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-unpack-all]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-confirm]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gw-load-map]': { addEventListener(type, fn) { this.fn = fn; } },
   };
   const rows = (rowNames || []).map((entry) => {
     const missing = entry && typeof entry === 'object';
@@ -176,6 +177,34 @@ assert(packedNames && packedNames.length === 2 && packedNames[0] === 'Tent' && p
   'Pack All delegates the deduplicated visible-row universe to the canonical adapter');
 assert(summaryOpened === 1 && confirmed === 1 && refreshes === 3,
   'footer actions delegate mutations and refresh the modal after pack, unpack, and confirm');
+
+// ── The footer's Load-Map button and the view it opens are ONE name ────────
+// Reported state: the button said "Load Map" and the view it opened was titled
+// "Pack Load Map", so the same surface had two names and the shorter one hid
+// what it did. The button's label is the modal's own title, so the label is
+// asserted against that title's dictionary value rather than a literal.
+const i18nDictText = fs.readFileSync(path.join(__dirname, '../../../js/i18n-dict.mjs'), 'utf8');
+function dictValue(key) {
+  const match = i18nDictText.match(new RegExp("'" + key + "': '([^']*)'"));
+  return match ? match[1] : null;
+}
+const loadMapButton = /data-gw-load-map="1"[\s\S]*?<span class="gw-pack-lbl">([^<]*)<\/span>/.exec(footer.innerHTML);
+assert(!!loadMapButton && loadMapButton[1] === dictValue('widget.gearPack.loadmap.title'),
+  'the footer button names the view it opens, matching the Pack Load Map title (button said "'
+  + (loadMapButton ? loadMapButton[1] : 'no button') + '", title says "'
+  + dictValue('widget.gearPack.loadmap.title') + '")');
+let loadMapOpened = 0;
+let loadMapRefreshes = 0;
+const mapFooter = makeFooterNode(['Tent']);
+context.renderGearPackEditFooter(mapFooter, {
+  progress() { return { packed: 1, total: 2, pct: 50 }; },
+  onLoadMap() { loadMapOpened++; },
+  onConfirm() {},
+  refresh() { loadMapRefreshes++; },
+});
+mapFooter.controls['[data-gw-load-map]'].fn({ stopPropagation() {} });
+assert(loadMapOpened === 1 && loadMapRefreshes === 0,
+  'the Load-Map button delegates to onLoadMap, which is read-only and never refreshes');
 
 const emptyFooter = makeFooterNode([]);
 let emptyConfirm = 0;

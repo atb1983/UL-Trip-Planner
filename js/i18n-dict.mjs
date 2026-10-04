@@ -1314,7 +1314,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.unpackAll': 'Unpack All',
     'widget.gearpack.modal.unpackAllTitle': 'Unpack all {n} packed',
     'widget.gearpack.modal.summary': 'Summary',
-    'widget.gearpack.modal.loadMap': 'Load Map',
+    'widget.gearpack.modal.loadMap': 'Pack Load Map',
     'widget.gearpack.modal.loadMapTitle': 'See how the pack is arranged \u2014 where each item goes',
 
     /* ── Pack Load Map (GearLoadMapWidget) ────────────────────────────────
