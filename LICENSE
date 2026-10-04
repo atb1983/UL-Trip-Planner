@@ -1,4 +1,4 @@
-UL Trip Planner is licensed under the GNU General Public License, Version 2 (GPL-2.0).
+Trip Dialer is licensed under the GNU General Public License, Version 2 (GPL-2.0).
 
 Third-party components retain their own licenses (e.g. the vendored
 @openmeteo/weather-map-layer build under GPL-2.0, and npm dependencies under

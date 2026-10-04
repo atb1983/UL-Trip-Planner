@@ -1556,3 +1556,76 @@ DETECTED: the `.glm-list` region, the row no longer self-wrapping, the cap on
 `.glm-list`, a per-group cap re-added, the worn group outside the region (both
 HTML paths), the guidance cap, the slab far face, `data-face` reinstated, the
 four side walls.
+
+## 12. Load Map figure — SHIPPED (worn clothes on a body, pill beside the pack)
+
+User request, verbatim: *"lets move the worm clothing and and pill next to
+backpack, maybe we could use a human (and or companion if clothing for the
+companion is shown)"*. Owned by `src/views/widgets/GearLoadMapWidget.mjs`.
+Measured in a real browser with `.freebuff/glm-preview.cjs`, which renders the
+widget's own markup and its own injected sheet to a standalone page.
+
+### 12.1 What replaced the body ring
+
+The worn rails are gone. `wornRingHtml` drew a dashed box around the pack with a
+70px rail of chips on **each side**; the same chips are now drawn on a figure of
+a person, grouped by the part of the body each is worn on and read head-to-feet,
+with a leader line from each chip back to the body. The worn count/weight pill
+moved out of the dialog's sub-header and sits immediately right of the pack,
+above the person it counts — the sub-header copy was the one of its three
+statements that could not be read against the thing it was counting.
+
+### 12.2 The binding edge changed sides, and that is why the ring was removed early
+
+The pack's axis is `left:46%`, so the gutter **right** of it is `0.54*W - bw/2`
+and the one **left** of it is `0.46*W - bw/2`. The ring needed a rail on both
+sides and was therefore bound by the narrow side, which is why it had to be
+deleted below 450px of stage. A single figure needs one gutter, so it hangs on
+the wide side and survives to **460px** (`56 + 46 + 6 = 108` of figure against
+`0.54*460 - 138 = 110`). Below that the layer is `display:none` rather than
+clipped, and the worn group in the list still carries every row.
+
+### 12.3 The scene grows to hold the figures
+
+Measured: nine worn chips need **434px**, and the band beside a 300px pack is
+376px — **six of the nine sat below the stage**, boots included, with nothing on
+screen saying so. A scrollable chip column is not an answer to "where are my
+clothes", so the stage's height became `max(bag + 190, figures + hudband)`. The
+figures' need is computed in JS from the same chip constants that lay the chips
+out and published into `--glm-figne`; `--glm-hudband:116px` is declared once, on
+the stage, and read by both the stage that must clear it and the band inside it.
+The cap follows the figures too (`min(70vh, max(620px, need + band + 8))`), or
+the scene would grow and then be clipped at a ceiling that never heard of them.
+`max-height:100%` plus the scrollable chip column remain as the safety net for a
+font that outgrows the estimate, so an over-estimate costs pixels and an
+under-estimate cannot clip.
+
+### 12.4 The dog is paid for in height, not width
+
+The companion figure appears when the KIT carries a companion LAYER
+(`dog`/`dog-sleep`) — not when a pet is on the crew, and not on a name grep. It
+is stacked **under** the person in the same column, so it costs no width and
+there is therefore no width at which it has to be hidden. Its chips are BAG rows
+(the engine files dog gear in `base`), so they are described by the zone pair
+and never as "worn" — that distinction is a pin.
+
+### 12.5 Coverage
+
+`GearLoadMapWidget.tests.js` 332/332 (322 before, plus a new group for the body
+regions and the companion). Five mutants, all DETECTED, by
+`.freebuff/mutate-glm-figures.cjs`: the region table collapsed to one region, the
+companion key swapped for a name grep, `figuresNeed` forced to 0, the sub-header
+pill restored, and the companion chip described as worn.
+
+One pin was found WEAK by that prover and restated: the first "a name that
+mentions a dog is not companion gear" fixture used a **worn** item, which never
+reaches `m.rows` at all — so a name grep would have missed it for a reason that
+had nothing to do with the rule, and the mutant reported 0 failures. The fixture
+now carries a PACKED non-companion row with "Dogwood" in its name, which a grep
+really does catch.
+
+The visual proportions are asserted only as structure (a head, a torso, arms,
+legs and feet; a viewBox that matches the box's aspect), because the suite has no
+pixels: the box is `56 x height` and a 300px-tall person is 56px across at the
+shoulders. The first attempt used a 40-wide viewBox and produced a head twice the
+width of its shoulders.

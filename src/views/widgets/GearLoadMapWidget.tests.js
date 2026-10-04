@@ -716,11 +716,36 @@ const run = async () => {
       'the slab itself is the NEAR face, at pd/2 - 1');
     ok(/\.glmpack-slab::after\{[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -1 \+ 2px\)/.test(SRC),
       'its pseudo is offset by near-to-far, so it lands on the far plane \u2014 a slab, not a sticker');
-    /* The box is a BOX: all six faces, with the back one at -pd/2 (the spine
-       plane) and dashed, and the decoration on the OUTER face only. */
-    ['glmpack-f-back', 'glmpack-f-outer', 'glmpack-f-left', 'glmpack-f-right', 'glmpack-f-top', 'glmpack-f-bottom']
-      .forEach((f) => { ok(html.indexOf('class="glmpack-face ' + f + '"') !== -1, 'the box has a ' + f.replace('glmpack-', '') + ' face'); });
-    ok(/\.glmpack-f-back\{[^}]*translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2\)\)/.test(SRC), 'the back face is the spine plane (negative z)');
+    /* THE CUBE IS GONE (user report: "do not show the cube that surrounds the
+       backpack as that makes the backpack look like a cube"). The scene used to
+       paint all six sides of a filled, bordered 240x300 box; a filled box drawn
+       around a tapered silhouette reads as the silhouette floating inside a
+       crate, which is exactly what the report describes. So the test asserts the
+       DELETION, and asserts it as a SET, not one face at a time: dropping five
+       faces but keeping one would still leave a box edge visible, and a
+       per-class loop cannot see a face that was never listed.
+
+       The four side faces are the load-bearing part of the claim \u2014 they are
+       what actually drew the box's silhouette \u2014 so they are checked by name. */
+    [['glmpack-f-outer', 'front spacer'], ['glmpack-f-left', 'left'], ['glmpack-f-right', 'right'],
+      ['glmpack-f-top', 'top'], ['glmpack-f-bottom', 'bottom']].forEach(function (pair) {
+      var f = pair[0], label = pair[1];
+      ok(html.indexOf('class="glmpack-face ' + f + '"') === -1,
+        'no ' + label + ' face is drawn any more \u2014 the box is deleted, not restyled');
+      ok(SRC.indexOf('.' + f + '{') === -1, 'and no ' + f + ' rule is left in the sheet to match it');
+    });
+    ok((html.match(/class="glmpack-face glmpack-f-/g) || []).length === 1,
+      'exactly ONE face remains \u2014 the spine plane, which carries the shoulder straps');
+    ok(/\.glmpack-f-back\{[^}]*translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2\)\)/.test(SRC), 'which is the spine plane (negative z)');
+    /* The box's only surviving property is its DEPTH. If `translateZ` went with
+       the faces, `Both` would collapse the near and far planes onto each other
+       and the bands would be flat stickers again \u2014 every other assertion here
+       would still pass. */
+    ok(/\.glmpack-face\{position:absolute;inset:0;\}/.test(SRC),
+      'a face is now a plane at the origin, nothing else');
+    /* A fill or a border is what made it a box, so the planes must be bare. */
+    ok(!/\.glmpack-face\{[^}]*(background|border)/.test(SRC),
+      'no plane paints a background or a border \u2014 an outlined plane is the crate');
     /* THE PACK'S DEPTH IS THE MODE'S DECISION. `Outside` draws the silhouette on
        the FRONT plane (that is the pack you are looking at) and `Both` draws the
        SAME drawing on the BACK plane, behind the items \u2014 which is what lets the
@@ -744,6 +769,54 @@ const run = async () => {
       'the zoom buttons DISABLE at the limits instead of silently doing nothing');
     ok(/if \(!e\.ctrlKey && !e\.metaKey\) return;/.test(SRC),
       'wheel zoom needs a modifier \u2014 a bare wheel over a full-screen panel must still scroll it');
+
+    /* ── THE INTERACTION COST ─────────────────────────────────────────────────
+       Reported as "it is a bit slow", and the cost was in three places, each of
+       which has to be pinned or it comes back: a drag that is not 1:1, a drag
+       that does full work per input event, and a gesture that chatters its live
+       region. */
+    /* (1) A DRAG IS NOT ANIMATED. `transition:transform` retargeted on every
+       `pointermove` restarts a 120ms interpolation each time, so the pack chases
+       the pointer at ~10% per frame and the faster you drag the further behind
+       it settles. The rule that switches it off for the duration is the fix. */
+    ok(/\.glmpack-stage\.is-dragging \.glmpack-rig\{transition:none;/.test(SRC),
+      'a drag disables the transform transition, so the pack tracks the pointer 1:1');
+    ok(/pad\.classList\.add\('is-dragging'\)/.test(SRC) && /pad\.classList\.remove\('is-dragging'\)/.test(SRC),
+      'and the class is set on pointerdown and cleared on release/cancel');
+    /* (2) ONE ORBIT PER FRAME. `pointermove` fires at the device's rate \u2014 100+
+       events a second \u2014 and each one used to run a full `setOrbit`. Only the
+       newest position matters, so they are coalesced to rAF. */
+    ok(/if \(!dragFrame\) dragFrame = raf\(flushDrag\)/.test(SRC),
+      'pointermove COALESCES to one orbit per animation frame rather than one per event');
+    ok(/function flushDrag\(\)[\s\S]*?setOrbit\(n, \{ quiet: true \}\)/.test(SRC),
+      'and the frame applies the NEWEST position, not a queued backlog');
+    /* The last coalesced frame can still be pending at the moment of release; a
+       drop there loses the pointer's final position and the pack stops short of
+       where it was dragged. */
+    ok(/if \(dragFrame\) \{ unraf\(dragFrame\); dragFrame = 0; \}/.test(SRC),
+      'the queued frame is cancelled on release rather than left to fire once more');
+    ok(/dragFrame = 0; \}[\s\S]{0,600}?flushDrag\(\)/.test(SRC),
+      'and the pending position is FLUSHED anyway, so the pack lands where the finger stopped');
+    /* (3) THE LIVE REGION IS NOT WRITTEN PER FRAME. `[data-orbit-status]` is
+       `aria-live`, so a drag used to queue an announcement per frame \u2014 the
+       reader heard a stutter of half-finished angles \u2014 and paid a layout for
+       each. The angle is announced once, at the end of the gesture. */
+    ok(/if \(!\(opts && opts\.quiet\)\) orbitStatus\(\);/.test(SRC),
+      'the live region can be suppressed for the duration of a gesture');
+    ok((SRC.match(/widget\.gearPack\.loadmap\.orbitStatus/g) || []).length === 1,
+      'the spoken angle lives in exactly ONE place, so the quiet path and the button path cannot drift');
+    ok(/pad\.classList\.remove\('is-dragging'\);[\s\S]{0,80}?orbitStatus\(\);/.test(SRC),
+      'and it is announced exactly ONCE, when the gesture ends');
+    /* (4) DOUBLE-TAP TOGGLES THE ZOOM. Toggle, not zoom-in: there has to be one
+       gesture back, or a reader on a phone gets stuck zoomed in. */
+    ok(/pad\.addEventListener\('dblclick'/.test(SRC), 'a double-tap is bound on the stage');
+    ok(/var ZOOM_TAP = [0-9.]+;/.test(SRC), 'with a named zoom it jumps to');
+    ok(/zoom: orbit\.zoom > 1\.05 \? 1 : ZOOM_TAP/.test(SRC),
+      'and it TOGGLES \u2014 the same gesture always comes back out');
+    /* A fast double-click on a chip is a selection, and zooming under it would be
+       a surprise the reader did not ask for. Same guard as the drag. */
+    ok(/if \(e\.target && e\.target\.closest && e\.target\.closest\('button'\)\) return;[\s\S]{0,120}?toggleZoom\(\)/.test(SRC),
+      'and a double-tap on a CONTROL is left to the control');
     /* the READOUT, and the zone SOURCE it names. A placement that happened by
        fallthrough must never read as a decided one. */
     ok(/class="glmpack-readout"[^>]*aria-live="polite"/.test(html), 'the readout is a live region');
@@ -847,13 +920,13 @@ const run = async () => {
        empty figure box would be the request unanswered. The path is a real
        path — parsed, not merely present. */
     ok(/class="glmpack-figure"[^>]*data-figure="human"/.test(html), 'the worn figure is a human');
-    ok(/<svg class="glmpack-figsil" viewBox="0 0 40 300"[\s\S]*?<\/svg>/.test(html),
+    ok(/<svg class="glmpack-figsil" viewBox="0 0 56 300"[\s\S]*?<\/svg>/.test(html),
       'and a person is drawn in it, not an empty box');
-    const humanSvg = (/<svg class="glmpack-figsil" viewBox="0 0 40 300"([\s\S]*?)<\/svg>/.exec(html) || [])[1] || '';
+    const humanSvg = (/<svg class="glmpack-figsil" viewBox="0 0 56 300"([\s\S]*?)<\/svg>/.exec(html) || [])[1] || '';
     const ring = (SRC.match(/var HUMAN_SIL = '[\s\S]*?';\n/) || [])[0] || '';
     ok(!/HUMAN_SIL = ''/.test(SRC) && ring.length > 200, 'the human silhouette is a real drawing (' + ring.length + ' chars of source)');
-    ok(humanSvg.indexOf('<circle') !== -1 && (humanSvg.match(/<path/g) || []).length >= 6,
-      'with a head and limbs — a body, not a blob (' + (humanSvg.match(/<path/g) || []).length + ' strokes)');
+    ok(humanSvg.indexOf('<ellipse') !== -1 && (humanSvg.match(/<path/g) || []).length >= 8,
+      'with a head, a torso, arms, legs and feet — a body, not a blob (' + (humanSvg.match(/<path/g) || []).length + ' strokes)');
 
     /* The chips are the SAME selection as the items and the rows: `data-row`, a
        real <button>, one `selectRow`. */
@@ -864,8 +937,45 @@ const run = async () => {
       'and the PART of the body it is worn on — the fact the whole figure is drawn to state');
     ok(/closest\('\.glmpack-item, \.glmpack-chip, \.glmpack-bodychip'\)/.test(SRC),
       'and a body chip goes through the ONE click delegation, not a second handler');
-    ok(/root\.querySelector\('\.glmpack-bodychip' \+ sel\)/.test(SRC),
-      'and a keyboard user is handed focus back on the SAME chip after the re-render');
+    /* SELECTION DOES NOT REBUILD THE SCENE, and this is the performance
+       contract. `selectRow` used to call `render()`, which replaced the whole
+       dialog subtree \u2014 the scene, the SVG, every zone group \u2014 to move one
+       highlight, and that re-parse plus a full recomposite of the `preserve-3d`
+       stack is what made a tap feel slow. It now updates in place, so the
+       assertions are (a) that the body chip is covered by the ONE in-place pass,
+       and (b) that `selectRow` does NOT render. Focus follows from (b): a node
+       that is never replaced cannot lose focus, so no restore is needed. */
+    /* The FUNCTION BODY, sliced, not a fixed-size regex window: a window wide
+       enough to reach a `render()` call in the NEXT function reports the
+       opposite of the truth, which is how a mutation pin silently becomes a
+       no-op. */
+    const fnBody = (name) => {
+      const at = SRC.indexOf('function ' + name + '(');
+      if (at === -1) return '';
+      const end = SRC.indexOf('\n  }', at);
+      if (end === -1) return '';
+      /* COMMENTS STRIPPED. These functions carry prose explaining what they no
+         longer do \u2014 `selectZone`'s own comment says "everything `render()` was
+         being asked for" \u2014 and an assertion that a function does not call
+         `render()` must read the CODE, not the note about it. */
+      return SRC.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '');
+    };
+    ok(fnBody('applyRowSel').indexOf("querySelectorAll('[data-row]')") !== -1,
+      'the selection is applied in ONE pass over `[data-row]`');
+    /* The class is what you SEE; `aria-pressed` is what a screen reader is told.
+       Updating only the class leaves a real toggle button announcing itself as
+       unpressed while it is lit \u2014 and the two CANNOT disagree in the markup, so
+       the in-place pass has to carry both. */
+    ok(fnBody('applyRowSel').indexOf("setAttribute('aria-pressed'") !== -1,
+      'and it re-states `aria-pressed`, not only the class \u2014 a stale pressed state is a lie');
+    ok(fnBody('selectRow').length > 0 && fnBody('selectRow').indexOf('applyRowSel()') !== -1,
+      'and `selectRow` uses it instead of rebuilding');
+    ok(fnBody('selectRow').indexOf('render()') === -1,
+      '`selectRow` never calls `render()` \u2014 a tap must not re-parse the scene');
+    ok(fnBody('selectZone').length > 0 && fnBody('selectZone').indexOf('applySel()') !== -1,
+      'and a zone filter is applied in place too');
+    ok(fnBody('selectZone').indexOf('render()') === -1,
+      'it never calls `render()` either \u2014 the filter changes no structure');
 
     /* The SPOKEN name. A worn row has no zone, so asking `zoneLabel` for one
        would print the fail-soft zone as though it had been decided — the one
@@ -897,6 +1007,14 @@ const run = async () => {
       'the pill states its own total and count (' + pill.replace(/<[^>]*>/g, ' ') + ')');
     ok(!/class="glm-worn"/.test(html),
       'and the sub-header copy is GONE, so there is one pill and not two disagreeing counts');
+    /* The row's OWN alignment, which is a separate defect the user reported on
+       this same element: it mixes 12px text with 14px `<b>` numbers, so under
+       the flex default (`stretch`) an item whose whole text is 12px keeps its
+       shorter line box at the TOP of the tallest box on the line — the 12px-only
+       "Comfort load unknown" sat 1.8px high (measured at a width where all five
+       items share one line). */
+    ok(/\.glm-sub\{[^}]*align-items:baseline/.test(SRC),
+      'the sub-header aligns its labels on the BASELINE, because its items have different line heights');
     ok(/class="glm-zonegroup glm-worngroup"/.test(html), 'the list still states what is worn, so the figure is a second telling and not the only one');
     const tabs = html.match(/class="glm-tabs"[\s\S]*?<\/div>/)[0];
     ok(tabs.indexOf('Trail Runner') === -1, 'and the worn rows are in NO zone tab, because they are in no zone');
@@ -929,7 +1047,7 @@ const run = async () => {
        the layer and the parts inside it cannot describe different figures. */
     ok(/\.glmpack-figures\{[^}]*left:calc\(46% \+ var\(--glm-bw,240px\) \/ 2 \+ 10px\)/.test(SRC),
       'the figures layer is anchored to the pack\u2019s own right edge, from the ONE bag width');
-    ok(/\.glmpack-figures\{[^}]*--glm-figw:38px[^}]*--glm-chipw:46px/.test(SRC)
+    ok(/\.glmpack-figures\{[^}]*--glm-figw:56px[^}]*--glm-chipw:46px/.test(SRC)
       && /\.glmpack-figsil\{[^}]*width:var\(--glm-figw\)/.test(SRC)
       && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw\)/.test(SRC),
       'and its parts are sized from the SAME two variables the layer declares');
@@ -956,10 +1074,65 @@ const run = async () => {
        makes it mean anything. */
     ok(/\.glmpack-stage\{container-type:inline-size;\}/.test(SRC),
       'the stage is a size container, so the figure can ask how wide the STAGE is');
-    ok(/@container \(max-width:410px\)\{\.glmpack-figures\{display:none;\}\}/.test(SRC),
+    ok(/@container \(max-width:460px\)\{\.glmpack-figures\{display:none;\}\}/.test(SRC),
       'and the figure is removed by a CONTAINER query \u2014 a viewport query cannot see the column that took the width');
-    ok(/@container \(max-width:580px\)\{\.glmpack-figcomp\{display:none;\}\}/.test(SRC),
-      'with the COMPANION folded away FIRST, at the width where a second body stops fitting');
+    /* THE DOG IS PAID FOR IN HEIGHT, NOT IN WIDTH, and that is the assertion:
+       it is stacked UNDER the person, so the layer stays one figure wide and
+       there is no width at which it has to be hidden. What it needs instead is a
+       taller SCENE, and the stage grows by the same number the CSS reads. */
+    ok(/--glm-figne:/.test(SRC) && /figuresNeed\(m\)/.test(SRC),
+      'the STAGE is told how tall the figures need to be rather than folding them away');
+    /* THE DOG GETS A LANDSCAPE BOX OF ITS OWN. This is the pin for "the
+       companion is usually a dog. so do not make it like a small human": the
+       report was not a bad drawing, it was a bad BOX \u2014 a dog stretched into the
+       person's 56-wide portrait column has to be drawn tall and narrow with a
+       head on top, and that is a person however carefully it is drawn. */
+    ok(/FIG_DOG_DRAW_H = 68/.test(SRC) && !/FIG_DOG_MIN_H|FIG_DOG_MAX_H/.test(SRC),
+      'the dog has its own LANDSCAPE height and no longer borrows the person\u2019s portrait floor');
+    /* The dog's OWN viewBox, read off its own declaration rather than off the
+       rendered markup: both silhouettes carry `viewBox` and a search over the
+       whole file would have to guess which one it found. */
+    const dogAt = SRC.indexOf('var DOG_SIL =');
+    ok(dogAt !== -1, 'PRECONDITION: DOG_SIL is a named constant');
+    const dogSrc = SRC.slice(dogAt, SRC.indexOf(';' + String.fromCharCode(10), dogAt));
+    const dogBox = (/(\d+) (\d+)"/.exec(dogSrc) || []).slice(1).map(Number);
+    ok(dogBox[0] > dogBox[1], 'its viewBox is LANDSCAPE (' + dogBox[0] + '\u00d7' + dogBox[1] + ')');
+    /* THE VIEWBOX CONTAINS THE INK. An SVG ROOT clips to its viewBox, so a snout
+       drawn past the edge is a snout that is not on screen \u2014 and this is exactly
+       the defect the first landing of this drawing had (the muzzle reached
+       x=123 and the nose x=125 in a 120-wide viewBox, so the one feature that
+       says "dog" was cut off). Asserted as GEOMETRY rather than as a number: the
+       widest and tallest ink in the drawing has to fit the box it declares, so a
+       later tweak to the snout cannot silently re-clip it. */
+    const nums = (dogSrc.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => n > 3);
+    ok(dogSrc.indexOf('viewBox="0 0 ' + dogBox[0] + ' ' + dogBox[1] + '"') !== -1,
+      'the viewBox is stated as 0 0 ' + dogBox[0] + ' ' + dogBox[1]);
+    const snout = /L(\d+),17/.exec(dogSrc) || [];
+    const snoutX = Number(snout[1] || 0);
+    const nose = /<circle cx="(\d+)"/.exec(dogSrc) || [];
+    const noseX = Number(nose[1] || 0) + 2;
+    const rightmost = Math.max(snoutX, noseX);
+    ok(rightmost > dogBox[0] - 6 && rightmost <= dogBox[0],
+      'and the MUZZLE and NOSE are inside it, not clipped (' + rightmost + ' of ' + dogBox[0] + ')');
+    ok(nums.length > 30, 'the drawing is real geometry (' + nums.length + ' coordinates)');
+    /* `none` stretches to the box whatever its shape; `meet` letterboxes. The
+       person is `none` ON PURPOSE (his viewBox matches his box, so the stretch
+       is bounded by fact); the dog is `meet` because a squashed dog is a wrong
+       dog and there is no box shape the dog must be forced into. */
+    ok(/preserveAspectRatio="xMidYMid meet"/.test(dogSrc),
+      'and it is NEVER stretched to fit \u2014 `meet`, so the worst case is letterboxing');
+    ok(!/viewBox="0 0 \d+ \d+" preserveAspectRatio="none"/.test(dogSrc),
+      'never `none`, which is the stretch that produced the report');
+    ok(/\.glmpack-figure\[data-figure="companion"\]\{flex:0 0 auto;flex-direction:column/.test(SRC),
+      'the companion figure is a COLUMN, so the dog can be as wide as the layer');
+    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{flex:0 0 var\(--glm-figh,68px\);/.test(SRC),
+      'with the silhouette sized by the DOG\u2019s height, not the person\u2019s width');
+    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{[^}]*width:100%;/.test(SRC),
+      'and at 100% of the layer width \u2014 the width the person cannot spare');
+    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figchips\{flex:0 0 var\(--glm-dogch,44px\)/.test(SRC),
+      'and its chips stacked UNDER it rather than beside it');
+    ok(!/figcomp\{display:none/.test(SRC),
+      'no width folds the dog away, because width was never what it cost');
     ok(!/@media \(max-width:820px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
       'the old viewport rule is gone, because it was green while the rail was clipped at 1440px');
     /* NO CHIP IS LAID OUT BY THE OLD RAIL. The rails and the ring are gone, not
@@ -977,7 +1150,12 @@ const run = async () => {
        outline (`M30,0 H210 ... H40`) was 180px at the top and 160px at the
        bottom, i.e. essentially parallel: this is the assertion that would have
        failed on it. */
-    const outline = (/<path d="(M50,18[^"]*)"/.exec(SRC) || [])[1] || '';
+    /* The path now lives in `PACK_SIL` (BOTH planes draw it \u2014 see below), split
+       across three concatenated literals, so it is read as the JOINED string. */
+    const silAt = SRC.indexOf('var PACK_SIL =');
+    ok(silAt !== -1, 'PRECONDITION: PACK_SIL is a named constant, so both planes share one outline');
+    const silSrc = silAt === -1 ? '' : SRC.slice(silAt, SRC.indexOf(';', silAt));
+    const outline = (silSrc.match(/'([^']*)'/g) || []).map((s) => s.slice(1, -1)).join('');
     ok(outline.length > 80, 'the pack outline is a real path, not a stub');
     const pts = (outline.match(/-?[0-9]+(?:\.[0-9]+)?/g) || []).map(Number);
     /* `M x,y` then `C x1,y1 x2,y2 x,y` triples \u2014 so the anchor points are the
@@ -1036,8 +1214,17 @@ const run = async () => {
     /* The front face keeps its place in the six-face box but DRAWS NOTHING: the
        silhouette above IS the pack's front, and two overlapping outlines read as
        two objects. */
-    ok(/\.glmpack-f-outer\{border:0;background:none;\}/.test(SRC),
-      'the front face is a spacer \u2014 one pack outline, not two');
+    ok(html.indexOf('class="glmpack-face glmpack-f-outer"') === -1,
+      'the front face is gone entirely \u2014 one pack outline, not two');
+    /* THE SAME OUTLINE ON BOTH PLANES. The front plane draws `PACK_SIL` as the
+       pack and the back plane draws the SAME path as the pack's spine. Two
+       copies of a 20-point path are two bags that can drift, and the taper is
+       the whole reason the shell reads as a pack \u2014 so the back plane is
+       asserted to interpolate the constant rather than restate a path. */
+    ok(/out \+= '<div class="glmpack-face glmpack-f-back">[^;]*' \+ PACK_SIL \+/.test(SRC),
+      'the spine plane draws the SAME `PACK_SIL` outline as the front, by reference');
+    ok((SRC.match(/\+ PACK_SIL \+/g) || []).length === 2,
+      'and exactly two planes draw it: the pack and its spine');
 
     /* (b) THE PACK IN `Both`. Its depth is the mode's decision, so the assertion
        is about the TRANSFORM and about the pack never being switched off. */
@@ -1140,7 +1327,34 @@ const run = async () => {
 
     /* THE COMPANION, and it appears because DOG GEAR IS IN THE KIT. */
     ok(/class="glmpack-figure"[^>]*data-figure="companion"/.test(html), 'a companion is drawn when companion gear is in the kit');
-    ok(/<svg class="glmpack-figsil" viewBox="0 0 46 84"/.test(html), 'and a dog is drawn in it, not an empty box');
+    /* The dog's box is read off DOG_SIL's OWN declaration: both silhouettes carry
+       `viewBox`, and a search over the whole file \u2014 or over the rendered markup
+       \u2014 has to guess which one it found. */
+    const dogAt = SRC.indexOf('var DOG_SIL =');
+    ok(dogAt !== -1, 'PRECONDITION: DOG_SIL is a named constant');
+    const dogSrc = SRC.slice(dogAt, SRC.indexOf(';' + String.fromCharCode(10), dogAt));
+    const dogBox = (/(\d+) (\d+)"/.exec(dogSrc) || []).slice(1).map(Number);
+    ok(dogBox[0] > dogBox[1], 'PRECONDITION: its viewBox is LANDSCAPE (' + dogBox[0] + '\u00d7' + dogBox[1] + ')');
+    ok(new RegExp('<svg class="glmpack-figsil" viewBox="0 0 ' + dogBox[0] + ' ' + dogBox[1] + '"').test(html),
+      'and a LANDSCAPE dog is drawn in it, not a person\u2019s portrait box');
+    /* A DOG, MEASURED \u2014 not "an svg is present". The three things that make a
+       side-on dog unmistakable and that no person drawing has, counted on the
+       silhouette actually emitted: it is WIDER than it is tall, it has FOUR legs
+       (a person drawn side-on has two), and its head sits FORWARD of the body
+       rather than on top of it. */
+    const dogSvg = (new RegExp('<svg class="glmpack-figsil" viewBox="0 0 ' + dogBox[0] + ' ' + dogBox[1] + '"([\\s\\S]*?)</svg>').exec(html) || [])[1] || '';
+    ok(dogSvg.length > 400, 'the dog is a real drawing, not a stub');
+    /* Legs end at y=65; the PAWS are separate strokes at y=67, so a loose `6[0-9]`
+       count double-counts and reports eight legs. */
+    const dogLegs = (dogSvg.match(/M\d+,\d+ L\d+,65/g) || []).length;
+    ok(dogLegs === 4, 'and it has FOUR legs (' + dogLegs + ') \u2014 a person drawn side-on has two');
+    ok(/<ellipse cx="107" cy="17"/.test(dogSvg) && /M90,29 L103,20/.test(dogSvg),
+      'with the head held FORWARD of the barrel on a neck, which is the biggest tell \u2014 a person\u2019s head sits on a vertical spine');
+    ok(/M115,14 L122,17/.test(dogSvg), 'a muzzle that protrudes past the skull, and');
+    ok(/d="M99,12 L96,1 L107,8 Z"/.test(dogSvg) && /d="M109,10 L114,0 L117,10 Z"/.test(dogSvg),
+      'two erect EARS \u2014 the pair no person drawing has');
+    /* The barrel is the long horizontal axis: nothing else in this file draws one. */
+    ok(/M28,36 Q26,27 40,26 L86,26/.test(dogSvg), 'and a long horizontal barrel, not a torso');
     ok(/class="glmpack-bodychip[^"]*"[^>]*data-figure="companion"[^>]*data-row="Dog Harness"/.test(html),
       'the dog gear is ON the dog');
     ok(/^Dog Harness,/.test(ariaFor('Dog Harness'))
@@ -1158,19 +1372,50 @@ const run = async () => {
     ok(ndm.wornCount === 6 && ndh.indexOf('data-figure="companion"') === -1,
       'no dog gear in the kit → no dog drawn');
     ok(ndh.indexOf('class="glmpack-figures"') !== -1, 'but the person is still there');
+    /* THE SCENE GROWS FOR THE DOG AND ONLY FOR THE DOG. Measured on the built
+       scene before this: the dog sat 47px below the stage's bottom edge and
+       under the zoom controls, because the band is the stage minus its two HUD
+       strips and that band held exactly one body. */
+    const figNeed = (h) => Number((/--glm-figne:(\d+)px/.exec(h) || [])[1] || 0);
+    ok(figNeed(html) > figNeed(ndh) && figNeed(ndh) >= 250,
+      'a kit with companion gear makes the SCENE taller than the same kit without it (' + figNeed(html) + ' vs ' + figNeed(ndh) + ')');
+    ok(figNeed(ndh) >= 291,
+      'and the number is the figures\u2019 own need — the pill plus the derived figure height (' + figNeed(ndh) + ')');
+    const emptyW = makeWorld({ items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }], packed: { 'Kestrel 48': true }, dict: true });
+    const em = emptyW.buildModel();
+    ok(figNeed(emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both' })) === 0,
+      'and a pack with nothing worn and nothing packed for asks for NO extra scene at all');
+    const dogH = Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
+    const dogChips = Number((/data-figure="companion"[^>]*--glm-dogch:(\d+)px/.exec(html) || [])[1] || 0);
+    /* The dog's block is the DRAWING plus its stacked chips, and the chips number
+       must be the same `chipsNeed` the person's height came from \u2014 two numbers
+       for one set of chips is how a figure ends up taller than its scene. */
+    ok(dogH === 68, 'the dog is boxed as a dog \u2014 its own landscape 68px (' + dogH + 'px)');
+    ok(dogChips === 2 * 44 + 3, 'and its two stacked chips are measured, not guessed (' + dogChips + 'px)');
+    ok(figNeed(html) >= dogH + dogChips + 116,
+      'so the scene is tall enough for the drawing AND the chips under it (' + figNeed(html) + ')');
 
-    /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR. The key is the LAYER the
-       engine derived; a name grep would put a "Dogwood" anything on the dog. */
+    /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR, and the PACKED row is the
+       half that proves it: the key is the LAYER the engine derived, so a
+       "Dogwood" anything must stay a normal bag row. The worn half is asserted
+       too, but it is the WEAKER half — a worn row never reaches `m.rows` at all,
+       so a name grep would miss it for a reason that has nothing to do with this
+       rule. The packed pole is the row that catches a grep. */
     const falseFriend = makeWorld({
       items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
-        { name: 'Dogwood Storm Jacket', category: 'Clothing', weight: 400, layer: 'shell', isWorn: true }],
-      packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true }, dict: true
+        { name: 'Dogwood Storm Jacket', category: 'Clothing', weight: 400, layer: 'shell', isWorn: true },
+        { name: 'Dogwood Trekking Poles', category: 'Essentials', weight: 480, layer: 'nav', packZone: 'side' }],
+      packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true, 'Dogwood Trekking Poles': true }, dict: true
     });
     const ffm = falseFriend.buildModel();
     const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(ffm.rows.some((r) => r.name === 'Dogwood Trekking Poles'),
+      'the false friend really is a PACKED row the companion scan will see');
     ok(ffh.indexOf('data-figure="companion"') === -1,
-      'a WEARING layer whose NAME contains "dog" does not put the wearer on the dog figure');
-    ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'it is a worn chip on the person');
+      'a row whose NAME contains "dog" does not put it on the dog figure');
+    ok(/class="glmpack-chip[^"]*"[^>]*data-row="Dogwood Trekking Poles"[^>]*data-zone="side"/.test(ffh),
+      'it is an ordinary bag chip, drawn in its own zone beside the pack');
+    ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'and the worn jacket is a worn chip on the person');
 
     console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog when the kit has dog gear');
   }
@@ -1623,10 +1868,20 @@ const run = async () => {
   // height and `placeBand` positions every item in exactly those coordinates, so
   // capping the box would put items outside the bag - the regression the
   // `bandLayout` comment above documents.
-  ok(/height:calc\(var\(--glm-bh,300px\) \+ 190px\);max-height:min\(70vh,620px\)/.test(SRC),
-    'the scene is capped relative to the viewport rather than growing without bound');
-  ok(/max-height:min\(70vh,620px\)/.test(SRC) && !/\.glmpack-rig\{[^}]*max-height/.test(SRC),
+  /* THE SCENE IS THE LARGER OF ITS TWO HALVES — the bag's height and the
+     figures' — and `max()` is what says so: a SUM would grow the box by the bag
+     every time a shirt is worn. Both the height and the CAP carry `--glm-figne`,
+     because growing for the figures and then clipping them at a ceiling that
+     never heard about them is the bug this exists to avoid. */
+  ok(/height:max\(calc\(var\(--glm-bh,300px\) \+ 190px\),calc\(var\(--glm-figne,0px\) \+ var\(--glm-hudband,116px\)\)\)/.test(SRC),
+    'the scene is as tall as the LARGER of the bag and the figures, not their sum');
+  ok(/max-height:min\(70vh,max\(620px,var\(--glm-figne,0px\) \+ var\(--glm-hudband,116px\) \+ 8px\)\)/.test(SRC),
+    'and the cap is carried along, so the scene is still bounded by the VIEWPORT rather than growing without end');
+  ok(!/\.glmpack-rig\{[^}]*max-height/.test(SRC),
     'the cap is on the stage, never on the rig whose height IS the bag height');
+  ok(/\.glmpack-stage\{--glm-hudband:116px/.test(SRC)
+    && /\.glmpack-figures\{[^}]*top:calc\(var\(--glm-hudband,116px\) \/ 2\)/.test(SRC),
+    'and the HUD band is ONE number, read by the stage that must clear it and the figures that live inside it');
   ok(/overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
     'a capped scene scrolls instead of clipping, and does not chain-scroll the dialog');
   ok(/touch-action:pan-y/.test(SRC) && !/\.glmpack-stage\{[^}]*touch-action:none/.test(SRC),

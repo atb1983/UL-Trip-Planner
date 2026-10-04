@@ -702,6 +702,7 @@
 @keyframes cel-flow-twinkle { 0%, 100% { opacity: .45; transform: scale(.9) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(18deg); } }
 @media (prefers-reduced-motion: reduce) {
   .cel-full-root .flow-card-orbit-icon { animation: none; }
+  .cel-full-root .cel-hero::after { animation: none; }
 }
 
 /* ── Avatar tiles — per-type gradient via class (replaces inline bg) ── */
