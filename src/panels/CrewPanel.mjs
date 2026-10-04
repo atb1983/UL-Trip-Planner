@@ -295,7 +295,8 @@
     var out = { name: '', avatarUrl: '', weight: null, email: '' };
     try {
       if (typeof window === 'undefined') return { name: 'You', avatarUrl: '', weight: null, email: '' };
-      var src = window.__userIdentity || window.currentUser;
+      // window.currentUser is retired (PR-A4); canonical identity is window.__userIdentity
+      var src = window.__userIdentity;
       if (src) {
         out.name = (src.displayName || src.name || src.email || '').trim();
         out.avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';

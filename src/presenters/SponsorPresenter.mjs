@@ -422,15 +422,15 @@ export function tryLoadActivityProfile({ storage = (typeof globalThis !== 'undef
 
 /**
  * Returns { isPro, allowSponsors } from any of:
- *  - globalThis.currentUser.isPro
- *  - globalThis.currentUser.tier === 'pro'
+ *  - missionGlobals.__userIdentity.isPro
+ *  - missionGlobals.__userIdentity.tier === 'pro'
  *  - localStorage.trip_dialed_user_tier === 'pro'
- *  - globalThis.APP_FLAGS.allowSponsorship (org-wide backstop, no Pro required)
+ *  - missionGlobals.APP_FLAGS.allowSponsorship (org-wide backstop, no Pro required)
  * Sponsor gating is intentionally OR'd: real-product founder can flip a
  * global flag for a single-org deal without putting every user on Pro.
  */
 export function tryLoadTierFlags({ storage = (typeof globalThis !== 'undefined' ? globalThis.localStorage : null), missionGlobals = (typeof globalThis !== 'undefined' ? globalThis : null) } = {}) {
-  const cu = missionGlobals && missionGlobals.currentUser;
+  const cu = missionGlobals && missionGlobals.__userIdentity;
   const isProFromUser = !!(cu && (cu.isPro === true || (typeof cu.tier === 'string' && cu.tier.toLowerCase() === 'pro')));
   const isProFromStorage = _safeRead(storage, STORAGE_KEYS.userTierOverride, false, (raw) => raw === 'pro');
   const isPro = isProFromUser || isProFromStorage;

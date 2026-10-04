@@ -288,6 +288,16 @@
         if (sub) m.sub = sub;
         if (row._must === true) m.must = true;
         if (row._badge === _recTierValue('OPTIONAL') && row._must !== true) m.rec = true;
+        // The category the row was PAINTED under — without it a ghost falls to
+        // `_ghostCategory`'s canonical-seed path and files every bulk-packed
+        // placeholder under Clothing (the tent, the headlamp, the bivy), the
+        // exact symptom the one-payload builder exists to kill. The row's own
+        // field wins; otherwise resolve it the SAME way the list does, so the
+        // published row and a bare row object both answer with the painted
+        // category instead of a literal.
+        var cat = row._displayCategory || row.category || row.cat || '';
+        if (!cat) { try { cat = _catOfItem(row); } catch (_) { cat = ''; } }
+        if (cat && cat !== 'Other') m.category = cat;
         try { var w = gearRowWeight(row); if (w > 0) m.weight = w; } catch (_) {}
         var nm = _normGearName(n);
         if (nm) meta[nm] = m;

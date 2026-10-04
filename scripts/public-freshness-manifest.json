@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b7ad6c5d91e25ba1",
+      "dest": "efd8d72608a60b02",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -102,7 +102,7 @@
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "06541d0789406390",
         "src/panels/CrewPanel.css": "fe3a67536c6d58b7",
-        "src/panels/CrewPanel.mjs": "72c88b2a64600bba",
+        "src/panels/CrewPanel.mjs": "2288bdafeff44de2",
         "src/panels/CustomActivityPackPanel.css": "2e9e20b0d369e992",
         "src/panels/CustomActivityPackPanel.mjs": "d56e57b4857cd8a4",
         "src/panels/DiscoveryPanel.css": "1707d89b6b8dad6e",
@@ -135,7 +135,7 @@
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "6862bb7ba520a305",
         "src/panels/ProfilePanel.css": "575bc41d3e5edaf0",
-        "src/panels/ProfilePanel.mjs": "586a6803dd434286",
+        "src/panels/ProfilePanel.mjs": "e9dbdae499d6d746",
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
         "src/panels/SavedRoutesPanel.css": "71359d10ce0d6a09",
         "src/panels/SetLocationPanel.mjs": "dd18a09337e2cbcc",
@@ -162,7 +162,7 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "acac71a16fc70a9c",
         "src/shell/TripDialedBridge.mjs": "9537692637e35637",
-        "src/shell/chrome/ChromeMounts.mjs": "84798f606e76841f",
+        "src/shell/chrome/ChromeMounts.mjs": "659804a2bdcf7218",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "25ee75032993186a",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
@@ -228,7 +228,7 @@
         "src/utils/UiKit.html": "bbfe99a91f8bf667",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "8e54010a0eb7c7eb",
+        "src/utils/ver.html": "e52aab69e1610362",
         "src/views/ActiveTripView.html": "f22a670d0bf72f60",
         "src/views/ActiveTripView.mjs": "3bcbafae860a1647",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8c4f7ccafafdf00c",
+      "dest": "753987b6c87fba24",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "e5ad8469d684b465",
+      "dest": "4ba7a3ce54d49da3",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

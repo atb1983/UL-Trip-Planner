@@ -1103,12 +1103,10 @@ const _sessionDismissedFlags = new Set();
 function _resolveSetupBannerUserId() {
   try {
     if (typeof window === 'undefined') return null;
-    var identitySources = [window.__userIdentity, window.currentUser];
-    for (var i = 0; i < identitySources.length; i++) {
-      var identity = identitySources[i];
-      var userId = identity && (identity.id || identity.userId || identity._id);
-      if (userId) return String(userId);
-    }
+    // window.currentUser is retired (PR-A4); canonical identity is window.__userIdentity
+    var identity = window.__userIdentity;
+    var userId = identity && (identity.id || identity.userId || identity._id);
+    if (userId) return String(userId);
     return null;
   } catch (_) { return null; }
 }
@@ -1707,13 +1705,10 @@ function globalMountTopbar(container) {
       // object is truthy but useless, and would skip the cold-start
       // fetch, leaving the pill stuck on 'Guest' forever.
       try {
-        var _cachedId = (typeof window.__userIdentity === 'object' && window.__userIdentity &&
+        var cached = (typeof window.__userIdentity === 'object' && window.__userIdentity &&
           (window.__userIdentity.displayName || window.__userIdentity.name || window.__userIdentity.email))
           ? window.__userIdentity : null;
-        var _cachedCu = (window.currentUser &&
-          (window.currentUser.displayName || window.currentUser.name || window.currentUser.email))
-          ? window.currentUser : null;
-        var cached = _cachedId || _cachedCu || null;
+        var cached = _cachedId || null;
         if (!cached && typeof window.globalUpdateUserInfo === 'function') {
           try {
             const maybePromise = window.globalUpdateUserInfo();
@@ -1851,14 +1846,10 @@ function _resolveUserIdentity() {
   };
   try {
     if (typeof window === 'undefined') return out;
+    // window.currentUser is retired (PR-A4); canonical identity is window.__userIdentity
     var src = null;
-    // Priority 1: __userIdentity (canonical auth cache, populated by
-    // globalUpdateUserInfo in ModalsController.html).
     if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
       src = window.__userIdentity;
-    } else if (window.currentUser) {
-      // Priority 2: legacy currentUser (set by /api/rpc dispatcher).
-      src = window.currentUser;
     }
     if (src) {
       var name = src.displayName || src.name || '';
