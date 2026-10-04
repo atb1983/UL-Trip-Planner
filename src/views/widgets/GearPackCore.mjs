@@ -501,8 +501,16 @@ function _ghostRow(name, entry) {
   function _mergeGhostRows(allItems) {
     var list = allItems || [];
     var ghosts = _getGhostPacked();
+    // A ghost the checklist EXPLICITLY says is unticked is not drawn as a
+    // packed row. The map means "packed and not in your closet", so a leftover
+    // entry used to paint the row ticked on its own — the visible half of the
+    // same staleness `gearPackChecklistProgress` guards against on the count,
+    // and the two halves must agree or the list shows a tick the number
+    // beside it does not count.
+    var checklistUnpacked = _untickedKeySet();
     for (var gk in ghosts) {
       if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
+      if (checklistUnpacked[_normGearName(gk)] === true) continue;
       var dup = false;
       for (var i = 0; i < list.length; i++) {
         if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
@@ -592,11 +600,25 @@ function _ghostRow(name, entry) {
       var pKey = _normGearName(pit.name || pit.item || pit._name);
       if (pKey && pit.packed === true) planPacked[pKey] = true;
     }
+    // Rows the user has EXPLICITLY unticked. A tick writes `false`, so this is the
+    // user ANSWERING a question the ghost map had already answered for them.
+    // It gates the ghost fallback ONLY: the plan's own `packed` flag is an
+    // authoritative statement from the planner (`_setPlanPacked` keeps it in
+    // step with every mutation) and outranks the checklist, so this must not
+    // demote it — see the "packed wins from either side" contract.
+    var explicitlyUnpacked = _untickedKeySet(map);
     var universe = opts.universe || _gearUniverse({ planItems: plan, ghosts: ghosts, closetItems: opts.closetItems });
     var packed = 0;
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
-      if (packedKeys[e.key] === true || planPacked[e.key] === true || e.source === 'ghost') packed++;
+      if (packedKeys[e.key] === true || planPacked[e.key] === true) { packed++; continue; }
+      // A ghost counts as packed — that is what the map means — UNLESS the
+      // checklist says the user unticked that row. This heals the residue of
+      // the unpack bug (an `unpackAll` that cleared the checklist but left the
+      // ghost map behind) for anyone who already hit it, instead of waiting for
+      // them to pack and unpack the row once more. Same rule in
+      // `_mergeGhostRows`, which paints the row itself.
+      if (e.source === 'ghost' && explicitlyUnpacked[e.key] !== true) packed++;
     }
     var total = universe.length;
     // Checklist entries the universe no longer lists (a removed recommendation,
@@ -1171,6 +1193,34 @@ function _ghostRow(name, entry) {
       if (key) set[key] = true;
     }
     return set;
+  }
+
+  // The `false` entries of the live checklist, normalized — the OTHER half of
+  // `_packedKeySet` (`true` = in the bag). A dedicated reader because "the user
+  // unticked this row" and "this row was never mentioned" are different facts,
+  // and only the first one may override a ghost's claim to be packed (a ghost
+  // is a fallback for a row the checklist is silent about, not a licence to
+  // contradict it).
+  function _untickedKeySet(map) {
+    var out = {};
+    var m = map;
+    if (m === undefined) {
+      m = {};
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+        if (raw !== null && raw !== undefined) m = JSON.parse(raw);
+      } catch (_) { m = {}; }
+    }
+    // A legacy ARRAY-shaped checklist states nothing about any row, so it
+    // unticks nothing.
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+    for (var k in m) {
+      if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === false) {
+        var key = _normGearName(k);
+        if (key) out[key] = true;
+      }
+    }
+    return out;
   }
 
   // The pack's item list = planned trip gear UNION the owned closet (when a
@@ -5180,6 +5230,26 @@ function _scanTripTemps(dayArr, draft) {
       state = {};
       result.checklist = state;
       result.changed = true;
+      // The GHOST map is a SECOND statement of packed-ness, so emptying the
+      // checklist without emptying it left the pack describing itself as
+      // partly packed (user report: "I unpacked the gear but the gear pack
+      // widget, the trip dialer and the active trip's hero pill is not
+      // updated"). A ghost means PACKED and not in your closet, and both
+      // readers of that key believe it without consulting the checklist:
+      // `gearPackChecklistProgress` counts a universe row whose source is
+      // 'ghost' as packed outright, and `_mergeGhostRows` re-renders every
+      // ghost entry with `packed: true`. Measured on a 3-row pack (two owned,
+      // one placeholder): Unpack All emptied `td_gear_checklist` and announced
+      // `td:gear-closet-changed`, and all three surfaces still reported 1 of 3
+      // packed — one count, three surfaces, because they share this seam.
+      //
+      // The USED-state audit goes with it for the same reason a fresh trip's
+      // reset drops it (`_resetTripPack`): "used on this trip" is a claim about
+      // gear that was in the bag, so an empty bag has no used rows. Left, they
+      // make the dead-weight card report items the user no longer carries.
+      ghosts = {};
+      result.ghosts = ghosts;
+      used = {};
       for (var ui = 0; ui < plan.length; ui++) if (plan[ui]) plan[ui].packed = false;
     } else if (action === 'remove') {
       if (!name) return result;
@@ -5244,14 +5314,16 @@ function _scanTripTemps(dayArr, draft) {
     if (!result.changed) return result;
 
     _writeChecklist(state);
-    if (action === 'toggle' || action === 'set') _writeGearMap('td_gear_used_state', used);
+    if (action === 'toggle' || action === 'set' || action === 'unpackAll' || action === 'clear') {
+      _writeGearMap('td_gear_used_state', used);
+    }
     if (action === 'remove' || action === 'swap') _writeGearMap('td_gear_worn_state', worn);
     if (action === 'swap') _setWeightOverrides(overrides);
     // `category` persists the ghost map too: a category Pack all can placeholder
     // the unowned recommendations it covers (see the branch above).
     if (action === 'add' || action === 'toggle' || action === 'set' || action === 'remove'
       || action === 'swap' || action === 'autoPack' || action === 'category'
-      || action === 'packAll') _setGhostPacked(ghosts);
+      || action === 'packAll' || action === 'unpackAll' || action === 'clear') _setGhostPacked(ghosts);
     return result;
   }
 

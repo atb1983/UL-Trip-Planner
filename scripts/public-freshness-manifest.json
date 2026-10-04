@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "44b3330648428031",
+      "dest": "0eee9091bfb7f263",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -59,7 +59,7 @@
         "src/components/TripCombinedPicker.mjs": "c940afbb9db6ae46",
         "src/components/TripCommonCard.html": "ccd2227b8d345f0e",
         "src/components/TripDatePicker.mjs": "d0fc58b9fdb9752b",
-        "src/components/TripDialerCompanionCard.mjs": "e7b7c059548a6f2a",
+        "src/components/TripDialerCompanionCard.mjs": "76818910494f8f86",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
         "src/components/TripMapPreviewCard.mjs": "c0924e8af34223a7",
@@ -93,8 +93,8 @@
         "src/panels/ActivitiesConfigPanel.mjs": "ea9753552306724d",
         "src/panels/ApiKeysPanel.css": "83c77fa6d880d46e",
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
-        "src/panels/BriefingPanel.css": "90766629721e2140",
-        "src/panels/BriefingPanel.mjs": "055411a294ac0ef7",
+        "src/panels/BriefingPanel.css": "7bcaab2bceaad908",
+        "src/panels/BriefingPanel.mjs": "6d13b69dd29bb05a",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "c66559ace48ef8d1",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6dd3bb0e44181736",
+      "dest": "647efecbc7e6db22",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }

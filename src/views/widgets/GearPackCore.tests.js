@@ -2841,6 +2841,110 @@ async function runTests() {
       'the grid actually produced rows to compare (got ' + checkedRows + ')');
   });
 
+  // An unpack that empties the CHECKLIST but leaves the ghost map behind left
+  // every surface still reporting the pack as partly packed. The ghost map
+  // (`td_gear_packed_missing`) is a SECOND statement of packed-ness, and both
+  // of its readers believed it without consulting the checklist: the count
+  // seam counted a 'ghost' universe row as packed outright, and
+  // `_mergeGhostRows` re-rendered it with `packed: true`.
+  //
+  // The Gear Pack widget, the Trip Dialer cell and the AT hero pill all count
+  // through the ONE seam, so this was one defect presenting on three
+  // surfaces (user report: "I unpacked the gear but the gear pack widget, the
+  // trip dialer and the active trip's hero pill is not updated") — measured on
+  // a 3-row pack (two owned, one placeholder): Unpack All emptied the
+  // checklist, announced `td:gear-closet-changed`, and all three still read
+  // 1 of 3 packed.
+  await tester.group('an unpack empties the ghost map too — one count, three surfaces', (t) => {
+    // A real pack: the plan knows two of these, and the third was packed as a
+    // placeholder, which is exactly what a ghost IS ("packed, not in closet").
+    const seed = () => ({
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({ Tent: true, 'Headlamp': true, Bivy: true }),
+      'td_gear_packed_missing': JSON.stringify({ Bivy: { cat: 'Shelter', wt: 400 } }),
+      'td_gear_used_state': JSON.stringify({ Tent: true, Bivy: true }),
+    });
+    const live = (api) => ({
+      progress: api.gearPackChecklistProgress(),
+      // What the LIST paints: the row builder ticks from the checklist's key
+      // set, and `_mergeGhostRows` adds the ghost rows on top. Deduped — the
+      // question is which rows read as packed, not how often a name is named.
+      painted: Object.keys((function () {
+        var u = api._packedKeySet(api._getPackedState());
+        api._mergeGhostRows(api._getGearItems()).forEach(function (it) {
+          if (it && it.packed === true) u[api._normGearName(it.name)] = true;
+        });
+        return u;
+      })()).sort(),
+      ghosts: api._getGhostPacked(),
+    });
+
+    const before = buildCore({ storage: seed(), lastApiResult: { totalList: [{ name: 'Tent' }, { name: 'Headlamp' }] } });
+    t.assert(before.api.gearPackChecklistProgress().packed === 3,
+      'baseline: three rows read as packed (two owned, one placeholder)');
+
+    const all = buildCore({ storage: seed(), lastApiResult: { totalList: [{ name: 'Tent' }, { name: 'Headlamp' }] } });
+    const unpacked = all.api.gearPackChecklistMutation('unpackAll');
+    const afterAll = live(all.api);
+    t.assert(unpacked.changed === true && all.storage['td_gear_checklist'] === '{}',
+      'Unpack All empties the live checklist');
+    t.assert(Object.keys(afterAll.ghosts).length === 0,
+      'and clears the ghost map, which means "packed and not in your closet"');
+    t.assert(afterAll.progress.packed === 0,
+      'so the count every surface states drops to 0 (got ' + afterAll.progress.packed + ')');
+    t.assert(afterAll.painted.length === 0,
+      'and no row is painted packed any more (got ' + JSON.stringify(afterAll.painted) + ')');
+    t.assert(Object.keys(JSON.parse(all.storage['td_gear_used_state'] || '{}')).length === 0,
+      'the used-state audit goes with it: "used on this trip" describes gear that was in the bag');
+
+    // `clear` is the same verb the pack card uses for the same intent.
+    const cleared = buildCore({ storage: seed(), lastApiResult: { totalList: [{ name: 'Tent' }, { name: 'Headlamp' }] } });
+    cleared.api.gearPackChecklistMutation('clear');
+    t.assert(live(cleared.api).progress.packed === 0,
+      'Clear packed reaches 0 packed too (got ' + live(cleared.api).progress.packed + ')');
+
+    // RESIDUE. The write-side fix cannot help anyone who ALREADY hit the bug —
+    // their ghost map is on disk and stays there — so the READ side has to heal
+    // it, or the fix only protects the next user.
+    const residue = buildCore({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        // The user has since unticked the placeholder by hand: the checklist
+        // states `{Bivy: false}`, which is what a tick writes.
+        'td_gear_checklist': JSON.stringify({ Tent: true, Bivy: false }),
+        'td_gear_packed_missing': JSON.stringify({ Bivy: { cat: 'Shelter', wt: 400 } }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent' }] },
+    });
+    const healed = live(residue.api);
+    t.assert(healed.progress.packed === 1,
+      'a stale ghost the user explicitly unticked stops counting (got ' + healed.progress.packed + ')');
+    t.assert(healed.painted.indexOf('bivy') === -1,
+      'and stops being painted as a packed row');
+    // …while a ghost the checklist is SILENT about still counts. The map is a
+    // fallback for a row nobody has stated, not something to discard wholesale
+    // — discarding it would silently unpack every placeholder a user ever
+    // packed, which is the opposite regression.
+    const silent = buildCore({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_packed_missing': JSON.stringify({ Bivy: { cat: 'Shelter', wt: 400 } }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent' }] },
+    });
+    t.assert(live(silent.api).progress.packed === 2,
+      'a ghost the checklist says nothing about still counts as packed (got '
+      + live(silent.api).progress.packed + ')');
+
+    // And packing after the fix still records its placeholders, so the reader
+    // rule above is not "ignore ghosts" wearing a different hat.
+    const repack = buildCore({ storage: seed(), lastApiResult: { totalList: [{ name: 'Tent' }, { name: 'Headlamp' }] } });
+    repack.api.gearPackChecklistMutation('packAll');
+    t.assert(repack.api.gearPackChecklistProgress().packed === 3 && !!repack.api._getGhostPacked().Bivy,
+      'Pack All after the fix still counts and records the placeholder it packed');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
