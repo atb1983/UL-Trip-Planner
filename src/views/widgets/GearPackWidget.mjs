@@ -5145,6 +5145,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     // Hydration sync bridge — the once-bound document listeners fan out to
     // every live mount (registered above), and are bound on first mount.
     _gpWirePackListChannel();
+    _gpWireEnvelopeChannel();
     if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
@@ -5585,6 +5586,33 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       }
       if (target && typeof target.focus === 'function') target.focus();
     } catch (_) {}
+  }
+
+  // Weather-envelope sync — the pack's weather band is widened by the trip's
+  // ROUTE-WIDE worst hour (`GearPackCore._envelopeTripHazard`), so a pack built
+  // before the envelope landed is built from the origin's weather alone: the
+  // gear recommendations, the trigger pills and the weight advice all describe
+  // a narrower trip than the one the user is walking.
+  //
+  // The envelope resolves asynchronously and now resolves at EVERY boot (see
+  // src/services/TripEnvelopeService.mjs), so the mount that renders first is
+  // reliably the mount that renders too early. Bound once and fanned out to
+  // every LIVE mount, exactly like the hydration bridge above, because the
+  // dashboard pack card and the Active Trip inspector's pack can both be on
+  // screen and must never disagree about the trip's weather.
+  var _gpEnvWired = false;
+  function _gpWireEnvelopeChannel() {
+    try {
+      if (_gpEnvWired || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+      _gpEnvWired = true;
+      var evt = (window.TripEnvelope && window.TripEnvelope.EVENT) || 'td:weather-envelope-updated';
+      window.addEventListener(evt, function () {
+        var live = _gpLiveMounts();
+        for (var i = 0; i < live.length; i++) {
+          try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
+        }
+      });
+    } catch (_) { /* no event seam — the pack reads the value on its next render */ }
   }
 
   function unmountGearPackWidget(slotEl) {

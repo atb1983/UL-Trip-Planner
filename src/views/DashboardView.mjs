@@ -3197,6 +3197,27 @@ function globalMountDashboardView(canvasEl, props) {
   //    via showImportSampleDataDialog(). The dashboard does NOT re-trigger
   //    it here to avoid double-show. ──
 
+  // Trip weather envelope — resolved on the DASHBOARD boot too, not only when
+  // the Trip Designer opens. The envelope is the trip's overall weather
+  // (coldest low, peak wind, route-wide hazards) and the dashboard is where a
+  // trip is chosen, not just where it is walked, so this is the first place
+  // the answer can be worth having: the Gear Pack card and the Forecast widget
+  // mount on this canvas and read it, and until now a user who picked a trip
+  // here and never opened the designer got the ORIGIN's weather with no
+  // route-wide hazards at all.
+  //
+  // The same owner, the same published answer, the same "never blocks mount"
+  // bargain as the Active Trip prime (atPrimeTripEnvelope). Reading the draft
+  // through the dashboard's own reader keeps the "which trip is this" rule in
+  // one place — including its staleness check, so a month-old draft does not
+  // spend a fetch here either.
+  try {
+    if (typeof window !== 'undefined' && typeof window.TripEnvelope === 'function') {
+      var _envDraft = globalGetDesignerDraft();
+      if (_envDraft) window.TripEnvelope(_envDraft);
+    }
+  } catch (_) { /* best-effort — an unresolved envelope never blocks the dashboard */ }
+
 }
 
 /**
