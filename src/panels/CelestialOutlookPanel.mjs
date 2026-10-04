@@ -2820,10 +2820,16 @@ function celestialPanelMount(slotEl, props) {
     var cardsContainer = slotEl.querySelector('#cel-view-cards-container');
     var gridContainer = slotEl.querySelector('#cel-view-grid-container');
     var tableContainer = slotEl.querySelector('#cel-view-table-container');
+    // NO `label` here. The view chips are RENDERED by `_buildCelViewButtons`,
+    // which owns the one translated vocabulary (EN + ES); a second copy inside
+    // VIEW_CYCLE was dead data that had already drifted - the Grid entry was a
+    // hardcoded English string with no ES value at all, and the Cards fallback
+    // read "🎴 Cards" where the renderer's own fallback says "🎴 3D Flow". A
+    // third copy of the same three words is how the chip and the state drift.
     var VIEW_CYCLE = [
-      { id: 'cards', label: S.t('panel.celestial.cardsView', '🎴 Cards'), container: cardsContainer },
-      { id: 'grid',  label: '🧩 Grid',    container: gridContainer },
-      { id: 'table', label: '📋 Table',   container: tableContainer }
+      { id: 'cards', container: cardsContainer },
+      { id: 'grid',  container: gridContainer },
+      { id: 'table', container: tableContainer }
     ];
     var currentViewIdx = 0;
 
