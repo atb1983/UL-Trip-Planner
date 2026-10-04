@@ -272,6 +272,108 @@
   }
   function _renderedExtraRows() { return _renderedExtraCache; }
 
+  // ═══ Ghost payload ═══════════════════════════════════════════════════
+  // A ghost is the ONLY record of a packed NOT-IN-CLOSET row: the
+  // recommendation object the user clicked is discarded the moment the row is
+  // ticked, so every fact the row must still render afterwards has to be
+  // written here, at pack time, or it is gone.
+  //
+  // FOUR writers used to build this payload independently (`add`, `toggle`,
+  // `set`, `packAll`) and three of them disagreed with the fourth. Every
+  // symptom the user reported is one of those disagreements:
+  //
+  //   • `cat` fell back to the bare literal 'Clothing'. A seed with no `sub`
+  //     beside it cannot be reclassified — `GearTaxonomy.resolveCategory`
+  //     moves a row by its SUBCATEGORY segments, and with none there is
+  //     nothing to move it by, so it returns the seed verbatim. Measured on
+  //     the built app: all 25 packed placeholders rendered "🧥 Clothing",
+  //     including the tent, the cook pot, the headlamp and the sunscreen.
+  //   • `sub` was dropped outright by all three of those writers, which is what
+  //     disabled the reclassification in the first place.
+  //   • `weightType` was written by two writers and not the other two, so a
+  //     bulk Pack All reset every Worn/Consumable row to Carry. And the
+  //     omission failed SILENTLY rather than loudly: the fallback
+  //     `_countsAs(name, undefined)` answers 'carry' for any name with no
+  //     stored entry, so the ghost looked valid and was wrong.
+  //
+  // One builder, so the four can never disagree again.
+
+  /** The canonical subcategory to store. An explicit one (quick add) wins;
+   *  otherwise the layer's, from `LAYER_CLS_SUB` — the same map the pack
+   *  buckets rows into, so the ghost files under the section its recommendation
+   *  row was painted in. Absent both, the row has no sub and claims none. */
+  function _ghostSub(opts) {
+    var o = opts || {};
+    if (o.sub) return String(o.sub);
+    var layerCls = o.layer || (o.item && o.item._layer && o.item._layer.cls) || '';
+    return LAYER_CLS_SUB[layerCls] || '';
+  }
+
+  /** The category to STORE on a ghost. Never a bare literal — always resolved.
+   *
+   * The reclassification path is `resolveCategory`'s own contract, not a second
+   * category table kept here: a CANONICAL seed plus the row's real sub answers
+   * correctly in both directions — `Clothing > Sun Protection` moves to
+   * Essentials, `Clothing > Active Layer` stays exactly where it is — so one
+   * seed replaces a per-writer guess that was wrong for most of the tree. */
+  function _ghostCategory(opts, sub) {
+    var o = opts || {};
+    var name = o.name || '';
+    // 1. The row's OWN object — the recommendation the user was looking at.
+    var direct = '';
+    if (o.item) { try { direct = _catOfItem(o.item); } catch (_) { direct = ''; } }
+    if (!direct && o.category) {
+      try { direct = _catOfItem({ name: name, category: o.category, subcategory: o.sub || undefined }); } catch (_) { direct = ''; }
+    }
+    if (direct && direct !== 'Other') return direct;
+    // 2. The canonical-seed path. Only reached when the row itself carries no
+    //    usable category — a NOT-IN-CLOSET recommendation usually does not,
+    //    because it came from the engine's SUGGEST catalogue and has no closet
+    //    record to inherit one from.
+    if (sub) {
+      try { return _catOfItem({ name: name, category: 'Clothing', subcategory: 'Clothing>' + sub }); } catch (_) {}
+    }
+    return direct || 'Essentials';
+  }
+
+  /** The Counts-As to STORE on a ghost: what the row was PAINTING with.
+   *
+   * `_rowCountsAs` is the same resolver the row itself renders through, so a
+   * ghost inherits the reader's own answer instead of a re-derivation that could
+   * disagree with it — and it consults the STORED worn map first, so an explicit
+   * choice the reader already made always wins over the layer heuristic.
+   * `hasClosetMatch: false` is not an assumption: a ghost IS the not-in-closet
+   * case, so that is exactly the fallback the row used. */
+  function _ghostWeightType(opts, sub) {
+    var o = opts || {};
+    if (o.countsAs) return String(o.countsAs);
+    var layerCls = o.layer || (o.item && o.item._layer && o.item._layer.cls) || '';
+    try {
+      return _rowCountsAs(o.name || '', o.item || { name: o.name || '', subcategory: sub || undefined },
+        { hasClosetMatch: false, layerCls: layerCls }) || 'carry';
+    } catch (_) { return 'carry'; }
+  }
+
+  /** The payload every ghost writer stores. ONE definition, four call sites.
+   *
+   * `wt` is deliberately NOT here: `add` resolves weight through `_ghostWeight`
+   * (which treats a zero-weight placeholder specially) while the other three use
+   * a `_typicalWeight` fallback. That difference is documented at each call site
+   * and is not what this builder unifies, so folding it in would change a weight
+   * rule nobody asked about. */
+  function _ghostPayload(opts) {
+    var o = opts || {};
+    var sub = _ghostSub(o);
+    return {
+      cat: _ghostCategory(o, sub),
+      sub: sub || undefined,
+      layer: o.layer || undefined,
+      must: o.must ? true : undefined,
+      rec: o.rec ? true : undefined,
+      weightType: _ghostWeightType(o, sub)
+    };
+  }
+
   // Merge ghost-packed rows back into a list, IN PLACE (the caller's array is
   // mutated, which is the contract the widget's render has always relied on).
   //
@@ -295,19 +397,40 @@
         if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
       }
       if (dup) continue;
-      var gd = ghosts[gk];
+      var gd = ghosts[gk] || {};
+      // ── READ REPAIR ──────────────────────────────────────────────────
+      // Every ghost already sitting in a user's localStorage was written by one
+      // of the four pre-builder writers, so it can carry the hardcoded 'Clothing'
+      // seed, no `sub` at all, and no `weightType` — the exact stored form that
+      // renders 🧥 Clothing and 🎒 Carry for a row the user had already read as
+      // Worn under its real category. Repairing only at WRITE time would leave
+      // every affected row wrong until it was individually unpacked and
+      // repacked, so the fix has to reach them here.
+      //
+      // It is a REPAIR, not a re-write: a stored `cat` is only re-derived when a
+      // `sub` is available to re-derive it from (the sub is what the derivation
+      // is based on), and a stored `weightType` always wins. A ghost with neither
+      // a sub nor a usable category keeps what it had.
+      var gSub = _ghostSub({ sub: gd.sub, layer: gd.layer });
+      var gCat = gd.cat || '';
+      if (gSub) gCat = _ghostCategory({ name: gk, category: (gCat && gCat !== 'Clothing') ? gCat : '', sub: gSub }, gSub);
+      if (!gCat) gCat = 'Essentials';
+      var gWeightType = gd.weightType || gd.markedAsWeightType
+        || _ghostWeightType({ name: gk, layer: gd.layer }, gSub);
       _insertAtCategoryStart(list, {
-        name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
+        name: gk, item: gk, category: gCat,
         // Re-attach the chip-prefill subcategory so the ghost keeps bucketing
-        // under the same sub across reloads.
-        subcategory: (gd && gd.sub) ? String(gd.cat || 'Essentials') + '>' + gd.sub : undefined,
+        // under the same sub across reloads. Paired with the category it is what
+        // lets `resolveCategory` file the row correctly; a category without this
+        // half is the state that rendered everything as Clothing.
+        subcategory: gSub ? gCat + '>' + gSub : undefined,
         weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
         // The Counts-As travels WITH the ghost. Without it a packed NOT-IN-CLOSET
         // row is unconditionally 🎒 Carry: the reader picked Worn or Consumed on
         // the recommendation row, packing promoted the row to a ghost, and the
         // type went with the recommendation — measured, a ghost seeded with
         // `weightType: 'worn'` or `'consumable'` rendered Carry.
-        weightType: (gd && (gd.weightType || gd.markedAsWeightType)) || '',
+        weightType: gWeightType,
         // Re-attach the missing row's essential flag (persisted on
         // ghost-pack) so the ghost keeps the MUST badge next to NOT IN
         // CLOSET across reloads, and its layer so the row strips + buckets
@@ -318,7 +441,7 @@
         // carry no tier, which is their previous rendering.
         _badge: (gd && gd.rec) ? _recTierValue('OPTIONAL') : undefined,
         _layer: (gd && gd.layer && LAYERS[gd.layer]) || null
-      }, (gd && gd.cat) || 'Essentials');
+      }, gCat);
     }
     return list;
   }
@@ -2337,8 +2460,16 @@
     if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
     if (sub.indexOf('stove') >= 0) return LAYERS.stove;
     if (sub.indexOf('cook') >= 0) return LAYERS.cookware;
-    if (sub.indexOf('bottle') >= 0 || sub.indexOf('bladder') >= 0 || sub.indexOf('reservoir') >= 0 || sub.indexOf('dromedary') >= 0) return LAYERS.bottle;
-    if (sub.indexOf('water') >= 0 || sub.indexOf('hydration') >= 0 || sub.indexOf('filter') >= 0) return LAYERS.filter;
+    // 'Hydration' and 'Nutrition' are FILING subs of Cook & Hydration (they are
+    // where the plan-derived AUTO rows live), not new layer roles: both map onto
+    // an EXISTING one so the optimizer's matrix keeps one column per layer key.
+    // `hydration` therefore answers `bottle` HERE TOO — `GearKit.layerFor` says
+    // the same, and this pair drifted apart: the pack filed the derived Water
+    // Carry row as `filter` while the engine called it `bottle`, so the row wore
+    // the wrong layer strip beside a sub-section that said Hydration (the drift
+    // sweep in GearPackCore.tests.js is what pins the two together).
+    if (sub.indexOf('bottle') >= 0 || sub.indexOf('bladder') >= 0 || sub.indexOf('reservoir') >= 0 || sub.indexOf('dromedary') >= 0 || sub.indexOf('hydration') >= 0) return LAYERS.bottle;
+    if (sub.indexOf('water') >= 0 || sub.indexOf('filter') >= 0) return LAYERS.filter;
     if (sub.indexOf('food') >= 0 || sub.indexOf('nutrition') >= 0 || sub.indexOf('snack') >= 0) return LAYERS.food;
     if (sub.indexOf('navigation') >= 0 || sub.indexOf('nav') >= 0 || sub.indexOf('map') >= 0 || sub.indexOf('compass') >= 0 || sub.indexOf('gps') >= 0) return LAYERS.nav;
     if (sub.indexOf('first aid') >= 0 || sub.indexOf('medical') >= 0 || sub.indexOf('med') >= 0) return LAYERS.first;
@@ -2869,6 +3000,79 @@
   // Keeping `true`/`false` valid means nothing already on disk moves.
   function _setWornState(name, worn) {
     return _setCountsAs(name, worn === true ? 'worn' : 'carry');
+  }
+
+  // ── Counts-As: the LAYER/NAME role predicates + the row resolver ─────────
+  // RECONSTRUCTED. These (`WORN_LAYER_CLS`, `_isWornLayer`,
+  // `_isConsumedLayer`, `_rowCountsAs`) were present in this file's
+  // uncommitted working copy and were lost when the file was reverted to
+  // `HEAD`, which still EXPORTS all three while defining none of them — an ESM
+  // module cannot link that way, so the gear pack's worn/consumed layer did not
+  // exist at all. `WORN_LAYER_CLS`, `_isWornLayer` and `_rowCountsAs` are
+  // restored verbatim from the pre-revert source. `_isConsumedLayer` is NOT: it
+  // is rebuilt from its contract, which every call site pins completely —
+  // `_rowCountsAs` and `GearPackWidget.mjs` both call it with a single NAME, and
+  // `GearKit.consumedRoleByName(name)` is the documented sibling of the
+  // `wornRoleByName` that `_isWornLayer` already delegates to, returning
+  // `'food'` or `''`.
+  //
+  // It deliberately has NO layer-class fallback table, where `_isWornLayer` has
+  // one: a worn item is still worn when its layer is unknown, but a CONSUMED
+  // claim has to be stated by the name itself. A second food-words list here
+  // would reintroduce exactly the split vocabulary `consumedRoleByName` was
+  // written to end.
+
+  /** Layer classes that are WORN whatever the item is called — a shell is worn
+   *  because of what it is, not what it says. */
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+
+  /** Is this layer a WORN one? `WORN_LAYER_CLS` alone was not enough, and the
+   *  NAME is asked first: the engine's role vocabulary ("Wool Socks for Trail
+   *  Shoes") knows things the layer table cannot, and it is the ONE owner of
+   *  those words. GearKit absent (early boot, a bare harness) degrades to the
+   *  layer table rather than answering wrongly. */
+  function _isWornLayer(layerCls, name) {
+    var gk = _gk();
+    if (gk && typeof gk.wornRoleByName === 'function') {
+      try { if (gk.wornRoleByName(name)) return true; } catch (_) {}
+    }
+    return WORN_LAYER_CLS[layerCls] === 1;
+  }
+
+  /** Is this row a CONSUMED one — food you eat rather than gear you carry?
+   *  Name-only by contract (see every call site). Asks GearKit, the owner of the
+   *  vocabulary; a meal filed outside Cook & Hydration still counts, because
+   *  this is a question about the NAME. */
+  function _isConsumedLayer(name) {
+    var gk = _gk();
+    if (gk && typeof gk.consumedRoleByName === 'function') {
+      try { if (gk.consumedRoleByName(name)) return true; } catch (_) {}
+    }
+    return false;
+  }
+
+  /** What this row COUNTS AS, for a reader who has never chosen.
+   *
+   *  `_countsAs` cannot answer this on its own: it deliberately collapses
+   *  "stored carry" and "no choice at all" into the same `carry`, because its
+   *  callers only ever wanted the type. Here that difference IS the question —
+   *  a heuristic-Worn row whose reader clicked it to Carry must STAY Carry,
+   *  which is why the stored map is consulted for PRESENCE here and only its
+   *  absence opens the fallback.
+   *
+   *  Consumed is tried before worn: a name cannot be both, and `food` is the
+   *  more specific of the two claims. */
+  function _rowCountsAs(name, item, opts) {
+    opts = opts || {};
+    // A STORED choice is the reader's, and the heuristic may not touch it.
+    var map = _getWornState() || {};
+    var key = name ? _checklistKeyFor(map, name) : '';
+    if (key && Object.prototype.hasOwnProperty.call(map, key)) return _countsAs(name, item);
+    var resolved = _countsAs(name, item);
+    if (resolved === 'worn' || resolved === 'consumable') return resolved;
+    if (_isConsumedLayer(name)) return 'consumable';
+    if (!opts.hasClosetMatch && _isWornLayer(opts.layerCls, name)) return 'worn';
+    return 'carry';
   }
 
   /** The Counts-As of a row: 'carry' | 'worn' | 'consumable'.
@@ -4449,15 +4653,12 @@
       // registered here or the row silently becomes packed again on the next
       // load — the exact auto-pack the quick-add path stopped doing.
       if (opts.ghost && !opts.unpacked) {
-        ghosts[name] = {
-          cat: opts.category || 'Essentials',
-          // Resolved through the shared seam, not a literal 0 — see
-          // _ghostWeight for why a zero-weight placeholder degenerates the
-          // Category Distribution card, and why the quick-add path being the
-          // one writer without a fallback is not a deliberate difference.
-          wt: _ghostWeight({ wt: opts.weight, sub: opts.sub }, name),
-          sub: opts.sub || undefined
-        };
+        ghosts[name] = _ghostPayload(opts);
+        // Resolved through the shared seam, not a literal 0 — see
+        // _ghostWeight for why a zero-weight placeholder degenerates the
+        // Category Distribution card, and why the quick-add path being the
+        // one writer without a fallback is not a deliberate difference.
+        ghosts[name].wt = _ghostWeight({ wt: opts.weight, sub: opts.sub }, name);
         result.changed = true;
       }
     } else if (action === 'toggle') {
@@ -4466,22 +4667,16 @@
       if (state[key] === true) {
         if (used[name] === undefined) used[name] = true;
         if (opts.missing && !opts.inCloset && !ghosts[name]) {
-          ghosts[name] = {
-            cat: opts.category || 'Clothing',
-            wt: Number(opts.weight) || _typicalWeight(opts.item || { name: name }),
-            layer: opts.layer,
-            must: opts.must ? true : undefined,
-            // The tier the recommendation row carried, so packing a suggested
-            // (not essential) row keeps its RECOMMENDED badge across reloads
-            // instead of degrading to the bare NOT-IN-CLOSET identity. An
-            // older ghost has no `rec` and keeps its previous rendering.
-            rec: opts.rec ? true : undefined,
-            // And the Counts-As the row carried. `opts.countsAs` is the pill's
-            // own reading of the row AT THE MOMENT OF PACKING, which is the
-            // only place it exists: the recommendation object is discarded the
-            // moment the row becomes a ghost. Read it here or lose it.
-            weightType: opts.countsAs || _countsAs(name, opts.item)
-          };
+          // The tier the recommendation row carried (OPTIONAL) so packing a
+          // suggested row keeps its RECOMMENDED badge across reloads instead of
+          // degrading to the bare NOT-IN-CLOSET identity, and the Counts-As it
+          // carried, are both in the payload now — `opts.countsAs` being the
+          // pill's own reading of the row AT THE MOMENT OF PACKING, the only
+          // place it exists, since the recommendation object is discarded the
+          // moment the row becomes a ghost.
+          // `wt` stays this writer's own resolution — see _ghostPayload.
+          ghosts[name] = _ghostPayload(opts);
+          ghosts[name].wt = Number(opts.weight) || _typicalWeight(opts.item || { name: name });
         }
       } else {
         delete used[name];
@@ -4506,17 +4701,12 @@
         // A row packed by a bulk action is a real pack decision, so a ghost is
         // registered the same way the row's own checkbox registers one.
         if (opts.missing && !opts.inCloset && !ghosts[name]) {
-          ghosts[name] = {
-            cat: opts.category || 'Clothing',
-            wt: Number(opts.weight) || _typicalWeight(opts.item || { name: name }),
-            layer: opts.layer,
-            must: opts.must ? true : undefined,
-            rec: opts.rec ? true : undefined,
-            // Same reason as `toggle`: a ghost with no Counts-As is always
-            // Carry, so a bulk pack would reset the type of every row it
-            // touched \u2014 the same defect one row at a time.
-            weightType: opts.countsAs || _countsAs(name, opts.item)
-          };
+          // Same reason as `toggle`: a ghost with no Counts-As is always Carry,
+          // so a bulk pack would reset the type of every row it touched — the
+          // same defect one row at a time. `wt` stays this writer's own
+          // resolution — see _ghostPayload.
+          ghosts[name] = _ghostPayload(opts);
+          ghosts[name].wt = Number(opts.weight) || _typicalWeight(opts.item || { name: name });
         }
       } else {
         delete used[name];
@@ -4624,13 +4814,22 @@
       var registerGhost = function (ghostName) {
         if (!ghostName || ghosts[ghostName]) return;
         var meta = ghostMeta[ghostName] || ghostMeta[_normGearName(ghostName)] || {};
-        ghosts[ghostName] = {
-          cat: meta.category || meta.cat || 'Clothing',
-          wt: Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName }),
+        // Same payload as the row's own checkbox — including the Counts-As. This
+        // writer used to be the one that recorded none of the three fields, which
+        // is why a bulk Pack All reset every Worn/Consumable row to Carry and
+        // filed every placeholder under Clothing while the one-at-a-time pack did
+        // neither.
+        ghosts[ghostName] = _ghostPayload({
+          name: ghostName,
+          category: meta.category || meta.cat,
+          sub: meta.sub,
+          weight: meta.weight != null ? meta.weight : meta.wt,
           layer: meta.layer,
-          must: meta.must ? true : undefined,
-          rec: meta.rec ? true : undefined
-        };
+          must: meta.must,
+          rec: meta.rec,
+          countsAs: meta.countsAs
+        });
+        ghosts[ghostName].wt = Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName });
       };
       for (var ni = 0; ni < names.length; ni++) {
         if (names[ni]) {
@@ -4786,4 +4985,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType };

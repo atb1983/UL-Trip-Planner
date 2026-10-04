@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1155,7 +1155,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       gearPackChecklistMutation('swap', {
         sourceName: srcName, targetName: newName, category: newCat,
         weight: newWt, seedItems: seedItems,
-        wornLayer: WORN_LAYER_CLS[((src._layer && src._layer.cls) || '')] === 1
+        // The same seam the pill and the pack-time capture ask. Swap REPLACES
+        // the row, so a worn-layer ghost it did not carry the choice across lost
+        // it — the identical defect the pack path had, one transition over.
+        wornLayer: _isWornLayer((src._layer && src._layer.cls) || '', srcName)
       });
     } catch (_) {}
     _closeSwapDrawer(slotEl);
@@ -2321,11 +2324,24 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           if (!gname) continue;
           if (gm._closetMatch) continue;
           ghostMeta[gname] = {
-            category: gm.category || (gm._layer && gm._layer.cat) || 'Clothing',
+            // Same three facts the row's own checkbox records, resolved the
+            // same way. `category` and `sub` are the category pair (without the
+            // sub the seed cannot be reclassified, which is what filed every
+            // bulk-packed placeholder under Clothing); `countsAs` is the row's
+            // own Counts-As, without which Pack All reset every Worn and
+            // Consumable row to Carry. `_layer.cat` was read here too and is
+            // always undefined — LAYERS carries no `cat` — so the chain always
+            // landed on the 'Clothing' literal.
+            category: _catOfItem(gm),
+            sub: undefined,
             weight: gm.wt != null ? gm.wt : gm.weight,
             layer: gm._layer && gm._layer.cls,
             must: gm._must === true,
-            rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true
+            rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true,
+            countsAs: _rowCountsAs(gname, gm, {
+              hasClosetMatch: false,
+              layerCls: gm._layer && gm._layer.cls
+            })
           };
         }
         var result = gearPackChecklistMutation('packAll', { names: visibleNames, ghostMeta: ghostMeta });
@@ -3250,13 +3266,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var hr = _hydRows[hri];
         if (_hydManualPack && _hydChecklist[hr.name] === undefined) continue;
         hr._name = hr.name;
-        // Bucket ALL derived rows under the Cook group's 'Food' canonical sub
-        // so they share ONE section (same indentation as Food Rations — user:
-        // "the first one is the correct one"). Without it they fell through to
-        // flatRows (no section padding) because their accessory layer matched
-        // no Cook canonical sub. Only _rowSub reads this field — the row's own
-        // strip/caption/weight still come from _layer() / _subCaption().
-        hr._layer = LAYERS.food;
+        // NO layer forcing here. It used to pin every derived row to
+        // LAYERS.food purely so all three shared ONE section, and that one
+        // field is exactly why two of them read "Accessory — Detail": the
+        // caption comes from the row's OWN subcategory (_subCaption), which a
+        // forced layer cannot reach. The rows carry real taxonomy subs now
+        // (Hydration / Nutrition), and that single answer drives BOTH the
+        // section bucket (_rowSub matches the caption token first) and the
+        // strip/colour (_layer classifies the same sub) — so the section
+        // and the caption can no longer disagree.
         var hcat = _catOfItem(hr);
         if (!_isCategoryAllowed(hcat, draft)) continue;
         if (!categorized[hcat]) categorized[hcat] = [];
@@ -4211,6 +4229,29 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         return null;
       }
 
+  /** The RECOMMENDATION row a pill names, plus its closet match. One
+       *  lookup for the three things a row's Counts-As needs (the row, the owned
+       *  item behind it, and so whether a heuristic may apply), so the pill cycle
+       *  and the pack-time capture cannot walk the list differently. `name` may
+       *  be either the recommendation's own name or the OWNED name a matched
+       *  row's pill carries — `data-gp-worn` is the owned name in that
+       *  case, so matching on the recommendation's name alone would miss it. */
+      function _recRow(name) {
+        var rows = _currentMissing || [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          if (!r) continue;
+          var rn = r._name || r.name || r.item;
+          var match = r._closetMatch || null;
+          var mn = match && (match.name || match.item);
+          if (_normGearName(rn || '') === _normGearName(name || '')
+            || (mn && _normGearName(mn) === _normGearName(name || ''))) {
+            return { row: r, match: match };
+          }
+        }
+        return null;
+      }
+
   // Counts-as cycle (user request): Carry → Worn → Consumed, mirroring
       // the pill labels. ONE writer (`_setCountsAs`) persists the choice to the
       // pack's own Counts-As map; the Weight/Category side widgets re-mount via
@@ -4238,10 +4279,38 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
              `weightType` and disagreed with the pill (user report: "as soon as
              I pack it. then it changes the type to 'carried'"). `_countsAs` and
              `_setCountsAs` are the only spellings of this decision now. */
-          var curType = _countsAs(wName, _planItemNamed(wName, allItems));
-          var nextType = wornBtn.getAttribute('data-gp-worn-simple') === '1'
-            ? (curType === 'worn' ? 'carry' : 'worn')
-            : (curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry'));
+          /* `_rowCountsAs`, NOT `_countsAs`: an unowned recommendation row
+             has no closet item to carry a `weightType`, so its Worn comes from
+             the layer heuristic — and the heuristic lived in the
+             RENDERER alone. The pill therefore read `carry` for a row it was
+             painting Worn, so the first click stored `worn` (no visible change)
+             and the row needed two clicks to leave Worn. Same defect, opposite
+             end: the row and the control that edits it disagreed about what the
+             row currently was. */
+          var wRow = _recRow(wName);
+          var curType = _rowCountsAs(wName, _planItemNamed(wName, allItems), {
+            hasClosetMatch: !!(wRow && wRow.match),
+            layerCls: wRow && wRow.row && wRow.row._layer && wRow.row._layer.cls
+          });
+          // Simple mode (an unowned recommendation) cycles the two roles that
+          // make sense for it. It USED to be a hard Worn ↔ Carry pair, on the
+          // stated ground that "there is no real closet item to carry a
+          // consumable weightType" — which stopped being true when the ghost
+          // payload began carrying the Counts-As (§9.1j). Left as it was, the new
+          // Consumable default would have been a TRAP: a row the engine says is
+          // food, reading Consumable, with no single click able to change it.
+          //
+          // A consumed row therefore cycles Consumed ↔ Carried, and everything
+          // else keeps the worn/carry pair. Worn is deliberately NOT offered for
+          // food: it is not a state a meal has.
+          var nextType;
+          if (wornBtn.getAttribute('data-gp-worn-simple') === '1') {
+            nextType = _isConsumedLayer(wName)
+              ? (curType === 'consumable' ? 'carry' : 'consumable')
+              : (curType === 'worn' ? 'carry' : 'worn');
+          } else {
+            nextType = (curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry'));
+          }
           _setCountsAs(wName, nextType);
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
@@ -4316,12 +4385,31 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           item: matchItem,
           missing: !!recCb,
           inCloset: inCloset,
-          category: (matchItem && matchItem.category) || 'Clothing',
+          // The RESOLVED category, not the raw field with a 'Clothing' fallback. The
+          // fallback was reached by every NOT-IN-CLOSET recommendation (the row
+          // is engine-derived and has no closet record to inherit a category
+          // from), and a bare seed with no subcategory beside it cannot be
+          // reclassified — so the ghost was stored under Clothing whatever the
+          // item actually was. `undefined` is an honest answer here; the ghost
+          // builder re-derives from the row and its layer.
+          category: (matchItem && _catOfItem(matchItem)) || undefined,
           layer: matchItem && matchItem._layer && matchItem._layer.cls,
           must: matchItem && matchItem._must === true,
           // The recommendation's own tier travels with the ghost so a packed
           // suggestion keeps its RECOMMENDED badge (not just its identity).
-          rec: !!(matchItem && matchItem._badge === _tierWord('OPTIONAL') && matchItem._must !== true)
+          rec: !!(matchItem && matchItem._badge === _tierWord('OPTIONAL') && matchItem._must !== true),
+          // The Counts-As the row was PAINTING with, captured at the moment it
+          // becomes a ghost. Without it the pack records
+          // `_countsAs(name, item)`, which for an unowned recommendation
+          // answers `carry` even while the row reads Worn — so packing an
+          // item silently changed its type (user report: "as soon as I pack an
+          // item that it is 'worn' it becomes carried"). A ghost payload
+          // cannot rebuild the layer heuristic, so the default has to be
+          // materialised here or lost.
+          countsAs: _rowCountsAs(itemName, matchItem, {
+            hasClosetMatch: matchIsCloset,
+            layerCls: matchItem && matchItem._layer && matchItem._layer.cls
+          })
         });
         if (recCb && toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true && !matchIsCloset) {
           if (window.globalShowToast) {
@@ -5608,6 +5696,19 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // "this is the write" (`gpa-btn--primary`).
       '.gpa-btn--ghost { background:rgba(167,139,250,0.10); border-color:rgba(167,139,250,0.40); color:#c4b5fd; } ' +
       '.gpa-btn--ghost:hover { background:rgba(167,139,250,0.18); } ' +
+      // REVERSE action (Undo). It is deliberately NOT `--primary`: it co-exists
+      // with the write in every state it appears in (`canUndo` renders it after
+      // the body), so promoting it would put two primaries on one card. And
+      // leaving it on the bare base was what made it read as DISABLED —
+      // rgba(255,255,255,0.05) on a 0.14 border is the disabled treatment (spec
+      // §9.1o). A third hue is what makes the hierarchy legible without counting
+      // fills: purple is the write, purple-ghost a secondary forward action, and
+      // amber — the app's reversal/caution hue — this one.
+      //
+      // The fill sits BELOW `--primary`'s 0.20 on purpose. Present enough to be
+      // clearly pressable, quiet enough that it never competes with the write.
+      '.gpa-btn--undo { background:rgba(251,191,36,0.14); border-color:rgba(251,191,36,0.50); color:#fde68a; } ' +
+      '.gpa-btn--undo:hover { background:rgba(251,191,36,0.22); } ' +
       // Starter chips: the closet's own empty-row chip shape (`\u271A Pack`) at
       // the card's scale. 44px target, `margin:0` so the shared form-control
       // reset stays the only owner of the margin (§5.1).
@@ -5670,7 +5771,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // forms.css — the filter CTA stretches full-width and gets
       // pushed down (same pattern as the .gp-action-btn reset above).
       '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-bottom:12px; overflow-x:auto; } ' +
-      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:3px; overflow-x:auto; } ' +
+      //  The strip SCROLLS, and a scroll container clips hit testing: the 44px tap
+      //  expander on `.cat-tab` was cut back to the ~34px scroll port, so the larger
+      //  target existed in the CSS and not in the browser. `overflow-x:auto` cannot be
+      //  paired with `overflow-y:visible` (a `visible` axis computes to `auto`), so the
+      //  port is grown with vertical padding plus an equal negative vertical margin: the
+      //  padding box (what clipping uses) becomes 52px while the border box stays
+      //  28 + 24 - 18 = 34px, in the same place. The rendered height is unchanged by
+      //  construction, and the rendered audit re-measures it every run.
+      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:20px 3px 30px; margin:-22px 0; overflow-x:auto; } ' +
       '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
@@ -5878,6 +5987,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-pc-disclose { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:750; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:999px; padding:4px 10px; cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; min-height:28px; } ' +
       '.gp-pc-disclose:hover { border-color:rgba(6,182,212,0.4); color:#fff; } ' +
       '.gp-pc-disclose:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // TAP AREA vs VISUAL SIZE (audit §9.1q). Four control families here are
+      // 19–28px tall, below the 44px target, with no enclosing row to fall back on:
+      // the category tabs, the "+ Add gear" sub-section chips, the strategy chip and
+      // the weather-rules disclosure.
+      //
+      // A transparent, absolutely-positioned `::after` extends the target to 44px
+      // WITHOUT taking layout space or painting a pixel, so the card's density is
+      // unchanged. Vertical only: they sit in horizontal rows with ~6px gaps, so a
+      // vertical hit area spills into the gap and cannot reach a neighbour — a
+      // square 44x44 box would overlap the chips beside it and steal their taps.
+      '.cat-tab, .gp-sub-chip, .gp-strat-chip, .gp-pc-disclose { position:relative; } ' +
+      '.cat-tab::after, .gp-sub-chip::after, .gp-strat-chip::after, .gp-pc-disclose::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
       '.gp-pc-chev { font-size:9px; opacity:0.55; transition:transform 0.2s ease; display:inline-block; } ' +
       '.gp-pack-context.gp-wx-collapsed .gp-pc-chev { transform:rotate(-90deg); } ' +
       // Status row — always visible; clickable only when detail can expand.
@@ -6229,7 +6350,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
       '.gp-thumb { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; } ' +
-      '.gp-cb { order:-1; width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.16); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
+      // The edge here is the control's ONLY affordance when it is unchecked
+      // (no label, no fill) — so WCAG 1.4.11 applies to it directly. At
+      // 0.16 it measured 1.61:1 against the row; 0.42 clears 3:1 while still
+      // reading as a hairline rather than a box.
+      '.gp-cb { order:-1; width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.42); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
       '.gp-cb:hover { border-color:rgba(255,255,255,0.3); } ' +
       '.gp-item.gp-checked .gp-cb { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 14px rgba(16,185,129,0.4); } ' +
       '.gp-cb-check { color:#fff; font-size:12px; font-weight:900; } ' +
