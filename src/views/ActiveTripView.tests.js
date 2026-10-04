@@ -1497,6 +1497,23 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // would have slid "35° 27°" underneath it.
   tester.assert(/padding-left: calc\(var\(--ha-wx-ico[^)]*\) \+ 6px\);/.test(hiloRule ? hiloRule[1] : ''),
     'the hi/lo indent is derived from the icon size, never a second literal');
+  // ...and the icon is a BOX of exactly that variable. A bare font-size is not
+  // a width: an emoji's advance is wider than its font-size, so the derived
+  // indent measured a 22px box that was never 22px and the second line sat a
+  // few px left of the digits it belongs under (user report: "improve the
+  // alignments of those elements"). One number now drives both.
+  const icoCapRule = /\.ha-telemetry-capsule \.ha-wx \.wx-ico \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(/width: var\(--ha-wx-ico, 22px\);/.test(cssSrc),
+    'the condition glyph occupies a box of the SAME variable the hi/lo indent adds to');
+  tester.assert(!icoCapRule || /justify-content: center;/.test(icoCapRule[1]),
+    'and a wider glyph shares its overflow symmetrically instead of pushing the pair sideways');
+  // The reading updates in place every few minutes; proportional digits make
+  // the cell twitch by a pixel as one number becomes another.
+  const tempValRule = /\.wx-temp-val \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(/font-variant-numeric: tabular-nums;/.test(tempValRule ? tempValRule[1] : ''),
+    'the reading uses tabular figures so the cell does not twitch as it updates');
+  tester.assert(/font-variant-numeric: tabular-nums;/.test(hiloRule ? hiloRule[1] : ''),
+    'and so does the hi/lo pair beneath it');
   // Each number says WHICH it is, so the pair is not read by COLOUR alone
   // (orange = high, white = low) and "35° 27°" is not ambiguous. They are
   // SYMBOLS, not words: no i18n key, and they read the same in every locale —
@@ -16180,6 +16197,165 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
       + emptyWrites[hiSel] + ' / ' + emptyWrites[loSel] + ')');
   tester.assert(!!emptyWrites['.wx-temp-now .wx-temp-val'],
     'while the intensity preview still paints a current temp (the capsule is never empty)');
+});
+
+// ─── Group 44-D: the hero states TODAY, not only the steps still ahead ──────
+//
+// User report: the capsule showed "21°/21°" beside a "Now 21°C" — a hi/lo pair
+// collapsed onto the reading. `days[0]` can only state the extremes of the
+// 3-hourly steps IN the payload, so late in a flat day every remaining step is
+// the reading (and a day with no steps left carries none at all). The whole
+// calendar day's max/min exists in a different endpoint; the bridge now fills
+// it, and the hero leads with it.
+tester.group('Group 44-D — the hero states the whole day\u2019s max/min (daily source), never a collapsed remaining-steps pair', function () {
+  const TRIP2 = {
+    origin: 'Madrid', originName: 'Madrid', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  };
+  // The reported payload: the reading is 21 and the day's own 3-hourly steps
+  // say only 21 — so the payload alone can only answer "21/21".
+  const FLAT = {
+    location: 'Madrid',
+    current: { temp: 21, condition: 'Clouds', wind: 5, rain: 0, tempMin: 21, tempMax: 21 },
+    days: [{ weekday: 'Tue', actualHigh: 21, actualLow: 21, peak: { temp: 21 }, cold: { temp: 21 } }],
+  };
+  // Today's whole-day entry: 11\u00b0\u201326\u00b0. `dt` is the day's own noon, so
+  // the fixture is stable whatever hour the suite runs at.
+  const nowD = new Date();
+  const noonUtc = Date.UTC(nowD.getUTCFullYear(), nowD.getUTCMonth(), nowD.getUTCDate(), 12) / 1000;
+  const dailyFor = function (firstDt) {
+    return {
+      city: 'Madrid, ES',
+      list: [
+        { dt: firstDt, tempMin: 11, tempMax: 26, condition: 'Clouds', pop: 0, uvi: 4, wind: 10 },
+        { dt: firstDt + 86400, tempMin: 9, tempMax: 22, condition: 'Clear', pop: 0, uvi: 6, wind: 8 },
+      ],
+    };
+  };
+  function heroCanvas(writes) {
+    const stubs = {};
+    const getStub = function (sel) {
+      if (!stubs[sel]) {
+        stubs[sel] = {
+          _sel: sel, innerHTML: '', style: {},
+          classList: {
+            add: function () {}, remove: function () {}, toggle: function () {},
+            contains: function () { return false; },
+          },
+          setAttribute: function () {}, removeAttribute: function () {},
+          addEventListener: function () {}, querySelectorAll: function () { return []; },
+        };
+        Object.defineProperty(stubs[sel], 'textContent', {
+          get: function () { return writes[sel] || ''; },
+          set: function (v) { writes[sel] = v; },
+        });
+      }
+      return stubs[sel];
+    };
+    return {
+      querySelector: function (sel) { return getStub(sel); },
+      querySelectorAll: function () { return []; },
+    };
+  }
+  const hiSel = '[data-bind="at-header-wx-hi"]';
+  const loSel = '[data-bind="at-header-wx-lo"]';
+  const reads = function (w, writes) {
+    writes = writes || {};
+    w.atHydrateHeroWeather(heroCanvas(writes), TRIP2);
+    return writes;
+  };
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP2));
+  // A FRESH payload object per read: the bridge attaches `wholeDays` to the
+  // payload it serves, and a shared literal would leak that between windows.
+  const flatCopy = function () { return JSON.parse(JSON.stringify(FLAT)); };
+  const calls = [];
+  win.cachedRpc = function (method, a, b) {
+    calls.push(method);
+    if (method === 'getDailyForecast16') return Promise.resolve(dailyFor(noonUtc));
+    return Promise.resolve(flatCopy());
+  };
+  win.AppCache = { peek: function () { return { data: flatCopy() }; } };
+  win.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const sb = runOrchestratorInSandbox(win);
+  const bw = sb.window;
+  try { bw.atEnsureWeatherBridge(); } catch (_) {}
+  const bridge = bw.__tdWeatherService;
+  tester.assert(!!bridge && bridge.__atLiveBridge === true,
+    'the live bridge is the seam the hero reads');
+  if (!bridge) return;
+
+  // ── a) The pair the PAYLOAD alone can state is the collapsed one ───────
+  const flatWrites = reads(bw);
+  tester.assert(flatWrites[hiSel] === '21°' && flatWrites[loSel] === '21°',
+    'before the daily source is in, the payload\u2019s own steps yield the reported collapsed pair (got '
+      + flatWrites[hiSel] + ' / ' + flatWrites[loSel] + ')');
+
+  // The whole-day fill started for the TRIP\u2019s own coordinates, not a place
+  // name the endpoint cannot use.
+  const dailyCalls = function () {
+    return calls.filter(function (m) { return m === 'getDailyForecast16'; }).length;
+  };
+  tester.assert(dailyCalls() >= 1,
+    'the bridge asks for the whole-day range (getDailyForecast16)');
+  // Every surface reads the payload through getWeatherData synchronously on
+  // mount (hero, score, advisories\u2026), so a per-read request would be a storm.
+  const before = dailyCalls();
+  reads(bw);
+  bridge.getWeatherData('Madrid', false, 'live');
+  reads(bw);
+  tester.assert(dailyCalls() === before,
+    'further synchronous reads start no second fill (got ' + dailyCalls()
+      + ', was ' + before + ')');
+
+  // ── b) A payload for a daily list that starts TOMORROW ────────────────
+  // Kicked here so its fill resolves in the same microtask window as (a)\u2019s.
+  const badWin = makeDefaultSandboxWindow();
+  badWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP2));
+  badWin.cachedRpc = function (method) {
+    if (method === 'getDailyForecast16') return Promise.resolve(dailyFor(noonUtc + 86400));
+    return Promise.resolve(flatCopy());
+  };
+  badWin.AppCache = { peek: function () { return { data: flatCopy() }; } };
+  badWin.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const badSb = runOrchestratorInSandbox(badWin);
+  const badW = badSb.window;
+  try { badW.atEnsureWeatherBridge(); } catch (_) {}
+  try { badW.__tdWeatherService.getWeatherData('Madrid', false, 'live'); } catch (_) {}
+
+  // ── c) Once the fills land ────────────────────────────────────────────
+  // Microtask order: every fill\u2019s own .then was queued by the calls above,
+  // so this runs after all of them and the payloads carry their answers.
+  return Promise.resolve().then(function () {
+    const payload = bridge.getWeatherData('Madrid', false, 'live');
+    tester.assert(!!payload && Array.isArray(payload.wholeDays) && payload.wholeDays.length === 2,
+      'the whole-day list is attached to the payload (got '
+        + (payload && payload.wholeDays ? payload.wholeDays.length : 'none') + ' days)');
+    tester.assert(!!payload && payload.daily === undefined,
+      'under its OWN key (wholeDays) \u2014 never `daily`, which three other surfaces read with different field names');
+    const day0 = (payload && payload.wholeDays && payload.wholeDays[0]) || null;
+    const day1 = (payload && payload.wholeDays && payload.wholeDays[1]) || null;
+    tester.assert(!!day0 && day0.tempMax === 26 && day0.tempMin === 11,
+      'index 0 is TODAY\u2019s whole-day range (26/11, got '
+        + (day0 ? day0.tempMax + '/' + day0.tempMin : 'none') + ')');
+    tester.assert(!!day1 && day1.icon === '\u2600\ufe0f',
+      'each entry carries the condition glyph the Conditions card\u2019s 4-day tiles read (Clear \u2192 \u2600\ufe0f, got '
+        + (day1 ? day1.icon : 'none') + ')');
+    const writes = reads(bw);
+    tester.assert(writes[hiSel] === '26°' && writes[loSel] === '11°',
+      'the hero now states the day\u2019s real max/min, not the collapsed pair (got '
+        + writes[hiSel] + ' / ' + writes[loSel] + ')');
+
+    // The bug this must not trade for: a list starting TOMORROW is not spliced
+    // in at index 0 (that would print tomorrow\u2019s range as today\u2019s).
+    const badPayload = badW.__tdWeatherService.getWeatherData('Madrid', false, 'live');
+    tester.assert(!!badPayload && badPayload.wholeDays === undefined,
+      'a daily list whose first entry is TOMORROW is refused \u2014 never spliced in as today');
+    const badWrites = reads(badW);
+    tester.assert(badWrites[hiSel] === '21°' && badWrites[loSel] === '21°',
+      'and that payload keeps the range it already had (no next-day range printed as today, got '
+        + badWrites[hiSel] + ' / ' + badWrites[loSel] + ')');
+  });
 });
 
 tester.group('Group 44-B — live bridge: unknown key status (empty __apiKeyStatus) never strands the hero on mock — kicks the real fill and swaps in real data', function () {

@@ -5171,6 +5171,18 @@
   }
   .ha-telemetry-capsule .ha-wx .wx-ico {
     font-size: var(--ha-wx-ico, 22px);
+    /* The hi/lo indents itself by `--ha-wx-ico + 6px` to land under the
+       temperature. A bare font-size is not a WIDTH: an emoji's advance is
+       wider than its font-size, so the indent measured a 22px box that was
+       never 22px and the second line sat a few px left of the digits it
+       belongs under. The box is now exactly the variable, so ONE number
+       drives the glyph's slot and the indent (a glyph wider than the box
+       overflows it symmetrically, hardly visible, and the alignment holds). */
+    width: var(--ha-wx-ico, 22px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
   }
   .ha-telemetry-capsule .ha-wx .wx-main {
     display: inline-flex;
@@ -5185,8 +5197,14 @@
     line-height: 1;
     white-space: nowrap;
     display: inline-flex;
-    align-items: center;
+    /* Baseline, not centre: the "Now" tag (9px) and the reading (16px) are
+       two text elements and centring floats the tag off the number's own
+       baseline. The dot is not text — it centres explicitly below. */
+    align-items: baseline;
     gap: 5px;
+  }
+  .ha-telemetry-capsule .ha-wx .wx-temp-now .fc-hero-now-dot {
+    align-self: center;
   }
   .fc-hero-now-dot {
     width: 6px;
@@ -5211,6 +5229,10 @@
     font-weight: 850;
     font-size: 16px;
     line-height: 1;
+    /* Tabular figures: the reading updates in place, and proportional digits
+       make the whole cell (and the hi/lo under it) twitch by a pixel as a
+       1 changes to a 7. Fixed advance keeps the block still. */
+    font-variant-numeric: tabular-nums;
     transition: color 0.3s ease;
   }
   @keyframes fc-now-pulse {
@@ -5232,12 +5254,18 @@
   .wx-hilo {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    /* The two pairs are one statement ("up" high, "down" low), so the space
+       between them is wider than the space inside a pair: 8px between, 2px
+       from a marker to its own number. */
+    gap: 8px;
     font-size: 11px;
     line-height: 1;
     /* Aligns under the temp, past the icon — DERIVED from the icon's own size
-       (icon + the cell's 6px gap), never a second hand-tuned number. */
+       (icon + the cell's 6px gap), never a second hand-tuned number. The icon
+       box is pinned to the same variable, so the two lines share one column. */
     padding-left: calc(var(--ha-wx-ico, 22px) + 6px);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .wx-hilo .wx-hi {
     font-weight: 700;
@@ -5739,9 +5767,14 @@
   }
   .ha-tool-chip#sc-journal:hover,
   .ha-tool-chip#sc-journal:focus-visible {
-    background: rgba(139, 92, 246, 0.28);
-    border-color: rgba(139, 92, 246, 0.8);
+    /* Same affordance as its sibling, in the chip's OWN purple: the ring and
+       glow are what make the hover visible on a chip that is already tinted
+       (see the rule above). */
+    background: rgba(139, 92, 246, 0.32);
+    border-color: rgba(167, 139, 250, 0.95);
     color: #ede9fe;
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 3px 10px rgba(2, 6, 23, 0.45);
+    transform: translateY(-1px);
   }
   .ha-tool-name {
     overflow: hidden;

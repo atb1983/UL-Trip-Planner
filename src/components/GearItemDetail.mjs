@@ -97,7 +97,12 @@
     return '' +
       '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
       '.gid-pop .dt { font-family:Sora,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
-      '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:22px; height:22px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
+      // `--text-tertiary` here measured 3.00:1 on the popover surface against
+      // this ✕'s size — below WCAG 1.4.3's 4.5:1 for text. The
+      // `--text-secondary` token is the one this stylesheet already uses a line
+      // away and it clears it; the box is a shade lighter to keep the control
+      // from shouting over the detail it closes.
+      '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:var(--text-secondary,#cbd5e1); width:28px; height:28px; border-radius:7px; cursor:pointer; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
       // Tier badges row below the photo (user request): wraps so MUST + NOT
       // IN CLOSET + any stay on one line when they fit.
       '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +

@@ -412,7 +412,7 @@ async function runTests() {
       'every stop is listed with its name, its POI type and its coordinates');
     t.assert(!has('DIRECTIONS'),
       'a route with no ORS steps writes no Directions section (never a fabricated step)');
-    t.assert(text.split('\n')[text.split('\n').length - 2] === 'UL Trip Planner',
+    t.assert(text.split('\n')[text.split('\n').length - 2] === 'Trip Dialer',
       'the sheet ends with the canonical creator line (same string the GPX carries)');
 
     // Turn-by-turn steps, from the same normalizer the GPX export uses.
@@ -550,7 +550,7 @@ async function runTests() {
       && /1\.2 km/.test(drawn),
       '...and the numbered directions with their distances');
     t.assert(/\+10 more steps/.test(drawn), '...including the cut-off note');
-    t.assert(/UL Trip Planner/.test(drawn), '...signed with the canonical creator line');
+    t.assert(/Trip Dialer/.test(drawn), '...signed with the canonical creator line');
     t.assert(stub.moves() >= 2 && stub.lines() >= 6,
       'the profile is drawn as a polyline (one segment per vertex, under the area fill)');
     t.assert(stub.canvas.width === 1000 && stub.canvas.height > 1000,

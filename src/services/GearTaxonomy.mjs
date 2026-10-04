@@ -132,7 +132,17 @@ const CATEGORIES = Object.freeze({
     // Winter Fuel is a role, not a second stove. Existing rows stored under
     // Stove remain valid; name-based GearKit/Gear Pack classification moves
     // recognized winter fuel into this new optional subcategory at read time.
-    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food']),
+    //
+    // Hydration and Nutrition are FILING subs, not new layer roles: they are
+    // where the plan-derived AUTO rows live (the Gear Pack's Water Carry /
+    // Electrolyte Tabs / Food Rations, computed by HydrationScenario), which
+    // used to carry no subcategory at all and therefore rendered the fallback
+    // caption "Accessory · Detail" inside this very category. Both classify
+    // into EXISTING roles (Hydration → `bottle`, Nutrition → `food`) in
+    // GearKit.layerFor and GearPackCore._layer, so the optimizer's matrix
+    // column list is deliberately NOT extended — a second column on an
+    // existing key would double-list every item filed under it.
+    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Nutrition', 'Food']),
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
@@ -174,7 +184,7 @@ function isBackpackSubcategory(sub) {
 //   • display/normalize seams read it through `normalizeSubcategory`, so an
 //     item that has not been migrated yet still READS as 'Static';
 //   • the one-pass store migration (src/stores/appDataStore.mjs
-//     `healGearSubcategories`, plus scripts/migrate-gear-subcategory-static.mjs
+//     `healGearSubcategories`, plus scripts/migrate-gear-vocabulary.mjs
 //     for the server rows) uses the same map to REWRITE it;
 //   • nothing may re-introduce the old token as a written value.
 // Keys are lowercased subcategory names; values are the canonical subcategory.

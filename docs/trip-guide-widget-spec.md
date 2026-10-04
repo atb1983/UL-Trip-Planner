@@ -433,7 +433,9 @@ The header badge on this mount is meant to summarise the same readiness the Read
 
 ### 11.2 Phase-aware sections (same 4-state lifecycle as the compact widget)
 1. **Prep** → `🛡️ Pre-Trail Go / No-Go Radar`: the 5 pillars (Route & Timing, Weather Window, Gear Checklist, Campsite Pitch, Crew & SOS) — identical model, caps, and n/a rules as §6.2 and the Briefing card (§10). The badge shows `{pct}% Ready` (amber below 100%).
-2. **Active** → `📍 Live Trail Milestones`: **Trailhead Departure** is informational (✓ fact, no action); every remaining real stop from the draft chain (`origin` → `destinations[]` → `destination`) is an actionable `⛰️` row that opens the Map panel. No fabricated "Camp 1".
+2. **Active** → `📍 Live Trail Milestones`: **Trailhead Departure** is informational (✓ fact, no action); every remaining real stop from the draft chain (`origin` → `destinations[]` → `destination`) is an actionable `⛰️` row that opens the Map panel, and each row states its position in that chain (`Stop 2 of 3`) rather than repeating one caption for every stop. No fabricated "Camp 1".
+
+   The box's `N / M` counter is the render loop's own tally over the rows it emitted, in **every** phase — the pre-trail radar, the live milestones and the wrap review all count what is under them (n/a rows excluded from both halves). It must never be overwritten with another model's ratio: `_sharedReadiness()` keys are the PREP pillars (route/weather/gear/pitch/sos), so keying the box off it made the live milestones box head a two-row list with `2 / 4` — a header describing a set the reader was not looking at. `_sharedReadiness()` supplies only the prep `pct` badge.
 3. **Wrap** → `⚖️ Dead-Weight Gear Review`: data-only rows (`X/Y items carried`, journal sync) — never fabricated permit/gear figures.
 
 ### 11.3 Actionable pillar rows (no dead checkboxes)

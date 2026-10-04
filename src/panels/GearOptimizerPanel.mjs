@@ -340,6 +340,13 @@
   // Column keys are the display abbreviation; each maps to exactly one
   // taxonomy subcategory.
   //
+  // DELIBERATE DIVERGENCE from GearTaxonomy: this list is the MATRIX COLUMN
+  // vocabulary (one column per engine layer key), not the filing vocabulary.
+  // 'Hydration' and 'Nutrition' are Cook & Hydration FILING subs added for
+  // the plan-derived AUTO rows, and GearKit.layerFor maps them onto the
+  // existing `bottle` / `food` columns — listing them here too would put two
+  // columns on one key and double-list every item filed under it.
+  //
   // DELIBERATE LOCAL EXTENSION: 'Backpack' leads the rail. The canonical
   // taxonomy keeps packs under Essentials>Pack (docs/backpack-gear-feature.md)
   // — this rail surfaces the owned pack as its own main category so the pack
@@ -4269,20 +4276,12 @@
               '</div>' +
               '<span class="scab-arrow">→</span>' +
             '</button>' +
-            '<button type="button" class="sim-cockpit-action-btn btn-pack-summary" id="btn-open-sim-pack">' +
-              '<div class="scab-ico">🎒</div>' +
-              '<div class="scab-body">' +
-                '<span class="scab-title">' + _t('panel.gearOptimizer.packSummary', 'Pack Summary &amp; Checklist') + '</span>' +
-                '<span class="scab-sub">' + totalItemsCount + ' ' + _t('panel.gearOptimizer.items', 'Items') + ' · PDF / ' + _t('panel.gearOptimizer.copy', 'Copy') + '</span>' +
-              '</div>' +
-              '<span class="scab-arrow">→</span>' +
-            '</button>' +
             // The Pack Load Map — a THIRD way into the same pack, and the only one
-            // that answers "where does each item GO". The Pack Summary answers
+            // that answers "where does each item GO". The Pack Summary below answers
             // what is in it and how much it weighs; this answers the placement.
             // The icon is `UL_ICONS.svgBox` inline SVG, not a glyph: a control's
             // own icon is chrome, and chrome icons never ride a platform font
-            // (AGENTS.md §5) — the two sibling buttons above still carry their
+            // (AGENTS.md §5) — the two glyph siblings still carry their
             // 🎒/🥼 glyphs, which is a migration this card does not own.
             '<button type="button" class="sim-cockpit-action-btn btn-load-map" id="btn-open-sim-loadmap">' +
               '<div class="scab-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '') + '</div>' +
@@ -4291,6 +4290,14 @@
                 '<span class="scab-sub">' + _t('panel.gearOptimizer.loadMapSub', 'Where each item goes') + '</span>' +
               '</div>' +
               '<span class="scab-arrow" aria-hidden="true">→</span>' +
+            '</button>' +
+            '<button type="button" class="sim-cockpit-action-btn btn-pack-summary" id="btn-open-sim-pack">' +
+              '<div class="scab-ico">🎒</div>' +
+              '<div class="scab-body">' +
+                '<span class="scab-title">' + _t('panel.gearOptimizer.packSummary', 'Pack Summary &amp; Checklist') + '</span>' +
+                '<span class="scab-sub">' + totalItemsCount + ' ' + _t('panel.gearOptimizer.items', 'Items') + ' · PDF / ' + _t('panel.gearOptimizer.copy', 'Copy') + '</span>' +
+              '</div>' +
+              '<span class="scab-arrow">→</span>' +
             '</button>' +
           '</div>' +
         '</div>' +
@@ -4627,13 +4634,27 @@
 
   // One layer chip (escaped name). Colour comes from the layer class so a
   // zone/stack reads as a coloured stack, not a comma list.
-  function _anaChip(name, layerCls) {
-    return '<span class="ana-chip ' + layerCls + '">' + _esc(name) + '</span>';
+  //
+  // `notOwned` is the SAME fact the matrix chip's purple badge and the Pack
+  // Summary's NOT IN CLOSET marker carry (`!item.raw`): the layer is answered by
+  // the CATALOG, not the closet. Without it the mannequin read as though every
+  // chip on it was something the user owned. It is not colour-only — the shared
+  // miss icon plus the title carry the state (`panel.gearOptimizer
+  // .notInClosetTitle`), exactly like the matrix's compact badge.
+  function _anaChip(name, layerCls, notOwned) {
+    var miss = notOwned
+      ? '<span class="gop-b-miss-ico" aria-hidden="true"></span> '
+      : '';
+    var attr = notOwned
+      ? ' title="' + _escAttr(_t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip')) + '"'
+      : '';
+    return '<span class="ana-chip ' + layerCls + (notOwned ? ' ana-chip--ghost' : '') + '"' + attr + '>' +
+      miss + _esc(name) + '</span>';
   }
 
   function _anaChipList(items, layerCls) {
     var out = '';
-    for (var i = 0; i < items.length; i++) out += _anaChip(items[i].name, layerCls);
+    for (var i = 0; i < items.length; i++) out += _anaChip(items[i].name, layerCls, !items[i].raw);
     return out;
   }
 
@@ -4651,7 +4672,17 @@
     var matchedTemp = _tempByKey(_anatomyTemp) || TEMPS[3];
     var targetAct = _activitiesPluginEnabled() ? (_anatomyAct || 'hiking') : 'any';
     var weatherLabel = _simWeatherLabel().toUpperCase();
-    var items = CATS['Clothing'].items.filter(function (i) { return _matches(i, matchedTemp.key, targetAct); });
+    // The mannequin dresses from the LIVE SIMULATOR's own projection for the
+    // selected band — the same walk the table cell, the Pack Summary and the
+    // Load Map read (`_tablePackItems`). Reading `CATS['Clothing'].items`
+    // directly was the CLOSET only, so a layer the closet cannot answer
+    // rendered as an empty zone or a "Missing" gap while the cell beside it
+    // showed the recommended purchase, and the anatomy could never show a
+    // NOT-IN-CLOSET element at all (user report: the Simulated Layering
+    // Anatomy "is not able to show Not in closet elements … it should (live
+    // simulator)"). One projection, so the chips, the gap callout and the
+    // matrix cannot name three different sets of items for one band.
+    var items = _tablePackItems('Clothing', matchedTemp.key, targetAct, {});
     var baseItems = items.filter(function (i) { return i.layer === 'active'; });
     var midItems = items.filter(function (i) { return i.layer === 'static'; });
     var shellItems = items.filter(function (i) { return i.layer === 'shell'; });
@@ -4732,10 +4763,18 @@
       '</div>';
 
     // Gap callout in the header: icons + count when a required layer is missing.
+    // The warning is about the user's OWN kit, so it counts OWNED items: the
+    // mannequin now also wears the catalog's pick for a layer the closet cannot
+    // answer, and a layer answered only by that suggestion is still a gap — the
+    // ghost chip names the purchase while the badge says the kit lacks it.
+    // Counting every chip would let the catalog silence a real warning, and
+    // counting owned-only everywhere would hide the suggestion.
+    var ownedMid = midItems.filter(function (i) { return i.raw; });
+    var ownedShell = shellItems.filter(function (i) { return i.raw; });
     var gapIcos = [];
     var gapTitles = [];
-    if (!midItems.length && _simTemp <= 8) { gapIcos.push('🧥'); gapTitles.push(midGap); }
-    if (!shellItems.length && isRain) { gapIcos.push('🛡️'); gapTitles.push(shellGap); }
+    if (!ownedMid.length && _simTemp <= 8) { gapIcos.push('🧥'); gapTitles.push(midGap); }
+    if (!ownedShell.length && isRain) { gapIcos.push('🛡️'); gapTitles.push(shellGap); }
     var gapBadge = gapIcos.length
       ? '<span class="ana-gap-badge" title="' + _esc(gapTitles.join(' · ')) + '">' +
         gapIcos.join('') + ' ' +
@@ -5432,7 +5471,17 @@
     // ACT_BASE_COLORS) so the border + bottom bar are activity-colored, not
     // one shared accent. "All" stays green (the established active-all look).
     actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all" style="--act-c:#10b981">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
-    for (var a = 0; a < _ACTS.length; a++) {
+    // A single 'any' pseudo-activity is NOT a filter, so it is not offered as
+    // one. Both producers of it - the Activities Customisation plugin disabled,
+    // and an activity-independent category (Companion / Sleep) - collapse
+    // _activityAxis to exactly [{key:'any'}] and _refresh already forces
+    // _activeAct back to 'all' for both, so the chip could never be selected:
+    // it sat beside "All" offering a control that changes nothing. "All" is
+    // also the only chip that then remains, and it is the active one. This is
+    // the contract _categoryHasActivities' own comment already claimed
+    // ("no activity chips") and did not deliver.
+    var actAxisTrivial = !_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat);
+    for (var a = 0; !actAxisTrivial && a < _ACTS.length; a++) {
       var ar = _ACTS[a];
       var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
       actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';

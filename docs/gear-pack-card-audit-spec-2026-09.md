@@ -611,6 +611,667 @@ every row would satisfy every other assertion. Mutation-proved both ways:
 disabling the sweep fails 9 assertions and returns the user's exact symptom
 (`empty: true`, 0 rows); restoring the `baseG`-only day-trip gate fails 3.
 
+#### 9.1i Rain and wind are the TRIP window, not the instant
+
+User report, with the card's own strip attached: Min Temp / Activity / Max Temp
+/ UV / Not overnight / Quick Trip — and **no Rainy pill** — on a trip whose
+Active Trip conditions card was carrying "Rain 0%" for the day while its own
+hourly strip read 100% / 34% / 100% / 100% and a hazard row announced
+"Heavy rain — up to 100% · 14:00".
+
+`GearPackCore._getWeather` scanned the trip window for **temperature only** —
+the coldest night and the warmest noon, which is why Min Temp and Max Temp were
+right — and read `rain` and `wind` from `w.current`, the reading *at this
+instant*. So a trip that is dry at departure and pouring at 14:00 packed as a
+dry one. The consequence was not a missing pill: `rain` is the input to
+`GearKit.triggerBadges`, to the requirement ladder's wet override and to the
+strategy plan's rain rule, so the whole ladder was reasoning about a forecast
+nobody else in the app believed.
+
+The contract, as shipped:
+
+- **One trip window, four readings.** `_scanTripTemps` is now a thin call into
+  `_scanTripDays(dayArr, draft, pick)`, which owns the forecast-day limit, the
+  actionable lead-day cap and the per-day lead lookup. Rain and wind are
+  combined by **max**, for the same reason the band takes min/max: a trip is
+  packed for its worst hour, not its average one. A second copy of that loop
+  would be a second answer to "which days is this trip".
+- `_dayConditions(day)` reads **every** slot a day row states its conditions in
+  — top level, `start`, `peak`, `cold`, and each `hourly[].slot`. A day that is
+  dry at 09:00 and pouring at 14:00 carries 0 in `start` and 100 in the
+  afternoon hours, and the pack must answer for the pouring one. `pop` is
+  deliberately **not** read: it is a 0..1 fraction in the daily list while `rain`
+  is a percent everywhere in this codebase, and a second scale on one key is a
+  number nothing could interpret.
+- **Widening only.** `current` and `draft.precipChance` / `draft.windMax` remain
+  the floor, so a payload with no hour rows — or a wetter *now* than any hour in
+  the window — never loses its reading.
+- **The display strings are written once**, from the widened values, so `wind` /
+  `precip` can never state a different number than `windKmh` / `rain`. The live
+  branch stashes its readings instead of formatting them, which is what makes
+  that possible; the trigger badges read the numeric field and the pills and the
+  required-layer reasons read the string.
+
+Measured against the built app (`.freebuff/gp-rain-trigger.cjs`), on the user's
+own trip shape: strip `Min Temp | Activity | Max Temp | UV | **Rainy** | Not
+overnight | Quick Trip`, context `rain=100 precip=100% wind=14 km/h band=18..23`.
+
+Pinned by a new group in `GearPackCore.tests.js` (416/0), which also pins the
+two things that make this an honest widening rather than a replacement — a day
+row that states nothing leaves `current` in charge, and a wetter instant is never
+lost to a calmer day row — plus the trip-window scoping (a 1-day trip is not
+packed for day 3's storm; a 3-day trip is). The pre-existing assertion
+"wind/precip still come from current" was reworded, because `current` is now the
+floor and not the ceiling; its fixture states no rain or wind of its own, so it
+still passes unchanged.
+
+Mutation-proved at both layers: disabling the window scan fails 7 assertions,
+and rebuilding with it disabled reproduces the reported strip exactly
+(`rain=0`, no Rainy pill).
+
+#### 9.1j A Worn row stays Worn when it is packed
+
+User report, verbatim: *"as soon as I pack an item that it is 'worn' it becomes
+carried"*. The attached card is the gear checklist with an **empty closet**, so
+every row is an unowned recommendation: Sun Hat / Cap, Sun Hoody, Packable
+Windbreaker, Trail Pants / Shorts and Trail Sandals all read `👕 Worn`, and
+Ankle Liner Socks reads `🎒 Carry`.
+
+An unowned recommendation has no closet item to carry a `weightType`, so its only
+default is the **layer heuristic** — a hat, a shell or a base layer is worn on
+the body (`WORN_LAYER_CLS`). That default was applied in the renderer alone:
+
+```js
+var mIsWorn = mCountsAs === 'worn' || (mCountsAs === 'carry' && !match && mWornCls);
+```
+
+so the pill said Worn while `_countsAs` said carry **for the very same row**, and
+the two were never reconciled. Packing is when the heuristic died: the row became
+a ghost, the ghost is rebuilt from `td_gear_packed_missing` alone, and the layer
+is not in that payload — so the pack recorded `carry` and the row flipped to
+Carried the instant it was packed. A state change is not a change of opinion,
+and the ghost could not disagree with the row the reader had just looked at.
+
+The same blind spot bit the **pill's own cycle** from the other end: it started
+from `_countsAs`, so on a heuristic-Worn row the first click computed
+`carry → worn` and stored a no-op — the row looked stuck and needed two clicks
+to leave Worn.
+
+The contract, as shipped:
+
+- **`_rowCountsAs(name, item, opts)`** in `GearPackCore.mjs` is the ONE answer,
+  and three callers ask it: the renderer's pill, the pill's cycle, and the
+  checkbox's pack-time capture. The renderer's private `mIsWorn` spelling is
+  gone; a second copy is exactly what let the row and the pack disagree, and
+  nothing in the output can see that — both halves were self-consistent.
+- **A stored choice is never overruled, including a stored `carry`.** The
+  presence test cannot be folded into `_countsAs`, because that resolver
+  deliberately collapses "stored carry" and "no choice at all" into the same
+  `'carry'` answer — it has to, its callers only ever wanted the type. Here the
+  difference is the whole point, so `_rowCountsAs` consults `td_gear_worn_state`
+  for **presence** and only its absence opens the heuristic. This one was a real
+  hole in the first cut of the fix: asking `_countsAs` alone let the heuristic
+  snap a row the reader had deliberately set to Carry straight back to Worn, and
+  the test caught it.
+- The heuristic applies only when the row is **unowned** and unchosen; a closet
+  match is answered by the owned item's own `weightType`.
+- The checkbox now hands the pack `countsAs: _rowCountsAs(...)`, so the ghost
+  payload carries the value the row was **painting**. Materialising the default
+  is not inventing a choice: it is the one click the reader can still make.
+
+Measured end to end against the built app (`.freebuff/gp-worn-pack.cjs`), a real
+pointer press on the row's own checkbox: `Sun Hat / Cap` reads Worn before,
+**Worn after packing, Worn after a full remount** rebuilt from storage, ghost
+`weightType: "worn"`, packed — while `Ankle Liner Socks` stays
+`Carried in pack` on both sides (7/7). Mutation-proved: dropping the captured
+value rebuilds and reproduces the report exactly (`before: Worn` →
+`after: Carried in pack`, ghost `carry`).
+
+Pinned by a new group in `GearPackCore.tests.js` (the seam's contract, including
+the stored-carry hole above) and a new group in `GearPackWidget.tests.js` (the
+OWNERSHIP — exactly one `_rowCountsAs` call site in the renderer, no private
+spelling beside it, and both the cycle and the capture routed through it). The
+ownership pin is the one that matters: the defect was invisible in markup, so
+what can be asserted is that there is only one answer to ask.
+
+#### 9.1k Socks are worn — the worn-layer table was a second answer
+
+User report, with the row attached: *"this item should be 'worn' instead of
+carried (catalogue/recommendations)"*. The row is `Ankle Liner Socks`,
+`data-gp-layer="socks"`, tooltip *"Carried in pack"*, pill `🎒 Carry`.
+
+`GearPackCore.WORN_LAYER_CLS` listed **every layer class except `socks`**:
+
+```js
+{ active: 1, bottom: 1, shoes: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 }
+```
+
+That omission is not random. `socks` is missing precisely because it is one of
+the three roles a NAME can state and a FILING can get wrong — which is the whole
+reason `GearKit.wornRoleByName` exists:
+
+> These three are the roles a name can state unambiguously and a filing can get
+> wrong: they are whole garments, not layer types, so "Ankle Liner Socks" filed
+> under `Clothing > Active` says Active when the item plainly says Socks.
+
+So the widget's table was a **second answer to a question the engine already
+answers**, and the two disagreed on exactly the garment the engine had been
+added to stop that class of slip. `_layer` already asked the engine for this
+reason, one line above in spirit: *"the engine owns the words … this stays a
+question, not a second list, and the two classifiers cannot drift."*
+
+The contract, as shipped:
+
+- **`_isWornLayer(layerCls, name)`** is the one answer. It asks
+  `GearKit.wornRoleByName(name)` **first**, and keeps `WORN_LAYER_CLS` only for
+  the layer classes a name cannot state (a shell, a puffy, a hat). So a row wears
+  or carries because the engine says its name is a worn garment, or because its
+  layer class has always been on the body — never because a widget kept its own
+  word list.
+- **Three callers, and the third was the same bug one transition over.** The
+  renderer (pill *and* tooltip — "Worn on body" beside a Carry pill would be the
+  next version of the same disagreement) and the pack-time capture were already
+  routed through `_rowCountsAs` by §9.1j. The **swap** path still held its own
+  `WORN_LAYER_CLS[...] === 1`: swap REPLACES the row, so a worn-layer ghost it
+  did not carry the choice across lost it — the identical defect, one transition
+  over. All three now ask `_isWornLayer`, and neither `GearPackRender.mjs` nor
+  `GearPackWidget.mjs` imports the table at all.
+
+Measured against the built app (`.freebuff/gp-socks-worn.cjs`, 8/8): socks read
+`Worn`, the tooltip reads `Worn on body`, the ghost stores `worn`, it survives a
+remount, and the swap seam carries it. The probe's main assertion is a **sweep**,
+not a hand-picked pair: every rendered recommendation row must agree with
+`_isWornLayer` for that row, and it reports **0 mismatches across 18 rows** — so
+the check cannot rot into checking two names that a temperature change deletes.
+(Derived hydration rows — Water / Food / Electrolyte — are excluded: they are
+plan-computed and fixed Consumed by design.)
+
+Mutation-proved at both layers: making `_isWornLayer` table-only rebuilds the
+report exactly (`socks: "Carried in pack"`, tooltip `Carried in pack`) and fails
+5 of the 8 checks; the unit suite fails 3.
+
+**A note on my own test.** The §9.1j group I wrote an hour ago asserted that a
+`socks` row reads `carry` — with the message "the heuristic is per layer, not a
+blanket". It was a plausible-looking assertion that **encoded this bug**, which
+is the failure mode §9.1h warns about: a plausible invented claim about the
+code, written from a reasonable-looking reading of a table. It is corrected here
+and the correction says *why*, and the sweep above is added precisely because a
+hand-written expectation is what went wrong.
+
+#### 9.1l A meal is Consumable — the third role, from the engine
+
+User report, with the row attached: *"this should be consumable"*. The row is
+`Freeze-Dried Meal` — `data-gp-layer="food"`, `Cook · Food`, "Kit Recommended ·
+Cooking & hydration for the trip" — rendering `🎒 Carry`.
+
+Same shape as §9.1k, one role over. §9.1k removed a hand-written table that
+answered worn-vs-carry while the engine answered it too. **Consumed had no
+second answer at all**: it came only from a stored choice or an item's own
+`weightType`, so an unowned recommendation had no default that could ever be
+"eaten" — the whole third of the pill's vocabulary was unreachable from a
+recommendation.
+
+The engine already declares it, and says so in its own comment: *"`food` is a
+**consumable** scaled by trip length rather than a layer"*, with
+`LAYER_CLASSIFIER['Cook & Hydration'].food` carrying the words.
+
+The contract, as shipped:
+
+- **`GearKit.consumedRoleByName(name)`** is the sibling of the existing
+  `wornRoleByName`, and both now delegate to one shared `_roleByName` helper — so
+  "what counts as a name stating a role" cannot come to mean two things, which is
+  how the worn answer and the consumed answer could each be right about their own
+  list while disagreeing about a meal. It reads the **same** `LAYER_CLASSIFIER`
+  lists `classifierLayer` reads: no new vocabulary, and the fixture stays the only
+  place the words are declared. Every category declaring a `food` list is
+  scanned, not only Cook & Hydration, because a filing can put a meal anywhere
+  and this is a question about the **name**.
+- **What is deliberately not in it.** `filter`, `bottle`, `stove` and `cookware`
+  are Cook & Hydration **base roles** because you *carry* them — a filter is not
+  eaten. Water is consumed but is not gear, and the engine already owns it as
+  `CONSUMABLE_MODEL` (the trip's requirement, scaled by length), which is a
+  different question from what one row counts as.
+- **`_isConsumedLayer(name)`** asks the engine and has **no table fallback** — an
+  asymmetry with `_isWornLayer` that is deliberate and commented. Worn has a
+  floor because a layer class is genuine evidence (a shell is on the body).
+  Consumed has none: `food` is the only consumed role and it is not in
+  `WORN_LAYER_CLS`, so any floor here would have to be a **new invented list** —
+  the mistake itself. With the engine absent the answer is "not consumed", which
+  is what every row read before.
+- Consumed is checked **before** worn (a name cannot be both, and `food` is the
+  more specific claim), and a stored choice still wins in either direction.
+
+**The trap this had to avoid.** Simple mode — an unowned recommendation — cycles
+a hard `Worn ↔ Carry` pair, commented as *"since there is no real closet item to
+carry a consumable weightType"*. That stopped being true in §9.1j, when the ghost
+payload began carrying the Counts-As. Left alone, the new Consumable default would
+have been a **dead end**: a row the engine says is food, reading Consumable, with
+no single click able to change it. So a consumed row now cycles `Consumed ↔
+Carried` — and Worn is deliberately not offered for food, because it is not a
+state a meal has.
+
+**And the tooltip was the third copy.** It carried its own boolean "is this a
+worn-layer row" with no third state at all, so it said "Carried in pack" about a
+meal the pill was about to call something else. It now states **the role the
+pill shows**, from the same one answer — including wording for the third state
+("Eaten on the trip") that previously did not exist.
+
+Measured against the built app (`.freebuff/gp-food-consumable.cjs`, 10/10):
+the meal reads `Consumable`, its tooltip reads `Eaten on the trip`, one click
+takes it to `Carried in pack` and a second brings it back. The probe asserts two
+sweeps rather than hand-picked names: every rendered row must agree with the
+engine's own answer (**0 mismatches**), and **no row the engine does not call
+consumed may be Consumable** (**0 false positives**) — the second is what stops
+"Cook & Hydration" quietly becoming a synonym for "eaten", which is the failure
+this seam could most easily have introduced. A bottle and a water filter are
+checked by name as well, since both are Cook & Hydration base roles you carry.
+
+Pinned by a new group in `GearPackCore.tests.js` (444/0) covering the engine
+seam's own scope, the reported row, consumed-before-worn, a stored `carry` still
+winning, and both pill cycles. `wornRoleByName`'s existing answers are asserted
+there too, because `_roleByName` is a refactor of shared behaviour and the
+socks-before-shoes order is load-bearing ("Wool Socks for Trail Shoes").
+
+Mutation-proved: disabling the consumed branch rebuilds the report exactly
+(`meal: "Carried in pack"`, tooltip `Carried in pack`) and fails 5 of the 10
+browser checks and 2 unit assertions.
+
+#### 9.1m A derived row is filed, not guessed — the section and the caption are ONE answer
+
+User report, with three rows attached: *"here we got some items that got the
+wrong category. it says accesory->detail, but those should be cook & hidratation
+items, with subsection as nutrition or as hidratation"*. The rows are the
+plan-derived AUTO ones — `Water Carry 0.7L`, `Food Rations 0.19kg`,
+`Electrolyte Tabs x2` — and two of the three rendered `Accessory · Detail`.
+
+The row was not mis-filed. It was **not filed at all**, and something else was
+pinned over the hole:
+
+- `HydrationScenario.deriveHydrationRows` builds the three rows with
+  `category: 'Cook & Hydration'` and **no `subcategory` and no `_layer`**. The
+  caption (`_subCaption`) reads the subcategory and nothing else, so with none
+  the row fell through to the accessory layer's own label — the pack's
+  everything-else-is-an-accessory default, rendered inside the kitchen.
+- `GearPackWidget` then forced `hr._layer = LAYERS.food` on **every** derived
+  row, purely so all three would share one section (the comment records the
+  reason: an earlier version let them fall to the flat tail and the user asked
+  for one indentation). That force reaches `_rowSub` — the **section** bucket —
+  and cannot reach the caption. So the two answers were structurally unable to
+  agree, and for two of three rows they did not: pinned to the Food section,
+  captioned as an accessory. **A single forced field was answering a question
+  about the section while the caption was answered by a field nobody set.**
+
+The contract, as shipped:
+
+- **The rows carry real taxonomy subs.** `Hydration` and `Nutrition` are new
+  members of `GearTaxonomy`'s frozen `Cook & Hydration.subs` (with matching
+  pills in the edit dialog — `mainCats[mc].subs` is rebuilt as
+  `canonSubs.map(id => subById[id]).filter(Boolean)`, so a canonical sub with no
+  pill is silently DROPPED from the picker, and a new sub that rendered nowhere
+  would have been worse than the bug).
+- **The forcing is gone.** The row's own sub now drives both: `_rowSub` matches
+  the caption token against the category's subs FIRST, and `_layer` classifies
+  the same sub for the strip. Section and caption are one answer, so they cannot
+  disagree — and deleting the force is safe rather than tidy, which M2 below
+  measures rather than assumes.
+- **Both subs classify into EXISTING roles**: `Hydration → bottle`,
+  `Nutrition → food`, in `GearPackCore._layer` and in `GearKit.layerFor`. This
+  is why the Gear Optimizer's matrix is deliberately **not** extended — its
+  `CATEGORIES` list is the COLUMN vocabulary, one column per engine layer key,
+  and a second column on `bottle` / `food` would double-list every item filed
+  under it and dilute the coverage denominator (`total = bands × acts × cols`).
+  That divergence is commented at the mirror, which previously claimed to mirror
+  `GearTaxonomy` "exactly".
+- `Hydration` moved off the pack's old water rule, which answered `LAYERS.filter`
+  — carried water is a **bottle**, not a water-*treatment* role. The two
+  classifiers were changed together and are held together by the existing
+  pack↔engine drift sweep, which now carries both new subs as cases.
+
+Measured against the built app (`.freebuff/gp-hydration-sub.cjs`, 10/10):
+`Water Carry` and `Electrolyte Tabs` sit in the **Hydration** section captioned
+`Hydration` on a `bottle` strip; `Food Rations` sits in **Nutrition**; no
+derived row reads `Accessory · Detail`; and the assertions are a **sweep**, not
+three hand-picked names — *every* derived row's caption must equal the section
+it is rendered in, and the same three rows must survive a real remount (a
+render-time fix would not).
+
+Mutation-proved in both directions, because the fix has two halves:
+**M1** (drop the rows' `subcategory`) rebuilds the report exactly — both rows
+`(flat — no section)` / `Accessory · Detail` — and fails 6 of the 10 browser
+checks. **M2** (restore `hr._layer = LAYERS.food` *with* the subs in place)
+leaves all 10 passing, which is the measurement that says the old force never
+contributed the caption and that removing it changes nothing else.
+
+Pinned by new assertions in `GearPackWidget.tests.js` (1885/0 — the rewritten
+derived-row group now states the Hydration/Nutrition sections, the strip class
+and the captions) and `HydrationScenario.tests.js` (42/0), plus two cases added
+to the pack↔engine drift sweep in `GearPackCore.tests.js` (454/0).
+
+#### 9.1n Sun is a CONDITION of the trip, not a proxy for its high temperature
+
+User report, with the pill attached: `🕶️ UV · Sun protection` on *“a trip that
+is cloudy and rainy and 23º degrees max temp”*. §9.1i had already made rain and
+wind the **trip window**, so that same strip was saying **Rainy** and **UV** about
+the same day at once.
+
+`GearKit.triggerBadges` fired the sun badge on `tHigh >= 20 °C` and nothing else
+— no cloud, no rain, and no UV reading, because the app takes none at the badge.
+It was a claim about a measurement that was never made. Two facts made it worse
+rather than better:
+
+- The fixture's own sunscreen rule is a **UV INDEX** (`weatherTriggers.thresholds.uv.sunscreenMinUvi: 6`),
+  and the payload has carried `uvi` all along — on the very slots the pack
+  already reads for rain and wind (`start` / `peak` / `cold` / `hourly[].slot`),
+  which the Active Trip conditions card has been reading all along.
+- The badge is a `cond`, so it also suppressed `Conditions Nominal`: an
+  overcast 23 °C day claimed the one trigger that was not true.
+
+**What the user asked for is the rule, and it is the right one:** the pills are a
+**set**, not a competition — *“if sunny during the trip we could have the uv sun
+protection pill but if its rains we also have the rain or snow or windy pills.
+during the trip we could have multiple conditions”*. So UV is widened over the
+trip exactly like rain and wind, on the trip's **worst** UVI:
+
+- **`ctx.uvi`** is the trip's max UVI, read from the same slots by the same
+  `_dayConditions`, with `current` as the floor and **widening only** — a UVI can
+  add the badge, never remove one. A sunny hour inside a wet trip therefore
+  states UV *and* Rainy, and an all-rain trip states Rainy alone.
+- **`triggerBadges`** answers `uvi >= sunUvi` when a UVI is stated, and falls
+  back to the 20 °C proxy **only** when the payload states none — the same
+  “never narrow” rule §9.1i shipped, so a forecast without UV keeps the sun hat
+  it has always shown rather than silently losing one.
+- `sunUvi` is read from the fixture, not restated, and `sunC` is now documented
+  as the fallback rather than the rule.
+- **The pill states the reading it claims** (`UVI 8`), because unlike wind and
+  precip it has no display string — and a badge that says “UV” without a number
+  is the same unmeasured claim one level down.
+
+**The trap this nearly shipped into, and the unit test that caught it.**
+`_scanTripDays` — the ONE trip-windowing rule §9.1i created — combined the
+readings its picker returned by **hand-listing two field names**:
+
+```js
+if (typeof picked.rain === 'number' && …) out.rain = picked.rain;
+if (typeof picked.wind === 'number' && …) out.wind = picked.wind;
+```
+
+`_dayConditions` began returning `uvi`, and it was dropped **right there**. The
+widening read as done in both places and was not: the unit group asserting
+`ctx.uvi === 2` for the reported payload came back `1`. A short list of names is
+not a short list, it is a place the next reading is silently forgotten, so the
+loop now combines **every** numeric reading the picker returns, whatever it is
+called. The next reading the trip window cares about needs no edit there at all.
+
+Measured in the built app (`.freebuff/gp-uv-window.cjs`, 8/8): the reported trip
+reads `Min Temp · Max Temp · Windy · Rainy · Not overnight` with **no** sun pill;
+the same trip with one sunny hour reads `Min Temp · Max Temp · UV · Windy · Rainy
+· Not overnight` — all three conditions together, which is the behaviour asked
+for; a hot dry 23→31 °C trip still states UV; and a warm trip whose payload
+states no UVI still does.
+
+Mutation-proved both halves: restoring the temperature-only rule brings the
+report straight back (probe fails), and re-hand-listing the scan loop's field
+names fails the `_getWeather` group.
+
+Pinned by a new `triggerBadges` group in `GearKit.tests.js` (the report itself,
+the no-UVI fallback, a stated low UVI suppressing it below 20 °C, all three
+conditions coexisting, and the badge stating its reading) and by new cases in
+the existing `_getWeather` trip-window group in `GearPackCore.tests.js`
+(458/0), which is where the dropped reading was caught.
+
+**Not done, deliberately:** the strip has no **snow** trigger. The user named it
+as a member of the pill family, and it would be a new badge key, threshold
+fixture entry, disposition row and both locales — a separate change, not a
+quiet addition to this one.
+
+#### 9.1o The starters write wore the neutral base, which reads as disabled
+
+User report, with the button attached: *“improve the color of this, it is grey
+so it looks like it is not enabled”* — `Add these 3 items`, the write of the
+empty-pack STARTERS block.
+
+The block rendered with the **bare** `class="gpa-btn"`. The base treatment is
+`rgba(255,255,255,0.05)` on a `0.14` white border — neutral grey, and on a dark
+card that is very nearly the disabled-control treatment. Measured in the built
+app before the change: fill `#ffffff @0.05`, border `@0.14`.
+
+**The card already declared the vocabulary it was not using.** The stylesheet
+comments `.gpa-btn--primary` as *“this is the write”* and `.gpa-btn--ghost` as
+*“a SECONDARY action beside the card's primary one … without the filled treatment
+that means ‘this is the write’”*. The starters button **is** the write in that
+state, and no second primary can ever be on screen with it: `_gpaBodyHtml` picks
+the starters block on `packed <= 0` and the delta block (which owns the other
+`--primary`) only in the `else` branches, so the two are mutually exclusive. The
+button was the only forward write in the card rendering with no treatment at
+all — a styling omission, not a design decision, and the neutral base is exactly
+the treatment that reads as “cannot be pressed”.
+
+Shipped: one class, `gpa-btn gpa-btn--primary`. Measured after: fill
+`#a78bfa @0.20`, border `@0.55`, **label contrast 13.47:1**, and a real
+`disabled` control on the same surface for the comparison the report was making.
+
+`.freebuff/gp-starters-btn.cjs` (9/9) asserts the rendered result rather than the
+class: the fill is a real tint and not the disabled control's colour, the border
+is materially stronger than that control's, the label clears 4.5:1 against its
+own composited fill, the target stays 44px, and the click still writes. The
+compositing helper had to be fixed first — it read `.a` off an RGB **array**, so
+it returned `NaN` for every contrast and the second half of the probe could not
+have detected anything. A measurement that cannot fail is not a measurement.
+
+Pinned in CI by two assertions in the starters group of
+`GearPackWidget.tests.js` (1887/0) — the class, and that the bare fallback is
+absent — because a colour fix pinned only by a gitignored probe is pinned by
+nothing. Mutation-proved: restoring the bare class fails **both** the unit suite
+and the browser probe.
+
+**Deliberately not changed:** `Undo` also rendered on the bare `gpa-btn` — see
+§9.1p, which gives it its own treatment.
+
+### 9.1p The card has an ACTION VOCABULARY, and a control may not join it bare
+
+The follow-up to §9.1o, and the reason that fix was a one-liner: `Undo` was the
+last control still rendering on the bare `.gpa-btn`, and it was there by the same
+omission the starters write was. Two controls in a row had no treatment, which is
+what makes it a **vocabulary** problem rather than two bugs.
+
+**Why Undo cannot simply take `--primary`.** The starters and delta blocks are
+mutually exclusive (`packed <= 0` vs the `else` branches), so the write has the
+card to itself. Undo cannot: `canUndo` renders it *after* the body whenever a
+snapshot exists, so it co-exists with the write — and with the delta block's
+`--primary` in Ultralight mode. Promoting it would put two primaries on one card
+and destroy the one thing `--primary` means.
+
+So it gets a **third hue**, which is what makes the hierarchy legible without
+counting fills:
+
+| treatment | meaning | fill | hue |
+| --- | --- | --- | --- |
+| `gpa-btn--primary` | **the write** | `rgba(167,139,250,0.20)` | purple |
+| `gpa-btn--ghost` | a secondary *forward* action | `rgba(167,139,250,0.10)` | purple |
+| `gpa-btn--undo` | a **reverse** action | `rgba(251,191,36,0.14)` | amber |
+
+Amber is the app's reversal/caution hue, and the fill sits **below** the
+primary's 0.20 on purpose: present enough to be unmistakably pressable, quiet
+enough never to compete. The disabled reading it replaces was
+`rgba(255,255,255,0.05)` on a `0.14` white border.
+
+Measured in the built app (`.freebuff/gp-undo-btn.cjs`, 11/11): Undo renders
+`#fbbf24 @0.14` (amber) with an **11.78:1** label contrast, against a real
+`disabled` control on the same surface for the comparison the report was making;
+the card holds **exactly one** `--primary`; Undo is not it, is a different hue
+from it, is a lighter fill than it, and keeps its 44px target and accessible
+name.
+
+Two measurements in that probe had to be corrected before they could mean
+anything, and both are worth recording because each looked like a passing
+instrument:
+
+- the seed wrote a snapshot that `_readPackSnapshot` **rejects** (it requires
+  `items`), so `canUndo` was false, the button never rendered, and six of the
+  eleven checks were failing on `undefined` — a probe that cannot see its
+  subject;
+- the purple band in the hue classifier was `250°–300°`, and the primary
+  measures **244°** — a range that would have reported “different hue” for a
+  genuinely identical fill. A tolerance never shown to catch its own failure is
+  not a tolerance.
+
+Pinned in CI by three assertions in `GearPackWidget.tests.js` (1890/0): Undo
+carries `--undo`, the bare fallback is absent, and — the one about the vocabulary
+rather than the button — **no control in the card renders on `class="gpa-btn"`
+at all**, so the next action cannot arrive wearing nothing.
+
+Mutation-proved in both directions, because the ask has two halves: restoring
+the bare class fails both the unit suite and the probe; **promoting** Undo to
+`--primary` also fails both — which is the measurement that the “one clear
+primary write” half is real and not just prose.
+
+#### 9.1q The card had never been MEASURED for contrast or touch targets
+
+Not a user report — an audit, requested directly. And it started from a gap:
+`audit:dashboard-ux` checks touch targets by **grepping CSS** for
+`.rail-tab { min-width: 44px }`, i.e. it checks a *declaration*. Nothing
+measured the Gear Pack card's rendered result, so nothing could know that 18 of
+its checkboxes had no accessible name.
+
+`.freebuff/gp-a11y-audit.cjs` mounts the card in Chromium across four real states
+(expanded, detail popover open, strategy popover, empty/starter), enumerates
+every interactive control (`button`, `role=checkbox|switch|tab|radio`, `a[href]`,
+form controls, `[tabindex]`), and measures the **composited** result: every
+ancestor background is resolved to the colour a control is actually seen against,
+then WCAG 1.4.3 (text), 1.4.11 (boundary) and the AGENTS.md §5.2 44×44 target
+are applied. 300 controls discovered, 80 visible, 68 measurable.
+
+**Two real defects, both one-liners, both with a sibling that had the answer:**
+
+- **18 nameless checkboxes.** The owned-row pack checkbox (`data-gp-cb`)
+  shipped with no `aria-label` at all. Its sibling two blocks up — the
+  recommendation row's `data-gp-cb-pack` — has carried one the whole time. Same
+  control, two rows, one of them silent. `aria-checked` carries the state, so the
+  name now states the thing being checked.
+- **The detail popover's ✕ at 3.00:1.** `.gid-pop .dh-close` painted in
+  `--text-tertiary`, below the 4.5:1 its size needs; `--text-secondary` — the
+  token the same stylesheet already uses a line away — clears it at **5.24:1**,
+  and the box was lightened so the control does not shout over the detail it
+  closes.
+
+After both: **text contrast 0 violations, unnamed controls 0.**
+
+**Two instrument corrections, because a green run from a broken instrument is
+worse than a red one.** The first pass reported **68 of 68** measurable controls
+"failing" the 3:1 boundary rule — the signature of a metric applied where it does
+not apply, not of 68 defects. WCAG 1.4.11 is about the boundary of a control that
+*needs* one to be identified: a checkbox, an input, a bordered button. A text-only
+tab is identified **by its label**, which is measured separately at 1.4.3 (the
+category tabs measure 16:1). The metric now splits boxed from text-only
+controls, and **both numbers stay in the JSON** so the split cannot quietly soften
+the finding. Separately, the target check resolves the nearest enclosing row and
+reports the AGENTS.md §5.2 exception as its own line rather than folding it into
+"pass".
+
+**What is left is a design language, not 58 bugs.** All 58 boxed controls use the
+card's 0.05–0.20 alpha fills and hairline borders on a dark surface, so every one
+of them measures between 1.4:1 and 1.8:1 at its boundary. Raising that is one
+decision about the card's visual weight, not 58 fixes. Similarly, **28 controls
+are under 44px with no enclosing row** — the category tabs (26px), the
+"+ Add gear" sub-section chips (19px), the strategy chip (28px) and the weather
+rules disclosure (28px) — and raising them is a density decision. Both are left
+for the user to rule on rather than changed inside an audit.
+
+The audit's stated limits: 12 controls sit behind a gradient/image backdrop,
+which cannot be composited to a single colour, so they are reported as
+**unmeasured and excluded** rather than guessed at; and it covers the card's four
+reachable states, not every dialog it can open.
+
+##### 9.1q-1 What the user decided, and what it cost to measure honestly
+
+Two decisions came back on the two open questions in §9.1q, and both were the
+narrow one: **worst offenders only**, and **extend the tap area, keep the look**.
+
+**Boundary contrast — the two affordances with nothing behind them.** All 58
+boxed controls share the card's 0.05–0.20 alpha fills and hairline borders, so
+they measure 1.4–1.8:1 as a family; changing that is one decision about the
+card's visual weight, not 58 fixes. But two controls are different in kind:
+an **unchecked checkbox has no other affordance** — no icon, no underline, its
+edge *is* the control — and an **input's border is its affordance** for the same
+reason. So `.gp-cb` went `rgba(255,255,255,0.16)` → `0.42` (4.07:1), and
+`.search-input-canonical` went from `var(--border-strong, …)` (1.42:1 measured)
+to `rgba(255,255,255,0.34)`. The second is on **that rule**, not on the token:
+`--border-strong` is also read by toasts and widgets, which are not part of this
+fix. Boxed-control boundary failures: **58 → 18**, text 0, unnamed 0.
+
+**Tap targets — a hit expander, and the two bugs that hid it.** A transparent,
+absolutely positioned `::after` 44px tall extends the target without taking
+layout space or painting a pixel, so the card's density is untouched. It is
+**vertical only on purpose**: these sit in horizontal rows with ~6px gaps, so a
+vertical hit area spills into the gap and cannot reach a neighbour, while a
+square 44×44 box around a 19px chip would overlap the chips beside it and steal
+their taps. The fix would have caused the bug it was meant to remove.
+
+Two things then made the fix look present and not be there, and both are worth
+recording because neither raises an error:
+
+- **The category tab strip is a scroll container, and overflow clips hit
+  testing.** `.gp-category-tabs` scrolls (`overflow-x:auto`, whose computed
+  `overflow-y` is also `auto`), and `overflow-x:auto` cannot be paired with
+  `overflow-y:visible` — the spec computes a `visible` axis to `auto`. The
+  expander was therefore cut back to the scroll port. The port is the border box
+  minus the borders minus the horizontal scrollbar (measured at ~20px in
+  Chromium), so the strip now carries asymmetric padding (20px above, 30px below)
+  and an equal negative vertical margin: the port grows, while the border box's
+  **layout height is unchanged at 36px**. Measured after: `102×44` tappable on a
+  `103×28` drawn tab.
+- **The rationale itself deleted the rule.** The comment explaining that was
+  emitted as a *string operand* of the stylesheet concatenation, so literal
+  `// …` text landed inside the CSS. CSS has no line comments: the parser hit an
+  invalid selector, recovered by skipping to the next `;`/`}`, and swallowed
+  `.gp-category-tabs` whole. The rule was in the file, absent from the CSSOM,
+  and `getComputedStyle` reported `display:block` on a `display:flex` rule. The
+  text is now a JS comment between operands.
+
+**The instrument had to change too, or the fix was unfalsifiable.** A pseudo-element
+takes no layout space, so `getBoundingClientRect()` — what the target check used
+— is structurally blind to the expander: the audit would have reported the same
+28 violations whether or not the rule existed. It now measures the **true** target
+by hit-testing (`document.elementFromPoint`) over the control and its
+surroundings, and reports the largest all-hit rectangle of at least 44×44 that
+still overlaps what is drawn. Ancestor clipping counts, because a clipped
+expander is not hit-testable either — that is the second reason geometry is the
+wrong instrument here.
+
+Three honesty rules came out of that, each from the run misbehaving:
+
+- The probe **refuses** to answer unless the control's own centre hit-tests to
+  the control, and records the refusal instead of guessing. An off-viewport
+  control is scrolled into view first and only then refused.
+- The harness paints a full-viewport `#smc-server-error.shared-modal-overlay`, so
+  **every** hit test landed on the modal and the first run refused all 71 of 71
+  candidates. A view like that cannot distinguish a clean card from a broken
+  probe, so the overlay is removed and **a floor was added: if no candidate can
+  be judged at all, the run exits non-zero** rather than reporting.
+- The four buckets in section 3 were overlapping (the row exception counted
+  controls that also had an expander), so "43 solved" was not a partition of 71.
+  They are now assigned in priority order — refused, measured hit, enclosing row,
+  neither — and the report prints `a+b+c+d = small.length`, which fails the run
+  if it ever drifts.
+
+**Falsified, not asserted.** `GP_AUDIT_NO_TAPAREA=1` deletes the rules at runtime
+and the same script re-runs: bucket **b collapses 22 → 0** and **c rises 0 → 22**,
+naming exactly the four families. The first attempt at that run printed
+`> MUTATION RUN` and mutated *nothing* — the page read a flag Node never set — so
+the flag is now passed into the page and a run that deletes zero rules is a
+hard failure. Seven CI pins in `GearPackWidget.tests.js` and two in
+`styles.tests.js` cover the mechanism, the vertical-only constraint, the
+scroll-port geometry and the raised borders; each was mutation-proved to fail
+(3/3 mutants detected).
+
+**Result:** under the 44×44 target, 71 controls — **0** with no 44×44 target,
+**22** reaching it through a measured hit area, **41** through the enclosing-row
+exception, and **8 the probe declined to judge** (6 category tabs scrolled out of
+the horizontal strip, 2 checkboxes), stated as this audit's coverage limit rather
+than counted either way. The 41 row-solved controls are a 20px checkbox in a
+50px row — the AGENTS.md §5.2 exception — and the 18 remaining boundary
+failures are the family's visual weight, still the user's call.
+
 ### 9.2 Removed controls
 
 - **"Apply to my checklist"** — removed. The popover no longer writes.
@@ -813,3 +1474,85 @@ cross-domain write is attributable to it (§0.10, small tested vertical slice).
 Gate on: `src/services/HydrationScenario.tests.js`,
 `HydrationTrackerFullWidget` coverage for the added-row path, and the gear-parity
 gate if any ladder input changes (it should not).
+
+## 11. Load Map markup pass — SHIPPED (remove duplicated data, combine elements)
+
+Reported as: the Pack Load Map modal wastes too much height. Owned entirely by
+`src/views/widgets/GearLoadMapWidget.mjs`; measured in Chromium with
+`.freebuff/glm-height-probe.cjs` against the built `public/`.
+
+### 11.1 Measured result
+
+| Card | Before | After |
+|---|---|---|
+| Inside the bag | 1381px | **659px** |
+| Column 2 (total height) | 1598px | **876px** |
+| How hikers pack it (guidance) | 1451px | **493px** |
+| Tallest column | col 3, 1451px | col 2, 876px |
+
+Modal body is now 638px with `bodyScrollH === bodyH` — the dialog no longer
+scrolls at all on the measured viewport, because every tall region caps itself
+instead of pushing the body past the fold.
+
+### 11.2 The cap that was structurally unreachable
+
+`.glm-rows` carried `max-height:44vh` but `rowHtml` wrapped **every row in its own
+div** — 28 wrappers, one row each — so no single group could ever reach 44vh and
+the cap was decoration. Two defects fixed together, because either alone is
+inert:
+
+- `rowHtml` no longer self-wraps. One `.glm-rows` per **zone group** (4 wrappers,
+  ≤9 rows each).
+- The cap moved **up** to a new `.glm-list` region that wraps all the groups.
+
+`.glm-rows` has NO cap of its own, and that is pinned: a per-group cap inside a
+scrolling list gives the list a second, nested scroller.
+
+The `sort === 'weight'` path and the zone-group loop are two different HTML
+builders, so **both** must close the region. The pin asserts 2 matches plus a
+negative check, because "one of the two paths closes it" is exactly the state
+that looks correct in a spot check.
+
+The **worn group** moved inside the region — it was 195px of rows living outside
+the thing that scrolls.
+
+### 11.3 Slabs: 6 elements → 3
+
+Three zones drew near **and** far faces as two `.glmpack-slab` elements that were
+byte-identical apart from `data-face`. One element per band now; the far face is
+its `::after`, moved by the near→far **offset** (`-pd + 2`) rather than restating
+both planes, so the pair cannot drift. Verified in-browser: near `z = +58`, far
+`z = -116` relative (= `-58` absolute), and `.42` nested in `.62` compositing to
+the `.26` the far face used to paint on its own.
+
+`[data-overflow]::after` mirrors the dashed overflow treatment, or a dashed band
+would show a solid face behind it.
+
+### 11.4 Merging the pseudo moved a NEW failure mode with it
+
+A pseudo with `content:none` does not render — the far face vanishes and one
+translucent sheet is left where a band was drawn. Every existing slab assertion
+reads the **opacity and the plane**, so the mutation that set `content:none`
+satisfied all of them. Found by `.freebuff/mutate-glm-height-pins.cjs`, which
+reported that mutant NOT DETECTED. The pin added in response is
+`.glmpack-slab::after{content:""` — a box must be generated.
+
+### 11.5 NOT done: folding the item's top/bottom walls into `::before`/`::after`
+
+The obvious next tidy-up, measured, and **reverted**: 48 nodes saved, **0px** of
+height, and the render **changed** — pixel diff of angled captures = 3589
+differing px (1.59%, max delta 238) confined to exactly the top face of each of
+the four items, because a `preserve-3d` parent does not sort its children by
+paint order. Four real `<span class="glmpack-side glmpack-side-*">` children stay,
+and a CI pin asserts exactly 4 so this is not re-attempted from memory. The
+band-face test ("each of the three body bands is drawn on BOTH faces") was
+**restated** against the new mechanism (3 slabs, near plane + offset, no
+`data-face`) rather than deleted.
+
+### 11.6 Coverage
+
+`src/views/widgets/GearLoadMapWidget.tests.js` 290/290. Nine pin mutants, all
+DETECTED: the `.glm-list` region, the row no longer self-wrapping, the cap on
+`.glm-list`, a per-group cap re-added, the worn group outside the region (both
+HTML paths), the guidance cap, the slab far face, `data-face` reinstated, the
+four side walls.

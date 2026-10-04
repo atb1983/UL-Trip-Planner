@@ -912,6 +912,8 @@ async function runTests() {
       ['Cook & Hydration', 'Cookware', 'Titanium Cook Pot'],
       ['Cook & Hydration', 'Filter', 'Water Filter'],
       ['Cook & Hydration', 'Bottle', 'Collapsible Bottle'],
+      ['Cook & Hydration', 'Hydration', 'Water Carry 0.7L'],
+      ['Cook & Hydration', 'Nutrition', 'Food Rations 0.19kg'],
       ['Cook & Hydration', 'Food', 'Freeze-Dried Meal'],
       ['Essentials', 'Pack', 'Backpack 30L'],
       ['Essentials', 'Navigation', 'Map & Compass'],
@@ -976,6 +978,47 @@ async function runTests() {
       'Unpack all clears the checklist rows and both recommendation keys');
     t.assert(!api._getGhostPacked()['Water Filter'],
       'Unpack all removes the ghost placeholder it wrote');
+  });
+
+  await tester.group('category mutation: an unowned recommendation stores the SAME ghost payload as its own checkbox', (t) => {
+    // This writer was the FIFTH ghost writer and the only one that never went
+    // through `_ghostPayload`: it seeded `cat` from
+    // `recItem.category || opts.category || 'Clothing'`, dropped `sub`, and
+    // recorded no `weightType`. So ONE category-group "Pack all" re-filed every
+    // placeholder under Clothing and re-typed it Carry, while the
+    // recommendation row the user was looking at had shown the right category,
+    // sub and type (user report: the items are right until you press Pack all).
+    //
+    // The rows below are the shape that exposed it: a catalogue suggestion with
+    // NO category of its own, which is what the old seed fell through on. The
+    // group above only ever used a rec that HAD a category — which is why four
+    // green assertions sat on a broken writer.
+    const { api } = buildCore();
+    const recs = [
+      { _name: 'Sunscreen', _layer: api.LAYERS.sun, _badge: 'must', _must: true },
+      { _name: 'Freeze-Dried Meal', _layer: api.LAYERS.food, _badge: 'auto' },
+      { _name: 'Full Technical Shell', _layer: api.LAYERS.shell, _badge: 'auto' },
+    ];
+    api.gearPackChecklistMutation('category', {
+      items: [{ _name: 'Rain Shell', packed: false }], recs: recs, category: 'Clothing',
+    });
+    const ghosts = api._getGhostPacked();
+    t.assert(!!ghosts['Sunscreen'] && ghosts['Sunscreen'].cat === 'Essentials',
+      "an unowned rec with NO category files by its LAYER, not the 'Clothing' seed (got "
+        + (ghosts['Sunscreen'] && ghosts['Sunscreen'].cat) + ')');
+    t.assert(ghosts['Sunscreen'].sub === 'Sun Protection',
+      'and it stores the sub that makes the row reclassifiable (got ' + ghosts['Sunscreen'].sub + ')');
+    t.assert(ghosts['Freeze-Dried Meal'].weightType === 'consumable',
+      'a Consumable recommendation keeps its Counts-As instead of resetting to Carry (got '
+        + ghosts['Freeze-Dried Meal'].weightType + ')');
+    t.assert(ghosts['Full Technical Shell'].weightType === 'worn',
+      'a Worn recommendation keeps its Counts-As instead of resetting to Carry (got '
+        + ghosts['Full Technical Shell'].weightType + ')');
+    t.assert(ghosts['Full Technical Shell'].cat === 'Clothing',
+      'a rec that DOES belong to the packed category still files there (got '
+        + ghosts['Full Technical Shell'].cat + ')');
+    t.assert(ghosts['Sunscreen'].wt > 0,
+      'and the placeholder still carries a real weight (got ' + ghosts['Sunscreen'].wt + ')');
   });
 
   await tester.group('_detectMissingMandatory: band-scaled, kit categories included', (t) => {
@@ -1767,6 +1810,310 @@ async function runTests() {
       'even when hot, Min Temp still leads before Hot');
   });
 
+  await tester.group('_getWeather: rain and wind are the TRIP window, not the instant', (t) => {
+    // User report: the Gear Pack trigger strip showed Min Temp / Activity /
+    // Max Temp / UV / Not overnight / Quick Trip on a trip the Active Trip's own
+    // conditions card was announcing as "Heavy rain - up to 100% - 14:00". No
+    // "Rainy" pill at all.
+    //
+    // The temperature band has always been a trip-window scan - the coldest
+    // night, the warmest noon - and rain and wind were read from `current`
+    // alone. So a trip that is dry at departure and pouring at 14:00 packed as a
+    // dry one: no trigger badge, no wet override in the requirement ladder, no
+    // shell. The pack's own ladder never saw the weather the rest of the app
+    // was showing.
+    //
+    // A trip is packed for its WORST hour. That is why the band takes min/max,
+    // and rain/wind now take the window's max with `current` as the floor.
+    function withPayload(payload) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = { getWeatherData: () => payload };
+      return a;
+    }
+    // The reported shape: dry right now, 100% through the afternoon.
+    const rainy = {
+      current: { temp: 19, wind: 9, rain: 0, condition: 'Rain' },
+      days: [{
+        actualLow: 18, actualHigh: 23,
+        start: { temp: 19, wind: 9, rain: 0 },
+        peak: { temp: 23, wind: 14, rain: 100 },
+        cold: { temp: 18, wind: 6, rain: 0 },
+        hourly: [
+          { slot: { temp: 19, wind: 9, rain: 0 } },
+          { slot: { temp: 22, wind: 13, rain: 34 } },
+          { slot: { temp: 21, wind: 12, rain: 100 } },
+        ],
+      }],
+    };
+
+    const ctx = withPayload(rainy).api._getWeather({
+      origin: 'Ciudad Real', durationHours: 6, activity: 'hiking',
+    });
+    t.assert(ctx.rain === 100,
+      'THE REPORT: rain is the trip window\'s worst hour, not the dry departure instant (got '
+        + ctx.rain + ')');
+    t.assert(ctx.precip === '100%',
+      'and the display string states the SAME number as the numeric field (got '
+        + JSON.stringify(ctx.precip) + ')');
+    t.assert(ctx.windKmh === 14,
+      'wind is the window\'s worst reading too (got ' + ctx.windKmh + ')');
+    t.assert(ctx.wind === '14 km/h',
+      'and `wind` states the same number as `windKmh` (got ' + JSON.stringify(ctx.wind) + ')');
+
+    // UV joins them, for the same reason and read from the same slots: a cloudy
+    // 23 °C downpour must not wear "… UV · Sun protection" beside its own Rainy pill
+    // (user report), while a sunny hour inside a wet trip still states both.
+    const overcast = {
+      current: { temp: 19, wind: 9, rain: 0, uvi: 1 },
+      days: [{
+        actualLow: 18, actualHigh: 23,
+        start: { temp: 19, wind: 9, rain: 0, uvi: 1 },
+        peak: { temp: 23, wind: 14, rain: 100, uvi: 2 },
+        cold: { temp: 18, wind: 6, rain: 0, uvi: 1 },
+        hourly: [
+          { slot: { temp: 19, wind: 9, rain: 0, uvi: 1 } },
+          { slot: { temp: 22, wind: 13, rain: 34, uvi: 1 } },
+          { slot: { temp: 21, wind: 12, rain: 100, uvi: 2 } },
+        ],
+      }],
+    };
+    const wetCtx = withPayload(overcast).api._getWeather({
+      origin: 'Ciudad Real', durationHours: 6, activity: 'hiking',
+    });
+    t.assert(wetCtx.tempHigh === 23,
+      'the reported trip really is 23°C (the temperature the badge used to read) (got '
+        + wetCtx.tempHigh + ')');
+    t.assert(wetCtx.uvi === 2,
+      'THE REPORT: the worst UVI of the reported trip is carried as a NUMBER (got ' + wetCtx.uvi + ')');
+
+    // Widening, not averaging: one sunny hour inside a wet trip states the sun.
+    const sunnyThenWet = JSON.parse(JSON.stringify(overcast));
+    sunnyThenWet.days[0].hourly.push({ slot: { temp: 20, wind: 5, rain: 0, uvi: 9 } });
+    t.assert(withPayload(sunnyThenWet).api._getWeather({
+      origin: 'Ciudad Real', durationHours: 6, activity: 'hiking',
+    }).uvi === 9,
+      'a sunny hour inside the rain still states UV (max uvi across the window)');
+
+    // Absent stays ABSENT: null is what lets the badge fall back to the
+    // temperature proxy instead of reading a fabricated 0 as a measurement.
+    t.assert(withPayload({
+      current: { temp: 19, wind: 9, rain: 0 },
+      days: [{ actualLow: 18, actualHigh: 23, start: { temp: 19 }, peak: { temp: 23 } }],
+    }).api._getWeather({ origin: 'Ciudad Real', durationHours: 6 }).uvi === null,
+      'a payload with no uvi leaves the field null (never a measured 0)');
+
+    // THE structural pin: the number the trigger badge and the requirement
+    // ladder read must be the WIDENED one. `current` is the floor, so a still
+    // higher live reading is never lost, and the display pair can never drift
+    // from the numeric pair.
+    t.assert(ctx.precip === String(ctx.rain) + '%' && ctx.wind === String(ctx.windKmh) + ' km/h',
+      'the string/numeric pairs are written once, from the widened values');
+
+    // Widening only - a payload with NO hours keeps its now-reading.
+    const dryNow = withPayload({
+      current: { temp: 19, wind: 9, rain: 0 },
+      days: [{ actualLow: 18, actualHigh: 23 }],
+    }).api._getWeather({ origin: 'Ciudad Real', durationHours: 6 });
+    t.assert(dryNow.rain === 0 && dryNow.windKmh === 9,
+      'a day row that states nothing leaves the live reading in charge (got '
+        + dryNow.rain + '%, ' + dryNow.windKmh + ' km/h)');
+
+    // A wetter LIVE reading still wins over a drier day row - the widening is a
+    // max, not a replacement.
+    const wetterNow = withPayload({
+      current: { temp: 19, wind: 30, rain: 80 },
+      days: [{ actualLow: 18, actualHigh: 23, peak: { rain: 20, wind: 10 } }],
+    }).api._getWeather({ origin: 'Ciudad Real', durationHours: 6 });
+    t.assert(wetterNow.rain === 80 && wetterNow.windKmh === 30,
+      'a wetter/windier instant is never lost to a calmer day row (got '
+        + wetterNow.rain + '%, ' + wetterNow.windKmh + ' km/h)');
+
+    // The window is the TRIP's, not the forecast's: a 1-day trip must not be
+    // packed for day 3's storm. This is the same `limit` / lead-cap rule the
+    // temperature band already uses, which is why the scan is one function.
+    const multi = [
+      { actualLow: 18, actualHigh: 23, peak: { rain: 10, wind: 9 } },
+      { actualLow: 17, actualHigh: 21, peak: { rain: 15, wind: 11 } },
+      { actualLow: 16, actualHigh: 20, peak: { rain: 100, wind: 40 } },
+    ];
+    const oneDay = withPayload({
+      current: { temp: 19, wind: 9, rain: 0 }, days: multi,
+    }).api._getWeather({ origin: 'Ciudad Real', durationDays: 1 });
+    t.assert(oneDay.rain === 10 && oneDay.windKmh === 9,
+      'a 1-day trip is not packed for the third day\'s storm (got '
+        + oneDay.rain + '%, ' + oneDay.windKmh + ' km/h)');
+    const threeDay = withPayload({
+      current: { temp: 19, wind: 9, rain: 0 }, days: multi,
+    }).api._getWeather({ origin: 'Ciudad Real', durationDays: 3 });
+    t.assert(threeDay.rain === 100 && threeDay.windKmh === 40,
+      'a 3-day trip IS packed for it (got ' + threeDay.rain + '%, '
+        + threeDay.windKmh + ' km/h)');
+
+    // THE user-visible half: the strip must now carry the Rainy trigger, and it
+    // must be the SHARED owner that decides - not a threshold written here.
+    const strip = withPayload(rainy).api._triggerStrip(
+      withPayload(rainy).api._getWeather({ origin: 'Ciudad Real', durationHours: 6 }),
+      { durationHours: 6, activity: 'hiking' }, true);
+    t.assert(strip.indexOf('>Rainy<') !== -1,
+      'the trigger strip now states "Rainy" on a trip that is going to rain');
+    t.assert(strip.indexOf('>Min Temp<') !== -1 && strip.indexOf('>Max Temp<') !== -1,
+      'the temperature band beside it is unchanged');
+  });
+
+  await tester.group('a meal is Consumable — the third role, from the engine', (t) => {
+    // User report, with the row attached: "Freeze-Dried Meal" — a Kit
+    // Recommended row in Cook · Food, `data-gp-layer="food"` — rendered
+    // "Carry", and "this should be consumable".
+    //
+    // Same shape as §9.1k, one role over. `WORN_LAYER_CLS` answered worn-vs-carry
+    // and the engine answered it too, so the widget's table was a second answer
+    // that omitted `socks`. Consumed had no second answer at all: it came only
+    // from a stored choice or an item's own `weightType`, so an unowned
+    // recommendation had no default that could ever be "eaten".
+    //
+    // The engine already declares it. `GearKit`'s own comment says "`food` is a
+    // consumable scaled by trip length rather than a layer", and
+    // `LAYER_CLASSIFIER['Cook & Hydration'].food` carries the words. So this is
+    // the sibling seam, not a new list — and there is deliberately NO table
+    // fallback here (see the note in `_isConsumedLayer`).
+    const a = buildCore();
+    // The pill cycle lives in the WIDGET module, so its pins read that source.
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+
+    // 1. The engine seam itself, and its deliberate scope.
+    const gk = a.api.window.GearKit || (a.api._gk && a.api._gk());
+    t.assert(typeof gk.consumedRoleByName === 'function',
+      'GearKit exports the consumed-role seam (its worn sibling already existed)');
+    t.assert(gk.consumedRoleByName('Freeze-Dried Meal') === 'food',
+      'a freeze-dried meal states the consumed role');
+    t.assert(gk.consumedRoleByName('Bear Canister') === 'food' && gk.consumedRoleByName('Ursack') === 'food',
+      'from the DECLARED words, so the fixture stays the only word list');
+    t.assert(gk.consumedRoleByName('Water Filter') === '' && gk.consumedRoleByName('UL Canister Stove') === ''
+      && gk.consumedRoleByName('Collapsible Bottle') === '',
+      'and it is NOT a synonym for "Cook & Hydration": a filter, a stove and a '
+      + 'bottle are Cook & Hydration base roles because you CARRY them');
+    t.assert(gk.consumedRoleByName('Rain Shell') === '' && gk.wornRoleByName('Rain Shell') === '',
+      'the two seams cannot answer for each other’s roles');
+    // The refactor must not have changed the worn answer.
+    t.assert(gk.wornRoleByName('Wool Socks for Trail Shoes') === 'socks',
+      'wornRoleByName keeps its socks-before-shoes order through the shared helper');
+    t.assert(gk.wornRoleByName('Beanie') === '' && gk.wornRoleByName('Liner Gloves') === 'gloves',
+      'and its other roles are unchanged');
+
+    // 2. The reported row.
+    t.assert(a.api._rowCountsAs('Freeze-Dried Meal', { _layer: { cls: 'food' } }, { hasClosetMatch: false, layerCls: 'food' }) === 'consumable',
+      'THE REPORT: a catalogue meal reads Consumable, not Carry');
+    t.assert(a.api._isConsumedLayer('Freeze-Dried Meal') === true,
+      '_isConsumedLayer answers from the name alone \u2014 no layer argument needed, '
+      + 'because no layer class implies eating');
+
+    // 3. Consumed is checked BEFORE worn, and neither overrules a stored choice.
+    t.assert(a.api._rowCountsAs('Meal', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }) === 'consumable',
+      'a name that states "food" wins even when the filing says shell \u2014 the more '
+      + 'specific claim is the name');
+    const storedCarry = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Freeze-Dried Meal': false }) } });
+    t.assert(storedCarry.api._rowCountsAs('Freeze-Dried Meal', { _layer: { cls: 'food' } }, { hasClosetMatch: false, layerCls: 'food' }) === 'carry',
+      'a reader who set the meal to Carry keeps Carry \u2014 the default never '
+      + 'overrules a choice, in either direction');
+    const storedCons = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Freeze-Dried Meal': 'consumable' }) } });
+    t.assert(storedCons.api._rowCountsAs('Freeze-Dried Meal', { _layer: { cls: 'food' } }, { hasClosetMatch: false, layerCls: 'food' }) === 'consumable',
+      'and an explicit Consumed is unchanged');
+
+    // 4. THE trap this had to avoid. The new default would have been a dead end
+    //    if the pill could not leave it: simple mode (unowned recommendations)
+    //    is a hard Worn <-> Carry pair, on the stated ground that "there is no
+    //    real closet item to carry a consumable weightType" \u2014 which stopped being
+    //    true when the ghost payload began carrying the Counts-As (§9.1j). So a
+    //    consumed row has to cycle Consumed <-> Carried.
+    t.assert(/getAttribute\('data-gp-worn-simple'\) === '1'/.test(widgetSrc)
+      && /_isConsumedLayer\(wName\)[\s\S]{0,40}\? \(curType === 'consumable' \? 'carry' : 'consumable'\)/.test(widgetSrc),
+      'the pill cycle offers Consumed <-> Carried on a consumed row, so the new '
+      + 'default is changeable in one click');
+    t.assert(/nextType = \(curType === 'carry' \? 'worn' : \(curType === 'worn' \? 'consumable' : 'carry'\)\)/.test(widgetSrc),
+      'and every OTHER row keeps the existing three-state cycle unchanged');
+  });
+
+  await tester.group('a Worn row stays Worn when it is packed', (t) => {
+    // User report: "as soon as I pack an item that it is 'worn' it becomes
+    // carried".
+    //
+    // A recommendation the user does NOT own has no closet item to carry a
+    // `weightType`, so its only default is the layer heuristic - a hat, a shell
+    // or a base layer is worn on the body. That default lived in the RENDERER
+    // alone (`mIsWorn = mCountsAs === 'worn' || (mCountsAs === 'carry' && !match
+    // && mWornCls)`), so the pill said Worn while `_countsAs` said carry for the
+    // very same row.
+    //
+    // Packing is when the heuristic died: the row became a ghost, the ghost was
+    // rebuilt from `td_gear_packed_missing` alone, and the layer is not in that
+    // payload - so the pack recorded `carry` and the row flipped to Carried the
+    // instant it was packed. A state change is not a change of opinion, and the
+    // ghost could not disagree with the row the reader had just looked at.
+
+    // 1. ONE answer: `_rowCountsAs` is the seam, and it can never overrule a
+    //    stored choice - a user who set Carry keeps Carry.
+    const a = buildCore();
+    t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }) === 'worn',
+      'an unowned worn-layer row reads Worn with nothing stored at all');
+    t.assert(a.api._rowCountsAs('Ankle Liner Socks', { _layer: { cls: 'socks' } }, { hasClosetMatch: false, layerCls: 'socks' }) === 'worn',
+      'THE REPORT: SOCKS are worn. They were not before - `WORN_LAYER_CLS` listed '
+      + 'every layer class except `socks`, so the catalogue own "Ankle Liner '
+      + 'Socks" read Carry while every other garment on the body read Worn');
+    t.assert(a.api._rowCountsAs('Rain Poncho', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }) === 'worn',
+      'and a layer class a NAME cannot state still follows the table');
+    t.assert(a.api._rowCountsAs('Stove', { _layer: { cls: 'stove' } }, { hasClosetMatch: false, layerCls: 'stove' }) === 'carry',
+      'a layer that is neither worn by the engine nor in the table reads Carry');
+    t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: true, layerCls: 'shell' }) === 'carry',
+      'a row with a CLOSET MATCH is not guessed from the layer - the owned item decides');
+    t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell', }) === 'worn',
+      'THE REPORT: the shape the pill was painting (Worn) is the shape the pack records');
+
+    const carried = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Rain Shell': false }) } });
+    t.assert(carried.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }) === 'carry',
+      'a stored Carry is never overruled by the layer heuristic');
+    const worn = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Rain Shell': true }) } });
+    t.assert(worn.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }) === 'worn',
+      'and a stored Worn survives a row with no item behind it');
+    const cons = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Meal': 'consumable' }) } });
+    t.assert(cons.api._rowCountsAs('Meal', { _layer: { cls: 'food' } }, { hasClosetMatch: false, layerCls: 'food' }) === 'consumable',
+      'a stored Consumable is not downgraded to Worn by a worn-layer class');
+
+    // THE engine owns the words. `WORN_LAYER_CLS` is a hand-written table and it
+    // is exactly the kind of second answer that drifts: it listed every layer
+    // class EXCEPT `socks`, which is the one role `GearKit.wornRoleByName` exists
+    // to catch ("these three are the roles a name can state unambiguously and a
+    // filing can get wrong"). So the name is asked first, through that seam, and
+    // the table only covers what a name cannot state.
+    t.assert(a.api._isWornLayer('socks', 'Ankle Liner Socks') === true,
+      '_isWornLayer asks the engine about the NAME first, so a socks layer class '
+      + 'missing from the table still reads worn');
+    t.assert(a.api._isWornLayer('socks', 'Wool Socks for Trail Shoes') === true,
+      'and it inherits the engine\'s own socks-before-shoes order, not a new one');
+    t.assert(a.api._isWornLayer('stove', 'Ul Canister Stove') === false,
+      'a non-worn name in a non-worn layer is still carried');
+
+    // 2. THE reported transition: pack a Worn row, and the ghost must carry it.
+    const b = buildCore();
+    const res = b.api.gearPackChecklistMutation('toggle', {
+      name: 'Rain Shell', item: { name: 'Rain Shell', category: 'Clothing', _layer: { cls: 'shell' } },
+      missing: true, inCloset: false, category: 'Clothing', layer: 'shell',
+      countsAs: b.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell' }),
+    });
+    const ghost = res.ghosts['Rain Shell'];
+    t.assert(ghost && ghost.weightType === 'worn',
+      'the ghost payload records Worn, not carry (got ' + JSON.stringify(ghost && ghost.weightType) + ')');
+
+    // 3. …and the row the NEXT render builds reads Worn from that payload alone,
+    //    with no layer heuristic available to rescue it.
+    const c = buildCore({ storage: { td_gear_packed_missing: JSON.stringify({ 'Rain Shell': ghost }) } });
+    const merged = c.api._mergeGhostRows([]);
+    const row = merged.find((it) => (it.name || it.item) === 'Rain Shell');
+    t.assert(row && c.api._countsAs('Rain Shell', row) === 'worn',
+      'THE REPORT: after a reload the packed row is still Worn (got '
+        + (row ? c.api._countsAs('Rain Shell', row) : 'no row') + ')');
+
+  });
+
   await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
     const a = buildCore();
     t.assert(a.api._mustReason({ name: 'Down Parka' }, { tempLow: -6 }).indexOf('Insulation required') !== -1,
@@ -1814,8 +2161,12 @@ async function runTests() {
       'Day Peak is the trip-window MAX of actualHigh: ' + threeDay.dayTemp);
     t.assert(threeDay.tripTempKnown === true && threeDay.hasLive === true,
       'live days payload marks tripTempKnown (best-for / strategyPlan can run)');
+    // `current` is the FLOOR for wind/rain, not the ceiling: these day rows
+    // state no rain or wind of their own, so the live reading stands. When a
+    // day row DOES state one, the window widens - see the "rain and wind are
+    // the TRIP window" group.
     t.assert(threeDay.wind === '7 km/h' && threeDay.precip === '10%',
-      'wind/precip still come from current');
+      'wind/precip fall back to current when no day row states a reading');
 
     const oneDay = withDays(realDays).api._getWeather({ origin: 'Yosemite', durationDays: 1 });
     t.assert(oneDay.tempLow === 8 && oneDay.nightTemp === '8°C',

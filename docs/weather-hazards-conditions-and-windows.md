@@ -27,6 +27,31 @@ We establish a unified, repository-wide contract across all weather consumers:
    - **Zero launch blocking / no acknowledgment gate**.
    - Explicit copy stating the hazard time and relation (e.g. `⚠️ Later today (16:00): Heavy rain up to 80% — after your trip ends (09:00). Caution if delayed.`).
 
+### 2.0 The Insights card's out-of-window advisories (SHIPPED)
+
+`InsightsWidget` emits one advisory per hazard **kind per day**, at that kind's
+worst out-of-window hour, titled with that time as formatted by the owner
+(`WeatherHazards.hazardTimeLabel`, e.g. `Heavy rain up to 100% at Sun Aug 23
+21:00`). Two defects fixed together, because either alone leaves the report
+half-answered:
+
+- **It pushed one advisory per hourly SLOT** — nine cards reading `Later today:
+  Heavy rain up to 86% / 77% / 61% …`. The title dedupe downstream could not
+  help: it keys on the title, and the title carried the varying number.
+- **The copy carried no time.** `Later today` also names a day it cannot know
+  (a day-3 peak is not "later today"), so the leading phrase is gone; the
+  relation stays in the sub-line.
+
+Both shapes now match the Quick-risks owner
+(`js/views/trip-designer/environment.mjs`), which has always reduced its
+out-of-window hours this way. When no time is resolvable the title drops the time
+rather than printing one. Note the branch had **no test coverage at all** before
+this — the widget's suite never installed `window.WeatherHazards`, so
+`isOutWin` could never be true. `InsightsWidget.tests.js` now installs the real
+service and [mutate-outwindow-advisory.cjs](.freebuff/mutate-outwindow-advisory.cjs)
+proves four mutants (peak-vs-last, time dropped, per-slot push restored, owner
+not consulted) are all caught.
+
 ---
 
 ## 2. Single Source of Truth: `src/services/WeatherHazards.mjs`

@@ -120,6 +120,15 @@ function buildDemoSlot() {
 // named binding from it. An undefined `effortGrade` throws inside the engine's
 // guards and silently derives no opportunities — the panel then has nothing to
 // mirror the compact card with.
+// The shared plugin-enabled owner (js/plugin-enabled.mjs). stripEsm drops the
+// widget's import, so the REAL module is installed here exactly as the pitch
+// scorers and the hazards owner are — a missing bridge would leave
+// `isPluginEnabled` undefined in the vm and every celestial/weather gate would
+// throw instead of answering, i.e. the harness would be wrong about the app.
+const pluginEnabledSrc = fs.readFileSync(path.join(__dirname, '../../../js/plugin-enabled.mjs'), 'utf8');
+function installPluginEnabled(sb) {
+  vm.runInContext(stripEsm(pluginEnabledSrc), sb);
+}
 const effortGradeSrc = fs.readFileSync(path.join(__dirname, '../../services/EffortGrade.mjs'), 'utf8');
 function installEffortGrade(sb) {
   vm.runInContext(stripEsm(effortGradeSrc), sb);
@@ -175,6 +184,7 @@ function buildSandbox(opts) {
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   installEffortGrade(sb);
+  installPluginEnabled(sb);
   installPitchScoring(sb);
   return { sandbox: sb };
 }

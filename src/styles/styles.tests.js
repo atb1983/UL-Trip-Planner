@@ -441,6 +441,19 @@ assert(/\.br-card-toggle\s*\{/.test(composedClean),
   assert(reDeclarers.length === 0,
     'no partial re-declares .trip-chip .trip-chip-ico (found: '
       + reDeclarers.map((p) => p.name).join(', ') + ') — one owner, one rule set');
+
+
+// Audit 9.1q: the canonical search field's border measured 1.42:1 against its
+// own surface, and an input has no other affordance, so 1.4.11 applies to it
+// directly. The raise is on THIS rule and not on `--border-strong`, which toasts
+// and widgets also read.
+{
+  const rule = (sharedCss.match(/\.search-input-canonical\s*\{[\s\S]*?\n\}/) || [''])[0];
+  assert(/border:\s*1px solid rgba\(255,\s*255,\s*255,\s*0\.34\)/.test(rule),
+    'the canonical search input border clears 3:1 against its own surface');
+  assert(!/border:[^;]*var\(--border-strong/.test(rule),
+    '…and does not go back through --border-strong, which toasts and widgets also read');
+}
 }
 
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);

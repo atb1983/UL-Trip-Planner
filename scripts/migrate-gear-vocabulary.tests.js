@@ -128,6 +128,93 @@ class SimpleTester {
       'the relocation rule the script uses is the taxonomy’s resolution');
   });
 
+  await tester.group('step 3 — a mispaired pair is re-parented under its owner', (t) => {
+    const sun = migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' });
+    t.assert(sun && sun.category === 'Essentials 🧭' && sun.subcategory === 'Essentials 🧭>Sun Protection',
+      'Clothing 🧥>Sun Protection is re-parented to Essentials 🧭 (the sunscreen report)');
+    // Array shape must survive: the DTO's subcategory is an array, the sheet
+    // cell is a ';'-string, and a shape change corrupts the mirror.
+    const arr = migrateItemFields({ category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Sun Protection'] });
+    t.assert(Array.isArray(arr && arr.subcategory) && arr.subcategory[0] === 'Essentials 🧭>Sun Protection'
+      && arr.category === 'Essentials 🧭', 'an array subcategory stays an array, re-parented');
+    const str = migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection;Clothing 🧥>Navigation' });
+    t.assert(str && str.subcategory === 'Essentials 🧭>Sun Protection;Essentials 🧭>Navigation',
+      "a ';'-joined string stays a string, and every token moves to the one owner");
+    // A mixed value where ONE segment belongs to the item's own category is not
+    // a mispair: `_hasSub` answers "does the sub name a sub of this category"
+    // for any segment, so the taxonomy declines and the migration follows it.
+    t.assert(migrateItemFields({
+      category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection;Clothing 🧥>Socks',
+    }) === null, 'one matching segment makes the whole value the category’s own');
+    // A bare token carries no parent to rewrite — the CATEGORY is corrected but
+    // the token is left byte-identical (no parent is invented), so the write
+    // carries only the category.
+    const bare = migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Sun Protection' });
+    t.assert(bare && bare.category === 'Essentials 🧭' && bare.subcategory === undefined,
+      'a bare sub token is re-parented only in the CATEGORY, never given an invented parent');
+    // Idempotent: the migrated values are already canonical, so a re-run writes
+    // nothing (a staged rollout must be safe to repeat).
+    t.assert(migrateItemFields({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Sun Protection' }) === null,
+      'the migrated pair is already canonical, so a second pass is a no-op');
+  });
+
+  await tester.group('step 3 declines what it cannot decide', (t) => {
+    // A sub the item's OWN category owns is not a mispair.
+    t.assert(migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms' }) === null,
+      "a sub of the item's own category is never moved");
+    // Ambiguity is a real answer: 'Bottoms' is a sub of BOTH Clothing and
+    // Sleep, so a non-owner parent must not be re-parented on a coin flip.
+    const ambiguous = migrateItemFields({ category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Bottoms' });
+    t.assert(ambiguous === null, 'an ambiguous owner (Bottoms: Clothing or Sleep) is declined');
+    // A legacy / distinct label is not canonical, so its group is preserved.
+    t.assert(migrateItemFields({ category: 'Footwear 👟', subcategory: 'Footwear 👟>Sun Protection' }) === null,
+      'a non-canonical category keeps its own group');
+    // A sub no category owns is left alone.
+    t.assert(migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Ankle Liner' }) === null,
+      'an unowned sub token is never re-parented');
+    // THE GUARD: a pair correction re-parents, so a blank category (or a blank
+    // sub) must decline — resolving from the sub alone would fabricate a
+    // category the caller never stated.
+    t.assert(migrateItemFields({ category: '', subcategory: 'Sun Protection' }) === null,
+      'a blank category is not guessed from its sub');
+    t.assert(migrateItemFields({ category: 'Clothing 🧥', subcategory: '' }) === null,
+      'a blank sub has nothing to re-parent');
+    // Malformed / non-object values stay null, exactly like every other step.
+    t.assert(migrateItemFields({ category: 'Clothing 🧥', subcategory: 123 }) === null,
+      'a non-string/array subcategory is not parsed');
+    t.assert(migrateItemFields(null) === null && migrateItemFields('nope') === null,
+      'a non-object item is a no-op');
+    t.assert(migrateItemFields({ category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack' }) === null,
+      'the pack row is the Backpack rules’ own, never re-parented here');
+  });
+
+  await tester.group('step 3 is the taxonomy’s own rule, not a copy', (t) => {
+    const cases = [
+      { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' },
+      { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Navigation' },
+      { category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Stove' },
+      { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks' },
+      { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Ankle Liner' },
+    ];
+    for (const item of cases) {
+      const out = migrateItemFields(item);
+      const ref = GearTaxonomy.correctedCategoryPair(item);
+      const scriptCat = out && out.category !== undefined ? out.category : undefined;
+      const refCat = ref ? ref.category : undefined;
+      t.assert(scriptCat === refCat,
+        `script and GearTaxonomy agree on the pair: ${JSON.stringify(item.subcategory)}`);
+    }
+    // The migration must never MOVE a category that the read side would not:
+    // the storage id it writes is the canonical form of what the READ side
+    // (`resolveCategory`) already answers for that row.
+    for (const item of cases) {
+      const out = migrateItemFields(item);
+      t.assert(out === null || out.category === undefined
+        || out.category === GearTaxonomy.storageId(GearTaxonomy.resolveCategory(item)),
+        `the rewritten category is what resolveCategory already answers: ${JSON.stringify(item.subcategory)}`);
+    }
+  });
+
   const ok = tester.report();
   if (typeof process !== 'undefined' && process.exit) process.exit(ok ? 0 : 1);
 })();

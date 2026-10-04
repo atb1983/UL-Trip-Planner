@@ -180,7 +180,7 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4.8K.
-       charcountMax:   805_000, // raised 790K → 805K (2026-10, Pack Load Map empty state
+       charcountMax:   810_000, // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the
      // raise, so the 790K cap was tripped by ~6.5K. Same reasoning as every prior
      // raise: the bound exists to catch a runaway insertion or an accidental dict

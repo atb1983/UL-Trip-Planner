@@ -6152,8 +6152,18 @@ async function runTests() {
     t.assert(/function _ghostPayload\(opts\)/.test(coreSrc),
       'ONE _ghostPayload builder owns what a ghost stores');
     const payloadWriters = (coreSrc.match(/= _ghostPayload\(/g) || []).length;
-    t.assert(payloadWriters === 4,
-      'all FOUR ghost writers store through it (add / toggle / set / packAll) — found ' + payloadWriters);
+    t.assert(payloadWriters === 5,
+      'all FIVE ghost writers store through it (add / toggle / set / packAll / category) — found ' + payloadWriters);
+    /* A COUNT alone cannot see a SIXTH writer added beside the five, and it
+       cannot see one of the five hand-assembling a payload: the `category`
+       writer (the per-category group-header "Pack all") sat at four-for-four
+       while it built its own `{cat, wt, layer, must, rec}` object literal with
+       no sub and no weightType, so one category Pack All re-filed every
+       placeholder under Clothing and re-typed it Carry (user report). Nothing
+       may assign the ghost map a literal again. */
+    const inlineGhosts = (coreSrc.match(/ghosts\[[^\]]+\] = \{/g) || []).length;
+    t.assert(inlineGhosts === 0,
+      'no ghost writer hand-assembles its payload as an object literal — found ' + inlineGhosts);
     t.assert(!/cat: (opts\.category|meta\.category) \|\| 'Clothing'/.test(coreSrc),
       "no writer seeds the category from a bare 'Clothing' literal any more");
     t.assert(!/cat: opts\.category \|\| 'Clothing',[\s\S]{0,400}?weightType/.test(coreSrc),

@@ -15821,6 +15821,53 @@ async function runTests() {
         'Done closes the anatomy modal');
     }
 
+    // 6b. The anatomy dresses from the LIVE SIMULATOR's projection, not the
+    //     closet alone: with an empty closet every required layer is answered
+    //     by the catalog, and those chips must carry the shared
+    //     not-in-closet identity instead of vanishing (user report: the
+    //     Simulated Layering Anatomy "is not able to show Not in closet
+    //     elements … it should (live simulator)").
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ cachedGearItems: [] }));
+      // Anti-no-op precondition: without the real catalog this case would be a
+      // statement about the sandbox rather than about the panel.
+      t.assert(win.GearKit && win.GearKit.SUGGEST, 'the real gear catalog is loaded (precondition)');
+      const slot = mount(win);
+      // The catalog only answers for a strategy that consults it (Manual is the
+      // unfiltered closet view), so the simulator's own mode is a precondition.
+      setMode(slot, 'recommended');
+      slot.querySelector('#btn-open-sim-anatomy').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-anatomy') }));
+      const modal = slot.querySelector('#anatomy-modal');
+      t.assert(modal !== null && !modal.hasAttribute('hidden'), 'anatomy modal opens with an empty closet');
+      // Coldest band: the requirement ladder asks the closet for the most
+      // layers, so the catalog's picks are exactly what the mannequin must show.
+      const lt0 = modal.querySelector('[data-anatomy-band="lt0"]');
+      if (lt0) lt0.dispatchEvent(evt('click', { target: lt0 }));
+      const after = slot.querySelector('#anatomy-modal');
+      const chips = after.querySelectorAll('.ana-chip');
+      const ghosts = after.querySelectorAll('.ana-chip--ghost');
+      t.assert(chips.length >= 1,
+        'the mannequin renders layer chips for the empty closet (got ' + chips.length + ')');
+      t.assert(ghosts.length >= 1,
+        'a layer the closet cannot answer still shows the catalog pick on the mannequin (got ' + ghosts.length + ' ghost chips)');
+      t.assert(after.querySelector('.gop-b-miss-ico') !== null,
+        'a not-in-closet mannequin chip carries the shared miss icon (not colour alone)');
+      t.assert(ghosts[0] && /Not in your closet/.test(ghosts[0].getAttribute('title') || ''),
+        'the ghost chip titles through the shared notInClosetTitle string (got '
+          + (ghosts[0] ? ghosts[0].getAttribute('title') : 'null') + ')');
+      // The gap warning is about the OWNED kit: a catalog suggestion must not
+      // silence it, or the badge and the chip would contradict each other.
+      const gap = after.querySelector('.ana-gap-badge');
+      t.assert(gap !== null && allText(gap).indexOf('gaps') !== -1,
+        'an owned-empty layer keeps its gap warning even when the catalog offers a pick');
+    }
+
     // 6c. The Pack Load Map button sits in the SAME Explore card as the other
     //     two deep dives, and a click reaches the map through the
     //     `window.GearLoadMap` bridge. This panel is an INLINED include and
@@ -16961,6 +17008,19 @@ async function runTests() {
     const chips = slot.querySelector('#gop-act-chips');
     t.assert(chips !== null && !chips.hasAttribute('hidden'),
       'activity chips row is visible when the plugin is off');
+    // ...but the row is NOT allowed to offer a filter that cannot filter. With
+    // the plugin off the axis IS the single 'any' pseudo-activity and _refresh
+    // has already forced _activeAct back to 'all', so an ✨ Any Activity chip
+    // beside 🌐 All is a control that changes nothing (user report). One chip
+    // remains, and it is the active one.
+    t.assert(slot.querySelectorAll('[data-gop-act="any"]').length === 0,
+      'the ✨ Any Activity chip is not offered when the plugin is off (it IS the axis)');
+    t.assert(slot.querySelectorAll('[data-gop-act]').length === 1,
+      'only 🌐 All remains in the row when the plugin is off (got '
+        + slot.querySelectorAll('[data-gop-act]').length + ')');
+    const offAll = slot.querySelector('[data-gop-act="all"]');
+    t.assert(offAll !== null && /(^|\s)active(\s|$)/.test(offAll.getAttribute('class') || ''),
+      'the surviving All chip is the ACTIVE one, so the row is never left with nothing selected');
     // The sim is gated to Recommended/Ultralight — switch modes first.
     let ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
@@ -17007,8 +17067,30 @@ async function runTests() {
     win2.GearOptimizerPanel.mount(slot2, {});
     t.assert(!slot2.querySelector('#gop-act-chips').hasAttribute('hidden'),
       'activity chips return when the plugin is enabled');
+    // All + Hiking/Walk/Running/Cycling. The count is the point: dropping the
+    // chip is gated on the plugin, not on the axis being short, so the full
+    // axis must come back intact (and must not resurrect an 'any' chip).
+    t.assert(slot2.querySelectorAll('[data-gop-act]').length === 5,
+      'the full axis returns when the plugin is enabled (All + 4, got '
+        + slot2.querySelectorAll('[data-gop-act]').length + ')');
     t.assert(slot2.querySelectorAll('[data-act-opt]').length === 5,
       'simulator activity picker returns all 5 options (All + 4 activities)');
+    // 5. The OTHER producer of the same inert 'any' pseudo-activity, with the
+    //    plugin ON: an activity-independent category (Companion / Sleep). It is
+    //    gated for the same reason, and 'All' is again the only chip.
+    const win3 = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Sleep' }[k] || null), setItem() {}, removeItem() {} },
+      cachedGearItems: ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot3 = createMockElement('div');
+    win3.GearOptimizerPanel.mount(slot3, {});
+    t.assert(slot3.querySelectorAll('[data-gop-act]').length === 1,
+      'the any-activity chip is gone on an activity-independent category too, with the plugin ON (got '
+        + slot3.querySelectorAll('[data-gop-act]').length + ')');
   });
 
   await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack recommends the SAME GearKit picks', async (t) => {

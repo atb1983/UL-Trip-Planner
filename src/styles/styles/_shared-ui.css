@@ -29,7 +29,12 @@
   width: 100%;
   padding: 14px 40px 14px 36px;
   background: var(--surface, rgba(0, 0, 0, 0.35));
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  /* An input's border IS its affordance — there is no icon or underline to
+     fall back on — so 1.4.11 applies to it directly. `--border-strong`
+     (0.12) measured 1.42:1 against the surface under these fields. The bump is
+     on THIS rule rather than on the token, because toasts and widgets read
+     `--border-strong` too and are not part of this fix. */
+  border: 1px solid rgba(255, 255, 255, 0.34);
   border-radius: var(--radius, 12px);
   color: var(--text-primary, #f8fafc);
   font-size: 14px;

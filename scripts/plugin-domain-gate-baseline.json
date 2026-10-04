@@ -1,0 +1,603 @@
+{
+  "version": 1,
+  "updated": "2026-10-04T04:50:30.412Z",
+  "note": "UI surfaces that derive content from a plugin's domain without consulting that plugin's enabled check. Regenerate with `node scripts/audit-plugin-domain-gate.mjs --update` only after a deliberate migration. The growth gate fails on any NEW offender or any NEW provider on a listed one.",
+  "entries": [
+    {
+      "file": "js/components/map-leaflet/preview.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/custom-activity.mjs",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "EffortGrade"
+      ]
+    },
+    {
+      "file": "js/elevation-profile.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/gear-exporter.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/gps-trail.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/pace-engine.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/route-exporter.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/route-importer.mjs",
+      "plugin": "activities",
+      "kind": "ungated-site",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "js/route-importer.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/trip-route-reconcile.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/activity.mjs",
+      "plugin": "activities",
+      "kind": "ungated-site",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/draft.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/environment.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherHazards"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/form.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/inspector.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/inspector.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/inspector.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherHazards"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/map.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/offline.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/state.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/triggers.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/weather.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/what.mjs",
+      "plugin": "insights",
+      "kind": "ungated-file",
+      "providers": [
+        "TripOpportunityEngine"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/wiring.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/components/GearEditDialog.html",
+      "plugin": "activities",
+      "kind": "ungated-site",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "src/components/mapLeaflet.js",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/components/TimeOfDayBackdrop.html",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "LunarUtils"
+      ]
+    },
+    {
+      "file": "src/components/TripDialerCompanionCard.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/components/TripMapPreviewCard.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/onboarding/Onboarding_Welcome.html",
+      "plugin": "gearManager",
+      "kind": "ungated-site",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/panels/BriefingPanel.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/panels/DiscoveryPanel.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/panels/FavouritesPanel.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/panels/GearOptimizerPanel.mjs",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "src/panels/HistoryPanel.mjs",
+      "plugin": "activities",
+      "kind": "ungated-site",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "src/panels/MapPanel.mjs",
+      "plugin": "activities",
+      "kind": "ungated-site",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "src/panels/PitchGuidePanel.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "atComputeLunarPhase"
+      ]
+    },
+    {
+      "file": "src/panels/PitchGuidePanel.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/panels/PitchGuidePanel.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/panels/SavedRoutesPanel.mjs",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "CustomActivity"
+      ]
+    },
+    {
+      "file": "src/panels/SkytimePanel.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "LunarUtils"
+      ]
+    },
+    {
+      "file": "src/panels/SkytimePanelRender.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "LunarUtils"
+      ]
+    },
+    {
+      "file": "src/views/active-trip/state.mjs",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "EffortGrade"
+      ]
+    },
+    {
+      "file": "src/views/ActiveTripView.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-site",
+      "providers": [
+        "LunarUtils"
+      ]
+    },
+    {
+      "file": "src/views/ActiveTripView.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-site",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/ActiveTripView.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/ActiveTripView.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherHazards",
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/DashboardView.mjs",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "EffortGrade"
+      ]
+    },
+    {
+      "file": "src/views/DashboardView.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/index-shell.html",
+      "plugin": "activities",
+      "kind": "ungated-file",
+      "providers": [
+        "EffortGrade"
+      ]
+    },
+    {
+      "file": "src/views/index-shell.html",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "LunarUtils"
+      ]
+    },
+    {
+      "file": "src/views/index-shell.html",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/index-shell.html",
+      "plugin": "insights",
+      "kind": "ungated-file",
+      "providers": [
+        "TripOpportunityEngine"
+      ]
+    },
+    {
+      "file": "src/views/index-shell.html",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherHazards"
+      ]
+    },
+    {
+      "file": "src/views/widgets/ActiveTripFullWidget.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-site",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/widgets/ActiveTripFullWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/widgets/ActiveTripFullWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherHazards",
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/GearPackCore.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/widgets/GearPackCore.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/GearPackRender.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/widgets/InsightsWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherHazards",
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/JournalFullWidget.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-file",
+      "providers": [
+        "atComputeLunarPhase"
+      ]
+    },
+    {
+      "file": "src/views/widgets/JournalFullWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/widgets/PitchFullWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/PitchWidget.mjs",
+      "plugin": "celestial",
+      "kind": "ungated-site",
+      "providers": [
+        "atComputeLunarPhase"
+      ]
+    },
+    {
+      "file": "src/views/widgets/PitchWidget.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/widgets/PitchWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/ScoreFullWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/ScoreWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/TripDialerFullWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/widgets/TripDialerWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-site",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/views/widgets/TripDialerWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherHazards",
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/WeatherFullWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-file",
+      "providers": [
+        "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/WeatherTimelineWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    }
+  ]
+}

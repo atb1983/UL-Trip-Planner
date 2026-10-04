@@ -1020,6 +1020,41 @@ function run() {
   assert.ok(keys({ tempLow: 5, tempHigh: 5, wind: 0, rain: 19 }).indexOf('gear.trigger.rainy') === -1, '19% is below the advisory rain');
   assert.ok(keys({ tempLow: 5, tempHigh: 5, wind: 0, rain: 20 }).indexOf('gear.trigger.rainy') !== -1, '20% (the advisory rain) triggers Rainy');
 
+  // ── Sun is a CONDITION, not a temperature proxy ─────────────────────────
+  // Reported: a cloudy, rainy 23 °C trip wore "… UV · Sun protection" beside the
+  // Rainy pill describing the same day. The badge fired on `tHigh >= 20` alone,
+  // consulting no cloud, no rain and no UVI — a claim about a reading the app never
+  // took, while the engine's own sunscreen rule is a UV INDEX.
+  assert.equal(th.sunUvi, fixtureTh.uv.sunscreenMinUvi,
+    'the UV badge reads weatherTriggers.thresholds.uv.sunscreenMinUvi (not a second number)');
+  const WET = { tempLow: 12, tempHigh: 23, wind: 14, rain: 100, uvi: 1 };
+  assert.ok(keys(WET).indexOf('gear.trigger.uv') === -1,
+    'THE REPORT: a 23°C downpour with UVI 1 states no sun protection');
+  assert.ok(keys(WET).indexOf('gear.trigger.rainy') !== -1,
+    '...and still states Rainy, because the pills are a SET');
+  // The fallback is only for a payload that states NO uvi at all — widening is
+  // never narrowing, so a forecast without the reading keeps the old behaviour
+  // rather than silently losing the sun hat it has always shown.
+  assert.ok(keys({ tempLow: 12, tempHigh: 23, wind: 0, rain: 0 }).indexOf('gear.trigger.uv') !== -1,
+    'no UVI in the payload at all falls back to the 20°C temperature rule');
+  assert.ok(keys({ tempLow: 12, tempHigh: 19, wind: 0, rain: 0, uvi: 2 }).indexOf('gear.trigger.uv') === -1,
+    'a stated low UVI suppresses it on a mild day too (the reading wins)');
+  assert.ok(keys({ tempLow: 12, tempHigh: 19, wind: 0, rain: 0, uvi: 8 }).indexOf('gear.trigger.uv') !== -1,
+    '...and a stated high UVI states it below 20°C as well');
+  // Coexistence is the point: a sunny morning and a rainy afternoon is BOTH.
+  const bothKeys = keys({ tempLow: 12, tempHigh: 23, wind: 16, rain: 80, uvi: 9 });
+  assert.ok(bothKeys.indexOf('gear.trigger.uv') !== -1 && bothKeys.indexOf('gear.trigger.rainy') !== -1
+      && bothKeys.indexOf('gear.trigger.windy') !== -1,
+    'a sunny-then-rainy-then-windy trip states UV, Rainy AND Windy together');
+  // The badge now states the reading it claims (the value column), so it cannot
+  // claim a UV index it never measured.
+  const uvBadge = k.triggerBadges({ tempLow: 12, tempHigh: 23, wind: 0, rain: 0, uvi: 8 },
+    { hasWeather: true }).filter((b) => b.key === 'gear.trigger.uv')[0];
+  assert.equal(uvBadge.value, 'UVI 8', 'the UV badge states the UVI it read');
+  const uvFallback = k.triggerBadges({ tempLow: 12, tempHigh: 23, wind: 0, rain: 0 },
+    { hasWeather: true }).filter((b) => b.key === 'gear.trigger.uv')[0];
+  assert.equal(uvFallback.value, 'Sun protection', 'the no-UVI fallback keeps the translated wording (it has no number to state)');
+
   // Min/Max are DATA, not triggers: they must not suppress the neutral pill,
   // or every trip that merely has temperatures would lose it.
   assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }).indexOf('gear.trigger.nominal') !== -1,

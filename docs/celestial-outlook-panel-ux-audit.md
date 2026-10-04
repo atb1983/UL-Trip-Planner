@@ -334,3 +334,32 @@ Now there is one:
 - **Removed:** the `celestial-planet-visibility` sub-panel, the `#cel-solar-context-toggle` button and its mount wiring, the two duplicated `planetInspectButtons` loops, and the dead `.cel-solar-context-toggle` / `.cel-solar-context-detail-*` / `.cel-planet-visibility-*` CSS. The card summary now reads "Tonight · {n} objects visible tonight" (`panel.celestial.objectsTonight`) instead of a planets-only count. The i18n keys orphaned by the removal (`showDetails`, `hideDetails`, `planetVisibility`, `noPlanetsVisible`, `planetsVisible`, `deepSkyCount`) were dropped from both locales; `objectsTonight` and `noTonightTargets` replaced them.
 
 The generic `globalOpenWidgetFullPanel` resolver was already fail-safe (it returns `false` when no `Full` widget is registered), so no other surface needed guarding.
+
+### 12.10 Fixed — the Insights card's Starlink tip is celestial-gated
+
+User report: with Celestial Outlook switched off, the dashboard Insights card
+still rendered `🛰️ Starlink pass tonight · 06:19 — 8 passes predicted. Look up
+after dusk — trains of satellites may be visible.` The seam already existed in
+that file — `isCelestialPluginEnabled()` gates the lunar advisories inside
+`fetchLunarData` — and the Starlink block was the one sky advice that never
+asked it, so the card advertised a surface the user had turned off. It now does.
+
+**Follow-up (2026-10-04): seven copies of that seam, now one owner.** The reason
+this slipped through is that the seam existed as a *private copy per file*:
+InsightsWidget and InsightsFullWidget each carried three
+(`isWeatherPluginEnabled()` / `isCelestialPluginEnabled()` /
+`isPitchPluginEnabled()`) and PitchWidget and PitchFullWidget each carried a
+`_isCelestialEnabled()` — seven byte-identical copies of one nine-line
+function. Seven copies are seven places to forget to ask, and this one was
+forgotten. All seven are now the single owner `js/plugin-enabled.mjs`
+(`isPluginEnabled('celestial')`), preserving the exact ordering: the shared
+effective gate first, then the persisted `plugin_celestial` key, fail-open. The
+gate that finds this bug class is `npm run audit:plugin-domain-gate` — see
+[docs/plugin-domain-gate.md](plugin-domain-gate.md).
+
+Tested in `src/views/widgets/InsightsWidget.tests.js` ("Starlink pass advisory is
+gated on the celestial plugin"), which asserts the advisory DOES render with the
+plugin on as a precondition — a gate test whose positive case never fires is
+green for the wrong reason — and is absent with it off.
+`.freebuff/mutate-starlink-gate.cjs` proves both halves (gate removed, gate
+pinned true) fail.

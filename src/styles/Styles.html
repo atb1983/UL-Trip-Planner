@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-30T19:14:36.515Z
+  Generated: 2026-10-04T05:18:02.885Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -52,7 +52,7 @@ button, input, select, textarea, label, form { margin: 0; }
 <style>
 @font-face {
   font-family: 'Inter';
-  src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+  src: url('/assets/fonts/Inter-Variable.woff2') format('truetype-variations');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -60,7 +60,7 @@ button, input, select, textarea, label, form { margin: 0; }
 
 @font-face {
   font-family: 'Sora';
-  src: url('/assets/fonts/Sora-Variable.woff2') format('woff2-variations');
+  src: url('/assets/fonts/Sora-Variable.woff2') format('truetype-variations');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -10116,7 +10116,12 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   width: 100%;
   padding: 14px 40px 14px 36px;
   background: var(--surface, rgba(0, 0, 0, 0.35));
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  /* An input's border IS its affordance — there is no icon or underline to
+     fall back on — so 1.4.11 applies to it directly. `--border-strong`
+     (0.12) measured 1.42:1 against the surface under these fields. The bump is
+     on THIS rule rather than on the token, because toasts and widgets read
+     `--border-strong` too and are not part of this fix. */
+  border: 1px solid rgba(255, 255, 255, 0.34);
   border-radius: var(--radius, 12px);
   color: var(--text-primary, #f8fafc);
   font-size: 14px;

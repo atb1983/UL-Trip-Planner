@@ -56,7 +56,7 @@ const gpx = surface.buildGpx({
   name: 'A & B <loop>',
   waypoints: [{ lat: 40, lon: -3, name: 'Start & "end"', elev: 1200.44 }],
 });
-check(gpx.indexOf('creator="UL Trip Planner"') !== -1,
+check(gpx.indexOf('creator="Trip Dialer"') !== -1,
   'buildGpx writes the canonical GPX creator');
 check(gpx.indexOf('A &amp; B &lt;loop&gt;') !== -1 && gpx.indexOf('Start &amp; &quot;end&quot;') !== -1,
   'buildGpx escapes user-controlled names in XML text');
