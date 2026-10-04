@@ -3774,12 +3774,13 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const rec = rowsVsCount(sb, slot);
-    // 29 since the hot bands' just-in-case windbreaker joined the plan: it is a
-    // RECOMMENDED plan layer at 15–18 °C and >18 °C, so it gap-fills a row here
-    // exactly as it does in the optimizer's matrix. The count is the sum of three
-    // published things, so it moves when a published thing moves.
-    t.assert(rec.rows === 29,
-      'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
+    // 30 since the phone joined the plan: it is a base Essentials role, so it
+    // gap-fills a row here exactly as it does in the optimizer's matrix. (29
+    // before it, which is where the just-in-case windbreaker took the count.)
+    // The count is the sum of three published things, so it moves when a
+    // published thing moves.
+    t.assert(rec.rows === 30,
+      'Recommended draws 30 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
     t.assert(rec.progress.total === rec.rows,
       'the counter states those same 28 rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
     // The derived hydration rows are part of the list, so they are part of the
@@ -5748,6 +5749,114 @@ async function runTests() {
       'ghost does NOT land in the Clothing group');
   });
 
+  await tester.group('the phone is a recommendation: Essential in Recommended, optional in Ultralight', (t) => {
+    // The phone is a base Essentials role, so it gap-fills a row like any other
+    // recommendation — and its TIER is the mode-scoped part: Recommended
+    // requires it, Ultralight offers it without requiring it.
+    //
+    // Asserted on the REASON, not the badge: both engine tiers paint the same
+    // ✨ chip by design (`GearPackRender._recBadge` — "both engine tiers land on
+    // the same badge"), so a badge assertion could not tell Essential from
+    // Recommended and would have passed for either. The severity WORD is what a
+    // reader actually reads, and it comes from `_kitRecReason`'s own tier.
+    const mountIn = (strategy) => {
+      const sb = buildSandbox({
+        gear: [],
+        storage: {
+          'td_gear_pack_strategy': strategy,
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, tempHigh: 15, tempLow: 5 }),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    };
+    const rowOf = (html) => {
+      const at = html.indexOf('data-gp-missing="Mobile Phone"');
+      if (at === -1) return '';
+      const start = html.lastIndexOf('<div class="gp-item', at);
+      const next = html.indexOf('<div class="gp-item', at);
+      return html.slice(start, next === -1 ? html.length : next);
+    };
+
+    const mustHtml = mountIn('recommended');
+    const mustRow = rowOf(mustHtml);
+    t.assert(mustRow !== '', 'PRECONDITION: Recommended recommends a Mobile Phone row');
+    // Word-bounded on purpose. `/Essential/` also matches the CATEGORY LABEL
+    // "Essentials", which is on every row in this group — the loose pattern
+    // passed the positive half for the wrong reason and failed the negative one
+    // for no reason at all.
+    t.assert(/\bEssential\b/.test(mustRow),
+      'Recommended states the phone as Essential (got: ' + mustRow.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 130) + ')');
+    t.assert(groupHtml(mustHtml, 'Essentials').indexOf('data-gp-missing="Mobile Phone"') !== -1,
+      '…and it lives in the Essentials group, beside the map');
+
+    const ultralightRow = rowOf(mountIn('ultralight'));
+    t.assert(ultralightRow !== '', 'PRECONDITION: Ultralight still advises a Mobile Phone row');
+    t.assert(!/\bEssential\b/.test(ultralightRow),
+      'Ultralight does NOT state the phone as Essential — the mode demotes the tier (row: '
+      + ultralightRow.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) + ')');
+    t.assert(/\bRecommended\b/.test(ultralightRow),
+      '…it states it as Recommended instead');
+    // The negative half of the same claim, stated on the OTHER side: the mode
+    // must not have removed the role either, or "optional" would be a euphemism
+    // for "gone".
+    t.assert(/NOT IN CLOSET|data-gp-missing/.test(ultralightRow),
+      'Ultralight still renders the phone as a gap-fill recommendation');
+  });
+
+  await tester.group('Packing an Other-category NOT-IN-CLOSET row keeps it under Other (not Clothing)', (t) => {
+    // 'Other' is BOTH a canonical pack category (`SUGGEST['Other']` — the
+    // multi-tool, the pack liner) AND `_catOfItem`'s unknown fallback, so the
+    // two writers that treated "resolved to Other" as "resolved to nothing"
+    // filed a packed Other placeholder under Clothing (user report: the
+    // Multi-tool row is painted under Other and lands in the Clothing
+    // section the moment it is packed). An EXPLICIT category is a real
+    // answer at both ends of that ambiguity.
+    const sb = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, tempHigh: 15, tempLow: 5 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const otherHtml = groupHtml(slot._innerHTML, 'Other');
+    const m = otherHtml.match(/data-gp-missing="([^"]+)"/);
+    t.assert(m && m[1], 'the Other group renders at least one NOT-IN-CLOSET recommendation row');
+    const recName = m ? m[1] : '';
+    t.assert(recName === 'Multi-tool', "the sandbox's Other recommendation is the catalog's Multi-tool (got '" + recName + "')");
+
+    const card = slot._card;
+    const cbTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-cb]') return null;
+        if (sel === '[data-gp-cb-pack]') {
+          return {
+            getAttribute: function () { return null; },
+            closest: function (s2) {
+              if (s2 === '[data-gp-missing]') return { getAttribute: function () { return recName; } };
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: cbTarget });
+    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ghostMap[recName] && ghostMap[recName].cat === 'Other',
+      "packing the Other row ghosts under 'Other' (got " + JSON.stringify(ghostMap[recName] && ghostMap[recName].cat) + ')');
+    const after = slot._innerHTML;
+    t.assert(groupHtml(after, 'Other').indexOf('data-gp-item="' + recName + '"') !== -1,
+      'the packed ghost stays inside the Other group');
+    t.assert(groupHtml(after, 'Clothing').indexOf('data-gp-item="' + recName + '"') === -1,
+      "the ghost does NOT land in the Clothing group");
+  });
+
   await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {
     // 1. Reload: mount again with ONLY the closet (no lastApiResult). The
     //    persisted ghost must be merged back into the list as a real row.
@@ -6407,8 +6516,15 @@ async function runTests() {
       'Pack All records each row Counts-As, so a bulk pack cannot reset its type');
     t.assert(!/category: gm\.category \|\| \(gm\._layer && gm\._layer\.cat\) \|\| 'Clothing'/.test(widgetSrc),
       "Pack All no longer seeds the category from a bare 'Clothing' literal");
-    t.assert(/category: _catOfItem\(gm\)/.test(widgetSrc),
-      'Pack All records the RESOLVED category, like the row checkbox does');
+    // `_catOfItem` answers 'Other' both for a row that IS Other and for a row it
+// could not classify, and a bulk pack that forwards the RESOLVED value claims
+// Other on behalf of rows that have no category — the same seed this guard
+// exists to keep out. `_statedCategory` resolves it, but only when the row
+// actually states one.
+    t.assert(/category: _statedCategory\(gm\)/.test(widgetSrc),
+      'Pack All records the row\'s STATED category, like the row checkbox does');
+    t.assert(/category: \(matchItem && _statedCategory\(matchItem\)\) \|\| undefined/.test(widgetSrc),
+      'and so does the row checkbox — neither forwards a classification FALLBACK as an answer');
   });
 
   await tester.group('Counts-as pill stays on ONE row: min-width + nowrap, never a fixed width', (t) => {
@@ -10717,12 +10833,12 @@ async function runTests() {
     // the contract "the badge counts the list beside it". It flips to ✓ Packed
     // once everything in the list is packed.
     //
-    // The denominator is 23, not 22, because the engine now recommends a pack
-    // at EVERY shape: a day trip draws one more recommendation row (the daypack)
-    // than it used to, and the badge counts the rows beside it. The count is a
-    // consequence of the row set, so it moves when the row set legitimately
-    // changes — this is not a drift, it is the assertion tracking reality.
-    t.assert(slot._innerHTML.indexOf('2/23 packed') !== -1,
+    // The denominator is 24: the engine recommends a pack at EVERY shape (a day
+    // trip draws the daypack), and the phone is a base Essentials role that
+    // gap-fills like any other recommendation row. The count is a consequence
+    // of the row set, so it moves when the row set legitimately changes — this
+    // is not a drift, it is the assertion tracking reality.
+    t.assert(slot._innerHTML.indexOf('2/24 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
@@ -10800,10 +10916,10 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    // 21, not 20: the engine now recommends a pack at every shape, so a day
-    // trip's drawn row set is one larger (the daypack). Same contract as the
-    // badge above — the count follows the rows the list actually draws.
-    t.assert(/gp-mini-label">2\/21 packed/.test(slot._innerHTML),
+    // 22: the engine recommends a pack at every shape (the daypack), and the
+    // phone is a base Essentials role that gap-fills a row. Same contract as
+    // the badge above — the count follows the rows the list actually draws.
+    t.assert(/gp-mini-label">2\/22 packed/.test(slot._innerHTML),
       'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');

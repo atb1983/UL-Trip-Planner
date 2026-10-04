@@ -1194,6 +1194,25 @@ const run = async () => {
     ok(m.wornCount === 2, 'the fixture really does carry two WORN rows (' + m.wornCount + ')');
     ok(m.totalG === 1100 + 700, 'and the worn weight is in NONE of the bag numbers (' + m.totalG + ' g carried)');
 
+    /* (d) THE BAG IS NOT INSIDE THE BAG. `Kestrel 48` is packed, is the pack the
+       figure is drawn as, and was a row like any other — so it was PLACED: the
+       shell appeared inside its own core (user report). Its GRAMS are still
+       carried (`totalG` above is unchanged by this), because a comfort load is a
+       weight question and includes the container; only the placement goes. */
+    ok(!m.rows.some((r) => r.name === 'Kestrel 48'),
+      'the packed backpack is not a placed row — it is the shell, not contents');
+    ok(!Object.keys(m.byZone).some((z) => (m.byZone[z].rows || []).some((r) => r.name === 'Kestrel 48')),
+      'and it belongs to no zone, so no zone sum, share or count includes it');
+    ok(m.totalG === 1100 + 700,
+      'its grams still count as carried weight (got ' + m.totalG + ' g)');
+    ['outside', 'both', 'inside'].forEach((mode) => {
+      const h = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode });
+      ok(!/data-row="Kestrel 48"/.test(h),
+        '`' + mode + '`: the figure draws no item block for the pack itself');
+      ok(!/glm-row[^\"]*"?[^>]*>\s*Kestrel 48|Kestrel 48[\s\S]{0,80}?data-zone-row/.test(h),
+        '`' + mode + '`: and the bag list does not list the bag as zone contents');
+    });
+
     /* (c) THE FIGURE is drawn in EVERY mode, including `Inside`: it is the one
        statement on this scene that is true whichever side of the pack you are
        looking at — and the confusion it removes ("why is the clothing missing?")

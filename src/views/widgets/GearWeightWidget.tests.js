@@ -316,6 +316,52 @@ async function runTests() {
       'a re-mounted card re-applies the stored collapsed state (numbers keep updating underneath)');
   });
 
+  await tester.group('a WORN and a CONSUMABLE ghost land in their OWN bars (not the carry bar)', (t) => {
+    // The breakdown's three bars are read from each row's type. `_withGhostRows`
+    // rebuilds a packed placeholder from the ghost store, and it used to copy
+    // only the name, the category and the weight — so the ghost's own
+    // `weightType` was DROPPED, and a placeholder the user had explicitly
+    // packed as Worn or Consumable fell through to the carry bar. Their grams
+    // were in the card, in the wrong segment (user report: the Weight Breakdown
+    // cannot show worn ghost items even when they are marked as such, nor the
+    // consumables).
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Sun Hoody': true, 'Freeze-Dried Meal': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Sun Hoody': { cat: 'Clothing', wt: 180, weightType: 'worn' },
+          'Freeze-Dried Meal': { cat: 'Cook & Hydration', wt: 320, weightType: 'consumable' },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+    const barValue = (label) => {
+      const at = html.indexOf(label);
+      if (at === -1) return '';
+      const seg = html.slice(at, at + 400);
+      const m = seg.match(/([0-9,]+) g<\/span>/);
+      return m ? m[1] : '';
+    };
+    t.assert(/NOT IN CLOSET|Sun Hoody/.test(html) || barValue('Worn &amp; Carried') !== '',
+      'PRECONDITION: the ghosts are in the card at all');
+    t.assert(barValue('Worn &amp; Carried') === '180',
+      'the WORN ghost adds 180 g to the Worn bar (got ' + barValue('Worn &amp; Carried') + ' g)');
+    t.assert(barValue('Consumables Food/Water') === '320',
+      'the CONSUMABLE ghost adds 320 g to the Consumables bar (got ' + barValue('Consumables Food/Water') + ' g)');
+    t.assert(barValue('Packable Base') === '1,200',
+      'and neither one leaks into the carry bar (got ' + barValue('Packable Base') + ' g)');
+    // The BPW hero is CARRY only (worn + consumable excluded) — so a ghost that
+    // leaked into carry would have inflated it too. 1,200 g = the tent alone.
+    t.assert(html.indexOf('>1.20</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'the BPW hero still counts the carry bar only — a worn ghost never inflates it');
+  });
+
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {

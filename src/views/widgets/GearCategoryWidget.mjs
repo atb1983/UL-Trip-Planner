@@ -30,7 +30,7 @@
 // the same neutral grey as Other. One rule, shared: this card and the pack
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
-  _getGhostPacked, _ghostWeight, gearRowWeight, _packedKeySet, _packedKeyHas, _normGearName,
+  _getGhostPacked, _ghostRow, gearRowWeight, _packedKeySet, _packedKeyHas, _normGearName,
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
@@ -126,13 +126,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           if (seen[gk]) continue;
           seen[gk] = 1;
           var gd = ghostMap[gk];
-          // Asked of the shared seam, not read straight off the stored row: a
-          // placeholder persisted at 0 g (the quick-add writer had no fallback)
-          // otherwise makes this card DEGENERATE — every share rounds to 0%
-          // and the bar falls into its neutral zero-weight placeholder, which
-          // is what the user was looking at. Nothing to migrate: the weight is
-          // resolved at read time, so rows already on disk recover immediately.
-          items.push({ name: gk, item: gk, weight: _ghostWeight(gd, gk), category: (gd && gd.cat) || undefined, _ghost: true });
+          // Built by Core's `_ghostRow`, not here: this surface's private literal is one
+          // of the four the owner replaced, and two of them omitted `weightType`
+          // — so a placeholder packed as WORN or CONSUMABLE was rebuilt with no
+          // type and any reader that splits the pack by it counted the grams as
+          // CARRY. The weight also resolves through the shared seam rather than
+          // off the stored row: a placeholder persisted at 0 g (the quick-add
+          // writer had no fallback) otherwise makes this card DEGENERATE — every
+          // share rounds to 0% and the bar falls into its neutral zero-weight
+          // placeholder, which is what the user was looking at. Nothing to
+          // migrate: the weight is resolved at read time, so rows already on disk
+          // recover immediately.
+          items.push(_ghostRow(gk, gd));
         }
       }
     } catch (_) {}

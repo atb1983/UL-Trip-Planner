@@ -107,6 +107,11 @@ export const LAYER_TO_ZONE = Object.freeze({
   // crown — what you reach for while moving
   shell: 'crown', first: 'crown', light: 'crown', nav: 'crown', sun: 'crown',
   repair: 'crown', active: 'crown', insulation: 'crown', gloves: 'crown',
+  // A phone goes where a headlamp does: `crown` is "what you reach for while
+  // moving", and a navigation tool is exactly that. It is a separate key from
+  // `nav` rather than a second answer to it — the map and the phone are two
+  // different things a trip can pack, and this table maps a ROLE to a place.
+  phone: 'crown',
   // side — at the pack's edge
   bottle: 'side'
 });
@@ -191,6 +196,9 @@ export const PACK_SHAPE = Object.freeze({
   // block — keeps its form
   pad: 'block', tent: 'block', tarp: 'block', bivy: 'block', ground: 'block',
   cookware: 'block', stove: 'block', 'winter-fuel': 'block', food: 'block', dog: 'block',
+  // A phone is a rigid slab: it keeps its form in the bag rather than filling or
+  // nesting into a gap, so it is a `block` beside the stove and the tent.
+  phone: 'block',
   // nest — drops into the gaps the blocks leave
   accessory: 'nest', shell: 'nest', first: 'nest', light: 'nest', nav: 'nest',
   sun: 'nest', repair: 'nest', active: 'nest', gloves: 'nest', filter: 'nest',

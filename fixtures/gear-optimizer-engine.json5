@@ -222,7 +222,12 @@
       // addLayers row because shape ADDS are skipped in Ultralight, which would
       // have dropped the headlamp from an Ultralight night out too. Its catalog
       // row carries the matching `shapes: ["overnight"]` gate.
-      baseRequiredLayers: ["nav", "first", "light", "sun", "repair"],
+      // `phone` is a base role too: a phone is navigation you carry, on every trip
+      // and at every band. What Ultralight changes is its TIER, not its presence
+      // — `strategyCategoryPolicy.ultralight.Essentials.demoteLayers` moves it
+      // into the optional list, so an Ultralight plan still advises one without
+      // counting it as a requirement.
+      baseRequiredLayers: ["nav", "phone", "first", "light", "sun", "repair"],
       temperatureTiers: [],
       anyOfRule: [],
     },
@@ -277,6 +282,12 @@
     },
     Essentials: {
       nav: ["navigation", "gps", "map", "compass", "inreach", "satellite", "beacon", "altimeter"],
+      // The PHONE is classified apart from `nav` on purpose: an owned "iPhone"
+      // or "Mobile Phone" has to land in the Phone column so it can COVER the
+      // phone role. Folding these words into `nav` would make the closet's own
+      // phone answer for the navigation role instead, and the pack would still
+      // ask for a phone it was already carrying.
+      phone: ["phone", "mobile", "smartphone", "iphone", "cellphone"],
       first: ["first aid", "fak", "medical", "bandages", "blister", "tweezers", "meds", "antiseptic"],
       light: ["headlamp", "lamp", "light", "torch", "lantern", "batteries"],
       repair: ["repair", "tape", "patch", "sewing", "cord", "tenacious tape", "duct tape"],
@@ -307,6 +318,20 @@
         suggestionPicks: {
           cookware: ["suggest-cold-soak-jar"],
         },
+      },
+      // `demoteLayers` — a base role the mode still OFFERS, at the optional
+      // tier. The phone is the case that needed it: a phone is a base Essentials
+      // requirement in Recommended, and an Ultralight plan should still advise
+      // one — as optional, because an Ultralight kit counts every gram and not
+      // everyone carries a phone. `excludeLayers` would have deleted the role
+      // outright (no phone advice at all) and a per-mode catalogue `recommended`
+      // flag would have put the mode vocabulary inside the catalog, which is
+      // what the shared TIER table exists to prevent. A demotion is a TIER
+      // change, never a removal: the layer leaves the required set and joins the
+      // SAME `optional` list `addOptionalLayers` feeds, so every consumer reads
+      // one answer — offered, not required.
+      Essentials: {
+        demoteLayers: ["phone"],
       },
     },
     // Recommended's just-in-case layer: the hot-band windbreaker (user request

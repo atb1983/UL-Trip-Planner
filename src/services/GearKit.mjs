@@ -636,6 +636,7 @@ var LAYER_LABELS = {
   food: 'Food',
   // Essentials.
   nav: 'Navigation',
+  phone: 'Phone',
   first: 'First Aid',
   light: 'Headlamp',
   repair: 'Repair',
@@ -711,6 +712,12 @@ var LAYER_CLASSIFIER = {
   },
   'Essentials': {
     nav: ['navigation', 'gps', 'map', 'compass', 'inreach', 'satellite', 'beacon', 'altimeter'],
+    // The PHONE is classified apart from `nav` on purpose: an owned "iPhone" or
+    // "Mobile Phone" has to land in the Phone column so it can COVER the phone
+    // role. Folding these words into `nav` would make the closet's own phone
+    // answer for the navigation role instead, and the pack would still ask for a
+    // phone it was already carrying.
+    phone: ['phone', 'mobile', 'smartphone', 'iphone', 'cellphone'],
     first: ['first aid', 'fak', 'medical', 'bandages', 'blister', 'tweezers', 'meds', 'antiseptic'],
     light: ['headlamp', 'lamp', 'light', 'torch', 'lantern', 'batteries'],
     repair: ['repair', 'tape', 'patch', 'sewing', 'cord', 'tenacious tape', 'duct tape'],
@@ -953,7 +960,7 @@ var TYPICAL_LAYER_ESTIMATE = {
   carry: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
-  light: 60, repair: 45, sun: 50, other: 100
+  light: 60, repair: 45, sun: 50, other: 100, phone: 220
 };
 
 // '150 g' / '1.1 kg' → grams. Same rule the pack's _parseGrams applies, so a
@@ -1142,7 +1149,12 @@ var LAYER_SETS = {
   // (`shapes: ['overnight']`), because a ladder-only change still left the day
   // projection's SUGGESTIONS naming one — the leak the Backpack row is gated
   // against.
-  'Essentials': { anyOf: [], base: ['nav', 'first', 'light', 'sun', 'repair'], tiers: [] },
+  // `phone` is a BASE role: a phone is navigation you carry, on every trip and
+  // at every band. What is NOT base is its TIER in Ultralight — see
+  // `STRATEGY_CATEGORY_POLICY.ultralight['Essentials'].demoteLayers`, which is
+  // how "must in Recommended, optional in Ultralight" is stated without the
+  // catalogue flag having to know about modes.
+  'Essentials': { anyOf: [], base: ['nav', 'phone', 'first', 'light', 'sun', 'repair'], tiers: [] },
   'Other': { anyOf: [], base: ['Other'], tiers: [] }
 };
 
@@ -1213,6 +1225,23 @@ var STRATEGY_CATEGORY_POLICY = {
     'Cook & Hydration': {
       excludeLayers: ['stove', 'winter-fuel'],
       suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
+    },
+    // `demoteLayers` — A MODE can lower a base role's TIER without removing it.
+    //
+    // The phone is the case that needed this: it is a base Essentials role, so
+    // Recommended requires it, and an Ultralight plan should still OFFER it —
+    // but as optional, because an Ultralight kit counts every gram and not
+    // everyone carries a phone. `excludeLayers` would have deleted the role from
+    // Ultralight entirely (no phone advice at all) and a per-mode catalogue
+    // `recommended` flag would have put the mode vocabulary inside the catalog,
+    // which is exactly what the shared `TIER` table exists to prevent.
+    //
+    // A demotion is a TIER change, never a removal: the layer moves out of `req`
+    // and into the SAME `optional` list `addOptionalLayers` feeds, so every
+    // consumer reads one answer — "offered, not required" — and the surfaces
+    // that paint both lists keep painting both.
+    'Essentials': {
+      demoteLayers: ['phone']
     }
   },
   recommended: {
@@ -1713,6 +1742,23 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
       if (optTrim.length && optTrim.indexOf(optLayer) !== -1) continue;
       if (optBands && optBands.length && optBands.indexOf(tempKey) === -1) continue;
       optional.push(optLayer);
+    }
+  }
+  // THE MODE'S DEMOTIONS — a base role the mode still offers, at the optional
+  // tier. This runs AFTER `req` is final and it REMOVES from `req`, because a
+  // demotion that left the layer in `req` would keep it in every coverage count
+  // ("6/6 layers") while painting it as optional: the exact "one trip, two
+  // answers" split the `optional` list was created to end. Order matters: it is
+  // after the shape trim, so a demotion can never resurrect a role the trip's
+  // length already removed, and it runs on every mode, so a layer the mode
+  // `excludeLayers` already dropped is simply not there to demote.
+  if (policy && policy.demoteLayers && policy.demoteLayers.length) {
+    for (var dl = 0; dl < policy.demoteLayers.length; dl++) {
+      var demoteLayer = policy.demoteLayers[dl];
+      var dReqAt = req.indexOf(demoteLayer);
+      if (dReqAt === -1) continue;
+      req.splice(dReqAt, 1);
+      if (optional.indexOf(demoteLayer) === -1) optional.push(demoteLayer);
     }
   }
   // `reasons` describes what is REQUIRED, so it must not outlive a layer the
@@ -2487,6 +2533,15 @@ var SUGGEST = {
   ],
   'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
+    // The PHONE is its own role, not a second Navigation row. Both surfaces
+    // project ONE item per (category, layer) — `selectStrategyItems` groups on
+    // `category::layer` and the pack's gap-fill keeps one row per layer — so a
+    // second `nav` entry would have made the map and the phone compete for one
+    // slot and only one of them could ever be advised. `phone` is a base ladder
+    // role (REQUIRED); its TIER is demoted to optional in Ultralight by
+    // `STRATEGY_CATEGORY_POLICY`, which is why the `recommended` flag below is
+    // the only tier statement here.
+    { name: 'Mobile Phone',     icon: '📱', layer: 'phone', wt: '220 g', temp: ['any'], act: ['any'], recommended: true },
     { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], recommended: true },
     // Night-out only, because a day trip's plan does not ask for one, so the
     // catalog must not answer with one (the ladder and the catalog read one

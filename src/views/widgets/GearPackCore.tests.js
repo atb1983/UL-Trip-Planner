@@ -2114,6 +2114,63 @@ async function runTests() {
 
   });
 
+  await tester.group("'Other' is a category, not the absence of one (ghost cat/sub agreement)", (t) => {
+    // 'Other' is BOTH a canonical category (SUGGEST['Other'] — the multi-tool,
+    // the pack liner) and `_catOfItem`'s "could not classify" answer. Two
+    // writers read the second meaning where the first was meant, so packing an
+    // Other row filed it under Clothing: the ghost's stored `cat` disagreed
+    // with the section its `sub` files it under (user report).
+    const a = buildCore();
+    t.assert(a.api._statedCategory({ _name: 'Multi-tool', category: 'Other' }) === 'Other',
+      "a row that STATES 'Other' keeps it");
+    t.assert(a.api._statedCategory({ _name: 'Sunscreen', _layer: a.api.LAYERS.sun }) === '',
+      'a row with NO category states none — it must not forward the fallback');
+    t.assert(a.api._statedCategory({ name: 'Sunglasses', category: '', categoryType: 'safety' }) === 'Essentials',
+      'and a categoryType still maps through');
+    t.assert(a.api._ghostCategory({ name: 'Multi-tool', category: 'Other' }, 'Accessories') === 'Other',
+      "a ghost whose row STATES 'Other' stores 'Other', not the Clothing seed");
+    t.assert(a.api._ghostCategory({ name: 'Sunscreen' }, 'Sun Protection') === 'Essentials',
+      '…while a row with no category is still reclassified by its sub');
+
+    // The READ side: a placeholder ALREADY stored under the legacy seed can
+    // only be re-derived from a sub, and the ambiguous ones ('Accessories',
+    // 'Other') resolve straight back to Clothing — so the catalogue the row
+    // came from is what repairs it.
+    const b = buildCore({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Multi-tool': { cat: 'Clothing', sub: 'Other', wt: 110 } }),
+    } });
+    const merged = b.api._mergeGhostRows([]);
+    const row = merged.find((it) => (it.name || it.item) === 'Multi-tool');
+    t.assert(row && row.category === 'Other',
+      "a stored Clothing placeholder for a catalogue 'Other' item reloads under Other (got "
+        + (row && row.category) + ')');
+    t.assert(b.api._catOfItem(row) === 'Other',
+      'and its sub agrees with its category instead of filing it under Clothing');
+
+    const c = buildCore({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Rain Shell': { cat: 'Clothing', sub: 'Shell', wt: 320 } }),
+    } });
+    const shell = c.api._mergeGhostRows([]).find((it) => (it.name || it.item) === 'Rain Shell');
+    t.assert(shell && shell.category === 'Clothing',
+      "the repair is gated on the legacy seed — a real Clothing row stays Clothing (got "
+        + (shell && shell.category) + ')');
+
+    // The BULK writer, which reads the row through `_setRenderedExtraRows` and
+    // not through the checkbox's own row object. Pack All with no names walks
+    // the universe and registers a ghost for every row the list PUBLISHED.
+    const d = buildCore();
+    d.api._setRenderedExtraRows([{
+      _name: 'Multi-tool', name: 'Multi-tool', category: 'Other', wt: 110,
+      _layer: d.api.LAYERS.accessory,
+    }]);
+    d.api.gearPackChecklistMutation('set', { name: 'Rain Shell', packed: true });
+    d.api.gearPackChecklistMutation('packAll', {});
+    const bulk = d.api._getGhostPacked()['Multi-tool'];
+    t.assert(!!bulk && bulk.cat === 'Other',
+      "a Pack All ghosts a published Other row under 'Other' too (got "
+        + (bulk && bulk.cat) + ')');
+  });
+
   await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
     const a = buildCore();
     t.assert(a.api._mustReason({ name: 'Down Parka' }, { tempLow: -6 }).indexOf('Insulation required') !== -1,
@@ -2607,10 +2664,16 @@ async function runTests() {
           failures.push(label + ': row ' + row._name + ' [' + engineKey + '] is not a plan entry for ' + planCat);
           return;
         }
-        // The catalogue's own flag, read with the engine's two words. A pick is
-        // RECOMMENDED when the flag says it is the definitive answer for this
-        // band; otherwise it is the engine's suggestion for that layer.
-        const wantTier = entry.recommended === true ? gk.TIER.RECOMMENDED : gk.TIER.OPTIONAL;
+        // The MODE demotes first, then the catalogue's own flag. The demotion is the
+        // engine's tier projection (`catPlan.required.optional`), read here
+        // rather than re-derived: this check used to inline only the flag rule,
+        // which is the very simplification that let a demoted role keep painting
+        // as MUST. A pick is RECOMMENDED when the flag says it is the definitive
+        // answer for this band AND the mode did not lower the role.
+        const demoted = Array.isArray(catPlan.required.optional)
+          && catPlan.required.optional.indexOf(engineKey) !== -1;
+        const wantTier = demoted ? gk.TIER.OPTIONAL
+          : (entry.recommended === true ? gk.TIER.RECOMMENDED : gk.TIER.OPTIONAL);
         if (row._badge !== wantTier) {
           failures.push(label + ': row ' + row._name + ' tier ' + row._badge + ' \u2260 engine ' + wantTier);
         }

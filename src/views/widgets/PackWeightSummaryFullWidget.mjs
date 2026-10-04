@@ -16,6 +16,14 @@
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
+  // The ghost-row builder is Core's, not a literal below. This file is loaded as
+  // a MODULE (`import '/js/widgets/PackWeightSummaryFullWidget.mjs'` in
+  // index-shell.html), so it can import like every other widget — it simply had
+  // no reason to until its private copy of the ghost row began disagreeing with
+  // the owner about `weightType`, and a placeholder packed as worn or consumable
+  // was counted as carry in these very stats.
+  import { _ghostRow } from '/js/widgets/GearPackCore.mjs';
+
   'use strict';
 
   var CSS = ''
@@ -186,7 +194,12 @@
           if (!gKey || seen[gKey]) continue;
           seen[gKey] = 1;
           var gd = ghosts[gk];
-          items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, _ghost: true });
+          // The row is built by Core's `_ghostRow`, not here. This surface's private
+          // literal was one of four the owner replaced, and it omitted
+          // `weightType` — the exact field `computePackWeightSummary` splits this
+          // list on, so a placeholder the user packed as worn or consumable was
+          // counted as CARRY in these very stats (user report).
+          items.push(_ghostRow(gk, gd));
         }
       }
     } catch (_) {}

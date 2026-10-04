@@ -284,6 +284,31 @@ function run() {
         '…and the healed pair reads back as the same group the read rule chose');
     }
   }
+// ── 'Phone' is a SUB of its own, not a second Navigation row ──────────────
+  // The phone and the map are two DIFFERENT answers a trip can pack. Folding the
+  // phone into 'Navigation' would make them compete for one recommendation slot
+  // (both surfaces project one item per category::layer), so only one could ever
+  // be advised. The sub is therefore load-bearing in three places at once: the
+  // optimizer's matrix builds one column per sub, the pack groups one section
+  // per sub, and the closet offers one sub-chip per sub. This asserts the sub
+  // EXISTS, because the layer alone would pass every other test while leaving
+  // the phone with no column, no section and no chip to render in.
+  {
+    const subs = t.subs('Essentials');
+    assert.ok(subs.indexOf('Phone') !== -1,
+      'Essentials declares a Phone subcategory (got ' + JSON.stringify(subs) + ')');
+    assert.ok(subs.indexOf('Navigation') !== -1,
+      '…and keeps Navigation — the map is a second answer, not the replaced one');
+    assert.equal(t.normalizeSubcategory('Phone'), 'Phone',
+      'a stored `Essentials 🧭>Phone` subcategory normalizes to itself');
+    assert.equal(t.resolveCategory({ category: 'Essentials', subcategory: 'Essentials>Phone', name: 'Phone' }), 'Essentials',
+      'a phone filed under Essentials stays in Essentials');
+    // The ORDER is the reading order the matrix and the pack section render in,
+    // so Navigation → Phone has to be the declared order, not an accident of
+    // how the array was written.
+    assert.ok(subs.indexOf('Phone') === subs.indexOf('Navigation') + 1,
+      'the two navigation answers sit next to each other (Navigation, then Phone)');
+  }
 }
 
 run();

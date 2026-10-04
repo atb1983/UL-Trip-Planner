@@ -207,7 +207,7 @@ function run() {
   const windyHot = k.requiredLayersForBand('Clothing', 'gt18', 'wind');
   assert.ok(windyHot.req.indexOf('shell') !== -1, 'wind forces a protective shell even at the hot band');
   const kit = k.requiredLayersForBand('Essentials', 'lt0', 'rain');
-  assert.equal(kit.req.join(','), 'nav,first,light,sun,repair', 'Essentials coverage matches the shared kit model');
+  assert.equal(kit.req.join(','), 'nav,phone,first,light,sun,repair', 'Essentials coverage matches the shared kit model');
   // ...and the DAY shape trims the headlamp out of it (user: "this is added
   // (as a recommendation) only if its an overnight trip"). A trim rather than
   // an overnight addLayers row: shape ADDS are skipped in Ultralight, so the
@@ -2133,6 +2133,68 @@ function run() {
     assert.ok(wetRideShell.indexOf('shell') !== -1
       && names('Clothing', 'range8_12', 'cycling', 'recommended', 'day', 'rain').some((n) => /Shell|Windbreaker/.test(n)),
       '…and the required role now has a cycling answer at that band');
+  }
+
+  // ── The PHONE: one role, two modes, two tiers ──────────────────────────────
+  // The phone is the case that needed a mode-scoped TIER. It is a base
+  // Essentials role (REQUIRED in Recommended), and Ultralight lowers it to
+  // optional without dropping it. Both halves are asserted, and the negative
+  // halves matter as much as the positive ones: a demotion that removed the
+  // role, or a flag that overrode the demotion, would each satisfy half of this
+  // block on their own.
+  {
+    const band = 'range8_12';
+    const rec = k.requiredLayersForMode('Essentials', band, 'clear', 'recommended', 'overnight', 'any');
+    const ult = k.requiredLayersForMode('Essentials', band, 'clear', 'ultralight', 'overnight', 'any');
+    assert.ok(rec.req.includes('phone'), 'Recommended REQUIRES the phone role');
+    assert.ok(!rec.optional.includes('phone'), '…and does not also offer it as optional (one role, one answer)');
+    assert.ok(!ult.req.includes('phone'), 'Ultralight does NOT require the phone');
+    assert.ok(ult.optional.includes('phone'), '…but still OFFERS it, at the optional tier');
+    // The base role survives, and so does every OTHER Essentials role: a
+    // demotion that moved more than the phone would be a much quieter bug.
+    for (const layer of ['nav', 'first', 'sun', 'repair']) {
+      assert.ok(ult.req.includes(layer), `Ultralight still requires ${layer} (the demotion touched only the phone)`);
+    }
+
+    // The catalogue answers the role in BOTH modes, or Ultralight would offer a
+    // role nothing can fill.
+    for (const mode of ['recommended', 'ultralight']) {
+      const picks = k.suggestFor('Essentials', band, 'any', mode, 'overnight', { rainPercent: 0, windKmh: null });
+      const phone = picks.filter((p) => p.layer === 'phone');
+      assert.equal(phone.length, 1, `${mode}: the catalog answers the phone role with exactly one pick`);
+      assert.equal(phone[0].name, 'Mobile Phone', `${mode}: and it is the Mobile Phone`);
+      assert.equal(phone[0].recommended, true, `${mode}: the pick carries the definitive-answer flag`);
+      assert.ok(picks.some((p) => p.layer === 'nav'), `${mode}: the map is still answered too — two roles, not one replaced`);
+    }
+
+    // A DAY trip keeps it: the demotion is keyed on the MODE, never on the
+    // shape (the same rule the day `light` trim follows).
+    const day = k.requiredLayersForMode('Essentials', band, 'clear', 'recommended', 'day', 'any');
+    assert.ok(day.req.includes('phone'), 'a day trip still requires the phone — the tier is mode-scoped, not shape-scoped');
+
+    // The weight estimate resolves through BOTH paths the engine offers, so an
+    // owned phone the pack has never seen still weighs like the catalog row.
+    assert.equal(k.estimatedWeight('Mobile Phone'), 220, 'the catalog answers the estimate by name');
+    assert.equal(k.estimatedWeight('an unnamed thing', 'phone'), 220, 'and the layer estimate answers it otherwise');
+
+    // An OWNED phone must be able to COVER the role, or the closet's own phone
+    // would leave the pack still asking for one. `layerFor` reads the category
+    // as its SECOND argument (the first is the item) — pass it, or the call
+    // quietly classifies against no category and answers '' for everything,
+    // which is a test that proves nothing.
+    assert.equal(k.layerFor({ name: 'iPhone 15' }, 'Essentials'), 'phone',
+      'an owned iPhone classifies into the phone role');
+    assert.equal(k.layerFor({ name: 'Mobile Phone' }, 'Essentials'), 'phone',
+      '…and so does a phone named in full');
+    // …and the new keywords did not STEAL a neighbouring role. `nav` owns the
+    // GPS words, `light` the lamp ones: a phone keyword list that matched 'map'
+    // would quietly move every map and compass into the phone column.
+    assert.equal(k.layerFor({ name: 'Map & Compass' }, 'Essentials'), 'nav',
+      'the map is still classified as navigation, not as a phone');
+    assert.equal(k.layerFor({ name: 'GPS Device' }, 'Essentials'), 'nav',
+      '…and so is a GPS');
+    assert.equal(k.layerFor({ name: 'Headlamp' }, 'Essentials'), 'light',
+      '…and the headlamp is still a headlamp');
   }
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);

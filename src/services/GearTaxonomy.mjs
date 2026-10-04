@@ -152,7 +152,13 @@ const CATEGORIES = Object.freeze({
     // saved before that split carry `Essentials 🧭>Pack`; they are relocated to
     // the Backpack category on read (`resolveCategory`) and rewritten in one
     // pass by the same migrations that handle the renamed Static sub.
-    subs: Object.freeze(['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
+    // 'Phone' is a SUB of its own rather than another navigation row: the phone
+    // and the map are DIFFERENT answers a trip can pack, and the optimizer's
+    // matrix projects one column per sub and the pack groups one section per
+    // sub. Folding the phone into 'Navigation' would have made the two compete
+    // for a single recommendation slot, so only one of them could ever be
+    // advised — which is why this is a new sub and not a second Navigation row.
+    subs: Object.freeze(['Navigation', 'Phone', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',

@@ -167,6 +167,7 @@ function buildModel(over) {
   var rows = [];
   var worn = [];
   var packedWt = 0;
+  var packWeightG = 0;
   var summary = { packedWt: 0 };
   var items = [];
   var explicit = !!(over && Array.isArray(over.rows));
@@ -236,6 +237,22 @@ function buildModel(over) {
            merged ghost rendered as ordinary owned gear while the checklist
            beside it badged the same row NOT IN CLOSET. */
         var ghost = !item || (!item.name && !item.item) || item._ghost === true;
+        /* THE PACK IS NOT IN ITSELF. The EXPLICIT population has always said
+           so (`canonicalLayer(orow.layer) === 'carry'` → skip), and a projected
+           pack always names its own bag, so only the CHECKLIST population could
+           draw the bag inside the bag — and it did: a user who packed their
+           backpack (a Backpack-category row, layer `carry`) saw the backpack
+           drawn as a block in the figure's own core (user report). `_isCarryItem`
+           is the SAME predicate the pack resolution below uses to FIND the bag,
+           so the row that is removed is exactly the row that is drawn as the
+           shell — one question, asked once, in both directions.
+
+           Its GRAMS stay, though: the container is part of what the user carries
+           and a comfort weight is quoted against a load that includes the bag.
+           Only the placement goes. */
+        var isPack = false;
+        try { isPack = _isCarryItem(item); } catch (_) { isPack = false; }
+        if (isPack) { packWeightG += gearRowWeight(item); return; }
         /* WORN is not in the bag. Consumables ARE — food, fuel and water are
            what goes in a pack. The two populations share ONE rule: worn goes to
            the worn bucket, so a ticked pack and a projected one describe the
@@ -256,6 +273,7 @@ function buildModel(over) {
 
   var totalG = 0;
   rows.forEach(function (r) { totalG += r.weightG; });
+  totalG += packWeightG;
 
   var byZone = {};
   PACK_ZONES.forEach(function (z) { byZone[z.id] = { id: z.id, g: 0, n: 0, rows: [] }; });
