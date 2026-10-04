@@ -1960,6 +1960,110 @@ async function runTests() {
       'the temperature band beside it is unchanged');
   });
 
+  await tester.group('_getWeather: the trip envelope\'s route-wide hazards widen the band', (t) => {
+    // The same defect one layer up from the trip-window scan. The band took
+    // its TEMPERATURES from the union of the bridge's day rows AND the trip
+    // envelope (`_envelopeTripBand`), but rain, wind and UV were read from the
+    // bridge's rows alone. So on a multi-stop route the band knew about a cold
+    // night three stops away while its hazards stayed pinned to whichever one
+    // place the bridge happened to answer: 100% rain and 60 km/h wind waiting
+    // at the third stop still packed a shell-less list with no Rainy trigger,
+    // with the Conditions card naming the storm.
+    //
+    // The envelope's `actionable` half already carries exactly what the scan
+    // wants — the near-day max wind and rain over every stop — so the fix is a
+    // widening, not a second weather source.
+    const DRY_NOW = {
+      current: { temp: 19, wind: 9, rain: 0, condition: 'Clear' },
+      days: [{ actualLow: 18, actualHigh: 23, peak: { temp: 23, wind: 14, rain: 0 } }],
+    };
+    function withRoute(payload, actionable) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = { getWeatherData: () => payload };
+      a.api.window.__tdTripEnvelope = {
+        lo: 18, hi: 23, rainHi: 100, wind: 60,
+        actionable: Object.assign({ lo: 18, hi: 23, days: 3 }, actionable || {}),
+      };
+      return a.api;
+    }
+    const draft = { origin: 'Ciudad Real', durationDays: 3, activity: 'hiking' };
+
+    // THE REPORT: the bridge answers one dry place, the route's near days carry
+    // a downpour and a gale further along.
+    const route = withRoute(DRY_NOW, { wind: 60, rain: 100 })._getWeather(draft);
+    t.assert(route.rain === 100,
+      'THE REPORT: rain the route will meet is the band, not the dry place the bridge answered (got '
+        + route.rain + ')');
+    t.assert(route.precip === '100%',
+      'and its display string states the SAME number as the numeric field (got '
+        + JSON.stringify(route.precip) + ')');
+    t.assert(route.windKmh === 60,
+      'wind the route will meet is the band too (got ' + route.windKmh + ')');
+    t.assert(route.wind === '60 km/h',
+      'and `wind` states the same number as `windKmh` (got ' + JSON.stringify(route.wind) + ')');
+
+    // Widening, not replacement: a wetter/windier LIVE instant still wins over
+    // a calmer route, and a drier route never drags a wetter now down to it.
+    const wetterNow = buildCore();
+    wetterNow.api.window.__tdWeatherService = {
+      getWeatherData: () => ({ current: { temp: 19, wind: 30, rain: 80 }, days: [] }),
+    };
+    wetterNow.api.window.__tdTripEnvelope = {
+      lo: 18, hi: 23, actionable: { lo: 18, hi: 23, wind: 20, rain: 10, days: 3 },
+    };
+    const live = wetterNow.api._getWeather(draft);
+    t.assert(live.rain === 80 && live.windKmh === 30,
+      'a wetter/windier instant is never lost to a calmer route (got ' + live.rain
+        + '%, ' + live.windKmh + ' km/h)');
+
+    // The far days stay OUT: the envelope's top-level figures include the
+    // 'watch' tier, which is advisory only. Reading those here would put back
+    // exactly the far-day storm the lead-time cap exists to keep out.
+    const watchOnly = withRoute(DRY_NOW, { wind: 60, rain: 100 });
+    watchOnly.window.__tdTripEnvelope.actionable.wind = 12;
+    watchOnly.window.__tdTripEnvelope.actionable.rain = 5;
+    const near = watchOnly._getWeather(draft);
+    t.assert(near.windKmh === 14 && near.rain === 5,
+      'only the envelope\'s ACTIONABLE days widen the band — its far-day extremes stay advisory (got '
+        + near.rain + '%, ' + near.windKmh + ' km/h)');
+
+    // UV has no envelope source (the aggregate folds wind/rain/humidity only),
+    // so it stays null rather than being inferred — the badge then falls back
+    // to its temperature proxy instead of reading a measurement never taken.
+    t.assert(route.uvi === null,
+      'an envelope that states no uvi leaves the field null (never a measured 0) (got '
+        + JSON.stringify(route.uvi) + ')');
+
+    // A normals-only envelope (past the forecast horizon) and a fully
+    // checked-in route carry no `actionable` half at all: nothing widens.
+    const normals = buildCore();
+    normals.api.window.__tdWeatherService = { getWeatherData: () => DRY_NOW };
+    normals.api.window.__tdTripEnvelope = {
+      lo: 4, hi: 17, wind: null, rainHi: null, days: 9, samples: 0,
+      hazards: [], basis: 'normals',
+    };
+    const normalCtx = normals.api._getWeather(draft);
+    t.assert(normalCtx.rain === 0 && normalCtx.windKmh === 14,
+      'a normals-only envelope states no hazard and changes nothing (got '
+        + normalCtx.rain + '%, ' + normalCtx.windKmh + ' km/h)');
+
+    // No envelope at all (no route, offline, cold boot): unchanged behaviour.
+    const none = buildCore();
+    none.api.window.__tdWeatherService = { getWeatherData: () => DRY_NOW };
+    const noneCtx = none.api._getWeather(draft);
+    t.assert(noneCtx.rain === 0 && noneCtx.windKmh === 14,
+      'with no envelope the place rows are still the whole story (got '
+        + noneCtx.rain + '%, ' + noneCtx.windKmh + ' km/h)');
+
+    // The user-visible half: the dry bridge, the wet route — the strip must now
+    // carry the Rainy trigger, decided by the SHARED owner (the threshold here
+    // is not written a second time).
+    const api = withRoute(DRY_NOW, { wind: 60, rain: 100 });
+    const strip = api._triggerStrip(api._getWeather(draft), draft, true);
+    t.assert(strip.indexOf('>Rainy<') !== -1,
+      'a route-wide downpour states "Rainy" even when the place shown is dry');
+  });
+
   await tester.group('a meal is Consumable — the third role, from the engine', (t) => {
     // User report, with the row attached: "Freeze-Dried Meal" — a Kit
     // Recommended row in Cook · Food, `data-gp-layer="food"` — rendered
