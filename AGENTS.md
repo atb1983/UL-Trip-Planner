@@ -471,7 +471,13 @@ Concise current contracts — if source disagrees, verify source and update here
   assistive tech reads before hydration. Fixing only the visible text leaves the copy demanding things for
   screen-reader users. The keys are translated (`at.cta.reviewGearOptional`,
   `at.cta.reviewPackProgressOptional`, `at.gearCaution.optionalSuffix`), and `text` stays unchanged because
-  the start dialog reads it as a confirmation list, where "not confirmed" is accurate.
+  the start dialog reads it as a confirmation list, where "not confirmed" is accurate. **The footer pill is not
+  the only carrier, and it is not always shown.** Once the weather step is satisfied the confirm-weather CTA is
+  REPURPOSED as the gear action (`REVIEW GEAR & CONTINUE (n/m)`, plain amber, same destination), so
+  `atFooterGearPillShown` stands the pill down and the hero Gear chip stands down for the CTA as well
+  (`atCtaShowsGearReview`) — otherwise the pill's removal just hands the duplicate to the chip. And an advisory
+  that has been ACKNOWLEDGED no longer tints that CTA red: red is reserved for a hazard review still OWED, so
+  the optional gear action is amber (user report: "review the gear is optional so the colour should be amber").
 - **A packed PLACEHOLDER has a weight, and `GearPackCore._ghostWeight` is the only one that decides it.** The ghost
   map (`td_gear_packed_missing`) holds packed items not in the closet, and the user treats them as normal packed
   items — they stay in every count, unmarked. What they must never be is **0 g**: the Category Distribution card's

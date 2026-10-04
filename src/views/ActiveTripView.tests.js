@@ -16442,10 +16442,11 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   // (the internal advisory derivation is what the hydrator reads):
   //   intensity 'low'  → zero warnings (Brief auto-satisfied)
   //   NO draft / 'mod' → a caution (MED) advisory
-  function runDeployRow(w, opts) {
+  function runDeployRow(w, opts, ctx) {
     opts = opts || {};
     const intensity = opts.intensity === undefined ? 'low' : opts.intensity;
-    const confirmState = opts.confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+    const confirmState = Object.assign({},
+      opts.confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
     // Clear the module's cached confirm state so each run reads the fresh
     // localStorage below (mirrors Group 24-B2/24-C's reset pattern).
     try { w.atClearActiveTripState(); } catch (_) {}
@@ -16462,6 +16463,13 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
       origin: 'Sierra', activity: seedActivityFor(intensity), startDate: '2026-08-14T06:00', intensity: intensity,
       crew: 'solo', durationDays: 1,
     }));
+    // `ackHazards` seeds the ACKNOWLEDGED-hazards state: the fingerprint must
+    // MATCH the draft's own advisories, or atHazardsNeedAcknowledgement() treats
+    // the acknowledgment as stale and the state under test never happens. It is
+    // read from the module's own seam (ctx) after the draft is in storage.
+    if (opts.ackHazards && ctx && typeof ctx.atHazardFingerprint === 'function') {
+      confirmState.hazardFingerprint = ctx.atHazardFingerprint();
+    }
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
     const btn = makeCta();
     const wxCta = makeCta();
@@ -16522,8 +16530,14 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
     'scenario 1: an empty checklist drops the ratio instead of borrowing the closet (got "' + s1NoList.wxLabel + '")');
   tester.assert(s1.wxCta._attrs['title'] && s1.wxCta._attrs['title'].indexOf('gear checklist') !== -1,
     'scenario 1: CTA tooltip points at the gear checklist review');
-  tester.assert(s1.wxCta._classes['warn-amber'] === true && s1.wxCta._classes['emerald'] !== true && s1.wxCta._classes['warn-red'] !== true,
-    'scenario 1: CTA tinted warn-amber (never emerald/red) until the pack is confirmed');
+  // Plain amber, not warn-amber (user request): warn-amber means a weather MED
+  // advisory. The optional gear review is not a weather warning, and — once the
+  // hazards are acknowledged — an acknowledged HIGH advisory no longer forces
+  // this CTA red either (the user's report: "review the gear is optional so the
+  // colour should be amber").
+  tester.assert(s1.wxCta._classes['amber'] === true && s1.wxCta._classes['emerald'] !== true
+    && s1.wxCta._classes['warn-red'] !== true && s1.wxCta._classes['warn-amber'] !== true,
+    'scenario 1: CTA tinted plain amber (never emerald/red/warn-amber) while the pack is unconfirmed');
   tester.assert(s1.hintIco.textContent === '🎒', 'scenario 1: footer hint icon = 🎒');
   // THE COPY MOVED (user request: "this is optional, we need to mention it"). The
   // old assertion pinned "review and confirm the pack BEFORE STARTING" —
@@ -16538,20 +16552,61 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
     + s1.hintTxt.textContent + '")');
   tester.assert(s1.hintTxt.textContent.indexOf('before starting') === -1,
     'the hint no longer implies the pack must be confirmed before starting');
-  tester.assert(s1.gearBtn.style.display === '' && !s1.gearBtn._hidden && s1.gearBtn._attrs['aria-label'].indexOf('gear checklist') !== -1,
-    'scenario 1: footer Review gear pack button is visible + labeled');
-  // The gear reminder is a soft nudge beside a pill that already says
-  // "(optional)", so it carries the same word — in the LABEL, the aria and the
-  // title. An accessible name that omits it announces an obligation the code
-  // never enforces.
-  const _gearLabel = s1.gearBtn.querySelector && s1.gearBtn.querySelector('.gear-btn-label');
-  tester.assert(_gearLabel && /optional|opcional/.test(_gearLabel.textContent),
-    'the gear button LABEL states it is optional (got "'
-    + (_gearLabel && _gearLabel.textContent) + '")');
-  tester.assert(/optional|opcional/.test(s1.gearBtn._attrs['aria-label'] || '')
-    && /optional|opcional/.test(s1.gearBtn._attrs['title'] || ''),
-    'the gear button aria-label AND title both state it is optional (got "'
-    + (s1.gearBtn._attrs['aria-label'] || '') + '")');
+  // The CTA OWNS the gear review in this state (weather step satisfied), so the
+  // footer "Review gear pack" pill stands down (user request: two identical
+  // "review your gear" buttons in one row). The optional wording therefore must
+  // live on the carrier that remains — the CTA's own tooltip.
+  tester.assert(s1.gearBtn.style.display === 'none' && s1.gearBtn._hidden,
+    'scenario 1: the footer Review gear pack pill stands down — the amber CTA is the gear action (got display "'
+      + s1.gearBtn.style.display + '")');
+  tester.assert(/optional|opcional/.test(s1.wxCta._attrs['title'] || ''),
+    'scenario 1: the CTA that owns the gear review still states it is optional (got "'
+      + (s1.wxCta._attrs['title'] || '') + '")');
+
+  // Scenario 1b (user report): an ACKNOWLEDGED serious advisory must not keep
+  // this CTA red. The tint used to key on `counts.high > 0`, which stays true
+  // AFTER the user acknowledges the hazard — so the OPTIONAL gear review wore a
+  // red button ("review the gear is optional so the colour should be amber").
+  // Red is now reserved for a review that is still OWED (redPending).
+  const ackGear = runDeployRow(w, {
+    intensity: 'high',
+    checklist: { Pack: false, 'Sleep bag': false, Shell: false },
+    confirmState: { weatherConfirmed: true, packedComplete: false, hazardsAcknowledged: true, tripState: 'pre-deploy' },
+    ackHazards: true,
+  }, sandbox);
+  tester.assert(w.atHasRedHazards() === true && w.atHazardsNeedAcknowledgement() === false,
+    'scenario 1b precondition: RED hazards exist but are already acknowledged (else the tint below is not the case under test)');
+  tester.assert(ackGear.wxLabel === 'REVIEW GEAR & CONTINUE (0/3)',
+    'scenario 1b: with the hazards acknowledged the CTA is the gear action (got "' + ackGear.wxLabel + '")');
+  tester.assert(ackGear.wxCta._classes['amber'] === true && ackGear.wxCta._classes['warn-red'] !== true,
+    'scenario 1b: an acknowledged serious advisory does NOT tint the optional gear CTA red (amber='
+      + !!ackGear.wxCta._classes['amber'] + ', warn-red=' + !!ackGear.wxCta._classes['warn-red'] + ')');
+  tester.assert(ackGear.gearBtn.style.display === 'none' && ackGear.gearBtn._hidden,
+    'scenario 1b: the footer pill stands down here too — the CTA owns the gear review (got "'
+      + ackGear.gearBtn.style.display + '")');
+  // The hero Gear chip must stay down for the CTA as well. With the pill gone in
+  // this state, the chip is what would otherwise come back and repeat the
+  // "REVIEW GEAR & CONTINUE" action (the pill and the chip are one nudge; the
+  // CTA is now the third carrier of it).
+  const chipCap = {};
+  const chipCanvas = {
+    querySelector: function (sel) {
+      const mk = function () {
+        return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+          _attrs: {}, setAttribute: function (k, v) { this._attrs[k] = v; }, getAttribute: function (k) { return this._attrs[k] || null; } };
+      };
+      if (sel === '#sc-gear') return chipCap.gear = chipCap.gear || mk();
+      if (sel === '#sc-journal') return mk();
+      if (sel === '#at-hero-tools') return chipCap.cluster = chipCap.cluster || { style: { display: '' } };
+      if (sel === '.hf-tool-sep') return { style: { display: '' } };
+      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) {} };
+      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  w.atHydrateHeroTools(chipCanvas);
+  tester.assert(chipCap.gear.style.display === 'none',
+    'hero Gear chip stays down while the CTA owns the gear review (got display "' + chipCap.gear.style.display + '")');
 
   // Scenario 2: the pack IS confirmed (packedComplete) → the gear caution
   // clears: CTA hidden, green emerald START button, hint back to neutral.
@@ -16575,6 +16630,15 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
     'scenario 3: CTA label = CONFIRM & CONTINUE while gear pending (got "' + s3.wxLabel + '")');
   tester.assert(s3.gearBtn.style.display === '' && s3.hintIco.textContent !== '🎒',
     'scenario 3: footer gear button visible (weather message keeps the hint)');
+  // While the pill DOES show it still carries the "(optional)" wording on all
+  // three carriers (label + aria + title) — the AGENTS contract, pinned here
+  // now that scenario 1 (where it used to be pinned) no longer shows the pill.
+  const _gearLabel3 = s3.gearBtn.querySelector && s3.gearBtn.querySelector('.gear-btn-label');
+  tester.assert(_gearLabel3 && /optional|opcional/.test(_gearLabel3.textContent)
+    && /optional|opcional/.test(s3.gearBtn._attrs['aria-label'] || '')
+    && /optional|opcional/.test(s3.gearBtn._attrs['title'] || ''),
+    'scenario 3: the shown pill states it is optional in LABEL + aria + title (got "'
+      + (_gearLabel3 && _gearLabel3.textContent) + '")');
 
   // Progress on the CTA: a partially packed pack reports the live ratio on
   // the amber REVIEW GEAR action (1 of 3 checklist items packed).
