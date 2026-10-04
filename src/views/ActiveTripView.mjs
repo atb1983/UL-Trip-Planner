@@ -493,6 +493,37 @@ function atTripRangeLabel(draft) {
   } catch (_) { return null; }
 }
 
+/**
+ * The trip weather ENVELOPE's route-wide band, in the shape the hazard
+ * surfaces need: { lo, hi, wind, rain }, all null when nothing is stated.
+ *
+ * `actionable` is the only half that may choose gear AND the only half that may
+ * charge a score: the envelope's top-level wind/rain deliberately include the
+ * 'watch' far days, which stay visible as advisories precisely because they are
+ * too far out to pack for. Reading those here would put back the far-day storm
+ * the lead-time cap exists to exclude.
+ *
+ * `uvi` is deliberately absent: the aggregate folds wind, rain and humidity out
+ * of each day row, so the envelope states no UV index. Absent rather than
+ * inferred from cloud cover or temperature — "null means stated nothing" is the
+ * same rule the gear pack applies to its own UV.
+ */
+function atEnvelopeRouteBand() {
+  var out = { lo: null, hi: null, wind: null, rain: null };
+  try {
+    if (typeof window === 'undefined') return out;
+    var env = window.__tdTripEnvelope;
+    if (!env || typeof env !== 'object') return out;
+    var a = env.actionable;
+    if (!a || typeof a !== 'object') return out;
+    if (typeof a.lo === 'number' && isFinite(a.lo)) out.lo = a.lo;
+    if (typeof a.hi === 'number' && isFinite(a.hi)) out.hi = a.hi;
+    if (typeof a.wind === 'number' && isFinite(a.wind)) out.wind = a.wind;
+    if (typeof a.rain === 'number' && isFinite(a.rain)) out.rain = a.rain;
+    return out;
+  } catch (_) { return out; }
+}
+
 function atAggregateWeather(wData, draft) {
   try {
     if (!wData || !wData.current) return wData;
@@ -576,6 +607,43 @@ function atAggregateWeather(wData, draft) {
       if (pen > bestTotal) { bestTotal = pen; best = { index: di, current: { temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi } }; }
     }
     if (!best) return wData;
+    // The trip's ROUTE-WIDE band, not just its origin's days.
+    //
+    // Everything above collapses the ORIGIN's forecast over the trip's window,
+    // which is the right question for one place and the wrong one for a route:
+    // a four-day walk whose third stop is forecast at 60 km/h and 100% rain
+    // scores as a calm trip here, so the advisories stay quiet and the score
+    // never charges for the storm — while the Gear Pack, which widens its
+    // weather band by this same envelope, packs a shell and names a Rainy
+    // trigger. Two surfaces describing the same walk differently.
+    //
+    // Widened by MAX, never replaced, and AFTER the day loop for the same
+    // ordering reason the gear pack applies it after its live slot: the
+    // origin's own reading must take part in the max rather than overwrite the
+    // route's worst hour. Only ever wider — a calmer route can never soften
+    // what the origin already stated.
+    //
+    // Read from the SAME `actionable` tier the gear checklist reads, which is
+    // the only half allowed to choose gear: the envelope's top-level wind/rain
+    // deliberately include the 'watch' far days, and letting those back in
+    // here would undo the lead-time cap that keeps them out of the band.
+    //
+    // Three fields, each with an unambiguous meaning, and deliberately not
+    // three more:
+    //   - wind and rain are the hazards the gear checklist widens on, so this
+    //     is what "agreeing" means;
+    //   - `hi` is a real air temperature in the same units as `temp`, so it
+    //     widens the heat side the same way the pack widens its band;
+    //   - `minFeel` is NOT widened. The envelope states no feels-like, and
+    //     substituting a real temperature for one would invent a wind chill
+    //     the payload never carried. Same rule as the gear pack's null UV: null
+    //     means stated nothing, and nothing is not zero.
+    var _envW = atEnvelopeRouteBand();
+    if (_envW) {
+      if (_envW.wind != null && _envW.wind > best.current.wind) best.current.wind = _envW.wind;
+      if (_envW.rain != null && _envW.rain > best.current.rain) best.current.rain = _envW.rain;
+      if (_envW.hi != null && _envW.hi > best.current.temp) best.current.temp = _envW.hi;
+    }
     return {
       current: best.current,
       days: days,
@@ -635,6 +703,22 @@ function atWarmestWeatherTemp(wData, draft) {
     if (warm == null && wData && wData.current && typeof wData.current.temp === 'number') {
       warm = wData.current.temp;
     }
+    // The route's own heat, over the ORIGIN's days. Every caller of this seam
+    // is a heat question — hydration demand, the tick-season gate, the heat
+    // advisory and the hero heat chip — and all four already reach forward
+    // across the trip's window ("a hot day later in the window drives the
+    // demand, not just today's conditions"). They could not reach past the
+    // trailhead, though: a route climbing into a 36 °C valley read as the cool
+    // origin it started from, so the heat chip stayed quiet and the hydration
+    // penalty charged nothing while the Gear Pack packed for 36 °C and the
+    // Water Carry row was sized from it.
+    //
+    // Widened by MAX and never lowered, for the same reasons as the hazard
+    // band: a calmer route must not soften what the origin already stated, and
+    // the origin must take part in the max rather than overwrite the route.
+    // `actionable` is the same lead-time-bounded tier the gear checklist reads.
+    var _envWarm = atEnvelopeRouteBand();
+    if (_envWarm && _envWarm.hi != null && (warm == null || _envWarm.hi > warm)) warm = _envWarm.hi;
     return warm;
   } catch (_) { return null; }
 }

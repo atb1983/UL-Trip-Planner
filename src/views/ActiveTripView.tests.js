@@ -5247,6 +5247,29 @@ tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into Log
     'weather plugin OFF → no scenario Temperature advisory');
 });
 
+// The score sandbox, lifted to file scope so more than one group can drive the
+// trip score / hazard seams. It was declared inside Group 24-X, so the
+// envelope-agreement group that needs the SAME scored sandbox had to nest
+// inside that group — and `tester.group` replaces the "current group", so every
+// assertion the rest of Group 24-X makes would have been filed under the
+// wrong group's name. The factory depends only on file-scope helpers, so
+// hoisting it changes no assertion's outcome.
+function makeScoreSandbox(lsStore) {
+  const win = makeDefaultSandboxWindow();
+  if (lsStore) { for (const k in lsStore) win.__lsStore[k] = lsStore[k]; }
+  const sb = runOrchestratorInSandbox(win);
+  const seen = {};
+  sb.window.__tdWeatherService = {
+    getWeatherData: function () { seen.weatherFetched = true; return { current: { wind: 45, temp: -3, rain: 80, feel: -8, uvi: 8 } }; }
+  };
+  sb.window._computePitchScore = function (input) { seen.pitchInput = input; return 60; };
+  sb.window.atComputeLunarPhase = function () { seen.moonFetched = true; return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+  sb.window.appDataStore = {
+    getGearList: function () { seen.gearFetched = true; return [{ weight: 12000 }, { weight: 3000 }]; }
+  };
+  return { sb: sb, seen: seen };
+}
+
 // ─── Group 24-X: the trip score gates plugin-owned inputs ───────────────
 // User request (extended gate fix): like the advisory seam, the canonical
 // trip score must never consume data owned by a disabled plugin — weather
@@ -5255,21 +5278,6 @@ tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into Log
 // too: with gearManager off there is no gear surface, so no Pack weight
 // penalty may apply (user request 2026-08).
 tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', function () {
-  function makeScoreSandbox(lsStore) {
-    const win = makeDefaultSandboxWindow();
-    if (lsStore) { for (const k in lsStore) win.__lsStore[k] = lsStore[k]; }
-    const sb = runOrchestratorInSandbox(win);
-    const seen = {};
-    sb.window.__tdWeatherService = {
-      getWeatherData: function () { seen.weatherFetched = true; return { current: { wind: 45, temp: -3, rain: 80, feel: -8, uvi: 8 } }; }
-    };
-    sb.window._computePitchScore = function (input) { seen.pitchInput = input; return 60; };
-    sb.window.atComputeLunarPhase = function () { seen.moonFetched = true; return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
-    sb.window.appDataStore = {
-      getGearList: function () { seen.gearFetched = true; return [{ weight: 12000 }, { weight: 3000 }]; }
-    };
-    return { sb: sb, seen: seen };
-  }
   const hasDeduction = function (deds, label) {
     for (var i = 0; i < deds.length; i++) { if (deds[i].label === label) return true; }
     return false;
@@ -5737,6 +5745,75 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
     'quick-trip range label ends at start + duration on the same day');
   tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-24T23:30', durationDays: 0.1 }) === 'Aug 24 23:30 – Aug 25 01:54',
     'sub-day range crossing midnight shows the end date');
+});
+
+tester.group('Group 4-G5 — advisories and score read the ROUTE\'s worst hour, like the gear checklist', function () {
+  // The Gear Pack widens its weather band by the trip weather ENVELOPE's
+  // `actionable` tier. `atAggregateWeather` (the score's weather penalty + the
+  // hazard advisories) and `atWarmestWeatherTemp` (hydration demand, the tick
+  // gate, the hero heat chip) collapsed only the ORIGIN's forecast — so a
+  // route whose third stop was 60 km/h / 100% rain / 36 °C scored as a calm
+  // trip while the checklist packed a shell for it. Two surfaces, same walk,
+  // different answers, nothing on screen saying so.
+  const sb = makeScoreSandbox({});
+  const calmPayload = {
+    current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+    days: [
+      { peak: { temp: 25, feel: 26, wind: 12, rain: 5, uvi: 2 }, cold: { temp: 10, feel: 8 }, start: { temp: 18, feel: 18 } },
+      { peak: { temp: 28, feel: 29, wind: 14, rain: 8, uvi: 3 }, cold: { temp: 12, feel: 10 }, start: { temp: 20, feel: 20 } }
+    ]
+  };
+  const route = { actionable: { lo: 3, hi: 36, wind: 60, rain: 100, entries: 5 } };
+
+  // Baseline first: the origin-only answer everything below is compared to, so
+  // the assertions pin the INVARIANT (the band only widens) rather than a
+  // magic number the fold happens to produce.
+  sb.sb.window.__tdTripEnvelope = null;
+  const base = sb.sb.window.atAggregateWeather(JSON.parse(JSON.stringify(calmPayload)), null);
+  const baseWarm = sb.sb.window.atWarmestWeatherTemp(JSON.parse(JSON.stringify(calmPayload)), null);
+  tester.assert(base && base.current && typeof base.current.wind === 'number',
+    'baseline: the collapsed trip day comes from the origin alone');
+
+  sb.sb.window.__tdTripEnvelope = route;
+  const agg = sb.sb.window.atAggregateWeather(JSON.parse(JSON.stringify(calmPayload)), null);
+  tester.assert(agg.current.wind === 60,
+    "the route's wind reaches the hazard band (got " + agg.current.wind + ')');
+  tester.assert(agg.current.rain === 100,
+    "the route's rain reaches the hazard band (got " + agg.current.rain + ')');
+  tester.assert(agg.current.temp === 36,
+    "the route's heat reaches the collapsed day (got " + agg.current.temp + ')');
+  tester.assert(agg.current.feel === base.current.feel,
+    'feels-like is NOT invented from a real temperature — the envelope states none');
+  tester.assert(agg.current.uvi === base.current.uvi,
+    'UV is left exactly as stated — the envelope folds UV out of every reading');
+  tester.assert(agg.dayCount === base.dayCount && agg.days.length === base.days.length,
+    'the trip window is untouched; only the hazard numbers widen');
+
+  tester.assert(sb.sb.window.atWarmestWeatherTemp(JSON.parse(JSON.stringify(calmPayload)), null) === 36,
+    'the heat seam the advisories + hydration read sees the route too');
+
+  // Widening only: a calm route must never soften what the origin stated.
+  sb.sb.window.__tdTripEnvelope = { actionable: { lo: -5, hi: 6, wind: 2, rain: 0 } };
+  const cooler = sb.sb.window.atAggregateWeather(JSON.parse(JSON.stringify(calmPayload)), null);
+  tester.assert(cooler.current.wind === base.current.wind
+    && cooler.current.rain === base.current.rain
+    && cooler.current.temp === base.current.temp,
+    'a calm route cannot lower the origin\'s own reading');
+  tester.assert(sb.sb.window.atWarmestWeatherTemp(JSON.parse(JSON.stringify(calmPayload)), null) === baseWarm,
+    'nor the warmest reading');
+
+  // The lead-time tier is the ONLY one allowed to choose gear or charge a
+  // score: the envelope's top-level figures include the far 'watch' days.
+  sb.sb.window.__tdTripEnvelope = { wind: 120, rainHi: 100, lo: -20, hi: 44, actionable: route.actionable };
+  const far = sb.sb.window.atAggregateWeather(JSON.parse(JSON.stringify(calmPayload)), null);
+  tester.assert(far.current.wind === 60 && far.current.temp === 36,
+    'the far-day "watch" figures never re-enter the band');
+
+  // Normals / complete carry no actionable half → nothing is invented.
+  sb.sb.window.__tdTripEnvelope = { hi: 36, basis: 'normals' };
+  const none = sb.sb.window.atAggregateWeather(JSON.parse(JSON.stringify(calmPayload)), null);
+  tester.assert(none.current.wind === base.current.wind && none.current.temp === base.current.temp,
+    'an envelope with no actionable half widens nothing');
 });
 
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────
