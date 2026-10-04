@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C } from '/js/services/HydrationScenario.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -204,36 +204,23 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     return false;
   }
 
+  // The trip's temperature, in °C, as a NUMBER this card can threshold on.
+  //
+  // This used to be a private second copy of the planner's resolver, and the
+  // two disagreed twice: the copy always honoured the draft's temperature
+  // picker (the planner skips it in Active Trip mode), and it answered "no
+  // weather anywhere" with a hard-coded 20 °C while the planner used the mild
+  // band's 22. So a trip with no weather produced two different environment
+  // multipliers — and this card is required to state the SAME number as the
+  // full planner and the Gear Pack's Water Carry row.
+  //
+  // One owner now (HydrationScenario.resolveTripTempC), which also means this
+  // card inherits the trip's worst hour across the route rather than the
+  // origin's temperature right now. DEFAULT_TRIP_TEMP_C is that owner's
+  // "nothing stated" value — not a second opinion.
   function _resolveWeatherTemp(draft) {
-    if (!draft) draft = {};
-    if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
-    if (typeof draft.temperature === 'number' && !isNaN(draft.temperature)) return draft.temperature;
-    if (typeof draft.temperature === 'string') {
-      var tempMap = { cool: 12, mild: 22, warm: 30, hot: 35 };
-      var lower = draft.temperature.toLowerCase();
-      if (typeof tempMap[lower] === 'number') return tempMap[lower];
-      var num = parseFloat(draft.temperature);
-      if (!isNaN(num)) return num;
-    }
-    try {
-      var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null))) || null;
-      if (ws && typeof ws.getWeatherData === 'function') {
-        var origin = draft.origin || '';
-        var fcSource = draft.forecastSource || 'live';
-        var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
-        if (wData && wData.current && typeof wData.current.temp === 'number') {
-          return wData.current.temp;
-        }
-      }
-    } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.weather) {
-        var lw = window.lastApiResult.weather;
-        if (typeof lw.temp === 'number') return lw.temp;
-        if (typeof lw.temperature === 'number') return lw.temperature;
-      }
-    } catch (_) {}
-    return 20;
+    var t = resolveTripTempC(draft || {});
+    return (typeof t === 'number' && isFinite(t)) ? t : DEFAULT_TRIP_TEMP_C;
   }
 
   function _isDemoMode() {
