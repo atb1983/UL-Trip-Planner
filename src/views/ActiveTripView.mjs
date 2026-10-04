@@ -8276,7 +8276,7 @@ function atWireWrapHub(canvas) {
       }
       // Footer
       ctx.fillStyle = 'rgba(148,163,184,0.6)'; ctx.font = '500 30px sans-serif';
-      ctx.fillText('UL Trip Planner', 540, 1240);
+      ctx.fillText('Trip Dialer', 540, 1240);
 
       var url = canvas.toDataURL('image/png');
       var a = document.createElement('a');

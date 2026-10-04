@@ -1,3 +1,4 @@
+import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 /**
  * PitchWidget.mjs — dashboard grid card for Pitch Guide.
  * ======================================================
@@ -367,23 +368,6 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // Celestial-plugin gate (user request): moon illumination is
-  // celestial-owned data — the pitch score's sleep-quality factor must
-  // not flow in when the celestial plugin is disabled.
-  function _isCelestialEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_celestial');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
-  }
-
   // Overnight gate: Pitch Guide is overnight-only. A day trip has none of
   // the standard overnight signals (explicit flag, durationDays > 1,
   // durationHours >= 18, nights > 0).
@@ -537,7 +521,7 @@
       if (!conditions) continue;
       // Per-day moon (celestial-gated) so day chips + the selected day's
       // score share the SAME lunar input (parity with the full panel).
-      if (_isCelestialEnabled()) {
+      if (isPluginEnabled('celestial')) {
         var moon = _moonAt(draft, i);
         if (moon && moon.illumination != null) conditions.moonIllum = moon.illumination;
       }
@@ -619,7 +603,7 @@
     };
 
     // Moon data — celestial-plugin gated (user request).
-    if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
+    if (isPluginEnabled('celestial') && typeof window !== 'undefined' && window.atComputeLunarPhase) {
       try {
         var moon = window.atComputeLunarPhase(draft);
         if (moon) result.moonIllum = moon.illumination;

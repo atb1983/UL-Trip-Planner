@@ -46,6 +46,15 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
+// The shared plugin-enabled owner (js/plugin-enabled.mjs). stripEsm drops the
+// widget's import, so the REAL module is installed here exactly as the pitch
+// scorers and the hazards owner are — a missing bridge would leave
+// `isPluginEnabled` undefined in the vm and every celestial/weather gate would
+// throw instead of answering, i.e. the harness would be wrong about the app.
+const pluginEnabledSrc = fs.readFileSync(path.join(__dirname, '../../../js/plugin-enabled.mjs'), 'utf8');
+function installPluginEnabled(sb) {
+  vm.runInContext(stripEsm(pluginEnabledSrc), sb);
+}
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchWidget.mjs'), 'utf8');
 // PitchWidget calls window.BaseWidget.header/container at mount time, so the
 // real BaseWidget must be loaded into the sandbox first (mirrors the app's
@@ -139,6 +148,11 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // The shared plugin-enabled owner (js/plugin-enabled.mjs) — installed here so
+  // every celestial-gate case below exercises the real predicate. These suites
+  // flip the plugin with localStorage.plugin_celestial, which is exactly the
+  // fallback path the owner implements.
+  installPluginEnabled(sb);
   return { sandbox: sb };
 }
 
@@ -146,7 +160,16 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('PitchWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // The widget imports the shared plugin-enabled owner and nothing else.
+    // The original assertion was "no import statements", a snapshot of a file
+    // that did not import anything yet; it could not express which import is
+    // permitted, so it is replaced by the positive form.
+    const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
+    t.assert(imports.length === 1, 'exactly one import (the shared plugin owner); found ' + imports.length);
+    t.assert(imports[0][2] === '/js/plugin-enabled.mjs',
+      'the only import is the shared plugin owner, not ' + (imports[0] && imports[0][2]));
+    t.assert(!/function _isCelestialEnabled/.test(mjsSrc),
+      'no private celestial-gate copy survives — the shared owner is the only one');
     t.assert(/window\.mountPitchWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPitchWidget\s*=/.test(mjsSrc), 'unmount attached');
   });

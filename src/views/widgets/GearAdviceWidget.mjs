@@ -542,7 +542,7 @@ function _startersHtml(m) {
     + '<div class="gpa-items-cap"><span class="gpa-items-cat">' + _esc(sel.label) + '</span> '
     + '<span class="gpa-items-cap-t">' + _esc(cap) + '</span></div>'
     + _starterItemsHtml(sel)
-    + '<div class="gpa-acts"><button type="button" class="gpa-btn" data-gpa-starter-add="' + selIdx + '"'
+    + '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-starter-add="' + selIdx + '"'
     + ' title="' + _esc(_t('widget.gearPack.advice.addCategory', 'Add {n} {cat} for this trip',
       { n: st.n, cat: sel.label })) + '">'
     + _esc(addThese) + '</button></div>'
@@ -648,7 +648,7 @@ function _gpaBodyHtml(m) {
   var undo = m.canUndo
     ? '<div class="gpa-undo"><span class="gpa-undo-lbl">'
       + _esc(_t('widget.gearPack.advice.undoLabel', 'Undo the last pack change'))
-      + '</span><button type="button" class="gpa-btn" data-gpa-undo aria-label="'
+      + '</span><button type="button" class="gpa-btn gpa-btn--undo" data-gpa-undo aria-label="'
       + _esc(_t('widget.gearPack.advice.undoAria', 'Undo the last pack change')) + '">\u21BA '
       + _esc(_t('widget.gearPack.advice.undo', 'Undo')) + '</button></div>'
     : '';

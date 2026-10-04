@@ -1927,16 +1927,50 @@
       'backpack': 'Backpack 🎒'
     };
     const catKey = rawCat.toLowerCase().split(' ')[0];
-    // Empty/invalid prefill falls back to the FIRST main category (user
-    // request — a Create with no category opens on Clothing).
-    const category = pillById[catKey] || rawCat || 'Clothing 🧥';
+    // A usable category was PASSED (a bare taxonomy key or an emoji pill id).
+    const _hadCat = !!(pillById[catKey] || rawCat.trim());
+    let category = _hadCat ? (pillById[catKey] || rawCat) : '';
     // Optional subcategory prefill (e.g. the Gear Optimizer's "create item for
     // this layer" flow passes the taxonomy sub like 'Socks'). Accept either a
     // bare sub ('Socks') or a full parent>sub token ('Clothing 🧥>Socks') and
     // normalize to the token form the dialog's subcategory row understands.
     const rawSub = String((prefill && prefill.subcategory) || '').trim();
-    const subcategory = rawSub
-      ? (rawSub.indexOf('>') >= 0 ? rawSub : category + '>' + rawSub)
+    // The PARENT of that token is the category the sub belongs to, not a
+    // fabricated default. A create launched with a layer but no (or a stale)
+    // category used to be re-parented to `Clothing 🧥`, which stored
+    // `Clothing 🧥>Sun Protection` — a row the pack then rendered in the wrong
+    // section (user report: "after ankle liner socks the rest are still
+    // showing under clothing … i.e. sunscreen"). So before building the token,
+    // ask the taxonomy's own write-side pair rule
+    // (`correctedCategoryPair`, the same rule the pack groups from and the
+    // one-pass store heal rewrites with): a sub whose UNIQUE owner is another
+    // category moves the CATEGORY to that owner. It returns null for an
+    // already-consistent pair (so a real Shelter>Tent prefill is untouched) and
+    // for an ambiguous one (a 'Bottoms' owned by both Clothing and Sleep), in
+    // which case the prefill is left exactly as it arrived.
+    let subToken = rawSub;
+    let _placed = false;
+    if (rawSub) {
+      const _tax = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
+      const _pair = (_tax && typeof _tax.correctedCategoryPair === 'function')
+        ? _tax.correctedCategoryPair({ category: category, subcategory: rawSub })
+        : null;
+      if (_pair && _pair.category) {
+        category = _pair.category;
+        _placed = true;
+        if (typeof _pair.subcategory === 'string' && _pair.subcategory.trim()) subToken = _pair.subcategory;
+      }
+    }
+    if (!category) {
+      // No usable category was passed. A fresh, category-less Create still
+      // opens on the FIRST main category (user request). But when a LAYER was
+      // given and the taxonomy cannot place it, Clothing is a guess that files
+      // the row in the wrong group — the explicit catch-all bucket is the
+      // honest parent instead.
+      category = (rawSub && !_placed) ? 'Other 📦' : 'Clothing 🧥';
+    }
+    const subcategory = subToken
+      ? (subToken.indexOf('>') >= 0 ? subToken : category + '>' + subToken)
       : '';
     const newItemData = {
       brand: '',
@@ -2635,7 +2669,9 @@
       { id: "Cook & Hydration 🍳", label: "🍳 Cook & Hydration", subs: [
         { id: "Stove", label: "🔥 Stove" }, { id: "Winter Fuel", label: "⛽ Winter Fuel" },
         { id: "Cookware", label: "🍳 Cookware" }, { id: "Filter", label: "💧 Filter" },
-        { id: "Bottle", label: "🥤 Bottle" }, { id: "Food", label: "🍎 Food" }
+        { id: "Bottle", label: "🥤 Bottle" },
+        { id: "Hydration", label: "💧 Hydration" }, { id: "Nutrition", label: "🥗 Nutrition" },
+        { id: "Food", label: "🍎 Food" }
       ]},
       { id: "Essentials 🧭", label: "🧭 Essentials", subs: [
         { id: "Navigation", label: "🧭 Navigation" }, { id: "First Aid", label: "🩹 First Aid" },

@@ -363,6 +363,10 @@ function deriveHydrationRows(result, t) {
       item: t('widget.gearPack.waterCarry', 'Water Carry'),
       weight: Math.round(result.totalWater * 1000),
       category: 'Cook & Hydration',
+      // Carried water is a BOTTLE role, filed under its own sub: without a
+      // subcategory the row fell through to the accessory caption
+      // ("Accessory · Detail") and rendered flat inside the Cook group.
+      subcategory: 'Cook & Hydration>Hydration',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'water',
@@ -375,6 +379,8 @@ function deriveHydrationRows(result, t) {
       item: t('widget.gearPack.foodRations', 'Food Rations'),
       weight: Math.round(result.foodKg * 1000),
       category: 'Cook & Hydration',
+      // Plan-computed rations are NUTRITION; a bought meal stays under Food.
+      subcategory: 'Cook & Hydration>Nutrition',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'food',
@@ -387,6 +393,8 @@ function deriveHydrationRows(result, t) {
       item: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
       weight: Math.round(result.electrolytes * 5),
       category: 'Cook & Hydration',
+      // Same water-derived family as Water Carry, so it files the same way.
+      subcategory: 'Cook & Hydration>Hydration',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'electrolytes',

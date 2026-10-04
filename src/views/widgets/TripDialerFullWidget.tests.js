@@ -1510,6 +1510,101 @@ async function runTests() {
       'live trip hides the Foundation & Dashboard Telemetry box (active-trip only content)');
     t.assert(!slot._innerHTML.includes('Proactive Advisor Controls'),
       'live trip hides the advisor controls box (pre-deploy surface only)');
+
+    // ── The box header counts the LIST IT RENDERS (user report) ──────────
+    // The reported bug: the box said "2 / 4" over a two-row list. The header
+    // was overwritten with the PREP readiness ratio (route/weather/gear/pitch/
+    // sos) while the list showed the trailhead and the draft's stops, so the
+    // number described a set the reader was not looking at. The tally is now
+    // the one the render loop makes over its own rows.
+    const radarHtml = (html) => {
+      const box = html.indexOf('data-box="radar"');
+      if (box === -1) return '';
+      const next = html.indexOf('<div class="tp-full-box"', box + 1);
+      return html.slice(box, next === -1 ? undefined : next);
+    };
+    const headCount = (html) => {
+      const m = /<span class="tp-mono">([^<]*)<\/span>/.exec(radarHtml(html));
+      return m ? m[1] : '(no head)';
+    };
+    // Rows the box rendered, and how many of them are reached. n/a rows are
+    // excluded from BOTH halves — the counter never counts a pillar that does
+    // not apply, which is the rule the pre-trail radar already followed.
+    const rowTally = (html) => {
+      const box = radarHtml(html);
+      const na = (box.match(/tp-full-item na/g) || []).length;
+      const total = (box.match(/tp-full-row-main/g) || []).length - na;
+      const done = (box.match(/tp-full-item done/g) || []).length;
+      return { done: done, total: total };
+    };
+    const tally = rowTally(slot._innerHTML);
+    t.assert(tally.total === 3 && tally.done === 1,
+      'the live list renders 3 milestones with the trailhead reached (got ' + tally.done + ' / ' + tally.total + ')');
+    t.assert(headCount(slot._innerHTML) === tally.done + ' / ' + tally.total,
+      'the header describes the list under it (got: ' + headCount(slot._innerHTML) + ')');
+    t.assert(headCount(slot._innerHTML) === '1 / 3',
+      'one of the chain\'s three stops is behind us (got: ' + headCount(slot._innerHTML) + ')');
+    t.assert(mjsSrc.indexOf('doneCount = shared.items.filter') === -1
+      && mjsSrc.indexOf('applicable = shared.items.filter') === -1,
+      'the header is no longer overwritten with the pre-trail readiness ratio');
+    // Every stop says WHICH stop it is, instead of all of them repeating one
+    // sentence (the placeholder read: the same desc on every row).
+    t.assert(slot._innerHTML.includes('Stop 2 of 3') && slot._innerHTML.includes('Stop 3 of 3'),
+      'each stop row names its position in the chain (got: '
+        + (slot._innerHTML.match(/Stop \d of \d/g) || []).join(' | ') + ')');
+    t.assert(!slot._innerHTML.includes('Progress tracked on the trail navigator.'),
+      'the one-sentence-for-every-stop description is gone');
+  });
+
+  await tester.group('the radar head counts its own rows in every phase (one tally rule)', (t) => {
+    // The rule above is a rule, not an active-phase patch: whether the box is
+    // the pre-trail radar (5 pillars), the live milestones or the wrap review,
+    // its "N / M" must be the tally of the rows in it. A header describing a
+    // different set than the list is the defect, and it was only visible here
+    // because the two sets disagreed (prepare pillars vs. trail stops).
+    const radarHtml = (html) => {
+      const box = html.indexOf('data-box="radar"');
+      if (box === -1) return '';
+      const next = html.indexOf('<div class="tp-full-box"', box + 1);
+      return html.slice(box, next === -1 ? undefined : next);
+    };
+    const headCount = (html) => {
+      const m = /<span class="tp-mono">([^<]*)<\/span>/.exec(radarHtml(html));
+      return m ? m[1] : '(no head)';
+    };
+    const rowTally = (html) => {
+      const box = radarHtml(html);
+      const na = (box.match(/tp-full-item na/g) || []).length;
+      const total = (box.match(/tp-full-row-main/g) || []).length - na;
+      const done = (box.match(/tp-full-item done/g) || []).length;
+      return { done: done, total: total };
+    };
+    const mountWith = (store, props) => {
+      const lsMock = {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const s = buildMockSlot();
+      sb.sandbox.window.mountTripDialerFull(s, props || {});
+      return s;
+    };
+    const draft = JSON.stringify({ origin: 'Trailhead', destinations: ['Mid Camp'], destination: 'Summit' });
+    const cases = [
+      { name: 'prep', slot: mountWith({ td_shell_designer_draft: draft }) },
+      { name: 'active', slot: mountWith({ mission_deployed_at: '2026-08-22T10:00:00Z', td_shell_designer_draft: draft }) },
+      { name: 'wrap', slot: mountWith({ mission_completed_at: '2026-08-24T18:00:00Z', td_shell_designer_draft: draft }) },
+    ];
+    cases.forEach((c) => {
+      const tally = rowTally(c.slot._innerHTML);
+      t.assert(tally.total > 0, c.name + ': the box renders rows for the tally to count (got ' + tally.total + ')');
+      t.assert(headCount(c.slot._innerHTML) === tally.done + ' / ' + tally.total,
+        c.name + ': the header counts its own rows (got: ' + headCount(c.slot._innerHTML)
+          + ' vs ' + tally.done + ' / ' + tally.total + ')');
+    });
   });
 
   await tester.group('the stop list names places through the shared resolver (one owner)', (t) => {

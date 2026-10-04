@@ -64,6 +64,25 @@ function installPitchScoring(sb) {
   // mechanism the effort-grade bridge uses, for the same reason.
   vm.runInContext(stripEsm(pitchSrc), sb);
 }
+const weatherHazardsSrc = fs.readFileSync(path.join(WIDGET_DIR, '../../services/WeatherHazards.mjs'), 'utf8');
+function installWeatherHazards(sb) {
+  // The REAL hazards owner, installed the same way the effort grade is: running
+  // its source in the SAME context publishes window.WeatherHazards, so the widget
+  // resolves tripWindowFromDraft / relationForTime / resolveSlotWhen /
+  // hazardTimeLabel against the shipping implementations rather than a stub.
+  // Without this the widget's out-of-window branch never runs at all — which is
+  // how nine duplicate "Later today" cards shipped with a green suite.
+  vm.runInContext(stripEsm(weatherHazardsSrc), sb);
+}
+// The shared plugin-enabled owner (js/plugin-enabled.mjs). stripEsm drops the
+// widget's import, so the REAL module is installed here exactly as the pitch
+// scorers and the hazards owner are — a missing bridge would leave
+// `isPluginEnabled` undefined in the vm and every celestial/weather gate would
+// throw instead of answering, i.e. the harness would be wrong about the app.
+const pluginEnabledSrc = fs.readFileSync(path.join(__dirname, '../../../js/plugin-enabled.mjs'), 'utf8');
+function installPluginEnabled(sb) {
+  vm.runInContext(stripEsm(pluginEnabledSrc), sb);
+}
 const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '../../services/EffortGrade.mjs'), 'utf8');
 function installEffortGrade(sb) {
   vm.runInContext(stripEsm(effortGradeSrc), sb);
@@ -212,7 +231,9 @@ function buildSandbox(opts) {
   };
   vm.createContext(sb);
   installEffortGrade(sb);
+  installPluginEnabled(sb);
   installPitchScoring(sb);
+  if (opts.weatherHazards !== false) installWeatherHazards(sb);
   return { sandbox: sb };
 }
 
@@ -226,11 +247,18 @@ async function runTests() {
     // a constraint — and it is what let the pitch scorers be copied in here in
     // the first place.
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
-    t.assert(imports.length === 1, 'exactly one import (the shared pitch scorers); found ' + imports.length);
-    if (imports.length === 1) {
-      t.assert(imports[0][2] === '/js/widgets/insightsPitchScoring.mjs',
-        'the only import is the shared scoring owner, not ' + imports[0][2]);
-    }
+    // Two deliberate imports, asserted as a SET: the pitch scorers (D18) and
+    // the shared plugin-enabled owner (js/plugin-enabled.mjs). The original
+    // assertion was a count of 1, written to stop the pitch scorers being
+    // re-copied into this file — a count cannot express "these two and no
+    // others", so a third copy would have satisfied a count check too.
+    t.assert(imports.length === 2, 'exactly two imports (pitch scorers + plugin owner); found ' + imports.length);
+    const importPaths = imports.map((x) => x[2]).sort();
+    t.assert(importPaths[0] === '/js/plugin-enabled.mjs'
+      && importPaths[1] === '/js/widgets/insightsPitchScoring.mjs',
+      'the imports are the two shared owners, got ' + JSON.stringify(importPaths));
+    t.assert(!/function is(?:Weather|Celestial|Pitch)PluginEnabled/.test(mjsSrc),
+      'no private plugin-enabled copy survives in this file — the shared owner is the only one');
     t.assert(/window\.mountInsightsWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
@@ -633,6 +661,35 @@ async function runTests() {
       'no lunar-derived advisory when the celestial plugin is off');
   });
 
+  await tester.group('Starlink pass advisory is gated on the celestial plugin', (t) => {
+    // User report: with Celestial Outlook switched off the card still showed
+    // "🛰️ Starlink pass tonight · 06:19 — 8 passes predicted. Look up after
+    // dusk…". The lunar advisories were already gated inside fetchLunarData,
+    // and this block simply never asked the seam that was already in the file.
+    function withPlugin(flag) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-14T06:00","intensity":"mod"}',
+          'plugin_celestial': flag
+        }
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.StarlinkDataService = {
+        getCached: function () {
+          return { passes: { passes: [{ timeMs: new Date('2026-08-14T06:19:00').getTime() }, { timeMs: new Date('2026-08-14T07:02:00').getTime() }] } };
+        }
+      };
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountInsightsWidget(slot);
+      return slot._textByFingerprint['#ov-advice-list'] || '';
+    }
+    t.assert(withPlugin('true').indexOf('passes predicted') !== -1,
+      'precondition: the satellite advisory DOES render when celestial is on');
+    const off = withPlugin('false');
+    t.assert(off.indexOf('passes predicted') === -1 && off.indexOf('Starlink') === -1,
+      'no Starlink pass advisory when the celestial plugin is off (got: ' + off.slice(0, 160) + ')');
+  });
+
   await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
     // Providers format feels-like as a string ("-8°C"). Math.round on that
     // string is NaN, which silently dropped every temperature advisory in
@@ -856,6 +913,44 @@ async function runTests() {
     const pitch = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('Poor pitch conditions') !== -1; }) : null;
     t.assert(!pitch,
       'pitch plugin off ⇒ no poor-pitch advisory (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+  });
+
+  await tester.group('out-of-window hazards: ONE card per kind, titled with its TIME', (t) => {
+    // User report: nine stacked cards reading "🌧️ Later today: Heavy rain up to
+    // 86%" / "77%" / "61%" … — no time anywhere, and one card per hourly slot.
+    // Two defects: the copy omits WHEN, and the per-slot push defeated the
+    // title dedupe (it keys on the title, and the title carried the number).
+    const DKEY = '2026-08-23';
+    const hours = [];
+    for (let h = 6; h <= 23; h++) {
+      const hh = (h < 10 ? '0' + h : String(h)) + ':00';
+      hours.push({ time: hh, wind: h >= 18 ? 52 : 6, rain: h >= 15 ? [86, 77, 61, 68, 65, 74, 100, 94, 78][h - 15] : 0, temp: 12, uvi: 0 });
+    }
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { wind: 4, temp: 14, rain: 0, feel: 14, uvi: 0 },
+            days: [{ dt: new Date(DKEY + 'T00:00:00').getTime() / 1000, start: { wind: 4, temp: 12, rain: 0 }, peak: { wind: 6, temp: 16, rain: 0 }, cold: { wind: 4, temp: 9, rain: 0 }, hourly: hours }]
+          };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // A 09:00–13:00 window: every hour from 15:00 on is "after" the trip.
+    sb.sandbox.window.mountInsightsWidget(slot, { draft: { origin: 'Test', startDate: DKEY + 'T09:00', durationDays: 0.17 } });
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    const rainCards = list.split('Heavy rain up to').length - 1;
+    t.assert(rainCards === 1,
+      'nine out-of-window rain hours collapse to ONE card (got ' + rainCards + ': ' + list.slice(0, 200) + ')');
+    t.assert(list.indexOf('Heavy rain up to 100%') !== -1,
+      'the card carries the WORST out-of-window hour (100%), not the first (86%)');
+    t.assert(/Heavy rain up to 100% at [A-Z][a-z]{2} Aug 23 \d\d:\d\d/.test(list),
+      'the title states the DAY AND CLOCK of the peak, formatted by the hazards owner (got: ' + list.slice(0, 200) + ')');
+    t.assert(list.indexOf('Later today') === -1,
+      'the "Later today" claim is gone — it named no time and could name the wrong day');
   });
 
   await tester.group('unmount clears the slot', (t) => {

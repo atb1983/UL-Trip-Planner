@@ -348,7 +348,7 @@
   // (RouteUiHelpers.computeRouteStats), the steps from the normalizer the GPX
   // export already uses, and the copy from the dictionary, so an exported sheet
   // and the screen it came from cannot disagree.
-  var SHEET_CREATOR = 'UL Trip Planner';   // same creator string the GPX carries
+  var SHEET_CREATOR = 'Trip Dialer';   // same creator string the GPX carries
 
   function _stats(route) {
     if (typeof UH.computeRouteStats === 'function') return UH.computeRouteStats(route);

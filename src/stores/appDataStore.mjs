@@ -304,7 +304,7 @@ var appDataStore = (function () {
    * `subcategory: 'Clothing 🧥>Camp Layer'`, in the local closet and in the
    * server's gear rows. This rewrites the local copy in one pass and persists
    * it back (the server's rows are migrated by
-   * scripts/migrate-gear-subcategory-static.mjs, and its read path normalizes
+   * scripts/migrate-gear-vocabulary.mjs, and its read path normalizes
    * until then).
    *
    * Shape-preserving: an array stays an array, a ';'-joined string stays a

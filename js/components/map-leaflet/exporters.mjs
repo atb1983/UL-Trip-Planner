@@ -28,7 +28,7 @@ const surface = mapSurface();
 // ─── Shared GPX export helpers (MapPanel · SavedRoutesPanel · MapView.html) ─
 // Replaces 3 near-identical GPX builders (one in each consumer) with a
 // single source of truth. MapView.html previously branded its export as
-// "Trailflow" — unified to the app's "UL Trip Planner" creator.
+// "Trailflow" — unified to the app's "Trip Dialer" creator.
 
 /** Minimal XML-escaping for GPX names. */
 function _xmlEsc(s) {
@@ -63,14 +63,14 @@ function _xmlEsc(s) {
  *     route object anyway.
  */
 export function buildGpx(opts) {
-  var name = (opts && opts.name) || 'UL Trip Planner Route';
+  var name = (opts && opts.name) || 'Trip Dialer Route';
   var wps = (opts && opts.waypoints) || [];
   var track = (opts && Array.isArray(opts.track) && opts.track.length) ? opts.track : null;
   if (!wps.length && !track) return null;
   var pts = track || wps;
   var steps = (opts && Array.isArray(opts.steps)) ? opts.steps : [];
   var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1"'
+    + '<gpx version="1.1" creator="Trip Dialer" xmlns="http://www.topografix.com/GPX/1/1"'
     + ' xmlns:ul="https://tripdialed.app/gpx/1">\n'
     + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n';
   if (steps.length) {

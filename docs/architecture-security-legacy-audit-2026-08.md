@@ -228,3 +228,21 @@ supersedes them at boot whenever a real seam exists. Retiring the chains
 (route every widget through the bridge/RPC) is the structural fix for this
 bug class and remains on the roadmap.
 
+
+---
+
+## Plugin domain gate (added 2026-10-04)
+
+A plugin toggle promises that its capability stops showing up anywhere. The
+surfaces that break that promise are not the plugin's own panel (a panel only
+mounts when the plugin is on) but the **other** surfaces that borrow its
+content. The measured instance was the Starlink pass advisory in
+`src/views/widgets/InsightsWidget.mjs`: the file carries a seam for every
+domain it borrows, and one call site forgot to ask — a defect no file-level
+check could see, because the file *did* consult the gate.
+
+`npm run audit:plugin-domain-gate` finds every UI surface that derives content
+from a plugin's domain without consulting that plugin's enabled check, at the
+level of the individual **read** rather than the file. Rule table, guard
+shapes, anti-decay floors, the four mirrors of plugin ownership it reuses, and
+its stated limits: **[docs/plugin-domain-gate.md](plugin-domain-gate.md)**.

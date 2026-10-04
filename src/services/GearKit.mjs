@@ -207,11 +207,17 @@ function triggerThresholds() {
     hotC: (th && th.thermal && Number(th.thermal.hotTempC)) || 30,
     windKmh: (th && th.wind && Number(th.wind.advisoryMinKmh)) || 15,
     rainPct: (th && th.rain && Number(th.rain.advisoryMinPercent)) || 20,
-    // The cold / sun / very-cold readings GRADE a reading rather than switch a
+    // The cold / very-cold readings GRADE a reading rather than switch a
     // rule, so they are the badge's own display bands and stay here.
     veryColdC: -10,
     coldC: 0,
-    sunC: 20
+    // `sunC` was once the WHOLE sun rule. It is now only the FALLBACK for a
+    // forecast that states no UVI at all (see triggerBadges) — it is a
+    // temperature proxy, and a 23 °C downpour under cloud was never a UV claim.
+    sunC: 20,
+    // The UV INDEX the engine’s own sunscreen rule uses, read from the fixture
+    // rather than restated: weatherTriggers.thresholds.uv.sunscreenMinUvi.
+    sunUvi: (th && th.uv && Number(th.uv.sunscreenMinUvi)) || 6
   };
 }
 
@@ -274,7 +280,9 @@ function _badgeT(key, fallback) {
  * the pack owns — so each surface splices its own in after Min Temp. `key` is
  * returned so a caller can place its own pill without matching on label copy.
  *
- * @param {object} r readings: tempLow, tempHigh (°C), rain (%), wind (km/h)
+ * @param {object} r readings: tempLow, tempHigh (°C), rain (%), wind (km/h),
+ *   uvi (the trip's worst UV index — optional; a payload that omits it falls back
+ *   to the temperature proxy)
  * @param {object} [opts] overnight, quickTrip, nightsText, hasWeather, t
  * @returns {Array<{key, icon, label, value, color}>} `icon` is an HTML entity
  *   string, matching what every surface already renders.
@@ -316,7 +324,24 @@ function triggerBadges(r, opts) {
   // fire on warm days before "hot" does). It is deliberately NOT read from
   // `uv.sunscreenMinUvi`, which is a UV INDEX on a different axis — the
   // engine's UV rule is advisory-only.
-  if (!isNaN(tHigh) && tHigh >= TH.sunC) cond('&#128374;&#65039;', 'gear.trigger.uv', 'UV', t('gear.trigger.sunProtection', 'Sun protection'), '#fcd34d');
+  // Sun protection is a real CONDITION now: the trip's WORST UVI across the whole
+  // window, widened exactly like rain and wind. The pills are a SET rather than a
+  // competition — a sunny morning and a rainy afternoon states UV *and* Rainy, and
+  // an all-rain trip states Rainy alone.
+  //
+  // It used to fire on `tHigh >= 20 °C` alone, consulting no cloud, no rain and no
+  // UVI, so a cloudy 23 °C downpour wore “UV · Sun protection” beside a Rainy pill
+  // describing the same trip (user report). That is a claim about a reading the app
+  // never took; the fixture's own sunscreen rule is a UV INDEX.
+  //
+  // The temperature rule survives ONLY as the fallback for a payload that states no
+  // UVI anywhere (widening-only, the same discipline the rain/wind widening
+  // shipped): with no reading in hand a warm day still earns the sun hat it always
+  // did. Widening is never narrowing — a UVI can only add the badge, never remove it.
+  var uvi = parseFloat(r.uvi);
+  var sunFires = !isNaN(uvi) ? (uvi >= TH.sunUvi) : (!isNaN(tHigh) && tHigh >= TH.sunC);
+  if (sunFires) cond('&#128374;&#65039;', 'gear.trigger.uv', 'UV',
+    isNaN(uvi) ? t('gear.trigger.sunProtection', 'Sun protection') : 'UVI ' + Math.round(uvi), '#fcd34d');
   if (!isNaN(wind) && wind >= TH.windKmh) cond('&#128168;', 'gear.trigger.windy', 'Windy', Math.round(wind) + ' km/h', _windBadgeColor(wind) || '#fcd34d');
   if (!isNaN(rain) && rain >= TH.rainPct) cond('&#127783;&#65039;', 'gear.trigger.rainy', 'Rainy', Math.round(rain) + '%', _rainBadgeColor(rain) || '#60a5fa');
   // The trip SHAPE is stated, not implied: before, a plain day trip printed
@@ -767,14 +792,60 @@ function isWeatherproofByName(name) {
  * with the foot, where the vocabulary files them.
  */
 function wornRoleByName(name) {
+  return _roleByName(name, ['socks', 'shoes', 'gloves'], ['Clothing']);
+}
+
+/**
+ * Does this NAME state a CONSUMED role outright — food you eat rather than
+ * gear you carry? ('food' | '')
+ *
+ * The sibling of `wornRoleByName`, and it exists for the same reason: "what
+ * role does this row count as" is ONE question with several answers, and a
+ * surface that keeps its own list gets one of them wrong. `food` was the
+ * omission — the catalogue's own "Freeze-Dried Meal — Kit Recommended ·
+ * Cooking & hydration for the trip" rendered Carry, which is what a
+ * freeze-dried meal is not (user report: "this should be consumable").
+ *
+ * It reads the SAME `LAYER_CLASSIFIER` alias lists `classifierLayer` reads, so
+ * no new vocabulary is introduced and the fixture stays the only place the words
+ * are declared. Every category that declares a `food` list is scanned, not only
+ * Cook & Hydration: a filing can put a meal anywhere and this is a question
+ * about the NAME.
+ *
+ * Note what is deliberately NOT here. `filter`, `bottle`, `stove` and
+ * `cookware` are Cook & Hydration base roles because you CARRY them — a
+ * filter is not eaten. Water is consumed, but it is not gear either, and the
+ * engine already owns it as `CONSUMABLE_MODEL`: the trip's requirement scaled
+ * by length, which is a different question from what one row counts as.
+ */
+function consumedRoleByName(name) {
+  var cats = [];
+  for (var c in LAYER_CLASSIFIER) {
+    if (Object.prototype.hasOwnProperty.call(LAYER_CLASSIFIER, c)) cats.push(c);
+  }
+  return _roleByName(name, ['food'], cats);
+}
+
+/**
+ * The shared body of the role seams: a name STATES a role when it contains one
+ * of that role's declared words. One helper, so "what counts as naming a role"
+ * cannot come to mean two things — which is how the worn answer and the
+ * consumed answer could each be right about their own list while disagreeing
+ * about a meal.
+ *
+ * Roles are tried in the order given, because a name can carry two of them
+ * ("Wool Socks for Trail Shoes" is socks, not shoes).
+ */
+function _roleByName(name, roles, cats) {
   var n = String(name || '').toLowerCase();
   if (!n) return '';
-  var spec = LAYER_CLASSIFIER['Clothing'] || {};
-  var order = ['socks', 'shoes', 'gloves'];
-  for (var i = 0; i < order.length; i++) {
-    var list = spec[order[i]] || [];
-    for (var j = 0; j < list.length; j++) {
-      if (n.indexOf(list[j]) !== -1) return order[i];
+  for (var i = 0; i < roles.length; i++) {
+    var role = roles[i];
+    for (var ci = 0; ci < cats.length; ci++) {
+      var list = (LAYER_CLASSIFIER[cats[ci]] || {})[role] || [];
+      for (var j = 0; j < list.length; j++) {
+        if (n.indexOf(list[j]) !== -1) return role;
+      }
     }
   }
   return '';
@@ -987,8 +1058,12 @@ function layerFor(item, catKey) {
     if (token.indexOf('stove') >= 0) return 'stove';
     if (token.indexOf('cook') >= 0 || token.indexOf('pot') >= 0 || token.indexOf('pan') >= 0 || token.indexOf('utensil') >= 0) return 'cookware';
     if (token.indexOf('filter') >= 0) return 'filter';
-    if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0) return 'bottle';
-    if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0) return 'food';
+    // 'Hydration' / 'Nutrition' are FILING subs (GearTaxonomy Cook &
+    // Hydration), not new roles: both map onto an existing column so the
+    // optimizer's matrix keeps one column per layer key and no item is
+    // listed twice. Kept in step with GearPackCore._layer by the drift sweep.
+    if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0 || token.indexOf('hydration') >= 0) return 'bottle';
+    if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0 || token.indexOf('nutrition') >= 0) return 'food';
     return classifierLayer(catKey, token, name);
   }
   if (catKey === 'Essentials') {
@@ -2460,6 +2535,7 @@ var GearKit = {
   TIER: TIER,
   isInsulatingGarment: isInsulatingByName,
   wornRoleByName: wornRoleByName,
+  consumedRoleByName: consumedRoleByName,
   catalogNameFor: catalogNameFor,
   CATALOG_NAME_ALIASES: CATALOG_NAME_ALIASES,
   // The OTHER shape verdict, beside the category gate above and read by the

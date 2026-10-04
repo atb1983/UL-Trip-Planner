@@ -484,7 +484,7 @@ function bandLayout(plans) {
        point of this figure is where the gear is.
        So the cap is gone and `h` is the band the contents actually need. The
        bandLayout comment already promised this ("a bag taller than the scene
-       scrolls rather than being silently clipped by it") and `--glm-bh` drives
+        * scrolls rather than being silently clipped by it, up to the stage cap") and `--glm-bh` drives
        the stage height, so the scene grows with the bag rather than clipping it.
        `overflow` now means the honest thing: the contents need more than the
        band's declared SHARE — which is guidance the reader can act on, not a
@@ -625,21 +625,62 @@ function chipAria(name, known, weight, zone) {
 /** The WORN chip's two sentences, and they are separate from the pair above on
  *  purpose: a worn row is on your BODY, so it has no zone, and asking
  *  `zoneLabel` for one would print the fail-soft zone as though it had been
- *  decided. Same shape, truthful subject. */
-function wornChipTitle(name, weight) {
-  return name + ' \u00b7 ' + weight + ' \u00b7 ' + _t('widget.gearPack.loadmap.wornOnBody', 'worn on body');
+ *  decided. Same shape, truthful subject — and the subject is now the PART of
+ *  the body the layer belongs to ("on your feet"), because the chip is drawn
+ *  against that part rather than floating in a rail beside the bag. */
+function wornChipTitle(name, weight, region) {
+  return name + ' \u00b7 ' + weight + ' \u00b7 ' + bodyRegionPhrase(region);
 }
-function wornChipAria(name, known, weight) {
-  return name + ', ' + _t('widget.gearPack.loadmap.wornOnBody', 'worn on body') + ', ' +
+function wornChipAria(name, known, weight, region) {
+  return name + ', ' + bodyRegionPhrase(region) + ', ' +
     (known ? weight : _t('widget.gearPack.loadmap.noWeightKnown', 'no weight known'));
+}
+
+/* ── WHERE ON THE BODY A WORN ITEM SITS ────────────────────────────────────
+   The figure draws the clothes ON a person, grouped by the part each one is
+   worn on, so the ITEM'S OWN LAYER is the only thing that can answer "which
+   part". ONE table, consulted by ONE function, and every consumer reads that
+   one answer: the chip's `data-body`, the leader line the stylesheet hangs off
+   it, the region order down the figure, and the spoken name.
+
+   The fallback is the TORSO rather than the head or the feet. Torso is the
+   largest region and the one a layerless row belongs to — a ghost with no
+   closet twin has no layer at all, and dropping it off the figure entirely
+   would hide a worn item, which is the exact failure this whole surface exists
+   to prevent.
+
+   `head`/`hat`/`beanie`/`cap` are not layer keys the engine ships today; they
+   are here because a worn row's layer is whatever `_layer()` decided, and the
+   one place that answer is turned into a body part is this table. */
+var BODY_REGIONS = ['head', 'torso', 'hands', 'legs', 'feet'];
+var REGION_BY_LAYER = {
+  head: 'head', hat: 'head', beanie: 'head', cap: 'head',
+  active: 'torso', insulation: 'torso', shell: 'torso', accessory: 'torso',
+  gloves: 'hands',
+  bottom: 'legs',
+  socks: 'feet', shoes: 'feet'
+};
+function bodyRegion(row) {
+  var k = String((row && row.layer) || '').trim().toLowerCase();
+  return REGION_BY_LAYER[k] || 'torso';
+}
+/** The region's name as a person says it: "on your head", "on your feet".
+ *
+ *  The fallback is the OLD phrase rather than the region id, so a region this
+ *  dictionary has no word for still describes a worn row correctly instead of
+ *  printing `body_torso` at a screen reader. */
+function bodyRegionPhrase(region) {
+  return _t('widget.gearPack.loadmap.body_' + region,
+    _t('widget.gearPack.loadmap.wornOnBody', 'worn on body'));
 }
 
 /**
  * THE SCENE. One renderer, orbitable, sized from its own contents.
  *
  * The stage's height is the BAG's height, so a full pack makes a taller scene
- * rather than a clipped one — the anti-clipping rule is structural here, not a
- * promise: there is no fixed box for content to fit inside.
+ * rather than a clipped one, up to the scene cap — past that the scene SCROLLS
+ * rather than clipping or growing without bound. The anti-clipping rule stays
+ * structural: there is no fixed box the bag has to fit inside.
  */
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
@@ -784,12 +825,17 @@ function packSceneHtml(m, state) {
     });
     var topZ = placed.length ? placed[placed.length - 1].z : 0;
 
-    ['near', 'far'].forEach(function (face) {
-      bandsOut += '<div class="glmpack-slab" data-face="' + face + '" data-zone-slab="' + b.zone + '" ' +
-        (b.overflow ? 'data-overflow="1" ' : '') +
-        'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + ';' +
-        'background:linear-gradient(180deg,' + col + '26,' + col + '0A)"></div>';
-    });
+    /* ONE element for BOTH faces. The pair was byte-identical apart from
+       `data-face`, which only chose an opacity and a translateZ, so every band
+       repeated its position, height, colour and gradient twice (measured: 6
+       slabs for 3 zones). The far face is the `::after` below: it inherits
+       `pointer-events` from the rig exactly as the sibling div did, and it
+       moves by the near->far OFFSET rather than re-asserting both absolute
+       positions, so the pair cannot drift apart. */
+    bandsOut += '<div class="glmpack-slab" data-zone-slab="' + b.zone + '" ' +
+      (b.overflow ? 'data-overflow="1" ' : '') +
+      'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + ';' +
+      'background:linear-gradient(180deg,' + col + '26,' + col + '0A)"></div>';
     /* THE CAPTION RIDES THE TOP ITEM'S PLANE, and that is the whole fix for the
        caption covering an item. A caption pinned to the front face of the bag
        (z = pd/2) and an item lying 100px deeper are pulled TOWARD each other by
@@ -843,9 +889,9 @@ function packSceneHtml(m, state) {
   out += guides + bandsOut;
   out += '</div>';
 
-  /* THE BODY RING. A child of the STAGE and not of the rig \u2014 see
-     `wornRingHtml` for why that placement is the meaning, not a layout detail. */
-  out += wornRingHtml(m, state);
+  /* THE FIGURES. A child of the STAGE and not of the rig \u2014 see `figuresHtml`
+     for why that placement is the meaning, not a layout detail. */
+  out += figuresHtml(m, state);
 
   /* The HUD lives in SCREEN space, so it never rotates with the pack. The pack
      occupies the middle of the stage, so the controls live at its EDGES \u2014 and
@@ -1014,15 +1060,11 @@ function subHtml(m) {
   }
   out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
   out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
-  /* What you are WEARING, stated beside the bag so the projected kit is whole
-     without pretending the clothing is carried. The values sit OUTSIDE the
-     translated fragments for the reason above. */
-  if (m.wornCount) {
-    out += '<span class="glm-worn"><b>' + m.wornCount + '</b> ' +
-      _esc(_t('widget.gearPack.loadmap.wornOnBody', 'worn on body')) + ' \u00b7 <b>' +
-      _esc(fmtKg(m.wornG)) + '</b> ' +
-      _esc(_t('widget.gearPack.loadmap.wornNotInBag', 'not in the bag')) + '</span>';
-  }
+  /* What you are WEARING is NOT restated here any more. The count and the
+     total are the figure's own pill, drawn beside the pack next to the person
+     wearing them, and the worn group in the list states them again — a third
+     copy in the sub-header was the one statement of the three that could not be
+     read against the thing it was counting. */
   /* State C is the COMMON case: both pack fields are optional, so a pack added
      without them is an ordinary row. The verdict is withheld, not invented. */
   if (m.comfortG != null) {
@@ -1092,61 +1134,171 @@ function distributionHtml(m, state) {
     '<ul class="glm-legend">' + leg + '</ul>';
 }
 
-/**
- * THE BODY RING — what you are WEARING, drawn on the figure itself (user
- * request: "show worn items on the Pack Load Map figure itself as an on-body
- * ring outside the pack, so the whole projected kit reads at a glance without
- * opening the list").
+/* ── THE FIGURES: a BODY beside the pack, carrying what you wear ───────────
+   What was a dashed ring with two floating rails of chips is now a figure of a
+   PERSON with the worn clothes drawn against the part of the body each one is
+   worn on, plus a figure of your DOG when companion gear is in the kit (user
+   request: "move the worn clothing and pill next to backpack, maybe we could
+   use a human (and or companion if clothing for the companion is shown)").
+
+   It sits INSIDE the stage but NOT inside the rig, and that placement is the
+   whole meaning: the bag orbits, the body does not. A worn item drawn in the
+   bag's scene would swing away from you as you turned the pack, which is a lie
+   about where it is; a worn item drawn against a body stays with the body the
+   bag is strapped to.
+
+   It is shown in EVERY mode, including `Inside`: the figure is the one thing on
+   this scene that is true regardless of whether you are looking at the pack or
+   into it — and the confusion it removes ("why is the clothing missing?") is
+   exactly a reader looking INTO the bag and finding no clothes there.
+
+   The chips are the SAME selection as the rows and the bag chips: `data-row`, a
+   real <button>, one `selectRow`. They carry no zone, dim under no filter, and
+   contribute to none of the bag numbers — the figure is beside the pack, it is
+   not part of it.
+
+   THE ZERO-SIZE RULE. Below a stage too narrow to hold the figure the whole
+   layer is REMOVED rather than clipped or squeezed, exactly as the ring was:
+   it is a second telling of the worn group the list already carries, so nothing
+   is lost — and half a person, or chips over the pack, would be a worse answer
+   than none. It is a CONTAINER query, not a viewport one, because the fit
+   depends on the STAGE (see the stylesheet). */
+
+/* THE DRAWN FIGURES. `preserveAspectRatio="none"`, like the pack silhouette,
+   so the body fills the box the chips are laid out in and the two cannot
+   describe different heights. The distortion that buys is bounded by
+   FIG_MIN_H..FIG_MAX_H (below), so a tall stack of clothes stretches a person
+   by at most ~1.3x rather than into a noodle. */
+var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+  + '<circle cx="20" cy="27" r="14" fill="none" stroke="rgba(167,139,250,0.60)" stroke-width="2"/>'
+  + '<path d="M13,45 Q20,39 27,45 L29,150 Q20,159 11,150 Z" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M12,49 Q2,96 5,150" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
+  + '<path d="M28,49 Q38,96 35,150" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
+  + '<path d="M15,152 L13,238 L11,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M25,152 L27,238 L29,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M5,289 L17,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
+  + '<path d="M23,289 L35,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
+  + '</svg>';
+var DOG_SIL = '<svg class="glmpack-figsil" viewBox="0 0 46 84" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+  + '<path d="M9,32 Q11,22 24,22 L32,22 Q42,23 43,34 L43,50 Q41,60 30,60 L16,60 Q7,55 8,44 Z" fill="rgba(82,211,153,0.09)" stroke="rgba(82,211,153,0.50)" stroke-width="2"/>'
+  + '<path d="M38,30 Q39,18 45,16" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '<circle cx="34" cy="16" r="8" fill="none" stroke="rgba(82,211,153,0.55)" stroke-width="2"/>'
+  + '<path d="M40,17 L45,19 L40,21" fill="none" stroke="rgba(82,211,153,0.55)" stroke-width="2" stroke-linecap="round"/>'
+  + '<path d="M31,8 Q28,2 25,7" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '<path d="M16,60 L16,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '<path d="M26,60 L26,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '<path d="M36,60 L36,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '<path d="M9,34 Q2,30 1,22" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+  + '</svg>';
+
+/* The chips are 44px tall (the touch floor), so the figure's height is DERIVED
+   from what it has to hold rather than fixed — the same "sized from its own
+   contents, never clipped" rule the bag's bands follow. The cap bounds the
+   silhouette's stretch; past it the CHIP COLUMN scrolls, which is the same
+   promise the rails made. */
+var FIG_CHIP_H = 44, FIG_CHIP_GAP = 3, FIG_REGION_GAP = 6;
+var FIG_MIN_H = 250, FIG_MAX_H = 330;
+
+/** The worn rows bucketed by the body part they sit on, in `BODY_REGIONS` order
+ *  so the figure reads head-to-feet and not in weight order. */
+function figureGroups(rows) {
+  var by = {};
+  BODY_REGIONS.forEach(function (r) { by[r] = []; });
+  rows.forEach(function (r) { by[bodyRegion(r)].push(r); });
+  return by;
+}
+function figureHeight(groups) {
+  var need = 0, n = 0;
+  BODY_REGIONS.forEach(function (reg) {
+    var list = groups[reg];
+    if (!list.length) return;
+    n += 1;
+    need += list.length * FIG_CHIP_H + (list.length - 1) * FIG_CHIP_GAP;
+  });
+  if (n > 1) need += (n - 1) * FIG_REGION_GAP;
+  return Math.max(FIG_MIN_H, Math.min(need, FIG_MAX_H));
+}
+/** One chip ON a body. It is a real toggle button and is addressed by the SAME
+ *  `data-row` the items and the rows use, so one `selectRow` drives all three.
  *
- * It sits INSIDE the stage but NOT inside the rig, and that placement is the
- * whole meaning: the bag orbits, the body does not. A worn item drawn in the
- * bag's scene would swing away from you as you turned the pack, which is a lie
- * about where it is; a worn item drawn as a chip on the ring stays with the
- * body the bag is strapped to.
- *
- * It is shown in EVERY mode, including `Inside`: the ring is the one thing on
- * this figure that is true regardless of whether you are looking at the pack or
- * into it — and the confusion it removes ("why is the clothing missing?") is
- * exactly a reader looking INTO the bag and finding no clothes there.
- *
- * The chips are the SAME selection as the rows and the bag chips: `data-row`, a
- * real <button>, one `selectRow`. They carry no zone, dim under no filter, and
- * contribute to none of the bag numbers — the ring hugs the pack, it is not
- * part of it.
- */
-function wornRingHtml(m, state) {
-  if (!m.wornCount) return '';
-  /* Heaviest first, alternating sides, so a two-item kit reads as a pair of
-     rails rather than a lopsided column. */
-  var rails = { left: [], right: [] };
-  m.worn.forEach(function (r, i) { rails[i % 2 ? 'right' : 'left'].push(r); });
-  function rail(side) {
-    var list = rails[side];
-    if (!list.length) return '';
-    var out = '<div class="glmpack-wornrail" data-rail="' + side + '">';
-    list.forEach(function (r) {
-      var w = r.known ? fmtKg(r.weightG) : '0 g';
-      var on = state.row === r.name;
-      out += '<button type="button" class="glmpack-wornchip' + (on ? ' is-on' : '') + '" ' +
-        'data-row="' + _esc(r.name) + '" data-zeroweight="' + (r.known ? 0 : 1) + '" ' +
-        'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
-        'title="' + _esc(wornChipTitle(r.name, w)) + '" ' +
-        'aria-label="' + _esc(wornChipAria(r.name, r.known, w)) + '">' +
-        '<span class="g">' + _esc(r.name) + '</span><span class="gw">' + _esc(w) + '</span></button>';
-    });
-    return out + '</div>';
+ *  A COMPANION chip is a BAG row, not a worn one: the engine files dog gear in
+ *  the pack (`GearPackZones` maps `dog`/`dog-sleep` to base), so it has a zone
+ *  and its two sentences come from the zone pair — the honest answer for a row
+ *  that really is being carried, shown here so the dog is not invisible. */
+function bodyChip(r, region, figure, state) {
+  var w = r.known ? fmtKg(r.weightG) : '0 g';
+  var on = state.row === r.name;
+  var comp = figure === 'companion';
+  var title = comp ? chipTitle(r.name, w, r.zone) : wornChipTitle(r.name, w, region);
+  var aria = comp ? chipAria(r.name, r.known, w, r.zone) : wornChipAria(r.name, r.known, w, region);
+  return '<button type="button" class="glmpack-bodychip' + (on ? ' is-on' : '') + '" ' +
+    'data-figure="' + _esc(figure) + '" data-body="' + _esc(region) + '" ' +
+    'data-row="' + _esc(r.name) + '" data-zeroweight="' + (r.known ? 0 : 1) + '" ' +
+    'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+    'title="' + _esc(title) + '" ' +
+    'aria-label="' + _esc(aria) + '">' +
+    '<span class="g">' + _esc(r.name) + '</span><span class="gw">' + _esc(w) + '</span></button>';
+}
+/** ONE figure: its silhouette, and its chips grouped by body part. A group with
+ *  nothing in it is not drawn at all — an empty region would push the person's
+ *  own proportions around to say nothing. */
+function figureHtml(rows, figure, state) {
+  var groups = figureGroups(rows);
+  var chips = '', n = 0;
+  BODY_REGIONS.forEach(function (reg) {
+    if (!groups[reg].length) return;
+    n += 1;
+    chips += '<div class="glmpack-bregion" data-body="' + _esc(reg) + '">';
+    groups[reg].forEach(function (r) { chips += bodyChip(r, reg, figure, state); });
+    chips += '</div>';
+  });
+  if (!n) return '';
+  /* The figure is one GROUP with a name, because its chips are a set of facts
+     about one body (yours, or your dog's) and not a loose row of buttons. */
+  var label = figure === 'companion'
+    ? _t('widget.gearPack.loadmap.companionFig', 'Companion')
+    : _t('widget.gearPack.loadmap.wornCap', 'Worn \u2014 on body');
+  return '<div class="glmpack-figure" data-figure="' + _esc(figure) + '" role="group" aria-label="' +
+    _esc(label) + '" style="--glm-figh:' + figureHeight(groups) + 'px">' +
+    (figure === 'companion' ? DOG_SIL : HUMAN_SIL) +
+    '<div class="glmpack-figchips">' + chips + '</div></div>';
+}
+/** The companion gear the engine files in the pack. It is a LAYER question, not
+ *  a name match: `dog`/`dog-sleep` are the two layer classes the kit uses for
+ *  companion gear, and a name grep (`/dog/`) would also catch a user's
+ *  "Dogwood" anything. The figure appears when such a row is IN THE KIT — the
+ *  decision the user made — not merely because a pet is on the crew. */
+var COMPANION_LAYERS = { dog: 1, 'dog-sleep': 1 };
+function companionRows(m) {
+  return m.rows.filter(function (r) {
+    return COMPANION_LAYERS[String((r && r.layer) || '').trim().toLowerCase()] === 1;
+  });
+}
+
+function figuresHtml(m, state) {
+  var companions = companionRows(m);
+  if (!m.wornCount && !companions.length) return '';
+  var out = '<div class="glmpack-figures">';
+  if (m.wornCount) {
+    /* THE WORN PILL. It used to ride the dialog's sub-header, far from the
+       figure it describes; it now sits immediately beside the pack, above the
+       person whose clothes it counts. Its values are OUTSIDE the translated
+       fragments, because a translated node is rewritten to textContent and
+       anything interpolated inside one is destroyed by the first language
+       switch. */
+    out += '<p class="glmpack-figpill">' +
+      '<span class="glmpack-figpill-cap">' + _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) + '</span>' +
+      '<span class="glmpack-figpill-val"><b>' + _esc(fmtKg(m.wornG)) + '</b><i>' + m.wornCount + '</i></span></p>';
+    out += figureHtml(m.worn, 'human', state);
   }
-  return '<div class="glmpack-bodyring" role="group" aria-label="' +
-    _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) + '">' +
-    '<span class="glmpack-ring" aria-hidden="true"></span>' +
-    /* The caption and the note are CENTRED above and below the pack, which is the
-       one strip of the stage the HUD never occupies — the view angles sit in the
-       top-right corner and the readout in the bottom-left. */
-    '<p class="glmpack-ring-cap">' + _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) +
-    ' <b>' + _esc(fmtKg(m.wornG)) + '</b><i>' + m.wornCount + '</i></p>' +
-    rail('left') + rail('right') +
-    '<p class="glmpack-ring-note">' + _esc(_t('widget.gearPack.loadmap.wornNotInBag', 'not in the bag')) + '</p>' +
-    '</div>';
+  if (companions.length) {
+    out += '<div class="glmpack-figcomp">' +
+      '<p class="glmpack-figcap">' + _esc(_t('widget.gearPack.loadmap.companionFig', 'Companion')) + '</p>' +
+      figureHtml(companions, 'companion', state) +
+      '<p class="glmpack-figcap-sub">' + _esc(_t('widget.gearPack.loadmap.companionNote',
+        'gear for your dog \u2014 packed in the bag')) + '</p></div>';
+  }
+  return out + '</div>';
 }
 
 /* The WORN group: the items the simulator's tables list as worn, shown beside
@@ -1163,14 +1315,15 @@ function wornHtml(m, state) {
     _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) +
     '<span class="glm-zsum">' + _esc(fmtKg(m.wornG) + ' \u00b7 ' + m.wornCount) + '</span></h4>' +
     '<p class="glm-wornnote">' + _esc(_t('widget.gearPack.loadmap.wornSub',
-      'You are wearing these — they are not in the bag.')) + '</p>';
+      'You are wearing these — they are not in the bag.')) + '</p><div class="glm-rows">';
   m.worn.forEach(function (r) {
-    out += '<div class="glm-rows"><div class="glm-row is-static" data-zone-row="worn">' +
+    out += '<div class="glm-row is-static" data-zone-row="worn">' +
       '<span class="glm-nm">' + _esc(r.name) + '</span>' +
       (r.ghost ? '<span class="glm-tag">' + _esc(_t('widget.gearPack.loadmap.ghost', 'not in closet')) + '</span>' : '') +
       '<span class="glm-wt' + (r.known ? '' : ' is-zero') + '">' +
-      _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></div></div>';
+      _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></div>';
   });
+  out += '</div>';
   return out + '</div>';
 }
 
@@ -1181,13 +1334,17 @@ function listHtml(m, state) {
   if (!m.rows.length) {
     return out + '<p class="glm-empty">' + _esc(_t('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.')) + '</p>' + wornHtml(m, state);
   }
-  /* GROUPED BY ZONE, or sorted by weight. The group header carries the zone's own
+   /* ONE capped scroll region around every group: the cap has to live ABOVE the
+      groups, because no single group is tall enough to reach 44vh on its own and
+      four uncapped groups simply summed past the card. */
+   out += '<div class="glm-list">';
+   /* GROUPED BY ZONE, or sorted by weight. The group header carries the zone's own
      kg and share, so the list states the same numbers the figure and the bar do
      \u2014 a flat list made the reader recompute every zone's total by eye. */
   function rowHtml(r) {
     var on = state.row === r.name;
     var known = r.known;
-    return '<div class="glm-rows"><button type="button" class="glm-row' + (on ? ' is-on' : '') + '" ' +
+    return '<button type="button" class="glm-row' + (on ? ' is-on' : '') + '" ' +
       'data-row="' + _esc(r.name) + '" data-zone-row="' + _esc(r.zone) + '" ' +
       'data-zeroweight="' + (known ? 0 : 1) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
       '<span class="glm-sw" style="background:' + COLORS[r.zone] + '"></span>' +
@@ -1195,15 +1352,15 @@ function listHtml(m, state) {
       (r.ghost ? '<span class="glm-tag">' + _esc(_t('widget.gearPack.loadmap.ghost', 'not in closet')) + '</span>' : '') +
       (r.source === 'default' ? '<span class="glm-tag is-guess">' + _esc(_t('widget.gearPack.loadmap.guessed', 'zone guessed')) + '</span>' : '') +
       (known ? '' : '<span class="glm-tag is-why">' + _esc(_t('widget.gearPack.loadmap.noWeightKnown', 'no weight known')) + '</span>') +
-      '<span class="glm-wt' + (known ? '' : ' is-zero') + '">' + _esc(known ? fmtKg(r.weightG) : '0 g') + '</span></button></div>';
+      '<span class="glm-wt' + (known ? '' : ' is-zero') + '">' + _esc(known ? fmtKg(r.weightG) : '0 g') + '</span></button>';
   }
   if (state.sort === 'weight') {
     var all = m.rows.slice().sort(function (a, b) {
       return (b.weightG - a.weightG) || String(a.name).localeCompare(String(b.name));
     });
-    out += '<div class="glm-zonegroup" data-zonegroup="all">';
+    out += '<div class="glm-zonegroup" data-zonegroup="all"><div class="glm-rows">';
     all.forEach(function (r) { out += rowHtml(r); });
-    return out + '</div>' + wornHtml(m, state);
+    return out + '</div></div>' + wornHtml(m, state) + '</div>';
   }
   PACK_ZONES.forEach(function (z) {
     var bucket = m.byZone[z.id];
@@ -1215,13 +1372,13 @@ function listHtml(m, state) {
     out += '<div class="glm-zonegroup" data-zonegroup="' + z.id + '"' +
       (state.zone && state.zone !== z.id ? ' hidden' : '') + '>' +
       '<h4 class="glm-zonehead"><span class="glm-sw" style="background:' + COLORS[z.id] + '"></span>' +
-      _esc(zoneLabel(z.id)) + '<span class="glm-zsum">' + _esc(fmtKg(g) + ' \u00b7 ' + pct + '%') + '</span></h4>';
+      _esc(zoneLabel(z.id)) + '<span class="glm-zsum">' + _esc(fmtKg(g) + ' \u00b7 ' + pct + '%') + '</span></h4><div class="glm-rows">';
     bucket.rows.slice().sort(function (a, b) {
       return (b.weightG - a.weightG) || String(a.name).localeCompare(String(b.name));
     }).forEach(function (r) { out += rowHtml(r); });
-    out += '</div>';
+    out += '</div></div>';
   });
-  return out + wornHtml(m, state);
+  return out + wornHtml(m, state) + '</div>';
 }
 
 /* Every check reads only what this model can measure, and quotes the thresholds
@@ -1463,7 +1620,6 @@ function injectGearLoadMapStyles(doc) {
        so they carry no zone swatch colour, no tap target and no share. The
        dashed rule marks it off from the bag's own groups; purple matches the
        not-in-closet identity already used by the tag inside a worn row. */
-    '.glm-worn{color:#c4b5fd;} ' +
     '.glm-worngroup{margin-top:6px;border-top:1px dashed var(--glm-line);} ' +
     '.glm-worn-sw{background:#a78bfa;} ' +
     '.glm-wornnote{margin:0;padding:0 12px 9px;font-size:11.5px;color:var(--glm-mute);} ' +
@@ -1486,10 +1642,22 @@ function injectGearLoadMapStyles(doc) {
        stage carries the perspective; the rig is the transformed child. */
     '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +
     '.glmpack-stage{position:relative;flex:1 1 340px;min-width:0;' +
-      'height:calc(var(--glm-bh,300px) + 190px);border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
-      'overflow:hidden;background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
+      /* The scene is capped, not clipped: a full pack scrolls inside it rather
+         than growing the widget without bound or losing its top. The CAP is on
+         the stage and NOT on `.glmpack-rig`, because the rig's height IS the
+         bag's measured height and `placeBand` positions items in exactly those
+         coordinates - capping the box would put items outside the bag, which is
+         the regression `bandLayout` above documents.
+         `touch-action:pan-y` replaced `none`: `none` means the browser never
+         pans, which would make a touch-scrolled scene impossible. Vertical touch
+         now scrolls, horizontal drag still orbits, and tilt stays on the mouse
+         drag and the arrow keys. */
+      'height:calc(var(--glm-bh,300px) + 190px);max-height:min(70vh,620px);' +
+      'border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
+      'overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;' +
+      'background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
       'linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));' +
-      'cursor:grab;touch-action:none;perspective:var(--glm-persp,1000px);perspective-origin:46% 42%;} ' +
+      'cursor:grab;touch-action:pan-y;perspective:var(--glm-persp,1000px);perspective-origin:46% 42%;} ' +
     /* The grid backdrop, as a pseudo-element rather than markup: it is decoration
        with no accessible content, and `pointer-events` INHERITS from the rig, so
        it can never swallow a click the way a real child div could. */
@@ -1507,7 +1675,8 @@ function injectGearLoadMapStyles(doc) {
        single rule covers the faces, the band slabs and the band captions — the
        per-element `none`s that used to sit on each of them were no-ops. The
        ITEMS take the pointer back explicitly, and turning is bound to the STAGE. */
-    '.glmpack-rig{position:absolute;left:46%;top:46%;width:var(--glm-bw,240px);height:var(--glm-bh,300px);' +
+    '.glmpack-rig{position:absolute;left:46%;top:max(calc(var(--glm-bh,300px) / 2), 46%);' +
+      'width:var(--glm-bw,240px);height:var(--glm-bh,300px);' +
       'margin-left:calc(var(--glm-bw,240px) / -2);margin-top:calc(var(--glm-bh,300px) / -2);' +
       'transform-style:preserve-3d;transform-origin:50% 50%;pointer-events:none;' +
       'transition:transform .12s ease-out;' +
@@ -1570,14 +1739,20 @@ function injectGearLoadMapStyles(doc) {
        so turning the pack separates the two rectangles and the band reads as a
        slab with thickness — a single rectangle would stay a flat sticker. */
     '.glmpack-slab{position:absolute;left:0;right:0;border-radius:10px;border:1px solid currentColor;} ' +
-    '.glmpack-slab[data-face="near"]{opacity:.62;transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
-    '.glmpack-slab[data-face="far"]{opacity:.26;transform:translateZ(calc(var(--glm-pd,118px) / -2 + 1px));} ' +
+    '.glmpack-slab{opacity:.62;transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
+    /* The FAR face, nested inside the near one: .42 x .62 composites to the .26
+       it used to paint on its own. The offset is far-minus-near = -pd + 2, so
+       the two faces cannot drift apart when the pack depth changes. */
+    '.glmpack-slab::after{content:"";position:absolute;inset:0;border-radius:inherit;' +
+      'border:1px solid currentColor;opacity:.42;' +
+      'transform:translateZ(calc(var(--glm-pd,118px) / -1 + 2px));} ' +
     /* A band whose contents need more than its declared SHARE of the bag is
        MARKED. The bag grows to hold them, so this is no longer a clipping
        failure \u2014 it is the one place the figure says "this zone wants more of
        the bag than it is used to getting", which is exactly what a packer
        reorganising needs to see. */
     '.glmpack-slab[data-overflow]{border-style:dashed;border-color:#fbbf24;} ' +
+    '.glmpack-slab[data-overflow]::after{border-style:dashed;border-color:#fbbf24;} ' +
     '.glmpack-band{position:absolute;left:0;width:100%;} ' +
     /* Pinned to the TOP of the band, inside the `CAP_H` strip the packer reserved
        (see planBand/placeBand): a vertically-centred caption sits in the middle of
@@ -1780,7 +1955,12 @@ function injectGearLoadMapStyles(doc) {
     '.glm-legend li{display:flex;align-items:center;gap:5px;} ' +
     '.glm-legend b{color:var(--glm-dim);font-weight:600;} ' +
     '.glm-sort{display:flex;gap:6px;margin-bottom:8px;} ' +
-    '.glm-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:44vh;overflow-y:auto;} ' +
+    /* `.glm-list` owns the height cap (below the sort control), because the cap has
+   to sit above the GROUPS: no single group reaches 44vh on its own, so a
+   per-group cap never engaged and the groups summed past the card. */
+'.glm-list{max-height:44vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;} ' +
+'.glm-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;} ' +
+    
     '.glm-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--glm-fg);background:rgba(255,255,255,0.03);border:1px solid transparent;border-radius:9px;padding:8px 10px;cursor:pointer;min-height:36px;} ' +
     '.glm-row:hover{background:rgba(255,255,255,0.07);} ' +
     '.glm-row.is-on{background:rgba(56,189,248,0.16);border-color:rgba(56,189,248,0.5);} ' +
@@ -1800,7 +1980,11 @@ function injectGearLoadMapStyles(doc) {
     '.glm-checks .is-ok .glm-ck{background:rgba(52,211,153,0.2);color:#34d399;} ' +
     '.glm-checks .is-warn .glm-ck{background:rgba(251,191,36,0.2);color:#fbbf24;} ' +
     '.glm-checks .is-bad .glm-ck{background:rgba(248,113,113,0.2);color:#f87171;} ' +
-    '.glm-rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.5;color:var(--glm-dim);} ' +
+    /* CAPPED, like the item list. This is 9 items of reference prose (measured
+   1376px) and it was the tallest column in the dialog by 575px - taller than
+   the pack scene and the whole item list together. Nothing below it depends on
+   the copy being on screen, and the card is one click from collapsed anyway. */
+'.glm-rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.5;color:var(--glm-dim);max-height:44vh;overflow-y:auto;overscroll-behavior:contain;} ' +
     '.glm-rules b{color:var(--glm-fg);} ' +
     '.glm-empty{margin:10px 0 0;font-size:12.5px;color:var(--glm-mute);line-height:1.5;} ' +
     '.glm-cap{text-align:center;font-size:11px;color:var(--glm-mute);margin:6px 0 0;} ' +
@@ -1834,81 +2018,105 @@ function injectGearLoadMapStyles(doc) {
       'border-radius:50%;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.4);color:#7dd3fc;' +
       'font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;} ' +
     '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
-    /* ── THE BODY RING: what you are wearing, ON the figure.
-       It is a child of the STAGE, so it hugs the pack without orbiting with it —
-       the bag turns, the body does not. It is centred on the SAME `--glm-bw` /
-       `--glm-bh` the rig is (so it stays locked to the pack at every contents
-       height), and it carries the rig's ZOOM: `applyOrbit` publishes the scale on
-       the STAGE and the rig reads it from there, so one value drives both and a
-       zoomed pack keeps its ring.
-       The box is the pack plus a rail either side plus a caption/note strip, and
-       the rails sit IN the ring rather than outside it — that is what makes the
-       dashed frame read as the body the pack is strapped to.
+    /* ── THE FIGURES: what you are wearing, ON a body beside the pack.
+       It is a child of the STAGE, so it sits by the pack without orbiting with
+       it — the bag turns, the body does not. It is anchored to the pack's OWN
+       box (`46% + --glm-bw / 2 + gap`), so it hugs the pack at every contents
+       height and every stage width rather than drifting; and it carries the
+       rig's ZOOM, with its origin on the anchor edge so zooming the pack grows
+       the body away from it instead of through it.
 
-       THE BOX IS BUILT FROM ONE VARIABLE, `--glm-rail`, so its width and the
-       rails' width cannot drift apart: `bw + 2 * (inset + rail + gap)`, which
-       makes the ring FLUSH with the rails by construction — the two rails then
-       read as the sides of the body rather than as a second border on the bag.
+       THE WIDTH IS BUILT FROM ONE PAIR OF VARIABLES, `--glm-figw` (the
+       silhouette) and `--glm-chipw` (the chip column), plus `--glm-fgap` for
+       the leader gap — so the layer's width and the parts inside it cannot
+       drift apart. The chips column is the flexible half: a long name wraps
+       inside the chip instead of the figure widening past the stage.
 
-       THE RAIL WIDTH IS BOUND BY THE STAGE, and the binding edge is the LEFT
-       one. The ring is centred on `left:46%` so it shares the pack's axis (the
-       stage's `perspective-origin` is `46% 42%`, and a ring on a different axis
-       reads as a second object), which means `halfRing <= 0.46 * stageW`. With
-       `bw` 240 and `inset` 8 / `gap` 6 the left edge is the constraint: a 90px
-       rail gives a 448px ring whose left edge lands at -2px in a 458px stage
-       (measured) and is clipped. 70px puts the same ring at 408px, left edge at
-       +7px, and still leaves a 70x44 chip — comfortably above the touch floor. */
-    '.glmpack-bodyring{--glm-rail:70px;--glm-inset:8px;--glm-rgap:6px;position:absolute;left:46%;top:46%;' +
-      'width:calc(var(--glm-bw,240px) + 2 * (var(--glm-inset) + var(--glm-rail) + var(--glm-rgap)));' +
-      'height:calc(var(--glm-bh,300px) + 56px);' +
-      'margin-left:calc((var(--glm-bw,240px) + 2 * (var(--glm-inset) + var(--glm-rail) + var(--glm-rgap))) / -2);' +
-      'margin-top:calc((var(--glm-bh,300px) + 56px) / -2);' +
-      'transform:scale(var(--glm-zoom,1));transform-origin:50% 50%;pointer-events:none;} ' +
-    '.glmpack-bodyring>*{pointer-events:auto;} ' +
-    '.glmpack-ring{position:absolute;inset:0;border:1px dashed rgba(167,139,250,0.42);' +
-      'border-radius:30px;pointer-events:none;} ' +
-    '.glmpack-ring-cap{position:absolute;left:50%;top:-7px;transform:translate(-50%,-100%);margin:0;white-space:nowrap;' +
+       THE BINDING EDGE IS THE STAGE'S RIGHT one now, and that is the reason the
+       figures hang on the RIGHT of the pack rather than the left. The pack's
+       axis is `left:46%`, so the gutter right of it is `0.54 * stageW - bw/2`
+       and the gutter left of it is `0.46 * stageW - bw/2` — measured at the
+       458px stage a 1440px viewport leaves, that is 127px against 91px. The
+       BODY RING this replaces needed a rail on BOTH sides, so it was bound by
+       the narrow side and had to be removed below 450px of stage; a figure needs
+       one gutter of ~90px, which the wide side holds down to ~410px.
+
+       The HUD owns the top-right and the bottom-right corners, so the layer is
+       BOUND TO THE MIDDLE BAND — `top`/`bottom` clear of both strips — rather
+       than centred on the pack and left to collide with the view buttons. */
+    '.glmpack-figures{--glm-inset:8px;--glm-rgap:6px;--glm-fgap:6px;--glm-figw:38px;--glm-chipw:46px;' +
+      'position:absolute;left:calc(46% + var(--glm-bw,240px) / 2 + 10px);top:58px;bottom:62px;' +
+      'display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;' +
+      'transform:scale(var(--glm-zoom,1));transform-origin:0 50%;pointer-events:none;} ' +
+    '.glmpack-figures>*{pointer-events:auto;} ' +
+    /* The pill sits FIRST, at the layer's LEFT edge — i.e. hard against the
+       pack — so the count travels with the thing it counts. */
+    '.glmpack-figpill{display:flex;flex-direction:column;gap:2px;margin:0;white-space:nowrap;' +
       'font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ddd6fe;' +
-      'background:rgba(10,14,24,0.86);border:1px solid rgba(167,139,250,0.45);border-radius:5px;padding:2px 7px;} ' +
-    '.glmpack-ring-cap b{color:#fff;font-variant-numeric:tabular-nums;} ' +
-    '.glmpack-ring-cap i{font-style:normal;color:#c4b5fd;margin-left:5px;} ' +
-    '.glmpack-ring-note{position:absolute;left:50%;bottom:-7px;transform:translate(-50%,100%);margin:0;white-space:nowrap;' +
-      'font-size:9.5px;color:#c4b5fd;background:rgba(10,14,24,0.7);border-radius:4px;padding:1px 6px;} ' +
-    '.glmpack-wornrail{position:absolute;top:34px;bottom:34px;width:var(--glm-rail,70px);display:flex;flex-direction:column;' +
-      'gap:5px;justify-content:center;overflow-y:auto;} ' +
-    '.glmpack-wornrail[data-rail="left"]{left:var(--glm-inset,8px);} ' +
-    '.glmpack-wornrail[data-rail="right"]{right:var(--glm-inset,8px);} ' +
-    '.glmpack-wornchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;' +
-      'min-height:44px;padding:3px 5px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
-      'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.45);' +
+      'background:rgba(10,14,24,0.86);border:1px solid rgba(167,139,250,0.45);border-radius:7px;padding:3px 7px;} ' +
+    '.glmpack-figpill-val{display:flex;gap:5px;align-items:baseline;letter-spacing:0;} ' +
+    '.glmpack-figpill-val b{color:#fff;font-variant-numeric:tabular-nums;} ' +
+    '.glmpack-figpill-val i{font-style:normal;color:#c4b5fd;} ' +
+    /* ONE figure: silhouette then chips, in that order, because the silhouette
+       is what the chips are anchored TO. The height is the JS-computed
+       `--glm-figh`, capped by the band so the chips column scrolls instead of
+       the figure growing into the HUD. */
+    '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:0 0 auto;' +
+      'height:var(--glm-figh,250px);max-height:100%;min-height:0;} ' +
+    '.glmpack-figsil{flex:0 0 var(--glm-figw);width:var(--glm-figw);height:100%;} ' +
+    /* `padding-right` is the leader gap: the chips scroll vertically, and
+       setting ONE overflow side makes the other compute to `auto` too, so a
+       leader drawn OUTSIDE the chip's box (its own element at `left:100%`) is
+       kept inside the padding box and cannot be clipped away. */
+    '.glmpack-figchips{flex:0 0 var(--glm-chipw);width:var(--glm-chipw);padding-right:var(--glm-fgap);' +
+      'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;} ' +
+    '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;} ' +
+    '.glmpack-bodychip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;' +
+      'width:100%;min-height:44px;padding:3px 4px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
+      'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.5);' +
       'border-radius:8px;cursor:pointer;} ' +
-    '.glmpack-wornchip .g{max-width:100%;overflow-wrap:anywhere;} ' +
-    '.glmpack-wornchip .gw{opacity:.78;font-variant-numeric:tabular-nums;font-weight:600;} ' +
-    '.glmpack-wornchip:hover{filter:brightness(1.3);} ' +
-    '.glmpack-wornchip.is-on{background:rgba(167,139,250,0.5);border-color:#ddd6fe;} ' +
-    '.glmpack-wornchip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-wornchip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
-    /* Where the STAGE is too narrow to hold a rail either side of the pack, the
-       ring is REMOVED rather than clipped or squeezed: it is a second statement
-       of the worn group the list already carries, so nothing is lost by the
-       figure declining to draw it — and half a ring, or a rail over the pack,
-       would be a worse answer than none.
+    '.glmpack-bodychip::after{content:"";position:absolute;left:100%;top:50%;width:var(--glm-fgap);height:1px;' +
+      'background:rgba(167,139,250,0.55);pointer-events:none;} ' +
+    '.glmpack-bodychip .g{max-width:100%;overflow-wrap:anywhere;} ' +
+    '.glmpack-bodychip .gw{opacity:.78;font-variant-numeric:tabular-nums;font-weight:600;} ' +
+    '.glmpack-bodychip:hover{filter:brightness(1.3);} ' +
+    '.glmpack-bodychip.is-on{background:rgba(167,139,250,0.55);border-color:#ddd6fe;} ' +
+    '.glmpack-bodychip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-bodychip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
+    /* A COMPANION chip is green and says "your dog", not "worn": it is a PACK
+       row, and the two must not read as the same claim. */
+    '.glmpack-bodychip[data-figure="companion"]{color:#d1fae5;background:rgba(82,211,153,0.16);' +
+      'border-color:rgba(82,211,153,0.5);} ' +
+    '.glmpack-bodychip[data-figure="companion"]::after{background:rgba(82,211,153,0.55);} ' +
+    '.glmpack-bodychip[data-figure="companion"].is-on{background:rgba(82,211,153,0.6);border-color:#a7f3d0;} ' +
+    '.glmpack-figcomp{display:flex;flex-direction:column;gap:3px;min-height:0;} ' +
+    '.glmpack-figcap,.glmpack-figcap-sub{margin:0;font-size:9.5px;} ' +
+    '.glmpack-figcap{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#86efac;} ' +
+    '.glmpack-figcap-sub{font-size:9.5px;line-height:1.3;color:var(--glm-mute,#94a3b8);} ' +
+    /* Where the STAGE is too narrow to hold the figure beside the pack, the
+       figure is REMOVED rather than clipped or squeezed: it is a second
+       statement of the worn group the list already carries, so nothing is lost
+       by the figure declining to draw it — and half a person, or chips over the
+       pack, would be a worse answer than none.
 
        IT IS A CONTAINER QUERY, and that is the fix, not a preference. The rule
-       used to be `@media (max-width:820px)` — keyed to the VIEWPORT — but the
-       ring's fit depends on the STAGE, and those are not the same number.
-       Measured at a 1440px viewport: the shared modal is 760px wide, the card's
-       14px padding and the 176px attachment column leave the stage at 458px,
-       and the ring (then `bw + 236px` = 476px) was 18px wider than the box
-       `overflow:hidden` clips it to — the right rail was cut off on a desktop
-       and every gate was green, because a viewport media query cannot see the
-       column that took the width. `container-type:inline-size` on the stage asks
-       the right question: 448px of ring inside 458px of stage. */
+       this replaces was ORIGINALLY `@media (max-width:820px)` — keyed to the
+       VIEWPORT — but the fit depends on the STAGE, and those are not the same
+       number. Measured at a 1440px viewport: the shared modal is 760px wide, the
+       card's 14px padding and the 176px attachment column leave the stage at
+       458px, and a rail was cut off on a desktop while every gate stayed green,
+       because a viewport media query cannot see the column that took the width.
+       `container-type:inline-size` on the stage asks the right question. */
     '.glmpack-stage{container-type:inline-size;} ' +
-    /* 450px is where the ring stops fitting, from the constraint above:
-       `halfRing(204) / 0.46 = 444`, rounded up. Below it the ring is removed,
-       not squeezed. */
-    '@container (max-width:450px){.glmpack-bodyring{display:none;}} ' +
+    /* 580px is where a SECOND figure stops fitting: the gutter is
+       `0.54 * stageW - 120`, one figure needs ~100px of it and a figure plus a
+       dog needs ~190px, so the companion is folded away first. Below it the bag
+       bands still carry every companion row, so the figure is the second
+       telling that goes, not the fact. */
+    '@container (max-width:580px){.glmpack-figcomp{display:none;}} ' +
+    /* 410px is where even ONE figure stops fitting: `0.54 * 410 - 120 = 101px`
+       against the ~100px a figure needs. Below it the whole layer goes. */
+    '@container (max-width:410px){.glmpack-figures{display:none;}} ' +
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
     /* Below this the scene and the attachment column stack rather than squeeze
@@ -2258,7 +2466,7 @@ function _wire() {
       var sel = '[data-row="' + cssEscape(name) + '"]';
       var back = root.querySelector('.glmpack-item' + sel)
         || root.querySelector('.glmpack-chip' + sel)
-        || root.querySelector('.glmpack-wornchip' + sel)
+        || root.querySelector('.glmpack-bodychip' + sel)
         || root.querySelector('.glm-row' + sel);
       if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) {} }
     }
@@ -2273,8 +2481,7 @@ function _wire() {
 
   root.addEventListener('click', function (ev) {
     /* A pack item and an attachment chip are the same selection, so they both go
-       through `selectRow` — one selection across the scene and the list. */
-    var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-wornchip') : null;
+       through `selectRow` — one selection across the scene and the list. */      var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-bodychip') : null;
     if (chip) { selectRow(chip.dataset.row, ev.detail === 0); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
     if (row) { selectRow(row.dataset.row, ev.detail === 0); return; }

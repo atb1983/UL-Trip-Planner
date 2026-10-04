@@ -2,13 +2,19 @@
 /**
  * scripts/migrate-gear-vocabulary.mjs
  * ─────────────────────────────────────────────────────────────────────────────
- * One-pass migration for the two gear vocabulary changes that moved a STORED
+ * One-pass migration for the gear vocabulary changes that moved a STORED
  * VALUE (user requests: "this should be renamed to 'Static' layer. we need to
  * rename it anywhere else we still show Camp Layer"; "Backpack has its own
- * category called Backpack … remove the Essentials > Backpack subcategory"):
+ * category called Backpack … remove the Essentials > Backpack subcategory";
+ * "in the gear checklist some elements aren't shown in their right sections …
+ * i.e. sunscreen"):
  *
  *   1. `Clothing 🧥>Camp Layer` → `Clothing 🧥>Static`  (the subcategory value)
  *   2. `Essentials 🧭>Pack`     → category `Backpack 🎒` (the backpack's home)
+ *   3. `Clothing 🧥>Sun Protection` → `Essentials 🧭>Sun Protection` (the
+ *      MISPAIRED pair — a category whose stored subcategory belongs to exactly
+ *      one other category, so the stored value is made to say what every
+ *      surface already resolved it to)
  *
  * WHY A SCRIPT: both tokens are user DATA, not captions. They are written onto
  * every gear item saved before the change, and they live in two server stores:
@@ -20,20 +26,24 @@
  *     same tokens. An item add/edit writes both, so a migration that touched
  *     only one of them would drift the mirror on the next upsert.
  *
- * The rules are NOT duplicated here. Both come from
+ * The rules are NOT duplicated here. All three come from
  * `src/services/GearTaxonomy.mjs` — `SUBCATEGORY_ALIASES`/`normalizeSubcategory`
- * for the rename and `BACKPACK`/`isBackpackSubcategory`/`resolveCategory` for
- * the relocation — the same functions the browser reads at every display seam,
+ * for the rename, `BACKPACK`/`isBackpackSubcategory`/`resolveCategory` for the
+ * relocation and `correctedCategoryPair` (the write side of `resolveCategory`)
+ * for the pair — the same functions the browser reads at every display seam,
  * the gear edit dialog and the client's own one-pass heal
- * (`src/stores/appDataStore.mjs` `healGearSubcategories`). One owner, so the
- * server and the browser cannot disagree about what the migration means.
+ * (`src/stores/appDataStore.mjs` `healGearSubcategories` +
+ * `healGearCategories`). One owner, so the server and the browser cannot
+ * disagree about what the migration means.
  *
  * Safety:
  *   • DRY RUN BY DEFAULT — prints what it would change and writes nothing.
  *     `--apply` performs the writes.
  *   • Only values the taxonomy actually owns are rewritten. A subcategory the
- *     alias table does not know, and an item that is not a backpack, are left
- *     byte-identical (a 'Dog Pack' and a 'Pack Liner' are NOT backpacks).
+ *     alias table does not know, an item that is not a backpack, and a pair
+ *     whose owner is ambiguous ('Bottoms' is a sub of BOTH Clothing and Sleep)
+ *     are left byte-identical (a 'Dog Pack' and a 'Pack Liner' are NOT
+ *     backpacks).
  *   • `--only=gear_items|sheets` narrows the run; `--limit=N` caps rows touched
  *     per collection (for a staged rollout).
  *   • No secrets or user ids are printed — counts only (AGENTS.md §4.5).
@@ -43,7 +53,7 @@
  *   node scripts/migrate-gear-vocabulary.mjs --apply      # migrate
  *   node scripts/migrate-gear-vocabulary.mjs --apply --only=sheets
  *
- * Rollback: both steps are pure value substitutions with no schema change, and
+ * Rollback: every step is a pure value substitution with no schema change, and
  * the browser keeps reading BOTH forms (`SUBCATEGORY_ALIASES` + the backpack
  * resolution), so a half-migrated database is a supported state, not a broken
  * one.
@@ -85,7 +95,7 @@ export function migrateSubcategoryValue(value) {
 }
 
 /**
- * Both vocabulary steps applied to ONE item's stored fields (an item doc, or a
+ * Every vocabulary step applied to ONE item's stored fields (an item doc, or a
  * sheet row's {category, subcategory} pair). Returns the changed fields, or
  * null when the item is already canonical — the dry run reports on this and the
  * apply path writes exactly it, so what is printed is what is written.
@@ -95,29 +105,52 @@ export function migrateSubcategoryValue(value) {
  */
 export function migrateItemFields(item) {
   if (!item || typeof item !== 'object') return null;
-  const next = {};
-  let changed = false;
 
-  // (1) the renamed subcategory value, and (2) the backpack's category — in
-  // this order, because the relocation decides from the POST-rename tokens.
+  // (1) the renamed subcategory value, (2) the backpack's category, then (3)
+  // the mispaired pair — in this order, because each step decides from the
+  // tokens the previous one produced (the relocation judges the POST-rename
+  // sub, the pair judges the POST-relocation category).
+  let cat = item.category;
   let sub = migrateSubcategoryValue(item.subcategory);
+
   const isBackpack = GearTaxonomy.resolveCategory({
-    category: item.category,
+    category: cat,
     subcategory: sub,
     isBackpack: item.isBackpack === true,
   }) === GearTaxonomy.BACKPACK.key;
-  if (isBackpack && item.category !== GearTaxonomy.BACKPACK.storageId) {
-    next.category = GearTaxonomy.BACKPACK.storageId;
-    changed = true;
+  if (isBackpack && cat !== GearTaxonomy.BACKPACK.storageId) {
+    cat = GearTaxonomy.BACKPACK.storageId;
     // 'Pack' under a Backpack category is the redundancy being removed; any
     // other token the item carries is kept (it is not what this step is about).
     if (GearTaxonomy.isBackpackSubcategory(sub)) sub = '';
   }
-  if (JSON.stringify(sub) !== JSON.stringify(item.subcategory)) {
-    next.subcategory = sub;
-    changed = true;
+
+  // (3) The mispaired category/subcategory — `correctedCategoryPair` is the
+  // WRITE side of `resolveCategory`, the rule the pack groups from and the
+  // client heal rewrites with. It owns exactly one correction: a canonical
+  // category whose stored subcategory names a canonical sub of ONE other
+  // category (the `Clothing 🧥>Sun Protection` row a create with a sub but no
+  // category used to produce). Running it LAST means the decision reads the
+  // same tokens the browser's own heal reads.
+  //
+  // BOTH fields must be present. A correction RE-PARENTS the sub under the
+  // owning category, so with a blank category the taxonomy would resolve from
+  // the sub ALONE — and the Master Gear mirror may not even carry a category
+  // column to write the new parent back into. That is a fabricated category,
+  // not a correction, so it is declined here.
+  if (cat != null && String(cat).trim() && sub != null && String(sub).trim()) {
+    const corrected = GearTaxonomy.correctedCategoryPair({ category: cat, subcategory: sub });
+    if (corrected) {
+      cat = corrected.category;
+      sub = corrected.subcategory;
+    }
   }
-  return changed ? next : null;
+
+  const next = {};
+  if (cat !== item.category) next.category = cat;
+  if (JSON.stringify(sub) !== JSON.stringify(item.subcategory)) next.subcategory = sub;
+  if (next.category === undefined && next.subcategory === undefined) return null;
+  return next;
 }
 
 function report(label, counts) {
@@ -211,7 +244,8 @@ async function main() {
     process.exit(2);
   }
   console.log('[migrate-gear-vocabulary] ' + (apply ? 'APPLYING' : 'DRY RUN (pass --apply to write)')
-    + ' — Camp Layer → Static, Essentials>Pack → the Backpack category');
+    + ' — Camp Layer → Static, Essentials>Pack → the Backpack category,'
+    + ' mispaired category/subcategory → the owning category');
   const summary = await runMigration({ apply, only, limit });
   if (summary.gear_items) report('gear_items', summary.gear_items);
   if (summary.sheets) report('sheets (Master Gear)', summary.sheets);

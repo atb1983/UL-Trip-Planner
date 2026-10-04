@@ -63,6 +63,23 @@ function stripEsm(src) {
     .replace(/^\s*export\s+/gm, '');
 }
 
+/** The ENGLISH value of a flat dict key, read out of the real dictionary.
+ *
+ *  The default `resolveText` seam below returns the FALLBACK, which is the right
+ *  stand-in for keys whose text is not the thing under test. It is the WRONG one
+ *  for the figure's spoken body region: the fallback chain there is deliberate
+ *  (`body_feet` -> the old `wornOnBody` phrase), so a suite that only ever sees
+ *  the fallback cannot tell "on your feet" from "worn on body" \u2014 and the
+ *  fallback is exactly what a MISSING key prints in the app, which is the defect
+ *  this helper exists to make visible. The EN block is written before the ES one,
+ *  so the first match is English. */
+function dictEn(key) {
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp("'" + esc + "':\\s*'((?:[^'\\\\]|\\\\.)*)'").exec(DICT_TEXT);
+  if (!m) return null;
+  return m[1].replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
 /* ── the seams the widget asks for ──────────────────────────────────────────
    `gearRowWeight` here is the RECORDED weight, else the engine estimate — the
    same contract as the real one. The point of the fixture is that a row with
@@ -103,7 +120,7 @@ function makeWorld(opts = {}) {
        literal text "{pct}" — the seam has to behave like the one it stands in
        for, or it cannot fail on the defect it exists to catch. */
     resolveText: (key, fallback, vars) => {
-      let out = fallback != null ? fallback : key;
+      let out = (opts.dict && dictEn(key)) || (fallback != null ? fallback : key);
       if (vars && typeof out === 'string') {
         Object.keys(vars).forEach(k => { out = out.split('{' + k + '}').join(String(vars[k])); });
       }
@@ -684,8 +701,21 @@ const run = async () => {
 
     /* A band is a SLAB: drawn on BOTH the near and the far face, so turning the
        pack separates the two rectangles. One rectangle stays a flat sticker. */
-    ok((html.match(/class="glmpack-slab" data-face="/g) || []).length === 6,
-      'each of the three body bands is drawn on BOTH faces \u2014 a slab, not a sticker');
+    /* ONE element per band now, with the far face as its `::after`: the pair was
+       byte-identical apart from `data-face`, so every band re-stated its
+       position, height, colour and gradient twice (6 slabs for 3 zones). */
+    ok((html.match(/class="glmpack-slab"/g) || []).length === 3,
+      'one slab element per body band \u2014 the far face is its pseudo, not a twin');
+    ok(html.indexOf('data-face=') === -1,
+      'nothing carries data-face any more: one band, two faces, one owner');
+    /* The far face is still on the FAR plane, not a duplicate on the near one:
+       the near face sits at pd/2 - 1 and the pseudo is offset by -pd + 2, which
+       lands it at -pd/2 + 1. Restating the near plane instead would make the
+       band a sticker again while every assertion above still passed. */
+    ok(/\.glmpack-slab\{opacity:\.62;transform:translateZ\(calc\(var\(--glm-pd,118px\) \/ 2 - 1px\)\)/.test(SRC),
+      'the slab itself is the NEAR face, at pd/2 - 1');
+    ok(/\.glmpack-slab::after\{[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -1 \+ 2px\)/.test(SRC),
+      'its pseudo is offset by near-to-far, so it lands on the far plane \u2014 a slab, not a sticker');
     /* The box is a BOX: all six faces, with the back one at -pd/2 (the spine
        plane) and dashed, and the decoration on the OUTER face only. */
     ['glmpack-f-back', 'glmpack-f-outer', 'glmpack-f-left', 'glmpack-f-right', 'glmpack-f-top', 'glmpack-f-bottom']
@@ -780,67 +810,94 @@ const run = async () => {
     ok(m.wornCount === 2, 'the fixture really does carry two WORN rows (' + m.wornCount + ')');
     ok(m.totalG === 1100 + 700, 'and the worn weight is in NONE of the bag numbers (' + m.totalG + ' g carried)');
 
-    /* (c) THE RING is drawn in EVERY mode, including `Inside`: it is the one
-       statement on this figure that is true whichever side of the pack you are
+    /* (c) THE FIGURE is drawn in EVERY mode, including `Inside`: it is the one
+       statement on this scene that is true whichever side of the pack you are
        looking at — and the confusion it removes ("why is the clothing missing?")
        is exactly a reader looking INTO the bag and finding no clothes there. */
     ['outside', 'both', 'inside'].forEach((mode) => {
       const h = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode });
-      ok(h.indexOf('class="glmpack-bodyring"') !== -1, 'the body ring is drawn in `' + mode + '` too');
-      const chips = (h.match(/class="glmpack-wornchip[^"]*"/g) || []).length;
-      ok(chips === m.wornCount, '`' + mode + '`: every worn item is a chip on the ring (' + chips + ' of ' + m.wornCount + ')');
+      ok(h.indexOf('class="glmpack-figures"') !== -1, 'the figure is drawn in `' + mode + '` too');
+      const chips = (h.match(/class="glmpack-bodychip[^"]*"/g) || []).length;
+      ok(chips === m.wornCount, '`' + mode + '`: every worn item is a chip on the body (' + chips + ' of ' + m.wornCount + ')');
     });
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
 
-    /* STRUCTURE, at string level: the ring is a SIBLING of the rig, not a child.
-       Walk the divs opened between the rig's own `<div` and the ring's and check
-       the depth is back to ZERO — a ring drawn INSIDE the rig would swing away
-       from the body as the pack turned, which is a lie about where it is. This
-       cannot be asserted on a screenshot, and it is the whole meaning of the
-       placement. */
+    /* STRUCTURE, at string level: the figure is a SIBLING of the rig, not a
+       child. Walk the divs opened between the rig's own `<div` and the
+       figure's and check the depth is back to ZERO — a body drawn INSIDE the rig
+       would swing away from the wearer as the pack turned, which is a lie about
+       where it is. This cannot be asserted on a screenshot, and it is the whole
+       meaning of the placement. */
     const rigOpen = html.indexOf('<div class="glmpack-rig"');
     /* Start AFTER the rig's own opening tag: counting from the `<` would make the
        rig itself the first unclosed div and the check would fail on a correct
        tree, which is a floor that cannot tell "inside" from "the tag I began
        at". */
     const rigBodyAt = html.indexOf('>', rigOpen) + 1;
-    const ringAt = html.indexOf('class="glmpack-bodyring"');
-    const between = html.slice(rigBodyAt, ringAt);
+    const figAt = html.indexOf('class="glmpack-figures"');
+    const between = html.slice(rigBodyAt, figAt);
     const depth = (between.match(/<div/g) || []).length - (between.match(/<\/div>/g) || []).length;
-    ok(rigOpen !== -1 && ringAt > rigOpen && depth === 0,
-      'the ring is a SIBLING of the rig, not a child (div depth at the ring: ' + depth + ')');
+    ok(rigOpen !== -1 && figAt > rigOpen && depth === 0,
+      'the figures layer is a SIBLING of the rig, not a child (div depth at the figure: ' + depth + ')');
     ok(/class="glmpack-stage"[\s\S]*class="glmpack-rig"/.test(html),
       'and the rig it is a sibling of is still inside the stage');
-    ok(/out \+= wornRingHtml\(m, state\);/.test(SRC), 'and the scene calls it, so the ring is part of the figure and not a second card');
+    ok(/out \+= figuresHtml\(m, state\);/.test(SRC), 'and the scene calls it, so the figure is part of the scene and not a second card');
+    /* A HUMAN is actually drawn, and it is drawn as a real silhouette rather
+       than a placeholder: the request was "maybe we could use a human", so an
+       empty figure box would be the request unanswered. The path is a real
+       path — parsed, not merely present. */
+    ok(/class="glmpack-figure"[^>]*data-figure="human"/.test(html), 'the worn figure is a human');
+    ok(/<svg class="glmpack-figsil" viewBox="0 0 40 300"[\s\S]*?<\/svg>/.test(html),
+      'and a person is drawn in it, not an empty box');
+    const humanSvg = (/<svg class="glmpack-figsil" viewBox="0 0 40 300"([\s\S]*?)<\/svg>/.exec(html) || [])[1] || '';
+    const ring = (SRC.match(/var HUMAN_SIL = '[\s\S]*?';\n/) || [])[0] || '';
+    ok(!/HUMAN_SIL = ''/.test(SRC) && ring.length > 200, 'the human silhouette is a real drawing (' + ring.length + ' chars of source)');
+    ok(humanSvg.indexOf('<circle') !== -1 && (humanSvg.match(/<path/g) || []).length >= 6,
+      'with a head and limbs — a body, not a blob (' + (humanSvg.match(/<path/g) || []).length + ' strokes)');
 
     /* The chips are the SAME selection as the items and the rows: `data-row`, a
        real <button>, one `selectRow`. */
-    ok(/class="glmpack-wornchip[^"]*"[^>]*data-row="/.test(html), 'a worn chip is addressed by the SAME `data-row` the items and the rows use');
-    ok(/class="glmpack-wornchip[^"]*"[^>]*aria-pressed="false"/.test(html), 'and it is a real toggle button, not a decoration');
-    ok(/class="glmpack-wornchip[^"]*"[^>]*data-zeroweight="0"/.test(html), 'carrying whether its weight is known');
-    ok(/closest\('\.glmpack-item, \.glmpack-chip, \.glmpack-wornchip'\)/.test(SRC),
-      'and a ring chip goes through the ONE click delegation, not a second handler');
-    ok(/root\.querySelector\('\.glmpack-wornchip' \+ sel\)/.test(SRC),
+    ok(/class="glmpack-bodychip[^"]*"[^>]*data-row="/.test(html), 'a body chip is addressed by the SAME `data-row` the items and the rows use');
+    ok(/class="glmpack-bodychip[^"]*"[^>]*aria-pressed="false"/.test(html), 'and it is a real toggle button, not a decoration');
+    ok(/class="glmpack-bodychip[^"]*"[^>]*data-zeroweight="0"/.test(html), 'carrying whether its weight is known');
+    ok(/class="glmpack-bodychip[^"]*"[^>]*data-body="/.test(html),
+      'and the PART of the body it is worn on — the fact the whole figure is drawn to state');
+    ok(/closest\('\.glmpack-item, \.glmpack-chip, \.glmpack-bodychip'\)/.test(SRC),
+      'and a body chip goes through the ONE click delegation, not a second handler');
+    ok(/root\.querySelector\('\.glmpack-bodychip' \+ sel\)/.test(SRC),
       'and a keyboard user is handed focus back on the SAME chip after the re-render');
 
     /* The SPOKEN name. A worn row has no zone, so asking `zoneLabel` for one
        would print the fail-soft zone as though it had been decided — the one
        reading a worn row must never get. */
-    const chipAria = (/class="glmpack-wornchip[^"]*"[^>]*aria-label="([^"]*)"/.exec(html) || [])[1] || '';
-    ok(chipAria.indexOf('worn on body') !== -1, 'the chip\u2019s spoken name says "worn on body" (' + chipAria + ')');
-    ok(chipAria.indexOf('Trail Runner') === 0, 'and it names the heaviest worn item first (' + chipAria + ')');
+    const chipAria = (/class="glmpack-bodychip[^"]*"[^>]*aria-label="([^"]*)"/.exec(html) || [])[1] || '';
+    ok(chipAria.indexOf('worn on body') !== -1, 'the chip\u2019s spoken name says what it is (' + chipAria + ')');
+    ok(chipAria.indexOf('Buff') === 0,
+      'and the FIRST chip is the topmost REGION on the body, not the heaviest item (' + chipAria + ')');
     ok(!PACK_ZONES.some((z) => chipAria.indexOf(z.id) !== -1),
       'and never names a bag zone for a row with no placement (' + chipAria + ')');
-    ok(/function wornChipTitle\(name, weight\)/.test(SRC) && /function wornChipAria\(name, known, weight\)/.test(SRC),
+    ok(/function wornChipTitle\(name, weight, region\)/.test(SRC) && /function wornChipAria\(name, known, weight, region\)/.test(SRC),
       'the worn pair is its OWN builder, so a zone cannot leak into it');
+    /* THE REGION ORDER IS THE FIGURE'S ORDER, and it is head-to-feet rather than
+       heaviest-first. The old ring sorted by weight; a body cannot, because the
+       point of the figure is that a boot is at the feet and a hat is at the head.
+       Asserted as ORDER OF FIRST APPEARANCE in the markup, because that is what
+       puts a chip against a body part. */
+    ok(html.indexOf('data-body="torso"') < html.indexOf('data-body="feet"'),
+      'the regions run head-to-feet, so a torso chip is drawn above a feet chip');
+    ok(/BODY_REGIONS = \['head', 'torso', 'hands', 'legs', 'feet'\]/.test(SRC),
+      'and the region list itself is the head-to-feet order, one owner');
 
-    /* The caption states the worn total and count itself, and it contributes to
-       nothing else: the bag total, the zone tabs and the bar are all unchanged. */
-    const cap = (/class="glmpack-ring-cap">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
-    ok(cap.indexOf('655 g') !== -1 && cap.indexOf('<i>2</i>') !== -1,
-      'the ring states its own total and count (' + cap.replace(/<[^>]*>/g, '') + ')');
-    ok(/class="glmpack-ring-note">not in the bag<\/p>/.test(html), 'and says what the ring means: not in the bag');
-    ok(/class="glm-zonegroup glm-worngroup"/.test(html), 'the list still states what is worn, so the ring is a second telling and not the only one');
+    /* THE PILL states the worn total and count, and it is BESIDE THE PACK now
+       (it used to sit in the dialog's sub-header, far from the figure it
+       counts). It contributes to nothing else: the bag total, the zone tabs and
+       the bar are all unchanged. */
+    const pill = (/class="glmpack-figpill">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
+    ok(pill.indexOf('655 g') !== -1 && pill.indexOf('<i>2</i>') !== -1,
+      'the pill states its own total and count (' + pill.replace(/<[^>]*>/g, ' ') + ')');
+    ok(!/class="glm-worn"/.test(html),
+      'and the sub-header copy is GONE, so there is one pill and not two disagreeing counts');
+    ok(/class="glm-zonegroup glm-worngroup"/.test(html), 'the list still states what is worn, so the figure is a second telling and not the only one');
     const tabs = html.match(/class="glm-tabs"[\s\S]*?<\/div>/)[0];
     ok(tabs.indexOf('Trail Runner') === -1, 'and the worn rows are in NO zone tab, because they are in no zone');
 
@@ -855,53 +912,61 @@ const run = async () => {
       'and the on-body branch RETURNS before the zone branch can print a fail-soft zone');
     ok(/widget\.gearPack\.loadmap\.wornOnBody/.test(SRC.slice(onBodyAt, zoneAt)), 'printing the body, not a zone');
 
-    /* A pack with NOTHING worn draws no ring at all — an empty rail would be a
-       statement about nothing. */
+    /* A pack with NOTHING worn and no companion gear draws no figure at all —
+       an empty body would be a statement about nothing. */
     const bare = makeWorld({
       items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }],
       packed: { 'Kestrel 48': true }
     });
     const bm = bare.buildModel();
-    ok(bm.wornCount === 0 && bare.bodyHtml(bm, { zone: '', row: '', sort: 'zone', mode: 'both' }).indexOf('glmpack-bodyring') === -1,
-      'a pack with nothing worn draws no ring at all');
+    ok(bm.wornCount === 0 && bare.bodyHtml(bm, { zone: '', row: '', sort: 'zone', mode: 'both' }).indexOf('glmpack-figures') === -1,
+      'a pack with nothing worn and nobody packed for draws no figure at all');
 
-    /* THE RING IS OUTSIDE THE PACK. Its box is the bag plus a rail either side,
-       and the rails sit INSIDE the ring — that is what makes the dashed frame
-       read as the body the bag is strapped to rather than a second border on the
-       bag. */
-    /* The ring's WIDTH is built from the same `--glm-rail` the rails use, so the
-       two cannot drift: `bw + 2 * (inset + rail + gap)` is FLUSH with the rails,
-       and a ring narrower than the rails would clip them. */
-    ok(/\.glmpack-bodyring\{[^}]*--glm-rail:70px/.test(SRC)
-      && /\.glmpack-bodyring\{[^}]*width:calc\(var\(--glm-bw,240px\) \+ 2 \* \(var\(--glm-inset\) \+ var\(--glm-rail\) \+ var\(--glm-rgap\)\)\)/.test(SRC),
-      'the ring box is the pack plus a rail either side, from ONE variable');
-    ok(/\.glmpack-wornrail\{[^}]*width:var\(--glm-rail,70px\)/.test(SRC)
-      && /\.glmpack-wornrail\[data-rail="left"\]\{left:var\(--glm-inset,8px\);\}/.test(SRC)
-      && /\.glmpack-wornrail\[data-rail="right"\]\{right:var\(--glm-inset,8px\);\}/.test(SRC),
-      'and the two rails sit inside it, one per side, off the same two variables');
+    /* THE FIGURE IS BESIDE THE PACK, NOT AROUND IT. Its box is anchored to the
+       pack's OWN edge — `46% + --glm-bw / 2 + gap` — so it hugs the pack at
+       every contents height and stage width instead of drifting into the middle
+       of the scene, and its width is built from `--glm-figw` / `--glm-chipw` so
+       the layer and the parts inside it cannot describe different figures. */
+    ok(/\.glmpack-figures\{[^}]*left:calc\(46% \+ var\(--glm-bw,240px\) \/ 2 \+ 10px\)/.test(SRC),
+      'the figures layer is anchored to the pack\u2019s own right edge, from the ONE bag width');
+    ok(/\.glmpack-figures\{[^}]*--glm-figw:38px[^}]*--glm-chipw:46px/.test(SRC)
+      && /\.glmpack-figsil\{[^}]*width:var\(--glm-figw\)/.test(SRC)
+      && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw\)/.test(SRC),
+      'and its parts are sized from the SAME two variables the layer declares');
     /* THE ZOOM is published on the STAGE, because TWO things scale with it. On
-       the rig alone the ring stayed at 100% while the pack grew \u2014 the ring
-       drifting off the body it is meant to be strapped to. */
+       the rig alone the figure stayed at 100% while the pack grew \u2014 the body
+       drifting off the pack it is standing beside. */
     ok(/var stageEl = root\.querySelector\('\.glmpack-stage'\);/.test(SRC)
       && /stageEl\.style\.setProperty\('--glm-zoom'/.test(SRC),
-      'the ZOOM is published on the STAGE, so the ring scales with the pack');
-    ok(/\.glmpack-bodyring\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the ring reads it');
-    /* Where there is no room for a rail either side, the ring is REMOVED rather
-       than clipped: half a ring, or a rail over the pack, is a worse answer than
-       none \u2014 and the worn group in the list still carries the fact.
+      'the ZOOM is published on the STAGE, so the figure scales with the pack');
+    ok(/\.glmpack-figures\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the figure reads it');
+    ok(/\.glmpack-figures\{[^}]*transform-origin:0 50%/.test(SRC),
+      'growing AWAY from the pack on its anchor edge rather than through it');
+    /* Where there is no room for a body beside the pack, the figure is REMOVED
+       rather than clipped: half a person, or a chip over the pack, is a worse
+       answer than none \u2014 and the worn group in the list still carries the
+       fact.
 
        THE QUESTION IS THE STAGE'S WIDTH, NOT THE VIEWPORT'S, and the difference
-       is a real clipped rail: the rule was `@media (max-width:820px)` while the
-       ring's fit depends on the stage, which at a 1440px viewport is 458px wide
-       (760px modal \u2212 padding \u2212 a 176px attachment column) and was clipping a
-       476px ring. A viewport query cannot see that, so the assertion pins the
-       CONTAINER query and the `container-type` that makes it mean anything. */
+       is a real clipped rail: the rule this replaces was `@media
+       (max-width:820px)` while the fit depends on the stage, which at a 1440px
+       viewport is 458px wide (760px modal \u2212 padding \u2212 a 176px attachment
+       column) and was clipping a 476px ring. A viewport query cannot see that,
+       so the assertion pins the CONTAINER query and the `container-type` that
+       makes it mean anything. */
     ok(/\.glmpack-stage\{container-type:inline-size;\}/.test(SRC),
-      'the stage is a size container, so the ring can ask how wide the STAGE is');
-    ok(/@container \(max-width:450px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
-      'and the ring is removed by a CONTAINER query \u2014 a viewport query cannot see the column that took the width');
+      'the stage is a size container, so the figure can ask how wide the STAGE is');
+    ok(/@container \(max-width:410px\)\{\.glmpack-figures\{display:none;\}\}/.test(SRC),
+      'and the figure is removed by a CONTAINER query \u2014 a viewport query cannot see the column that took the width');
+    ok(/@container \(max-width:580px\)\{\.glmpack-figcomp\{display:none;\}\}/.test(SRC),
+      'with the COMPANION folded away FIRST, at the width where a second body stops fitting');
     ok(!/@media \(max-width:820px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
       'the old viewport rule is gone, because it was green while the rail was clipped at 1440px');
+    /* NO CHIP IS LAID OUT BY THE OLD RAIL. The rails and the ring are gone, not
+       merely unused: a leftover rule is how a class stays "supported" in the
+       stylesheet long after nothing draws it. */
+    ok(!/\.glmpack-bodyring|glmpack-wornrail|glmpack-wornchip|glmpack-ring-cap/.test(SRC),
+      'every rail/ring rule and class is GONE from the source, not orphaned');
 
     /* (a) THE SHAPE \u2014 MEASURED, not string-matched. The report is "it looks like
        a backpack but it is very square", and a regex on a path literal cannot
@@ -1002,9 +1067,112 @@ const run = async () => {
       'the label container rule SURVIVED the concatenation \u2014 a severed `+ +` dropped it silently');
     ok(sheet.textContent.indexOf('NaN') === -1,
       'and no literal was swallowed into `NaN`, the signature of `a + +b`');
-    ok(sheet.textContent.indexOf('.glmpack-bodyring{') !== -1 && sheet.textContent.indexOf('.glmpack-wornchip{') !== -1,
-      'the ring\u2019s own rules are in the same sheet, not a second injected block');
-    console.log('  ✓ the pack silhouette and the on-body ring: one drawing, mode-deep, sibling of the rig');
+    ok(sheet.textContent.indexOf('.glmpack-figures{') !== -1 && sheet.textContent.indexOf('.glmpack-bodychip{') !== -1,
+      'the figure\u2019s own rules are in the same sheet, not a second injected block');
+    ok(sheet.textContent.indexOf('NaN') === -1 && sheet.textContent.indexOf('.glmpack-bodychip::after{') !== -1,
+      'including the leader line that ties a chip to the body part it is worn on');
+    console.log('  ✓ the pack silhouette and the on-body figure: one drawing, mode-deep, sibling of the rig');
+  }
+
+  /* ── 15b. the FIGURE puts each worn item ON the part of the body it is worn
+     on, and draws the companion when companion gear is in the kit ────────────
+     Two facts a weight-sorted rail could not state, and both are the point of
+     the redesign: a boot belongs at the FEET and a hat at the HEAD (so the
+     figure reads head-to-feet, not heaviest-to-lightest), and the kit's dog gear
+     belongs on a dog rather than nowhere.
+
+     `dict: true` is what makes the SPOKEN region a real value here. With the
+     default seam the region phrase collapses to its fallback, so a missing
+     `body_feet` key \u2014 the exact defect \u2014 would read as "worn on body" and pass. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
+      { name: 'Beanie', category: 'Clothing', weight: 60, layer: 'head', isWorn: true },
+      { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation', isWorn: true },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320, layer: 'shell', isWorn: true },
+      { name: 'Gloves', category: 'Clothing', weight: 80, layer: 'gloves', isWorn: true },
+      { name: 'Rain Pants', category: 'Clothing', weight: 240, layer: 'bottom', isWorn: true },
+      { name: 'Trail Runner', category: 'Clothing', weight: 600, layer: 'shoes', isWorn: true },
+      { name: 'Dog Harness', category: 'Companion', weight: 210, layer: 'dog', packZone: 'base' },
+      { name: 'Dog Coat', category: 'Companion', weight: 260, layer: 'dog', packZone: 'base' }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed, dict: true });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(m.wornCount === 6, 'the fixture carries six worn rows (' + m.wornCount + ')');
+
+    /* EVERY REGION, read out of the HUMAN figure alone: the dog carries its own
+       chip column, and a scan of the whole document would splice its regions
+       onto the person's. Read as `data-body` \u2192 the rows under it, so the claim
+       is "the boot is at the feet", not "a class name exists". */
+    const humanAt = html.indexOf('data-figure="human"');
+    const compAt = html.indexOf('data-figure="companion"');
+    const humanHtml = compAt > humanAt ? html.slice(humanAt, compAt) : html.slice(humanAt);
+    const regions = (humanHtml.match(/class="glmpack-bregion" data-body="(\w+)"/g) || [])
+      .map((s) => /data-body="(\w+)"/.exec(s)[1]);
+    ok(regions.join(',') === 'head,torso,hands,legs,feet',
+      'all five regions are drawn, in head-to-feet order (' + regions.join(',') + ')');
+    const chipFor = (name) => new RegExp('class="glmpack-bodychip[^"]*"[^>]*data-body="(\\w+)"[^>]*data-row="' + name + '"').exec(html);
+    ok((chipFor('Beanie') || [])[1] === 'head', 'a hat is worn on the head');
+    ok((chipFor('Down Parka') || [])[1] === 'torso', 'a midlayer on the torso');
+    ok((chipFor('Gloves') || [])[1] === 'hands', 'gloves on the hands');
+    ok((chipFor('Rain Pants') || [])[1] === 'legs', 'trousers on the legs');
+    ok((chipFor('Trail Runner') || [])[1] === 'feet', 'and boots on the feet');
+
+    /* THE SPOKEN REGION, against the REAL dictionary. */
+    const ariaFor = (name) => {
+      const re = new RegExp('class="glmpack-bodychip[^"]*"[^>]*data-row="' + name + '"[^>]*aria-label="([^"]*)"');
+      return (re.exec(html) || [])[1] || '';
+    };
+    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.body_feet')) !== -1,
+      'and the boot SAYS "' + dictEn('widget.gearPack.loadmap.body_feet') + '" (' + ariaFor('Trail Runner') + ')');
+    ok(ariaFor('Beanie').indexOf(dictEn('widget.gearPack.loadmap.body_head')) !== -1,
+      'with the hat saying "' + dictEn('widget.gearPack.loadmap.body_head') + '"');
+    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.wornOnBody')) === -1,
+      'and never the generic phrase, which is what a MISSING region key would print');
+
+    /* THE FIGURE'S HEIGHT IS DERIVED, not fixed: five regions of 44px chips need
+       more than the floor, and the cap bounds the silhouette's stretch. */
+    const figh = Number((/class="glmpack-figure"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
+    ok(figh >= 250 && figh <= 330, 'the figure is sized from its own contents, capped (' + figh + 'px)');
+    ok(figh > 250, 'and a two-on-the-torso, five-region stack really is taller than the floor');
+
+    /* THE COMPANION, and it appears because DOG GEAR IS IN THE KIT. */
+    ok(/class="glmpack-figure"[^>]*data-figure="companion"/.test(html), 'a companion is drawn when companion gear is in the kit');
+    ok(/<svg class="glmpack-figsil" viewBox="0 0 46 84"/.test(html), 'and a dog is drawn in it, not an empty box');
+    ok(/class="glmpack-bodychip[^"]*"[^>]*data-figure="companion"[^>]*data-row="Dog Harness"/.test(html),
+      'the dog gear is ON the dog');
+    ok(/^Dog Harness,/.test(ariaFor('Dog Harness'))
+      && ariaFor('Dog Harness').indexOf(dictEn('widget.gearPack.loadmap.zone_base')) !== -1
+      && ariaFor('Dog Harness').indexOf('on your') === -1,
+      'and a companion chip is a BAG row: it names the row and a ZONE, and never claims to be worn (' + ariaFor('Dog Harness') + ')');
+    ok((html.match(/data-figure="companion"[^>]*data-body="torso"/g) || []).length === 2,
+      'the dog\u2019s gear is grouped in ONE region, because a packed row carries no body part');
+
+    /* A PACK WITH NO COMPANION GEAR draws no dog, even though the crew may have
+       a pet: the figure is keyed to the KIT, which is the decision. */
+    const noDog = makeWorld({ items: items.filter((i) => i.layer !== 'dog'), packed, dict: true });
+    const ndm = noDog.buildModel();
+    const ndh = noDog.bodyHtml(ndm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(ndm.wornCount === 6 && ndh.indexOf('data-figure="companion"') === -1,
+      'no dog gear in the kit → no dog drawn');
+    ok(ndh.indexOf('class="glmpack-figures"') !== -1, 'but the person is still there');
+
+    /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR. The key is the LAYER the
+       engine derived; a name grep would put a "Dogwood" anything on the dog. */
+    const falseFriend = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
+        { name: 'Dogwood Storm Jacket', category: 'Clothing', weight: 400, layer: 'shell', isWorn: true }],
+      packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true }, dict: true
+    });
+    const ffm = falseFriend.buildModel();
+    const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(ffh.indexOf('data-figure="companion"') === -1,
+      'a WEARING layer whose NAME contains "dog" does not put the wearer on the dog figure');
+    ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'it is a worn chip on the person');
+
+    console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog when the kit has dog gear');
   }
 
   /* ── 16. the CHECKS give DIFFERENT advice for the two failures ────────────
@@ -1449,6 +1617,91 @@ const run = async () => {
       'every alias fixes a genuine spelling mismatch onto a real class: ' + bogus.map((r) => r.join('->')).join(', '));
     ok(aliased.length === 2, 'and it is the two keys the comments name (' + aliased.length + ')');
   }
+
+// The scene is CAPPED, and it scrolls rather than clipping. The cap is on the
+  // STAGE and not on `.glmpack-rig`: the rig's height IS the bag's measured
+  // height and `placeBand` positions every item in exactly those coordinates, so
+  // capping the box would put items outside the bag - the regression the
+  // `bandLayout` comment above documents.
+  ok(/height:calc\(var\(--glm-bh,300px\) \+ 190px\);max-height:min\(70vh,620px\)/.test(SRC),
+    'the scene is capped relative to the viewport rather than growing without bound');
+  ok(/max-height:min\(70vh,620px\)/.test(SRC) && !/\.glmpack-rig\{[^}]*max-height/.test(SRC),
+    'the cap is on the stage, never on the rig whose height IS the bag height');
+  ok(/overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
+    'a capped scene scrolls instead of clipping, and does not chain-scroll the dialog');
+  ok(/touch-action:pan-y/.test(SRC) && !/\.glmpack-stage\{[^}]*touch-action:none/.test(SRC),
+    'the stage allows vertical touch panning - touch-action:none would make a scrolled scene unreachable by touch');
+  // A capped stage centres a TALLER rig on a SHORTER box, which pushes the rig's
+  // top ABOVE the scroll origin - and overflow above a scroll container cannot be
+  // scrolled to in any direction. Measured: bag 669px in a 620px stage put the
+  // rig at -49px, so the scene scrolled happily while showing half a bag.
+  ok(/\.glmpack-rig\{position:absolute;left:46%;top:max\(calc\(var\(--glm-bh,300px\) \/ 2\), 46%\);/.test(SRC),
+    'the rig is anchored so its top can never sit above the scroll origin');
+
+// The dialog was measured, and two structures were quietly defeating their own
+  // CSS. Both of these are the same shape of defect: a cap or a pair that exists
+  // in the stylesheet and cannot engage in the DOM.
+  //
+  // 1. `.glm-rows` carried `max-height:44vh; overflow-y:auto` while `rowHtml`
+  //    wrapped EVERY row in its own `.glm-rows` - 28 wrappers holding one row
+  //    each, measured. The cap could never engage, and "Inside the bag" rendered
+  //    at 1381px inside a 711px card. The cap now lives on `.glm-list`, one level
+  //    above the groups, because no single group reaches 44vh on its own and four
+  //    uncapped groups simply summed.
+  ok(/out \+= '<div class="glm-list">';/.test(SRC),
+    'the item list opens ONE capped scroll region around every zone group');
+  ok(/return '<button type="button" class="glm-row'/.test(SRC)
+    && !/<div class="glm-rows"><button type="button" class="glm-row/.test(SRC),
+    'a row no longer wraps itself in a .glm-rows, which is what made the cap unreachable');
+  ok(/\.glm-list\{max-height:44vh;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
+    'the cap belongs to the list, and it does not chain-scroll the dialog behind it');
+  ok(!/\.glm-rows\{[^}]*max-height/.test(SRC),
+    'the row group does not carry its own cap - that would scroll inside the scroller');
+  // BOTH returns, not one: the zone path used to close the region BEFORE the worn
+  // group and the weight path after it, and a single-match assertion was
+  // satisfied by the one that happened to be right.
+  ok((SRC.match(/wornHtml\(m, state\) \+ '<\/div>'/g) || []).length === 2,
+    'BOTH sort paths close the scroll region AFTER the worn group');
+  ok(!/\+ '<\/div>' \+ wornHtml\(/.test(SRC),
+    'no path closes the region before the worn group - it measured 195px outside the cap');
+
+  // 2. The guidance prose was 1376px of static copy and the tallest column in
+  //    the dialog by 575px. Capped to match the item list.
+  ok(/\.glm-rules\{[^}]*max-height:44vh;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
+    'the nine-item guidance list is capped and scrolls, instead of running to 1376px');
+
+  // 3. The band faces: six `.glmpack-slab` for three zones, byte-identical apart
+  //    from `data-face`, which only chose an opacity and a translateZ. The far
+  //    face is now the element's `::after`, moving by the near->far OFFSET so the
+  //    pair cannot drift. Measured: z = +58 near, -116 relative = -58 absolute,
+  //    .42 nested in .62 compositing to the .26 it used to paint on its own.
+  ok(!/data-face="/.test(SRC),
+    'no element carries data-face: the far face is a pseudo, so the pair cannot disagree');
+  ok((SRC.match(/class="glmpack-slab"/g) || []).length === 1,
+    'one .glmpack-slab per band is emitted, not one per face');
+  ok(/\.glmpack-slab\{opacity:\.62;transform:translateZ/.test(SRC)
+    && /\.glmpack-slab::after\{[^}]*opacity:\.42;[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -1 \+ 2px\)/.test(SRC),
+    'the far face is the ::after, offset by near-to-far rather than restating both planes');
+  ok(/\.glmpack-slab\[data-overflow\]::after\{border-style:dashed/.test(SRC),
+    'the overflow treatment reaches the pseudo too, or a dashed band shows a solid face behind it');
+  /* Merging the twins into a pseudo moved the far face's PAINT from an element
+     to `::after`, and that moved a new failure mode with it: `content:none`
+     suppresses a pseudo entirely, so the far face could silently vanish and
+     leave one translucent sheet where a band was drawn. Measured here - the
+     mutation that set `content:none` satisfied every rule above, because they
+     all read the opacity and the plane. The pseudo must generate a box. */
+  ok(/\.glmpack-slab::after\{content:"";/.test(SRC),
+    'the far face pseudo generates a box: content:none would silently delete the far plane');
+
+  // NOT folded in, on purpose: the item's four side faces. Folding the top and
+  // bottom walls into the item own `::before`/`::after` saves 48 nodes and zero
+  // height, and it CHANGES THE RENDER - measured as 3589 differing pixels (1.59%)
+  // confined to exactly the top face of each item, because a `preserve-3d` parent
+  // does not sort its children by paint order. Four spans stay. The rule comment
+  // above already says what they are; this pins the count so the merge is not
+  // re-attempted as an obvious-looking tidy-up.
+  ok((SRC.match(/class="glmpack-side glmpack-side-/g) || []).length === 4,
+    'the four side walls remain real children - folding two into the item pseudo-elements changes the 3D render');
 
   done('GearLoadMapWidget.tests.js');
 };

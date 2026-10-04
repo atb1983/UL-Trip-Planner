@@ -4765,13 +4765,31 @@
           // the single-row checkbox writes (or the ghost vanishes on reload and
           // the row reads "not packed" again while counting as packed).
           if (!recOwned && !ghosts[recGhostKey]) {
-            ghosts[recName] = {
-              cat: recItem.category || opts.category || 'Clothing',
-              wt: _typicalWeight(recItem),
+            // The FIFTH ghost writer, and the last one on the old shape: a bare
+            // `recItem.category || opts.category || 'Clothing'` seed with no
+            // `sub` (a seed with no sub beside it cannot be reclassified —
+            // `resolveCategory` moves a row only by its subcategory segments,
+            // so it returns the seed verbatim) and no `weightType` (so
+            // `countsAsPill` answered Carry for everything). One category-group
+            // "Pack all" therefore re-filed every placeholder under Clothing
+            // and re-typed it Carry, while the recommendation row the user was
+            // looking at had shown the right category, sub and type (user
+            // report). It now records the same payload as the other four, from
+            // the row's own resolved category (the same expression the caller
+            // groups it by) and its own Counts-As.
+            ghosts[recName] = _ghostPayload({
+              name: recName,
+              category: recItem._displayCategory || _catOfItem(recItem),
               layer: recItem._layer && recItem._layer.cls,
-              must: recItem._must === true ? true : undefined,
-              rec: (recItem._badge === 'optional' && recItem._must !== true) ? true : undefined
-            };
+              must: recItem._must === true,
+              rec: (recItem._badge === 'optional' && recItem._must !== true),
+              countsAs: _rowCountsAs(recName, recItem, {
+                hasClosetMatch: false,
+                layerCls: recItem._layer && recItem._layer.cls
+              })
+            });
+            // `wt` stays this writer's own resolution — see _ghostPayload.
+            ghosts[recName].wt = _typicalWeight(recItem);
           }
         } else {
           delete state[recKey];

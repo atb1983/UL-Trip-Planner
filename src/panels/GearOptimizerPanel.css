@@ -1894,6 +1894,17 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: rgba(239, 68, 68, 0.14); color: #fca5a5;
   border-color: rgba(239, 68, 68, 0.4);
 }
+/* A layer the CATALOG answers rather than the closet keeps the shared
+   not-in-closet identity (purple + dashed + the wardrobe/✕ icon, the same
+   --badge-missing-* tokens the matrix chip and Pack Summary use) so the
+   mannequin never implies a chip is owned. Declared AFTER the layer classes
+   so it wins on equal specificity. */
+.ana-chip--ghost {
+  color: var(--badge-missing-color, #c4b5fd);
+  background: var(--badge-missing-bg, rgba(168, 85, 247, 0.15));
+  border-color: var(--badge-missing-border, rgba(168, 85, 247, 0.55));
+  border-style: dashed;
+}
 .ana-arrow {
   font-size: 11px; font-weight: 800; color: var(--text-tertiary, #64748b); flex-shrink: 0;
 }

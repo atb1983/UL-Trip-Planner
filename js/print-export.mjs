@@ -674,7 +674,7 @@
       statCards,
       '</div>',
       sections || '<p>No trip data available to render. Resolve data before exporting.</p>',
-      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Generated ' + _dateLabel(new Date()) + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Generated ' + _dateLabel(new Date()) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -1138,7 +1138,7 @@
       '<div class="notice no-print">🎒 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero"><div class="hero-activity">🎒 Gear Pack</div><div class="meta">GEAR CHECKLIST</div><h1>Gear Pack</h1></div>',
       body || '<p>No gear packed to export yet.</p>',
-      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Gear Pack Export</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Gear Pack Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -1172,7 +1172,7 @@
       '<div class="notice no-print">⛺ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero"><div class="hero-activity">⛺ Pitch Guide</div><div class="meta">CAMP COMFORT</div><h1>Pitch &amp; Camp Comfort</h1></div>',
       body || '<p>No pitch snapshot to export yet.</p>',
-      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Pitch Guide Export</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Pitch Guide Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }

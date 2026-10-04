@@ -68,6 +68,21 @@ function loadCustomActivityOwner(sandbox) {
   vm.runInContext(src, sandbox, { filename: 'custom-activity.mjs' });
 }
 
+/**
+ * Load the REAL GearTaxonomy owner into a sandbox (src/services/GearTaxonomy.mjs).
+ * The create prefill asks it for the category that OWNS a pre-filled layer
+ * (`correctedCategoryPair`), so loading the real module — rather than a stub —
+ * is what proves the dialog and the taxonomy agree about the parent. It has no
+ * imports, so stripping the one `export { … }` runs it in the vm context, where
+ * it attaches itself to `window.GearTaxonomy` exactly as it does in the app.
+ */
+function loadGearTaxonomy(sandbox) {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'services', 'GearTaxonomy.mjs'), 'utf8')
+    .replace(/^\s*export\s*\{[^}]*\};\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+  vm.runInContext(src, sandbox, { filename: 'GearTaxonomy.mjs' });
+}
+
 function openDialog(seed, itemData, tier) {
   let captured = null;
   const fakeDoc = makeDoc();
@@ -473,6 +488,90 @@ function hiddenActivityValue(bodyHtml) {
     && !/const isBp = !!\(backpackFlagInput/.test(DIALOG_SRC),
     'drawer sync classifies from explicit flag + category + sub + name ONLY (hidden flag is not self-referential)');
 
+}
+
+// ── CASE 11: a pre-filled LAYER decides its own category. A create launched
+// with a subcategory but no usable category must not be re-parented to a
+// fabricated `Clothing 🧥` — that is exactly how `Clothing 🧥>Sun Protection`
+// was stored, the mispair the pack then rendered in the wrong section. The
+// prefill asks the taxonomy (loaded as the REAL module) which category OWNS
+// the layer, and only falls to the first main category when there is no layer
+// to place at all.
+{
+  const openPrefilled = (prefill) => {
+    let captured = null;
+    const fakeDoc = makeDoc();
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      localStorage: makeLs({}),
+      document: fakeDoc,
+      JSON, Math, Set, Array, String, Number, Boolean, parseInt, parseFloat, isNaN,
+      Storage: { agm: { getWeightUnit: () => 'g' } },
+      setTimeout: () => {},
+      window: null,
+    };
+    sandbox.window = sandbox;
+    sandbox.globalSplitGearMultiValue = (v) =>
+      String(v == null ? '' : v).split(';').map((s) => s.trim()).filter(Boolean);
+    sandbox.globalEscapeEditGearTag = (v) => String(v);
+    sandbox.globalDisplayablePhotoUrl = () => false;
+    sandbox.globalValidProductUrl = () => false;
+    sandbox.globalGetActiveDocument = () => fakeDoc;
+    sandbox.globalShowSharedModal = (opts) => { captured = opts; };
+    sandbox.globalGetUserTier = () => 'pro';
+    vm.createContext(sandbox);
+    loadCustomActivityOwner(sandbox);
+    // The REAL owner of the category/subcategory rule (not a stub) — the point
+    // of this case is that the dialog and the taxonomy agree about the parent.
+    loadGearTaxonomy(sandbox);
+    assert.ok(
+      sandbox.window.GearTaxonomy && typeof sandbox.window.GearTaxonomy.correctedCategoryPair === 'function',
+      'the REAL GearTaxonomy bridge is loaded (the prefill needs correctedCategoryPair)'
+    );
+    vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
+    sandbox.window.globalShowAddGearModalWithPrefilledItem(prefill, () => {});
+    assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
+    return captured.bodyHtml;
+  };
+  const activeCatOf = (body) => (body.match(/class="cat-pill active"[^>]*data-cat="([^"]+)"/) || [])[1];
+  const hiddenCat = (body) => (body.match(/id="edit-gear-category" value="([^"]*)"/) || [])[1];
+  const hiddenSub = (body) => (body.match(/id="edit-gear-subcategory" value="([^"]*)"/) || [])[1];
+
+  // (1) no category + a layer owned by Essentials → Essentials, never Clothing.
+  const sun = openPrefilled({ subcategory: 'Sun Protection' });
+  assert.strictEqual(activeCatOf(sun), 'Essentials 🧭',
+    'a Sun Protection layer with no category opens on its OWNER (Essentials)');
+  assert.strictEqual(hiddenCat(sun), 'Essentials 🧭', 'the stored category is the owner too');
+  assert.strictEqual(hiddenSub(sun), 'Essentials 🧭>Sun Protection', 'the sub is re-parented under the owner');
+
+  // (2) a STALE category + a layer that belongs elsewhere → corrected.
+  const stale = openPrefilled({ category: 'Clothing', subcategory: 'Sun Protection' });
+  assert.strictEqual(activeCatOf(stale), 'Essentials 🧭',
+    'a stale Clothing prefill is corrected to the layer’s owner');
+  assert.strictEqual(hiddenSub(stale), 'Essentials 🧭>Sun Protection', 'and the stored sub matches');
+
+  // (3) an already-consistent pair is left exactly as it arrived.
+  assert.strictEqual(activeCatOf(openPrefilled({ category: 'Shelter', subcategory: 'Tent' })), 'Shelter ⛺',
+    'a consistent Shelter>Tent prefill is left alone');
+  assert.strictEqual(activeCatOf(openPrefilled({ category: 'Clothing', subcategory: 'Socks' })), 'Clothing 🧥',
+    'a layer the given category owns is left alone');
+
+  // (4) no category + an UNPLACEABLE layer → the catch-all, not a Clothing guess.
+  const unowned = openPrefilled({ subcategory: 'Ankle Liner' });
+  assert.strictEqual(activeCatOf(unowned), 'Other 📦',
+    'an unplaceable layer with no category lands in the catch-all, never Clothing');
+
+  // (5) a truly empty create still opens on the first main category (the
+  // documented user request this case must not regress).
+  assert.strictEqual(activeCatOf(openPrefilled({})), 'Clothing 🧥',
+    'a category-less, layer-less create still opens on the first main category');
+
+  // Source contract + anti-no-op floor: the prefill consults the taxonomy and
+  // ships the catch-all branch. A sweep that found neither would read clean.
+  assert.ok(DIALOG_SRC.indexOf('correctedCategoryPair(') !== -1,
+    'the create prefill consults GearTaxonomy.correctedCategoryPair');
+  assert.ok(DIALOG_SRC.indexOf("'Other 📦'") !== -1,
+    'the unplaceable-layer fallback is the catch-all bucket');
 }
 
 console.log('GearEditDialog.activities.tests.js: all assertions passed');

@@ -61,7 +61,7 @@ Purpose: survey free APIs that can supply water consumables, amenities, landmark
 
 ---
 
-## Recommended approach for UL Trip Planner
+## Recommended approach for Trip Dialer
 
 If the goal is to render water and amenity overlays on the map without adding vendor lock-in:
 
