@@ -130,6 +130,14 @@ function runOrchestratorInSandbox(customWindow) {
   vm.runInContext(stripEsm(tripLifecycleSrc), sandbox);
   const routeHelpersSrc = fs.readFileSync(__dirname + '/../../js/route-ui-helpers.mjs', 'utf8');
   vm.runInContext(stripEsm(routeHelpersSrc), sandbox);
+  // The ONE owner of the collapsible-card toggle (js/card-toggle.mjs). The
+  // briefing My Notes section adopted the canonical `.br-card-toggle` instead
+  // of a private second collapse pattern, so the harness must publish the
+  // real bridge — same reason, and same order, as BriefingPanel.tests.js and
+  // index-shell.html. Without it `window.CardToggle` is undefined, the wiring
+  // silently no-ops, and every assertion below would measure nothing.
+  const cardToggleSrc = fs.readFileSync(__dirname + '/../../js/card-toggle.mjs', 'utf8');
+  vm.runInContext(stripEsm(cardToggleSrc), sandbox);
   // Shared Trip Map Preview card MUST load BEFORE ActiveTripView.mjs:
   // AT_CANVAS_TEMPLATE reads window.TripMapPreviewCard.TEMPLATE at
   // module-eval time (the card mounts in the AT side column).
@@ -1176,46 +1184,77 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
     host.innerHTML.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1,
     'note text is HTML-escaped at the output boundary');
 
-  // Collapse/expand toggle (user request): the head carries a canonical
-  // ▾ switch, the body is wrapped for collapsing, and the wiring flips
-  // aria-expanded + persists under td_at_brief_notes_visible.
+  // Collapse/expand toggle: the notes head carries the CANONICAL
+  // `.br-card-toggle` (the one collapsible-card control in the design system),
+  // not a private second pattern, and the wiring goes through the real owner
+  // js/card-toggle.mjs via its window.CardToggle bridge. The body is hidden by
+  // the owner walking the card's direct children — so the harness models the
+  // card as a real parent/child pair rather than handing the view a body stub,
+  // otherwise the test would pass against markup the owner never walks.
   h.sandbox.window.localStorage.removeItem('td_at_brief_notes_visible');
   h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   const hostT = h.sandbox.document.getElementById('at-side-briefing-content');
-  const btnState = { aria: 'true', handlers: {} };
+  const btnState = { aria: 'true', handlers: {}, text: '▾' };
   const btn = {
     setAttribute: (n, v) => { if (n === 'aria-expanded') btnState.aria = v; },
     addEventListener: (t, fn) => { btnState.handlers[t] = fn; },
-    textContent: '',
+    get textContent() { return btnState.text; },
+    set textContent(v) { btnState.text = v; },
   };
-  const body = { hidden: false };
-  // Enhance the cached host stub so the toggle wiring actually runs.
+  const head = { matches: (s) => s.indexOf('.at-brief-notes-head') !== -1, contains: () => false, style: {} };
+  const body = { matches: () => false, contains: () => false, style: {} };
+  const card = { children: [head, body], querySelector: (s) => (s === '.br-card-toggle' ? btn : null) };
   hostT.querySelector = (sel) => {
-    if (sel === '.at-brief-notes') return hostT;
-    if (sel === '.at-brief-notes-toggle') return btn;
-    if (sel === '.at-brief-notes-body') return body;
+    if (sel === '.at-brief-notes') return card;
+    if (sel === '.at-brief-notes-open') return null;
     return null;
   };
   h.sandbox.window.atHydrateBriefingNotes();
-  tester.assert(hostT.innerHTML.indexOf('at-brief-notes-toggle') !== -1 &&
+  tester.assert(hostT.innerHTML.indexOf('br-card-toggle') !== -1 &&
     hostT.innerHTML.indexOf('aria-expanded="true"') !== -1 && hostT.innerHTML.indexOf('▾') !== -1,
-    'notes head carries the expanded ▾ toggle');
+    'notes head carries the canonical expanded ▾ toggle');
+  tester.assert(hostT.innerHTML.indexOf('at-brief-notes-toggle') === -1,
+    '…and no longer ships the private second collapse pattern');
   tester.assert(hostT.innerHTML.indexOf('at-brief-notes-body') !== -1,
     'notes body is wrapped for collapsing');
-  tester.assert(btnState.aria === 'true' && body.hidden === false,
+  tester.assert(btnState.aria === 'true' && body.style.display !== 'none',
     'toggle starts expanded (missing key = visible)');
   tester.assert(typeof btnState.handlers.click === 'function',
-    'toggle click handler wired on mount');
+    'toggle click handler wired on mount through the canonical owner');
+  tester.assert(head.style.display !== 'none',
+    'the head stays visible — a wrong `keep` selector hides it and the body with no way back');
   btnState.handlers.click({ stopPropagation: function () {} });
-  tester.assert(body.hidden === true && btnState.aria === 'false',
+  tester.assert(body.style.display === 'none' && btnState.aria === 'false',
     'click collapses the notes body + flips aria-expanded');
+  tester.assert(head.style.display !== 'none',
+    '…while collapsed, the head (and so the button) is still reachable');
+  tester.assert(btnState.text === '▸',
+    'the glyph swaps to ▸, matching every other card toggle');
   tester.assert(h.sandbox.window.localStorage.getItem('td_at_brief_notes_visible') === '0',
     'collapse state persists');
   btnState.handlers.click({ stopPropagation: function () {} });
-  tester.assert(body.hidden === false && btnState.aria === 'true',
+  tester.assert(body.style.display !== 'none' && btnState.aria === 'true',
     'second click re-expands the notes body');
   tester.assert(h.sandbox.window.localStorage.getItem('td_at_brief_notes_visible') === '1',
     'expand state persists');
+
+  // A stored '0' must be honoured on the NEXT mount — the owner applies state
+  // before binding, so a re-render cannot silently re-expand the section.
+  h.sandbox.window.localStorage.setItem('td_at_brief_notes_visible', '0');
+  const btn2State = { aria: 'true', handlers: {}, text: '▾' };
+  const btn2 = {
+    setAttribute: (n, v) => { if (n === 'aria-expanded') btn2State.aria = v; },
+    addEventListener: (t, fn) => { btn2State.handlers[t] = fn; },
+    get textContent() { return btn2State.text; },
+    set textContent(v) { btn2State.text = v; },
+  };
+  const head2 = { matches: (s) => s.indexOf('.at-brief-notes-head') !== -1, contains: () => false, style: {} };
+  const body2 = { matches: () => false, contains: () => false, style: {} };
+  const card2 = { children: [head2, body2], querySelector: (s) => (s === '.br-card-toggle' ? btn2 : null) };
+  hostT.querySelector = () => card2;
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(btn2State.aria === 'false' && body2.style.display === 'none',
+    'a stored collapse survives the next hydration (got aria ' + btn2State.aria + ')');
 
   // User request: tap a note row to expand the full note content. Each
   // row is a role=button with aria-expanded; click (and Enter/Space)

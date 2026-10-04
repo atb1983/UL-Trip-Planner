@@ -7722,46 +7722,22 @@
     text-transform: uppercase;
     color: var(--text-primary, #f8fafc);
   }
-  /* Collapse/expand switch in the notes head — the CANONICAL ROUNDED
-     chevron chip (.td-sec-chevron: the round accent-tinted circle the
-     Trip Designer env/sun cards + Quick Risks use), not the old square
-     6px-radius box (user report: "notes is using a square toggle but the
-     sun card uses our canon rounded one"). The glyph stays ▾ and the
-     chip rotates -90° when collapsed (aria-expanded=false) — same
-     rotation idiom as .td-sec-chevron. Margin/width/padding stay zeroed
-     against the legacy unscoped _forms.css button rules. */
-  .at-brief-notes-toggle {
-    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
-    color: var(--accent, #06b6d4);
-    font-size: 13px;
-    font-weight: 800;
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    border-radius: 50%;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-  }
-  .at-brief-notes-toggle:hover {
-    background: color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent);
-  }
-  .at-brief-notes-toggle:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-  }
-  .at-brief-notes-toggle[aria-expanded="false"] {
-    transform: rotate(-90deg);
-    color: var(--text-tertiary, #64748b);
-  }
+  /* The collapse/expand switch in the notes head is the CANONICAL
+     `.br-card-toggle` — the one collapsible-card control in the design
+     system, styled exactly once in src/styles/styles/_panel-primitives.css
+     and wired through js/card-toggle.mjs (via its window.CardToggle
+     bridge, because this view is an inlined include that cannot import).
+
+     It used to carry a private `.at-brief-notes-toggle` rule block here:
+     an accent-tinted 24px ROUND chip that rotated -90° when collapsed,
+     with its own :hover / :focus-visible and its own glyph idiom. That was
+     a second collapse pattern — the notes switch looked and behaved unlike
+     the identical switch on every Briefing / Active Trip / gear card, which
+     is exactly what "one control, one rule set" exists to prevent. Do not
+     re-add a scoped variant here: extend _panel-primitives.css instead.
+
+     `.at-brief-notes-open` below is NOT the collapse switch — it opens the
+     full Notes panel, and it stays its own accent round button. */
   .at-brief-notes-open {
     background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
@@ -7789,6 +7765,11 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* Still honoured: the canonical card-toggle hides the collapsed body with
+     `style.display`, not the `hidden` attribute, so this rule is now a
+     fallback rather than the mechanism. Kept because `hidden` is the honest
+     way to express "collapsed" for assistive tech and for any markup that
+     renders the body server-side. */
   .at-brief-notes-body[hidden] {
     display: none !important;
   }

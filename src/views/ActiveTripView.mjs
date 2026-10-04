@@ -3836,9 +3836,21 @@ function _atBriefingT(key, fallback) {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     var title = _atBriefingT('widget.title.notes', 'My Notes');
-    // Collapse/expand toggle (user request): a canonical ▾/▸ head switch
-    // hides the note body, persisted under td_at_brief_notes_visible
-    // (missing key = visible).
+    // Collapse/expand toggle: the CANONICAL `.br-card-toggle` control, not a
+    // second collapse pattern. This section shipped a private
+    // `.at-brief-notes-toggle` with its own CSS (an accent ROUND chip that
+    // ROTATED -90° when collapsed) and its own wiring, so the notes switch did
+    // not look or behave like the identical switch on every Briefing / Active
+    // Trip / gear card — the one class the design system calls THE collapsible
+    // switch (src/styles/styles/_panel-primitives.css, one owner).
+    //
+    // The markup below is the owner's exact output, inlined for the same reason
+    // BriefingPanel.mjs inlines it: this file is an INLINED include, so it cannot
+    // `import` cardToggle.mjs — the build strips an inlined include's import
+    // lines (`npm run audit:inlined-imports`). The owner publishes
+    // `window.CardToggle` for precisely this case, and `_wireBriefingNotesToggle`
+    // below reaches the SAME implementation through that bridge. One control,
+    // two ways to reach it — never a second copy of the behaviour.
     var toggleAria = _atBriefingT('widget.notes.toggle', 'Show or hide notes');
     var openNotesAria = _atBriefingT('widget.notes.openFull', 'Open notes');
     var html = '<div class="at-brief-notes">'
@@ -3846,7 +3858,7 @@ function _atBriefingT(key, fallback) {
       + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
       + '<span class="at-brief-notes-count">' + notes.length + '</span>'
       + '<button type="button" class="at-brief-notes-open" aria-label="' + escapeHtml(openNotesAria) + '" title="' + escapeHtml(openNotesAria) + '">📝</button>'
-      + '<button type="button" class="at-brief-notes-toggle" aria-expanded="true" aria-label="' + escapeHtml(toggleAria) + '" title="' + escapeHtml(toggleAria) + '">▾</button>'
+      + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + escapeHtml(toggleAria) + '" title="' + escapeHtml(toggleAria) + '">▾</button>'
       + '</div>'
       + '<div class="at-brief-notes-body">';
     if (!notes.length) {
@@ -3917,6 +3929,7 @@ function _atBriefingT(key, fallback) {
     if (sideHost && !notesWidgetVisible) {
       sideHost.innerHTML = html;
       _wireBriefingNotesToggle(sideHost);
+      _wireBriefingNotesOpen(sideHost);
       _wireBriefingNoteExpand(sideHost);
     }
     return html;
@@ -3934,6 +3947,7 @@ function _atBriefingT(key, fallback) {
       var notesHtml = atHydrateBriefingNotes();
       host.innerHTML = notesHtml;
       _wireBriefingNotesToggle(host);
+      _wireBriefingNotesOpen(host);
       _wireBriefingNoteExpand(host);
       return true;
     } catch (_) { return false; }
@@ -3969,44 +3983,47 @@ function _atBriefingT(key, fallback) {
     } catch (_) { /* best-effort — notes list may be empty or stubbed */ }
   }
 
-  // Collapse/expand wiring for the briefing My Notes section (user request):
-  // reads td_at_brief_notes_visible (missing key = visible), flips
-  // aria-expanded and hides the body. The toggle is the canonical ROUNDED
-  // chevron chip: the ▾ glyph stays put and the chip ROTATES -90° when
-  // collapsed (CSS keyed on aria-expanded, same idiom as the designer's
-  // .td-sec-chevron) — so no ▸ text swap here. Wired per host because the
-  // section renders in both the briefing grid slot and the side panel;
-  // stopPropagation keeps any parent tap handlers inert.
+  // Collapse/expand wiring for the briefing My Notes section.
+  //
+  // ONE owner — js/card-toggle.mjs, through its `window.CardToggle` bridge,
+  // the same path BriefingPanel.mjs takes. This section used to carry a
+  // private implementation (read the key, flip aria-expanded, set
+  // `body.hidden`, stopPropagation). Adopting the canonical control therefore
+  // changes two visible behaviours on purpose, and neither is a regression:
+  //   • the body is now hidden by `style.display`, not the `hidden` attribute,
+  //     so the `.at-brief-notes-body[hidden]` rule no longer drives it;
+  //   • the glyph now SWAPS ▾/▸ like every other card, instead of the old
+  //     private CSS rotating an accent chip -90°. Same state, same persistence,
+  //     one control that looks like the rest of the app.
+  //
+  // The storage KEY is unchanged (`td_at_brief_notes_visible`, missing = visible):
+  // the owner's contract is identical here, so a user's existing collapse
+  // choice carries over and no data key is silently renamed (AGENTS.md §4.3).
+  //
+  // `keep` is stated rather than defaulted: the head (icon, title, count, both
+  // buttons) must stay visible while collapsed. Get it wrong and the body hides
+  // with no way back to it — the section would look empty forever.
   var AT_BRIEF_NOTES_KEY = 'td_at_brief_notes_visible';
   function _wireBriefingNotesToggle(host) {
     try {
       if (!host || typeof host.querySelector !== 'function') return;
+      // Resolved AT CALL TIME, not once at include-evaluation time: a module
+      // script and an inlined include have no defined order, so a mount that
+      // precedes the owner's evaluation must still find it.
+      var bridge = typeof window !== 'undefined' ? window.CardToggle : null;
+      if (!bridge || typeof bridge.wireCardToggle !== 'function') return false;
+      return bridge.wireCardToggle(host, {
+        card: '.at-brief-notes',
+        btn: '.br-card-toggle',
+        key: AT_BRIEF_NOTES_KEY,
+        keep: '.at-brief-notes-head'
+      });
+    } catch (_) { return false; }
+  }
+  function _wireBriefingNotesOpen(host) {
+    try {
+      if (!host || typeof host.querySelector !== 'function') return;
       var sec = host.querySelector('.at-brief-notes');
-      var btn = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-toggle') : null;
-      var body = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-body') : null;
-      if (!btn || !body) return;
-      var stored = null;
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) stored = window.localStorage.getItem(AT_BRIEF_NOTES_KEY);
-      } catch (_) {}
-      var expanded = stored === null ? true : stored !== '0';
-      var apply = function (exp) {
-        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
-        body.hidden = !exp;
-      };
-      apply(expanded);
-      if (typeof btn.addEventListener === 'function') {
-        btn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          expanded = !expanded;
-          try {
-            if (typeof window !== 'undefined' && window.localStorage) {
-              window.localStorage.setItem(AT_BRIEF_NOTES_KEY, expanded ? '1' : '0');
-            }
-          } catch (_) { /* storage unavailable — state still applies in-memory */ }
-          apply(expanded);
-        });
-      }
       var openBtn = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-open') : null;
       if (openBtn && !openBtn._tdWired && typeof openBtn.addEventListener === 'function') {
         openBtn._tdWired = true;
