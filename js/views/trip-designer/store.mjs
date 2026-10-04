@@ -45,6 +45,8 @@ globalThis._createTdStateStore = function _createTdStateStore() {
       var prev = target[key];
       target[key] = value;
       if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        // tdSaveDraft is a deliberate no-op (fresh-start drafts are a user request).
+        // The call is kept so re-enabling is a one-line change.
         tdSaveDraft(target, key, value);
       }
       _emit();
@@ -53,6 +55,8 @@ globalThis._createTdStateStore = function _createTdStateStore() {
     deleteProperty: function (target, key) {
       delete target[key];
       if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        // tdSaveDraft is a deliberate no-op (fresh-start drafts are a user request).
+        // The call is kept so re-enabling is a one-line change.
         tdSaveDraft(target, key, undefined);
       }
       _emit();
@@ -76,6 +80,8 @@ globalThis._createTdStateStore = function _createTdStateStore() {
       var prev = _raw[key];
       _raw[key] = value;
       if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        // tdSaveDraft is a deliberate no-op (fresh-start drafts are a user request).
+        // The call is kept so re-enabling is a one-line change.
         tdSaveDraft(_raw, key, value);
       }
       _emit();
@@ -88,6 +94,8 @@ globalThis._createTdStateStore = function _createTdStateStore() {
         }
       }
       if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        // tdSaveDraft is a deliberate no-op (fresh-start drafts are a user request).
+        // The call is kept so re-enabling is a one-line change.
         tdSaveDraft(_raw);
       }
       _emit();  // single emission after all updates
