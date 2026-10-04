@@ -2168,6 +2168,40 @@ function _atNameIdentifiesPlace(s) {
 // async fill and emits the canonical 'weather' data:updated bus event when
 // real data lands, which re-applies the AT/dashboard dep-refresh layout so
 // every weather surface re-renders from the bridge (real data, one source).
+// Resolve the trip's weather ENVELOPE on an Active Trip boot.
+//
+// The envelope is the trip's OVERALL weather rather than the origin's: it
+// samples along the route and reads each point at its ETA day, so a windy day
+// three and a freezing night two both reach the surfaces that pack for the
+// trip. Two of them read it as a general fact — the Gear Pack widens its
+// weather band by the route-wide worst hour, and the Weather Timeline slices
+// it per route day — but it used to be fetched ONLY when the Trip Designer's
+// environment inspector mounted. A user who never opened the designer was
+// therefore packing against one place's weather with no route-wide hazards at
+// all, and the two surfaces could not tell the user they were doing so.
+//
+// Deliberately the designer's existing owner, not a second resolver: the
+// service here builds the state that owner expects and calls it, and the
+// result lands in the one `window.__tdTripEnvelope` every reader already
+// watches. Its per-trip signature guard makes this cheap on repeat boots (a
+// dashboard → Active Trip navigation is a guard check, not a refetch), and it
+// is a no-op for a trip with no route — there is no honest envelope to state
+// for a trip with no geometry, and deriving one from the origin would be a
+// second answer rather than this one.
+//
+// Fires and forgets: the envelope is an improvement to the answer, not a
+// precondition for rendering the canvas.
+function atPrimeTripEnvelope() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var resolve = window.TripEnvelope || null;
+    if (typeof resolve !== 'function') return null;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || null;
+    if (!draft) return null;
+    return resolve(draft) || null;
+  } catch (_) { return null; }
+}
+
 function atBuildWeatherBridge() {
   var byOrigin = {};
   function emitWeatherUpdated() {
@@ -11600,6 +11634,23 @@ function atWireHeroGearSync(canvas) {
     } catch (_) { /* best-effort — a chip must never break a pack toggle */ }
   };
   window.addEventListener('td:gear-closet-changed', onGearChanged);
+  // The trip WEATHER ENVELOPE lands asynchronously and can land after this
+  // canvas painted, and two hero facts are weather-driven: the gear chip's
+  // missing-required count and the BPW chip's grams both come from the gear
+  // pack's weather band, which the envelope widens by the route-wide worst
+  // hour. So an envelope that arrives late would leave both stating the
+  // origin-only answer. Same narrow repaint as above, same release.
+  try {
+    var envEvt = (window.TripEnvelope && window.TripEnvelope.EVENT) || 'td:weather-envelope-updated';
+    var onEnvelope = function () {
+      try { atHydrateHeroTools(canvas); } catch (_) {}
+      try { atHydrateHeroBpw(canvas); } catch (_) {}
+    };
+    window.addEventListener(envEvt, onEnvelope);
+    canvas.addEventListener('td:at-hero-gear-sync-release', function () {
+      window.removeEventListener(envEvt, onEnvelope);
+    });
+  } catch (_) { /* no event seam — the hero reads the value on its next hydrate */ }
   // Released with the canvas: a mode switch clears its children, and the AT
   // remounts into the SAME node, so the guard is reset there.
   canvas.addEventListener('td:at-hero-gear-sync-release', function () {
@@ -12338,6 +12389,9 @@ function globalMountActiveTripView(canvasEl, props) {
   // fill) so the deployed canvas renders real data once it lands and the
   // dep-refresh event re-applies the weather surfaces. Never blocks mount.
   try { atPrimeTripWeather(); } catch (_) { /* best-effort */ }
+  // …and the TRIP-WIDE weather envelope, for the same reason and the same
+  // "never blocks mount" bargain.
+  try { atPrimeTripEnvelope(); } catch (_) { /* best-effort */ }
 
   // Clear dashboard hero from #shell-header (P2.12 split — defined in
   // DashboardView.mjs and exposed on window). Best-effort wrap in case

@@ -752,6 +752,26 @@ async function runTests() {
   });
 
   // Group 4 — Time-of-day resolution (deterministic via props.dateHour).
+  await tester.group('the trip envelope resolves on the DASHBOARD boot, not only in the designer', (t) => {
+    // The envelope is the trip's OVERALL weather (coldest low, peak wind,
+    // route-wide hazards), sampled along the route and read at each point's
+    // ETA day. It was fetched only when the Trip Designer opened, yet the
+    // Gear Pack card and the Weather Timeline mount on THIS canvas and read
+    // it — so a user who chose a trip here and never opened the designer got
+    // the ORIGIN's weather with no route-wide hazards, silently.
+    //
+    // The dashboard is where a trip is CHOSEN, so it is the first place the
+    // answer is worth having; without this the route-wide band only appeared
+    // after the user went and looked for it.
+    t.assert(/window\.TripEnvelope\s*\(/.test(mjsSrc),
+      'the dashboard mount resolves the envelope through the shared service');
+    t.assert(/globalGetDesignerDraft\(\)/.test(
+      (mjsSrc.match(/_envDraft[\s\S]{0,300}/) || [''])[0]),
+      'and reads the trip through the dashboard\'s own draft reader, so its staleness rule applies here too');
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'still with NO ESM import — the dashboard is an include-pipeline classic script and uses the window bridge');
+  });
+
   await tester.group('time-of-day: morning/afternoon/evening resolve to the correct gradient class + emoji', (t) => {
     const cases = [
       { hour: 8,  className: 'dashboard-greeting-morning',   emoji: '\u2600\ufe0f' },

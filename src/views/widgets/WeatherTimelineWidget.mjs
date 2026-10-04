@@ -925,6 +925,45 @@ function _wtRecommendedTimes(draft) {
  * so the seam can tell the three states apart instead of re-pinning every day
  * to the current clock.
  */
+/**
+ * The timeline's per-day route slices come from the trip envelope
+ * (`_wtDayRouteSlices`), which resolves ASYNCHRONOUSLY and can now resolve at
+ * ANY boot, not only when the Trip Designer opens. So a timeline mounted at
+ * dashboard or Active Trip boot reads "no envelope" and keeps the flat
+ * trip base — the day-2 stretch would be the trailhead's, not day 2's — until
+ * something unrelated forced a remount.
+ *
+ * One listener per SLOT, released on unmount like every other listener this
+ * widget owns (AGENTS.md §6.2 panel cleanup). The event name comes from the
+ * service's bridge rather than being spelled here, so the two cannot drift.
+ */
+function _wtWireEnvelopeSync(slotEl, props) {
+  try {
+    if (!slotEl || slotEl.__wtEnvelopeWired || typeof window === 'undefined') return;
+    if (typeof window.addEventListener !== 'function') return;
+    var evt = (window.TripEnvelope && window.TripEnvelope.EVENT) || 'td:weather-envelope-updated';
+    var handler = function () {
+      if (!slotEl || (typeof slotEl.isConnected === 'boolean' && !slotEl.isConnected)) {
+        _wtUnwireEnvelopeSync(slotEl);
+        return;
+      }
+      try { mountWeatherTimelineWidget(slotEl, props || {}); } catch (_) { /* best-effort */ }
+    };
+    slotEl.__wtEnvelopeWired = handler;
+    window.addEventListener(evt, handler);
+  } catch (_) { /* no event seam — the timeline still reads the value on its next render */ }
+}
+
+function _wtUnwireEnvelopeSync(slotEl) {
+  try {
+    if (!slotEl || !slotEl.__wtEnvelopeWired || typeof window === 'undefined') return;
+    if (typeof window.removeEventListener !== 'function') return;
+    var evt = (window.TripEnvelope && window.TripEnvelope.EVENT) || 'td:weather-envelope-updated';
+    window.removeEventListener(evt, slotEl.__wtEnvelopeWired);
+  } catch (_) {}
+  slotEl.__wtEnvelopeWired = null;
+}
+
 function _wtEnvelopeEntries() {
   try {
     var env = (typeof window !== 'undefined') ? window.__tdTripEnvelope : null;
@@ -1902,6 +1941,7 @@ function _wireMiniDayTabs(slotEl, multiDayData, currentDay, render) {
 function mountWeatherTimelineWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
+  _wtWireEnvelopeSync(slotEl, props);
   var multiDayData = _resolveMultiDayData(props);
   var isDemo = _isDemoMode();
   var currentDay = '1';
@@ -2486,6 +2526,7 @@ function _wireFullPanelTap(slotEl) {
 
 function unmountWeatherTimelineWidget(slotEl) {
   _clearFullPanelTap(slotEl);
+  _wtUnwireEnvelopeSync(slotEl);
   if (slotEl) slotEl.innerHTML = '';
 }
 

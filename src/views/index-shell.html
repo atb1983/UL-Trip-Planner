@@ -1875,6 +1875,17 @@
      DashboardView calls window.globalMountTripDesignerView which is
      defined in js/views/trip-designer/mount.mjs. */
   import '/js/views/trip-designer/mount.mjs';
+  /* Trip weather envelope, resolved at EVERY boot rather than only inside the
+     Trip Designer. The envelope is the trip's overall weather (coldest low,
+     peak wind, route-wide hazards); the gear pack widens its weather band by it
+     and the Weather Timeline slices it, but it used to be fetched only when the
+     designer opened — so a user who never opened the designer packed against
+     the ORIGIN's weather with no route-wide hazards at all. This service is
+     the missing caller, not a second resolver: it calls the designer's existing
+     owner and publishes the same window.__tdTripEnvelope. Imported here (the
+     main shell) because ActiveTripView/DashboardView are include-pipeline
+     classic scripts and reach it through the window.TripEnvelope bridge. */
+  import '/js/services/TripEnvelopeService.mjs';
   /* One-time data reconcile for a stored trip's residue route association
      (js/trip-route-reconcile.mjs): a trip edited past the library route it
      loaded keeps naming that route in its DRAFT, and the read path can only

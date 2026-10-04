@@ -787,6 +787,33 @@ tester.group('Group 4-G3 — the hero gear count has ONE owner, and a pack tick 
     'the gear listener repaints only the gear surfaces — it does not call globalUpdateTripUI');
 });
 
+tester.group('Group 4-G4 — the trip envelope resolves on an ACTIVE TRIP boot, not only in the designer', function () {
+  // The envelope (the trip's OVERALL weather, sampled along the route) was
+  // fetched only when the Trip Designer's environment inspector mounted, yet
+  // the gear pack widens its weather band by the route-wide worst hour — so a
+  // user who never opened the designer packed against the ORIGIN's weather
+  // with no route-wide hazards at all, and nothing on this page said so.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assertContains(src, 'function atPrimeTripEnvelope(',
+    'the AT has a named boot-time envelope prime, mirroring atPrimeTripWeather');
+  tester.assertContains(src, 'window.TripEnvelope',
+    'and it goes through the shared service rather than reaching for the designer internals');
+  // Never blocks mount: the envelope is an improvement to the answer, not a
+  // precondition for painting the canvas. The prime is fired, not awaited.
+  const prime = (src.match(/function atPrimeTripEnvelope\([\s\S]*?\n\}/) || [''])[0];
+  tester.assert(!/await/.test(prime),
+    'the prime does not await — the canvas paints on the weather it has');
+  tester.assertContains(src, 'atPrimeTripEnvelope();',
+    'and mount actually calls it (a seam nothing calls is not a seam)');
+  // The hero repaints when the answer lands, because it lands asynchronously
+  // and two hero chips are weather-driven (gear required-missing, BPW grams).
+  const gearSync = (src.match(/function atWireHeroGearSync\([\s\S]*?\n\}/) || [''])[0];
+  tester.assertContains(gearSync, 'td:weather-envelope-updated',
+    'the hero gear sync repaints on the envelope announcement');
+  tester.assertContains(gearSync, 'atHydrateHeroBpw(canvas)',
+    'and includes the BPW chip, which reads the same widened weather band');
+});
+
 tester.group('Group 4-G2 — the hero Day chip requires a multi-day trip', function () {
   const oneDay = makeHydrationTrackerSandbox({
     origin: 'Sierra', activity: 'hike', durationDays: 1, todayDay: 1,
