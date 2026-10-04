@@ -88,6 +88,26 @@ async function listen(app) {
     const privateAssetResponse = await request(server, { path: '/protected/app.js' });
     assert.equal(privateAssetResponse.statusCode, 200);
     assert.match(privateAssetResponse.headers['cache-control'], /no-store/);
+
+    // ── The CSP as it actually arrives over the wire ──────────────────────────
+    // The unit test reads the policy off a response STUB. This asserts the
+    // header survives the real Express/http path, and — the regression that
+    // broke the app — that the nonce is gone.
+    const prodCsp = apiResponse.headers['content-security-policy'];
+    assert.ok(prodCsp, 'the CSP header reaches the client');
+    assert.equal(prodCsp.includes('nonce-'), false,
+      'no nonce in the served policy: nothing stamps one onto an element, and a '
+        + "nonce makes the browser IGNORE 'unsafe-inline' in that directive — which "
+        + 'is what blocked every one of the 93 inline scripts in the built app');
+    assert.match(prodCsp, /script-src [^;]*'unsafe-inline'/,
+      'inline scripts are permitted again');
+    assert.ok(!/script-src [^;]*'unsafe-eval'/.test(prodCsp)
+      && /style-src [^;]*'unsafe-inline'/.test(prodCsp)
+      && /style-src-attr 'unsafe-inline'/.test(prodCsp),
+    'production policy: no unsafe-eval, inline styles allowed, style attributes stated');
+    assert.match(prodCsp, /object-src 'none'/);
+    assert.match(prodCsp, /frame-ancestors 'none'/);
+    assert.match(prodCsp, /upgrade-insecure-requests/);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
@@ -137,6 +157,39 @@ async function listen(app) {
     assert.match(logoutResponse.headers['set-cookie']?.[0] || '', /^tripdialed\.sid=;/);
   } finally {
     await new Promise((resolve, reject) => cookieServer.close((error) => error ? reject(error) : resolve()));
+  }
+
+  // ── The environment reaches the header over real HTTP ──────────────────────
+  // The duplicate-declaration regression meant the trailing copies of every
+  // helper read `process.env` and ignored the argument they were handed. Proved
+  // here the way it actually bit: two servers, same process, same NODE_ENV, one
+  // asked for production and one for development — and they must differ.
+  const envApp = express();
+  envApp.get('/as-prod', (req, res) => {
+    applySecurityHeaders(res, { NODE_ENV: 'production' });
+    res.json({ ok: true });
+  });
+  envApp.get('/as-dev', (req, res) => {
+    applySecurityHeaders(res, { NODE_ENV: 'development' });
+    res.json({ ok: true });
+  });
+  const envServer = await listen(envApp);
+  try {
+    const prodOverHttp = await request(envServer, { path: '/as-prod' });
+    const devOverHttp = await request(envServer, { path: '/as-dev' });
+
+    assert.notEqual(prodOverHttp.headers['content-security-policy'], devOverHttp.headers['content-security-policy'],
+      'the env ARGUMENT selects the policy over the wire (these run in one process)');
+    assert.equal(prodOverHttp.headers['strict-transport-security'], 'max-age=31536000; includeSubDomains',
+      'HSTS is emitted for the production route');
+    assert.equal(devOverHttp.headers['strict-transport-security'], undefined,
+      'and NOT for the development route — the regression under test');
+    assert.match(devOverHttp.headers['content-security-policy'], /'unsafe-eval'/,
+      "development keeps 'unsafe-eval' for the dev server");
+    assert.match(devOverHttp.headers['content-security-policy'], /http:\/\/localhost:\*/,
+      'and reaches the loopback dev server');
+  } finally {
+    await new Promise((resolve, reject) => envServer.close((error) => error ? reject(error) : resolve()));
   }
 
   console.log('security-baseline.integration.tests.js: all assertions passed');
