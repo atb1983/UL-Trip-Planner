@@ -2048,8 +2048,8 @@ async function runTests() {
     // rgba(255,255,255,0.05) on a 0.14 white border — which reads as a disabled
     // control (user: "it is grey so it looks like it is not enabled"). The card
     // already declares the vocabulary: `--primary` is commented "this is the
-    // write". No second primary is ever on screen with it — the starters and
-    // delta blocks are mutually exclusive (`packed <= 0` vs the else branches).
+    // write". No second primary is ever on screen with it — the starters and//    delta blocks are mutually exclusive (a packed count at zero or below, vs
+    //    the else branches).
     t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-starter-add/.test(startersCard),
       'the starters write wears the PRIMARY treatment, not the neutral base that reads as disabled');
     t.assert(startersCard.indexOf('class="gpa-btn" data-gpa-starter-add') === -1,

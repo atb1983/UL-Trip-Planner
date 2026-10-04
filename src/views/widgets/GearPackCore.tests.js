@@ -2021,10 +2021,10 @@ async function runTests() {
 
     // 4. THE trap this had to avoid. The new default would have been a dead end
     //    if the pill could not leave it: simple mode (unowned recommendations)
-    //    is a hard Worn <-> Carry pair, on the stated ground that "there is no
+    //    is a hard Worn ↔ Carry pair, on the stated ground that "there is no
     //    real closet item to carry a consumable weightType" \u2014 which stopped being
     //    true when the ghost payload began carrying the Counts-As (§9.1j). So a
-    //    consumed row has to cycle Consumed <-> Carried.
+    //    consumed row has to cycle Consumed ↔ Carried.
     t.assert(/getAttribute\('data-gp-worn-simple'\) === '1'/.test(widgetSrc)
       && /_isConsumedLayer\(wName\)[\s\S]{0,40}\? \(curType === 'consumable' \? 'carry' : 'consumable'\)/.test(widgetSrc),
       'the pill cycle offers Consumed <-> Carried on a consumed row, so the new '

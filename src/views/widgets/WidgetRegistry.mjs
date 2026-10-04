@@ -322,7 +322,7 @@
    * fixture, the catalogue, the canonical id list, the AT template and BOTH AT
    * profiles could sit with no mount anywhere for months and produce no signal at
    * all (audit D22 - the `Trends` slot). Every one of those declarations agreed
-   * with every other, so the fixture<->catalogue gate stayed green throughout.
+   * with every other, so the fixture↔catalogue gate stayed green throughout.
    *
    * Deliberately NOT clearing the slot and NOT folding into `skipped`, unlike the
    * sibling not-in-profile / plugin-disabled branches: those own a slot that
