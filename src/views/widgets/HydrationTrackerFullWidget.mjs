@@ -55,7 +55,7 @@
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease,background .15s ease;border-color .25s ease}.htfp-member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 10px rgba(56,189,248,.15);border-color:rgba(56,189,248,.3);background:rgba(255,255,255,.045)}.htfp-member.is-off{opacity:.48}.htfp-member.is-off:hover{transform:none;box-shadow:none;transform:none}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.htfp-member:hover .htfp-member-avatar{transform:scale(1.1)}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1;transition:background .2s ease,border-color .2s ease,transform .2s ease}.htfp-member:hover .htfp-member-weight{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.3);transform:translateY(-1px)}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-pack-sync{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-chip{flex-shrink:0;width:auto;margin:0;padding:3px 8px;border-radius:5px;font:850 8.5px/1.2 Inter,sans-serif;letter-spacing:.6px;cursor:pointer;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc;transition:background .15s ease,border-color .15s ease,color .15s ease}.htfp-pack-chip.ok{background:rgba(6,182,212,.14);border-color:rgba(6,182,212,.35);color:#7dd3fc}.htfp-pack-chip.manual{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}.htfp-pack-chip:hover{filter:brightness(1.15)}.htfp-pack-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:5px 10px;border-radius:7px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 9.5px/1.2 Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}.htfp-pack-action:hover{background:rgba(52,211,153,.24);transform:translateY(-1px)}.htfp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-adjust{margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}.htfp-pack-adjust-title{color:#fbbf24;font-size:8px;font-weight:850;letter-spacing:.6px;text-transform:uppercase}.htfp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;font-size:9.5px;color:var(--text-secondary,#94a3b8)}.htfp-pack-adj-ico{font-size:12px;line-height:1}.htfp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.htfp-pack-adj-val{font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap}.htfp-pack-adj-btns{display:inline-flex;gap:4px}.htfp-pack-adj-btn{display:grid;place-items:center;width:20px;height:20px;margin:0;padding:0;border-radius:5px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:#fde68a;font:800 11px/1 Inter,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}.htfp-pack-adj-btn:hover{background:rgba(251,191,36,.22);transform:translateY(-1px)}.htfp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}'
+    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-pack-sync{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-chip{flex-shrink:0;width:auto;margin:0;padding:3px 8px;border-radius:5px;font:850 8.5px/1.2 Inter,sans-serif;letter-spacing:.6px;cursor:pointer;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc;transition:background .15s ease,border-color .15s ease,color .15s ease}.htfp-pack-chip.ok{background:rgba(6,182,212,.14);border-color:rgba(6,182,212,.35);color:#7dd3fc}.htfp-pack-chip.manual{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}.htfp-pack-chip:hover{filter:brightness(1.15)}.htfp-pack-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:5px 10px;border-radius:7px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 9.5px/1.2 Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}.htfp-pack-action:hover{background:rgba(52,211,153,.24);transform:translateY(-1px)}.htfp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-adjust{margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}.htfp-pack-adjust-title{color:#fbbf24;font-size:8px;font-weight:850;letter-spacing:.6px;text-transform:uppercase}.htfp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;font-size:9.5px;color:var(--text-secondary,#94a3b8)}.htfp-pack-adj-ico{font-size:12px;line-height:1}.htfp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.htfp-pack-adj-val{font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap}.htfp-pack-adj-btns{display:inline-flex;gap:4px}.htfp-pack-adj-btn{display:grid;place-items:center;width:20px;height:20px;margin:0;padding:0;border-radius:5px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:#fde68a;font:800 11px/1 Inter,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}.htfp-pack-adj-btn:hover{background:rgba(251,191,36,.22);transform:translateY(-1px)}.htfp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-pack-conflict{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:9px;font-weight:700;line-height:1.4;color:var(--text-warning,#fbbf24)}.htfp-pack-adopt{width:auto;margin:0;padding:2px 7px;border-radius:5px;font:800 8.5px/1.2 Inter,sans-serif;cursor:pointer;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.42);color:#fde68a;transition:background .15s ease}.htfp-pack-adopt:hover{background:rgba(251,191,36,.26)}.htfp-pack-adopt:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-hidden{display:none!important}'
     // User request: scenario/stepper edits must NOT re-animate the results
     // card (the old pulse resize + bar re-fill on EVERY update was a
     // blink/grow effect). The meter/fuel fill animation plays exactly once —
@@ -421,14 +421,12 @@
   // True when the user has taken OWNERSHIP of a derived recommendation — a
   // derived-name row that is PACKED (true). AUTO only ever writes false, so a
   // true on a derived name can only come from the user ticking it in the pack.
-  function _hasOwnedDerivedRows(map) {
-    var keys = Object.keys(map || {});
-    var re = _derivedNameRe();
-    for (var i = 0; i < keys.length; i++) {
-      if (map[keys[i]] === true && re.test(keys[i])) return true;
-    }
-    return false;
-  }
+  // (The former `_hasOwnedDerivedRows` latch is gone: it decided that ANY
+  // packed derived row cancelled the user's AUTO choice and rewrote the stored
+  // mode to MANUAL behind their back. The per-row protection that actually
+  // matters lives in `_syncDerivedRowsToChecklist` — "never delete a PACKED
+  // derived row" — and the case the latch could not express (a packed row the
+  // plan no longer names) is now `_packedDerivedConflicts`.)
 
   // Write the plan's derived rows into the LIVE checklist as UNPACKED (false)
   // entries and prune stale plan-amount names. Returns true when the map
@@ -460,21 +458,68 @@
   // Otherwise keep the plan's rows in sync as before. Guards: trip + pack
   // plugin + AUTO mode only; MANUAL mode (and the MANUAL Add button, which
   // calls _syncDerivedRowsToChecklist directly) never runs this.
-  function _autoManageChecklist(result, inTrip) {
-    if (!inTrip) return false;
-    if (!_pluginEnabled('gearManager')) return false;
-    if (_readPackMode() !== 'AUTO') return false;
-    var names = _recommendedHydrationNames(result || {});
-    if (!names.length) return false;
-    var map = _readGearChecklist();
-    if (_hasOwnedDerivedRows(map)) {
-      _writePackMode('MANUAL');
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('🔄 ' + _t('widget.hydration.packOwnershipToast', 'You changed an auto recommendation — Gear Pack sync switched to MANUAL'));
-      }
-      return true;
+  // Packed derived rows the CURRENT plan no longer names — the honest reason
+  // AUTO cannot fully reconcile. A derived row's amount is baked into its name
+  // ("Water Carry 2.5L"), so when the plan's figure changes the old name stops
+  // being the plan's row. `_syncDerivedRowsToChecklist` already refuses to
+  // delete a PACKED row, so the pack is safe; what it leaves behind is a row
+  // the plan no longer vouches for. That is a CONFLICT TO SHOW, not a reason to
+  // take the mode away from the user.
+  function _packedDerivedConflicts(names) {
+    var out = [];
+    try {
+      var map = _readGearChecklist();
+      var re = _derivedNameRe();
+      var inPlan = {};
+      (names || []).forEach(function (n) { inPlan[n] = true; });
+      var planBases = {};
+      (names || []).forEach(function (n) { var b = _derivedBase(n); if (b) planBases[b] = n; });
+      Object.keys(map || {}).forEach(function (key) {
+        if (map[key] !== true) return;          // only a PACKED row is the user's
+        if (!re.test(key)) return;
+        if (inPlan[key]) return;                // it IS the plan's row: no conflict
+        var base = _derivedBase(key);
+        if (base && planBases[base]) out.push({ packed: key, plan: planBases[base] });
+      });
+    } catch (_) {}
+    return out;
+  }
+
+  // The base label of a derived row, or null. The amount suffix is written by
+  // `_recommendedHydrationNames`, so the base is whatever precedes it.
+  function _derivedBase(name) {
+    var s = String(name || '');
+    var bases = [
+      _t('widget.gearPack.waterCarry', 'Water Carry'),
+      _t('widget.gearPack.foodRations', 'Food Rations'),
+      _t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+    ];
+    for (var i = 0; i < bases.length; i++) {
+      var b = String(bases[i] || '');
+      if (b && s.indexOf(b) === 0) return b;
     }
-    return _syncDerivedRowsToChecklist(names);
+    return null;
+  }
+
+  // AUTO honours the user's choice. It used to REFUSE to run at all when any
+  // derived row was packed, write the mode back to MANUAL and toast about it —
+  // so tapping the chip to AUTO looked like a dead control (user report: the
+  // switch does not persist, "especially when switching to auto"), and the
+  // stored mode ended up disagreeing with what the user had just chosen.
+  //
+  // The safety the latch was protecting is still here, one level down and
+  // where it belongs: `_syncDerivedRowsToChecklist` never deletes or rewrites
+  // a packed row. What remains for AUTO to report is the conflict, and the
+  // strip says so with a button that resolves it — the user decides, rather
+  // than a rule deciding for them.
+  function _autoManageChecklist(result, inTrip) {
+    if (!inTrip) return null;
+    if (!_pluginEnabled('gearManager')) return null;
+    if (_readPackMode() !== 'AUTO') return null;
+    var names = _recommendedHydrationNames(result || {});
+    if (!names.length) return null;
+    var wrote = _syncDerivedRowsToChecklist(names);
+    return { wrote: !!wrote, conflicts: _packedDerivedConflicts(names) };
   }
 
   function _packStatusHtml(result, inTrip, adjust) {
@@ -504,11 +549,31 @@
     var chipCls = mode === 'MANUAL' ? ' manual' : ' ok';
     var chipTxt = mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
     var chipAria = _t('widget.hydration.packModeAria', 'Hydration pack sync mode — click to switch between AUTO and MANUAL');
+    // AUTO that cannot fully reconcile, stated where the user is looking. The
+    // chip still reads AUTO — that is what the user chose and what is stored —
+    // and the exception is one click from being resolved.
+    var conflicts = (mode === 'AUTO') ? _packedDerivedConflicts(names) : [];
+    var conflictHtml = '';
+    if (conflicts.length) {
+      // The label is BUILT first and escaped once: a text attribute is text
+      // (AGENTS.md §3.6), and the plan's row name is a checklist key, so it can
+      // carry anything the user's gear names carry.
+      var adoptLabel = _t('widget.hydration.packAutoAdopt', 'Use the plan · unpacks 1 row')
+        + ' (' + conflicts[0].plan + ')';
+      conflictHtml = '<div class="htfp-pack-conflict"><span aria-hidden="true">⚠️</span> '
+        + '<span>' + _esc(_t('widget.hydration.packAutoConflict', 'AUTO left your packed row alone — the plan now says {new}', {
+            new: conflicts[0].plan
+          })) + ' '
+        + '<button type="button" class="htfp-pack-adopt" data-htfp-pack-adopt="' + _esc(conflicts[0].packed) + '"'
+        + ' aria-label="' + _esc(adoptLabel) + '">'
+        + _esc(_t('widget.hydration.packAutoAdopt', 'Use the plan · unpacks 1 row')) + '</button></span></div>';
+    }
     return '<div class="htfp-pack-sync">'
       + '<div class="htfp-pack-ico" aria-hidden="true">🎒</div>'
       + '<div class="htfp-pack-main">'
       + '<div class="htfp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</div>'
       + '<div class="htfp-pack-rows">' + _esc(names.join(' · ')) + '</div>'
+      + conflictHtml
       + (mode === 'MANUAL'
         // MANUAL steppers: tune the amounts BEFORE they land in the checklist.
         ? '<div class="htfp-pack-adjust"><div class="htfp-pack-adjust-title">' + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>'
@@ -811,19 +876,49 @@
         _openDemoDialog();
         return;
       }
-      // Gear Pack sync — mode chip (AUTO ⇄ MANUAL). Persisted so the mode
-      // survives remounts; AUTO re-syncs the checklist immediately, MANUAL
-      // stops auto-writing (the Add button takes over).
+      // Gear Pack sync — mode chip (AUTO ⇄ MANUAL). The choice is PERSISTED
+      // through the owning seam and is never rewritten behind the user's back:
+      // this handler used to force MANUAL again whenever a derived row was
+      // packed, so tapping the chip to AUTO read as a dead control and the
+      // stored mode ended up disagreeing with the choice just made (user
+      // report: the switch does not persist, "especially switching to auto").
+      // AUTO now keeps the choice and reports what it could not reconcile —
+      // a packed row the plan no longer names — next to a button that
+      // resolves it. `htfp_pack_mode` is GearPackCore's key (storage-ownership
+      // gate); this file only asks the owner to read and write it.
       var modeBtn = event.target.closest ? event.target.closest('[data-htfp-pack-mode]') : null;
       if (modeBtn) {
         var nextMode = _readPackMode() === 'MANUAL' ? 'AUTO' : 'MANUAL';
         _writePackMode(nextMode);
-        // Forcing AUTO back re-runs the ownership check: if the user packed
-        // a derived row, the one-way latch flips straight back to MANUAL
-        // (their pack is theirs — AUTO can't take management back).
         if (nextMode === 'AUTO') {
+          // Resync what the plan states right now, so switching to AUTO has a
+          // visible effect immediately rather than at the next plan change.
           _autoManageChecklist(calculateScenario(normalizeScenario(scenario)), inTrip);
         }
+        update();
+        return;
+      }
+      // AUTO's exception: replace the packed row the plan no longer names with the
+      // plan's row. It un-packs ONE checklist row — a local, reversible change
+      // (the user can tick it again in the pack) — so the button names that
+      // consequence in its own label rather than hiding it behind a dialog, and
+      // the write goes through the canonical checklist writer so every gear
+      // surface re-reads the pack.
+      var adoptBtn = event.target.closest ? event.target.closest('[data-htfp-pack-adopt]') : null;
+      if (adoptBtn) {
+        var staleName = adoptBtn.getAttribute('data-htfp-pack-adopt');
+        try {
+          var map = _readGearChecklist();
+          if (Object.prototype.hasOwnProperty.call(map, staleName)) {
+            delete map[staleName];
+            _writeGearChecklist(map);
+          }
+          var effNames = _recommendedHydrationNames(_packEffectiveResult(calculateScenario(normalizeScenario(scenario)), packAdjust));
+          _syncDerivedRowsToChecklist(effNames);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✓ ' + _t('widget.hydration.packAddToast', 'Added to your gear checklist'), 'success');
+          }
+        } catch (_) { /* never break the strip */ }
         update();
         return;
       }
