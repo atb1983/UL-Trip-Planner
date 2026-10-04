@@ -1018,6 +1018,73 @@
 .cel-featured-empty { cursor: default; }
 .cel-featured-empty-name { font-size: 11px; color: var(--text-secondary, #94a3b8); }
 
+.cel-grid-empty,
+.cel-table-empty {
+  cursor: default;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 13px;
+}
+
+/* ── Skeleton loading states ───────────────────────────────────────── */
+.cel-skeleton {
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.03) 25%,
+    rgba(255,255,255,0.08) 50%,
+    rgba(255,255,255,0.03) 75%
+  );
+  background-size: 200% 100%;
+  animation: cel-skeleton-shimmer 1.5s ease-in-out infinite;
+  border-radius: 12px;
+}
+@keyframes cel-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.cel-skeleton-card {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.cel-skeleton-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.cel-skeleton-ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 50%, rgba(255,255,255,0.15) 50%);
+  background-size: 200% 100%;
+  animation: cel-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+.cel-skeleton-line {
+  height: 14px;
+  flex: 1;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.05);
+  animation: cel-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+.cel-skeleton-block {
+  height: 16px;
+  margin: 8px 0;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+  animation: cel-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+.cel-skeleton-table {
+  padding: 16px;
+}
+.cel-skeleton-table .cel-skeleton-header {
+  margin-bottom: 16px;
+}
+.cel-skeleton-table .cel-skeleton-block {
+  height: 48px;
+  margin: 12px 0;
+}
+
 /* ── Full view: Deep-sky "Visible Tonight" ──
    Nested inside the consolidated .cel-solar-context card so the tonight's-sky
    surfaces share one section. Native <details>/<summary> disclosure (collapsed

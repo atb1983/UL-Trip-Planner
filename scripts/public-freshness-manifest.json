@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "cbbd5b054bfc7c90",
+      "dest": "40f119b7ac5debeb",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/BriefingPanel.mjs": "055411a294ac0ef7",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "99b55b32972a930c",
-        "src/panels/CelestialOutlookPanel.css": "c678835695fd0bdf",
-        "src/panels/CelestialOutlookPanel.mjs": "4d25248d58872e98",
+        "src/panels/CelestialOutlookPanel.css": "d9ce08923c75404f",
+        "src/panels/CelestialOutlookPanel.mjs": "30c35d56bfe25511",
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "06541d0789406390",
         "src/panels/CrewPanel.css": "fe3a67536c6d58b7",
@@ -228,7 +228,7 @@
         "src/utils/UiKit.html": "bbfe99a91f8bf667",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "c073a0ad48182412",
+        "src/utils/ver.html": "638d9e620a54171f",
         "src/views/ActiveTripView.html": "f22a670d0bf72f60",
         "src/views/ActiveTripView.mjs": "3bcbafae860a1647",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "3f0b0d9c20154ec7",
+      "dest": "c9d9515062ef65d7",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "377ab55bea9b7a8f",
+      "dest": "ead6ef75a866855e",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

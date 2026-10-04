@@ -360,6 +360,8 @@ function _celestialPanelReadEvents() {
       var ev = raw[i];
       if (!ev) continue;
       var d = _celDate(ev.date || ev.timestamp || ev.eventDate);
+      // Keep undated events (d == null) — they will be surfaced in a separate "Undated" bucket
+      // Drop past-dated events (d < now)
       if (d && d.getTime() < now) continue;
       events.push({
         name: ev.name || ev.title || 'Celestial Event',
@@ -603,8 +605,9 @@ var _CEL_CIRCUMPOLAR_S = [
 
 /**
  * Estimate the Sun's Right Ascension (hours, 0-24) for a given date using
- * the mean ecliptic longitude approximation (ignores equation of time —
- * plenty accurate for "which constellations are up" purposes).
+ * the mean ecliptic longitude approximation (ignores equation of time and
+ * nutation; accurate to ~15°). Sufficient for "which constellations are up"
+ * purposes. For precise ephemeris, use astronomy-engine's SolarPosition.
  */
 function _celSunRaHrs(date) {
   var start = new Date(date.getFullYear(), 0, 1);
@@ -843,8 +846,20 @@ function _groupEventsByMonth(events, S) {
  */
 function _groupCelEvents(events, S) {
   var mode = _getCelGroupMode();
+  // Separate dated and undated events
+  var datedEvents = events.filter(function (e) { return e.date; });
+  var undatedEvents = events.filter(function (e) { return !e.date; });
+  
   if (mode === 'type') {
-    var typeGroups = _groupAndSortEvents(events);
+    var typeGroups = _groupAndSortEvents(datedEvents);
+    // Add undated group if there are undated events
+    if (undatedEvents.length) {
+      typeGroups.push({
+        label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
+        items: undatedEvents,
+        icon: '❓'
+      });
+    }
     return typeGroups.map(function (group) {
       var label = group.type || 'other';
       if (S && typeof S.t === 'function') {
@@ -856,15 +871,36 @@ function _groupCelEvents(events, S) {
     });
   }
   if (mode === 'none') {
-    return events.length ? [{
+    var allItems = datedEvents.concat(undatedEvents);
+    if (undatedEvents.length) {
+      // Put undated at the end with a clear label
+      return [{
+        label: S && typeof S.t === 'function' ? S.t('panel.celestial.groupAll', 'All events') : 'All events',
+        items: datedEvents,
+        icon: '🌌'
+      }, {
+        label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
+        items: undatedEvents,
+        icon: '❓'
+      }];
+    }
+    return allItems.length ? [{
       label: S && typeof S.t === 'function' ? S.t('panel.celestial.groupAll', 'All events') : 'All events',
-      items: events,
+      items: allItems,
       icon: '🌌'
     }] : [];
   }
-  return _groupEventsByMonth(events, S).map(function (group) {
+  var monthGroups = _groupEventsByMonth(datedEvents, S).map(function (group) {
     return { label: group.label, items: group.items, icon: '📅' };
   });
+  if (undatedEvents.length) {
+    monthGroups.push({
+      label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
+      items: undatedEvents,
+      icon: '❓'
+    });
+  }
+  return monthGroups;
 }
 
 /** Build the view toggle button markup for the overflow popover (3D Flow / Grid / Table). */
@@ -1002,6 +1038,9 @@ function _buildCelRangeButtons(S) {
  */
 function _celestialVisiblePlanets(lat, lon, date, elevation) {
   var solarSystem = [
+    // Approximate mean positions (J2000 epoch) — used as fallback when live ephemeris unavailable.
+    // For real-time positions, the function attempts to fetch live ephemeris from
+    // AstroEventsService or ObservationMath.getSolarSystemPositions below.
     { name: 'Sun', ra: 0, dec: 0, icon: '☉', type: 'sun' },
     { name: 'Moon', ra: 0, dec: 0, icon: '☽', type: 'moon' },
     { name: 'Mercury', ra: 0.5, dec: 8, icon: '☿', type: 'planet' },
@@ -1159,7 +1198,8 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
         typeof window.ObservationMath.getPlanetAltitudeCurve === 'function') {
       for (var b = 0; b < SOLAR_BODIES.length; b++) {
         var body = SOLAR_BODIES[b];
-        var curve = window.ObservationMath.getPlanetAltitudeCurve(body, ctx.lat, ctx.lon, new Date());
+        var refDate = ctx.tripStart || new Date();
+    var curve = window.ObservationMath.getPlanetAltitudeCurve(body, ctx.lat, ctx.lon, refDate);
         if (!curve || typeof curve.maxAlt !== 'number' || curve.maxAlt < SOLAR_MIN_ALT) continue;
         out.push({
           name: body,
@@ -1419,8 +1459,9 @@ function _celestialPanelBuildBodyHtml(props) {
   // Base-location context (mirrors the Favourites/Discovery hero pattern) so
   // the celestial hero shows where events are being computed for.
   var missionCtx = _resolveMissionContext();
-  var constells = _celestialVisibleConstellations(missionCtx.lat, new Date(), missionCtx.lon, missionCtx.elevation);
-  var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, new Date(), missionCtx.elevation);
+  var refDate = missionCtx.tripStart || new Date();
+  var constells = _celestialVisibleConstellations(missionCtx.lat, refDate, missionCtx.lon, missionCtx.elevation);
+  var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, refDate, missionCtx.elevation);
 
   // Enriched sky payload (IPGeolocation astronomy) for position context.
   var enrichedSky = null;
@@ -1795,7 +1836,7 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '</div>';
 
   // Grid View Container (grouping follows the persisted overflow-menu choice)
-  html += '<div id="cel-view-grid-container" class="cel-card-grid">';
+html += '<div id="cel-view-grid-container" class="cel-card-grid">';
   for (var mg = 0; mg < celGroups.length; mg++) {
     var mgrp = celGroups[mg];
     html += '<div class="cel-group-header">' + (mgrp.icon || '📅') + ' ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
@@ -1821,7 +1862,10 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</div>'
         + '</div>';
     }
+    html += '</div>';
   }
+  // No results message for grid view (shown when all items filtered out)
+  html += '<div id="cel-grid-empty" class="cel-grid-empty" hidden>' + S.t('panel.celestial.noResults', 'No events match this filter.') + '</div>';
   html += '</div>';
 
   // Table View Container (uses the same grouping choice as the grid)
@@ -1856,7 +1900,8 @@ function _celestialPanelBuildBodyHtml(props) {
     }
   }
   html += '</tbody></table></div>';
-
+  // No results message for table view (shown when all items filtered out)
+  html += '<div id="cel-table-empty" class="cel-table-empty" hidden>' + S.t('panel.celestial.noResults', 'No events match this filter.') + '</div>';
   html += '</div>';
 
   // Return the final events array alongside the HTML so mount/getContent can
@@ -2334,12 +2379,37 @@ function celestialPanelMount(slotEl, props) {
     // previous code assigned the fetch Promise to `events` and then coerced
     // it to [] — so the fetched events never made it into the DOM and the
     // panel stayed permanently empty until a manual refresh.
-    // Show a loading hint in place of the "No events" empty state so the
-    // brief fetch window isn't mistaken for a permanently empty panel.
+    // Show a skeleton loading state so the brief fetch window isn't mistaken
+    // for a permanently empty panel.
     // NOTE: use window._sharedPanel directly — `S` is NOT in scope here
     // (it's only declared inside _celestialPanelBuildBodyHtml and the
     // nested _setActiveView), and an undeclared S would throw ReferenceError
     // before the fetch fires, recreating the empty-panel bug.
+    var SP = window._sharedPanel;
+    var loadingHint = slotEl.querySelector('.cel-featured-empty-name');
+    var featuredEl = slotEl.querySelector('.cel-featured');
+    var gridEl = slotEl.querySelector('.cel-card-grid');
+    var tableEl = slotEl.querySelector('.cel-view-table-container');
+    // Inject skeleton cards for featured, grid, and table views
+    var skeletonHtml = '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
+      '<div class="cel-skeleton-block"></div>' +
+      '<div class="cel-skeleton-block"></div></div>' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
+      '<div class="cel-skeleton-block"></div>' +
+      '<div class="cel-skeleton-block"></div></div>' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
+      '<div class="cel-skeleton-block"></div>' +
+      '<div class="cel-skeleton-block"></div></div>' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
+      '<div class="cel-skeleton-block"></div>' +
+      '<div class="cel-skeleton-block"></div></div>';
+    if (featuredEl) featuredEl.innerHTML = skeletonHtml;
+    if (gridEl) gridEl.innerHTML = skeletonHtml;
+    if (tableEl) tableEl.innerHTML = '<div class="cel-skeleton cel-skeleton-table" aria-live="polite" aria-busy="true"><div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div></div>';
     var SP = window._sharedPanel;
     var loadingHint = slotEl.querySelector('.cel-featured-empty-name');
     if (loadingHint) loadingHint.textContent = '🔭 ' + (SP && typeof SP.t === 'function' ? SP.t('panel.celestial.loading', 'Loading celestial events…') : 'Loading celestial events…');
@@ -2576,11 +2646,15 @@ function celestialPanelMount(slotEl, props) {
     // obeys .cel-filters unless the active chip is "All" (user request).
     var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable, .cel-deepsky-tile[data-cat]');
     var tonightShown = 0;
+    var mainShown = 0;
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
       var hidden = cat !== 'all' && icat !== cat;
       items[i].classList.toggle('cel-filter-hidden', hidden);
-      if (!hidden && String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
+      if (!hidden) {
+        if (String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
+        else mainShown++;
+      }
     }
     // Explain an empty grid rather than leaving it looking broken.
     var emptyNote = slotEl.querySelector('.cel-deepsky-empty');
@@ -2588,6 +2662,13 @@ function celestialPanelMount(slotEl, props) {
       var totalTonight = slotEl.querySelectorAll('.cel-deepsky-tile').length;
       emptyNote.hidden = !(totalTonight > 0 && tonightShown === 0);
     }
+    // Show/hide "no results" for main content (cards/grid/table)
+    var mainEmpty = slotEl.querySelector('.cel-grid-empty');
+    if (!mainEmpty) mainEmpty = slotEl.querySelector('.cel-featured-empty');
+    if (mainEmpty) mainEmpty.hidden = !(mainShown === 0 && events.length > 0);
+    // Also show/hide table empty state
+    var tableEmpty = slotEl.querySelector('.cel-table-empty');
+    if (tableEmpty) tableEmpty.hidden = !(mainShown === 0 && events.length > 0);
     _updateCelGroupHeaders();
   }
   for (var c = 0; c < chips.length; c++) {
