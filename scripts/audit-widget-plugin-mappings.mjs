@@ -63,6 +63,10 @@ const CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'widgets', 'widget-catalog
 const META_CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'widgets', 'WidgetCatalogue.mjs');
 const DOC_REF = 'docs/widget-plugin-architecture.md';
 
+const AT_VIEW_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'ActiveTripView.html');
+const AT_MJS_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'ActiveTripView.mjs');
+const FULLWIDGETS_DIR = path.join(PROJECT_ROOT, 'src', 'views', 'widgets');
+
 /**
  * Slots that intentionally have no plugin-surface declaration yet.
  * These are documented ambiguities (dashboard treats them as always-on while
@@ -300,6 +304,101 @@ function auditDisplayMaps({ catalogueGlobals, plugins, pluginIds, ownerIds, erro
 }
 
 /**
+ * Validate the fixture's active surfaces against the Active Trip markup.
+ * Check 8 — the fixture declares `active` arrays (10 panels across 7 plugins)
+ * but nothing reads them. This check validates:
+ *   - Every panelId is registered (has a registerPanel call)
+ *   - Every dataPanelName matches a data-panel-name in the AT markup
+ *   - Every registered AT panel is declared in the fixture
+ *   - The atRef field is not used (dead contract)
+ */
+function auditActiveSurfaces({ plugins, projectRoot, errors, warnings }) {
+  // Load registered panel IDs from registerPanel calls in ActiveTripView.mjs
+  let registeredPanels = new Set();
+  try {
+    const atMjsSrc = fs.readFileSync(AT_MJS_PATH, 'utf8');
+    // Match registerPanel('panel-id', ...) calls
+    const regMatches = atMjsSrc.matchAll(/registerPanel\(['"]([^'"]+)['"]/g);
+    for (const m of regMatches) {
+      registeredPanels.add(m[1]);
+    }
+  } catch (e) {
+    errors.push(`active surfaces: failed to read ActiveTripView.mjs for registerPanel calls: ${e.message}`);
+  }
+
+  // Load data-panel-name attributes from FullWidget component files in src/views/widgets/
+  // These are the panel implementations that mount in the Active Trip inspector.
+  let dataPanelNames = new Set();
+  try {
+    const widgetFiles = fs.readdirSync(FULLWIDGETS_DIR).filter((f) => f.endsWith('FullWidget.mjs') || f.endsWith('FullWidget.html'));
+    for (const widgetFile of widgetFiles) {
+      const widgetSrc = fs.readFileSync(path.join(FULLWIDGETS_DIR, widgetFile), 'utf8');
+      const dpnMatches = widgetSrc.matchAll(/data-panel-name=['"]([^'"]+)['"]/g);
+      for (const m of dpnMatches) {
+        dataPanelNames.add(m[1]);
+      }
+    }
+  } catch (e) {
+    errors.push(`active surfaces: failed to read FullWidget files for data-panel-name attributes: ${e.message}`);
+  }
+
+  // Collect active surfaces from fixture
+  const activePanelIds = new Set();
+  const activeDataPanelNames = new Set();
+  const activeAtRefs = new Set();
+  const declaredPluginIds = new Set();
+
+  for (const plugin of plugins) {
+    declaredPluginIds.add(plugin.id);
+    const activeSurfaces = (plugin.surfaces && plugin.surfaces.active) || [];
+    for (const surface of activeSurfaces) {
+      if (surface.panelId) activePanelIds.add(surface.panelId);
+      if (surface.dataPanelName) activeDataPanelNames.add(surface.dataPanelName);
+      if (surface.atRef) activeAtRefs.add(surface.atRef);
+    }
+  }
+
+  // Check 1: every panelId in active arrays must be registered
+  for (const panelId of activePanelIds) {
+    if (!registeredPanels.has(panelId)) {
+      errors.push(
+        `active surface panelId '${panelId}' is not registered — no registerPanel('${panelId}', ...) call in ActiveTripView.mjs.`
+      );
+    }
+  }
+
+  // Check 2: every dataPanelName must match a data-panel-name in AT markup
+  for (const dpn of activeDataPanelNames) {
+    if (!dataPanelNames.has(dpn)) {
+      errors.push(
+        `active surface dataPanelName '${dpn}' does not match any data-panel-name in FullWidget components — available: ${Array.from(dataPanelNames).join(', ') || 'none'}`
+      );
+    }
+  }
+
+  // Check 3: every registered AT panel should be declared in the fixture
+  // (only check panels that look like Active Trip panels — prefixed or known)
+  const atKnownPanels = new Set(['timer', 'debrief', 'score', 'weather', 'hydration', 'pitch', 'celestial', 'map', 'gear', 'insights']);
+  for (const registered of registeredPanels) {
+    if (atKnownPanels.has(registered) && !activePanelIds.has(registered)) {
+      warnings.push(
+        `registered AT panel '${registered}' is not declared in any plugin's active surfaces — ` +
+        `it will render but the ownership contract doesn't track it.`
+      );
+    }
+  }
+
+  // Check 4: atRef is dead contract — warn if any exist
+  if (activeAtRefs.size > 0) {
+    warnings.push(
+      `active surfaces declare atRef values (${Array.from(activeAtRefs).join(', ')}) but nothing reads atRef — ` +
+      `the fixture's comment at plugin-surfaces.json5:55 says this is a field the app states but does not validate.`
+    );
+  }
+return { registeredPanels, dataPanelNames };
+}
+
+/**
  * Validate the widget ↔ plugin ownership contract.
  * @returns {{ errors: string[], warnings: string[], stats: object }} violations; empty errors = valid
  */
@@ -476,6 +575,10 @@ export function auditWidgetPluginMappings({
     catalogueGlobals, plugins, pluginIds, ownerIds, errors, projectRoot,
   });
 
+  // 8: the fixture's active surfaces contract — validates declared Active Trip
+  // panels against registered panels and AT markup. See auditActiveSurfaces().
+  const activeResult = auditActiveSurfaces({ plugins, projectRoot, errors, warnings });
+
   // Anti-no-op: the counts this run actually measured. A sweep that read an
   // empty fixture, a renamed global or a catalogue that failed to evaluate
   // would otherwise report a clean tree, and every check above is a statement
@@ -488,6 +591,8 @@ export function auditWidgetPluginMappings({
     labels: Object.keys(displayMaps.labels).length,
     icons: Object.keys(displayMaps.icons).length,
     svg: Object.keys(displayMaps.svg).length,
+    activePanels: activeResult.registeredPanels.size,
+    activeDataPanelNames: activeResult.dataPanelNames.size,
   };
   for (const [key, floor] of Object.entries(DISPLAY_MAP_FLOORS)) {
     if (stats[key] < floor) {

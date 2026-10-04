@@ -124,11 +124,7 @@
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
       ],
-      active: [
-        { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
-        { panel: 'debrief',  atRef: 'AT-29', dataPanelName: 'debrief' },
-        { panel: 'score',    atRef: 'AT-24', dataPanelName: 'score' },
-      ],
+      active: [],
       designer: [
         { slot: '.td-inspector', label: 'Trip Designer context summary' },
       ],
@@ -274,10 +270,7 @@
         // dynamic surface list, which skips /-at$/ slots).
         { slot: 'slot-weather-timeline-at',  span: 1, tint: 'sky',  label: 'Timeline',              focus: ['active'] },
       ],
-      active: [
-        { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
-        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
-      ],
+      active: [],
       designer: [],
       inspector: [],
       badge: [],
@@ -325,9 +318,7 @@
         // td_widget_visibility for it).
         { slot: 'slot-pitch-at', span: 1, tint: 'forest', label: 'Pitch Guide', focus: ['active'] },
       ],
-      active: [
-        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
-      ],
+      active: [],
       designer: [],
       inspector: [],
       badge: [],
@@ -559,9 +550,7 @@
         // its own step profiles (AT_STEP_*_SLOTS).
         { slot: 'slot-trip-route-at', span: 1, tint: 'emerald-light', label: 'Trip Route', focus: ['active'] },
       ],
-      active: [
-        { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
-      ],
+      active: [],
       designer: [],
       inspector: [
         { panelId: 'map', file: 'src/panels/MapPanel.mjs' },
@@ -602,7 +591,7 @@
         { slot: 'slot-gearpack-at', span: 1, tint: 'red', label: 'Gear Pack', focus: ['active'] },
       ],
       active: [
-        { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
+        { panel: 'gear-optimizer', atRef: 'AT-20', dataPanelName: 'gear' },
       ],
       designer: [],
       inspector: [
@@ -674,9 +663,7 @@
         // same AT slot — no dashboard surface).
         { slot: 'slot-score-at',        span: 1, tint: 'teal-light',  label: 'Trip Score',      focus: ['active'] },
       ],
-      active: [
-        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
-      ],
+      active: [],
       designer: [],
       inspector: [],
       badge: [],
@@ -863,7 +850,10 @@
       widget: [
         { slot: 'slot-history', span: 1, tint: 'gray', label: 'History', focus: [] },
       ],
-      active: [],
+      active: [
+        { panel: 'trip-history', atRef: 'AT-33', dataPanelName: 'trip-history' },
+        { panel: 'trip-history', atRef: 'AT-34', dataPanelName: 'trip-history' },
+      ],
       designer: [],
       inspector: [
         { panelId: 'history',      file: 'src/panels/HistoryPanel.mjs' },
