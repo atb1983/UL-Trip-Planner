@@ -95,6 +95,23 @@ function makeWorld(opts = {}) {
     _fmtWt: g => (g >= 1000 ? (g / 1000).toFixed(1) + ' kg' : Math.round(g) + ' g'),
     _getGearItems: () => items,
     _getPackedState: () => packed,
+    /* Core's checklist merge, stubbed to Core's own contract: every ghost
+       (a packed row with no closet twin) becomes a real row, marked `_ghost`,
+       unless the list already carries that name. The widget must go THROUGH
+       this seam rather than read the pack key, so the fixture provides it and
+       a world can hand the map ghosts. */
+    _mergeGhostRows: list => {
+      const ghosts = opts.ghosts || {};
+      Object.keys(ghosts).forEach(gk => {
+        if (list.some(it => it && (it.name || it.item) === gk)) return;
+        const gd = ghosts[gk] || {};
+        list.push({
+          name: gk, item: gk, category: gd.cat || 'Essentials',
+          weight: Number(gd.wt) || 0, _ghost: true, packed: true, layer: gd.layer
+        });
+      });
+      return list;
+    },
     _isCarryItem: it => !!(it && it.isBackpack === true),
     _layer: it => ({ cls: (it && it.layer) || 'accessory' }),
     gearRowWeight: it => {
@@ -160,6 +177,55 @@ const run = async () => {
     ok(m.rows.find(r => r.name === 'Food 3 days').zone === 'base', 'food is ballast, so base');
     ok(m.rows.find(r => r.name === 'Sleeping Bag').zone === 'base', 'and so is the sleeping bag');
     console.log('  ✓ the population: worn out, consumables in, one weight seam');
+  }
+
+  /* ── 1b. THE POPULATION IS THE CHECKLIST'S, ghosts included ───────────────
+     User report: "I packed items using the checklist but I don't see them in
+     the pack load map". `_getGearItems()` is the trip list plus the closet and
+     does NOT hold the GHOST-PACKED rows — the recommendations packed without
+     owning, persisted in `td_gear_packed_missing`. The Checklist modal merges
+     them with `_mergeGhostRows` before it draws a row, so the map dropped
+     exactly the rows the user had just created, and dropped them silently.
+     Packing a recommendation is the ordinary way a checklist gets filled. */
+  {
+    const w = makeWorld({
+      items: [{ name: 'Tent', category: 'Sleep', weight: 1800, layer: 'tent' }],
+      ghosts: { 'Speed Bivy': { cat: 'Sleep', wt: 900, layer: 'bivy' } },
+      packed: { Tent: true, 'Speed Bivy': true }
+    });
+    const m = w.buildModel();
+    const names = m.rows.map(r => r.name).sort();
+    ok(names.indexOf('Speed Bivy') !== -1,
+      'a packed NOT-IN-CLOSET row reaches the map (' + names.join(', ') + ')');
+    ok(names.indexOf('Tent') !== -1, 'and the owned row is still there');
+    ok(m.totalG === 2700, 'both rows are weighed, so the ghost is not a zero-weight stub (' + m.totalG + ')');
+    const bivy = m.rows.find(r => r.name === 'Speed Bivy');
+    ok(bivy && bivy.ghost === true,
+      'and it still reads as a row with no closet twin, so the list can badge it');
+    /* The badge is the whole point of the flag: the checklist says NOT IN
+       CLOSET beside the same row, and a map that renders it as owned gear
+       contradicts the surface the user just packed in. */
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    /* Sliced, not `split(...)[1].indexOf(...)`: when the row is MISSING the
+       split hands back `undefined` and the assertion THROWS, which aborts the
+       whole suite before the later checks in this group run \u2014 measured, and it
+       is what hid a surviving mutant from the prover until this was fixed. An
+       assertion may fail; it may not take the run down with it. */
+    /* Matched as the ROW'S OWN markup, not "somewhere near the name": the scene
+       also prints the name (a chip title, a button), so an offset search can
+       land on the wrong occurrence and read the tag from a different node. */
+    ok(/<span class="glm-nm">Speed Bivy<\/span><span class="glm-tag">not in closet<\/span>/.test(html),
+      'and the row carries the not-in-closet tag, like the checklist row it came from');
+    /* Reachable through Core's seam ONLY. Reading `td_gear_packed_missing` here
+       would be a second owner of a pack key (AGENTS.md §9.6), and it is what
+       the storage-ownership gate exists to catch. */
+    ok(/import \{[^}]*_mergeGhostRows[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(SRC),
+      "the map imports Core's merge seam");
+    ok(SRC.indexOf('td_gear_packed_missing') === -1,
+      'and never names the pack key itself \u2014 one owner for the ghost store');
+    ok(/try \{ _mergeGhostRows\(items\); \}/.test(SRC),
+      'the merge runs on the checklist population, guarded so a bare harness still renders');
+    console.log('  \u2713 the population is the checklist\u2019s: packed not-in-closet rows are drawn, and marked');
   }
 
   /* ── 2. a row the app cannot weigh is 0 AND NAMED ───────────────────────── */
@@ -1015,6 +1081,49 @@ const run = async () => {
     ok(/var ZOOM_TAP = [0-9.]+;/.test(SRC), 'with a named zoom it jumps to');
     ok(/zoom: orbit\.zoom > 1\.05 \? 1 : ZOOM_TAP/.test(SRC),
       'and it TOGGLES \u2014 the same gesture always comes back out');
+    /* (5) THE PER-FRAME CUSTOM PROPERTIES ARE REGISTERED. This is a COMPOSITING
+       cost rather than a JS one: `--glm-rx`/`--glm-ry` are written on the RIG on
+       every orbit frame, and an UNREGISTERED custom property INHERITS, so the
+       engine must treat the write as invalidating the rig's whole subtree.
+       Measured on the served app: 186 nodes in the rig's subtree for a 13-item
+       pack, and a 200-frame synthetic orbit cost 332ms of style recalc against a
+       38.7ms floor (~8.6x). `@property ... inherits:false` states what is ALREADY
+       TRUE \u2014 only the rig's transform reads them \u2014 so a frame stops touching
+       the subtree, while the 3D depth cue (that transform) is unchanged. */
+    ok(/@property --glm-rx\{syntax:"<number>";inherits:false;/.test(SRC)
+      && /@property --glm-ry\{syntax:"<number>";inherits:false;/.test(SRC),
+      'the two per-frame angle properties do not inherit, so a frame cannot invalidate the subtree');
+    ok(/@property --glm-zoom\{syntax:"<number>";inherits:true;/.test(SRC)
+      && /@property --glm-face-dir\{syntax:"<angle>";inherits:true;/.test(SRC),
+      'and the two the figures and the item walls DO read are registered as inheriting');
+    /* `inherits:false` is only safe while the rig is the SOLE reader: a
+       descendant that read one would silently get the initial value 0 and its
+       wall would stop following the light. Pinned as a COUNT so a second reader
+       fails here rather than rendering a wrong angle. */
+    ok((SRC.match(/var\(--glm-rx/g) || []).length === 1
+      && (SRC.match(/var\(--glm-ry/g) || []).length === 1,
+      'only the rig reads the non-inheriting angle properties, which is what makes inherits:false safe');
+    /* The properties that genuinely must inherit are written ONLY ON CHANGE
+       instead, so a drag frame cannot re-invalidate the widget to say nothing
+       changed \u2014 zoom is constant through a drag, and the light flips once. */
+    ok(/var zoomStr = orbit\.zoom\.toFixed\(3\);\n    if \(els\.zoom !== zoomStr\)/.test(SRC),
+      'zoom is written only when it CHANGES, so a drag frame cannot re-invalidate the whole widget');
+    ok(/var dir = orbit\.yaw > 0 \? '270deg' : '90deg';\n    if \(els\.faceDir !== dir\)/.test(SRC),
+      'and the light angle is written only on the frame its sign actually flips');
+    /* The node memo re-resolves itself from the DOM, and the "last written"
+       values must be dropped WITH it: a memo that outlived a re-render would skip
+       the zoom write the FRESH stage needs and the zoom would snap back. */
+    ok(/if \(orbitEls && orbitEls\.rig && orbitEls\.rig\.isConnected\) return orbitEls;/.test(SRC),
+      'the orbit node memo re-resolves itself when the scene is re-rendered');
+    /* The memo only pays for itself if `applyOrbit` actually USES it: pinning
+       the memo's existence alone leaves a call site that re-queries every frame
+       green (measured \u2014 that exact mutant survived until this was added). */
+    ok(/function applyOrbit\(opts\) \{[\s\S]{0,140}?var els = orbitNodes\(\);/.test(SRC),
+      'and applyOrbit resolves the scene through it rather than querying per frame');
+    ok((SRC.match(/querySelector\('\.glmpack-rig'\)/g) || []).length === 1,
+      'the rig is looked up in exactly ONE place, so a frame cannot re-query it');
+    ok(/zoom: null, faceDir: null/.test(SRC),
+      'and the last-written zoom/light live WITH the nodes, so a re-render cannot skip their write');
     /* A fast double-click on a chip is a selection, and zooming under it would be
        a surprise the reader did not ask for. Same guard as the drag. */
     ok(/if \(e\.target && e\.target\.closest && e\.target\.closest\('button'\)\) return;[\s\S]{0,120}?toggleZoom\(\)/.test(SRC),
@@ -1256,8 +1365,8 @@ const run = async () => {
     /* THE ZOOM is published on the STAGE, because TWO things scale with it. On
        the rig alone the figure stayed at 100% while the pack grew \u2014 the body
        drifting off the pack it is standing beside. */
-    ok(/var stageEl = root\.querySelector\('\.glmpack-stage'\);/.test(SRC)
-      && /stageEl\.style\.setProperty\('--glm-zoom'/.test(SRC),
+    ok(/stage: root\.querySelector\('\.glmpack-stage'\)/.test(SRC)
+      && /els\.stage\.style\.setProperty\('--glm-zoom'/.test(SRC),
       'the ZOOM is published on the STAGE, so the figure scales with the pack');
     ok(/\.glmpack-figures\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the figure reads it');
     ok(/\.glmpack-figures\{[^}]*transform-origin:0 50%/.test(SRC),
