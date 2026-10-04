@@ -191,7 +191,18 @@ function buildModel(over) {
       /* The PACK is not in itself. The checklist path can carry it as a ticked
          row, but a projected pack always names one, and drawing the bag inside
          the bag is the one thing no reader would call a placement. */
-      if (canonicalLayer(orow.layer) === 'carry') continue;
+      if (canonicalLayer(orow.layer) === 'carry') {
+        /* …but the bag's GRAMS are still carried, on this path exactly as on
+           the checklist path below. Dropping the row used to drop its weight
+           with it, so the SAME kit read a kilo lighter when the simulator
+           projected it than when it was ticked — two populations of the same
+           load map disagreeing about what was being carried (user report).
+           Only the placement goes; the mass stays, and `totalG` picks it up
+           through `packWeightG` like every other row. */
+        var projectedPackG = Number(orow.weightG);
+        if (isFinite(projectedPackG) && projectedPackG > 0) packWeightG += projectedPackG;
+        continue;
+      }
       rows.push(_mapRow(orow.name, orow.cat, orow.layer, orow.weightG, orow.packZone, orow.ghost));
     }
   } else {
