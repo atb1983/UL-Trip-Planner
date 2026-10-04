@@ -87,7 +87,10 @@
     // v3 — server now merges real astronomy-engine events (eclipses, moon
     // phases, conjunctions, meteor showers) into getAstroEventsData; bump
     // so stale v2 client-cached NEO-only payloads are never served.
-    getAstroEventsData: 3
+    // v4 — the response now carries `enrichedSky` (the computed sky payload).
+    // Bumped from 3 so a client-cached v3 response without it is not served for
+    // the full 12h TTL, which would leave every sky surface empty.
+    getAstroEventsData: 4
   };
 
   /**

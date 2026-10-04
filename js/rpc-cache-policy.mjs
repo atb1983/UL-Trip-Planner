@@ -75,6 +75,18 @@ export const CACHE_POLICIES = {
   // faster, so a shorter TTL).
   getAirPollution:      { ttl: 1800,  private: false, owner: 'public', invalidation: 'none' },
   getDailyForecast16:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
+  // getAstroEventsData also returns `enrichedSky`, the computed sky payload
+  // (sun/moon, twilight, golden + blue hour, day length, conditions).
+  // READ PATH: CelestialOutlookPanel._fetchCelestialEvents and
+  // CelestialOutlookWidget both call cachedRpc('getAstroEventsData') and hand
+  // the result to AstroSkyPayload.fromRpcResult(), which persists it under
+  // td_astro_enriched_sky_v1. Every sky surface then reads it back through
+  // AstroSkyPayload (the panel's Tonight's Sky block, the dashboard widget's
+  // visibility score, SkyDataService, CelestialCatalogue,
+  // CelestialOutlookConfigPanel). AstroEventsService itself is server-only, so
+  // this RPC is the ONLY way the browser sees the payload — keep the field in
+  // the projection. Bump the AppCache method version when adding fields here, or
+  // already-cached responses without them will be served for a full TTL.
   getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
   // Starlink fleet stats / re-entries / SGP4 passes — public location-based
   // read; server already caches CelesTrak feeds (12h) and passes (6h), so

@@ -285,8 +285,15 @@ function run() {
   assert.ok(shelterCool.some((s) => s.layer === 'stakes'), 'Shelter keeps the universal stakes suggestion');
   const cook = k.suggestFor('Cook & Hydration', 'any', 'any');
   assert.ok(cook.some((s) => s.layer === 'stove') && cook.some((s) => s.layer === 'cookware')
-    && cook.some((s) => s.layer === 'filter') && cook.some((s) => s.layer === 'bottle')
-    && cook.some((s) => s.layer === 'food'), 'Cook & Hydration suggests every base kit layer');
+    && cook.some((s) => s.layer === 'filter') && cook.some((s) => s.layer === 'bottle'),
+  'Cook & Hydration suggests every base kit layer');
+  // No food row on purpose. Food is a consumable derived from trip length (see
+  // consumableModel in fixtures/gear-optimizer-engine.json5), so suggesting one
+  // 120 g "Freeze-Dried Meal" made a one-meal pack look complete and
+  // double-counted against the food the user actually owns. A meal the user
+  // owns is still classified correctly — consumedRoleByName reads the NAME.
+  assert.ok(!cook.some((s) => s.layer === 'food'),
+    'the Cook catalogue ships no food row; food is derived, not suggested');
   assert.ok(k.suggestFor('Cook & Hydration', 'lt0', 'any').some((s) => s.layer === 'winter-fuel'),
     'cold Cook suggestions include the separate winter-fuel role');
   assert.ok(!k.suggestFor('Cook & Hydration', 'range2_5', 'any').some((s) => s.layer === 'winter-fuel'),

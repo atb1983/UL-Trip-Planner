@@ -101,7 +101,7 @@ async function run() {
   assert.deepEqual(C.sunTimesForMonth(11), { sunrise: '07:30', sunset: '16:45' }, 'December winter times');
   assert.deepEqual(C.sunTimesForMonth(99), C.sunTimesForMonth(5), 'invalid month → default month');
 
-  // ── 7. resolveSunTimes — fallback path (no window/AstroEventsService) ──
+  // ── 7. resolveSunTimes — fallback path (no window/AstroSkyPayload) ──
   assert.equal(typeof window, 'undefined', 'precondition: no window in node');
   const fromString = C.resolveSunTimes('2026-12-25');
   assert.deepEqual(
@@ -120,26 +120,29 @@ async function run() {
 
   // ── 8. resolveSunTimes — real data wins (same sources as the panel) ──
   try {
+    // AstroSkyPayload is the browser-side owner of the sky payload. It used to
+    // be window.AstroEventsService, which is server-only (Node child_process +
+    // the bare `astronomy-engine` specifier) and so could never exist here.
     globalThis.window = {
-      AstroEventsService: { getSunTimes: () => ({ sunrise: '6:12 AM', sunset: '8:48 PM' }) },
+      AstroSkyPayload: { sunTimes: () => ({ sunrise: '6:12 AM', sunset: '8:48 PM' }) },
     };
     const live = C.resolveSunTimes(new Date(2026, 5, 15));
-    assert.equal(live.source, 'live', 'AstroEventsService payload is preferred');
+    assert.equal(live.source, 'live', 'AstroSkyPayload payload is preferred');
     assert.equal(live.sunrise, '06:12', 'provider sunrise normalised to 24h');
     assert.equal(live.sunset, '20:48', 'provider sunset normalised to 24h');
 
     // Incomplete service payload falls through to the persisted payload.
     globalThis.window = {
-      AstroEventsService: { getSunTimes: () => ({ sunrise: '6:12 AM' }) },
+      AstroSkyPayload: { sunTimes: () => ({ sunrise: '6:12 AM' }) },
       localStorage: { getItem: (k) => (k === 'td_astro_events_v3' ? JSON.stringify({ sunrise: '05:00', sunset: '21:00' }) : null) },
     };
     const persisted = C.resolveSunTimes(new Date(2026, 5, 15));
-    assert.equal(persisted.source, 'live', 'persisted payload is used when the service is incomplete');
+    assert.equal(persisted.source, 'live', 'persisted payload is used when the sky payload is incomplete');
     assert.equal(persisted.sunrise, '05:00', 'persisted sunrise used');
 
     // Garbage payloads must not break the card.
     globalThis.window = {
-      AstroEventsService: { getSunTimes: () => ({ sunrise: 'nope', sunset: 'nope' }) },
+      AstroSkyPayload: { sunTimes: () => ({ sunrise: 'nope', sunset: 'nope' }) },
       localStorage: { getItem: () => '{not json' },
     };
     assert.equal(C.resolveSunTimes(new Date(2026, 5, 15)).source, 'fallback', 'garbage payload → fallback');

@@ -1651,7 +1651,11 @@
       // last computed trip plan (location/gear/weather detail)
       'lastApiResult',
       // location-derived caches + astro cache
-      'td_astro_events_v3', 'nearby_discovery_cache', 'nearby_inspiration_cache',
+      'td_astro_events_v3',
+      // computed sky payload (owned by src/services/AstroSkyPayload.mjs);
+      // must mirror js/trip-dialed-storage.mjs USER_OWNED_KEYS
+      'td_astro_enriched_sky_v1',
+      'nearby_discovery_cache', 'nearby_inspiration_cache',
       'trip_dialed_pastLogs_cache',
       // trip history (localStorage copies of trip_logs — see canonical
       // manifest comment; wiped at account boundaries so a fresh signup

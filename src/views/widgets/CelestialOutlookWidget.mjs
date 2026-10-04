@@ -936,10 +936,16 @@
             if (res === null || typeof res !== 'object' || res.error) return null;
             return res;
           }).catch(function () { return null; });
-          astroPromise = Promise.resolve(
-            window.cachedRpc('getAstroEventsData', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'live', false)
+astroPromise = Promise.resolve(
+      window.cachedRpc('getAstroEventsData', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'live', false)
           ).then(function (res) {
-            if (res === null || typeof res !== 'object' || res.error) return null;
+        if (res === null || typeof res !== 'object' || res.error) return null;
+   // Persist the sky payload this RPC now returns. The widget reads it back
+            // for its visibility score, so without this the dashboard path never
+            // populated it.
+            if (window.AstroSkyPayload && typeof window.AstroSkyPayload.fromRpcResult === 'function') {
+              window.AstroSkyPayload.fromRpcResult(res);
+            }
             return res;
           }).catch(function () { return null; });
           _inflight = { locKey: fetchLocKey, weather: weatherPromise, astro: astroPromise };
@@ -1215,9 +1221,11 @@
       if (visEl && mainEvent) {
         try {
           var enriched = null;
-          if (typeof window !== 'undefined' && window.AstroEventsService &&
-              typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-            enriched = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
+          // AstroSkyPayload owns the persisted sky payload; the old
+          // window.AstroEventsService read was always undefined (server-only).
+          if (typeof window !== 'undefined' && window.AstroSkyPayload &&
+              typeof window.AstroSkyPayload.read === 'function') {
+            enriched = window.AstroSkyPayload.read();
           }
           var visScore = null;
           if (enriched && typeof window !== 'undefined' && window.ObservationMath &&

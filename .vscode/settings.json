@@ -2,6 +2,7 @@
     "geminicodeassist.project": "trip-planner-496505",
     "npm.enableScriptExplorer": true,
     "git.path": "/opt/homebrew/bin/git",
+    "npm.enableScriptExplorer": true,
     "npm.autoDetect": "on",
     "npm.scriptExplorerAction": "open",
     "npm.scriptCodeLens": true,
@@ -11,33 +12,39 @@
     },
     "files.watcherExclude": {
         "**/node_modules/**": true
-    },    
+    },
     "VsCodeTaskButtons.showCounter": false,
     "VsCodeTaskButtons.tasks": [
-    {
-        "label": "$(sparkle) Freebuff",
-        "task": "Run Freebuff",
-        "tooltip": "Launch Freebuff AI Agent in terminal",
-        "alignment": "right"
-    },
-    {
-        "label": "$(terminal) OpenCode",
-        "task": "Run OpenCode",
-        "tooltip": "Launch OpenCode Agent in terminal",
-        "alignment": "right"
-    },
-    {
-        "label": "$(play) Dev",
-        "task": "npm run dev",
-        "tooltip": "Start development server (npm run dev)",
-        "alignment": "right"
-    },
-    {
-        "label": "$(stop) Kill Dev",
-        "task": "Kill Dev Server",
-        "tooltip": "Terminate the dev server terminal",
-        "alignment": "right"
-    }
+        {
+            "label": "$(sparkle) Freebuff",
+            "task": "Run Freebuff",
+            "tooltip": "Launch Freebuff AI Agent in terminal",
+            "alignment": "right"
+        },
+        {
+            "label": "$(terminal) OpenCode",
+            "task": "Run OpenCode",
+            "tooltip": "Launch OpenCode Agent in terminal",
+            "alignment": "right"
+        },
+        {
+            "label": "$(play) Dev: Start All",
+            "task": "Dev: Start (Mongo + Vite + Node)",
+            "tooltip": "Start full dev environment (MongoDB + Vite + Node)",
+            "alignment": "right"
+        },
+        {
+            "label": "$(sync) Dev: Restart Server",
+            "task": "Dev: Restart Server",
+            "tooltip": "Kill existing dev server and restart Node.js",
+            "alignment": "right"
+        },
+        {
+            "label": "$(debug-stop) Dev: Stop All",
+            "task": "Dev: Stop All",
+            "tooltip": "Stop all dev processes (vite, nodemon, npm)",
+            "alignment": "right"
+        }
     ],
     "java.configuration.updateBuildConfiguration": "automatic"
 }

@@ -13,7 +13,7 @@
  * so every view of the same data always agrees (single source of truth).
  *
  * Data precedence (canonical, was SkytimePanel's implementation):
- *   1. AstroEventsService.getSunTimes()  (API / validated-trip results)
+ *   1. AstroSkyPayload.sunTimes()  (API / validated-trip results)
  *   2. localStorage td_astro_events_v3   (persisted fetch payload)
  *   3. window.lastApiResult.weather      (trip plan result)
  *   4. LunarUtils                        (moon phase/illumination/rise-set)
@@ -22,8 +22,10 @@
  *
  * Plain ESM export — mirrored to public/js/services/SkyDataService.mjs and
  * imported by the shell module block (SkytimePanel) and the Skyline widget.
- * No window attachment, no `import` statements of its own (the AstroEvents
- * source-1 branch above is a guarded legacy read that never fires).
+ * No window attachment, no `import` statements of its own. The AstroSkyPayload
+ * source-1 branch above DOES fire once a sky payload has been persisted from
+ * the getAstroEventsData RPC; it is guarded only so a missing payload degrades
+ * to the lower-precedence sources.
  */
 
 'use strict';
@@ -177,12 +179,14 @@ function readSkyData(t) {
     out.lon = home.lon;
   }
 
-  // Source 1: AstroEventsService (validated trip / fetched times).
+  // Source 1: the persisted sky payload (AstroSkyPayload — the browser-side
+  // owner of the getAstroEventsData RPC result). This used to read
+  // window.AstroEventsService, which is server-only and so always undefined.
   try {
-    if (typeof window !== 'undefined') {
-      var svc = window.AstroEventsService;
-      if (svc && typeof svc.getSunTimes === 'function') {
-        var times = svc.getSunTimes();
+    if (typeof window !== 'undefined' && window.AstroSkyPayload &&
+        typeof window.AstroSkyPayload.sunTimes === 'function') {
+      {
+        var times = window.AstroSkyPayload.sunTimes();
         if (times) {
           if (times.sunrise) out.sunrise = times.sunrise;
           if (times.sunset) out.sunset = times.sunset;
@@ -196,13 +200,13 @@ function readSkyData(t) {
     }
   } catch (_) {}
 
-  // Source 1b: AstroEventsService enriched sky payload (IPGeolocation astronomy).
-  // Fills twilight, night, and positional fields that getSunTimes() does not expose.
+  // Source 1b: the persisted enriched sky payload.
+  // Fills twilight, night, and positional fields that sunTimes() does not expose.
   try {
     if (typeof window !== 'undefined') {
-      var svc2 = window.AstroEventsService;
-      if (svc2 && typeof svc2.getEnrichedSkyData === 'function') {
-        var enriched = svc2.getEnrichedSkyData();
+      var sky = window.AstroSkyPayload;
+      if (sky && typeof sky.read === 'function') {
+        var enriched = sky.read();
         if (enriched) {
           if (enriched.twilight) {
             if (enriched.twilight.astronomical && out.nightStart === '—') out.nightStart = enriched.twilight.astronomical;

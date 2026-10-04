@@ -4295,12 +4295,17 @@
             // The Pack Load Map — a THIRD way into the same pack, and the only one
             // that answers "where does each item GO". The Pack Summary below answers
             // what is in it and how much it weighs; this answers the placement.
-            // The icon is `UL_ICONS.svgBox` inline SVG, not a glyph: a control's
+            // The icon is `UL_ICONS.svgLayers` inline SVG, not a glyph: a control's
             // own icon is chrome, and chrome icons never ride a platform font
             // (AGENTS.md §5) — the two glyph siblings still carry their
             // 🎒/🥼 glyphs, which is a migration this card does not own.
+            //
+            // svgLayers (stacked plates), not svgBox (a sealed parcel): this button opens
+            // WHERE each item goes — main body, lid, hip belt, bottom/centre/top — so the
+            // mark has to say "arrangement". svgBox reads as shipping, which is the wrong
+            // domain entirely.
             '<button type="button" class="sim-cockpit-action-btn btn-load-map" id="btn-open-sim-loadmap">' +
-              '<div class="scab-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '') + '</div>' +
+              '<div class="scab-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgLayers || '') + '</div>' +
               '<div class="scab-body">' +
                 '<span class="scab-title">' + _t('panel.gearOptimizer.loadMap', 'Pack Load Map') + '</span>' +
                 '<span class="scab-sub">' + _t('panel.gearOptimizer.loadMapSub', 'Where each item goes') + '</span>' +
