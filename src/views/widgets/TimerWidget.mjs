@@ -94,7 +94,9 @@
   // never hardcode the draft key on a new read.
   function readTripDraft() {
     try {
-      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var dsKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
       var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}

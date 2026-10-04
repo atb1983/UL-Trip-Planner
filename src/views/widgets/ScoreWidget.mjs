@@ -107,7 +107,9 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   // never hardcode the draft key on a new read.
   function readTripDraft() {
     try {
-      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var dsKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
       var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}
@@ -505,7 +507,9 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
           var origin = draft.origin || '';
           if (!origin && typeof window.localStorage !== 'undefined') {
             try {
-              var dRaw = window.localStorage.getItem(window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+              var dRaw = window.localStorage.getItem((typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft'));
               if (dRaw) {
                 var d = JSON.parse(dRaw);
                 if (d && d.origin) origin = d.origin;

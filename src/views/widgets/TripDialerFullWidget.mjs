@@ -667,7 +667,9 @@ function _setStartToNow() {
     var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
     var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
     if (window.localStorage) {
-      var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var draftKey = (typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
       var r = window.localStorage.getItem(draftKey);
       var dObj = r ? JSON.parse(r) : {};
       dObj.startDate = nowIso;
@@ -723,11 +725,13 @@ function mountTripDialerFull(slotEl, props) {
   var gc = _readGearChecklist();
   var isGearDone = gc.total > 0 && gc.packed === gc.total;
   var shared = _sharedReadiness(draft, _fullWeatherData(draft), gc);
-  // Rows keep their own copy; the shared verdict supplies the STATUS per
-  // pillar key (line ~773) plus the aggregate percentage, so a row can never
-  // disagree with the badge about whether that pillar is satisfied.
-  var sharedByKey = {};
-  for (var si = 0; si < shared.items.length; si++) sharedByKey[shared.items[si].key] = shared.items[si];
+  // The shared model owns ONE thing on this mount: the prep `pct` the header
+  // badge shows. It does NOT supply the radar box's per-pillar status any
+  // more — its keys are the PREP pillars (route/weather/gear/pitch/sos) while
+  // the box renders whatever rows THIS phase has, so keying one off the other
+  // is how the box came to head a two-row milestone list with the prep ratio
+  // (user report: the live box read "2 / 4" over two rows). Each row carries
+  // its own verdict and the box counts the rows it renders (below).
 
   var rows = [];
   if (phase === 'idle') {
@@ -815,9 +819,21 @@ function mountTripDialerFull(slotEl, props) {
       desc: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
       done: true, noCheck: true
     });
-    var wptDesc = _t(locale, 'dashboard.widget.tripDialerFull.actWptDesc', 'Progress tracked on the trail navigator.');
+    // One sentence for every stop read as a placeholder, because it WAS the
+    // same sentence for every stop: a row that says "progress tracked on the
+    // trail navigator" tells the reader nothing about the row they are on. So
+    // each row now states WHICH stop it is in the real chain — the trailhead
+    // is stop 1 — which makes the list a readout of the chain rather than N
+    // copies of one caption. Nothing is invented: the position comes from the
+    // chain `_readTripStops` already resolved.
     for (var si = 1; si < stops.length; si++) {
-      rows.push({ icon: '⛰️', title: stops[si].label, desc: wptDesc, done: false, act: 'map' });
+      rows.push({
+        icon: '⛰️', title: stops[si].label,
+        desc: _t(locale, 'dashboard.widget.tripDialerFull.actWptDescPos',
+          'Stop {i} of {n} · opens the trail navigator.',
+          { i: si + 1, n: stops.length }),
+        done: false, act: 'map'
+      });
     }
   } else {
     rows.push({
@@ -849,7 +865,6 @@ function mountTripDialerFull(slotEl, props) {
       continue;
     }
     applicable++;
-    if (row.key && sharedByKey[row.key]) row.done = sharedByKey[row.key].done;
     if (row.done) doneCount++;
     if (row.act && !row.done) {
       itemsHtml += '<button type="button" class="tp-full-item tp-full-item-act" data-tp-full-act="' + row.act + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.fixAria', 'Fix: {title}', { title: row.title })) + '">'
@@ -866,8 +881,12 @@ function mountTripDialerFull(slotEl, props) {
   }
 
   var pct = shared.pct;
-  doneCount = shared.items.filter(function (item) { return !item.na && item.done; }).length;
-  applicable = shared.items.filter(function (item) { return !item.na; }).length;
+  // The counter is the tally the loop above already made over `rows` — the
+  // milestones this box is heading. It used to be overwritten with the prep
+  // readiness ratio, so an ACTIVE box titled "Live Trail Milestones" counted
+  // route/weather/gear/pitch/sos instead of the trailhead and the stops under
+  // it: the header described a list the reader was not looking at. One tally,
+  // made over the rows this box rendered.
   var section1Html = '<div class="tp-full-box highlight" data-box="radar">'
     + '<div class="tp-full-box-head"><span>' + sectionHead + '</span>'
     + '<span class="tp-mono">' + doneCount + ' / ' + applicable + '</span></div>'
