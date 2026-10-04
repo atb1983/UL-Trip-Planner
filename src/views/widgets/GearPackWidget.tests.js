@@ -1978,6 +1978,17 @@ async function runTests() {
       'a two-category block opens on the LARGER category, not the taxonomy-first one');
     t.assert(startersCard.indexOf('data-gpa-starter-add="1"') !== -1,
       'the write is bound to the SELECTED category, so there is never a control that writes a list you cannot see');
+    // It is the card's WRITE, so it wears the card's write treatment. It used to
+    // render with the BARE `gpa-btn` class, whose base is a neutral
+    // rgba(255,255,255,0.05) on a 0.14 white border — which reads as a disabled
+    // control (user: "it is grey so it looks like it is not enabled"). The card
+    // already declares the vocabulary: `--primary` is commented "this is the
+    // write". No second primary is ever on screen with it — the starters and
+    // delta blocks are mutually exclusive (`packed <= 0` vs the else branches).
+    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-starter-add/.test(startersCard),
+      'the starters write wears the PRIMARY treatment, not the neutral base that reads as disabled');
+    t.assert(startersCard.indexOf('class="gpa-btn" data-gpa-starter-add') === -1,
+      '…and never falls back to the bare class');
 
     // No cap any more: the list is bounded by what the user opened, and the old
     // "…and N more" hid rows the press would still write.
@@ -2059,6 +2070,26 @@ async function runTests() {
       'no captured snapshot means no Undo control');
     t.assert(render(withPlan({ canUndo: true })).indexOf('data-gpa-undo') !== -1,
       'a captured snapshot is exactly what puts Undo on the card');
+
+    // EVERY action in this card wears a treatment, and Undo wears its own.
+    //
+    // The bare `.gpa-btn` base is rgba(255,255,255,0.05) on a 0.14 white
+    // border, which reads as a DISABLED control (spec §9.1o). Two controls wore
+    // it by omission — the starters write, then Undo — so the pin below is
+    // about the whole vocabulary rather than about one button: a new action
+    // cannot join the card wearing nothing.
+    //
+    // Undo gets a THIRD hue rather than the primary one because it co-exists
+    // with the write in every state it appears in (`canUndo` renders it after
+    // the body), so promoting it would put two primaries on one card.
+    const undoCard = render(withPlan({ canUndo: true }));
+    t.assert(/class="gpa-btn gpa-btn--undo" data-gpa-undo/.test(undoCard),
+      'Undo carries its own reverse treatment, not the disabled-looking base');
+    t.assert(undoCard.indexOf('class="gpa-btn" data-gpa-undo') === -1,
+      '...and never falls back to the bare class');
+    t.assert((undoCard.match(/class="gpa-btn"/g) || []).length === 0,
+      'NO control in the card renders on the bare base class any more'
+        + ' (got ' + (undoCard.match(/class="gpa-btn"/g) || []).length + ')');
 
     // The copy is the DICT's, in both locales (AGENTS.md §5.5): the card reads
     // its strings through the shared resolver, so switching locale switches
@@ -6079,21 +6110,139 @@ async function runTests() {
   await tester.group('packing a row keeps its Counts-As (Carry/Worn/Consumable)', (t) => {
     const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
 
-    /* THE GHOST RECORD CARRIES IT. Asserted on the SOURCE for both halves,
-       because the defect is a field that is simply absent from an object
-       literal — there is no render to inspect, and a ghost that rehydrates
-       without the field is silently Carry. */
-    const toggleGhost = (coreSrc.match(/if \(opts\.missing && !opts\.inCloset && !ghosts\[name\]\) \{[\s\S]*?weightType: opts\.countsAs \|\| _countsAs\(name, opts\.item\)/g) || []).length;
-    t.assert(toggleGhost === 2,
-      'BOTH ghost-writing branches (toggle and set) carry the Counts-As, so a bulk pack cannot reset a type either',
-      'found ' + toggleGhost);
-    t.assert(/weightType: \(gd && \(gd\.weightType \|\| gd\.markedAsWeightType\)\) \|\| ''/.test(coreSrc),
-      'and _mergeGhostRows REHREADS it, so the value survives a reload as well as the render');
-    /* The rehydration is on the GHOST row, which is the object the pill reads —
-       asserted next to the write because a write with no read is a field that
-       goes nowhere, which is the shape this bug had in reverse. */
-    t.assert(/_ghost: true, packed: true,\s*\n\s*\/\/ The Counts-As travels WITH the ghost[\s\S]{0,400}weightType: \(gd &&/.test(coreSrc),
-      'the rehydrated weightType is on the ghost ROW itself, not a sibling');
+    /* THE GHOST RECORD HAS ONE BUILDER, and every writer stores through it.
+
+       These three assertions USED to be a regex for the literal
+       `weightType: opts.countsAs || _countsAs(...)` sitting inside each branch
+       — which is a pin on the SHAPE OF THE FIX, not on the behaviour: any
+       correct fix that deduplicated the four writers (the very fix the defect
+       calls for) fails them. They are replaced by the shape that must now hold
+       — one definition, four call sites, no inline literal — plus the
+       behavioural replay below, which fails if any of it stops working. */
+    t.assert(/function _ghostPayload\(opts\)/.test(coreSrc),
+      'ONE _ghostPayload builder owns what a ghost stores');
+    const payloadWriters = (coreSrc.match(/= _ghostPayload\(/g) || []).length;
+    t.assert(payloadWriters === 4,
+      'all FOUR ghost writers store through it (add / toggle / set / packAll) — found ' + payloadWriters);
+    t.assert(!/cat: (opts\.category|meta\.category) \|\| 'Clothing'/.test(coreSrc),
+      "no writer seeds the category from a bare 'Clothing' literal any more");
+    t.assert(!/cat: opts\.category \|\| 'Clothing',[\s\S]{0,400}?weightType/.test(coreSrc),
+      'the ghost writers no longer hand-assemble their own payload inline');
+
+    /* ── Behavioural: the user's OWN rows, replayed from the BROKEN stored
+       form. Read repair, so the input is deliberately pre-fix — every ghost
+       carries the hardcoded 'Clothing' seed, NO sub, and NO weightType, which
+       is what is sitting in localStorage today and what rendered every packed
+       placeholder as "🧥 Clothing" + "🎒 Carry".
+
+       One row per category the user's paste contained, so a regression in any
+       category is caught rather than in whichever one happened to be listed
+       first, and both non-Carry Counts-As types are covered. */
+    const REPLAY = [
+      // [name, stored layer, category it must resolve to, Counts-As it must resolve to]
+      ['Full Technical Shell', 'shell', 'Clothing', 'worn'],
+      ['Trail Sandals', 'accessory', 'Clothing', 'worn'],
+      ['Sunscreen', 'sun', 'Essentials', 'carry'],
+      ['Headlamp', 'light', 'Essentials', 'carry'],
+      ['Freeze-Dried Meal', 'food', 'Cook & Hydration', 'consumable'],
+      ['UL Cook Pot + Pan', 'cookware', 'Cook & Hydration', 'carry'],
+      ['UL Trekking Pole Tent', 'tent', 'Shelter', 'carry'],
+      ['Groundsheet', 'ground', 'Shelter', 'carry'],
+      ['Summer Quilt', 'bag', 'Sleep', 'carry'],
+    ];
+    const brokenGhosts = {};
+    REPLAY.forEach(([name, layer]) => {
+      brokenGhosts[name] = { cat: 'Clothing', layer, wt: 100 }; // no sub, no weightType
+    });
+    const sbGhost = buildSandbox({
+      storage: { td_gear_packed_missing: JSON.stringify(brokenGhosts) },
+    });
+    const merged = [];
+    sbGhost.sandbox._mergeGhostRows(merged);
+    t.assert(merged.length === REPLAY.length,
+      'every broken ghost rehydrates (' + merged.length + '/' + REPLAY.length + ')');
+
+    /* PRECONDITION, so the assertions below cannot pass vacuously: the repair
+       is driven by the layer's canonical sub, so that sub must actually be
+       derivable. A `_ghostSub` that answered '' for every layer would leave
+       every category wrong and every Count-As on the heuristic's default —
+       and without this the group would still report the categories it got
+       right. */
+    const subsOk = REPLAY.filter(([, layer]) => !!sbGhost.sandbox._ghostSub({ layer }));
+    t.assert(subsOk.length === REPLAY.length,
+      'PRECONDITION: every layer yields a canonical sub to re-derive from — '
+      + subsOk.length + '/' + REPLAY.length);
+
+    const catWrong = [];
+    const typeWrong = [];
+    const fieldWrong = [];
+    REPLAY.forEach(([name, , cat, type]) => {
+      const row = merged.find((r) => r && r._name === name);
+      if (!row) { catWrong.push(name + ': missing'); return; }
+      // `countsAsPill` maps anything that is not worn/consumable to 🎒 Carry,
+      // so measure the type the PILL shows, not the raw stored field.
+      const wt = sbGhost.sandbox._wtType(row);
+      const shown = (wt === 'worn' || wt === 'consumable') ? wt : 'carry';
+      const gotCat = sbGhost.sandbox._catOfItem(row);
+      if (gotCat !== cat) catWrong.push(name + ': ' + gotCat + ' want ' + cat);
+      if (shown !== type) typeWrong.push(name + ': ' + shown + ' want ' + type);
+      // The row's OWN `category` field, not only what the badge resolves it to.
+      // These are different things: `_catOfItem` can reclassify a row whose
+      // stored category is still 'Clothing', so the badge would look right while
+      // `row.category` lies — and surfaces downstream read that field directly
+      // (see the quick-add ghost test above, which asserts
+      // `ghostItem.category === 'Shelter'`), and `_insertAtCategoryStart`
+      // places the ghost by it, so a stale value also files it in the wrong
+      // group on reload.
+      if (row.category !== cat) fieldWrong.push(name + ': ' + row.category + ' want ' + cat);
+    });
+    t.assert(catWrong.length === 0,
+      'a packed placeholder rehydrates under its REAL category, not Clothing'
+      + (catWrong.length ? ' — wrong: ' + catWrong.join('; ') : ''));
+    t.assert(typeWrong.length === 0,
+      'a packed placeholder keeps the Counts-As its row was showing'
+      + (typeWrong.length ? ' — wrong: ' + typeWrong.join('; ') : ''));
+    t.assert(fieldWrong.length === 0,
+      "the rehydrated row's own category field is truthful too, not just the resolved badge"
+      + (fieldWrong.length ? ' — wrong: ' + fieldWrong.join('; ') : ''));
+
+    /* The replay above covers the READ repair — ghosts already in storage. The
+       WRITE path needs its own pin, or a builder that stopped storing `sub`
+       entirely would pass every assertion here: the repair re-derives the sub
+       from the layer regardless of what the writer saved, so a newly packed
+       row would be silently under-specified and only break once the read
+       repair was itself changed. These are the two halves of one contract. */
+    const sbWrite = buildSandbox({ gear: [] });
+    sbWrite.sandbox.gearPackChecklistMutation('toggle', {
+      name: 'Headlamp',
+      item: { name: 'Headlamp', _layer: sbWrite.sandbox.LAYERS.light },
+      missing: true,
+      inCloset: false,
+      category: undefined,
+      layer: 'light',
+      countsAs: 'worn',
+    });
+    const written = JSON.parse(sbWrite.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!!written['Headlamp'], 'PRECONDITION: the toggle registered a ghost at all');
+    t.assert(written['Headlamp'].cat === 'Essentials',
+      'a NEWLY packed ghost stores its real category (got ' + written['Headlamp'].cat + ')');
+    t.assert(written['Headlamp'].sub === 'Headlamp',
+      'a newly packed ghost stores its canonical sub, so the reclassification survives a reload'
+      + ' (got ' + JSON.stringify(written['Headlamp'].sub) + ')');
+    t.assert(written['Headlamp'].weightType === 'worn',
+      'a newly packed ghost stores the Counts-As the row was showing (got '
+      + JSON.stringify(written['Headlamp'].weightType) + ')');
+
+    /* And no ghost-writing call site may hand the builder a bare 'Clothing'
+       literal as a category again. `_ghostPayload` defends itself — it reads
+       the row's own object before the seed — so this literal is currently
+       redundant rather than harmful, which is exactly why it is worth pinning:
+       a redundant wrong-looking default is what the next writer treats as the
+       pattern to copy. */
+    const widgetSrcGhost = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    const clothingSeeds = (widgetSrcGhost.match(/category:[^\n]*\|\| 'Clothing'/g) || []).length;
+    t.assert(clothingSeeds === 0,
+      "no caller seeds a ghost's category from a bare 'Clothing' literal (found " + clothingSeeds + ')');
 
     /* The Counts-As is ONE decision with ONE reader. Four surfaces used to
        re-derive it, and each re-derived it slightly differently — a preview
@@ -6119,6 +6268,72 @@ async function runTests() {
       'the pill persists through the one writer');
     t.assert(!/window\.lastApiResult\.totalList\[wi\]\.weightType = nextType/.test(widgetSrc),
       'and no longer writes the Counts-As into the trip result, which is re-fetched');
+  });
+
+  await tester.group('a packed placeholder never claims "In your closet"', (t) => {
+    /* User report: every packed NOT-IN-CLOSET row carried BOTH badges at once —
+       "NOT IN CLOSET" from `_packedRowBadges` and "In your closet" from the
+       popover's `metaHtml`, which printed it unconditionally on the packed-row
+       popover. Measured on the built app: the two sat in the same dialog, a few
+       lines apart, saying opposite things about the same item.
+
+       The sibling popovers already guarded it: the recommendation row gates on
+       `match`, and the quick-add row may print it unconditionally because its
+       subject IS a closet candidate (a quick-add candidate is by definition one
+       the user owns) — so that copy is CORRECT and must not be "fixed" into
+       disappearing. Only the packed-row copy was missing the guard.
+
+       Driven through `_buildItems` (the exported function that owns the
+       packed-row popover) rather than a full mount: the rule under test is a
+       render rule about ONE row, and a full mount makes the measurement depend
+       on which rows the pack happens to plan for the weather — so a fixture
+       change elsewhere could silently stop measuring this at all. */
+    const sb = buildSandbox({ gear: [] });
+    const ghostRow = {
+      _name: 'Headlamp', name: 'Headlamp', category: 'Essentials', weight: 60,
+      _ghost: true, packed: true, _layer: sb.sandbox.LAYERS.light,
+    };
+    const ownedRow = {
+      _name: 'Rain Shell', name: 'Rain Shell', category: 'Clothing', weight: 320,
+      _layer: sb.sandbox.LAYERS.shell,
+    };
+    const html = sb.sandbox._buildItems(
+      { Essentials: [ghostRow], Clothing: [ownedRow] },
+      ['Headlamp', 'Rain Shell'], {}, [], null, false, null, {});
+
+    // Slice a row by its OWN boundaries rather than by a fixed depth: the
+    // popover's nesting depth is not a contract, and a fixed slice would
+    // silently measure a neighbour instead.
+    const rowSlice = (name) => {
+      const i = html.indexOf('data-gp-item="' + name + '"');
+      if (i === -1) return '';
+      const j = html.indexOf('data-gp-item="', i + 10);
+      return html.slice(i, j === -1 ? html.length : j);
+    };
+    const ghostPop = rowSlice('Headlamp');
+    const ownedPop = rowSlice('Rain Shell');
+
+    t.assert(ghostPop.indexOf('data-gp-item="Headlamp"') !== -1,
+      'PRECONDITION: the packed placeholder actually rendered (else this group measures nothing)');
+    t.assert(/NOT IN CLOSET/.test(ghostPop),
+      'PRECONDITION: it still carries NOT IN CLOSET — the other half of the contradiction');
+    t.assert(ghostPop.indexOf('In your closet') === -1,
+      'a packed placeholder does NOT also claim "In your closet"');
+    t.assert(ownedPop.indexOf('In your closet') !== -1,
+      'an OWNED row still claims "In your closet" — the guard did not over-reach');
+
+    /* And the bulk path. `packAll`'s ghostMeta recorded none of cat/sub/
+       weightType, so a Pack All filed every placeholder under Clothing AND reset
+       every Worn/Consumable row to Carry — while packing the same rows one at a
+       time did neither. That asymmetry is what made the report look random
+       ("recurrent" rather than constant). */
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(/countsAs: _rowCountsAs\(gname, gm,/.test(widgetSrc),
+      'Pack All records each row Counts-As, so a bulk pack cannot reset its type');
+    t.assert(!/category: gm\.category \|\| \(gm\._layer && gm\._layer\.cat\) \|\| 'Clothing'/.test(widgetSrc),
+      "Pack All no longer seeds the category from a bare 'Clothing' literal");
+    t.assert(/category: _catOfItem\(gm\)/.test(widgetSrc),
+      'Pack All records the RESOLVED category, like the row checkbox does');
   });
 
   await tester.group('Counts-as pill stays on ONE row: min-width + nowrap, never a fixed width', (t) => {
@@ -11931,22 +12146,28 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'derived rows land inside the Cook & Hydration group');
 
-    // ALL THREE derived rows must share ONE sub-section — the first row's
-    // (Food Rations) indentation is the correct one (user: "make sure the
-    // indentation of all the rows is correct. the first one is the correct
-    // one in this case"). Water Carry / Electrolyte Tabs used to fall
-    // through to flatRows (no section padding → visibly misaligned) because
-    // their accessory layer matched no Cook canonical sub; they now bucket
-    // under 'Food' like Food Rations. The flat-row escape leaves a
-    // `</div></div></div></div><div class="gp-item` boundary (row end +
-    // section close + next flat row) inside the section→chips slice.
+    // Each derived row carries its OWN taxonomy sub (user: "they should be cook
+    // & hydration items, with subsection as nutrition or as hydration"), and
+    // that sub drives BOTH the section and the caption. They read
+    // "Accessory · Detail" before because the widget pinned every derived row to
+    // LAYERS.food to force ONE shared section, and a forced layer cannot reach
+    // the caption (_subCaption reads the row's own subcategory). The forcing is
+    // gone, so section and caption can no longer disagree.
     // Scoped to the COOK group (other groups have their own chip rows).
-    const secToChips = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Food"'), cookGroup.indexOf('gp-sub-empty-row'));
-    t.assert(secToChips.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && secToChips.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'Water Carry + Electrolyte Tabs sit INSIDE the Food sub-section with Food Rations');
+    const hydSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Hydration"'), cookGroup.indexOf('data-gp-sub="Nutrition"'));
+    const nutSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Nutrition"'), cookGroup.indexOf('data-gp-sub="Food"'));
+    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') !== -1
+      && hydSec.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && hydSec.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'Water Carry + Electrolyte Tabs sit in the Hydration sub-section');
+    t.assert(cookGroup.indexOf('data-gp-sub="Nutrition"') !== -1
+      && nutSec.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
+      'Food Rations sits in the Nutrition sub-section');
+    const secToChips = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Hydration"'), cookGroup.indexOf('gp-sub-empty-row'));
+    t.assert(secToChips.indexOf('Accessory · Detail') === -1,
+      'no derived row falls back to the accessory caption any more');
     t.assert(secToChips.indexOf('</div></div></div></div><div class="gp-item') === -1,
-      'no derived row falls out of the Food section into flatRows (same indentation)');
+      'no derived row falls out of its section into flatRows (same indentation)');
 
     // AUTO badge — each derived row carries it twice (row badge + the
     // detail-popover badge), so 3 rows × 2 = 6.
@@ -11957,13 +12178,21 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
     // by the Water marker ± the row's inline width, not the next gp-item).
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
-    const waterRow = html.slice(waterIdx - 150, waterIdx + 900);
+    // Wide enough to include the row's own strip/checkbox chrome (the layer
+    // strip renders BEFORE the data-gp-item marker).
+    const waterRow = html.slice(waterIdx - 400, waterIdx + 900);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
     const foodIdx = html.indexOf('data-gp-item="Food Rations 0.28kg"');
     const foodRow = html.slice(foodIdx - 150, foodIdx + 900);
     t.assert(foodRow.indexOf('gp-checked') === -1,
       'Food Rations renders UNpacked by default (nothing auto-packed)');
+    t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,
+      'the Water Carry row captions itself from its sub, not the accessory fallback');
+    t.assert(foodRow.indexOf('gp-sub">Nutrition<') !== -1,
+      '...and the Food Rations row reads Nutrition');
+    t.assert(waterRow.indexOf('data-gp-layer="bottle"') !== -1,
+      'the strip wears the layer its own sub classifies to (bottle), not accessory');
     t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,
       'derived rows count as Consumable (consumable weightType)');
     t.assert(waterRow.indexOf('1.00 kg') !== -1,
@@ -13946,6 +14175,43 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     }());
   });
 
+  await tester.group('the Counts-As a row presents is ONE owner, asked by all three callers', (t) => {
+    // The structural half of "a Worn row stays Worn when it is packed" (the
+    // behavioural half is in GearPackCore.tests.js, which owns `_rowCountsAs`).
+    //
+    // It has to be pinned here because the defect was INVISIBLE in output: the
+    // pill rendered whatever it computed and the pack stored whatever it
+    // computed, so both halves were perfectly self-consistent while disagreeing
+    // with each other. No markup assertion can see that. What can be asserted is
+    // OWNERSHIP - one resolver, and no private second spelling of the question
+    // sitting beside it.
+    const recRow = renderSrc.slice(renderSrc.indexOf('function _buildItems('),
+      renderSrc.indexOf('function _buildQuickAddBar'));
+    t.assert((renderSrc.match(/_rowCountsAs\(/g) || []).length === 1,
+      'the renderer has exactly ONE _rowCountsAs call site, so a second private copy cannot hide beside it (got '
+        + (renderSrc.match(/_rowCountsAs\(/g) || []).length + ')');
+    t.assert(recRow.indexOf("mCountsAs === 'worn'") === -1,
+      "the renderer holds no private \"is this row worn\" spelling beside it - a "
+        + 'second copy is what let the row and the pack disagree');
+    t.assert(/countsAs: _rowCountsAs\(itemName, matchItem, \{[\s\S]{0,240}?hasClosetMatch: matchIsCloset/.test(mjsSrc),
+      'the checkbox hands the pack the SAME answer the pill painted');
+    t.assert(/var curType = _rowCountsAs\(/.test(mjsSrc),
+      "and the pill's own cycle starts from it too - otherwise the first click on "
+        + 'a heuristic-Worn row stored a no-op and the row needed two clicks');
+    // The renderer must not reach past the seam for the heuristic itself, and
+    // the TOOLTIP must not ask the question a second time — it states the same
+    // value the pill was just handed, so there is nothing left to disagree.
+    t.assert(recRow.indexOf('WORN_LAYER_CLS') === -1,
+      'the renderer holds no copy of the worn-layer table at all');
+    t.assert(/mRowCountsAs === 'worn' \? 'Worn on body'/.test(recRow)
+      && /mRowCountsAs === 'consumable' \? 'Eaten on the trip'/.test(recRow),
+      'the row TOOLTIP states the ROLE the pill shows — including the third',
+      + 'state, which it previously had no wording for at all');
+    t.assert(!/WORN_LAYER_CLS\[/.test(mjsSrc),
+      'and neither does the widget module \u2014 swap carried a private copy of the '
+        + 'same table, so a swapped worn layer lost its Counts-As too');
+  });
+
   await tester.group('PR-GP-3: an ABSENT strategy key means `manual` (the honest first-run state)', (t) => {
     // The change under test: only the meaning of an ABSENT key moved. Manual is
     // the only mode that makes no claim about the trip, needs no forecast, and
@@ -14375,6 +14641,44 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    every day trip now. The row carries the catalog's own grams.
     t.assert(!/~0 g/.test(d.group) && !/>0<\/span>/.test(d.group),
       'no carry row renders as 0 g');
+  });
+
+// Audit 9.1q: the rendered contrast + touch-target audit measured four
+  // control families at 19-28px tall - the category tabs, the "+ Add gear"
+  // sub-section chips, the strategy chip and the weather-rules disclosure -
+  // with no enclosing row to fall back on. The decision was to extend the tap
+  // area and keep the look, and these pins are what keeps it from regressing:
+  // the browser probe that found it is gitignored, so nothing else would.
+  await tester.group('Gear Pack: tap area vs visual size (audit 9.1q)', (t) => {
+    // 1. One expander, covering all four families. A control added to the
+    //    selector list but not to the pseudo-element rule would get
+    //    `position:relative` and no target at all.
+    t.assert(/\.cat-tab, \.gp-sub-chip, \.gp-strat-chip, \.gp-pc-disclose \{ position:relative; \}/.test(mjsSrc),
+      'all four small-control families get a positioning context');
+    t.assert(/\.cat-tab::after, \.gp-sub-chip::after, \.gp-strat-chip::after, \.gp-pc-disclose::after \{/.test(mjsSrc),
+      'the expander pseudo-element covers the same four families');
+
+    // 2. The expander is 44px tall and paints nothing.
+    t.assert(/::after \{ content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY\(-50%\); \}/.test(mjsSrc),
+      'the expander is transparent, absolutely positioned and 44px tall');
+    t.assert(!/::after \{[^}]*\bwidth:44px/.test(mjsSrc),
+      'the expander stays VERTICAL only - a square 44x44 box would overlap');
+    t.assert(!/::after \{[^}]*\bmin-width:44px/.test(mjsSrc),
+      'the chips beside it in these horizontal rows and steal their taps');
+
+    // 3. The category tab strip is a SCROLL CONTAINER, and overflow clips hit
+    //    testing: the expander was in the CSS and absent from the browser until
+    //    the scroll port was grown. Measured in Chromium - the port is the
+    //    border box minus the borders minus the ~20px horizontal scrollbar, so
+    //    the padding is asymmetric and the negative margin is what keeps the
+    //    strip exactly as tall on screen as it was before.
+    t.assert(/\.gp-category-tabs \{[^}]*padding:20px 3px 30px; margin:-22px 0; overflow-x:auto;/.test(mjsSrc),
+      'the tab strip gives its scroll port room for the expander');
+
+    // 4. The unchecked checkbox edge is its only affordance, so the boundary
+    //    has to clear 3:1 against the row (measured 4.07:1 after the raise).
+    t.assert(/\.gp-cb \{[^}]*border:2px solid rgba\(255,255,255,0\.42\)/.test(mjsSrc),
+      'the unchecked pack checkbox has a visible edge');
   });
 
   return tester.report();

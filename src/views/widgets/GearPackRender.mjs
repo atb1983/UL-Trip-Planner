@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1172,7 +1172,11 @@ function _tierWord(which) {
       for (var mi = 0; mi < catMissing.length; mi++) {
         var m = catMissing[mi];
         var match = m._closetMatch || null;
-        var mWornCls = WORN_LAYER_CLS[m._layer.cls] === 1;
+        // The tooltip used to carry its OWN question: a boolean "is this a
+        // worn-layer row" that the pill did not consult, and it had no third
+        // state at all — so it said "Carried in pack" about a freeze-dried meal
+        // that the pill was about to call something else. The tooltip now states
+        // the ROLE the pill shows, from the same one answer.
         var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
         var _wo = _getWeightOverrides();
         if (_wo && _wo[m._name] != null) mWt = Number(_wo[m._name]) || 0;
@@ -1188,23 +1192,33 @@ function _tierWord(which) {
            the packed row read it through `_checklistKeyFor` — two spellings of
            one lookup, so a row whose stored key was not byte-identical to its
            rendered name showed one Counts-As on the recommendation row and a
-           DIFFERENT one the moment it was packed. `_countsAs` also prefers the
-           stored choice over the item's own `weightType`, which is what lets a
-           ghost keep what the reader picked for it. */
-        var mCountsAs = _countsAs(wornRowKey, match || m);
-        /* A recommendation row with no closet match has no item to carry a
+           DIFFERENT one the moment it was packed. `_countsAs` inside
+           `_rowCountsAs` also prefers the stored choice over the item's own
+           `weightType`, which is what lets a ghost keep what the reader picked
+           for it.
+
+           A recommendation row with no closet match has no item to carry a
            `weightType`, so the layer heuristic (`mWornCls`) is the ONLY default
-           it has. It is used ONLY as a fallback for a name with no stored
-           choice — never to overrule one, which is what let a row read Worn on
-           the recommendation and Carry the moment it was packed. */
-        var mIsWorn = mCountsAs === 'worn'
-          || (mCountsAs === 'carry' && !match && mWornCls);
+           it has. `_rowCountsAs` is where that heuristic lives — ONE answer,
+           asked here, by the pill's own cycle, and again when the row is packed
+           and becomes a ghost. It is used ONLY as a fallback for a name with no
+           stored choice, never to overrule one, which is what let a row read
+           Worn on the recommendation and Carry the moment it was packed. */
+        var mRowCountsAs = _rowCountsAs(wornRowKey, match || m, {
+          hasClosetMatch: !!match,
+          layerCls: m._layer && m._layer.cls
+        });
+        var mIsWorn = mRowCountsAs === 'worn';
         // The pill's own vocabulary (countsAsPill) — a worn-by-clothing row is
         // 'worn' even when the persisted Counts-As says 'carry'.
-        var mPill = countsAsPill(mIsWorn ? 'worn' : mCountsAs);
+        var mPill = countsAsPill(mRowCountsAs);
         var mTitle = match
           ? 'In your gear closet — not packed. Click Pack to add it.'
-          : 'Not found in your gear closet. Click to add. (' + (mWornCls ? 'Worn on body' : 'Carried in pack') + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
+          : 'Not found in your gear closet. Click to add. (' + (
+              mRowCountsAs === 'worn' ? 'Worn on body'
+                : mRowCountsAs === 'consumable' ? 'Eaten on the trip'
+                  : 'Carried in pack')
+            + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
         // Three-tier badges (user spec): red ⚠ REQUIRED for mandatory items,
         // yellow ✦ RECOMMENDED for auto-recommended, purple NOT IN CLOSET
         // for items the user doesn't own. The row carries the matching tint
@@ -1438,7 +1452,11 @@ function _tierWord(which) {
           // the SAME resolution, so a row and its own detail card cannot show
           // two different pictures of one item.
           '<span class="gp-thumb">' + _itemVisual(g, gCatKey, { cls: 'gp-item-visual' }) + '</span>' +
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
+          // Named, like its sibling two blocks up (the recommendation row
+          // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
+          // unnamed control to a screen reader, and this row shipped one on
+          // every pack item.
+          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(g._name == null ? '' : g._name)) + '">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
@@ -1470,7 +1488,15 @@ function _tierWord(which) {
                   (g.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
                   '<span class="gid-wt">' + wtStr + '</span>' +
                 '</div>' +
-                '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' +
+                // OWNED rows only. A ghost IS a packed NOT-IN-CLOSET
+                // placeholder, so this line contradicted the NOT IN CLOSET badge
+                // printed directly above it in the same popover — measured on
+                // the built app, every packed placeholder read "NOT IN CLOSET"
+                // and "In your closet" at once. The sibling sites already guard
+                // this (the recommendation row on `match`, the quick-add row
+                // because its subject IS a closet candidate); this copy was the
+                // one that never got the guard.
+                (g._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>') +
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
