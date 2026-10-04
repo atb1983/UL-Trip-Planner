@@ -270,6 +270,18 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   try {
     var raw = window.localStorage && window.localStorage.getItem(DESIGNER_DRAFT_KEY);
     if (!raw) {
+      // No local draft — try server fetch (PR-SEP-17) before giving up.
+      if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
+          if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
+              && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
+            try {
+              window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(serverDraft.data));
+            } catch (_) { /* quota — best-effort */ }
+            tdLoadMostRecentDraft(canvasEl);
+          }
+        }).catch(function (_) { /* offline/no session — fall through to toast */ });
+      }
       if (typeof window.globalShowToast === 'function') {
         window.globalShowToast('No saved draft found. Fill out the form to create one!', 'info');
       }
@@ -391,6 +403,19 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
   var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
   if (!raw) {
+    // No local draft — try server fetch (PR-SEP-17) before giving up.
+    if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+      window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
+        if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
+            && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
+          try {
+            window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(serverDraft.data));
+          } catch (_) { /* quota — best-effort */ }
+          // Re-enter to hydrate the newly cached draft
+          tdHydrateEditDraft(canvasEl);
+        }
+      }).catch(function (_) { /* offline/no session — fall through to toast */ });
+    }
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('No active trip found. Create a new trip to begin!', 'info');
     }
