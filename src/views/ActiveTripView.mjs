@@ -7353,8 +7353,11 @@ function atHydrateDeployBtn(canvas) {
       // amber attention tint until confirmed (scenario 1 amber → scenario 2
       // green once packedComplete lands and this CTA hides). The plain
       // amber default is kept for the no-warning hydrated state.
+      // Gear-only review (optional, no weather warnings) uses plain amber,
+      // not warn-amber (which signals weather MED advisories).
       if (redPending || counts.high > 0) wxCta.classList.add('warn-red', 'amber');
       else if (yellowOnly && !gearPending) wxCta.classList.add('emerald');
+      else if (gearOnly) wxCta.classList.add('amber');
       else if (gearPending) wxCta.classList.add('warn-amber', 'amber');
       else wxCta.classList.add('amber');
     }
