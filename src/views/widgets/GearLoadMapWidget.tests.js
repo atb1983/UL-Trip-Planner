@@ -499,6 +499,9 @@ const run = async () => {
       { name: 'Rain Shell', category: 'Clothing', weight: 320, layer: 'shell' },
       { name: 'Quilt 20F', category: 'Sleep', weight: 540, layer: 'bag' },
       { name: 'Food 3 days', category: 'Cook', weight: 2300, layer: 'food' },
+      /* A CORE block that is well clear of the 32px floor, so the cube-root ratio
+         check has a comparable pair left after the exemptions. */
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
       { name: 'Cook Set', category: 'Cook', weight: 800, layer: 'cookware' },
       { name: 'Canister 230g', category: 'Cook', weight: 200, layer: 'winter-fuel' },
       { name: 'Stove', category: 'Cook', weight: 90, layer: 'other' },
@@ -533,12 +536,15 @@ const run = async () => {
 
     /* SHAPE — the rule the flat figure could not state. Read each item's shape and
        drawn size back out of the markup, keyed by row. */
-    const shapeByName = {}, sizeByName = {};
-    (html.match(/data-row="([^"]*)" data-zone="[a-z]+" data-shape="([a-z]+)"[^>]*style="[^"]*width:([0-9.]+)px/g) || []).forEach((chunk) => {
+    const shapeByName = {}, sizeByName = {}, layByName = {};
+    (html.match(/data-row="([^"]*)" data-zone="[a-z]+" data-shape="([a-z]+)"[^>]*data-lay="([01])"[^>]*style="[^"]*width:([0-9.]+)px/g) || []).forEach((chunk) => {
       const nm = /data-row="([^"]*)"/.exec(chunk)[1];
       shapeByName[nm] = /data-shape="([a-z]+)"/.exec(chunk)[1];
+      layByName[nm] = /data-lay="([01])"/.exec(chunk)[1] === '1';
       sizeByName[nm] = parseFloat(/width:([0-9.]+)px/.exec(chunk)[1]);
     });
+    ok(Object.keys(shapeByName).length === itemsDrawn,
+      'every drawn item reports its shape AND its layout backend (' + Object.keys(shapeByName).length + ' of ' + itemsDrawn + ')');
     const shapes = Object.keys(shapeByName).map((n) => shapeByName[n]);
     ok(shapes.length > 0 && shapes.every((s) => ['fill', 'block', 'nest'].indexOf(s) !== -1),
       'every item carries one of the three packing shapes (' + shapes.join(',') + ')');
@@ -546,7 +552,25 @@ const run = async () => {
       'a loose quilt CONFORMS — drawn as a fill, not a box in a corner');
     ok(sizeByName['Quilt 20F'] >= 200,
       'and it spans the bag width (' + sizeByName['Quilt 20F'] + 'px)');
-    const solid = Object.keys(shapeByName).filter((n) => shapeByName[n] !== 'fill').map((n) => sizeByName[n]);
+    /* A `fill` and a LAID-ACROSS box are both exempt, for the SAME reason the
+       comment below gives: their width is the BAG's, not their own, so their
+       drawn width is not a size claim at all. `data-lay` is what says so now that
+       a base `block` can be laid across without being a fill. */
+    const solid = Object.keys(shapeByName).filter((n) => shapeByName[n] !== 'fill' && !layByName[n]).map((n) => sizeByName[n]);
+    /* WHAT LIES ACROSS THE WIDTH, and the zone decides as much as the shape does
+       (user report: "the items placed at the base are usually placed horizontally
+       across the width of the backpack"). */
+    ok(layByName['Quilt 20F'] === true, 'a conforming fill lies across the width wherever it lands');
+    ok(layByName['Food 3 days'] === true,
+      'and a base BLOCK is laid across too \u2014 the food bag rides the bottom and takes the width');
+    ok(layByName['Cook Set'] === false,
+      'while a CORE block keeps its own box \u2014 a cook kit stands against the spine, it is not laid flat');
+    /* AND THE WIDE ONES GET THE WIDE TREATMENT: a laid-across strip labels from
+       the left and puts its weight on the same line, because the full width makes
+       a centred two-line label read as a box again. */
+    ok(/\.glmpack-item\[data-shape="fill"\] \.glmpack-in,\n?\s*'\.glmpack-item\[data-lay="1"\] \.glmpack-in\{justify-content:flex-start/.test(SRC)
+      || /\.glmpack-item\[data-lay="1"\] \.glmpack-in\{justify-content:flex-start/.test(SRC),
+      'and a laid-across box takes the wide-strip label alignment, not the centred box one');
     /* `EDGE_FLOOR` is 32 in the shipped geometry, so the floor this asserts is
        32 \u2014 a smaller box is not "a bit small", it is the floor, and a check
        pinned to a stale 22 could not tell the two apart. */
@@ -572,11 +596,24 @@ const run = async () => {
        sized from its OWN heaviest row (so sizes are not comparable ACROSS zones).
        One pair rides in `base` and one in `core`. A linear scale is off by ~30%
        here, which is the whole difference between volume and weight. */
-    const g = { 'Food 3 days': 2300, 'Kestrel 48': 1100, 'Cook Set': 800, 'Canister 230g': 200 };
-    [['Food 3 days', 'Kestrel 48'], ['Cook Set', 'Canister 230g']].forEach(([a, b]) => {
-      /* A box pinned at the FLOOR is exempt, and the floor is 32 \u2014 the ratio of
-         two floored boxes is a measurement of the floor, not of mass. */
+    const g = { 'Tent 2P': 1800, 'Cook Set': 800 };
+    /* A SKIP COUNT, because exemptions can make a check vacuous, and this one
+       nearly was: the pair that used to run here were both exempt \u2014 the food bag
+       is now laid ACROSS the base so its width is the bag's, and the 200 g
+       canister is pinned at the 32px floor \u2014 so the ratio check was green while
+       comparing nothing. The guard below is what caught that. */
+    let pairsChecked = 0;
+    [['Tent 2P', 'Cook Set']].forEach(([a, b]) => {
+      /* THREE exemptions, and the third is the one this check used to be missing.
+         A box pinned at the FLOOR is exempt, because the ratio of two floored
+         boxes measures the floor and not mass; and a `fill` OR a LAID-ACROSS box
+         is exempt because its width is the BAG's, not its own \u2014 the guard
+         below only tested for presence and the floor, so the claim "among SOLID
+         boxes" was in the comment and not in the code, and it went green on a
+         full-width food bag compared against a 54px canister. */
       if (!sizeByName[a] || !sizeByName[b] || sizeByName[a] <= 32 || sizeByName[b] <= 32) return;
+      if (layByName[a] || layByName[b] || shapeByName[a] === 'fill' || shapeByName[b] === 'fill') return;
+      pairsChecked += 1;
       const want = Math.cbrt(g[a] / g[b]);
       const got = sizeByName[a] / sizeByName[b];
       ok(Math.abs(got - want) / want < 0.14,
@@ -584,31 +621,173 @@ const run = async () => {
         got.toFixed(2) + 'x, expected ' + want.toFixed(2) + 'x');
     });
 
-    /* DEPTH — inside a zone the heaviest row sits deepest (most negative
-       translateZ), because the spine is the BACK plane. Grouped through the model
-       rather than by parsing a name, so the weight is the real one. */
+    ok(pairsChecked >= 1,
+      'and at least one comparable pair SURVIVED the exemptions, so the ratio check is not vacuous (' + pairsChecked + ')');
+
+    /* ── PLACEMENT, as GEOMETRY rather than as prose ─────────────────────────
+       "we need to place them evenly" is a claim about where the boxes LAND, so it
+       is asserted from the drawn `left`/`top`/`width`, grouped into ROWS by their
+       own y. A row packed from `x = 0` leaves its whole slack on the right of the
+       bag; a row spread evenly leaves the SAME margin at both edges, and the
+       spacing between neighbours matches those margins (n cells make n+1 equal
+       gaps). Correcting for perspective would need a rendering pass, so the
+       assertion is on the PLANE coordinates the packer emits \u2014 which is exactly
+       the layer the defect was in. */
+    const placeByName = {};
+    (html.match(/data-row="([^"]*)"[^>]*style="[^"]*left:(-?[0-9.]+)px;top:(-?[0-9.]+)px;width:([0-9.]+)px;height:([0-9.]+)px/g) || []).forEach((chunk) => {
+      const nm = /data-row="([^"]*)"/.exec(chunk)[1];
+      const nums = chunk.match(/-?[0-9.]+(?=px)/g) || [];
+      placeByName[nm] = {
+        x: parseFloat(nums[0]), y: parseFloat(nums[1]),
+        w: parseFloat(nums[2]), h: parseFloat(nums[3])
+      };
+    });
+    ok(Object.keys(placeByName).length >= 5,
+      'every drawn item reports a position and a size (' + Object.keys(placeByName).length + ')');
+    /* `innerW` is the band's content width: the box is `BODY_W` 240 less `H_PAD` 5
+       at each edge. An item whose width IS that is a laid-across strip and owns
+       its own row, so it is not part of a spread. */
+    const H_PAD = 5, innerW = 240 - H_PAD * 2;
+    const rows = {};
+    Object.keys(placeByName).forEach((n) => {
+      const p = placeByName[n];
+      if (p.w >= innerW - 0.5) return;
+      /* GROUPED BY THE ROW'S CENTRE LINE, not by `top`. Cells in one row are
+         vertically CENTRED in it, so `top` differs between a 50px box and a 32px
+         box in the same row \u2014 while `top + h/2` is the row's own centre and is
+         therefore the same for every cell in it. Grouping by `top` spliced two
+         rows together and reported a 93px margin against 23px, which is a
+         measurement of the grouping and not of the layout. */
+      const key = (p.y + p.h / 2).toFixed(1);
+      (rows[key] || (rows[key] = [])).push(n);
+    });
+    const multi = Object.keys(rows).filter((k) => rows[k].length > 1);
+    ok(multi.length > 0, 'the definition drew at least one row of several items (' + multi.length + ')');
+    /* THE INVARIANT IS ON THE CELLS, NOT ON THE DRAWN BOXES, and that distinction
+       is the difference between an exact assertion and a vague one. A cell is
+       `max(drawn width, 44)`, because 44px is the tap floor and two adjacent hit
+       areas must not overlap \u2014 so the packer distributes the CELLS evenly and
+       centres each drawn box inside its own cell. Comparing the drawn edges would
+       therefore report up to 6px of wobble per side that is not a layout error at
+       all; the cell edges are exact. `GAP` is 2 and `MIN_HIT` is 44, both read
+       from the shipped values. */
+    const GAP = 2, MIN_HIT = 44;
+    const cell = (p) => {
+      const cw = Math.max(p.w, MIN_HIT);
+      return { l: p.x - (cw - p.w) / 2, r: p.x + p.w + (cw - p.w) / 2 };
+    };
+    multi.forEach((k) => {
+      const list = rows[k].map((n) => placeByName[n]).sort((a, b) => a.x - b.x);
+      const left = cell(list[0]).l - H_PAD;
+      const right = (H_PAD + innerW) - cell(list[list.length - 1]).r;
+      /* Both margins are the SAME number. The old left-packed row reported
+         right = `innerW - used` against left = 0. */
+      ok(Math.abs(left - right) <= 0.6,
+        'row at y=' + k + ' is spread EVENLY across the bag (left margin ' +
+        left.toFixed(1) + 'px, right ' + right.toFixed(1) + 'px)');
+      ok(left > 0.4, 'and it is not merely centred at zero width (' + left.toFixed(1) + 'px of slack shared)');
+      /* And every inter-cell gap equals those margins plus the 2px minimum, which
+         is what "evenly" means beyond "not left-packed": n cells make n+1 gaps
+         of the SAME size. */
+      const gaps = [];
+      for (let i = 1; i < list.length; i++) gaps.push(cell(list[i]).l - cell(list[i - 1]).r);
+      ok(gaps.every((g) => Math.abs(g - (left + GAP)) <= 0.6),
+        'and its CELLS are evenly spaced too (' + gaps.map((g) => g.toFixed(1)).join(', ') +
+        ' against an expected ' + (left + GAP).toFixed(1) + 'px)');
+      /* A single-item row still lands mid-bag rather than against the left edge. */
+      if (list.length === 1) {
+        ok(Math.abs(left - right) <= 0.6, 'a lone item in its own row is centred, not stuck left');
+      }
+    });
+
+    /* ONE DEPTH, and this is the reverse of what it used to assert. The rule was
+       a per-item RAMP \u2014 heaviest against the back panel, lightest out at the
+       shell \u2014 so a zone's contents were fanned across the bag's whole 118px of
+       depth. The intent was right and the geometry was wrong (user report: "the
+       items displayed inside the backpack are like placed in an accordeon, all
+       the items should be placed in the same Z position as. deep as it is
+       allowed"). A real pack has ONE depth: gear goes in, it is pushed back, and
+       what you see looking into the bag is one layer of things against the back
+       panel. So the assertion is now an EQUALITY across every item in the bag,
+       read out of the markup, plus the geometric bound that makes "as deep as it
+       is allowed" true rather than merely stated. */
     const zByName = {};
     (html.match(/class="glmpack-item[^"]*"[^>]*data-row="([^"]*)"[^>]*style="[^"]*translateZ\((-?[0-9.]+)px\)/g) || []).forEach((chunk) => {
       zByName[/data-row="([^"]*)"/.exec(chunk)[1]] = parseFloat(/translateZ\((-?[0-9.]+)px\)/.exec(chunk)[1]);
     });
+    const zs = Object.keys(zByName).map((n) => zByName[n]);
+    ok(zs.length >= 5, 'several items were drawn to compare depths (' + zs.length + ')');
+    const depths = [...new Set(zs.map((z) => z.toFixed(2)))];
+    ok(depths.length === 1,
+      'every item in the bag sits at ONE depth \u2014 no accordion (' + depths.join(', ') + ')');
+    const z0 = zs[0];
+    /* NEGATIVE is the back (`.glmpack-f-back` is at `translateZ(-pd/2)`), so
+       "against the spine" is a NEGATIVE z, not a large magnitude. A magnitude
+       test cannot tell the two apart, which is how the heaviest row ended up
+       drawn nearest the OUTER shell while the suite was green. */
+    ok(z0 < 0, 'and that one depth is against the BACK panel, not the outer shell (' + z0.toFixed(1) + 'px)');
+    /* "AS DEEP AS IT IS ALLOWED": the back panel is at -pd/2 = -59, and the
+       largest box the geometry can draw is `EDGE_MAX` = 54 across, so its centre
+       may not sit deeper than -59 + 27. Asserted as the BOUND rather than as -29,
+       because -29 is a consequence of two other constants and a check pinned to
+       the arithmetic would pass through a change that pushed items through the
+       panel. */
+    const panel = -118 / 2, limit = panel + 54 / 2;
+    ok(z0 >= limit, 'which is as deep as the largest box allows, still inside the panel (' + z0.toFixed(1) + ' >= ' + limit.toFixed(1) + ')');
+    ok(z0 >= panel, 'and never through the back panel itself (' + z0.toFixed(1) + ' >= ' + panel.toFixed(1) + ')');
+    /* The band caption rides that SAME plane, which is what stops it covering an
+       item as the pack turns \u2014 at the same z the two cannot converge. */
+    const caps = (html.match(/--glm-cap-z:(-?[0-9.]+)px/g) || []).map((s) => parseFloat(s.slice(12)));
+    ok(caps.length === 3 && caps.every((z) => Math.abs(z - z0) < 0.2),
+      'and each band caption rides that one plane, so it cannot converge on an item (' + caps.join(', ') + ')');
+    /* THE HEAVIEST IS STILL MARKED, and by WEIGHT rather than by position: the
+       mark used to be "index 0 of this band's boxes", which stopped meaning
+       "heaviest" the moment the base began laying its blocks across the bottom
+       before the rows. Derived from the model, so the weight is the real one. */
+    const heavyByName = {};
+    (html.match(/class="glmpack-item[^"]*"[^>]*data-row="([^"]*)"[^>]*data-heavy="([01])"/g) || []).forEach((chunk) => {
+      heavyByName[/data-row="([^"]*)"/.exec(chunk)[1]] = /data-heavy="([01])"/.exec(chunk)[1] === '1';
+    });
     const byZone = {};
-    m.rows.forEach((r) => { if (zByName[r.name] != null) (byZone[r.zone] || (byZone[r.zone] = [])).push({ n: r.name, z: zByName[r.name], w: r.weightG }); });
+    m.rows.forEach((r) => { if (heavyByName[r.name] != null) (byZone[r.zone] || (byZone[r.zone] = [])).push(r); });
     let zonesChecked = 0;
     Object.keys(byZone).forEach((zone) => {
       const list = byZone[zone];
-      if (list.length < 2) return;
+      if (!list.length) return;
       zonesChecked += 1;
-      const heaviest = list.reduce((a, r) => (r.w > a.w ? r : a), list[0]);
-      /* NEGATIVE is the back (`.glmpack-f-back` is at `translateZ(-pd/2)`), so
-         "hard against the spine" is the SMALLEST z \u2014 not the largest magnitude.
-         A magnitude test cannot tell the two apart, which is how the heaviest row
-         ended up drawn nearest the OUTER shell while the suite was green. */
-      const againstBack = list.reduce((a, r) => (r.z < a.z ? r : a), list[0]);
-      ok(heaviest.n === againstBack.n, zone + ': the heaviest item sits against the spine, at the lowest depth (' + heaviest.n + ')');
-      const spread = Math.max.apply(null, list.map((r) => r.z)) - Math.min.apply(null, list.map((r) => r.z));
-      ok(spread > 10, zone + ': the items sit at genuinely different depths (spread ' + spread.toFixed(1) + 'px)');
+      const heaviest = list.reduce((a, r) => (r.weightG > a.weightG ? r : a), list[0]);
+      ok(heavyByName[heaviest.name] === true,
+        zone + ': the heaviest item really is the one marked (' + heaviest.name + ', ' + heaviest.weightG + ' g)');
+      const others = list.filter((r) => r !== heaviest && r.weightG < heaviest.weightG);
+      ok(others.every((r) => heavyByName[r.name] !== true),
+        zone + ': and nothing lighter than it is marked as the heavy one');
     });
-    ok(zonesChecked >= 2, 'at least two zones had several items to compare depths in (' + zonesChecked + ')');
+    ok(zonesChecked >= 2, 'the heavy mark was checked in several zones (' + zonesChecked + ')');
+    /* THE MARK IS DERIVED FROM WEIGHT, not from a position \u2014 and this fixture is
+       built so the two answers COULD differ. Note honestly what it does and does
+       not prove: the scene sorts a band's boxes by weight descending before this
+       point, so "index 0 of this band" happens to BE the heaviest today and a
+       regression to index-based marking would pass every assertion here. What the
+       explicit maximum buys is that the mark no longer DEPENDS on that sort, and
+       what this fixture pins is that the marked row is the heaviest one \u2014 the
+       base's heaviest is a `nest` here while its only laid-across item is 30\u00d7
+       lighter, so the mark cannot be reading the first thing drawn. */
+    const trickW = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
+        { name: 'Tool Roll', category: 'Other', weight: 3000, layer: 'accessory' },
+        { name: 'Light Food', category: 'Cook', weight: 100, layer: 'food' }],
+      packed: { 'Kestrel 48': true, 'Tool Roll': true, 'Light Food': true }, dict: true
+    });
+    const twm = trickW.buildModel();
+    const twh = trickW.bodyHtml(twm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const twHeavy = {};
+    (twh.match(/class="glmpack-item[^"]*"[^>]*data-row="([^"]*)"[^>]*data-heavy="([01])"/g) || []).forEach((chunk) => {
+      twHeavy[/data-row="([^"]*)"/.exec(chunk)[1]] = /data-heavy="([01])"/.exec(chunk)[1] === '1';
+    });
+    ok(twHeavy['Light Food'] === false && twHeavy['Tool Roll'] === true,
+      'the heavy mark follows the WEIGHT, not the position \u2014 the laid-across food bag is drawn first and the 3 kg tool roll is still the heavy one');
+    ok(/data-heavy="1"[^>]*data-lay="1"/.test(twh) === false,
+      'and nothing laid across is marked heavy in that fixture');
 
     /* THE POINTER RULE, at string level (the browser probe asserts it computed):
        the rig is the ONE owner of "the scene is decoration", and the items take
@@ -629,7 +808,7 @@ const run = async () => {
     ok(!/data-zone="[a-z]+>/.test(html),
       'every data-zone attribute is closed — an unterminated one swallows the rest of the tag',
       (html.match(/data-zone="[a-z]+>/g) || [])[0]);
-    console.log('  ✓ the one orbitable view: same rows, shapes, derived height, deepest-is-heaviest');
+    console.log('  ✓ the one orbitable view: one depth, base laid across, rows spread evenly');
   }
 
   /* ── 14. the LOAD CENTRE, and what the header claims about it ──────────────
@@ -1123,14 +1302,18 @@ const run = async () => {
       'and it is NEVER stretched to fit \u2014 `meet`, so the worst case is letterboxing');
     ok(!/viewBox="0 0 \d+ \d+" preserveAspectRatio="none"/.test(dogSrc),
       'never `none`, which is the stretch that produced the report');
-    ok(/\.glmpack-figure\[data-figure="companion"\]\{flex:0 0 auto;flex-direction:column/.test(SRC),
-      'the companion figure is a COLUMN, so the dog can be as wide as the layer');
-    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{flex:0 0 var\(--glm-figh,68px\);/.test(SRC),
-      'with the silhouette sized by the DOG\u2019s height, not the person\u2019s width');
-    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{[^}]*width:100%;/.test(SRC),
-      'and at 100% of the layer width \u2014 the width the person cannot spare');
-    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figchips\{flex:0 0 var\(--glm-dogch,44px\)/.test(SRC),
-      'and its chips stacked UNDER it rather than beside it');
+    ok(/\.glmpack-figure\[data-figure="companion"\]\{flex:0 0 auto;\}/.test(SRC),
+      'the companion block does not shrink, so a tight band cannot squash the dog');
+    /* THE DOG'S BOX IS FLEXIBLE WIDTH, FIXED MEANING. `flex:1 1 auto` is what
+       makes it landscape: the box is whatever the layer has left after the chip
+       column, which is always wider than it is tall, rather than the person's
+       fixed 56px portrait column. */
+    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{flex:1 1 auto;width:auto;/.test(SRC),
+      'the dog\u2019s box takes the width the layer has left instead of the person\u2019s 56px column');
+    ok(/\.glmpack-figure\[data-figure="companion"\] \.glmpack-figsil\{[^}]*height:100%;\}/.test(SRC),
+      'and is as tall as the block, so the two cannot describe different heights');
+    ok(/\{flex:1 1 auto;width:auto;[^}]*min-width:0/.test(SRC),
+      'with `min-width:0`, without which a flex item refuses to go below its content width');
     ok(!/figcomp\{display:none/.test(SRC),
       'no width folds the dog away, because width was never what it cost');
     ok(!/@media \(max-width:820px\)\{\.glmpack-bodyring\{display:none;\}\}/.test(SRC),
@@ -1386,14 +1569,39 @@ const run = async () => {
     ok(figNeed(emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both' })) === 0,
       'and a pack with nothing worn and nothing packed for asks for NO extra scene at all');
     const dogH = Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
-    const dogChips = Number((/data-figure="companion"[^>]*--glm-dogch:(\d+)px/.exec(html) || [])[1] || 0);
-    /* The dog's block is the DRAWING plus its stacked chips, and the chips number
-       must be the same `chipsNeed` the person's height came from \u2014 two numbers
-       for one set of chips is how a figure ends up taller than its scene. */
-    ok(dogH === 68, 'the dog is boxed as a dog \u2014 its own landscape 68px (' + dogH + 'px)');
-    ok(dogChips === 2 * 44 + 3, 'and its two stacked chips are measured, not guessed (' + dogChips + 'px)');
-    ok(figNeed(html) >= dogH + dogChips + 116,
-      'so the scene is tall enough for the drawing AND the chips under it (' + figNeed(html) + ')');
+    /* THE AGE-OLD TRAP, PINNED: the block is `max(drawing floor, chips need)`,
+       and BOTH the scene height and the figure height come from that ONE number.
+       Two numbers for one block is how a figure ends up taller than its scene. */
+    ok(dogH === 2 * 44 + 3, 'the dog\u2019s block is the CHIPS\u2019 own need, not a guess (' + dogH + 'px)');
+    ok(dogH > 68, 'and two chips really do drive it past the drawing\u2019s floor (' + dogH + ' > 68)');
+    /* THE SCENE IS TOLD THE FIGURE'S OWN NUMBER. `figuresNeed` and `figureHtml`
+       both call `dogBlockH`, so the block cannot be 91px in the markup and 68px
+       in the stage's height budget \u2014 which is how a figure ends up drawn taller
+       than the scene that is supposed to hold it. A fixture whose chips drive the
+       block past the floor is the only one where the two can disagree. */
+    /* THE SCENE IS TOLD THE FIGURE'S OWN NUMBER, and the assertion is an EQUALITY
+       rather than a `>=`: the two kits here differ ONLY by the companion rows
+       (the dog gear is packed, not worn, so the person's figure is identical), so
+       the difference between their needs is exactly the companion block plus its
+       caption and note. `figuresNeed` and `figureHtml` both call `dogBlockH`;
+       a scene that kept its own 68px estimate while the figure drew a 91px block
+       is precisely how a figure ends up taller than the scene holding it. */
+    ok(figNeed(html) - figNeed(ndh) === 6 + 15 + dogH + 16,
+      'and the difference is EXACTLY the dog block plus its caption and note (' +
+      (figNeed(html) - figNeed(ndh)) + ' vs ' + (6 + 15 + dogH + 16) + ')');
+    /* ONE SET OF CHIPS, ONE NUMBER: a fixture whose chips need the same height
+       must produce the same dog block whether or not the person is drawn. */
+    const dogOnly = makeWorld({
+      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
+        { name: 'Dog Harness', category: 'Companion', weight: 210, layer: 'dog', packZone: 'base' }],
+      packed: { 'Kestrel 48': true, 'Dog Harness': true }, dict: true
+    });
+    const dom = dogOnly.buildModel();
+    const doh = dogOnly.bodyHtml(dom, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(doh) || [])[1] || 0) === 68,
+      'and with ONE companion chip it is the drawing\u2019s floor (68px), because 44 < 68');
+    ok(figNeed(doh) === 68 + 15 + 16 + 6,
+      'the scene then asks for exactly that block plus its caption and note (' + figNeed(doh) + ')');
 
     /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR, and the PACKED row is the
        half that proves it: the key is the LAYER the engine derived, so a

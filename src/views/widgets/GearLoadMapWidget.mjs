@@ -316,10 +316,12 @@ function zoneLabel(id) {
 
    CSS 3D, deliberately, and honestly: the app ships Leaflet and nothing else, so
    a WebGL dependency for one read-only popup is not a trade worth making. What
-   this genuinely gives is DEPTH ORDERING — the heaviest item in a zone is placed
-   hard against the back panel, i.e. against your spine — plus a real orbit. What
-   it does NOT give is lighting, shadows or perspective-correct texture, so nothing
+   this genuinely gives is a real ORBIT of a real packing plan — plus the one
+   depth fact a pack has, that everything is pushed against your back. What it
+   does NOT give is lighting, shadows or perspective-correct texture, so nothing
    here may be read as a material preview or a volume measurement.
+
+   AND IT IS ONE DEPTH PER ITEM, not a stack of shelves. See `ITEM_Z`.
 
    THREE THINGS IT MAY NOT DO, all learned the hard way:
    · it may not CLIP a band to a fixed height. A fixed band plus silent clipping
@@ -360,19 +362,30 @@ function sizeFor(g, maxG) {
   return Math.round(Math.max(EDGE_FLOOR, EDGE_MAX * Math.cbrt(Math.max(g, 0) / (maxG || 1))));
 }
 
-/** Depth placement: rank 0 (the heaviest) hard against the panel that touches
- *  your back, the lightest toward the outer shell. ORDINAL, not a measurement:
- *  the app stores no dimensions, so this is rank order and the labels say so.
+/** ONE DEPTH FOR EVERY ITEM \u2014 as deep as the geometry allows.
  *
- *  NEGATIVE is the back. The stylesheet puts the back face at `translateZ(-pd/2)`
- *  and the outer face at `+pd/2`, so the deepest row is the one that reads as
- *  against your spine \u2014 and it is the row drawn with the heaviest weight. */
-function depthFor(rank, n, e) {
-  var near = (-PACK_D / 2) + (e / 2) + 3;
-  var far = (PACK_D / 2) - (e / 2) - 3;
-  if (n <= 1) return near;
-  return near + (far - near) * (rank / (n - 1));
-}
+ *  This replaced a per-item DEPTH RAMP: rank 0 (the heaviest) against the back
+ *  panel and the lightest out at the shell, so a zone's contents were fanned
+ *  across the bag's whole 118px of depth. The intent was right and the geometry
+ *  was wrong (user report: "the items displayed inside the backpack are like
+ *  placed in an accordeon", and they should all sit at one Z, "as deep as it is
+ *  allowed"). A real pack has no such fan: gear goes IN, it is pushed back, and
+ *  what you see looking into the bag is one layer of things against the back
+ *  panel \u2014 whatever is left in front of them is dead space the compression
+ *  straps take up. Faning a zone's contents across ~90px of depth was not a
+ *  packing truth the app can measure; it was an artifact of having a depth axis
+ *  and wanting to use all of it.
+ *
+ *  So there is ONE Z. It is the deepest the geometry allows while still leaving
+ *  the largest possible box inside the bag: the back panel is at `-PACK_D/2`, and
+ *  the biggest item (`EDGE_MAX`) is half of itself deep, plus the same 3px of
+ *  clearance the ramp used. ORDINAL is still what it is \u2014 the app stores no
+ *  dimensions, so this is "against the back panel", not a measured position \u2014
+ *  but it is now the SAME ordinal for every row, which is the honest reading.
+ *
+ *  NEGATIVE is the back: the stylesheet puts the spine plane at `translateZ(-pd/2)`
+ *  and the outer shell at `+pd/2`, so the deep end is the spine end. */
+var ITEM_Z = Math.round((-PACK_D / 2) + (EDGE_MAX / 2) + 3);
 
 /** A row's packing shape, from the zone module's vocabulary — never a local
  *  copy, and never a guess at a row we cannot read. */
@@ -391,22 +404,46 @@ function bandFloor(zone) { return Math.round(BODY_H_FLOOR * bandFraction(zone));
 /**
  * PHASE 1 — sizes and rows, from the band's WIDTH alone (a band's height depends
  * on what goes in it, so the plan is computed before the band has one).
+ * *  A LAY-ACROSS item takes a full-width strip each; blocks and nests are packed
+ *  into rows biggest-first, and a row keeps taking cells until the next one will
+ *  not fit — which is what puts a 60 g headlamp BESIDE a 1.8 kg tent instead of
+ *  on a row of its own. Cell width is `max(size, MIN_HIT)`: the painted box can
+ *  be 32px, the tap floor is not negotiable.
  *
- * Fills take a full-width strip each; blocks and nests are packed into rows
- * biggest-first, and a row keeps taking cells until the next one will not fit —
- * which is what puts a 60 g headlamp BESIDE a 1.8 kg tent instead of on a row of
- * its own. Cell width is `max(size, MIN_HIT)`: the painted box can be 32px, the
- * tap floor is not negotiable.
+ *  WHAT LIES ACROSS THE WIDTH, and it is the zone's decision as much as the
+ *  shape's (user report: "the items placed at the base are usually placed
+ *  horizontally across the width of the backpack").
+ *
+ *   · A `fill` LIES ACROSS EVERYWHERE, because that is what "conforms to the
+ *     space left" means as geometry: a quilt goes in loose and takes the width it
+ *     is given, in whichever third of the bag it lands. That rule was already
+ *     here and is unchanged.
+ *   · A `block` LIES ACROSS IN THE BASE ONLY. The base is where the shelter, the
+ *     pad, the food bag and the dog's bed go, and every one of those is laid flat
+ *     across the bottom of the bag rather than stood on edge in a corner — which
+ *     is also what the guidance card has always said ("the sleep system and
+ *     camp-only gear ballast the bottom third... shove the quilt in loose, it
+ *     fills the corners at the base instead of leaving a gap"). In the core a
+ *     block KEEPS its row: a canister and a cook kit really do sit side by side
+ *     against the spine, and laying them across the width would be a drawing of a
+ *     bag nobody packs.
+ *
+ *  The zone is a PARAMETER rather than a read of `r.zone`, because the plan is
+ *  built per band and the band is the thing that knows which third it is.
  */
-function planBand(rows, W, maxG) {
-  var fills = [], cells = [];
+function liesAcross(zone, shape) {
+  if (shape === 'fill') return true;
+  return zone === 'base' && shape === 'block';
+}
+function planBand(rows, W, maxG, zone) {
+  var lays = [], cells = [];
   (rows || []).forEach(function (r) {
     var s = shapeOf(r);
-    var c = { r: r, shape: s, e: sizeFor(r.weightG, maxG) };
-    (s === 'fill' ? fills : cells).push(c);
+    var c = { r: r, shape: s, lay: liesAcross(zone, s), e: sizeFor(r.weightG, maxG) };
+    (c.lay ? lays : cells).push(c);
   });
   var byMass = function (a, b) { return (b.r.weightG - a.r.weightG) || String(a.r.name).localeCompare(String(b.r.name)); };
-  fills.sort(byMass); cells.sort(byMass);
+  lays.sort(byMass); cells.sort(byMass);
   var packed = [], cur = [], curW = 0;
   cells.forEach(function (c) {
     var cw = Math.max(c.e, MIN_HIT);
@@ -423,37 +460,58 @@ function planBand(rows, W, maxG) {
     y += h + GAP;
     return o;
   });
-  var fillH = fills.length ? (fills.length * MIN_HIT) + ((fills.length - 1) * GAP) : 0;
+  var layH = lays.length ? (lays.length * MIN_HIT) + ((lays.length - 1) * GAP) : 0;
   var cellsH = out.length ? (y - GAP) : 0;
   return {
-    fills: fills, rows: out, W: W, fillH: fillH, cellsH: cellsH,
-    contentH: fillH + cellsH + ((fills.length && out.length) ? GAP : 0)
+    lays: lays, rows: out, W: W, layH: layH, cellsH: cellsH,
+    contentH: layH + cellsH + ((lays.length && out.length) ? GAP : 0)
   };
 }
 
 /**
  * PHASE 2 — place a plan in a band that now HAS a height.
  *
- * Fills are anchored to the BOTTOM: the quilt is the first thing into the bag and
- * the last thing out, so it takes the base of the band and everything else stacks
- * above it. That is what "not a box in a corner" means as geometry.
+ * LAY-ACROSS items are anchored to the BOTTOM: the quilt and the shelter are the
+ * first things into the bag and the last things out, so they take the base of the
+ * band and everything else stacks above them. That is what "not a box in a
+ * corner" means as geometry.
+ *
+ * AND A ROW IS SPREAD EVENLY, not packed left (user report: "the elements in the
+ * core and top currently are just placed justify left, which is wrong, we need to
+ * place them evenly"). A row is only ever as wide as its own contents, so packing
+ * from `x = 0` left every row's slack as a gap on the RIGHT of the bag: three
+ * items ending at x=180 of a 240px band read as "the rest of the bag is empty",
+ * which is the one thing a packing plan must not say about a bag whose side is
+ * against your back. The slack is now shared EQUALLY as `n + 1` gaps \u2014 one before
+ * the first cell, one after the last, one between each pair \u2014 so the margins at
+ * the two edges are the same size as the spacing between the items, and a row of
+ * ONE item is centred rather than stuck to the left edge.
+ *
+ * The CELL widths are still the sizes: spreading the gaps rather than growing the
+ * boxes keeps the volume cue honest, because the drawn box is a claim about how
+ * big an item is and the gap is not.
  */
 function placeBand(plan, areaTop, areaH) {
-  var boxes = [], fillsTop = areaTop + areaH - plan.fillH, y = fillsTop;
-  plan.fills.forEach(function (f) {
-    boxes.push({ row: f.r, shape: 'fill', x: 0, y: y, w: plan.W, h: MIN_HIT, e: MIN_HIT, cell: MIN_HIT });
+  var boxes = [], laysTop = areaTop + areaH - plan.layH, y = laysTop;
+  plan.lays.forEach(function (f) {
+    boxes.push({ row: f.r, shape: f.shape, lay: true, x: 0, y: y, w: plan.W, h: MIN_HIT, e: MIN_HIT, cell: MIN_HIT });
     y += MIN_HIT + GAP;
   });
-  var top = fillsTop - ((plan.fills.length && plan.rows.length) ? GAP : 0) - plan.cellsH;
+  var top = laysTop - ((plan.lays.length && plan.rows.length) ? GAP : 0) - plan.cellsH;
   plan.rows.forEach(function (row) {
-    var x = 0;
+    var n = row.cells.length;
+    var used = row.cells.reduce(function (a, c) { return a + c.cw; }, 0) + (n - 1) * GAP;
+    /* Never negative: a row is built to fit the band, but a single cell wider
+       than the band would otherwise pull the later cells off the left edge. */
+    var lead = Math.max(0, (plan.W - used) / (n + 1));
+    var x = lead;
     row.cells.forEach(function (c) {
       boxes.push({
-        row: c.c.r, shape: c.c.shape,
+        row: c.c.r, shape: c.c.shape, lay: false,
         x: x + (c.cw - c.c.e) / 2, y: top + (row.h - c.c.e) / 2,
         w: c.c.e, h: c.c.e, e: c.c.e, cell: c.cw
       });
-      x += c.cw + GAP;
+      x += c.cw + GAP + lead;
     });
     top += row.h + GAP;
   });
@@ -700,7 +758,7 @@ function packSceneHtml(m, state) {
   m.rows.forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
   var innerW = BODY_W - H_PAD * 2;
   var plans = {};
-  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], innerW, maxG); });
+  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], innerW, maxG, z); });
   var bands = bandLayout(plans);
   var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
   BODY_H = bodyH;
@@ -831,13 +889,21 @@ function packSceneHtml(m, state) {
     boxes.sort(function (a, c) {
       return (c.row.weightG - a.row.weightG) || String(a.row.name).localeCompare(String(c.row.name));
     });
-    /* The depths, computed before anything is emitted — the caption is placed on
-       the plane of the item it sits ABOVE (see below), so it has to know what
-       that item's z is. */
-    var placed = boxes.map(function (bx, i) {
-      return { bx: bx, z: depthFor(i, boxes.length, Math.min(bx.w, bx.h)), rank: i };
+    /* THE ONE DEPTH, and the band's heaviest item, both resolved before anything
+       is emitted: the caption is placed on the plane of the item it sits ABOVE
+       (see below), so it has to know that z, and `data-heavy` has to name the
+       heaviest row by WEIGHT rather than by position in this array \u2014 the array
+       is ordered by lay-across first and then by row, so "index 0" stopped being
+       "the heaviest" the moment the base started laying its blocks across the
+       bottom. Ties keep the FIRST of equals, so the mark is deterministic. */
+    var heavyName = null, heavyG = -1;
+    boxes.forEach(function (bx) {
+      if (bx.row.weightG > heavyG) { heavyG = bx.row.weightG; heavyName = bx.row.name; }
     });
-    var topZ = placed.length ? placed[placed.length - 1].z : 0;
+    var placed = boxes.map(function (bx) {
+      return { bx: bx, z: ITEM_Z, heavy: bx.row.name === heavyName };
+    });
+    var topZ = ITEM_Z;
 
     /* ONE element for BOTH faces. The pair was byte-identical apart from
        `data-face`, which only chose an opacity and a translateZ, so every band
@@ -866,7 +932,7 @@ function packSceneHtml(m, state) {
     /* The items \u2014 one per row, every row, none clipped. */
     placed.forEach(function (p) {
       var bx = p.bx;
-      var c = { zone: b.zone, row: bx.row, w: bx.w, h: bx.h, shape: bx.shape, x: bx.x + H_PAD, y: bx.y, z: p.z, rank: p.rank };
+      var c = { zone: b.zone, row: bx.row, w: bx.w, h: bx.h, shape: bx.shape, lay: bx.lay, heavy: p.heavy, x: bx.x + H_PAD, y: bx.y, z: p.z };
       CHIP_LAYOUT.push(c);
       bandsOut += itemHtml(c, state, col);
     });
@@ -1031,7 +1097,8 @@ function itemHtml(c, state, col) {
   var plateBg = 'linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 34%, rgba(0,0,0,.10) 62%, rgba(0,0,0,.34) 100%), ' + bg;
   return '<button type="button" class="glmpack-item' + (on ? ' is-on' : '') + '" ' +
     'data-row="' + _esc(c.row.name) + '" data-zone="' + _esc(c.zone) + '" data-shape="' + c.shape + '" ' +
-    'data-zeroweight="' + (c.row.known ? 0 : 1) + '" data-heavy="' + (c.rank === 0 ? 1 : 0) + '" ' +
+    'data-zeroweight="' + (c.row.known ? 0 : 1) + '" data-heavy="' + (c.heavy ? 1 : 0) + '" ' +
+    'data-lay="' + (c.lay ? 1 : 0) + '" ' +
     'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
     'title="' + _esc(chipTitle(c.row.name, weight, c.zone)) + '" ' +
     'aria-label="' + _esc(lbl) + '" ' +
@@ -1272,14 +1339,27 @@ var FIG_MIN_H = 250, FIG_MAX_H = 460;
 /* THE DOG IS NOT A PERSON, so it does not get a person's box \u2014 not its floor
    AND not its aspect.
 
-   `FIG_DOG_DRAW_H` is the dog's own landscape box: the figures layer's FULL
-   width (100% of it, up to ~109px at a 458px stage) against 68px tall, which is
-   the 120\u00d772 viewBox's own shape. The person's 56px column is deliberately
-   NOT used: 56 wide by 96\u2013150 tall is portrait, and a dog drawn to fill a
-   portrait box has to be tall and narrow with a head on top \u2014 which is a
-   person. `FIG_DOG_CHIPS_MAX` caps the dog's stacked chip column so a large
-   companion kit cannot grow the scene without bound; the column scrolls past it. */
+   `FIG_DOG_DRAW_H` is the dog's own landscape box FLOOR. The dog takes whatever
+   width the layer has LEFT after its 46px chip column and stretches its drawing
+   into it with `xMidYMid meet`, so the drawing is landscape at every stage width
+   \u2014 the person's fixed 56px column is deliberately NOT used, because 56 wide by
+   96\u2013150 tall is portrait, and a dog drawn to fill a portrait box has to be
+   tall and narrow with a head on top, which is a person.
+
+   THE BLOCK IS `max(68, chips)`, and the person's analogue is `figureHeight`.
+   Both are "as tall as the chips need, but no shorter than the silhouette can be
+   drawn"; the difference is only the floor (68 for a dog, 250 for a body). That
+   keeps the dog's height budget the SAME as the old portrait box's while its
+   drawing becomes landscape \u2014 so the fix costs the worn figure nothing.
+   `FIG_DOG_CHIPS_MAX` caps the column so a large companion kit cannot grow the
+   scene without bound; the column scrolls past it. */
 var FIG_DOG_DRAW_H = 68, FIG_DOG_CHIPS_MAX = 150;
+/** How tall the companion block is: the chips it has to show, floored by the
+ *  height its landscape drawing needs. Shared by `figuresNeed` and `figureHtml`
+ *  \u2014 one number, so the scene and the figure cannot disagree. */
+function dogBlockH(groups) {
+  return Math.max(FIG_DOG_DRAW_H, Math.min(chipsNeed(groups), FIG_DOG_CHIPS_MAX));
+}
 /* THE CHROME AROUND THE FIGURES, in the same numbers the stylesheet renders: the
    worn pill, the companion caption, and the companion's note. They are counted
    here because the SCENE'S HEIGHT IS DERIVED FROM THE FIGURES (below) and a
@@ -1313,11 +1393,7 @@ function figuresNeed(m) {
       figureHeight(figureGroups(m.worn), FIG_MIN_H, FIG_MAX_H);
   }
   if (companions.length) {
-    /* The dog's block is its DRAWING plus its chips STACKED UNDER IT, because the
-       dog is landscape and its chips cannot sit beside it in one row \u2014 there is
-       no width left in the gutter for a landscape dog plus a 46px chip column. */
-    need += FIG_GAP + FIG_COMP_CAP_H + FIG_DOG_DRAW_H +
-      Math.min(chipsNeed(figureGroups(companions)), FIG_DOG_CHIPS_MAX) + FIG_COMP_NOTE_H;
+    need += FIG_GAP + FIG_COMP_CAP_H + dogBlockH(figureGroups(companions)) + FIG_COMP_NOTE_H;
   }
   return need;
 }
@@ -1388,15 +1464,13 @@ function figureHtml(rows, figure, state) {
     ? _t('widget.gearPack.loadmap.companionFig', 'Companion')
     : _t('widget.gearPack.loadmap.wornCap', 'Worn \u2014 on body');
   var comp = figure === 'companion';
-  /* TWO HEIGHTS, because the dog needs two: `--glm-figh` is the SILHOUETTE's box
-     in both cases (the person's derived body, the dog's fixed landscape 68px),
-     and the dog publishes `--glm-dogch` as well \u2014 the height of its stacked chip
-     column, which the stylesheet needs as an explicit number because the column
-     is `flex:0 0 <that>` under a `height:auto` parent and cannot size itself. */
+  /* ONE HEIGHT either way \u2014 `--glm-figh` is the BLOCK's height, which is the
+     chips' need floored by what the silhouette needs (`dogBlockH` for the dog,
+     `figureHeight` for the body). The stylesheet then gives the silhouette
+     `height:100%`, so the drawing is always exactly as tall as the block. */
   return '<div class="glmpack-figure" data-figure="' + _esc(figure) + '" role="group" aria-label="' +
     _esc(label) + '" style="--glm-figh:' +
-    (comp ? FIG_DOG_DRAW_H : figureHeight(groups, FIG_MIN_H, FIG_MAX_H)) + 'px' +
-    (comp ? ';--glm-dogch:' + Math.min(chipsNeed(groups), FIG_DOG_CHIPS_MAX) + 'px' : '') + '">' +
+    (comp ? dogBlockH(groups) : figureHeight(groups, FIG_MIN_H, FIG_MAX_H)) + 'px">' +
     (comp ? DOG_SIL : HUMAN_SIL) +
     '<div class="glmpack-figchips">' + chips + '</div></div>';
 }
@@ -1602,15 +1676,15 @@ function checksHtml(m) {
 }
 
 /* NINE rules, and rule 1 carries a SOURCE line \u2014 the one place a rule points
-   back at what the figure actually does, so a reader can see that the heaviest
-   item in each zone really is drawn nearest the panel rather than being told so.
+   back at what the figure actually does, so a reader can see that the gear really
+   is drawn against that panel rather than being told so.
    Phrased as guidance, never as a number the app cannot measure (no torso, no
    belt fit, no body-worn gear \u2014 see `PACK_GUIDANCE`, which is the only threshold
    owner the checks use). */
 var GUIDANCE = [
   ['r1', 'Heaviest against your back, at mid-back.',
     'The near panel is the one that touches your spine. Put the densest load on it, between your shoulder blades \u2014 not at the very bottom, where the pack sags and hangs off your shoulders. A rigid canister is the one thing that needs a buffer: wrap it in the tent body or a spare layer so it does not poke you.',
-    'This is why the heaviest item in each zone is drawn nearest that panel, and why the load-centre line wants to land in the marked band.'],
+    'This is why EVERY item in the map is drawn against that panel: the bag has one depth, gear is pushed back into it, and the load-centre line wants to land in the marked band.'],
   ['r2', 'Bulky and light goes low.',
     'The sleep system and camp-only gear ballast the bottom third without lifting the centre of gravity. In this map that is the base zone, and food rides there too: it is bulky, it is light, and a stuff sack makes it one thing to pull rather than five. Ditch the stuff sack and shove the quilt in loose \u2014 it fills the corners at the base instead of leaving a gap. A bear canister is the exception: it is dense and rigid, so it belongs against your spine in the core, and you can set that on the item.', ''],
   ['r3', 'The crown is for the trail.',
@@ -2027,10 +2101,16 @@ function injectGearLoadMapStyles(doc) {
     '.glmpack-side-b{bottom:0;transform-origin:bottom center;transform:rotateX(90deg);} ' +
     /* SHAPE. `fill` CONFORMS — a full-width layer, dashed edge, loose-fill hatch
        set INLINE (an inline `background` shorthand would erase this image);
-       `block` keeps its form; `nest` drops into a gap. */
+       `block` keeps its form; `nest` drops into a gap.
+       `data-lay` is the LAYOUT attribute and `data-shape` the MATERIAL one, and
+       they are deliberately separate: a base `block` is LAID ACROSS the width
+       while still being a block, so it has to take the wide-strip label
+       alignment without claiming to be loose fill (see `liesAcross`). */
     '.glmpack-item[data-shape="fill"]{border-radius:9px;border-style:dashed;} ' +
-    '.glmpack-item[data-shape="fill"] .glmpack-in{justify-content:flex-start;text-align:left;padding:0 10px;} ' +
-    '.glmpack-item[data-shape="fill"] .gw{display:inline;margin-left:9px;} ' +
+    '.glmpack-item[data-shape="fill"] .glmpack-in,' +
+    '.glmpack-item[data-lay="1"] .glmpack-in{justify-content:flex-start;text-align:left;padding:0 10px;} ' +
+    '.glmpack-item[data-shape="fill"] .gw,' +
+    '.glmpack-item[data-lay="1"] .gw{display:inline;margin-left:9px;} ' +
     '.glmpack-item[data-shape="nest"]{border-radius:8px;} ' +
     '.glmpack-item[data-shape="block"]{border-radius:4px;} ' +
     /* The HUD is SCREEN space, so it never rotates with the pack. The pack
@@ -2231,22 +2311,22 @@ function injectGearLoadMapStyles(doc) {
        the figure growing into the HUD. */
     '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:0 1 auto;' +
       'height:var(--glm-figh,250px);max-height:100%;min-height:0;} ' +
-    /* THE DOG'S BOX IS A COLUMN, and that is what stops it reading as a person.
-       The person is a ROW \u2014 a 56px-wide silhouette with chips beside it \u2014
-       because a standing body is tall and there is room for a chip column in the
-       remaining gutter. A dog is WIDE, so it gets the layer's full width and its
-       chips move UNDER it; there is no arrangement in which a landscape dog and
-       a 46px chip column both fit across ~109px. */
-    '.glmpack-figure[data-figure="companion"]{flex:0 0 auto;flex-direction:column;gap:3px;height:auto;} ' +
-    /* 100% wide, its own landscape height, and `xMidYMid meet` in the SVG means a
-       dog can be letterboxed but never squashed to fit a narrower stage. */
-    '.glmpack-figure[data-figure="companion"] .glmpack-figsil{flex:0 0 var(--glm-figh,68px);' +
-      'width:100%;height:var(--glm-figh,68px);} ' +
-    /* The chips stack UNDER the dog, so the leader gap belongs to the person: a
-       line from a packed row back to the dog would be the one claim this figure
-       must not make \u2014 dog gear is carried IN THE BAG, not worn on the dog. */
-    '.glmpack-figure[data-figure="companion"] .glmpack-figchips{flex:0 0 var(--glm-dogch,44px);' +
-      'width:100%;height:var(--glm-dogch,44px);padding-left:0;justify-content:flex-start;} ' +
+    /* THE DOG'S OWN BOX, and it is what stops it reading as a person. The person
+       is a FIXED 56px column because a standing body is tall and 56 is the width
+       a 300px-tall person actually is; a dog is WIDE, so its box is
+       `flex:1 1 auto` \u2014 WHATEVER THE LAYER HAS LEFT once the 46px chip column
+       and the leader gap are taken \u2014 and `height:100%` of the block. Its
+       drawing then letterboxes inside that box under `xMidYMid meet`, so the dog
+       is landscape at EVERY stage width and is never stretched to become so.
+       It keeps `flex:0 0 auto` on the FIGURE so a tight band cannot shrink the
+       dog; the worn body is the one that gives up height there. */
+    '.glmpack-figure[data-figure="companion"]{flex:0 0 auto;} ' +
+    '.glmpack-figure[data-figure="companion"] .glmpack-figsil{flex:1 1 auto;width:auto;' +
+      'min-width:0;height:100%;} ' +
+    /* NO LEADER for a companion chip: the leader says "this belongs to the body at
+       the other end of the line", and dog gear is carried IN THE BAG. The gap
+       survives as padding, so the chips still clear the dog. */
+    '.glmpack-figure[data-figure="companion"] .glmpack-figchips{justify-content:flex-start;} ' +
     '.glmpack-figsil{flex:0 0 var(--glm-figw);width:var(--glm-figw);height:100%;} ' +
     /* `padding-left` is the leader gap: the silhouette is drawn FIRST (so it is
        on the LEFT, against the pack) and the chips sit to its right, so a chip's
@@ -2302,11 +2382,14 @@ function injectGearLoadMapStyles(doc) {
        `0.54 * 460 - 138 = 110`, and at 440 it is 100, so the layer goes rather
        than clipping the chips it was built for.
 
-       THE DOG IS NOT FOLDED AT ITS OWN THRESHOLD, and that is deliberate: it is
-       stacked UNDER the person in the same column, so it costs no width at all —
-       its cost is height, and height is paid by `--glm-figextra` growing the
-       STAGE (see `packSceneHtml`) instead of by hiding a figure at an arbitrary
-       width. */
+       THE DOG DOES NOT HAVE ITS OWN THRESHOLD, and that is deliberate. It sits
+       under the person in the same column, and its BOX is `flex:1 1 auto` \u2014 so
+       it can give up width down to nothing rather than being hidden at an
+       arbitrary width, and it stays landscape at every width it is drawn at
+       because the box is whatever is LEFT of the layer once the 46px chip column
+       is taken. What it costs instead is HEIGHT, and that is paid by
+       `--glm-figne` growing the STAGE (see `packSceneHtml` and `dogBlockH`),
+       which is the same bargain the worn figure makes. */
     '@container (max-width:460px){.glmpack-figures{display:none;}} ' +
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
