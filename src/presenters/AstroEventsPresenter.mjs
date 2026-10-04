@@ -83,6 +83,11 @@ export const AstroEventsPresenter = {
       const rawEvents = serviceResponse.events || [];
       const lastUpdated = serviceResponse.lastUpdated;
       const isMock = serviceResponse.isMock;
+      // Pass the computed sky payload through instead of dropping it here —
+      // it is the only route by which the browser can ever see it, because
+      // AstroEventsService is server-only (Node child_process + the
+      // astronomy-engine bare specifier both fail to resolve in a browser).
+      const enrichedSky = serviceResponse.enrichedSky || null;
 
       const events = Array.isArray(rawEvents) ? rawEvents.map(ev => {
         const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
@@ -98,6 +103,7 @@ export const AstroEventsPresenter = {
 
       return {
         events,
+        enrichedSky,
         location: config.location,
         coords: config.coords,
         weatherMode: config.weatherMode,

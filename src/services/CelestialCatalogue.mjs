@@ -165,11 +165,13 @@ function to24h(value) {
 
 /** Real sunrise/sunset from the same sources the Celestial Outlook panel reads. */
 function readLiveSunTimes() {
-  // Source 1: AstroEventsService (validated trip / fetched astronomy payload).
+  // Source 1: the persisted sky payload (AstroSkyPayload — browser-side owner
+  // of the getAstroEventsData RPC result). This used to read
+  // window.AstroEventsService, which is server-only and so always undefined.
   try {
-    var svc = (typeof window !== 'undefined') ? window.AstroEventsService : null;
-    if (svc && typeof svc.getSunTimes === 'function') {
-      var times = svc.getSunTimes();
+    var sky = (typeof window !== 'undefined') ? window.AstroSkyPayload : null;
+    if (sky && typeof sky.sunTimes === 'function') {
+      var times = sky.sunTimes();
       var fromSvc = times ? normalizePair(times.sunrise, times.sunset) : null;
       if (fromSvc) return fromSvc;
     }

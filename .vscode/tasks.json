@@ -58,9 +58,43 @@
       }
     },
     {
-      "label": "npm run dev",
+      "label": "Dev: Start (Mongo + Vite + Node)",
       "type": "shell",
-      "command": "npm run dev",
+      "command": "npm run dev:up",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Dev: Restart Server",
+      "type": "shell",
+      "command": "pkill -f 'npm run dev' || true && sleep 1 && npm run dev:node",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Dev: Start Vite Only",
+      "type": "shell",
+      "command": "npm run dev:vite",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -73,13 +107,84 @@
       }
     },
     {
-      "label": "Kill Dev Server",
+      "label": "Dev: Start Node Only",
       "type": "shell",
-      "command": "pkill -f 'npm run dev' || true",
+      "command": "npm run dev:node",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Dev: Stop All",
+      "type": "shell",
+      "command": "pkill -f 'npm run dev' || pkill -f 'vite build --watch' || pkill -f 'nodemon' || true",
       "problemMatcher": [],
       "presentation": {
         "reveal": "silent",
         "close": true
+      }
+    },
+    {
+      "label": "Audit i18n Dict Parse",
+      "type": "shell",
+      "command": "node scripts/audit-i18n-dict-parse.mjs",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Push Mobile Release Tag",
+      "type": "shell",
+      "command": "bash scripts/push-mobile-tag.sh",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Run Freebuff",
+      "type": "shell",
+      "command": "freebuff",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "focus": true
+      }
+    },
+    {
+      "label": "Run OpenCode",
+      "type": "shell",
+      "command": "opencode",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "focus": true
       }
     }
   ]

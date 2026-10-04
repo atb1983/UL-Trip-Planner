@@ -330,8 +330,14 @@ class SimpleTester {
       'a kit chip that lies about its layer is refused even though the name is in the plan');
 
     const cook = kitProjectionFor(GK, plan, 'Cook & Hydration');
-    t.assert(cook.has('Freeze-Dried Meal\u0000food'),
-      "food is proven by the projection too — the kitchen's consumable is a RECOMMENDATION here, not an assumed row");
+    t.assert(cook.has('Water Filter\u0000filter'),
+      "the layer is proven by the projection too — the kitchen row's role is read from the catalogue, not assumed");
+    // The Cook catalogue deliberately ships NO food row: food is a consumable
+    // derived from trip length, so a suggested 120 g meal made a one-meal pack
+    // look complete and double-counted against food the user owns.
+    const cookFood = Object.keys(cook).filter((k) => k.indexOf('\u0000food') !== -1);
+    t.assert(cookFood.length === 0,
+      'the Cook catalogue suggests no food row (got: ' + cookFood.join(', ') + ')');
 
     // The projection is stronger than the name-half on purpose: the plan names
     // every kit-layer entry the catalog answers with, and the strategy picks

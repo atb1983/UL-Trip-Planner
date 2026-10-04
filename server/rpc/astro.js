@@ -86,6 +86,11 @@ function createAstroHandler({ getLunarPresenter, getAstroPresenter, getStarlinkS
           const forecast = presenter.getForecast(locationInfo, mode, forceRefresh) || { events: [] };
           return {
             events: Array.isArray(forecast.events) ? forecast.events : [],
+            // The computed sky payload (sun/moon positions, twilight and
+            // golden/blue-hour windows, moon phase + illumination). Dates arrive
+            // as ISO strings. This is the ONLY delivery path to the browser —
+            // AstroEventsService is server-only — so keep it in the projection.
+            enrichedSky: forecast.enrichedSky || null,
             location: forecast.location || 'Current Location',
             coords: forecast.coords || DEFAULT_COORDS,
             lastUpdated: forecast.lastUpdated || Date.now()

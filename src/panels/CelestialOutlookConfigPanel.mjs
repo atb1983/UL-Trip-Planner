@@ -140,14 +140,18 @@ function _nearEventsConfigGetLocation() {
 function _nearEventsConfigFetchBestTimes() {
   var bestTimes = null;
   try {
-    if (typeof window !== 'undefined' && window.AstroEventsService &&
-        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+    // AstroSkyPayload owns the persisted sky payload; the old
+    // window.AstroEventsService read was always undefined (server-only), and it
+    // also read a `data.sun.*` shape the payload never had — sunrise/sunset are
+    // top-level fields.
+    if (typeof window !== 'undefined' && window.AstroSkyPayload &&
+        typeof window.AstroSkyPayload.read === 'function') {
       var loc = _nearEventsConfigGetLocation();
       if (!loc) return null;
-      var data = window.AstroEventsService.getEnrichedSkyData(loc);
-      if (data && data.sun && data.sun.sunrise && data.sun.sunset) {
-        var sunrise = data.sun.sunrise;
-        var sunset = data.sun.sunset;
+      var data = window.AstroSkyPayload.read();
+      if (data && data.sunrise && data.sunset) {
+        var sunrise = data.sunrise;
+        var sunset = data.sunset;
         var morningGolden = null;
         var eveningGolden = null;
         if (sunrise) {

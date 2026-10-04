@@ -809,9 +809,10 @@ function wornRoleByName(name) {
  * The sibling of `wornRoleByName`, and it exists for the same reason: "what
  * role does this row count as" is ONE question with several answers, and a
  * surface that keeps its own list gets one of them wrong. `food` was the
- * omission — the catalogue's own "Freeze-Dried Meal — Kit Recommended ·
- * Cooking & hydration for the trip" rendered Carry, which is what a
- * freeze-dried meal is not (user report: "this should be consumable").
+ * omission — a "Freeze-Dried Meal — Kit Recommended · Cooking & hydration for
+ * the trip" row rendered Carry, which is what a freeze-dried meal is not (user
+ * report: "this should be consumable"). The catalogue no longer suggests that
+ * row, but the rule still governs any meal a user owns.
  *
  * It reads the SAME `LAYER_CLASSIFIER` alias lists `classifierLayer` reads, so
  * no new vocabulary is introduced and the fixture stays the only place the words
@@ -2434,8 +2435,15 @@ var SUGGEST = {
     { id: 'suggest-cold-soak-jar', name: 'Ultralight Cold Soak Container (500ml)', icon: '🥣', layer: 'cookware', wt: '40 g', temp: ['any'], act: ['any'], strategies: ['ultralight'], recommended: true },
     { name: 'UL Cook Pot + Pan',  icon: '🍲', layer: 'cookware', wt: '130 g', temp: ['any'], act: ['any'] },
     { name: 'Water Filter',       icon: '💧', layer: 'filter', wt: '90 g', temp: ['any'], act: ['any'] },
-    { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] },
-    { name: 'Freeze-Dried Meal',  icon: '🥣', layer: 'food', wt: '120 g', temp: ['any'], act: ['any'] }
+    { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] }
+    // No food row on purpose. Food is a CONSUMABLE derived from trip length
+    // (see consumableModel in fixtures/gear-optimizer-engine.json5), not gear
+    // you can be handed one tick of. Suggesting a single "Freeze-Dried Meal"
+    // made a one-meal pack look complete and double-counted against the food
+    // the user actually owns — you carry the GREATER of (a) what the trip needs
+    // and (b) the food you own, never both. A user who really owns meals still
+    // gets them classified correctly: consumedRoleByName reads the NAME, so an
+    // owned meal is unaffected by its absence here.
   ],
   // Sleep is a temperature MATRIX category (pad + bag are ALWAYS required,
   // top/bottom join from 2–5°C down, acc below 0°C — see LAYER_SETS): the

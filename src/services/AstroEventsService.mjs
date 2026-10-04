@@ -373,12 +373,15 @@ export const AstroEventsService = {
       moonParallacticAngle: null
     };
 
-    // Source 1: enrichedSky from IPGeolocation astronomy API.
+    // Source 1: locally computed astronomy (astronomy-engine).
+    // Field casing is camelCase — the same shape _computeEnrichedSky() returns.
     try {
       var enriched = this.getEnrichedSkyData(locationInfo);
       if (enriched) {
-        if (enriched.morning && enriched.morning.golden_hour_begin) {
-          result.goldenHour = enriched.morning.golden_hour_begin;
+        if (enriched.sunrise && !result.sunrise) result.sunrise = enriched.sunrise;
+        if (enriched.sunset && !result.sunset) result.sunset = enriched.sunset;
+        if (enriched.morning && enriched.morning.goldenHourBegin) {
+          result.goldenHour = enriched.morning.goldenHourBegin;
         }
         if (enriched.moon) {
           result.moonPhase = enriched.moon.phase;
@@ -391,10 +394,8 @@ export const AstroEventsService = {
       }
     } catch (_) {}
 
-    // Source 2: localStorage fallback (legacy td_astro_events_v3 format).
-    // Also reads the expanded enrichedSky fields persisted by
-    // _persistEnrichedSkyToStorage so consumers get the same data whether
-    // they read through the service cache or localStorage directly.
+    // Source 2: localStorage fallback (legacy td_astro_events_v3 format — a
+    // bare events array, so none of the enrichedSky fields live there).
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
       if (raw) {
@@ -518,7 +519,7 @@ export const AstroEventsService = {
       const eveningNautical = sunsetDate ? findSunAlt(-1, noon, 1, -12) : null;
       const eveningAstro = sunsetDate ? findSunAlt(-1, noon, 1, -18) : null;
 
-      // Golden/blue hour
+      // Golden/blue hour — genuine begin/end PAIRS, so durations are real.
       const morningGoldenBegin = morningCivil;
       const morningGoldenEnd = sunriseDate;
       const morningBlueBegin = morningNautical;
@@ -569,6 +570,13 @@ export const AstroEventsService = {
         sunDistKm = sunVec.Length() * KM_PER_AU;
       } catch (_) {}
 
+      // KNOWN LIMITATION — the twilight* pairs below are crossing INSTANTS, not
+      // windows, so their Begin/End are deliberately equal. Modelling a twilight
+      // phase as a span needs a decision about what "end of morning astronomical
+      // twilight" means (nautical dawn? sunrise?), and no consumer needs it yet.
+      // That is why computeHourDurations() reads ONLY the golden and blue pairs,
+      // which are true windows. Anyone building the PR-B twilight timeline must
+      // settle this first — do not render Begin/End as a bar.
       const morning = {
         astronomicalTwilightBegin: morningAstro,
         astronomicalTwilightEnd: morningAstro,
@@ -600,6 +608,11 @@ export const AstroEventsService = {
         location: searchSource,
         lat: lat,
         lon: lon,
+        // Computed above but previously dropped from the payload, which left
+        // getSunTimes().sunrise/.sunset null on every source and several
+        // browser read sites empty.
+        sunrise: sunriseDate,
+        sunset: sunsetDate,
         sunAltitude: sunAlt,
         sunAzimuth: sunAz,
         solarNoon: solarNoon,
@@ -777,9 +790,6 @@ export const AstroEventsService = {
     const weather = fetchWeatherForLocation(lat, lon);
     const bortleClass = estimateBortleClass(lat, lon);
     enrichedSky = this._computeEnrichedSky(searchSource, lat, lon, startStr, weather, bortleClass);
-    if (enrichedSky) {
-      try { this._persistEnrichedSkyToStorage(enrichedSky); } catch (_) {}
-    }
 
     globalThis._Logger?.info(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);
 
@@ -821,13 +831,17 @@ export const AstroEventsService = {
       .slice(0, 50);
 
     globalThis._Logger?.info(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    // Phase 7 — cache only `events` + `lastUpdated`. The `keyMissing`
-    // flag is intentionally NOT cached: it reflects the user's CURRENT
-    // apiKeys (which can change at any time via POST /api/auth/api-keys),
-    // and a 12h-stale value would mis-paint the Sky Timeline card for
-    // users who just added a real key. We re-derive it on every read
-    // (see the cache-hit branch above).
-    const dataToCache = { events: combined, lastUpdated: Date.now() };
+    // `keyMissing` is intentionally NOT cached: it reflects the user's
+    // CURRENT apiKeys (which can change at any time via POST
+    // /api/auth/api-keys), and a 12h-stale value would mis-paint the Sky
+    // Timeline card for users who just added a real key. We re-derive it on
+    // every read (see the cache-hit branch above).
+    //
+    // `enrichedSky` IS cached: getEnrichedSkyData() reads it back out of this
+    // entry, so omitting it made that accessor return null for every caller in
+    // every environment. Dates serialise to ISO strings, which is what the
+    // browser-side readers (new Date(iso)) already expect.
+    const dataToCache = { events: combined, lastUpdated: Date.now(), enrichedSky: enrichedSky || null };
     const serialized = JSON.stringify(dataToCache);
 
     // Store in short-term cache (Fast)
@@ -866,14 +880,16 @@ export const AstroEventsService = {
     var morning = enrichedSky.morning || {};
     var evening = enrichedSky.evening || {};
 
+    // Field casing must match _computeEnrichedSky() — camelCase. Reading
+    // snake_case here silently yielded all-zero durations for every consumer.
     return {
       goldenHours: {
-        morningMinutes: minutesBetween(morning.golden_hour_begin, morning.golden_hour_end),
-        eveningMinutes: minutesBetween(evening.golden_hour_begin, evening.golden_hour_end)
+        morningMinutes: minutesBetween(morning.goldenHourBegin, morning.goldenHourEnd),
+        eveningMinutes: minutesBetween(evening.goldenHourBegin, evening.goldenHourEnd)
       },
       blueHours: {
-        morningMinutes: minutesBetween(morning.blue_hour_begin, morning.blue_hour_end),
-        eveningMinutes: minutesBetween(evening.blue_hour_begin, evening.blue_hour_end)
+        morningMinutes: minutesBetween(morning.blueHourBegin, morning.blueHourEnd),
+        eveningMinutes: minutesBetween(evening.blueHourBegin, evening.blueHourEnd)
       }
     };
   },
@@ -896,36 +912,6 @@ export const AstroEventsService = {
       const parsed = JSON.parse(cached);
       return parsed.enrichedSky || null;
     } catch (_) { return null; }
-  },
-
-  /**
-   * Persist enrichedSky into localStorage td_astro_events_v3 so consumers
-   * that read the legacy key (CelestialOutlookPanel, SkyDataService) see
-   * the same expanded data set without depending on the in-memory cache.
-   *
-   * Merges with any existing localStorage payload — never clobbers fields
-   * that only exist in the legacy format.
-   */
-  _persistEnrichedSkyToStorage(enrichedSky) {
-    if (!enrichedSky || typeof window === 'undefined' || !window.localStorage) return;
-    try {
-      var raw = window.localStorage.getItem('td_astro_events_v3');
-      var existing = raw ? JSON.parse(raw) : {};
-      if (!existing || typeof existing !== 'object') existing = {};
-      var merged = Object.assign({}, existing, {
-        enrichedSky: enrichedSky,
-        dayLength: enrichedSky.dayLength || existing.dayLength || null,
-        sunDistance: enrichedSky.sunDistance || existing.sunDistance || null,
-        sunStatus: enrichedSky.sunStatus || existing.sunStatus || null,
-        moonStatus: enrichedSky.moonStatus || existing.moonStatus || null,
-        moonParallacticAngle: enrichedSky.moonParallacticAngle || existing.moonParallacticAngle || null,
-        moonAngle: enrichedSky.moonAngle || existing.moonAngle || null,
-        midnight: enrichedSky.midnight || existing.midnight || null,
-        morning: enrichedSky.morning || existing.morning || {},
-        evening: enrichedSky.evening || existing.evening || {}
-      });
-      window.localStorage.setItem('td_astro_events_v3', JSON.stringify(merged));
-    } catch (_) {}
   }
 };
 

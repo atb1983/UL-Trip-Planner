@@ -17,10 +17,7 @@ docs/
 │
 ├── 02-plugins/         # Plugin contracts & audits
 │   ├── ACTIVE_TRIP_CONSISTENCY.md
-│   ├── CELESTIAL_DATA_SOURCES.md
-│   ├── CELESTIAL_IMPROVEMENTS.md
-│   ├── CELESTIAL_PANEL_UX_AUDIT.md
-│   ├── CELESTIAL_PLANET_ALTITUDES.md
+│   ├── CELESTIAL_OUTLOOK.md
 │   ├── FAVOURITES_PANEL_UX_AUDIT.md
 │   ├── GEAR_DUPLICATES.md
 │   ├── GEAR_LOGIC_MANAGER.md

@@ -3774,13 +3774,15 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const rec = rowsVsCount(sb, slot);
-    // 30 since the phone joined the plan: it is a base Essentials role, so it
-    // gap-fills a row here exactly as it does in the optimizer's matrix. (29
-    // before it, which is where the just-in-case windbreaker took the count.)
-    // The count is the sum of three published things, so it moves when a
-    // published thing moves.
-    t.assert(rec.rows === 30,
-      'Recommended draws 30 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
+  // 29: was 30 until the Cook catalogue stopped shipping a food row. Food is
+    // a consumable derived from trip length, so a suggested 120 g "Freeze-Dried
+    // Meal" made a one-meal pack look complete and double-counted against food
+    // the user owns. Everything else is unchanged: 3 owned + the gap-fill
+    // recommendations (including the phone and the hot-band windbreaker) + the
+    // 3 derived hydration rows. The count is the sum of published things, so it
+    // moves when a published thing moves.
+    t.assert(rec.rows === 29,
+      'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
     t.assert(rec.progress.total === rec.rows,
       'the counter states those same 28 rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
     // The derived hydration rows are part of the list, so they are part of the
@@ -10833,12 +10835,14 @@ async function runTests() {
     // the contract "the badge counts the list beside it". It flips to ✓ Packed
     // once everything in the list is packed.
     //
-    // The denominator is 24: the engine recommends a pack at EVERY shape (a day
+    // The denominator is 23: it was 24 until the Cook catalogue stopped
+    // shipping a food row (food is a consumable derived from trip length, not a
+    // suggestible item). The engine recommends a pack at EVERY shape (a day
     // trip draws the daypack), and the phone is a base Essentials role that
     // gap-fills like any other recommendation row. The count is a consequence
     // of the row set, so it moves when the row set legitimately changes — this
     // is not a drift, it is the assertion tracking reality.
-    t.assert(slot._innerHTML.indexOf('2/24 packed') !== -1,
+    t.assert(slot._innerHTML.indexOf('2/23 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
@@ -10916,10 +10920,12 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    // 22: the engine recommends a pack at every shape (the daypack), and the
-    // phone is a base Essentials role that gap-fills a row. Same contract as
-    // the badge above — the count follows the rows the list actually draws.
-    t.assert(/gp-mini-label">2\/22 packed/.test(slot._innerHTML),
+    // 21: was 22 until the Cook catalogue stopped shipping a food row (food is
+    // a consumable derived from trip length, not a suggestible item). The engine
+    // recommends a pack at every shape (the daypack), and the phone is a base
+    // Essentials role that gap-fills a row. Same contract as the badge above —
+    // the count follows the rows the list actually draws.
+    t.assert(/gp-mini-label">2\/21 packed/.test(slot._innerHTML),
       'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');

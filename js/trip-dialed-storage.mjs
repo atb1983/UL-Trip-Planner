@@ -127,6 +127,10 @@
     'lastApiResult',
     // location-derived caches + astro cache
     'td_astro_events_v3',
+    // computed sky payload (sun/moon/twilight/golden+blue hour) delivered on
+    // the getAstroEventsData RPC; owned by src/services/AstroSkyPayload.mjs.
+    // Account-scoped: wipe it at account boundaries with the astro cache above.
+    'td_astro_enriched_sky_v1',
     'nearby_discovery_cache',
     'nearby_inspiration_cache',
     'trip_dialed_pastLogs_cache',

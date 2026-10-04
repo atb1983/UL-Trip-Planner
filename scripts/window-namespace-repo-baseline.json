@@ -1073,6 +1073,9 @@
       "customStartOffset",
       "customStartTs"
     ],
+    "src/services/AstroSkyPayload.mjs": [
+      "AstroSkyPayload"
+    ],
     "src/services/JournalService.mjs": [
       "JournalService"
     ],

@@ -14496,9 +14496,6 @@ async function runTests() {
       }
       t.assert(night.indexOf('Winter Gas Mix') === -1,
         'warm Cook kit does not present winter fuel as a second stove');
-      // The simulator-off view: every category is still listed (this is not the
-      // category gate) but the day fastpack carries no kitchen, so the same
-      // list loses the stove and the pot and keeps the water kit.
       // The catalogue deliberately ships NO food row: food is a consumable
       // derived from trip length, so suggesting one 120 g "Freeze-Dried Meal"
       // made a one-meal pack look complete and double-counted against the food
@@ -14506,6 +14503,9 @@ async function runTests() {
       // consumedRoleByName reads the NAME, not this catalogue.
       t.assert(night.indexOf('Freeze-Dried Meal') === -1,
         'the Cook kit does not suggest a food row; food is derived from trip length (got: ' + night + ')');
+      // The simulator-off view: every category is still listed (this is not the
+      // category gate) but the day fastpack carries no kitchen, so the same
+      // list loses the stove and the pot and keeps the water kit.
       const simOff = cookNames({});
       t.assert(simOff.indexOf('UL Canister Stove') === -1 && simOff.indexOf('UL Cook Pot + Pan') === -1,
         'the simulator-off Cook kit is a DAY fastpack, so it carries no kitchen (got: ' + simOff + ')');
