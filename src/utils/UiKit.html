@@ -111,9 +111,26 @@
     // The weather/terrain family (🌤 U+1F324, 🌧 U+1F327, 🌬 U+1F32C …) is the
     // same text-default shape as the thermometer: every condition glyph the
     // forecast surfaces drew as font text. One icon per condition the app shows.
+    //
+    // THE SUN IS AN ARC, NOT A CIRCLE, and that is the whole point. "Sun behind
+    // cloud" is a claim about OCCLUSION: the cloud is in FRONT of the sun. A full
+    // `<circle>` cannot say it, because both strokes then overlap and the pair
+    // reads as two objects that happen to touch — which is exactly what the old
+    // geometry did (a 2.6 rim floating 1.9 clear of the cloud, plus three ray
+    // ticks 2.0 clear of that rim: three detached marks, not a sun). An arc whose
+    // two endpoints terminate ON the cloud's own stroke draws the hidden edge for
+    // free: 321° of rim visible, 39° swallowed. The endpoints (9.556,11.596) and
+    // (11.45,10.14) are measured, not eyeballed — they are where the r=3.6 rim at
+    // (8.4,8.2) actually crosses this cloud path, so re-tuning the cloud keeps the
+    // bite instead of opening a gap.
+    //
+    // Four rays, not three, and each starting 0.9 off the rim (the old 2.0 gap was
+    // wider than the ray was long, so they read as dirt). A fourth ray is what
+    // makes it read as a sun at 12px, which is where this icon actually renders.
     svgCloudSun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-      + '<circle cx="8" cy="8" r="2.6"></circle><path d="M8 3.4V2"></path><path d="M3.4 8H2"></path><path d="M4.7 4.7 3.8 3.8"></path>'
-      + '<path d="M13 20h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 20h5z"></path></svg>',
+      + '<path d="M9.556 11.596A3.6 3.6 0 1 1 11.45 10.14"></path>'
+      + '<path d="M8.4 3.7V1.9"></path><path d="M5.22 5.02 3.95 3.75"></path><path d="M3.9 8.2H2.1"></path><path d="M11.58 5.02l1.27-1.27"></path>'
+      + '<path d="M18.6 19.5a3.6 3.6 0 0 0-.5-7.2 5.2 5.2 0 0 0-9.6 1.5A2.9 2.9 0 0 0 5.4 19.5h13.2z"></path></svg>',
     svgCloudRain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path>'
       + '<path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg>',
