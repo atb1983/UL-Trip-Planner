@@ -1,0 +1,123 @@
+'use strict';
+
+/**
+ * CelestialOutlookPanel.dom.tests.js — the panel's RENDERED structure.
+ *
+ * The source-level suite can only see the strings a renderer emits; it cannot
+ * see the tree they become. That distinction is exactly where the reported bug
+ * lived: `_celestialPanelBuildBodyHtml` closed `#cel-view-grid-container` from
+ * INSIDE its group loop, so the grid's "no results" note, every group after the
+ * first, and the whole Table view were emitted as siblings of the container
+ * instead of children. Nothing in the source read as wrong.
+ *
+ * So this suite renders the real panel body in a sandbox, walks the resulting
+ * markup as a tag stack, and asserts:
+ *   1. the emitted tags BALANCE (no stray or mismatched close),
+ *   2. Cards / Grid / Table all hang off `.cel-full-root`,
+ *   3. each view's "no results" note is a child of its OWN view container, so a
+ *      filter that matches nothing can only ever print one sentence, on the
+ *      view the user is looking at,
+ *   4. the root states the active view, so the markup alone shows one surface.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const PANEL = path.join(__dirname, 'CelestialOutlookPanel.mjs');
+
+function renderBodyHtml() {
+  const source = fs.readFileSync(PANEL, 'utf8')
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+  const noop = () => {};
+  const win = {
+    addEventListener: noop, removeEventListener: noop, dispatchEvent: noop,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    matchMedia: () => ({ matches: false, addEventListener: noop }),
+    location: { href: 'http://localhost/', search: '' },
+    navigator: { language: 'en-US', userAgent: 'node' },
+    document: { documentElement: {}, body: { contains: () => true }, addEventListener: noop },
+    console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
+  };
+  win.window = win;
+  win.globalThis = win;
+  win.self = win;
+  win.lastApiResult = null;
+  const shared = {
+    t: (key, fallback) => (typeof fallback === 'string' ? fallback : key),
+    tFormat: (key, fallback) => fallback,
+    esc: (v) => String(v),
+  };
+  // The shared panel helper is a wide surface; anything this render does not
+  // exercise degrades to an empty string instead of throwing.
+  win._sharedPanel = new Proxy(shared, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      if (typeof prop === 'symbol') return undefined;
+      return () => '';
+    },
+  });
+  const ctx = vm.createContext(win);
+  vm.runInContext(source + '\n;globalThis.__celBody = _celestialPanelBuildBodyHtml;', ctx, { filename: PANEL });
+  const built = ctx.__celBody({});
+  assert.ok(built && typeof built.html === 'string' && built.html.length > 0,
+    'precondition: the panel body renders markup');
+  return built.html;
+}
+
+/** Walk the markup as a tag stack: ancestry per id, plus every imbalance. */
+function walkHtml(html) {
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+    'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const stack = [];
+  const parentsOf = {};
+  const problems = [];
+  // Attribute values may contain ">", so the attribute run is quoted-aware.
+  const re = /<(\/?)([a-zA-Z][^\s\/>]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/)?>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const closing = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    const attrs = m[3] || '';
+    if (closing) {
+      const open = stack.pop();
+      if (!open) problems.push('stray </' + tag + '>');
+      else if (open.tag !== tag) problems.push('</' + tag + '> closes <' + open.tag + '> #' + (open.id || '?'));
+      continue;
+    }
+    const id = (attrs.match(/\bid="([^"]*)"/) || [])[1] || null;
+    const cls = (attrs.match(/\bclass="([^"]*)"/) || [])[1] || '';
+    if (id) parentsOf[id] = stack.map((n) => n.id || n.cls || n.tag);
+    if (m[4] !== '/' && !VOID.has(tag)) stack.push({ tag, id, cls });
+  }
+  stack.forEach((n) => problems.push('unclosed <' + n.tag + '> #' + (n.id || n.cls || '')));
+  return { parentsOf, problems };
+}
+
+const html = renderBodyHtml();
+const { parentsOf, problems } = walkHtml(html);
+
+assert.deepStrictEqual(problems, [],
+  'the rendered panel markup balances (no stray or mismatched close tag): ' + problems.join(' | '));
+
+const FULL_ROOT = 'sheet-full-only cel-full-root';
+['cel-view-cards-container', 'cel-view-grid-container', 'cel-view-table-container'].forEach((id) => {
+  assert.deepStrictEqual(parentsOf[id], [FULL_ROOT],
+    '#' + id + ' is a child of .cel-full-root, so the view CSS and layout reach it (got: ['
+      + (parentsOf[id] || []).join(' > ') + '])');
+});
+
+assert.deepStrictEqual(parentsOf['cel-grid-empty'], [FULL_ROOT, 'cel-view-grid-container'],
+  'the grid\'s "no results" note lives inside the grid view container');
+assert.deepStrictEqual(parentsOf['cel-table-empty'], [FULL_ROOT, 'cel-view-table-container'],
+  'the table\'s "no results" note lives inside the table view container, so it cannot show on top of another view');
+
+const rootTag = html.match(/<div class="sheet-full-only cel-full-root"([^>]*)>/);
+assert.ok(rootTag, 'the full-view root is rendered');
+assert.match(rootTag[1], /data-cel-view="(cards|grid|table)"/,
+  'the rendered root states which of the three views is live (got: ' + rootTag[1].trim() + ')');
+
+console.log('CelestialOutlookPanel.dom.tests.js: rendered structure is balanced and single-view');
