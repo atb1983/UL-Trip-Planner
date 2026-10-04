@@ -696,6 +696,12 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
 
 if (typeof window !== 'undefined') {
   window.__tdDesignerDraftKey = DESIGNER_DRAFT_KEY;
+  // tdDraftKey() — one reader for the draft key (D32).
+  // The designer pins the canonical value here; ActiveTripView adopts it.
+  // Widget family resolves through this seam, never re-deriving the key.
+  window.tdDraftKey = function tdDraftKey() {
+    return DESIGNER_DRAFT_KEY;
+  };
 }
 
 if (typeof window !== 'undefined') {

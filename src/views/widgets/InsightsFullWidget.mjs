@@ -72,53 +72,13 @@ import {
   // never hardcode the draft key on a new read.
   function readTripDraft() {
     try {
-      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var dsKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
       var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return null;
-  }
-
-  function isWeatherPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('weather');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_weather');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function isCelestialPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_celestial');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function isPitchPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('pitch');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_pitch');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
   }
 
   // ── Pitch-conditions scoring (shared campsite scorer) ─────────────
@@ -144,7 +104,7 @@ import {
       // Weather-plugin gate (user request): the panel must not surface
       // weather-derived advisories when the weather plugin is disabled —
       // forecast/demo data is plugin-owned. Mirrors the compact widget.
-      if (!isWeatherPluginEnabled()) return null;
+      if (!isPluginEnabled('weather')) return null;
       var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
       if (ws && typeof ws.getWeatherData === 'function') {
         var fcSource = (draft && draft.forecastSource) || 'live';
@@ -192,7 +152,7 @@ import {
       // Celestial-plugin gate (user request): moon-phase advisories are
       // celestial-owned — they must not surface when the celestial
       // plugin is disabled. Mirrors the compact widget.
-      if (isCelestialPluginEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
+      if (isPluginEnabled('celestial') && typeof window !== 'undefined' && window.atComputeLunarPhase) {
         return window.atComputeLunarPhase(draft || {});
       }
     } catch (_) {}
@@ -472,7 +432,7 @@ import {
     // Mirror of the compact widget: grade each windowed day's CAMP-HOUR
     // slot with the shared scorer (weather + moon) and warn on the worst
     // night < 55/100. Gated on the pitch plugin like the trip-score blend.
-    if (hasLive && isPitchPluginEnabled()) {
+    if (hasLive && isPluginEnabled('pitch')) {
       var _pitchIllum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
       var _night = _pitchWorstNight(wData, _pitchIllum, wind, rain, temp);
       if (_night && _night.score < 55) {

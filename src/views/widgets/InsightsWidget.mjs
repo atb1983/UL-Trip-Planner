@@ -23,6 +23,7 @@
 // one-sided edit to a threshold or a fallback would have shown two different
 // scores for one pitch — each surface internally correct, the two disagreeing,
 // and nothing to catch it.
+import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 import {
   _pwSunsetMin,
   _pwMinutesOfDay,
@@ -162,53 +163,13 @@ import {
   // never hardcode the draft key on a new read.
   function readTripDraft() {
     try {
-      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var dsKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
       var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return null;
-  }
-
-  function isWeatherPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('weather');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_weather');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function isCelestialPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_celestial');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function isPitchPluginEnabled() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('pitch');
-        if (window.localStorage) {
-          var val = window.localStorage.getItem('plugin_pitch');
-          if (val === 'false') return false;
-          if (val === 'true') return true;
-        }
-      }
-    } catch (_) {}
-    return true;
   }
 
   function fetchWeatherData(draft) {
@@ -216,7 +177,7 @@ import {
       // Weather-plugin gate (user request): the widget must not surface
       // weather-derived advisories when the weather plugin is disabled —
       // forecast/demo data is plugin-owned.
-      if (!isWeatherPluginEnabled()) return null;
+      if (!isPluginEnabled('weather')) return null;
       var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
       if (ws && typeof ws.getWeatherData === 'function') {
         // Canonical forecast location (unification): read the SAME selection
@@ -235,7 +196,9 @@ import {
         if (!origin) origin = (draft && draft.origin) || '';
         if (!origin && typeof window.localStorage !== 'undefined') {
           try {
-            var dRaw = window.localStorage.getItem(window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+            var dRaw = window.localStorage.getItem((typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft'));
             if (dRaw) {
               var d = JSON.parse(dRaw);
               if (d && d.origin) origin = d.origin;
@@ -271,7 +234,7 @@ import {
       // Celestial-plugin gate (user request): moon-phase advisories are
       // celestial-owned — they must not surface when the celestial
       // plugin is disabled.
-      if (isCelestialPluginEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
+      if (isPluginEnabled('celestial') && typeof window !== 'undefined' && window.atComputeLunarPhase) {
         return window.atComputeLunarPhase(draft || {});
       }
     } catch (_) {}
@@ -304,6 +267,27 @@ import {
     if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(i)) return 'high';
     if (/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(i)) return 'low';
     return 'med';
+  }
+
+  // The time an out-of-window advisory fires AT. "Later today" with no clock
+  // time was the report this replaces: a stack of cards reading "Later today:
+  // Heavy rain up to 86%" told the user nothing about WHEN to worry, only that
+  // they should. The label comes from the hazards owner itself
+  // (WeatherHazards.hazardTimeLabel, e.g. "Wed 18:00" — day AND clock, which
+  // "later today" also got wrong on a multi-day trip), because a second time
+  // formatter here would drift from it. Returns '' when nothing trustworthy is
+  // resolvable: a wrong time is worse than none, and the caller then uses the
+  // time-less copy rather than inventing one.
+  function _outWindowTimeLabel(hEntry, hs, ms, wh) {
+    if (wh && typeof wh.hazardTimeLabel === 'function' && typeof ms === 'number' && isFinite(ms) && ms > 0) {
+      try { var lbl = wh.hazardTimeLabel({ whenMs: ms }) || ''; if (lbl) return lbl; } catch (_) {}
+    }
+    var raw = '';
+    try {
+      raw = String((hEntry && (hEntry.time || hEntry.label)) || (hs && (hs.time || hs.label)) || '');
+    } catch (_) { raw = ''; }
+    var m = /(\d{1,2})\s*[:h]/.exec(raw);
+    return m ? (m[1].length === 1 ? '0' : '') + m[1] + ':00' : '';
   }
 
   function deriveAdvisories(draft, wData) {
@@ -371,6 +355,15 @@ import {
           if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = parseInt(d.start.rain, 10);
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
         }
+        // Out-of-window hazards collapse to ONE card per kind per day, naming
+        // the WORST out-of-window hour and its clock time. They used to push one
+        // per hourly slot: nine cards reading "Later today: Heavy rain up to
+        // 86%", "…77%", "…61%" — and the title dedupe further down could not
+        // help, because it keys on the title and the title carried the varying
+        // number. Same shape as the Quick-risks owner
+        // (js/views/trip-designer/environment.mjs), which has always reduced
+        // its out-of-window hours this way.
+        var oRainPeak = 0, oRainH = '', oWindPeak = 0, oWindH = '';
         if (Array.isArray(d.hourly)) {
           for (var hi = 0; hi < d.hourly.length; hi++) {
             var hEntry = d.hourly[hi];
@@ -383,15 +376,11 @@ import {
               if (rel === 'before' || rel === 'after') isOutWin = true;
             }
             if (isOutWin) {
-              // Out-of-window extreme checks for informational alert
+              // Out-of-window extremes: keep the peak, remember WHEN it peaks.
               var oWind = typeof hs.wind === 'number' ? hs.wind : 0;
               var oRain = typeof hs.rain === 'number' ? hs.rain : 0;
-              if (oWind >= 40) {
-                outWinAdvisories.push({ icon: '🚩', title: _t('widget.insights.adv.laterGusts', 'Later today: High gusts to {n} km/h', { n: Math.round(oWind) }), sub: _t('widget.insights.adv.laterGustsSub', 'Peak wind expected after your trip window — informational.'), outsideTrip: true, severity: 'med' });
-              }
-              if (oRain >= 60) {
-                outWinAdvisories.push({ icon: '🌧️', title: _t('widget.insights.adv.laterRain', 'Later today: Heavy rain up to {n}%', { n: Math.round(oRain) }), sub: _t('widget.insights.adv.laterRainSub', 'Precipitation peaks after your trip window — informational.'), outsideTrip: true, severity: 'med' });
-              }
+              if (oWind >= 40 && oWind > oWindPeak) { oWindPeak = oWind; oWindH = _outWindowTimeLabel(hEntry, hs, hMs, _whI); }
+              if (oRain >= 60 && oRain > oRainPeak) { oRainPeak = oRain; oRainH = _outWindowTimeLabel(hEntry, hs, hMs, _whI); }
               continue;
             }
             if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
@@ -402,6 +391,30 @@ import {
               if (tempMax === null || hs.temp > tempMax) tempMax = Math.round(hs.temp);
             }
           }
+        }
+        // One card per kind per day, at the peak hour, titled by THAT time. The
+        // old leading "Later today" is gone: it claimed a day it cannot know
+        // (a day-3 peak is not "later today") and it carried no clock. With no
+        // resolvable time the title drops the time rather than printing one.
+        if (oWindPeak >= 40) {
+          outWinAdvisories.push({
+            icon: '🚩',
+            title: oWindH
+              ? _t('widget.insights.adv.laterGustsAt', 'High gusts to {n} km/h at {t}', { n: Math.round(oWindPeak), t: oWindH })
+              : _t('widget.insights.adv.laterGusts', 'High gusts to {n} km/h', { n: Math.round(oWindPeak) }),
+            sub: _t('widget.insights.adv.laterGustsSub', 'Peak wind expected after your trip window — informational.'),
+            outsideTrip: true, severity: 'med'
+          });
+        }
+        if (oRainPeak >= 60) {
+          outWinAdvisories.push({
+            icon: '🌧️',
+            title: oRainH
+              ? _t('widget.insights.adv.laterRainAt', 'Heavy rain up to {n}% at {t}', { n: Math.round(oRainPeak), t: oRainH })
+              : _t('widget.insights.adv.laterRain', 'Heavy rain up to {n}%', { n: Math.round(oRainPeak) }),
+            sub: _t('widget.insights.adv.laterRainSub', 'Precipitation peaks after your trip window — informational.'),
+            outsideTrip: true, severity: 'med'
+          });
         }
       }
       if (tempMin != null && (feel == null || tempMin < feel)) feel = tempMin;
@@ -511,8 +524,15 @@ import {
     // A positive "tonight's sky" tip when the StarlinkDataService reports
     // passes over the trip location. Never a hazard: advice-only so it
     // stays out of the warning counts and review-hazards dialog.
+    //
+    // Celestial-plugin gate (user request: "only show starlink passes if
+    // Celestial outlook plugin is enabled"). This block was the ONE sky advice
+    // that did not consult the celestial gate — the lunar advisories
+    // above are gated inside fetchLunarData — so with the Celestial plugin off
+    // the card still advertised satellite passes from a surface the user had
+    // switched off. The seam already existed; this just asks it.
     try {
-      if (typeof window !== 'undefined' && window.StarlinkDataService) {
+      if (isPluginEnabled('celestial') && typeof window !== 'undefined' && window.StarlinkDataService) {
         var _slSnapshot = (typeof window.StarlinkDataService.getCached === 'function')
           ? window.StarlinkDataService.getCached()
           : null;
@@ -545,7 +565,7 @@ import {
     // included — and reports the WORST night. Gated on the pitch plugin
     // exactly like the score blend, so score and insight agree: pitch
     // plugin off ⇒ neither penalizes nor warns.
-    if (hasLive && isPitchPluginEnabled()) {
+    if (hasLive && isPluginEnabled('pitch')) {
       var _pitchIllum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
       var _night = _pitchWorstNight(wData, _pitchIllum, wind, rain, temp);
       if (_night && _night.score < 55) {
@@ -594,7 +614,7 @@ import {
       if (oppEngine && typeof oppEngine.evaluateOpportunities === 'function') {
         var opps = oppEngine.evaluateOpportunities(draft, wData, {
           lunar: lunar,
-          isCelestialEnabled: isCelestialPluginEnabled()
+          isCelestialEnabled: isPluginEnabled('celestial')
         });
         if (Array.isArray(opps) && opps.length > 0) {
           for (var oi = 0; oi < opps.length; oi++) {

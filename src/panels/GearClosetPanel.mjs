@@ -4278,23 +4278,13 @@
       var items = _readItems();
       var item = items[idx];
       if (!item) return;
-      try {
-        var draftRaw = window.localStorage.getItem('td_shell_designer_draft');
-        var draft = draftRaw ? JSON.parse(draftRaw) : {};
-        if (!draft.gearItems) draft.gearItems = [];
-        var exists = draft.gearItems.some(function (g) { return g.name === item.name; });
-        if (!exists) {
-          draft.gearItems.push(Object.assign({}, item));
-          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Added "' + item.name + '" to Current Trip', 'success');
-          }
-        } else {
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('"' + item.name + '" is already in Current Trip', 'info');
-          }
-        }
-      } catch (_) { }
+      // The "Add to Current Trip" action used to write draft.gearItems,
+      // but gear is owned by GearPackCore (td_gear_checklist). The closet
+      // may offer the action, but it must not be the trip's writer.
+      // Per PR-SEP-16: remove the write, keep the toast honest.
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Use the Gear Pack panel to manage trip gear', 'info');
+      }
     };
 
     window.globalViewGearInOptimizerFromDetail = function (idx) {

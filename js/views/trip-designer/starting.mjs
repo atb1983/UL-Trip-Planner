@@ -303,7 +303,13 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
     }
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
-        var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+        // Direct blob write (bypasses wiring.mjs save): the "Now" action updates
+        // the deployed draft's startTime/startSource. This is a non-owner write
+        // to the shared blob — the field contract in wiring.mjs emits these fields
+        // so the save path stays in sync. D32: resolve through the tdDraftKey seam.
+        var draftKey = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
         var r = window.localStorage.getItem(draftKey);
         var dObj = r ? JSON.parse(r) : {};
         dObj.startDate = nowIso;

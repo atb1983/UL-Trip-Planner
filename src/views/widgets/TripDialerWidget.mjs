@@ -52,6 +52,7 @@ import {
   restoreAllSuggestions,
   isDashboardSuggestionDismissed,
   dismissDashboardSuggestionId,
+  advisorMeta,
   runDashboardAdvisorAction,
   openTripDesigner,
   openCelestialOutlookFullPanel,
@@ -2110,9 +2111,25 @@ function readTrailPace(draft) {
   return null;
 }
 
+// The dashboard card TITLE comes from the same rule table the full widget
+// renders its Proactive Advisor headings from (trip-dialer-facts.mjs), rather
+// than the widget's own name. Every dashboard card used to be titled
+// "Trip Dialer" — the widget's name on a gear-closet gap, a missing home base
+// and an all-set nudge alike — so the title carried no information at all.
+// Resolving it here keeps ONE owner: the rule table already says what each
+// rule is called, and a rule added there is titled the day it is emitted.
+function _dashCardTitle(locale, rule) {
+  return advisorMeta(rule, function (key, fallback) {
+    return _t(locale, key, fallback);
+  }).heading;
+}
+
 function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
-  var push = function (s) { sugs.push(s); };
+  var push = function (s) {
+    s.title = _dashCardTitle(locale, s.rule);
+    sugs.push(s);
+  };
   // A blocking data-gap (home/gear/favs/routes/profile/tips) means the
   // dashboard is NOT fully configured — the all_set_ready "plan your next
   // trip" card must stay silent while setup gaps exist (the gap cards are
@@ -2146,7 +2163,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (draftHere && !isDashboardSuggestionDismissed('draft_in_progress')) {
     push({
       cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
-      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
       html: _draftCardHtml(locale, draftHere),
       actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actContinuePlanning', '🧭 Continue Planning'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
@@ -2167,7 +2183,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       blockingGap = true;
       push({
         cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.noHomeLocation',
           'No home location is set. Set your base for weather, sunrise, and trip insights.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', '📍 Set Home'), actionId: 'tp-dash-act-home',
@@ -2183,7 +2198,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       blockingGap = true;
       push({
         cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.emptyGearCloset',
           'Your gear closet is empty. Add items or import to track what you carry.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddGear', '🎒 Add Items'), actionId: 'tp-dash-act-gear',
@@ -2200,7 +2214,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       blockingGap = true;
       push({
         cls: '', icon: '🌟', id: 'tp-dash-sug-fav',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.emptyFavourites',
           'You have no favourite locations saved. Add places to build your go-to spots.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddFavourite', '🌟 Add Favourite'), actionId: 'tp-dash-act-fav',
@@ -2216,7 +2229,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       blockingGap = true;
       push({
         cls: '', icon: '🗺️', id: 'tp-dash-sug-routes',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.noSavedRoutes',
           'No saved routes yet. Save routes to plan future adventures.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', '🗺️ Save a Route'), actionId: 'tp-dash-act-routes',
@@ -2244,7 +2256,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
               'Add a profile photo to personalize your dashboard.');
       push({
         cls: '', icon: '👤', id: 'tp-dash-sug-profile',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: profHtml,
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actCompleteProfile', '👤 Complete Profile'), actionId: 'tp-dash-act-profile',
         dismissId: 'tp-dash-dsm-profile', rule: 'profile_incomplete',
@@ -2259,7 +2270,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       blockingGap = true;
       push({
         cls: '', icon: '💡', id: 'tp-dash-sug-tips',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.noTipsViewed',
           'Haven\u2019t checked the travel tips yet? Quick safety & prep advice inside.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', '💡 View Tips'), actionId: 'tp-dash-act-tips',
@@ -2275,7 +2285,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (ach >= 3) {
       push({
         cls: 'tp-sug-succ', icon: '🏅', id: 'tp-dash-sug-ach',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.achievementsUnlocked',
           '{n} achievements unlocked. Check your progress and what\u2019s next.', { n: ach }),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewAchievements', '🏅 View Achievements'), actionId: 'tp-dash-act-ach',
@@ -2297,7 +2306,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
         var isNew = lunarInfo.phaseName === 'New Moon';
         push({
           cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-dash-sug-celestial',
-          title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
           html: isNew
             ? _t(locale, 'dashboard.widget.tripDialerDash.nearbyCelestialEventNew',
                 'New Moon tonight — optimal dark skies for stargazing.')
@@ -2328,7 +2336,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       var plugKey = off.length === 1 ? 'disabledPluginsOne' : 'disabledPlugins';
       push({
         cls: 'tp-tint-slate', icon: '🔌', id: 'tp-dash-sug-plugins',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.' + plugKey,
           off.length === 1
             ? '1 plugin is off — discover what it unlocks: {list}.'
@@ -2353,7 +2360,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       && liveTrip) {
     push({
       cls: 'tp-sug-succ', icon: '🎯', id: 'tp-dash-sug-active-trip',
-      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
       html: _t(locale, 'dashboard.widget.tripDialerDash.activeTripInProgress',
         'Your trip is live — track progress on the Active Trip surface.'),
       actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', '🎯 View Active Trip'), actionId: 'tp-dash-act-active-trip',
@@ -2397,7 +2403,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       }
       push({
         cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
@@ -2415,7 +2420,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (readAppearanceUntouched()) {
       push({
         cls: 'tp-tint-slate', icon: '🎨', id: 'tp-dash-sug-appearance',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.appearancePersonalize',
           'Make it yours — pick a color tint or backdrop to personalize the dashboard.'),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAppearance', '🎨 Customize Look'), actionId: 'tp-dash-act-appearance',
@@ -2443,7 +2447,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
         if (winOff != null) {
           push({
             cls: 'tp-sug-succ', icon: '⏱️', id: 'tp-dash-sug-weather-window',
-            title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
             html: _t(locale, 'dashboard.widget.tripDialerDash.weatherWindow',
               'Clear weather window in ~{h}h — ideal for planning your trip start.', { h: winOff }),
             actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actWeatherWindow', '⏱️ Plan in the Window'), actionId: 'tp-dash-act-weather-window',
@@ -2465,7 +2468,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (tripCount > 0) {
       push({
         cls: 'tp-tint-slate', icon: '📜', id: 'tp-dash-sug-history',
-        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
         html: _t(locale, 'dashboard.widget.tripDialerDash.tripHistory',
           'You\u2019ve completed {n} trip(s) — revisit them or plan your next adventure.', { n: tripCount }),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actTripHistory', '📜 View Trip History'), actionId: 'tp-dash-act-history',
@@ -2488,7 +2490,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       && !isDashboardSuggestionDismissed('all_set_ready')) {
     push({
       cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready',
-      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
       html: _t(locale, 'dashboard.widget.tripDialerDash.allSetReady',
         'Everything\u2019s ready. Plan your next adventure.'),
       actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actPlanTrip', '🧭 Plan New Trip'), actionId: 'tp-dash-act-plan-trip',
@@ -2513,7 +2514,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
     sugs = sugs.slice(0, DASH_SUGGESTION_CAP);
     sugs.push({
       cls: 'tp-tint-slate', icon: '➕', id: 'tp-dash-sug-more',
-      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
       html: _t(locale, 'dashboard.widget.tripDialerDash.moreItems',
         '{n} more setup items are queued — work through them a few at a time.',
         { n: hiddenCount }),
@@ -4236,7 +4236,9 @@ function mountTripDialerWidget(slotEl, props) {
     var applyNow = function () {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
-          var draftKey = (typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft';
+          var draftKey = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : ((typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft');
           var r = window.localStorage.getItem(draftKey);
           var dObj = r ? JSON.parse(r) : {};
           dObj.startDate = nowIso;
@@ -4267,7 +4269,9 @@ function mountTripDialerWidget(slotEl, props) {
       var curStart = '';
       try {
         if (window.localStorage) {
-          var _dk = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+          var _dk = (typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
           var _r = window.localStorage.getItem(_dk);
           var _d = _r ? JSON.parse(_r) : null;
           if (_d && _d.startDate) {

@@ -196,6 +196,8 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           customIntensity: state.customIntensity || '',
           crew: state.crew,
           startDate: state.startDate,
+          startTime: state.startTime || '',
+          startSource: state.startSource || '',
           durationDays: state.durationDays,
           // The trip's SHAPE, alongside its stored length. 'overnight' means
           // the plan crosses the night, and its durationDays is a FRACTIONAL

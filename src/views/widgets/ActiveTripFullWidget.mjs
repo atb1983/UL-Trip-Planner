@@ -2126,7 +2126,9 @@ function _wireAtfCondRefresh(slotEl) {
           } catch (_) { st = null; }
           if (!st) {
             try {
-              var raw = window.localStorage.getItem((window.AT_DRAFT_KEY) || 'td_shell_designer_draft');
+              var raw = window.localStorage.getItem((typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : ((window.AT_DRAFT_KEY) || 'td_shell_designer_draft'));
               st = raw ? JSON.parse(raw) : null;
             } catch (_) { st = null; }
           }
