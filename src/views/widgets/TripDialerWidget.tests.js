@@ -3912,6 +3912,40 @@ async function runTests() {
       && dashA._innerHTML.indexOf('class="td-readiness-dial"') === -1,
       'dashboard: no readiness dial — readiness is an Active-Trip concern, hidden on the dashboard');
 
+    // (a1) CONTEXTUAL TITLE (user report): every dashboard card used to be
+    //      titled with the widget's own NAME — "Trip Dialer" over a missing
+    //      home base, an empty gear closet and an all-set nudge alike — so the
+    //      title carried no information. It now comes from the same rule table
+    //      the full widget's Proactive Advisor headings read (trip-dialer-facts
+    //      .mjs), so each card names its own subject.
+    const titleOf = (html) => {
+      const m = /class="tp-sug-title">([^<]*)</.exec(html);
+      return m ? m[1] : null;
+    };
+    t.assert(titleOf(dashA._innerHTML) === 'No Home Location',
+      'dashboard: the no_home_location card is titled by its rule ("No Home Location"), not by the widget name (got: '
+      + titleOf(dashA._innerHTML) + ')');
+    t.assert(titleOf(dashA._innerHTML) !== 'Trip Dialer',
+      'dashboard: no dashboard card is titled with the widget name');
+    // The user's reported case: with the home gap dismissed the empty-gear
+    // closet card leads, and it names ITS subject rather than the widget.
+    const sbGear = buildSandbox({ overrides: { i18nDict: i18n,
+      localStorage: dashLsMock({ td_guide_dashboard_dismissed: JSON.stringify(['no_home_location']) }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbGear.sandbox);
+    const dashGear = mountDash(sbGear);
+    t.assert(dashGear._innerHTML.indexOf('id="tp-dash-sug-gear"') !== -1,
+      'dashboard: with the home gap dismissed the empty gear closet card leads the feed');
+    t.assert(titleOf(dashGear._innerHTML) === 'Gear Closet Empty',
+      'dashboard: the gear_closet_empty card is titled "Gear Closet Empty" (got: '
+      + titleOf(dashGear._innerHTML) + ')');
+    // Source guard, because a single generic literal only shows on the card it
+    // titles: the feed must never re-introduce the widget-name title, and the
+    // title must be resolved through the shared table (one owner).
+    t.assert(mjsSrc.indexOf("'dashboard.widget.tripDialerDash.title'") === -1,
+      'dashboard: the compact widget never titles a suggestion card with the generic widget name');
+    t.assert(/function _dashCardTitle\(locale, rule\)[\s\S]*?advisorMeta\(rule/.test(mjsSrc),
+      'dashboard: _dashCardTitle resolves the card title through the shared rule table');
+
     // (a2) Set Home action opens the canonical set-location panel in the
     //     RIGHT INSPECTOR (regression: it called globalShowPanel('location'),
     //     an unregistered panel id, so the click dismissed the suggestion and
