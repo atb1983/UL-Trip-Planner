@@ -740,6 +740,21 @@ const run = async () => {
     const caps = (html.match(/--glm-cap-z:(-?[0-9.]+)px/g) || []).map((s) => parseFloat(s.slice(12)));
     ok(caps.length === 3 && caps.every((z) => Math.abs(z - z0) < 0.2),
       'and each band caption rides that one plane, so it cannot converge on an item (' + caps.join(', ') + ')');
+    /* THE COMPRESSED FRONT. One depth for the items is the honest packing truth,
+       but it leaves the front of the band empty (user report: "everything is now
+       pushed against the back panel, so most of the bag's depth is empty. Show
+       that as compression or fill rather than empty air"). Asserted as GEOMETRY
+       \u2014 the cinch plane is AHEAD of the gear (a larger z, still inside the
+       bag), and every band draws the slack it gave up \u2014 so a change that
+       quietly moved the band back onto the shell, or deleted the slack panel,
+       would fail here rather than only looking wrong. */
+    const cinchMatch = /--glm-cinch-z:(-?[0-9.]+)px/.exec(html);
+    ok(!!cinchMatch, 'the scene publishes the cinch plane it drew the band onto');
+    const cinchZ = cinchMatch ? parseFloat(cinchMatch[1]) : NaN;
+    ok(cinchZ > z0, 'and the band front is AHEAD of the gear, not behind it (' + cinchZ + ' > ' + z0.toFixed(1) + ')');
+    ok(cinchZ <= 118 / 2, 'while still inside the bag (' + cinchZ + ' <= ' + (118 / 2) + ')');
+    const slacks = (html.match(/class="glmpack-slack"/g) || []).length;
+    ok(slacks === 3, 'every body band draws the slack it gives up, so the dead space is shown not deleted (' + slacks + ')');
     /* THE HEAVIEST IS STILL MARKED, and by WEIGHT rather than by position: the
        mark used to be "index 0 of this band's boxes", which stopped meaning
        "heaviest" the moment the base began laying its blocks across the bottom
@@ -891,10 +906,18 @@ const run = async () => {
        the near face sits at pd/2 - 1 and the pseudo is offset by -pd + 2, which
        lands it at -pd/2 + 1. Restating the near plane instead would make the
        band a sticker again while every assertion above still passed. */
-    ok(/\.glmpack-slab\{opacity:\.62;transform:translateZ\(calc\(var\(--glm-pd,118px\) \/ 2 - 1px\)\)/.test(SRC),
-      'the slab itself is the NEAR face, at pd/2 - 1');
-    ok(/\.glmpack-slab::after\{[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -1 \+ 2px\)/.test(SRC),
-      'its pseudo is offset by near-to-far, so it lands on the far plane \u2014 a slab, not a sticker');
+    /* THE SLAB IS NOW THE CINCHED FRONT, not the shell's near plane. Every item
+       sits against the back panel (ITEM_Z), so a band drawn at the bag's full
+       depth was ~87px of blank space in front of the gear \u2014 the exact report
+       this answers. The band's front face now rides `--glm-cinch-z`, and the
+       space the compression straps close is drawn \u2014 not deleted \u2014 by
+       `.glmpack-slack` at the loose front plane. */
+    ok(/\.glmpack-slab\{opacity:\.62;transform:translateZ\(var\(--glm-cinch-z,-26px\)\)/.test(SRC),
+      'the band is drawn at its COMPRESSED depth: its front face is on the cinch plane, not the shell');
+    ok(/\.glmpack-slab::after\{[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -2 - var\(--glm-cinch-z,-26px\)\)\)/.test(SRC),
+      'its pseudo still lands on the BACK panel whatever the cinch plane is, so the slab keeps its thickness');
+    ok(/\.glmpack-slack\{[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ 2 - 1px\)\)/.test(SRC),
+      'and the loose front plane is drawn as the slack panel, so the gap is shown rather than blank');
     /* THE CUBE IS GONE (user report: "do not show the cube that surrounds the
        backpack as that makes the backpack look like a cube"). The scene used to
        paint all six sides of a filled, bordered 240x300 box; a filled box drawn
@@ -2143,7 +2166,7 @@ const run = async () => {
   ok((SRC.match(/class="glmpack-slab"/g) || []).length === 1,
     'one .glmpack-slab per band is emitted, not one per face');
   ok(/\.glmpack-slab\{opacity:\.62;transform:translateZ/.test(SRC)
-    && /\.glmpack-slab::after\{[^}]*opacity:\.42;[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -1 \+ 2px\)/.test(SRC),
+    && /\.glmpack-slab::after\{[^}]*opacity:\.42;[^}]*translateZ\(calc\(var\(--glm-pd,118px\) \/ -2 - var\(--glm-cinch-z/.test(SRC),
     'the far face is the ::after, offset by near-to-far rather than restating both planes');
   ok(/\.glmpack-slab\[data-overflow\]::after\{border-style:dashed/.test(SRC),
     'the overflow treatment reaches the pseudo too, or a dashed band shows a solid face behind it');
@@ -2155,6 +2178,14 @@ const run = async () => {
      all read the opacity and the plane. The pseudo must generate a box. */
   ok(/\.glmpack-slab::after\{content:"";/.test(SRC),
     'the far face pseudo generates a box: content:none would silently delete the far plane');
+
+  // 4. THE DEAD SPACE IS NAMED, not left as blank air. Each band is cinched onto
+  //    the load; without a sentence saying so, a reader would read the band's
+  //    pulled-in front face as the bag simply being shallow.
+  ok(SRC.indexOf("_t('widget.gearPack.loadmap.slackNote'") !== -1,
+    'the scene carries a note naming the cinched front and the slack as compression, not empty space');
+  ok(/\.glmpack-slab::before\{content:"";[^}]*currentColor/.test(SRC),
+    'and the cinched face carries the compression texture (straps + creases) that pulled it there');
 
   // NOT folded in, on purpose: the item's four side faces. Folding the top and
   // bottom walls into the item own `::before`/`::after` saves 48 nodes and zero

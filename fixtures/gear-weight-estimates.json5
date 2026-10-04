@@ -1,0 +1,852 @@
+{
+  "01. Clothing - Layer 1 (Thermal)": {
+    "merino": {
+      "weight": 0.18,
+      "icon": "🐑"
+    },
+    "baselayer": {
+      "weight": 0.16,
+      "icon": "👕"
+    },
+    "sun hoodie": {
+      "weight": 0.15,
+      "icon": "☀️"
+    },
+    "uv protection shirt": {
+      "weight": 0.15,
+      "icon": "☀️"
+    },
+    "long-sleeve shirt": {
+      "weight": 0.14,
+      "icon": "👕"
+    },
+    "short-sleeve base": {
+      "weight": 0.1,
+      "icon": "👕"
+    },
+    "thermal leggings": {
+      "weight": 0.2,
+      "icon": "👖"
+    },
+    "moisture-wicking tee": {
+      "weight": 0.12,
+      "icon": "👕"
+    },
+    "cooling tee": {
+      "weight": 0.11,
+      "icon": "👕"
+    },
+    "wind shirt": {
+      "weight": 0.09,
+      "icon": "👕"
+    },
+    "base layer top": {
+      "weight": 0.17,
+      "icon": "👕"
+    },
+    "base layer bottom": {
+      "weight": 0.19,
+      "icon": "👖"
+    },
+    "cycling jersey": {
+      "weight": 0.13,
+      "icon": "👕"
+    },
+    "rash guard": {
+      "weight": 0.1,
+      "icon": "👕"
+    }
+  },
+  "02. Clothing - Layer 2 (Insulation)": {
+    "thermal layer": {
+      "weight": 0.25,
+      "icon": "👔"
+    },
+    "fleece": {
+      "weight": 0.3,
+      "icon": "🧥"
+    },
+    "down jacket": {
+      "weight": 0.4,
+      "icon": "🧥"
+    },
+    "puffy jacket": {
+      "weight": 0.4,
+      "icon": "🧥"
+    },
+    "fleece vest": {
+      "weight": 0.2,
+      "icon": "🧥"
+    },
+    "lightweight down vest": {
+      "weight": 0.22,
+      "icon": "🧥"
+    },
+    "synthetic jacket": {
+      "weight": 0.35,
+      "icon": "🧥"
+    },
+    "grid fleece": {
+      "weight": 0.28,
+      "icon": "🧥"
+    },
+    "quarter-zip fleece": {
+      "weight": 0.27,
+      "icon": "🧥"
+    },
+    "alpaca sweater": {
+      "weight": 0.35,
+      "icon": "🧥"
+    },
+    "merino sweater": {
+      "weight": 0.3,
+      "icon": "🧥"
+    },
+    "belay jacket": {
+      "weight": 0.55,
+      "icon": "🧥"
+    },
+    "insulated vest": {
+      "weight": 0.24,
+      "icon": "🧥"
+    },
+    "windproof fleece": {
+      "weight": 0.32,
+      "icon": "🧥"
+    }
+  },
+  "03. Clothing - Layer 3 (Outer)": {
+    "ul windbreaker": {
+      "weight": 0.09,
+      "icon": "🌬️"
+    },
+    "windbreaker": {
+      "weight": 0.18,
+      "icon": "🌬️"
+    },
+    "hardshell jacket": {
+      "weight": 0.48,
+      "icon": "🛡️"
+    },
+    "technical shell jacket": {
+      "weight": 0.48,
+      "icon": "🛡️"
+    },
+    "rain shell": {
+      "weight": 0.25,
+      "icon": "🧥"
+    },
+    "rain jacket": {
+      "weight": 0.28,
+      "icon": "🧥"
+    },
+    "poncho": {
+      "weight": 0.2,
+      "icon": "🧥"
+    },
+    "softshell jacket": {
+      "weight": 0.35,
+      "icon": "🧥"
+    },
+    "2.5l shell": {
+      "weight": 0.32,
+      "icon": "🧥"
+    },
+    "3l shell": {
+      "weight": 0.48,
+      "icon": "🛡️"
+    },
+    "rain kilt": {
+      "weight": 0.12,
+      "icon": "☔"
+    },
+    "windshirt": {
+      "weight": 0.11,
+      "icon": "🌬️"
+    },
+    "emergency poncho": {
+      "weight": 0.05,
+      "icon": "🧥"
+    },
+    "dWR jacket": {
+      "weight": 0.3,
+      "icon": "🧥"
+    }
+  },
+  "04. Clothing - Bottoms": {
+    "shorts": {
+      "weight": 0.15,
+      "icon": "🩳"
+    },
+    "hiking pants": {
+      "weight": 0.35,
+      "icon": "👖"
+    },
+    "leggings": {
+      "weight": 0.18,
+      "icon": "👖"
+    },
+    "rain pants": {
+      "weight": 0.2,
+      "icon": "☔"
+    },
+    "convertible pants": {
+      "weight": 0.38,
+      "icon": "👖"
+    },
+    "hiking shorts": {
+      "weight": 0.18,
+      "icon": "🩳"
+    },
+    "thermal bottoms": {
+      "weight": 0.22,
+      "icon": "👖"
+    },
+    "running shorts": {
+      "weight": 0.12,
+      "icon": "🩳"
+    },
+    "casual pants": {
+      "weight": 0.4,
+      "icon": "👖"
+    },
+    "insulated pants": {
+      "weight": 0.45,
+      "icon": "👖"
+    },
+    "wind pants": {
+      "weight": 0.15,
+      "icon": "👖"
+    }
+  },
+  "05. Clothing - Extremities": {
+    "thick gloves": {
+      "weight": 0.12,
+      "icon": "🧤"
+    },
+    "thin gloves": {
+      "weight": 0.03,
+      "icon": "🧤"
+    },
+    "insulated gloves": {
+      "weight": 0.1,
+      "icon": "🧤"
+    },
+    "gloves": {
+      "weight": 0.05,
+      "icon": "🧤"
+    },
+    "socks": {
+      "weight": 0.03,
+      "icon": "🧦"
+    },
+    "liners (gloves/socks)": {
+      "weight": 0.05,
+      "icon": "🧤"
+    },
+    "insulated socks": {
+      "weight": 0.08,
+      "icon": "🧦"
+    },
+    "beanie": {
+      "weight": 0.06,
+      "icon": "🧶"
+    },
+    "cap": {
+      "weight": 0.05,
+      "icon": "🧢"
+    },
+    "mittens": {
+      "weight": 0.14,
+      "icon": "🧤"
+    },
+    "glove liners": {
+      "weight": 0.02,
+      "icon": "🧤"
+    },
+    "hiking socks": {
+      "weight": 0.04,
+      "icon": "🧦"
+    },
+    "wool socks": {
+      "weight": 0.05,
+      "icon": "🧦"
+    },
+    "sun hat": {
+      "weight": 0.05,
+      "icon": "🧢"
+    },
+    "neck gaiter": {
+      "weight": 0.03,
+      "icon": "🧣"
+    },
+    "balaclava": {
+      "weight": 0.04,
+      "icon": "🧣"
+    },
+    "compression socks": {
+      "weight": 0.05,
+      "icon": "🧦"
+    },
+    "liner socks": {
+      "weight": 0.02,
+      "icon": "🧦"
+    },
+    "trail running gloves": {
+      "weight": 0.04,
+      "icon": "🧤"
+    },
+    "ski gloves": {
+      "weight": 0.16,
+      "icon": "🧤"
+    },
+    "ear warmers": {
+      "weight": 0.03,
+      "icon": "🎧"
+    },
+    "buff": {
+      "weight": 0.02,
+      "icon": "🧣"
+    },
+    "arm sleeves": {
+      "weight": 0.03,
+      "icon": "💪"
+    },
+    "leg gaiters": {
+      "weight": 0.08,
+      "icon": "👢"
+    },
+    "gaiter": {
+      "weight": 0.04,
+      "icon": "🧣"
+    }
+  },
+  "06. Footwear": {
+    "hiking shoes": {
+      "weight": 0.75,
+      "icon": "👟"
+    },
+    "trail runners": {
+      "weight": 0.6,
+      "icon": "👟"
+    },
+    "boots": {
+      "weight": 1.2,
+      "icon": "🥾"
+    },
+    "camp shoes": {
+      "weight": 0.2,
+      "icon": "👡"
+    },
+    "sandals": {
+      "weight": 0.25,
+      "icon": "🩴"
+    },
+    "approach shoes": {
+      "weight": 0.85,
+      "icon": "👟"
+    },
+    "ultralight shoes": {
+      "weight": 0.5,
+      "icon": "👟"
+    },
+    "waterproof socks": {
+      "weight": 0.06,
+      "icon": "🧦"
+    },
+    "lightweight sandals": {
+      "weight": 0.2,
+      "icon": "🩴"
+    },
+    "hiking sandals": {
+      "weight": 0.3,
+      "icon": "🩴"
+    },
+    "rock shoes": {
+      "weight": 0.55,
+      "icon": "👟"
+    },
+    "pack boots": {
+      "weight": 1.5,
+      "icon": "🥾"
+    },
+    "mountaineering boots": {
+      "weight": 1.8,
+      "icon": "🥾"
+    },
+    "trail running shoes": {
+      "weight": 0.55,
+      "icon": "👟"
+    }
+  },
+  "07. Essentials - Safety": {
+    "repellent": {
+      "weight": 0.05,
+      "icon": "🦟"
+    },
+    "tick tweezers": {
+      "weight": 0.01,
+      "icon": "🕷️"
+    },
+    "sunscreen": {
+      "weight": 0.05,
+      "icon": "🧴"
+    },
+    "first aid kit": {
+      "weight": 0.12,
+      "icon": "🩹"
+    },
+    "emergency bivy": {
+      "weight": 0.1,
+      "icon": "🆘"
+    },
+    "bear spray": {
+      "weight": 0.24,
+      "icon": "🐻"
+    },
+    "whistle": {
+      "weight": 0.01,
+      "icon": "📯"
+    },
+    "knife": {
+      "weight": 0.07,
+      "icon": "🔪"
+    },
+    "multi-tool": {
+      "weight": 0.1,
+      "icon": "🧰"
+    },
+    "headnet": {
+      "weight": 0.03,
+      "icon": "🥅"
+    },
+    "bear canister": {
+      "weight": 0.75,
+      "icon": "🥫"
+    },
+    "personal locator beacon": {
+      "weight": 0.1,
+      "icon": "🆘"
+    },
+    "shelter hammer": {
+      "weight": 0.1,
+      "icon": "🔨"
+    },
+    "ice axe": {
+      "weight": 0.5,
+      "icon": "🧊"
+    },
+    "helmet": {
+      "weight": 0.3,
+      "icon": "⛑️"
+    },
+    "avalanche beacon": {
+      "weight": 0.25,
+      "icon": "📡"
+    },
+    "avalanche probe": {
+      "weight": 0.2,
+      "icon": "🔍"
+    },
+    "rope": {
+      "weight": 0.6,
+      "icon": "🧶"
+    },
+    "carabiners": {
+      "weight": 0.04,
+      "icon": "🔗"
+    },
+    "sting relief wipes": {
+      "weight": 0.02,
+      "icon": "🧴"
+    },
+    "safety glasses": {
+      "weight": 0.03,
+      "icon": "🥽"
+    },
+    "knee pads": {
+      "weight": 0.06,
+      "icon": "🦿"
+    },
+    "elbow pads": {
+      "weight": 0.05,
+      "icon": "💪"
+    },
+    "shelter Mallet": {
+      "weight": 0.12,
+      "icon": "🔨"
+    }
+  },
+  "08. Essentials - Electronics": {
+    "headlamp": {
+      "weight": 0.06,
+      "icon": "🔦"
+    },
+    "powerbank": {
+      "weight": 0.22,
+      "icon": "🔋"
+    },
+    "charging cables": {
+      "weight": 0.04,
+      "icon": "🔌"
+    },
+    "satellite messenger": {
+      "weight": 0.1,
+      "icon": "🛰️"
+    },
+    "gps": {
+      "weight": 0.12,
+      "icon": "📍"
+    },
+    "camera": {
+      "weight": 0.25,
+      "icon": "📷"
+    },
+    "phone": {
+      "weight": 0.18,
+      "icon": "📱"
+    },
+    "watch": {
+      "weight": 0.05,
+      "icon": "⌚"
+    },
+    "e-reader": {
+      "weight": 0.18,
+      "icon": "📖"
+    },
+    "bluetooth speaker": {
+      "weight": 0.15,
+      "icon": "🔊"
+    },
+    "action camera": {
+      "weight": 0.12,
+      "icon": "📷"
+    },
+    "drone": {
+      "weight": 0.25,
+      "icon": "🚁"
+    },
+    "laptop": {
+      "weight": 1.2,
+      "icon": "💻"
+    },
+    "tablet": {
+      "weight": 0.5,
+      "icon": "📱"
+    },
+    "solar panel": {
+      "weight": 0.2,
+      "icon": "☀️"
+    },
+    "portable charger": {
+      "weight": 0.25,
+      "icon": "🔋"
+    },
+    "usb cable": {
+      "weight": 0.02,
+      "icon": "🔌"
+    },
+    "camera tripod": {
+      "weight": 0.4,
+      "icon": "📷"
+    },
+    "headphones": {
+      "weight": 0.05,
+      "icon": "🎧"
+    },
+    "earbuds": {
+      "weight": 0.02,
+      "icon": "🎧"
+    },
+    "fitness tracker": {
+      "weight": 0.02,
+      "icon": "⌚"
+    },
+    "external battery": {
+      "weight": 0.3,
+      "icon": "🔋"
+    },
+    "flash drive": {
+      "weight": 0.01,
+      "icon": "💾"
+    }
+  },
+  "09. Shelter & Sleep": {
+    "tent": {
+      "weight": 1.5,
+      "icon": "⛺"
+    },
+    "tarp": {
+      "weight": 0.3,
+      "icon": "🏕️"
+    },
+    "sleeping bag": {
+      "weight": 0.8,
+      "icon": "🛌"
+    },
+    "sleeping pad": {
+      "weight": 0.5,
+      "icon": "📏"
+    },
+    "pillow": {
+      "weight": 0.06,
+      "icon": "☁️"
+    },
+    "bivy sack": {
+      "weight": 0.3,
+      "icon": "🛏️"
+    },
+    "hammock": {
+      "weight": 0.45,
+      "icon": "🛏️"
+    },
+    "sleeping pad repair kit": {
+      "weight": 0.03,
+      "icon": "🩹"
+    },
+    "tent stakes": {
+      "weight": 0.08,
+      "icon": "⛺"
+    },
+    "guylines": {
+      "weight": 0.05,
+      "icon": "🧵"
+    },
+    "sleeping pad strap": {
+      "weight": 0.02,
+      "icon": "📏"
+    },
+    "quilt": {
+      "weight": 0.6,
+      "icon": "🛏️"
+    },
+    "sleeping quilt": {
+      "weight": 0.6,
+      "icon": "🛏️"
+    },
+    "camping pillow": {
+      "weight": 0.06,
+      "icon": "☁️"
+    },
+    "tent pole": {
+      "weight": 0.15,
+      "icon": "⛺"
+    },
+    "tent repair patch": {
+      "weight": 0.01,
+      "icon": "🩹"
+    },
+    "groundsheet": {
+      "weight": 0.25,
+      "icon": "🏕️"
+    },
+    "footprint": {
+      "weight": 0.2,
+      "icon": "🏕️"
+    },
+    "inner tent": {
+      "weight": 0.3,
+      "icon": "⛺"
+    },
+    "hammock straps": {
+      "weight": 0.1,
+      "icon": "🛏️"
+    },
+    "underquilt": {
+      "weight": 0.35,
+      "icon": "🛏️"
+    },
+    "topquilt": {
+      "weight": 0.5,
+      "icon": "🛏️"
+    },
+    "sleeping pad inflator": {
+      "weight": 0.03,
+      "icon": "📏"
+    },
+    "bivy pole": {
+      "weight": 0.05,
+      "icon": "⛺"
+    }
+  },
+  "10. Packs": {
+    "daypack": {
+      "weight": 0.35,
+      "icon": "👜"
+    },
+    "backpack": {
+      "weight": 1.2,
+      "icon": "🎒"
+    },
+    "pack cover": {
+      "weight": 0.08,
+      "icon": "☔"
+    },
+    "hipbelt": {
+      "weight": 0.1,
+      "icon": "🎒"
+    },
+    "sternum strap": {
+      "weight": 0.03,
+      "icon": "🎒"
+    },
+    "pack liner": {
+      "weight": 0.06,
+      "icon": "🛍️"
+    },
+    "dry bag": {
+      "weight": 0.05,
+      "icon": "📦"
+    },
+    "hydration reservoir": {
+      "weight": 0.12,
+      "icon": "💧"
+    },
+    "frame sheet": {
+      "weight": 0.15,
+      "icon": "🎒"
+    },
+    "shoulder straps": {
+      "weight": 0.08,
+      "icon": "🎒"
+    },
+    "waist belt": {
+      "weight": 0.1,
+      "icon": "🎒"
+    },
+    "compression straps": {
+      "weight": 0.03,
+      "icon": "🎒"
+    },
+    "pack accessory pocket": {
+      "weight": 0.02,
+      "icon": "🎒"
+    },
+    "small dry bag": {
+      "weight": 0.02,
+      "icon": "📦"
+    },
+    "large dry bag": {
+      "weight": 0.06,
+      "icon": "📦"
+    },
+    "lumbar pad": {
+      "weight": 0.04,
+      "icon": "🎒"
+    },
+    "pack lid": {
+      "weight": 0.12,
+      "icon": "🎒"
+    },
+    "roll-top pack": {
+      "weight": 0.9,
+      "icon": "🎒"
+    },
+    "traveller pack": {
+      "weight": 1,
+      "icon": "🎒"
+    }
+  },
+  "11. Hydration & Cooking": {
+    "water filter": {
+      "weight": 0.09,
+      "icon": "💧"
+    },
+    "stove": {
+      "weight": 0.2,
+      "icon": "🔥"
+    },
+    "cook pot": {
+      "weight": 0.15,
+      "icon": "🍳"
+    },
+    "spork": {
+      "weight": 0.01,
+      "icon": "🥄"
+    },
+    "water bottle": {
+      "weight": 0.04,
+      "icon": "🍼"
+    },
+    "wide-mouth bottle": {
+      "weight": 0.05,
+      "icon": "🍼"
+    },
+    "water bladder": {
+      "weight": 0.06,
+      "icon": "💧"
+    },
+    "fuel canister": {
+      "weight": 0.12,
+      "icon": "⛽"
+    },
+    "lighter": {
+      "weight": 0.02,
+      "icon": "🔥"
+    },
+    "windscreen": {
+      "weight": 0.06,
+      "icon": "🌬️"
+    },
+    "pot cozy": {
+      "weight": 0.03,
+      "icon": "🍳"
+    },
+    "long-handle spoon": {
+      "weight": 0.02,
+      "icon": "🥄"
+    },
+    "pressure cooker": {
+      "weight": 0.4,
+      "icon": "🍳"
+    },
+    "esbit stove": {
+      "weight": 0.03,
+      "icon": "🔥"
+    },
+    "alcohol stove": {
+      "weight": 0.04,
+      "icon": "🔥"
+    },
+    "wood stove": {
+      "weight": 0.15,
+      "icon": "🔥"
+    },
+    "water purification tablets": {
+      "weight": 0.01,
+      "icon": "💊"
+    },
+    "water drops": {
+      "weight": 0.02,
+      "icon": "💧"
+    },
+    "collapsible cup": {
+      "weight": 0.02,
+      "icon": "🥤"
+    },
+    "insulated mug": {
+      "weight": 0.08,
+      "icon": "☕"
+    },
+    "tea pot": {
+      "weight": 0.12,
+      "icon": "🍵"
+    },
+    "coffee press": {
+      "weight": 0.1,
+      "icon": "☕"
+    },
+    "stove pot gripper": {
+      "weight": 0.02,
+      "icon": "🔥"
+    },
+    "spill-proof lid": {
+      "weight": 0.01,
+      "icon": "🍳"
+    },
+    "measuring cup": {
+      "weight": 0.02,
+      "icon": "🥄"
+    }
+  }
+}

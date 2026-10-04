@@ -387,6 +387,29 @@ function sizeFor(g, maxG) {
  *  and the outer shell at `+pd/2`, so the deep end is the spine end. */
 var ITEM_Z = Math.round((-PACK_D / 2) + (EDGE_MAX / 2) + 3);
 
+/** THE CINCHED FRONT — where the bag's front face ends up once the gear is
+ *  packed against your back.
+ *
+ *  ONE depth for the items (ITEM_Z) is the honest packing truth, but it left the
+ *  drawing with a problem to answer: the band slab spanned the bag's WHOLE
+ *  118px, so with every item back at the spine the front ~87px of the band was
+ *  drawn as nothing at all (user report: "everything is now pushed against the
+ *  back panel, so most of the bag's depth is empty. Show that as compression or
+ *  fill rather than empty air").
+ *
+ *  It is not air. A real packer pushes the gear back and then CINCHES the front
+ *  down onto it, and the front panel ends up a few centimetres ahead of the load
+ *  with the compression straps taking up the slack. So the band is now drawn at
+ *  its COMPRESSED depth — its front face sits just ahead of the items
+ *  (`CINCH_Z`), not out at the shell — and the depth it gives up is still drawn,
+ *  as the dotted, hatched `.glmpack-slack` panel at the bag's loose front plane
+ *  (`+PACK_D/2`). The slack is therefore NAMED rather than left as blank space,
+ *  which is the whole of the report.
+ *
+ *  The 3px is the same clearance the item plane uses, and it is the minimum that
+ *  keeps the band's front face from z-fighting the item plates it now sits on. */
+var CINCH_Z = ITEM_Z + 3;
+
 /** A row's packing shape, from the zone module's vocabulary — never a local
  *  copy, and never a guess at a row we cannot read. */
 function shapeOf(r) {
@@ -768,6 +791,10 @@ function packSceneHtml(m, state) {
     _esc(_t('widget.gearPack.loadmap.orbitLabel', 'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) +
     '" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
     'px;--glm-pd:' + PACK_D + 'px;--glm-persp:' + PERSPECTIVE +
+    /* The cinched front plane, pushed into the CSS so the band's front face and
+       the far-face offset below cannot describe a different depth than the JS
+       constant. */
+    'px;--glm-cinch-z:' + CINCH_Z +
     /* The scene height the figures need — 0 when there is no figure at all, so
        a pack with nothing worn is exactly the height it always was. */
     'px;--glm-figne:' + figuresNeed(m) + 'px">';
@@ -912,6 +939,12 @@ function packSceneHtml(m, state) {
        `pointer-events` from the rig exactly as the sibling div did, and it
        moves by the near->far OFFSET rather than re-asserting both absolute
        positions, so the pair cannot drift apart. */
+    /* THE SLACK, drawn at the bag's LOOSE front plane: the depth the compression
+       straps close. The slab below is cinched onto the load, so without this the
+       space the straps take up would simply be deleted rather than shown — which
+       is the half of the report that a cinch alone does not answer. */
+    bandsOut += '<div class="glmpack-slack" data-zone-slack="' + b.zone + '" ' +
+      'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + '"></div>';
     bandsOut += '<div class="glmpack-slab" data-zone-slab="' + b.zone + '" ' +
       (b.overflow ? 'data-overflow="1" ' : '') +
       'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + ';' +
@@ -1045,7 +1078,9 @@ function packSceneHtml(m, state) {
   /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
      band is drawn over. */
   return out + '</div><p class="glmpack-note">' + _esc(_t('widget.gearPack.loadmap.sizeCaveat',
-    'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.')) + '</p>';
+    'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.')) + '</p>'
+    + '<p class="glmpack-note">' + _esc(_t('widget.gearPack.loadmap.slackNote',
+      'Inside, each band is drawn cinched onto the load: its front face sits just ahead of the gear, and the dotted panel at the loose front of the bag is the depth the compression straps close. The space between them is fabric under tension, not room left over.')) + '</p>';
 }
 
 /** One item box. The label is FITTED, never clipped, and the weight only rides
@@ -1817,6 +1852,32 @@ function injectGearLoadMapStyles(doc) {
   var style = doc.createElement('style');
   style.id = 'glm-styles';
   style.textContent =
+    /* ── THE PROPERTIES THAT MOVE EVERY FRAME ARE REGISTERED, and that is a
+       PERFORMANCE contract, not decoration.
+
+       `--glm-rx` and `--glm-ry` are written on the RIG on every orbit frame. An
+       UNREGISTERED custom property INHERITS, so the engine cannot know that only
+       the rig reads it and must treat the write as invalidating every descendant
+       that could inherit it \u2014 measured on the served app: 186 nodes in the
+       rig's subtree for a 13-item pack, and a 200-frame synthetic orbit cost
+       332ms against a 38.7ms floor (~8.6x) purely in style recalc. Registering
+       them with `inherits:false` states what is ALREADY TRUE \u2014 only the rig's
+       own transform reads them (see `.glmpack-rig`) \u2014 so the per-frame write
+       stops touching the subtree entirely. The 3D depth cue IS that transform,
+       so nothing about the scene changes.
+
+       `--glm-zoom` and `--glm-face-dir` genuinely DO have to inherit (the body
+       figures read the one, the item walls read the other), so they are
+       registered with `inherits:true` and written ONLY WHEN THEY CHANGE (see
+       `applyOrbit`), which keeps them off the per-frame path during a drag.
+
+       A browser without `@property` IGNORES these four rules and behaves exactly
+       as it does today \u2014 correct, just slower \u2014 so this cannot regress the
+       render anywhere; it is a pure subtraction of invalidation work. */
+    '@property --glm-rx{syntax:"<number>";inherits:false;initial-value:0;} ' +
+    '@property --glm-ry{syntax:"<number>";inherits:false;initial-value:0;} ' +
+    '@property --glm-zoom{syntax:"<number>";inherits:true;initial-value:1;} ' +
+    '@property --glm-face-dir{syntax:"<angle>";inherits:true;initial-value:90deg;} ' +
     '.glm{--glm-fg:var(--text-primary,#f8fafc);--glm-dim:var(--text-secondary,#cbd5e1);--glm-mute:var(--text-tertiary,#94a3b8);--glm-line:rgba(255,255,255,0.10);color:var(--glm-fg);font-size:14px;} ' +
     /* `align-items:baseline`, NOT the default `normal` (= stretch), and it is a
        MEASURED fix rather than a preference. The row mixes 12px text with 14px
@@ -1977,13 +2038,39 @@ function injectGearLoadMapStyles(doc) {
        so turning the pack separates the two rectangles and the band reads as a
        slab with thickness — a single rectangle would stay a flat sticker. */
     '.glmpack-slab{position:absolute;left:0;right:0;border-radius:10px;border:1px solid currentColor;} ' +
-    '.glmpack-slab{opacity:.62;transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
+    /* DRAWN AT ITS COMPRESSED DEPTH, not at the shell. The band's front face sits
+       on `CINCH_Z`, just ahead of the gear, because the load is pushed against
+       your back and the front panel is cinched down onto it (see `CINCH_Z`).
+       The depth it gives up is drawn — not deleted — by `.glmpack-slack` below,
+       at the bag's loose front plane. */
+    '.glmpack-slab{opacity:.62;transform:translateZ(var(--glm-cinch-z,-26px));} ' +
     /* The FAR face, nested inside the near one: .42 x .62 composites to the .26
-       it used to paint on its own. The offset is far-minus-near = -pd + 2, so
-       the two faces cannot drift apart when the pack depth changes. */
+       it used to paint on its own. The offset is far-minus-near, so the two
+       faces cannot drift apart when the pack depth OR the cinch plane changes;
+       it lands the pseudo on the back panel at `-pd/2` either way. */
     '.glmpack-slab::after{content:"";position:absolute;inset:0;border-radius:inherit;' +
       'border:1px solid currentColor;opacity:.42;' +
-      'transform:translateZ(calc(var(--glm-pd,118px) / -1 + 2px));} ' +
+      'transform:translateZ(calc(var(--glm-pd,118px) / -2 - var(--glm-cinch-z,-26px)));} ' +
+    /* THE COMPRESSION ITSELF: two cinch straps across the load and the fabric
+       creases between them, drawn as the slab's `::before` so they ride the SAME
+       plane the front face now does — they are what pulled it there. `::before`
+       is free (the far face is the `::after`), and it takes `currentColor`, which
+       the slab's own inline style already sets to the band's hue. */
+    '.glmpack-slab::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.18;' +
+      'background:' +
+      'linear-gradient(180deg,transparent 20%,currentColor 20%,currentColor 21.2%,transparent 21.2%),' +
+      'linear-gradient(180deg,transparent 58%,currentColor 58%,currentColor 59.2%,transparent 59.2%),' +
+      'repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 12px);} ' +
+    /* THE SLACK THE STRAPS CLOSE. The bag's LOOSE front plane — where the panel
+       would sit if nothing were cinched — as a dotted, hatched panel. It is a
+       LABEL for the dead space, not a second bag: faint, un-filled and dotted
+       (distinct from the solid border an ordinary band draws and the dashed one
+       an OVERFLOWING band draws), so it reads as the room the straps take up
+       rather than as more packing. */
+    '.glmpack-slack{position:absolute;left:0;right:0;border-radius:10px;' +
+      'border:1px dotted currentColor;opacity:.30;' +
+      'background:repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 8px);' +
+      'transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
     /* A band whose contents need more than its declared SHARE of the bag is
        MARKED. The bag grows to hold them, so this is no longer a clipping
        failure \u2014 it is the one place the figure says "this zone wants more of
