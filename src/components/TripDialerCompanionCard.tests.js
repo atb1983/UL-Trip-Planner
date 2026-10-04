@@ -601,10 +601,22 @@ test('TripDialerCompanionCard: a fully clear trip still reads 100% Ready', () =>
 test('TripDialerCompanionCard: on-trail / completed phases outrank the pill branch', () => {
   // An active trip has an open hazard review by definition, so the pending
   // branch must not overwrite the phase the user is actually in.
+  //
+  // CHANGED (on-trail card): the active phase no longer renders the readiness
+  // pill at all — it renders the on-trail card (state, not preparation), so
+  // the assertion is now that the readiness branch is absent ENTIRELY and the
+  // on-trail controls are what the user is offered. "On Trail" as a pill is
+  // replaced by "· On trail {elapsed}" in the card head, which needs a
+  // mission_deployed_at stamp to read a duration.
   const env = { ...FULL_ENV, weatherNeedsReview: true, gearNeedsConfirm: true };
   const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
-  assert.match(active, /On Trail/);
-  assert.doesNotMatch(active, /to review/, 'the phase pill is not replaced by the readiness branch');
+  assert.doesNotMatch(active, /to review/, 'the readiness branch never renders on trail');
+  assert.doesNotMatch(active, /br-tp-pill/, 'no readiness pill while the trip is running');
+  assert.doesNotMatch(active, /data-br-blocker-action="fix-start"/,
+    'the destructive start-date repair is never offered while the trip is running');
+  assert.match(active, /data-br-trail-action="trail-weather"/);
+  assert.match(active, /data-br-trail-action="trail-water"/);
+  assert.match(active, /data-br-trail-action="trail-sos"/);
   const wrap = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'wrap', departs: 'done' });
   assert.match(wrap, /Completed/);
   assert.doesNotMatch(wrap, /to review/);
@@ -698,4 +710,138 @@ test('TripDialerCompanionCard: collect derives the trip shape from the canonical
   const noOwner = withWindow({ localStorage: mkLocalStorage({}), atDeriveTripState: () => 'pre-deploy' },
     () => collectCompanionParams(NIGHT, { isPluginEnabled: () => true }));
   assert.equal(noOwner.env.overnight, false, 'with no owner loaded the shape is unknown, hence not overnight');
+});
+
+// ── The on-trail card ──────────────────────────────────────────────────
+// While the trip is RUNNING this card reports state, not preparation. The
+// pre-trip version scored five pillars, offered a repair for the top one and
+// listed a departure window; mid-trip the start date has passed on purpose and
+// the pack is closed, so none of that is live — and the top blocker was
+// literally "Start date passed — update it", a button wired to
+// tdFixPastStart(), which rewrites startDate to now + 5 min. One tap
+// re-anchored the window of the trip the user was standing in.
+
+const ON_TRAIL_WPS = [
+  { id: 'w1', name: 'Collado del Lobo', lat: 40.1, lon: -3.2, distKm: 0 },
+  { id: 'w2', name: 'Fuente de los Navarros', lat: 40.2, lon: -3.3, distKm: 8.4 },
+  { id: 'w3', name: 'Refugio', lat: 40.3, lon: -3.4, distKm: 21 },
+];
+
+// A window that answers the seams the on-trail card reads: the check-in
+// pointer, the solar calculator, the hydration planner, and the two panel
+// openers (so the actions can be asserted, not just rendered).
+function onTrailWindow(over = {}) {
+  const wps = ON_TRAIL_WPS;
+  const rec = { opened: [], sos: 0 };
+  const win = {
+    localStorage: mkLocalStorage({ td_user_profile: JSON.stringify({ emergencyName: 'Ana', emergencyPhone: '555' }) }),
+    atDeriveTripState: () => 'active',
+    atLoadConfirmState: () => ({ mission_deployed_at: new Date(Date.now() - 84 * 60000).toISOString() }),
+    atCurrentLocation: () => ({ waypoints: wps, current: wps[1], complete: false, total: wps.length }),
+    TripTimeAdvisor: { sunTimesFor: () => ({ sunrise: 6 * 60 + 40, sunset: 20 * 60 + 14 }) },
+    HydrationScenarioCalculator: {
+      tripDraftScenario: () => ({ people: [{}] }),
+      calculate: () => ({ totalWater: 9.4 }),
+    },
+    globalOpenWidgetFullPanel: (name) => { rec.opened.push(name); return true; },
+    atOpenEmergencySetup: () => { rec.sos += 1; },
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 14, feel: 12, wind: 18 } }) },
+  };
+  win.__rec = rec;
+  Object.assign(win, over);
+  return win;
+}
+
+test('TripDialerCompanionCard: the on-trail card reports state, not a readiness score', () => {
+  const w = onTrailWindow();
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT },
+    gear: PACKED_GEAR,
+    phase: 'active',
+    env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
+  }));
+
+  // Progress from the canonical check-in pointer: waypoint 2 of 3, 8.4 of 21 km.
+  assert.match(html, /8\.4 \/ 21 km/, 'the route progress is the real distance from the check-in pointer');
+  assert.match(html, /Fuente de los Navarros/, 'and it names the waypoint that is next');
+  assert.match(html, /br-ot-route[^>]*aria-label="40 percent of the route covered"/,
+    'the track states its position for a screen reader, not just its colour');
+
+  // Daylight through the ONE solar calculator, at the waypoint the user is at.
+  assert.match(html, /Sunset 20:14/, 'sunset comes from TripTimeAdvisor, in the user\'s clock');
+  assert.match(html, /of light left/);
+
+  // Time on trail, from the mission stamp — not " · Live".
+  assert.match(html, /On trail 1h 24m/, 'the head states how long the trip has been running');
+  assert.doesNotMatch(html, /· Live/, 'the old live sub-label is gone');
+
+  // The pre-trip facts are GONE, and the readiness score with them.
+  assert.doesNotMatch(html, /Departs/, 'a departure countdown means nothing mid-trip');
+  assert.doesNotMatch(html, /br-micro-radar/, 'no pillar radar on trail');
+  assert.doesNotMatch(html, /br-tp-pct/, 'no readiness percentage on trail');
+  assert.match(html, /br-ot-pre/, 'pre-trip checks are demoted to one quiet line');
+});
+
+test('TripDialerCompanionCard: the destructive start-date blocker cannot appear on trail', () => {
+  const w = onTrailWindow();
+  const verdict = withWindow(w, () => computeCompanionReadiness(
+    { ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() },
+    PACKED_GEAR,
+    { ...FULL_ENV, onTrail: true }
+  ));
+  assert.notEqual(verdict.blocker && verdict.blocker.key, 'route',
+    'a trip in progress never has a route blocker');
+  assert.equal(verdict.pillars.route, true,
+    'the route pillar is n/a while running, so it cannot count against readiness');
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() },
+    gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
+  }));
+  assert.doesNotMatch(html, /data-br-blocker-action="fix-start"/,
+    'the button that rewrites startDate to now is never rendered mid-trip');
+  assert.doesNotMatch(html, /Start date passed/);
+});
+
+test('TripDialerCompanionCard: a missing emergency contact IS still on-trail news', () => {
+  const w = onTrailWindow({ localStorage: mkLocalStorage({}) });
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, emergencyContact: { name: '', phone: '' }, onTrail: true },
+  }));
+  assert.match(html, /No emergency contact/, 'the one pre-trip item that still matters on trail');
+  assert.match(html, /data-br-trail-action="trail-sos"/);
+});
+
+test('TripDialerCompanionCard: the three on-trail controls open what they name', () => {
+  const w = onTrailWindow();
+  withWindow(w, () => {
+    assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.weather), true);
+    assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.water), true);
+    assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.sos), true);
+  });
+  assert.deepEqual(w.__rec.opened, ['Forecast', 'HydrationTracker'],
+    'weather opens the Weather panel and water opens the Hydration panel');
+  assert.equal(w.__rec.sos, 1, 'SOS opens the emergency-contact dialog this card already used');
+
+  // No seam, no silent no-op dressed as a control.
+  const bare = withWindow({ localStorage: mkLocalStorage({}) }, () => TripDialerCompanionCard.runTrailAction('trail-weather'));
+  assert.equal(bare, false, 'with no panel seam the action reports it did nothing');
+});
+
+test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', () => {
+  // No route, no solar seam, no hydration bridge: the card says what it knows
+  // and drops the rest. A placeholder would be a measurement never taken.
+  const w = onTrailWindow({
+    atCurrentLocation: () => null,
+    TripTimeAdvisor: undefined,
+    HydrationScenarioCalculator: undefined,
+  });
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  assert.doesNotMatch(html, /br-ot-route/, 'no route ⇒ no progress row');
+  assert.doesNotMatch(html, /br-ot-sun/, 'no solar answer ⇒ no daylight row');
+  assert.match(html, /<strong class="br-tp-val" title="—">—<\/strong>/,
+    'the controls remain, showing no measurement rather than a fabricated one');
 });

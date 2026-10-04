@@ -78,6 +78,50 @@ function _brBlockerActions() {
 // host and owned by the canonical component. Both hosts had their own switch
 // (and the Active Trip one had none, so its button opened the Trip Dialer over
 // the editor it promised), which is the drift this seam removes.
+// Perform an ON-TRAIL card action (Weather panel / Hydration panel / SOS
+// dialog) — the ONE resolver, owned by the canonical component for the same
+// reason _brRunBlockerAction is: two hosts, one switch. The local fallback
+// covers a boot where the component is not loaded, and it opens the same three
+// destinations through the same seams the widgets themselves use.
+function _brRunTrailAction(action) {
+  try {
+    if (typeof window !== 'undefined' && window.TripDialerCompanionCard
+        && typeof window.TripDialerCompanionCard.runTrailAction === 'function') {
+      return window.TripDialerCompanionCard.runTrailAction(action);
+    }
+  } catch (_) {}
+  try {
+    if (typeof window === 'undefined') return false;
+    if (action === 'trail-weather') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { if (window.globalOpenWidgetFullPanel('Forecast')) return true; } catch (_) { /* fall through */ }
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function'
+          && typeof window.mountForecastFull === 'function') {
+        window.globalRightInspector.mountPanel('ForecastFull');
+        return true;
+      }
+      return false;
+    }
+    if (action === 'trail-water') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { if (window.globalOpenWidgetFullPanel('HydrationTracker')) return true; } catch (_) { /* fall through */ }
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function'
+          && typeof window.mountHydrationTrackerFull === 'function') {
+        window.globalRightInspector.mountPanel('HydrationTrackerFull');
+        return true;
+      }
+      return false;
+    }
+    if (action === 'trail-sos' && typeof window.atOpenEmergencySetup === 'function') {
+      window.atOpenEmergencySetup();
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function _brRunBlockerAction(action) {
   try {
     if (typeof window !== 'undefined' && window.TripDialerCompanionCard
@@ -425,6 +469,15 @@ function _brCrewStats(draft) {
 // → gear → crew → pitch → weather.
 function _brTripDialerReadiness(draft, gear) {
   var startPassed = false;
+  // While the trip is RUNNING the Route pillar stops being a gate: a passed
+  // start date is the whole point of an active trip, and the fallback's blocker
+  // for it is a button that calls tdFixPastStart() — which rewrites startDate
+  // to now + 5 min. `na` keeps it out of the blocker and out of the
+  // denominator, which is the same rule the canonical component applies (see
+  // TripDialerCompanionCard.computeCompanionReadiness). This fallback keeps
+  // the PRE-TRIP markup only; the on-trail card itself belongs to the
+  // component, which the shell loads before this panel.
+  var onTrail = _brTripDialerPhase() === 'active';
   try {
     if (draft && draft.startDate) {
       var ms = Date.parse(draft.startDate);
@@ -456,7 +509,7 @@ function _brTripDialerReadiness(draft, gear) {
     // Route & Timing (blocking: a passed start date blocks departure). The 🗺️
     // icon matches the compact widget, the Full panel's rows and the canonical
     // component for this pillar (the card's 🚀 is the brand chip).
-    { key: 'route', icon: '🗺️', label: _brT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
+    { key: 'route', icon: '🗺️', label: _brT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: onTrail },
     // Weather Window (n/a when weather off) — the forecast must be LOADED, no
     // serious hazard unacknowledged, AND the conditions step itself satisfied.
     // "Loaded" is not "reviewed" (the same three-part rule the card applies).
@@ -1027,6 +1080,17 @@ function _brLiveSync(slotEl) {
     // collapse ▾ toggle keeps its own handler.
     if (!target.closest || !target.closest('.br-card--tripprep')) return;
     if (target.closest('.br-card-toggle')) return;
+    // An ON-TRAIL control (Weather / Water / SOS) wins over both the card's own
+    // activation and the blocker branch below — each is a real <button> nested
+    // inside this role="button" card, so without this a tap that opens the
+    // weather panel would ALSO open the Trip Dialer on top of it.
+    var trailActionEl = target.closest('[data-br-trail-action]');
+    if (trailActionEl) {
+      if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
+      _brRunTrailAction(trailActionEl.getAttribute('data-br-trail-action'));
+      return;
+    }
     // A blocker's own action wins, and the card's activation does NOT also run:
     // without this the emergency edit would open and the Trip Dialer would open
     // on top of it, because the blocker is a descendant of the clickable card.

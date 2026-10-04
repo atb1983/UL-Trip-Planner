@@ -10,6 +10,16 @@
  */
 
 export function computeCompanionReadiness(draft, gear, env) {
+  // While the trip is RUNNING the Route pillar is not a gate — it is a fact.
+  // `startPassed` is true by definition for a trip in progress, so leaving the
+  // pillar scored turned "Start date passed — update it" into the top blocker
+  // on a trip that is happening, and that blocker is a real button wired to
+  // tdFixPastStart() — which rewrites startDate to now + 5 min. One tap
+  // re-anchored the window of the trip the user was standing in (audit).
+  // `na` (not "done") is the honest answer: the pillar leaves the denominator
+  // instead of pretending a past start is a completed check, so the demoted
+  // pre-trip line counts only the pillars that still mean something.
+  var onTrail = !!(env && env.onTrail);
   var isPluginEnabled = (env && env.isPluginEnabled) || (function (pid) {
     try {
       if (typeof window !== 'undefined' && typeof window._isPluginEnabled === 'function') {
@@ -52,7 +62,7 @@ export function computeCompanionReadiness(draft, gear, env) {
   var pillars = [
     // Route keeps the 🗺️ icon the compact widget and the Full panel's rows
     // render for this pillar (the card's 🚀 is the Trip Dialer brand chip).
-    { key: 'route', icon: '🗺️', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
+    { key: 'route', icon: '🗺️', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: onTrail },
     { key: 'weather', icon: '🌤️', label: hazNeedAck
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
         : (weatherNeedsReview
@@ -141,6 +151,10 @@ export function computeCompanionReadiness(draft, gear, env) {
 // drift — and the Active Trip copy had no handler at all, so a button there
 // would have bubbled to the card's own activation and opened the Trip Dialer
 // over the top of the editor it promised. `runBlockerAction` is asked by both.
+// The on-trail controls, for the same reason BLOCKER_ACTIONS exists: see the
+// TRAIL_ACTIONS block below for what each one opens.
+var TRAIL_ACTIONS = { weather: 'trail-weather', water: 'trail-water', sos: 'trail-sos' };
+
 var BLOCKER_ACTIONS = {
   // Start date has passed → the ONE canonical past-start repair. It asks with
   // the shared time-change compare dialog, so a fix never lands silently, and
@@ -177,11 +191,366 @@ function runBlockerAction(action) {
   return false;
 }
 
+// ── On-trail controls ───────────────────────────────────────────────────
+// The three sections of the ON-TRAIL card are controls, not labels: weather
+// opens the Weather panel, water opens the Hydration panel, and SOS opens the
+// emergency-contact dialog this card already used for its own blocker. They
+// name a destination, so they are real `<button>`s (Enter/Space, focus order,
+// 44px target from the element) carrying `data-br-trail-action`, and the ONE
+// resolver below answers for every action and both hosts — the same shape as
+// BLOCKER_ACTIONS/runBlockerAction above, for the same reason: two hosts each
+// growing their own switch is how they drift.
+//
+// Declared HERE, above the exported API object, because that object captures
+// the table's value at evaluation time: a `var` further down the file would be
+// hoisted as undefined and every host would receive an empty action table.
+
+// Open a widget's own full panel through the shell seam the widget itself uses
+// (`globalOpenWidgetFullPanel`), then the inspector fallback that seam resolves
+// to. Deliberately the SAME sequence ForecastWidget/HydrationTrackerWidget use
+// when their own cards are tapped: one route to a panel, not a third copy.
+function _openWidgetPanel(widgetName, panelId, mountFn, unmountFn) {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { if (window.globalOpenWidgetFullPanel(widgetName)) return true; } catch (_) { /* fall through */ }
+    }
+    var insp = window.globalRightInspector;
+    if (insp && typeof insp.mountPanel === 'function' && typeof window[mountFn] === 'function') {
+      if (typeof insp.getPanel !== 'function' || !insp.getPanel(panelId)) {
+        insp.registerPanel(panelId, {
+          mount: function (slot, props) { window[mountFn](slot, props || {}); },
+          unmount: function (slot) { if (typeof window[unmountFn] === 'function') window[unmountFn](slot); }
+        });
+      }
+      insp.mountPanel(panelId);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function runTrailAction(action) {
+  if (action === 'trail-weather') return _openWidgetPanel('Forecast', 'ForecastFull', 'mountForecastFull', 'unmountForecastFull');
+  if (action === 'trail-water') return _openWidgetPanel('HydrationTracker', 'HydrationTrackerFull', 'mountHydrationTrackerFull', 'unmountHydrationTrackerFull');
+  if (action === 'trail-sos') {
+    if (typeof window !== 'undefined' && typeof window.atOpenEmergencySetup === 'function') {
+      try { window.atOpenEmergencySetup(); return true; } catch (_) {}
+    }
+    return false;
+  }
+  return false;
+}
+
+// ── On-trail facts ──────────────────────────────────────────────────────
+// While the trip is running this card reports STATE, not preparation. Every
+// number below is read from the seam that already owns it; a seam that is
+// absent yields null and the ROW IS OMITTED, never a placeholder or a guess.
+// (A card that says "—" for a row it cannot compute is honest; a card that
+// invents a distance is not.)
+
+// Where am I on the planned route. `atCurrentLocation` is the AT view's
+// canonical "where am I" pointer — the same check-in pointer the hero chip and
+// the trip weather envelope re-anchor from, so this card cannot disagree with
+// either about which waypoint is next.
+function _trailProgress(draft) {
+  try {
+    if (typeof window === 'undefined' || typeof window.atCurrentLocation !== 'function') return null;
+    var loc = window.atCurrentLocation(draft || {});
+    if (!loc || !Array.isArray(loc.waypoints) || !loc.waypoints.length) return null;
+    var wps = loc.waypoints;
+    var idx = -1;
+    for (var i = 0; i < wps.length; i++) if (wps[i] === loc.current) { idx = i; break; }
+    if (idx === -1 && loc.current) return null;   // a pointer we cannot place: say nothing
+    var pos = (idx === -1) ? 0 : idx;
+    var total = wps.length;
+    var label = null;
+    if (pos > 0 || loc.complete) {
+      label = _tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {});
+    }
+    var name = '';
+    try {
+      var w = wps[pos];
+      if (w && typeof w === 'object') {
+        name = String(w.name || w.title || '').trim();
+        if (!name && typeof window.tripPlaceLabel === 'function') name = String(window.tripPlaceLabel(w) || '').trim();
+      }
+    } catch (_) {}
+    if (!name && typeof window.RouteUiHelpers === 'function' && typeof window.RouteUiHelpers.tripPlaceLabel === 'function') {
+      try { name = String(window.RouteUiHelpers.tripPlaceLabel(wps[pos], 'current') || '').trim(); } catch (_) {}
+    }
+    // Real distances when the route carries them; otherwise an honest waypoint
+    // count. Never a percentage of nothing.
+    var doneKm = null, totalKm = null;
+    for (var k = 0; k < wps.length; k++) {
+      var d = wps[k] && typeof wps[k] === 'object' ? Number(wps[k].distKm) : NaN;
+      if (!isFinite(d)) { doneKm = null; totalKm = null; break; }
+      if (totalKm == null || d > totalKm) totalKm = d;
+    }
+    if (doneKm == null && isFinite(Number(wps[pos] && wps[pos].distKm))) doneKm = Number(wps[pos].distKm);
+    var pct = total > 0 ? Math.round(((doneKm != null ? doneKm : pos) / (totalKm != null ? totalKm : total)) * 100) : 0;
+    if (!isFinite(pct)) pct = 0;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    return {
+      pos: pos, total: total, name: name, complete: !!loc.complete,
+      doneKm: doneKm, totalKm: totalKm, pct: pct, label: label
+    };
+  } catch (_) { return null; }
+}
+
+// Daylight where the user IS, not at the trip's origin: sunset at the current
+// waypoint for today, through the ONE solar calculator (TripTimeAdvisor), with
+// the shell's own `_computeSunTimes` as the fallback it was written to have.
+// Polar day/night return null sunrise/sunset — those are answered as "no
+// sunset to miss", never as a wrapped 00:00.
+function _trailDaylight(draft, progress) {
+  try {
+    if (typeof window === 'undefined') return null;
+    var lat = null, lon = null;
+    var wps = (progress && progress.pos != null && typeof window.atCurrentLocation === 'function')
+      ? ((window.atCurrentLocation(draft || {}) || {}).waypoints || []) : [];
+    var w = wps[progress ? progress.pos : 0];
+    if (w && typeof w === 'object') {
+      lat = Number(w.lat); lon = Number(w.lon);
+    }
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    var times = null;
+    if (window.TripTimeAdvisor && typeof window.TripTimeAdvisor.sunTimesFor === 'function') {
+      times = window.TripTimeAdvisor.sunTimesFor(lat, lon, new Date());
+    } else if (typeof window._computeSunTimes === 'function') {
+      times = window._computeSunTimes(lat, lon, new Date());
+    }
+    if (!times || typeof times !== 'object') return null;
+    if (times.polarDay || times.polarNight) return { polar: true, sunsetMins: null, leftMins: null };
+    var sunsetMins = (typeof times.sunset === 'number' && isFinite(times.sunset)) ? times.sunset : null;
+    if (sunsetMins == null) return null;
+    var now = new Date();
+    var nowMins = now.getHours() * 60 + now.getMinutes();
+    var left = sunsetMins - nowMins;
+    return { polar: false, sunsetMins: sunsetMins, leftMins: left };
+  } catch (_) { return null; }
+}
+
+// Water for the trip, from the hydration planner that owns the number
+// (`window.HydrationScenarioCalculator` — the bridge JournalWidget and the
+// Active Trip summary already read, so there is no second water math here).
+// "Left" is only stated when the trip actually records what was drunk;
+// otherwise the honest figure is the plan for the whole trip.
+function _trailWater(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
+    var calc = window.HydrationScenarioCalculator;
+    if (typeof calc.tripDraftScenario !== 'function' || typeof calc.calculate !== 'function') return null;
+    var scen = calc.tripDraftScenario(draft || {}, { weatherPrimary: true });
+    if (!scen) return null;
+    var r = calc.calculate(scen);
+    if (!r || typeof r.totalWater !== 'number' || !isFinite(r.totalWater)) return null;
+    var planned = Math.round(r.totalWater * 10) / 10;
+    var drank = Number(draft && (draft.waterConsumed != null ? draft.waterConsumed : draft.waterLiters));
+    if (isFinite(dranked) && drank >= 0 && drank < planned) {
+      return { planned: planned, left: Math.round((planned - drank) * 10) / 10 };
+    }
+    return { planned: planned, left: null };
+  } catch (_) { return null; }
+}
+
+// Minutes → "1h 24m" / "45m", the one duration shape this card uses. The unit
+// letters are written here rather than translated, exactly as the prep card's
+// own countdown patterns do (`departsInHours` = "in {h}h") — Spanish reads the
+// same, and two keys per locale for "h" and "m" is not a translation.
+function _trailDuration(mins) {
+  if (mins == null || !isFinite(mins) || mins < 0) return '';
+  var h = Math.floor(mins / 60), m = Math.floor(mins % 60);
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+
+// Minutes-since-midnight → the clock reading the user is holding.
+function _trailClock(mins) {
+  if (mins == null || !isFinite(mins)) return '';
+  var h = Math.floor(mins / 60) % 24, m = Math.floor(mins % 60);
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+
+// Time on trail, from the mission stamp that says the trip started. The
+// confirm state is asked first (it is the AT view's own record); the stored
+// stamp is the fallback the phase ladder already trusts.
+function _trailElapsed() {
+  var ms = 0;
+  try {
+    if (typeof window === 'undefined') return null;
+    if (typeof window.atLoadConfirmState === 'function') {
+      var cs = window.atLoadConfirmState();
+      if (cs && cs.mission_deployed_at) ms = Date.parse(cs.mission_deployed_at);
+    }
+    if (!(ms > 0) && window.localStorage) {
+      var raw = window.localStorage.getItem('mission_deployed_at');
+      if (raw) ms = Date.parse(raw);
+    }
+  } catch (_) {}
+  if (!(ms > 0) || isNaN(ms)) return null;
+  var mins = Math.floor((Date.now() - ms) / 60000);
+  if (mins < 0) return null;
+  return mins;
+}
+
+// The ON-TRAIL card.
+//
+// Same shell, same tokens, same hosts, same collapse control — a different
+// CARD, because the questions change when you start walking. The pre-trip
+// version answers "may I go?" (a readiness score over five pillars, a blocker
+// you repair, a departure window). Mid-trip none of those are live: the start
+// date has passed on purpose, the pack is closed, and the forecast has been
+// reviewed an hour ago. What is live is STATE — where you are, how much light
+// is left, what it is doing, whether you have water, and who to call.
+//
+// So the readiness percentage, the pillar radar, the blocker repair and the
+// Departs/Window/Gear cells are all GONE here, and the one blocker that
+// survives is the only pre-trip item that is still news on trail: no
+// emergency contact. Every value is read from the seam that owns it; an absent
+// seam drops its ROW rather than printing a placeholder (see the _trail*
+// helpers above).
+function _renderOnTrailCard(params, phase) {
+  var draft = params.draft || {};
+  var env = params.env || {};
+  var isPluginEnabled = env.isPluginEnabled || _defaultPluginOn;
+  var gear = params.gear || _gearFromChecklist();
+  var verdict = params.verdict || computeCompanionReadiness(draft, gear, env);
+  var contact = env.emergencyContact || _emergencyContact();
+  var sosSaved = !!(contact.name || contact.phone);
+  var wData = env.weatherData || null;
+  var cur = (wData && wData.current) ? wData.current : null;
+  var progress = _trailProgress(draft);
+  var daylight = _trailDaylight(draft, progress);
+  var water = _trailWater(draft);
+  var elapsed = _trailElapsed();
+
+  var headSub = _tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live', {});
+  if (elapsed != null) {
+    headSub = _tdccT('dashboard.widget.tripDialerCompanion.trailLive', ' · On trail {t}', { t: _trailDuration(elapsed) });
+  }
+
+  // Progress: real distances when the route carries them, the waypoint count
+  // when it doesn't. Omitted entirely when there is no route to be on.
+  var progressHtml = '';
+  if (progress) {
+    var distTxt = '';
+    if (progress.doneKm != null && progress.totalKm != null && progress.totalKm > 0) {
+      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailKm', '{done} / {total} km', {
+        done: (Math.round(progress.doneKm * 10) / 10), total: (Math.round(progress.totalKm * 10) / 10)
+      });
+    } else {
+      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailWaypoint', 'Waypoint {pos} of {total}', {
+        pos: (progress.pos + 1), total: progress.total
+      });
+    }
+    progressHtml = ''
+      + '<div class="br-ot-hero">'
+      +   '<div class="br-ot-dist">' + _tdccEsc(distTxt) + '</div>'
+      + '</div>'
+      + '<div class="br-ot-route" role="img" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailProgressAria', '{pct} percent of the route covered', { pct: progress.pct })) + '">'
+      +   '<i style="width:' + progress.pct + '%"></i><b style="left:' + progress.pct + '%"></b>'
+      + '</div>';
+    if (progress.name) {
+      progressHtml += '<div class="br-ot-next"><span aria-hidden="true">📍</span>'
+        + ' <span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {}))
+        + ' <b>' + _tdccEsc(progress.name) + '</b></span></div>';
+    }
+  }
+
+  // Daylight — the one deadline on trail that cannot be renegotiated.
+  var daylightHtml = '';
+  if (daylight && !daylight.polar && daylight.sunsetMins != null) {
+    var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
+    if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
+    else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
+    daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
+      + '<span aria-hidden="true">🌇</span> '
+      + '<span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
+          time: _trailClock(daylight.sunsetMins), left: leftTxt
+        })) + '</span></div>';
+  }
+
+  // The one pre-trip fact that is still news on trail. On trail a missing
+  // emergency contact is not a quarter of a readiness score — it is the thing
+  // that decides whether anyone can find you.
+  var blockerHtml = '';
+  if (!sosSaved) {
+    blockerHtml = '<button type="button" class="br-tp-blocker br-tp-blocker--action" data-br-trail-action="'
+      + TRAIL_ACTIONS.sos + '"><span class="br-tp-ico" aria-hidden="true">📡</span> '
+      + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailSosBlocker', 'No emergency contact — anyone searching for you has no number', {}))
+      + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span></button>';
+  }
+
+  // The three controls. Each names where it goes, so each carries an
+  // accessible name beyond its label+value ("Weather — open the weather panel").
+  var weatherVal = '—';
+  if (cur && typeof cur.temp === 'number') {
+    weatherVal = Math.round(cur.temp) + '°';
+    if (typeof cur.wind === 'number' && isFinite(cur.wind)) weatherVal += ' · ' + Math.round(cur.wind) + ' km/h';
+  }
+  var waterVal = '—';
+  if (water) {
+    waterVal = (water.left != null)
+      ? _tdccT('dashboard.widget.tripDialerCompanion.trailWaterLeft', '{l} L left', { l: water.left })
+      : _tdccT('dashboard.widget.tripDialerCompanion.trailWaterPlanned', '{l} L planned', { l: water.planned });
+  }
+  var sosVal = sosSaved
+    ? _tdccT('dashboard.widget.tripDialerCompanion.trailSosSaved', '{name} · saved', { name: (contact.name || contact.phone) })
+    : _tdccT('dashboard.widget.tripDialerCompanion.trailSosMissing', 'Not set', {});
+
+  function trailCell(action, icon, labelKey, labelFallback, value) {
+    var label = _tdccT(labelKey, labelFallback, {});
+    return '<button type="button" class="br-tp-cell br-tp-cell--action" data-br-trail-action="' + action + '"'
+      + ' aria-label="' + _tdccEsc(label + ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailOpen', 'Open {label}', { label: label })) + '">'
+      + '<span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + icon + '</span> ' + _tdccEsc(label) + '</span>'
+      + '<strong class="br-tp-val" title="' + _tdccEsc(value) + '">' + _tdccEsc(value) + '</strong>'
+      + '</button>';
+  }
+
+  var cells = '';
+  if (isPluginEnabled('weather')) {
+    cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialerCompanion.cellNow', 'Now', weatherVal);
+  }
+  cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
+  cells += trailCell(TRAIL_ACTIONS.sos, '📡', 'dashboard.widget.tripDialerCompanion.radarSos', 'SOS', sosVal);
+
+  // Pre-trip readiness, demoted: still true, still counted, no longer the
+  // headline and no longer able to block a trip that is already running.
+  var preLine = '';
+  if (verdict.pending > 0) {
+    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpen', '{n} pre-trip checks still open', { n: verdict.pending })) + '</div>';
+  } else if (verdict.total > 0) {
+    preLine = '<div class="br-ot-pre ok">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOk', 'Pre-trip checks confirmed {done}/{total}', {
+      done: verdict.total, total: verdict.total
+    })) + '</div>';
+  }
+
+  return ''
+    + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
+    +   '<div class="br-card-head">'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
+    +   '</div>'
+    +   '<div class="br-card-sep"></div>'
+    +   progressHtml
+    +   daylightHtml
+    +   blockerHtml
+    +   '<div class="br-tp-grid">' + cells + '</div>'
+    +   preLine
+    + '</div>';
+}
+
 export function renderCompanionCardHtml(params) {
   var draft = params.draft;
   if (!draft) return '';
 
   var phase = params.phase || (draft ? 'prep' : 'idle');
+
+  // The ON-TRAIL card is a different card, not a different number.
+  if (phase === 'active') return _renderOnTrailCard(params, phase);
+
   var gear = params.gear || { packed: 0, total: 0 };
   var verdict = params.verdict || computeCompanionReadiness(draft, gear, params.env);
   var departs = params.departs || '—';
@@ -321,7 +690,10 @@ export function collectCompanionParams(draft, opts) {
       gearNeedsConfirm: _gearNeedsConfirm(),
       // Stated, not re-derived: the host already knows the trip shape, and the
       // card is asked about pitch only when the trip actually camps.
-      overnight: _overnightTrip(draft)
+      overnight: _overnightTrip(draft),
+      // The readiness model needs to know the trip is RUNNING, because the
+      // Route pillar stops being a gate (see computeCompanionReadiness).
+      onTrail: phase === 'active'
     }
   };
 }
@@ -334,7 +706,11 @@ export const TripDialerCompanionCard = {
   runBlockerAction: runBlockerAction,
   // Read by a host that renders its own pre-bridge fallback markup, so the
   // fallback's table cannot drift from this one.
-  blockerActions: BLOCKER_ACTIONS
+  blockerActions: BLOCKER_ACTIONS,
+  // The on-trail controls take the SAME shape, for the same reason: both hosts
+  // delegate `data-br-trail-action` to this one resolver.
+  runTrailAction: runTrailAction,
+  trailActions: TRAIL_ACTIONS
 };
 
 if (typeof window !== 'undefined') window.TripDialerCompanionCard = TripDialerCompanionCard;
