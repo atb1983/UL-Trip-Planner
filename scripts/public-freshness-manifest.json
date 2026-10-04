@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d13bfaf4a0973270",
+      "dest": "0f37fdb5818eae9b",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -183,7 +183,7 @@
         "src/stores/tripLifecycle.mjs": "cc574f2b13a84684",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "49e78673df6da101",
-        "src/styles/Styles.html": "56b1bab33ed40d8e",
+        "src/styles/Styles.html": "6f80bfeca532e9b6",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "d98a1e1c22dfd4f9",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -229,8 +229,8 @@
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
         "src/utils/ver.html": "08355077911e6901",
-        "src/views/ActiveTripView.html": "f22a670d0bf72f60",
-        "src/views/ActiveTripView.mjs": "4cddfe7e6c40789a",
+        "src/views/ActiveTripView.html": "4865f270e7aa36ab",
+        "src/views/ActiveTripView.mjs": "b2761d742e0376dc",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "684cf2db8b3d663a",
         "src/views/DashboardView.mjs": "baf864f90342ccb0",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "be9ffdd48a23f7ea",
+      "dest": "0098e35964953d05",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -330,7 +330,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "56b1bab33ed40d8e",
+      "dest": "6f80bfeca532e9b6",
       "inputs": {
         "scripts/rebuild-styles.mjs": "7b4c11a8ea3e2dd3",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
