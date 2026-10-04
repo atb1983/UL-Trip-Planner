@@ -65,8 +65,6 @@
       var src = null;
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         src = window.__userIdentity;
-      } else if (window.currentUser) {
-        src = window.currentUser;
       }
       if (src) {
         if (src.displayName || src.name) out.displayName = String(src.displayName || src.name);

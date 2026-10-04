@@ -233,6 +233,74 @@ async function runTests() {
       'Pack All routes through the one checklist mutation seam (not a private writer)');
   });
 
+  await tester.group('Pack All registers a GHOST for a packed not-in-closet row', (t) => {
+    // The pack's own data cannot re-find a row that was only RENDERED. A
+    // NOT-IN-CLOSET gap-fill recommendation has no closet twin and no plan
+    // entry, so a checklist key alone leaves NOTHING to draw on the next
+    // render: the user packed the row and it vanished, while the progress
+    // fraction went on counting it (user report: "packed not-in-closet rows
+    // ... vanishing on the next render"). Pack All must write the same ghost
+    // the row's own checkbox writes.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800, weightType: 'carry' }]),
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The row the LIST drew and the user can see and tick: the mount publishes
+    // it, WITH the metadata it painted it from.
+    sb.sandbox._setRenderedExtraRows([{ name: 'Speed Bivy', category: 'Sleep', layer: 'bivy' }]);
+    const slot = buildMockSlot({ wire: true });
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    slot._handlers['[data-gw-pack-all]']._handlers.click();
+
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Speed Bivy'] === true,
+      'precondition: the rendered row is written into the checklist');
+
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    const bivy = ghosts['Speed Bivy'];
+    t.assert(!!bivy,
+      'and it registers a ghost \u2014 otherwise the row is packed in the checklist and nowhere else');
+    t.assert(bivy && bivy.layer === 'bivy',
+      'the ghost keeps the LAYER the row was painted with, from the published row (got '
+        + (bivy && bivy.layer) + ')');
+    t.assert(bivy && !!bivy.cat && bivy.cat !== 'Clothing',
+      'so its category is resolved rather than seeded with the bare literal (got '
+        + (bivy && bivy.cat) + ')');
+    t.assert(bivy && typeof bivy.weightType === 'string' && bivy.weightType.length > 0,
+      'and it carries a Counts-As, like every other ghost writer');
+    // A ghost means "packed and NOT in the closet". Tent is IN the closet, so
+    // badging it would be the same lie in the other direction.
+    t.assert(!ghosts['Tent'],
+      'and an OWNED row packed by the same click is NOT badged not-in-closet');
+
+    // The report was about the NEXT render. This is that render.
+    const list = sb.sandbox._getGearItems();
+    sb.sandbox._mergeGhostRows(list);
+    const names = list.map(function (it) { return it && (it._name || it.name || it.item); });
+    t.assert(names.indexOf('Speed Bivy') !== -1,
+      'so the next render draws the row again (' + names.join(', ') + ')');
+
+    // And a caller that publishes only a NAME still gets a ghost: the row must
+    // not vanish merely because its metadata was not handed over.
+    const sbName = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800 }]),
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbName.sandbox);
+    sbName.sandbox._setRenderedExtraRows(['Speed Bivy']);
+    const slotName = buildMockSlot({ wire: true });
+    sbName.sandbox.window.mountGearWeightWidget(slotName);
+    slotName._handlers['[data-gw-pack-all]']._handlers.click();
+    const ghostsName = JSON.parse(sbName.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!!ghostsName['Speed Bivy'],
+      'a name-only publication still registers a ghost \u2014 survival does not depend on metadata');
+  });
+
   return tester.report();
 }
 
