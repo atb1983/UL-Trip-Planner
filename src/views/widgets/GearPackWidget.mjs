@@ -3225,7 +3225,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var mcat = _catOfItem(mItem);
       if (!_isCategoryAllowed(mcat, draft)) continue;
       if (!categorized[mcat]) categorized[mcat] = [];
-      if (mRowName) _renderedExtra.push(mRowName);
+      // The ROW, not just its name: Core keeps the layer/tier/Counts-As off it so
+      // a bulk Pack All can register the ghost that keeps this row on screen
+      // (a published row has no closet twin by construction). Passing the name
+      // alone still works, but the ghost's category would then be resolved from
+      // nothing instead of from the layer the row was painted with.
+      if (mRowName) _renderedExtra.push(mItem);
     }
     _setRenderedExtraRows(_renderedExtra);
 
@@ -3299,7 +3304,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         // Only a row that was really placed counts: a pack-mode-suppressed or
         // category-filtered row is not on screen, so it must not enter the
         // denominator either.
-        if (!hdup) _renderedExtra.push(hr.name);
+        if (!hdup) _renderedExtra.push(hr);
       }
     } catch (_) { /* scenario math is best-effort — the pack renders without it */ }
     _setRenderedExtraRows(_renderedExtra);
