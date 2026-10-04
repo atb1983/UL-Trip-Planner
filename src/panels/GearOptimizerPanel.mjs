@@ -1769,7 +1769,17 @@
       if (grp.indexOf(layerKey) === -1) continue;
       var satisfied = false;
       for (var m = 0; m < grp.length; m++) {
-        if (_layerCoverage(catKey, grp[m], tempKey, actKey).ok) { satisfied = true; break; }
+        var cov = _layerCoverage(catKey, grp[m], tempKey, actKey);
+        // A curated SUGGESTION the user does not own is not the group being
+        // satisfied. `_layerCoverage` deliberately keeps `ok` true for a ghost
+        // so the row badge and the coverage STATE can still say "the engine
+        // answers this layer" — the `ghost` flag is what lets THIS question,
+        // which is about what gear the closet actually has, tell the two apart.
+        // Reading plain `ok` here meant any catalog answer for the shell column
+        // (a Packable Windbreaker, a Light Rain Shell) silenced the warning for
+        // the WHOLE group, so a closet owning neither the static layer nor a
+        // shell read as complete.
+        if (cov.ok && !cov.ghost) { satisfied = true; break; }
       }
       var names = [];
       for (var n = 0; n < grp.length; n++) names.push(_layerLabel(catKey, grp[n]));
