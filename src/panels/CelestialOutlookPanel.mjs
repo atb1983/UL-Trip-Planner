@@ -1657,7 +1657,6 @@ function _celestialPanelBuildBodyHtml(props) {
     +       '</div>'
     +     '</div>'
     +     '<div class="panel-overflow-divider"></div>'
-    +     '<div class="panel-overflow-divider"></div>'
     +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button">' + S.t('panel.celestial.addAllCalendar', '\uD83D\uDCC5 Add all events to calendar') + '</button>'
     +     '<div class="panel-overflow-divider"></div>'
     +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
@@ -2096,7 +2095,17 @@ function _openCelestialEventDetail(eventObj) {
     var planTripBtn = detailScope.querySelector('[data-cel-detail-plan-trip]');
     if (planTripBtn) {
       planTripBtn.addEventListener('click', function () {
-        if (window._planTripFromEvent) window._planTripFromEvent(planTripBtn);
+        // Confirm before switching to Trip Designer (destructive navigation)
+        if (typeof window.globalShowConfirm === 'function') {
+          window.globalShowConfirm(
+            (S && typeof S.t === 'function') ? S.t('panel.celestial.confirmPlanTrip', 'Open Trip Designer for this event? This will close the Celestial panel.') : 'Open Trip Designer for this event? This will close the Celestial panel.',
+            function (ok) {
+              if (ok && window._planTripFromEvent) window._planTripFromEvent(planTripBtn);
+            }
+          );
+        } else if (window._planTripFromEvent) {
+          window._planTripFromEvent(planTripBtn);
+        }
       });
     }
     // ── Detail image — Wikipedia thumbnail (key-less) → Unsplash → placeholder ──
@@ -2413,6 +2422,14 @@ function celestialPanelMount(slotEl, props) {
       // Wire "Add all events to calendar" (exports an .ics download)
       var addCalBtn = slotEl.querySelector('#cel-add-cal-btn');
       if (addCalBtn) {
+        // Disable if no dated events exist
+        var hasDated = events && events.some(function (e) { return e.date && e.date.getTime(); });
+        if (!hasDated) {
+          addCalBtn.disabled = true;
+          addCalBtn.title = S && typeof S.t === 'function' ? S.t('panel.celestial.noEventsToExport', 'No dated events to export') : 'No dated events to export';
+          addCalBtn.style.opacity = '0.5';
+          addCalBtn.style.cursor = 'not-allowed';
+        }
         addCalBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           ovPopover.hidden = true;
@@ -2550,7 +2567,9 @@ function celestialPanelMount(slotEl, props) {
   function _applyCelFilter(cat) {
     _celActiveCat = cat || 'all';
     for (var k = 0; k < chips.length; k++) {
-      chips[k].classList.toggle('active', chips[k].getAttribute('data-cat') === cat);
+      var isActive = chips[k].getAttribute('data-cat') === cat;
+      chips[k].classList.toggle('active', isActive);
+      chips[k].setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
     // Event rows (cards / grid / table) AND the Visible Tonight tiles share the
     // data-cat contract, so one chip filters both surfaces — the tonight list
@@ -2624,10 +2643,31 @@ function celestialPanelMount(slotEl, props) {
   var countEl = slotEl.querySelector('#cel-hero-countdown');
   if (countEl && countEl.getAttribute('data-ts')) {
     var countTs = parseInt(countEl.getAttribute('data-ts'), 10) || 0;
+    // aria-live region for screen readers to announce countdown changes
+    var liveEl = slotEl.querySelector('#cel-countdown-live');
+    if (!liveEl) {
+      liveEl = document.createElement('div');
+      liveEl.id = 'cel-countdown-live';
+      liveEl.setAttribute('aria-live', 'polite');
+      liveEl.setAttribute('aria-atomic', 'true');
+      liveEl.style.position = 'absolute';
+      liveEl.style.width = '1px';
+      liveEl.style.height = '1px';
+      liveEl.style.padding = '0';
+      liveEl.style.margin = '-1px';
+      liveEl.style.overflow = 'hidden';
+      liveEl.style.clip = 'rect(0, 0, 0, 0)';
+      liveEl.style.whiteSpace = 'nowrap';
+      liveEl.style.border = '0';
+      slotEl.appendChild(liveEl);
+    }
     var countTimer = setInterval(function () {
       if (!document.body.contains(countEl)) { clearInterval(countTimer); return; }
       var txt = _celCountdownText(countTs);
-      if (countEl.textContent !== txt) countEl.textContent = txt;
+      if (countEl.textContent !== txt) {
+        countEl.textContent = txt;
+        if (liveEl) liveEl.textContent = txt;
+      }
     }, 1000);
     // Detach timer when the panel re-renders or unmounts
     if (slotEl.__celCountTimer) clearInterval(slotEl.__celCountTimer);
@@ -2708,7 +2748,8 @@ function celestialPanelMount(slotEl, props) {
   function _sortEventsBy(column) {
     tableSortState.asc = (tableSortState.column === column) ? !tableSortState.asc : true;
     tableSortState.column = column;
-    events.sort(function (a, b) {
+    // Sort a copy to avoid mutating the shared events array (which would stale grid/flow card indices)
+    events = events.slice().sort(function (a, b) {
       var va, vb;
       if (column === 'name') { va = (a.name || '').toLowerCase(); vb = (b.name || '').toLowerCase(); }
       else if (column === 'type') { va = (a.type || '').toLowerCase(); vb = (b.type || '').toLowerCase(); }

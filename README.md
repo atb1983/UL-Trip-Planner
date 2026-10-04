@@ -11,10 +11,10 @@ A modern, self-hostable trip planner application, migrated from a Google Apps Sc
 ## Quick Start
 
 1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/your-username/UL-Trip-Planner.git
-    cd UL-Trip-Planner
-    ```
+```bash
+git clone https://github.com/your-username/Trip-Dialer.git
+cd Trip-Dialer
+```
 
 2.  **Install backend dependencies:**
     ```bash
@@ -81,7 +81,7 @@ Full operational details live in [`docs/runbooks/local-development.md`](docs/run
 The normative area map (ownership + rules per directory) lives in [`AGENTS.md`](AGENTS.md) §1.1. Summary:
 
 ```
-UL-Trip-Planner/
+Trip-Dialer/
 ├── server/          # Express backend: bootstrap/, auth/, rpc/ domain handlers,
 │                    #   security middleware, services, repositories
 ├── src/             # Canonical frontend source: shell/, views/, panels/,
@@ -108,4 +108,4 @@ Contributions are welcome! Please feel free to open an issue or submit a pull re
 
 ## License
 
-This project is open-source and available under the Apache License 2.0.
+This project is open-source and available under the GNU General Public License, Version 2 (GPL-2.0).

@@ -674,6 +674,16 @@ function bodyRegionPhrase(region) {
     _t('widget.gearPack.loadmap.wornOnBody', 'worn on body'));
 }
 
+/** THE PACK'S OWN OUTLINE, in ONE place, for ONE reason: BOTH planes draw it.
+ *
+ *  The front plane draws it as the pack; the back plane draws the SAME path as
+ *  the pack's spine. Two copies of a 20-point path is two bags that can drift,
+ *  and the taper is the whole reason the shell reads as a pack rather than a
+ *  rectangle (see the shape note in `packSceneHtml`). */
+var PACK_SIL = 'M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,250 194,278 '
+  + 'C188,294 176,300 160,300 L80,300 C64,300 52,294 46,278 C34,250 28,200 28,152 '
+  + 'C28,110 34,54 50,18 Z';
+
 /**
  * THE SCENE. One renderer, orbitable, sized from its own contents.
  *
@@ -699,7 +709,10 @@ function packSceneHtml(m, state) {
   out += '<div class="glmpack-stage" tabindex="0" role="application" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.orbitLabel', 'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) +
     '" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
-    'px;--glm-pd:' + PACK_D + 'px;--glm-persp:' + PERSPECTIVE + 'px">';
+    'px;--glm-pd:' + PACK_D + 'px;--glm-persp:' + PERSPECTIVE +
+    /* The scene height the figures need — 0 when there is no figure at all, so
+       a pack with nothing worn is exactly the height it always was. */
+    'px;--glm-figne:' + figuresNeed(m) + 'px">';
   /* The rig is `pointer-events: none` (see the stylesheet): an item can sit
      BEHIND the rig's own plane once it turns, and a plain div is hit-testable
      across its whole box, so the rig would otherwise swallow those clicks. */
@@ -752,9 +765,7 @@ function packSceneHtml(m, state) {
      stretch to the pack's box distorts the radii with the box, which is what
      keeps the taper proportional at every contents height. */
   out += '<div class="glmpack-shellart"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-    + '<path d="M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,250 194,278 '
-    + 'C188,294 176,300 160,300 L80,300 C64,300 52,294 46,278 C34,250 28,200 28,152 '
-    + 'C28,110 34,54 50,18 Z" '
+    + '<path d="' + PACK_SIL + '" '
     + 'fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.30)" stroke-width="2"/>'
     + '<path d="M32,50 Q120,66 208,50" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="2.4"/>'
     + '<path d="M33,58 Q120,74 207,58" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2"/>'
@@ -775,25 +786,28 @@ function packSceneHtml(m, state) {
     + '<rect x="196" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
     + '</svg></div>';
   /* The spine panel \u2014 the face the pack is against, plus the shoulder straps,
-     which live here because a shoulder strap is on the BACK of a pack. Both are
-     always painted now: this face is at `-pd/2` in every mode, so it is behind
-     the items in `Both` and cannot cross a label there. */
+     which live here because a shoulder strap is on the BACK of a pack. It is at
+     `-pd/2` in every mode, so it is behind the items in `Both` and cannot cross a
+     label there.
+
+     IT DRAWS THE SAME OUTLINE AS THE FRONT, and that is a FIX, not a flourish.
+     This face used to be a filled 240\u00d7300 `rx=14` RECTANGLE, and so were the
+     four side faces: between them the scene painted a filled BOX, and a filled
+     box painted around a tapered silhouette reads as the silhouette floating
+     inside a crate (user report: "do not show the cube that surrounds the
+     backpack as that makes the backpack look like a cube"). The box is GONE \u2014
+     there is no `glmpack-f-outer/left/right/top/bottom` any more, and this plane
+     is unfilled outline only, so nothing is drawn around the pack except the
+     pack. What is left of the box is its `translateZ` placement, which is what
+     actually gives the scene depth. */
   out += '<div class="glmpack-face glmpack-f-back"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-    + '<defs><pattern id="glmpack-hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'
-    + '<line x1="0" y1="0" x2="0" y2="7" stroke="rgba(255,255,255,0.075)" stroke-width="2"/></pattern></defs>'
-    + '<rect x="0" y="0" width="240" height="300" rx="14" fill="url(#glmpack-hatch)"/>'
-    + '<line x1="120" y1="8" x2="120" y2="292" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="5 5"/>'
+    + '<path d="' + PACK_SIL + '" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>'
+    + '<line x1="120" y1="26" x2="120" y2="282" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="5 5"/>'
     + '<g fill="none" stroke="rgba(6,182,212,0.75)" stroke-width="11" stroke-linecap="round">'
     + '<path d="M62,10 Q20,74 14,168"/><path d="M178,10 Q220,74 226,168"/></g>'
     + '<g fill="none" stroke="rgba(6,182,212,0.30)" stroke-width="1.5">'
     + '<path d="M62,10 Q20,74 14,168" stroke-dasharray="4 4"/><path d="M178,10 Q220,74 226,168" stroke-dasharray="4 4"/></g>'
     + '</svg></div>';
-  /* The front face is a SPACER: the silhouette above IS the pack's front, and two
-     overlapping outlines read as two objects. It keeps its place in the box so
-     the six-face geometry stays whole. */
-  out += '<div class="glmpack-face glmpack-f-outer"></div>';
-  out += '<div class="glmpack-face glmpack-f-left"></div><div class="glmpack-face glmpack-f-right"></div>';
-  out += '<div class="glmpack-face glmpack-f-top"></div><div class="glmpack-face glmpack-f-bottom"></div>';
   out += '</div>';
 
   /* The slabs and the items. A band is drawn on BOTH the near and the far face,
@@ -1166,29 +1180,86 @@ function distributionHtml(m, state) {
 
 /* THE DRAWN FIGURES. `preserveAspectRatio="none"`, like the pack silhouette,
    so the body fills the box the chips are laid out in and the two cannot
-   describe different heights. The distortion that buys is bounded by
-   FIG_MIN_H..FIG_MAX_H (below), so a tall stack of clothes stretches a person
-   by at most ~1.3x rather than into a noodle. */
-var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-  + '<circle cx="20" cy="27" r="14" fill="none" stroke="rgba(167,139,250,0.60)" stroke-width="2"/>'
-  + '<path d="M13,45 Q20,39 27,45 L29,150 Q20,159 11,150 Z" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M12,49 Q2,96 5,150" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
-  + '<path d="M28,49 Q38,96 35,150" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
-  + '<path d="M15,152 L13,238 L11,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M25,152 L27,238 L29,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M5,289 L17,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
-  + '<path d="M23,289 L35,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
+   describe different heights. That stretch is bounded by
+   FIG_MIN_H..FIG_MAX_H (below) so a tall stack of clothes cannot turn a person
+   into a noodle.
+
+   THE VIEWBOX MATCHES THE BOX'S ASPECT ON PURPOSE, and that is a proportion
+   decision, not a formatting one. The box is `--glm-figw` (56) wide by the
+   figure's computed height; a viewBox of the same shape means the drawing is
+   placed 1:1 and only the bounded height stretch applies. The FIRST attempt
+   used a 40-wide viewBox, and at 7.5 heads to the canvas a real figure needs
+   shoulders about 1.4 head-heights wide — 56px across for a 300px body — so the
+   head came out twice the width of the shoulders and read as a lollipop. Fifty-six
+   is the width a 300px-tall person actually is.
+
+   THE DOG DOES NOT SHARE THE PERSON'S BOX, and that is the fix for a real
+   report ("the companion is usually a dog. so do not make it like a small
+   human"). The box above is 56px wide against 250\u2013460px tall \u2014 a PERSON's
+   aspect \u2014 and the dog was being drawn inside it. A dog is WIDER than it is
+   tall, so any dog stretched into a portrait box reads as a small upright
+   biped: it has to be drawn tall-and-narrow to fill the box, and "tall and
+   narrow with a head on top and legs below" IS the person. There is no path
+   that survives being stretched two-and-a-half to one the wrong way, so the
+   fix is not a better drawing \u2014 it is a landscape box. See
+   `FIG_DOG_DRAW_H` and the companion rule in the stylesheet, where the dog gets
+   the layer's FULL width and its chips move BELOW it instead of beside it. */
+var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+  + '<ellipse cx="28" cy="24" rx="13" ry="19" fill="none" stroke="rgba(167,139,250,0.60)" stroke-width="2"/>'
+  + '<path d="M28,42 L28,50" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M9,54 Q28,44 47,54 L45,140 Q28,151 11,140 Z" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M10,58 Q1,104 5,152" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
+  + '<path d="M46,58 Q55,104 51,152" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
+  + '<path d="M21,142 L18,248 L16,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M35,142 L38,248 L40,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
+  + '<path d="M8,289 L24,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
+  + '<path d="M32,289 L48,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
   + '</svg>';
-var DOG_SIL = '<svg class="glmpack-figsil" viewBox="0 0 46 84" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-  + '<path d="M9,32 Q11,22 24,22 L32,22 Q42,23 43,34 L43,50 Q41,60 30,60 L16,60 Q7,55 8,44 Z" fill="rgba(82,211,153,0.09)" stroke="rgba(82,211,153,0.50)" stroke-width="2"/>'
-  + '<path d="M38,30 Q39,18 45,16" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
-  + '<circle cx="34" cy="16" r="8" fill="none" stroke="rgba(82,211,153,0.55)" stroke-width="2"/>'
-  + '<path d="M40,17 L45,19 L40,21" fill="none" stroke="rgba(82,211,153,0.55)" stroke-width="2" stroke-linecap="round"/>'
-  + '<path d="M31,8 Q28,2 25,7" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
-  + '<path d="M16,60 L16,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
-  + '<path d="M26,60 L26,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
-  + '<path d="M36,60 L36,76" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
-  + '<path d="M9,34 Q2,30 1,22" fill="none" stroke="rgba(82,211,153,0.5)" stroke-width="2"/>'
+/* THE DOG, drawn SIDE-ON and standing, in a LANDSCAPE viewBox (128\u00d772, i.e.
+   1.8:1 \u2014 wider than tall, which is what a dog is).
+
+   `preserveAspectRatio="xMidYMid meet"`, NOT `none` like the person: `none`
+   stretches the drawing to whatever box it lands in, which is exactly the
+   distortion that produced the report. With `meet` a dog can only ever be
+   letterboxed, never squashed \u2014 and a squashed dog is a wrong dog.
+
+   Every part is here because it is what makes the silhouette read as a dog at
+   ~100px wide: a horizontal barrel with the head held UP on a neck (a person's
+   head sits on a vertical spine, which is the single biggest tell), an upright
+   ear pair, a muzzle that PROTRUDES forward past the skull, a tail sweeping back
+   and up, and FOUR legs with paws under a body that is long rather than tall. */
+/* THE VIEWBOX CONTAINS THE DRAWING, and the extra 8px of width is why: the
+   muzzle reaches x=123 and its nose x=125, and an SVG ROOT clips to its
+   viewBox \u2014 so at a 120-wide viewBox the nose and the tip of the snout were cut
+   off, which is the one part of this silhouette that says "dog" rather than
+   "animal". Read the ink extent before setting a viewBox, not after. */
+var DOG_SIL = '<svg class="glmpack-figsil" viewBox="0 0 128 72" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+  /* the barrel, the long axis \u2014 the one thing a person does not have */
+  + '<path d="M28,36 Q26,27 40,26 L86,26 Q94,27 95,34 Q96,44 88,47 L40,47 Q29,46 28,36 Z" '
+  + 'fill="rgba(82,211,153,0.09)" stroke="rgba(82,211,153,0.50)" stroke-width="2"/>'
+  /* the haunch, so the rear end reads as a leg joint and not a second body */
+  + '<ellipse cx="37" cy="41" rx="10" ry="9" fill="rgba(82,211,153,0.06)" stroke="rgba(82,211,153,0.38)" stroke-width="2"/>'
+  /* the neck: the head is FORWARD of the shoulders, not stacked on a spine */
+  + '<path d="M90,29 L103,20" fill="none" stroke="rgba(82,211,153,0.55)" stroke-width="7" stroke-linecap="round"/>'
+  + '<ellipse cx="107" cy="17" rx="10" ry="9" fill="rgba(82,211,153,0.10)" stroke="rgba(82,211,153,0.60)" stroke-width="2"/>'
+  /* the muzzle, sticking out past the skull, with a nose at its tip */
+  + '<path d="M115,14 L122,17 Q124,21 122,24 L115,26" fill="rgba(82,211,153,0.12)" '
+  + 'stroke="rgba(82,211,153,0.60)" stroke-width="2"/>'
+  + '<circle cx="123" cy="20.5" r="2" fill="rgba(82,211,153,0.75)"/>'
+  /* two erect ears \u2014 a person has no ears at the corners of a horizontal skull */
+  + '<path d="M99,12 L96,1 L107,8 Z" fill="rgba(82,211,153,0.20)" stroke="rgba(82,211,153,0.55)" stroke-width="2"/>'
+  + '<path d="M109,10 L114,0 L117,10 Z" fill="rgba(82,211,153,0.20)" stroke="rgba(82,211,153,0.55)" stroke-width="2"/>'
+  /* the tail, sweeping back and up */
+  + '<path d="M30,32 Q18,26 15,15 Q14,9 18,6" fill="none" stroke="rgba(82,211,153,0.50)" stroke-width="2.5" stroke-linecap="round"/>'
+  /* FOUR legs, not two: both pairs, offset for depth */
+  + '<path d="M88,45 L88,65" fill="none" stroke="rgba(82,211,153,0.50)" stroke-width="3"/>'
+  + '<path d="M79,46 L79,65" fill="none" stroke="rgba(82,211,153,0.34)" stroke-width="3"/>'
+  + '<path d="M34,45 L34,65" fill="none" stroke="rgba(82,211,153,0.34)" stroke-width="3"/>'
+  + '<path d="M44,46 L44,65" fill="none" stroke="rgba(82,211,153,0.50)" stroke-width="3"/>'
+  + '<path d="M84,67 L92,67" fill="none" stroke="rgba(82,211,153,0.50)" stroke-width="3" stroke-linecap="round"/>'
+  + '<path d="M75,67 L83,67" fill="none" stroke="rgba(82,211,153,0.34)" stroke-width="3" stroke-linecap="round"/>'
+  + '<path d="M30,67 L38,67" fill="none" stroke="rgba(82,211,153,0.34)" stroke-width="3" stroke-linecap="round"/>'
+  + '<path d="M40,67 L48,67" fill="none" stroke="rgba(82,211,153,0.50)" stroke-width="3" stroke-linecap="round"/>'
   + '</svg>';
 
 /* The chips are 44px tall (the touch floor), so the figure's height is DERIVED
@@ -1197,7 +1268,59 @@ var DOG_SIL = '<svg class="glmpack-figsil" viewBox="0 0 46 84" preserveAspectRat
    silhouette's stretch; past it the CHIP COLUMN scrolls, which is the same
    promise the rails made. */
 var FIG_CHIP_H = 44, FIG_CHIP_GAP = 3, FIG_REGION_GAP = 6;
-var FIG_MIN_H = 250, FIG_MAX_H = 330;
+var FIG_MIN_H = 250, FIG_MAX_H = 460;
+/* THE DOG IS NOT A PERSON, so it does not get a person's box \u2014 not its floor
+   AND not its aspect.
+
+   `FIG_DOG_DRAW_H` is the dog's own landscape box: the figures layer's FULL
+   width (100% of it, up to ~109px at a 458px stage) against 68px tall, which is
+   the 120\u00d772 viewBox's own shape. The person's 56px column is deliberately
+   NOT used: 56 wide by 96\u2013150 tall is portrait, and a dog drawn to fill a
+   portrait box has to be tall and narrow with a head on top \u2014 which is a
+   person. `FIG_DOG_CHIPS_MAX` caps the dog's stacked chip column so a large
+   companion kit cannot grow the scene without bound; the column scrolls past it. */
+var FIG_DOG_DRAW_H = 68, FIG_DOG_CHIPS_MAX = 150;
+/* THE CHROME AROUND THE FIGURES, in the same numbers the stylesheet renders: the
+   worn pill, the companion caption, and the companion's note. They are counted
+   here because the SCENE'S HEIGHT IS DERIVED FROM THE FIGURES (below) and a
+   figure that needs 430px beside a 35px pill is not a 430px scene. */
+var FIG_PILL_H = 35, FIG_COMP_CAP_H = 15, FIG_COMP_NOTE_H = 16, FIG_GAP = 6;
+
+/** HOW TALL THE FIGURES LAYER NEEDS TO BE — 0 when there is nothing to draw.
+ *
+ *  AND THE SCENE GROWS TO HOLD IT, which is this file's oldest rule applied to
+ *  the newest surface: the bag's bands are sized from their contents rather than
+ *  clipping, and the figures are sized from theirs for the same reason. Measured
+ *  on the built scene: nine worn chips need 434px, the band beside a 300px pack
+ *  is 376px, and six of the nine sat below the stage — with the boots off the
+ *  bottom and no affordance saying so. A scrollable chip column is not a fix for
+ *  "where are my clothes": the point of the figure is that the whole kit is
+ *  legible at a glance.
+ *
+ *  The number is published into the STAGE's own custom property and the
+ *  stylesheet does the arithmetic against `--glm-hudband`, so the JS constants
+ *  and the CSS geometry cannot describe different scenes. It is an ESTIMATE of
+ *  the text chrome (a 35px pill, a 15px caption, a 16px note) and deliberately a
+ *  generous one: `max-height:100%` plus the scrollable chip column remain as the
+ *  safety net for the case where a real font outgrows it, so an over-estimate
+ *  costs a few pixels of scene and an under-estimate cannot clip. */
+function figuresNeed(m) {
+  var companions = companionRows(m);
+  if (!m.wornCount && !companions.length) return 0;
+  var need = 0;
+  if (m.wornCount) {
+    need += FIG_PILL_H + FIG_GAP +
+      figureHeight(figureGroups(m.worn), FIG_MIN_H, FIG_MAX_H);
+  }
+  if (companions.length) {
+    /* The dog's block is its DRAWING plus its chips STACKED UNDER IT, because the
+       dog is landscape and its chips cannot sit beside it in one row \u2014 there is
+       no width left in the gutter for a landscape dog plus a 46px chip column. */
+    need += FIG_GAP + FIG_COMP_CAP_H + FIG_DOG_DRAW_H +
+      Math.min(chipsNeed(figureGroups(companions)), FIG_DOG_CHIPS_MAX) + FIG_COMP_NOTE_H;
+  }
+  return need;
+}
 
 /** The worn rows bucketed by the body part they sit on, in `BODY_REGIONS` order
  *  so the figure reads head-to-feet and not in weight order. */
@@ -1207,7 +1330,10 @@ function figureGroups(rows) {
   rows.forEach(function (r) { by[bodyRegion(r)].push(r); });
   return by;
 }
-function figureHeight(groups) {
+/** What a set of chips needs, before any floor or cap \u2014 the single number BOTH
+ *  the person's figure height and the dog's block are built from, so the two
+ *  cannot disagree about how tall the same set of chips is. */
+function chipsNeed(groups) {
   var need = 0, n = 0;
   BODY_REGIONS.forEach(function (reg) {
     var list = groups[reg];
@@ -1216,7 +1342,10 @@ function figureHeight(groups) {
     need += list.length * FIG_CHIP_H + (list.length - 1) * FIG_CHIP_GAP;
   });
   if (n > 1) need += (n - 1) * FIG_REGION_GAP;
-  return Math.max(FIG_MIN_H, Math.min(need, FIG_MAX_H));
+  return need;
+}
+function figureHeight(groups, lo, hi) {
+  return Math.max(lo, Math.min(chipsNeed(groups), hi));
 }
 /** One chip ON a body. It is a real toggle button and is addressed by the SAME
  *  `data-row` the items and the rows use, so one `selectRow` drives all three.
@@ -1258,9 +1387,17 @@ function figureHtml(rows, figure, state) {
   var label = figure === 'companion'
     ? _t('widget.gearPack.loadmap.companionFig', 'Companion')
     : _t('widget.gearPack.loadmap.wornCap', 'Worn \u2014 on body');
+  var comp = figure === 'companion';
+  /* TWO HEIGHTS, because the dog needs two: `--glm-figh` is the SILHOUETTE's box
+     in both cases (the person's derived body, the dog's fixed landscape 68px),
+     and the dog publishes `--glm-dogch` as well \u2014 the height of its stacked chip
+     column, which the stylesheet needs as an explicit number because the column
+     is `flex:0 0 <that>` under a `height:auto` parent and cannot size itself. */
   return '<div class="glmpack-figure" data-figure="' + _esc(figure) + '" role="group" aria-label="' +
-    _esc(label) + '" style="--glm-figh:' + figureHeight(groups) + 'px">' +
-    (figure === 'companion' ? DOG_SIL : HUMAN_SIL) +
+    _esc(label) + '" style="--glm-figh:' +
+    (comp ? FIG_DOG_DRAW_H : figureHeight(groups, FIG_MIN_H, FIG_MAX_H)) + 'px' +
+    (comp ? ';--glm-dogch:' + Math.min(chipsNeed(groups), FIG_DOG_CHIPS_MAX) + 'px' : '') + '">' +
+    (comp ? DOG_SIL : HUMAN_SIL) +
     '<div class="glmpack-figchips">' + chips + '</div></div>';
 }
 /** The companion gear the engine files in the pack. It is a LAYER question, not
@@ -1607,7 +1744,19 @@ function injectGearLoadMapStyles(doc) {
   style.id = 'glm-styles';
   style.textContent =
     '.glm{--glm-fg:var(--text-primary,#f8fafc);--glm-dim:var(--text-secondary,#cbd5e1);--glm-mute:var(--text-tertiary,#94a3b8);--glm-line:rgba(255,255,255,0.10);color:var(--glm-fg);font-size:14px;} ' +
-    '.glm-sub{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
+    /* `align-items:baseline`, NOT the default `normal` (= stretch), and it is a
+       MEASURED fix rather than a preference. The row mixes 12px text with 14px
+       `<b>` numbers, so its items have different intrinsic line heights; under
+       `stretch` every item on a line is stretched to the tallest, and an item
+       whose whole text is 12px keeps its 16.8px line box at the TOP of the
+       taller 19.6px box. Measured at 1900px wide, where all five items share
+       ONE line: the four items carrying a `<b>` put their text centre at
+       35.8px, and "Comfort load unknown" — the only one with no 14px run — at
+       34.0px, i.e. 1.8px high. That is the user report ("some elements are not
+       vertically centered"), and it is PRE-EXISTING: the empty-pack row it
+       shows up in has no worn pill in it either way. Baseline alignment is
+       exact for a row of labels; `center` would leave 0.6px of the same error. */
+    '.glm-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;padding:10px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
     /* The EMPTY state. It sits directly under the header strip, because that is
        where a reader's eye already is after the "0 items placed" row told them
        the bag is empty — the two have to read as one statement. `role=status`
@@ -1641,7 +1790,11 @@ function injectGearLoadMapStyles(doc) {
        because every partial lands in one global cascade (AGENTS.md §5.1). The
        stage carries the perspective; the rig is the transformed child. */
     '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +
-    '.glmpack-stage{position:relative;flex:1 1 340px;min-width:0;' +
+    /* ONE owner for the strip the HUD reserves at the top and the bottom of the
+       stage. Both the stage's own height (which must clear it by `--glm-figne`)
+       and the figures' band read this one number, so the scene cannot grow by a
+       band it does not have. */
+    '.glmpack-stage{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;' +
       /* The scene is capped, not clipped: a full pack scrolls inside it rather
          than growing the widget without bound or losing its top. The CAP is on
          the stage and NOT on `.glmpack-rig`, because the rig's height IS the
@@ -1652,7 +1805,15 @@ function injectGearLoadMapStyles(doc) {
          pans, which would make a touch-scrolled scene impossible. Vertical touch
          now scrolls, horizontal drag still orbits, and tilt stays on the mouse
          drag and the arrow keys. */
-      'height:calc(var(--glm-bh,300px) + 190px);max-height:min(70vh,620px);' +
+      /* THE HEIGHT IS THE LARGER OF TWO NEEDS, and that is the whole fix: the
+         bag's (`--glm-bh + 190`) and the FIGURES' (`--glm-figne + the HUD
+         band`). `max()` rather than a sum, because a scene is not a stack — it
+         has to be big enough for whichever of its two halves is bigger, and
+         adding them would grow the box by the bag every time a shirt is worn.
+         The CAP carries the figures too, or the scene would grow and then be
+         clipped at a ceiling that never heard about them. */
+      'height:max(calc(var(--glm-bh,300px) + 190px),calc(var(--glm-figne,0px) + var(--glm-hudband,116px)));' +
+      'max-height:min(70vh,max(620px,var(--glm-figne,0px) + var(--glm-hudband,116px) + 8px));' +
       'border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
       'overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;' +
       'background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
@@ -1681,24 +1842,27 @@ function injectGearLoadMapStyles(doc) {
       'transform-style:preserve-3d;transform-origin:50% 50%;pointer-events:none;' +
       'transition:transform .12s ease-out;' +
       'transform:scale(var(--glm-zoom,1)) rotateX(calc(var(--glm-rx,0) * 1deg)) rotateY(calc(var(--glm-ry,0) * 1deg));} ' +
+    /* DRAGGING IS NOT ANIMATED. The `transition` above is what makes the eased
+       zoom buttons and the arrow-key nudges feel smooth; on a DRAG it IS the
+       lag. Every `pointermove` retargets the transform and restarts a fresh
+       120ms interpolation from wherever the previous one had got to, so the pack
+       never reaches the pointer \u2014 it perpetually chases it at roughly a tenth
+       of the way per frame, and the faster you drag the further behind it
+       settles. A drag is DIRECT manipulation and has to be 1:1, so the transition
+       is switched off for the duration and the rig is promoted for it. */
+    '.glmpack-stage.is-dragging .glmpack-rig{transition:none;will-change:transform;} ' +
     '.glmpack-shell,.glmpack-bands,.glmpack-guides{position:absolute;inset:0;transform-style:preserve-3d;} ' +
-    /* The SIX faces. Outline-only, because a filled panel would hide the
-       contents and the whole point is that you look INTO a container. The back
-       face is the one that touches your spine (`-pd/2`), and it is dashed: the
-       depth order has to read without a fill. */
-    '.glmpack-face{position:absolute;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.015);} ' +
-    '.glmpack-f-outer{inset:0;border-radius:14px;overflow:hidden;transform:translateZ(calc(var(--glm-pd,118px) / 2));} ' +
-    /* The front face is a SPACER and draws nothing: the silhouette below IS the
-       pack's front, and two overlapping outlines read as two objects. It keeps
-       its place in the box so the six-face geometry stays whole. */
-    '.glmpack-f-outer{border:0;background:none;} ' +
-    '.glmpack-f-back{inset:0;border-radius:14px;border-style:dashed;transform:translateZ(calc(var(--glm-pd,118px) / -2));} ' +
-    '.glmpack-f-left,.glmpack-f-right{top:0;height:100%;width:var(--glm-pd,118px);left:50%;margin-left:calc(var(--glm-pd,118px) / -2);} ' +
-    '.glmpack-f-right{transform:rotateY(90deg) translateZ(calc(var(--glm-bw,240px) / 2));} ' +
-    '.glmpack-f-left{transform:rotateY(-90deg) translateZ(calc(var(--glm-bw,240px) / 2));} ' +
-    '.glmpack-f-top,.glmpack-f-bottom{left:0;width:100%;height:var(--glm-pd,118px);top:50%;margin-top:calc(var(--glm-pd,118px) / -2);} ' +
-    '.glmpack-f-top{transform:rotateX(90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
-    '.glmpack-f-bottom{transform:rotateX(-90deg) translateZ(calc(var(--glm-bh,300px) / 2));} ' +
+    /* TWO PLANES, NOT SIX FACES. The scene used to paint all six sides of a box
+       with a border and a tint; a filled box drawn around a tapered silhouette
+       reads as the silhouette floating inside a crate, which is exactly the
+       report ("do not show the cube that surrounds the backpack as that makes
+       the backpack look like a cube"). The four side faces and the front spacer
+       are DELETED \u2014 there is no rule for them left to match on. What remains is
+       the pack's own outline on the near plane and, on the far plane, that same
+       outline plus the shoulder straps. Only `translateZ` survives from the box,
+       because that is the part that actually produced depth. */
+    '.glmpack-face{position:absolute;inset:0;} ' +
+    '.glmpack-f-back{transform:translateZ(calc(var(--glm-pd,118px) / -2));} ' +
     '.glmpack-face svg{display:block;width:100%;height:100%;} ' +
     /* ── THE PACK'S OWN SILHOUETTE, and its DEPTH is the MODE's decision.
        `Outside` puts it on the FRONT plane — that is the pack you are looking at.
@@ -2044,14 +2208,18 @@ function injectGearLoadMapStyles(doc) {
        The HUD owns the top-right and the bottom-right corners, so the layer is
        BOUND TO THE MIDDLE BAND — `top`/`bottom` clear of both strips — rather
        than centred on the pack and left to collide with the view buttons. */
-    '.glmpack-figures{--glm-inset:8px;--glm-rgap:6px;--glm-fgap:6px;--glm-figw:38px;--glm-chipw:46px;' +
-      'position:absolute;left:calc(46% + var(--glm-bw,240px) / 2 + 10px);top:58px;bottom:62px;' +
+    '.glmpack-figures{--glm-inset:8px;--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;' +
+      'position:absolute;left:calc(46% + var(--glm-bw,240px) / 2 + 10px);right:var(--glm-inset);' +
+      'top:calc(var(--glm-hudband,116px) / 2);bottom:calc(var(--glm-hudband,116px) / 2);' +
       'display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;' +
-      'transform:scale(var(--glm-zoom,1));transform-origin:0 50%;pointer-events:none;} ' +
+      'overflow:hidden;transform:scale(var(--glm-zoom,1));transform-origin:0 50%;pointer-events:none;} ' +
     '.glmpack-figures>*{pointer-events:auto;} ' +
     /* The pill sits FIRST, at the layer's LEFT edge — i.e. hard against the
-       pack — so the count travels with the thing it counts. */
-    '.glmpack-figpill{display:flex;flex-direction:column;gap:2px;margin:0;white-space:nowrap;' +
+       pack — so the count travels with the thing it counts. It WRAPS rather
+       than holding one line: at the narrowest stage the figure still draws, a
+       nowrap pill would be wider than the gutter and push the layer past the
+       stage's right edge. */
+    '.glmpack-figpill{display:flex;flex-direction:column;gap:2px;margin:0;max-width:100%;' +
       'font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ddd6fe;' +
       'background:rgba(10,14,24,0.86);border:1px solid rgba(167,139,250,0.45);border-radius:7px;padding:3px 7px;} ' +
     '.glmpack-figpill-val{display:flex;gap:5px;align-items:baseline;letter-spacing:0;} ' +
@@ -2061,21 +2229,39 @@ function injectGearLoadMapStyles(doc) {
        is what the chips are anchored TO. The height is the JS-computed
        `--glm-figh`, capped by the band so the chips column scrolls instead of
        the figure growing into the HUD. */
-    '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:0 0 auto;' +
+    '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:0 1 auto;' +
       'height:var(--glm-figh,250px);max-height:100%;min-height:0;} ' +
+    /* THE DOG'S BOX IS A COLUMN, and that is what stops it reading as a person.
+       The person is a ROW \u2014 a 56px-wide silhouette with chips beside it \u2014
+       because a standing body is tall and there is room for a chip column in the
+       remaining gutter. A dog is WIDE, so it gets the layer's full width and its
+       chips move UNDER it; there is no arrangement in which a landscape dog and
+       a 46px chip column both fit across ~109px. */
+    '.glmpack-figure[data-figure="companion"]{flex:0 0 auto;flex-direction:column;gap:3px;height:auto;} ' +
+    /* 100% wide, its own landscape height, and `xMidYMid meet` in the SVG means a
+       dog can be letterboxed but never squashed to fit a narrower stage. */
+    '.glmpack-figure[data-figure="companion"] .glmpack-figsil{flex:0 0 var(--glm-figh,68px);' +
+      'width:100%;height:var(--glm-figh,68px);} ' +
+    /* The chips stack UNDER the dog, so the leader gap belongs to the person: a
+       line from a packed row back to the dog would be the one claim this figure
+       must not make \u2014 dog gear is carried IN THE BAG, not worn on the dog. */
+    '.glmpack-figure[data-figure="companion"] .glmpack-figchips{flex:0 0 var(--glm-dogch,44px);' +
+      'width:100%;height:var(--glm-dogch,44px);padding-left:0;justify-content:flex-start;} ' +
     '.glmpack-figsil{flex:0 0 var(--glm-figw);width:var(--glm-figw);height:100%;} ' +
-    /* `padding-right` is the leader gap: the chips scroll vertically, and
-       setting ONE overflow side makes the other compute to `auto` too, so a
-       leader drawn OUTSIDE the chip's box (its own element at `left:100%`) is
-       kept inside the padding box and cannot be clipped away. */
-    '.glmpack-figchips{flex:0 0 var(--glm-chipw);width:var(--glm-chipw);padding-right:var(--glm-fgap);' +
+    /* `padding-left` is the leader gap: the silhouette is drawn FIRST (so it is
+       on the LEFT, against the pack) and the chips sit to its right, so a chip's
+       leader runs BACK toward the body — `right:100%`, not `left:100%`. The
+       chips scroll vertically, and setting ONE overflow side makes the other
+       compute to `auto` too, so the leader is kept inside the padding box and
+       cannot be clipped away. */
+    '.glmpack-figchips{flex:0 0 var(--glm-chipw);width:var(--glm-chipw);padding-left:var(--glm-fgap);' +
       'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;} ' +
     '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;} ' +
     '.glmpack-bodychip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;' +
       'width:100%;min-height:44px;padding:3px 4px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
       'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.5);' +
       'border-radius:8px;cursor:pointer;} ' +
-    '.glmpack-bodychip::after{content:"";position:absolute;left:100%;top:50%;width:var(--glm-fgap);height:1px;' +
+    '.glmpack-bodychip::after{content:"";position:absolute;right:100%;top:50%;width:var(--glm-fgap);height:1px;' +
       'background:rgba(167,139,250,0.55);pointer-events:none;} ' +
     '.glmpack-bodychip .g{max-width:100%;overflow-wrap:anywhere;} ' +
     '.glmpack-bodychip .gw{opacity:.78;font-variant-numeric:tabular-nums;font-weight:600;} ' +
@@ -2087,9 +2273,11 @@ function injectGearLoadMapStyles(doc) {
        row, and the two must not read as the same claim. */
     '.glmpack-bodychip[data-figure="companion"]{color:#d1fae5;background:rgba(82,211,153,0.16);' +
       'border-color:rgba(82,211,153,0.5);} ' +
-    '.glmpack-bodychip[data-figure="companion"]::after{background:rgba(82,211,153,0.55);} ' +
+    /* NO LEADER for a companion chip: the leader says "this belongs to the body
+       at the other end of the line", and dog gear is in the BAG. */
+    '.glmpack-bodychip[data-figure="companion"]::after{display:none;} ' +
     '.glmpack-bodychip[data-figure="companion"].is-on{background:rgba(82,211,153,0.6);border-color:#a7f3d0;} ' +
-    '.glmpack-figcomp{display:flex;flex-direction:column;gap:3px;min-height:0;} ' +
+    '.glmpack-figcomp{display:flex;flex-direction:column;gap:3px;min-height:0;flex:0 0 auto;} ' +
     '.glmpack-figcap,.glmpack-figcap-sub{margin:0;font-size:9.5px;} ' +
     '.glmpack-figcap{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#86efac;} ' +
     '.glmpack-figcap-sub{font-size:9.5px;line-height:1.3;color:var(--glm-mute,#94a3b8);} ' +
@@ -2108,20 +2296,23 @@ function injectGearLoadMapStyles(doc) {
        because a viewport media query cannot see the column that took the width.
        `container-type:inline-size` on the stage asks the right question. */
     '.glmpack-stage{container-type:inline-size;} ' +
-    /* 580px is where a SECOND figure stops fitting: the gutter is
-       `0.54 * stageW - 120`, one figure needs ~100px of it and a figure plus a
-       dog needs ~190px, so the companion is folded away first. Below it the bag
-       bands still carry every companion row, so the figure is the second
-       telling that goes, not the fact. */
-    '@container (max-width:580px){.glmpack-figcomp{display:none;}} ' +
-    /* 410px is where even ONE figure stops fitting: `0.54 * 410 - 120 = 101px`
-       against the ~100px a figure needs. Below it the whole layer goes. */
-    '@container (max-width:410px){.glmpack-figures{display:none;}} ' +
+    /* 460px is where the figure stops fitting. Its width is the silhouette plus
+       the chip column plus the leader gap — `56 + 46 + 6 = 108` — and the gutter
+       it sits in is `stageW - (46% + 120 + 10) - 8`, i.e. `0.54 * stageW - 138`:
+       `0.54 * 460 - 138 = 110`, and at 440 it is 100, so the layer goes rather
+       than clipping the chips it was built for.
+
+       THE DOG IS NOT FOLDED AT ITS OWN THRESHOLD, and that is deliberate: it is
+       stacked UNDER the person in the same column, so it costs no width at all —
+       its cost is height, and height is paid by `--glm-figextra` growing the
+       STAGE (see `packSceneHtml`) instead of by hiding a figure at an arbitrary
+       width. */
+    '@container (max-width:460px){.glmpack-figures{display:none;}} ' +
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
     /* Below this the scene and the attachment column stack rather than squeeze
        the bag into a column too narrow to read a label in. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-attach{flex:1 1 100%;}.glmpack-stage{height:calc(var(--glm-bh,300px) + 210px);}} ' +
+    '@media (max-width:720px),(pointer:coarse){.glmpack-attach{flex:1 1 100%;}.glmpack-stage{height:max(calc(var(--glm-bh,300px) + 210px),calc(var(--glm-figne,0px) + var(--glm-hudband,116px)));}} ' +
     /* Below this the figure can no longer hold a 44px hit box per chip, so the
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
@@ -2193,7 +2384,20 @@ function _wire() {
      rotation of this one object, not a switch to a second renderer. */
   var VIEWS = { front: { rx: 0, ry: 0 }, angled: { rx: -16, ry: -36 }, side: { rx: 0, ry: -78 } };
   var ZOOM_MIN = 0.6, ZOOM_MAX = 2.4;
+  /* What a DOUBLE-TAP jumps to. 1.8 is inside the button range (each press is
+     0.15) so the level readout stays a believable number, and far enough in to
+     be worth a gesture without losing the pack's edges off the stage. */
+  var ZOOM_TAP = 1.8;
   var orbit = { yaw: VIEWS.front.ry, pitch: VIEWS.front.rx, zoom: 1 };
+  /* `requestAnimationFrame` where it exists, a macrotask where it does not (the
+     headless harness has none), so coalescing is never the reason something
+     silently stops updating. */
+  var raf = (typeof requestAnimationFrame === 'function')
+    ? function (fn) { return requestAnimationFrame(fn); }
+    : function (fn) { return setTimeout(fn, 16); };
+  var unraf = (typeof cancelAnimationFrame === 'function')
+    ? function (id) { cancelAnimationFrame(id); }
+    : function (id) { clearTimeout(id); };
 
   function render() {
     var host = root.querySelector('.glm');
@@ -2239,6 +2443,39 @@ function _wire() {
     root.querySelectorAll('.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(!!state.zone && b.dataset.zone === state.zone));
     });
+    /* THE TWO THINGS `render()` WAS ACTUALLY CALLED FOR on a zone tap, now done
+       where they belong. `selectZone` used to re-render the whole dialog to get
+       these; both are pure projections of `state.zone` onto nodes that already
+       exist. The "all" tab carries `data-zone=""` and matches the empty state. */
+    root.querySelectorAll('.glm-tab[data-zone]').forEach(function (b) {
+      b.classList.toggle('is-on', (b.dataset.zone || '') === state.zone);
+    });
+    /* `hidden`, not a dim class \u2014 the SAME expression the markup used, and for
+       the same reason: a group that is present but faint still reads out every
+       one of its rows to a screen reader, which is the opposite of a filter. */
+    root.querySelectorAll('[data-zonegroup]').forEach(function (g) {
+      g.hidden = !!state.zone && g.dataset.zonegroup !== state.zone;
+    });
+  }
+  /** THE SELECTION, IN PLACE, and this is the whole performance fix.
+   *
+   *  `selectRow` used to call `render()`, which replaced the ENTIRE dialog
+   *  subtree: the scene with its 3D stack, the pack SVG, all seven zone groups,
+   *  the attachment list \u2014 several hundred nodes and ~190 KB of markup \u2014 just to
+   *  move one highlight. A tap that selects an item is the tap that has to feel
+   *  instant, and it was the most expensive thing in the dialog.
+   *
+   *  Every row-bearing control (pack item, attachment chip, body chip, list row)
+   *  carries BOTH `data-row` and `aria-pressed`, and NOTHING in the markup depends
+   *  on `state.row` in any other way \u2014 so one pass over `[data-row]` is a complete
+   *  update, and it also means focus never has to be restored: the control that
+   *  caused the change is still the same node. */
+  function applyRowSel() {
+    root.querySelectorAll('[data-row]').forEach(function (n) {
+      var on = !!state.row && n.dataset.row === state.row;
+      n.classList.toggle('is-on', on);
+      if (n.hasAttribute('aria-pressed')) n.setAttribute('aria-pressed', String(on));
+    });
   }
   /** TWO ACTIONS, TWO FUNCTIONS. They used to be one, which was the bug: a row
    *  click also switched the panel to that row's zone, so inspecting one item
@@ -2247,9 +2484,24 @@ function _wire() {
   function selectZone(zone) {
     state.zone = (state.zone === zone) ? '' : zone;
     state.row = '';
-    render();
+    /* In place, like `selectRow`: `applySel` now owns everything `render()` was
+       being asked for here (the dimming, the tabs, the group visibility), and
+       the STRUCTURE of the scene does not change with the filter \u2014 which is why
+       the two actions share one function. */
+    applySel();
+    applyRowSel();
   }
-  function applyOrbit() {
+  /** The spoken angle, in ONE place, because it is now written on a schedule of
+   *  its own rather than on every state change (see `applyOrbit`'s `quiet`). */
+  function orbitStatus() {
+    var st = root.querySelector('[data-orbit-status]');
+    if (!st) return;
+    st.textContent = _t('widget.gearPack.loadmap.orbitStatus',
+      'View rotated {yaw}°, tilted {pitch}°, zoom {zoom} percent.', {
+        yaw: Math.round(orbit.yaw), pitch: Math.round(orbit.pitch), zoom: Math.round(orbit.zoom * 100)
+      });
+  }
+  function applyOrbit(opts) {
     var rig = root.querySelector('.glmpack-rig');
     if (!rig) return;
     /* The angle is pushed as CSS custom properties, so the transform has exactly
@@ -2270,19 +2522,20 @@ function _wire() {
     rig.style.setProperty('--glm-face-dir', orbit.yaw > 0 ? '270deg' : '90deg');
     var lvl = root.querySelector('[data-zoom-level]');
     if (lvl) lvl.textContent = Math.round(orbit.zoom * 100) + '%';
-    var st = root.querySelector('[data-orbit-status]');
-    if (st) {
-      st.textContent = _t('widget.gearPack.loadmap.orbitStatus',
-        'View rotated {yaw}°, tilted {pitch}°, zoom {zoom} percent.', {
-          yaw: Math.round(orbit.yaw), pitch: Math.round(orbit.pitch), zoom: Math.round(orbit.zoom * 100)
-        });
-    }
+    /* THE LIVE REGION IS NOT WRITTEN PER FRAME. `[data-orbit-status]` is an
+       `aria-live` node, so a drag that wrote it 60\u2013120 times a second queued
+       that many announcements and forced a layout for each one \u2014 the reader
+       heard a stutter of half-finished angles while the main thread paid for
+       text nobody could read. The visible level still tracks live; the ANGLE is
+       announced once, when the gesture ends. */
+    if (!(opts && opts.quiet)) orbitStatus();
   }
-  function setOrbit(next) {
+  function setOrbit(next, opts) {
     orbit.yaw = Math.max(-90, Math.min(90, next.yaw));
     orbit.pitch = Math.max(-70, Math.min(70, next.pitch));
     orbit.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next.zoom));
-    applyOrbit();
+    applyOrbit(opts);
+    if (opts && opts.quiet) return;   /* the view buttons and the zoom limits cannot have moved */
     markView();
     /* A control that cannot do anything is DISABLED, not hidden: the zoom row is
        the only place the reader can see the level, so removing the button at the
@@ -2368,20 +2621,73 @@ function _wire() {
     if (!pad || pad.dataset.wired === '1') return;
     pad.dataset.wired = '1';
     var drag = null;
+    var dragFrame = 0;
+    var dragNext = null;
+    /** ONE ORBIT PER ANIMATION FRAME, and the last one always lands.
+     *  `pointermove` is delivered at the input device's rate \u2014 well over 100
+     *  events a second on a 120Hz panel or a high-rate mouse \u2014 and every one of
+     *  them used to run a full `setOrbit`: three custom properties, four DOM
+     *  queries, the view/zoom button passes and a live-region write, each one
+     *  invalidating style for the whole `preserve-3d` subtree. Only the newest
+     *  position matters, so the events are COALESCED and the per-frame work
+     *  becomes constant. */
+    function flushDrag() {
+      dragFrame = 0;
+      if (!dragNext) return;
+      var n = dragNext;
+      dragNext = null;
+      setOrbit(n, { quiet: true });
+    }
+    /** The zoom toggle, and it is a TOGGLE so there is always one gesture back:
+     *  a reader who taps twice is never stuck zoomed in with no way out (the
+     *  reset button and the "0" key remain the exact reset). A CONTROL is
+     *  excluded exactly as it is for the drag: a fast double-click on a chip is
+     *  a selection, and zooming under it would be a surprise it did not ask for.
+     *  The pack silhouette is `pointer-events:none`, so a tap on the pack itself
+     *  lands here \u2014 the pack IS the gesture target. */
+    function toggleZoom() {
+      setOrbit({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom > 1.05 ? 1 : ZOOM_TAP });
+    }
     pad.addEventListener('pointerdown', function (e) {
-      /* Only the background orbits. A press on ANY control is that control's —
+      /* Only the background orbits. A press on ANY control is that control's \u2014
          the items and the chips select, and the HUD (view angles, zoom, reset)
          lives INSIDE the stage, so a press on a button must not also start a
          drag that swings the camera while the button does its own job. */
       if (e.target && e.target.closest && e.target.closest('button')) return;
       drag = { x: e.clientX, y: e.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
+      dragNext = null;
+      /* Direct manipulation: no eased catch-up while the finger is down. See the
+         `.glmpack-stage.is-dragging` rule. */
+      if (pad.classList) pad.classList.add('is-dragging');
       try { pad.setPointerCapture(e.pointerId); } catch (_) {}
     });
     pad.addEventListener('pointermove', function (e) {
       if (!drag) return;
-      setOrbit({ yaw: drag.yaw + (e.clientX - drag.x) * 0.4, pitch: drag.pitch - (e.clientY - drag.y) * 0.3, zoom: orbit.zoom });
+      dragNext = {
+        yaw: drag.yaw + (e.clientX - drag.x) * 0.4,
+        pitch: drag.pitch - (e.clientY - drag.y) * 0.3,
+        zoom: orbit.zoom
+      };
+      if (!dragFrame) dragFrame = raf(flushDrag);
     });
-    ['pointerup', 'pointercancel'].forEach(function (t) { pad.addEventListener(t, function () { drag = null; }); });
+    ['pointerup', 'pointercancel'].forEach(function (t) {
+      pad.addEventListener(t, function () {
+        if (!drag) return;
+        drag = null;
+        if (dragFrame) { unraf(dragFrame); dragFrame = 0; }
+        /* A coalesced frame can still be pending at the moment of release, and
+           the pointer's FINAL position is the one the user meant \u2014 so it is
+           applied rather than dropped. */
+        flushDrag();
+        if (pad.classList) pad.classList.remove('is-dragging');
+        /* ONE announcement for the whole gesture. */
+        orbitStatus();
+      });
+    });
+    pad.addEventListener('dblclick', function (e) {
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      toggleZoom();
+    });
     /* Wheel zoom only WITH a modifier. This panel is full screen, so a bare wheel
        over it must still scroll the dialog \u2014 which is the whole reason the
        panel is full screen in the first place. */
@@ -2452,24 +2758,14 @@ function _wire() {
       try { wireCardToggle(c, { card: c, key: c.dataset.cardKey, keep: '.glm-card-head' }); } catch (_) { /* headless */ }
     });
   }
-  function selectRow(name, fromKeyboard) {
+  function selectRow(name) {
     state.row = (state.row === name) ? '' : name;
-    render();
+    /* In place; see `applyRowSel`. Focus is never disturbed, so the old
+       restore-after-rebuild (`fromKeyboard`) is unnecessary — a keyboard user
+       activating a chip keeps that exact chip focused, which is strictly better
+       than re-finding it. */
+    applyRowSel();
     renderReadout(state.row);
-    /* Re-rendering the subtree moves focus to <body>, so a keyboard user who
-       activates a chip is dropped out of the dialog entirely and has to tab back
-       in. The SAME control is handed focus again — the selection is the only
-       thing that changed, so the control that caused it is still the right home. */
-    if (fromKeyboard) {
-      /* The SAME control is handed focus again: re-rendering the subtree moves
-         focus to <body>, and the selection is the only thing that changed. */
-      var sel = '[data-row="' + cssEscape(name) + '"]';
-      var back = root.querySelector('.glmpack-item' + sel)
-        || root.querySelector('.glmpack-chip' + sel)
-        || root.querySelector('.glmpack-bodychip' + sel)
-        || root.querySelector('.glm-row' + sel);
-      if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) {} }
-    }
     /* Scrolling the LIST to the selected row is what makes a tappable chip in the
        figure feel like a control rather than a decoration: the two views are one
        selection. */
@@ -2482,9 +2778,9 @@ function _wire() {
   root.addEventListener('click', function (ev) {
     /* A pack item and an attachment chip are the same selection, so they both go
        through `selectRow` — one selection across the scene and the list. */      var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-bodychip') : null;
-    if (chip) { selectRow(chip.dataset.row, ev.detail === 0); return; }
+    if (chip) { selectRow(chip.dataset.row); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
-    if (row) { selectRow(row.dataset.row, ev.detail === 0); return; }
+    if (row) { selectRow(row.dataset.row); return; }
     /* A zone click FILTERS. A row click only selects — they are two actions.
        Restricted to the tab and the distribution segment: every pack item and
        aside ALSO carries `data-zone`, and a bare `[data-zone]` selector would
