@@ -728,8 +728,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order (user request): Pack All → Unpack All → Summary (last).
           // Pack/Unpack carry count badges; Summary is a list viewer — no badge.
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>Pack All ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>Unpack All ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>Pack All ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>Unpack All ' + unpackBadge + '</button>' +
           '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>Summary</button>' +
         '</div>' +
         '<div class="gw-confirm-wrap">' +
@@ -988,10 +988,35 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // the state — it must not pretend to be the mechanism.
       '.gw-pp-actions.is-disabled { opacity:0.55; } ' +
       '.gw-pp-actions.is-disabled .gw-pack-btn { cursor:not-allowed; } ' +
-      '.gw-pp-actions.is-disabled .gw-pack-btn:hover { background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.1); transform:none; } ' +
-      '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
-      '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); transform:translateY(-1px); } ' +
+      // The ENABLED treatment. It used to be rgba(255,255,255,0.05) on a 0.1
+      // border in --text-secondary — which is EXACTLY the disabled treatment,
+      // and the reason three live controls read as inert (user report: "those
+      // are gray bg so they feel like they are disabled"). The pack advice card
+      // already hit this and fixed it (spec §9.1o, `gpa-btn`); these buttons
+      // were never given the same pass. The surface is raised and the label is
+      // --text-primary, so "enabled" is legible before the pointer ever moves.
+      '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:var(--text-primary,#f8fafc); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
+      // Three roles, three treatments — the same vocabulary the advice card
+      // uses, because these are the same three jobs.
+      //   write   (Pack All)  cyan  — the forward change
+      //   reverse (Unpack All) amber — it undoes, the app's reversal hue
+      //   view    (Summary / Load Map) — a plain raised surface, still clearly
+      //                              pressable rather than the old grey
+      // The confirm CTA below owns green, and Undo owns amber in the advice
+      // card, so cyan here keeps the primary unambiguous.
+      '.gw-pack-btn--write { background:rgba(6,182,212,0.18); border-color:rgba(6,182,212,0.55); color:#a5f3fc; } ' +
+      '.gw-pack-btn--write:hover { background:rgba(6,182,212,0.28); border-color:rgba(6,182,212,0.75); color:#e0f2fe; } ' +
+      '.gw-pack-btn--reverse { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.50); color:#fde68a; } ' +
+      '.gw-pack-btn--reverse:hover { background:rgba(245,158,11,0.24); border-color:rgba(245,158,11,0.70); color:#fef3c7; } ' +
+      '.gw-pack-btn:hover { background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.28); transform:translateY(-1px); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      // Disabled is now stated by the BUTTON, not only by the group: the modal
+      // disables Pack All / Unpack All / Summary / Load Map independently, so a
+      // group-only rule would leave a single dead button wearing the live
+      // treatment. `:disabled` is (0,2,0) so it outranks a role modifier, and
+      // the hover arm outranks the role's own `:hover`.
+      '.gw-pack-btn:disabled, .gw-pp-actions.is-disabled .gw-pack-btn { background:rgba(255,255,255,0.04); border-color:rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); cursor:not-allowed; box-shadow:none; } ' +
+      '.gw-pack-btn:disabled:hover, .gw-pp-actions.is-disabled .gw-pack-btn:hover { background:rgba(255,255,255,0.04); border-color:rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); transform:none; } ' +
       // Count badge on Pack All / Unpack All only (Summary is a viewer).
       '.gw-pp-badge { font-size:8.5px; font-weight:800; font-family:ui-monospace,monospace; min-width:14px; padding:0 4px; border-radius:99px; background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.35); line-height:1.5; text-align:center; flex-shrink:0; } ' +
       '.gw-pp-actions.is-disabled .gw-pp-badge { background:rgba(255,255,255,0.08); color:var(--text-tertiary,#94a3b8); border-color:rgba(255,255,255,0.12); } ' +

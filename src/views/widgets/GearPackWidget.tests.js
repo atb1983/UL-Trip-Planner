@@ -1933,6 +1933,41 @@ async function runTests() {
       notUltra.indexOf('Ultralight itself is set with the Strategy chip') !== -1,
       'outside Ultralight the card offers no bulk write, and names the control that owns the mode');
 
+    // ── The card's own copy must describe its own button ────────────────
+    // `applyGearPackAdvice` REMOVES the dropped rows before adding the rest, so
+    // the control is a replace. It was labelled "Add all to checklist" in every
+    // state — on the common Ultralight delta it under-described a destructive
+    // write, and the note above it ("0 items would be dropped") rendered even
+    // when nothing was dropped, so the two strings described different actions
+    // (user report on this block).
+    const btnLabel = (html) => {
+      const m = /class="gpa-btn[^"]*"[^>]*data-gpa-apply[^>]*>([^<]*)</.exec(html);
+      return m ? m[1].trim() : '(none)';
+    };
+    t.assert(btnLabel(ultra) === 'Replace my checklist',
+      'a delta that drops rows offers a REPLACE, not "Add all" (got "' + btnLabel(ultra) + '")');
+    const addOnlyPlan = Object.assign({}, plan, { dropped: [], dwG: 300 });
+    t.assert(btnLabel(render(withPlan({ delta: addOnlyPlan }))) === 'Add all to checklist',
+      'a delta that only ADDS keeps the additive label — now true of the button');
+    t.assert(render(withPlan({ delta: addOnlyPlan })).indexOf('would be dropped') === -1,
+      'and states no dropping at all when nothing is dropped (was "0 items would be dropped")');
+    const oneDropPlan = Object.assign({}, plan, { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
+      added: [], dwG: -900 });
+    const oneDrop = render(withPlan({ delta: oneDropPlan }));
+    t.assert(oneDrop.indexOf('1 item would be dropped') !== -1 &&
+      oneDrop.indexOf('1 items would be dropped') === -1,
+      'one dropped row counts in the singular (the same hard-pluralisation this card already fixed elsewhere)');
+    // A weight-NEUTRAL swap: `dwG` is net, so equal-weight trades land on 0. That
+    // took the "adds" branch and printed "Ultralight adds 0 g to this pack".
+    const evenPlan = Object.assign({}, plan, { dwG: 0,
+      dropped: [{ name: 'Old Bottle', cat: 'Essentials', wt: 40 }],
+      added: [{ name: 'New Bottle', cat: 'Essentials', wt: 40 }] });
+    const even = render(withPlan({ delta: evenPlan }));
+    t.assert(even.indexOf('adds 0 g') === -1 && even.indexOf('saves 0 g') === -1,
+      'a net-zero swap never claims a weight result (' + ((/class="gpa-headline">([^<]*)/.exec(even) || [])[1]) + ')');
+    t.assert(even.indexOf('same weight') !== -1,
+      'it states the truth instead: the items change, the weight does not');
+
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the
     // recommendations we could suggest some subcategories and categories so the user
@@ -13326,6 +13361,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(foot.innerHTML.indexOf('data-gp-em-update') === -1
       && foot.innerHTML.indexOf('gp-em-update') === -1,
       '...and no Update Pack button');
+    // The modal renders its OWN copy of these four buttons, so the treatment
+    // the weight card got has to be applied here too — it is a second emitter,
+    // not a shared component. Each role states itself, because the modal also
+    // disables the four INDEPENDENTLY.
+    t.assert(/class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all/.test(foot.innerHTML),
+      'the footer Pack All carries the write treatment too (second emitter, not a shared component)');
+    t.assert(/class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all/.test(foot.innerHTML),
+      'and the footer Unpack All the reverse one');
+    t.assert(/class="gw-pack-btn" data-gw-summary/.test(foot.innerHTML)
+      && /class="gw-pack-btn" data-gw-load-map/.test(foot.innerHTML),
+      'while the two viewers stay on the plain raised surface');
     t.assert(foot.innerHTML.indexOf('gw-pp-col') !== -1
       && foot.innerHTML.indexOf('gw-confirm-wrap') !== -1,
       'left cell (gw-pp-col) and far-right gw-confirm-wrap are both present');

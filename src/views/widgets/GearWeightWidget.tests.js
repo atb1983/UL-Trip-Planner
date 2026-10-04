@@ -390,6 +390,28 @@ async function runTests() {
     t.assert(html.indexOf('Confirm gear packed (3/3)') !== -1, 'full pack → Confirm gear packed CTA');
     t.assert(html.indexOf('gw-confirm-btn dialed') !== -1, 'full pack → dialed (emerald) CTA state');
     t.assert(html.indexOf('gw-confirm-btn warning') === -1, 'full pack → NOT the warning state');
+    // The action buttons must not LOOK disabled while they are live. Their base
+    // was rgba(255,255,255,0.05) on a 0.1 border in --text-secondary — the same
+    // treatment the advice card identified as the disabled look (spec §9.1o) —
+    // and the modal disables its four buttons INDEPENDENTLY, so the group class
+    // could not carry the fix. Each role states its own instead.
+    t.assert(/class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all/.test(html),
+      'Pack All carries the write treatment (it is the forward change)');
+    t.assert(/class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all/.test(html),
+      'Unpack All carries the reverse treatment (it undoes)');
+    t.assert(/class="gw-pack-btn" data-gw-summary/.test(html),
+      'Summary stays on the plain raised surface — a viewer, not a write');
+    // Anchored on the rule's opening quote: an unanchored `\.gw-pack-btn \{`
+    // also matches the `.gw-pp-actions.is-disabled .gw-pack-btn {` rule that is
+    // written ABOVE it, and read the wrong declaration.
+    const btnCss = /('\.gw-pack-btn \{[^}]*\})/.exec(mjsSrc);
+    t.assert(!!btnCss && btnCss[1].indexOf('--text-primary') !== -1
+      && !/background:rgba\(255,255,255,0\.05\)/.test(btnCss[1]),
+      'the ENABLED base is a raised surface in primary text, not the old grey '
+        + '(got: ' + (btnCss && btnCss[1]) + ')');
+    const disCss = /('\.gw-pack-btn:disabled\s*,[^']*')/.exec(mjsSrc);
+    t.assert(!!disCss && disCss[1].indexOf('--text-tertiary') !== -1,
+      'a disabled button states itself, so one dead button cannot wear the live treatment');
   });
 
   await tester.group('empty pack warns in amber (sync with the confirm CTA warn-empty)', (t) => {

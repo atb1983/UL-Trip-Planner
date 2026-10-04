@@ -299,6 +299,28 @@ async function runTests() {
     const ghostsName = JSON.parse(sbName.storage['td_gear_packed_missing'] || '{}');
     t.assert(!!ghostsName['Speed Bivy'],
       'a name-only publication still registers a ghost \u2014 survival does not depend on metadata');
+
+    // The universe loop ghosts ONE source, and the reason is only visible in
+    // MANUAL mode: there the checklist keys ARE the universe, and a ticked row
+    // that also has a closet twin arrives as `checklist` rather than `closet`.
+    // Blanket-ghosting it would stamp "not in closet" on gear the user owns.
+    const sbManual = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800 }]),
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbManual.sandbox);
+    sbManual.sandbox._setRenderedExtraRows([{ name: 'Speed Bivy', category: 'Sleep', layer: 'bivy' }]);
+    const slotManual = buildMockSlot({ wire: true });
+    sbManual.sandbox.window.mountGearWeightWidget(slotManual);
+    slotManual._handlers['[data-gw-pack-all]']._handlers.click();
+    const ghostsManual = JSON.parse(sbManual.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!ghostsManual['Tent'],
+      'an OWNED checklist row is never badged not-in-closet (manual mode, `checklist` source)');
+    t.assert(!!ghostsManual['Speed Bivy'],
+      'while the RENDERED row beside it still registers its ghost (manual mode)');
   });
 
   return tester.report();

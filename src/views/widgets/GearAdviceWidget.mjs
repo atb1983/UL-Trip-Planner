@@ -351,7 +351,16 @@ function _deltaBlockHtml(m, delta) {
   // describing a switch that had already happened. Same comparison, two words:
   // in Ultralight it is what Ultralight does to the pack the user is holding.
   var isUl = m.mode === 'ultralight';
-  var headline = dwG < 0
+  // `dwG` is a NET figure, so a swap that trades one item for another of the
+  // same weight lands on exactly 0. That case took the `else` branch and
+  // rendered "Ultralight adds 0 g to this pack" — a headline asserting a
+  // result the rows directly above it contradict (one drops, one adds). It is
+  // a real answer and it is its OWN sentence: the weight is unchanged.
+  var headline = dwG === 0
+    ? (isUl
+      ? _t('widget.gearPack.advice.deltaSwapsHere', 'Ultralight swaps items at the same weight')
+      : _t('widget.gearPack.advice.deltaSwaps', 'Switching to Ultralight would swap items at the same weight'))
+    : dwG < 0
     ? (isUl
       ? _t('widget.gearPack.advice.deltaSavesHere', 'Ultralight saves {wt} on this pack', { wt: _fmtWt(Math.abs(dwG)) })
       : _t('widget.gearPack.advice.deltaSaves', 'Switching to Ultralight would save {wt}', { wt: _fmtWt(Math.abs(dwG)) }))
@@ -362,17 +371,39 @@ function _deltaBlockHtml(m, delta) {
   var i;
   for (i = 0; i < dropped.length; i++) rows += _rowHtml('drop', dropped[i]);
   for (i = 0; i < added.length; i++) rows += _rowHtml('add', added[i]);
-  var rebuild = m.mode === 'ultralight'
-    ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.rebuildNote',
-      'This replaces your checklist — {n} items would be dropped.', { n: dropped.length })) + '</p>'
+  // The rebuild note states what the ONE button below it will do, so the two
+  // must agree. It used to be emitted whenever the mode was Ultralight, which
+  // printed "0 items would be dropped" beside a button labelled "Add all to
+  // checklist" on a delta that only ADDS — two strings describing different
+  // actions, and a claim about dropping nothing (measured: renders on the
+  // add-only and the empty-delta cells alike). It renders only when rows are
+  // actually dropped, and it counts correctly in both numbers.
+  var rebuild = (m.mode === 'ultralight' && dropped.length)
+    ? '<p class="gpa-note">' + _esc(_t(
+      dropped.length === 1 ? 'widget.gearPack.advice.rebuildNoteOne' : 'widget.gearPack.advice.rebuildNote',
+      dropped.length === 1
+        ? 'This replaces your checklist — {n} item would be dropped.'
+        : 'This replaces your checklist — {n} items would be dropped.',
+      { n: dropped.length })) + '</p>'
     : '';
   // The bulk write is offered ONLY in the mode it describes: applying
   // Ultralight's plan while the chip says Recommended would leave the card
   // describing one list and the pack holding another, and the card may not
   // change the mode itself (spec §9.1d).
+  // The button is a REPLACE, not an add: `applyGearPackAdvice` removes every
+  // dropped row before adding the rest. It was labelled "Add all to checklist"
+  // in every mode, so on the common Ultralight delta — which drops more than it
+  // adds — it under-described its own effect on two rows and read as the safe
+  // half of a destructive write (user report on this block). Three labels, each
+  // naming what is actually written, and the destructive one says so.
+  var applyLabel = dropped.length
+    ? _t('widget.gearPack.advice.applyReplace', 'Replace my checklist')
+    : (added.length
+      ? _t('widget.gearPack.advice.applyAll', 'Add all to checklist')
+      : _t('widget.gearPack.advice.applySame', 'Apply this list'));
   var actions = m.mode === 'ultralight'
     ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-apply>'
-      + _esc(_t('widget.gearPack.advice.applyAll', 'Add all to checklist')) + '</button></div>'
+      + _esc(applyLabel) + '</button></div>'
     // The shortcut the card used to punt to the chip (user request: "here we
     // need a shortcut that enables the ultralight"). It is offered only when the
     // host handed over `onSetMode`, and it writes through the chip's own pair —
