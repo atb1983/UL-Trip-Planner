@@ -37,8 +37,20 @@ assert.match(panelSrc, /function _wireTableRows\(\)[\s\S]+?tableTbody\.querySele
 // because the builder appends synthetic Milky Way / constellations / local
 // planets — so appended rows' data-event-idx pointed past the wiring array
 // and their Inspect/details silently did nothing.
-assert.ok(panelSrc.includes('return { html: html, events: events };'),
-  'body builder returns the events array alongside the HTML');
+assert.ok(panelSrc.includes('return { html: html, events: events, hasProviderEvents: hasEvents };'),
+  'body builder returns the events array alongside the HTML, plus the provider-event flag');
+// The cold-cache auto-fetch is gated on the PROVIDER event count. Every
+// synthetic push fires even with zero provider data — the constellation list
+// alone is never empty (min 3 on any date/latitude) — so any test against
+// events.length is permanently true and the auto-fetch never ran.
+assert.match(panelSrc, /var events = _celestialPanelReadEvents\(\);\s*\n[^\n]*\n(?:[^\n]*\n){0,6}?\s*var providerEventCount = events\.length;/,
+  'providerEventCount is captured immediately after the provider read');
+assert.match(panelSrc, /var providerEventCount = events\.length;[\s\S]{0,6000}?constells\.forEach/,
+  'providerEventCount is captured BEFORE the constellation push (the first synthetic append)');
+assert.match(panelSrc, /var providerEventCount = events\.length;[\s\S]{0,6000}?var hasEvents = providerEventCount > 0;/,
+  'hasEvents is derived from the provider count, not the post-synthetic array length');
+assert.ok(panelSrc.includes('if (!body.hasProviderEvents) {'),
+  'cold-cache auto-fetch is gated on the provider-event flag');
 assert.match(panelSrc, /var body = _celestialPanelBuildBodyHtml\(props\);[\s\S]+?var events = body\.events;/,
   'mount wires against the same events array the body was built with');
 assert.equal((panelSrc.match(/var events = _celestialPanelReadEvents\(\);\n\s*slotEl\.innerHTML = _celestialPanelBuildBodyHtml\(props\);/g) || []).length, 0,
@@ -266,10 +278,10 @@ assert.ok(!panelSrc.includes("_celOptionalCategoryButtons(S)"),
   'overflow no longer invokes the empty optional-category builder');
 assert.match(panelSrc, /elevation: typeof coord\.elevation === 'number'/,
   'Celestial location context accepts persisted home elevation');
-assert.match(panelSrc, /_celestialVisibleConstellations\(missionCtx\.lat, new Date\(\), missionCtx\.lon, missionCtx\.elevation\)/,
-  'constellation visibility receives home elevation');
-assert.match(panelSrc, /_celestialVisiblePlanets\(missionCtx\.lat, missionCtx\.lon, new Date\(\), missionCtx\.elevation\)/,
-  'planet visibility receives home elevation');
+assert.match(panelSrc, /_celestialVisibleConstellations\(missionCtx\.lat, refDate, missionCtx\.lon, missionCtx\.elevation\)/,
+  'constellation visibility receives home elevation and the resolved reference date');
+assert.match(panelSrc, /_celestialVisiblePlanets\(missionCtx\.lat, missionCtx\.lon, refDate, missionCtx\.elevation\)/,
+  'planet visibility receives home elevation and the resolved reference date');
 assert.ok(panelSrc.includes("type: 'constellation'")
   && panelSrc.includes("type: 'planet'")
   && panelSrc.includes('_celestialVisiblePlanets')
@@ -461,5 +473,152 @@ assert.ok(panelSrc.includes('if (slotEl) slotEl.__celDetailEvent = null;'),
 // already passes one) so cross-surface events describe themselves.
 assert.match(panelSrc, /var descValue = \(eventObj\.description != null && eventObj\.description !== ''\)/,
   'detail body prefers an explicit event description');
+
+// ── Blocking-defect regression guards (B-1 … B-7) ────────────────────────
+// Every one of these locked a bug that shipped green. They are source-shape
+// guards because the panel is an include-pipeline module with no injectable
+// seam; each names the failure it prevents from coming back.
+
+// B-1 — AstroEventsService is server-only (Node child_process + the
+// astronomy-engine bare specifier), so NO browser global can ever exist.
+// The sky payload reaches the browser only via the getAstroEventsData RPC.
+// Strip comments so a doc-comment explaining WHY the global is unreachable
+// does not read as a live read.
+const panelCode = panelSrc
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+assert.ok(!/window\.AstroEventsService\s*=/.test(panelCode),
+  'the panel never invents a window.AstroEventsService bridge (it cannot resolve in a browser)');
+assert.ok(!/window\.AstroEventsService/.test(panelCode),
+  'the panel never reads a window.AstroEventsService that can never be defined');
+assert.ok(/window\.AstroSkyPayload/.test(panelCode),
+  'the panel reads the sky payload through its real owner, AstroSkyPayload');
+assert.match(panelCode, /window\.AstroSkyPayload\.fromRpcResult\(result\)/,
+  'the panel adopts the sky payload the getAstroEventsData RPC returns');
+
+// B-5 — the cached-snapshot accessor is getCached(). Calling
+// getCachedSnapshot left the snapshot null, so the tonight tiles were rebuilt
+// without any satellite entry while the DOM they wire was built WITH one:
+// data-target-idx drifted and the pass/re-entry rows became dead UI.
+assert.ok(panelSrc.includes('window.StarlinkDataService.getCached()'),
+  'the tonight tiles read the Starlink snapshot through the real getCached() accessor');
+assert.ok(!panelSrc.includes('getCachedSnapshot'),
+  'the phantom getCachedSnapshot accessor is gone');
+assert.ok(panelSrc.includes('var starlinkData = starlinkSnap;'),
+  'the pass-row wiring uses the resolved snapshot instead of a both-branches-null ternary');
+
+// B-6 — the Google Calendar link built its stamp from LOCAL components and
+// then appended 'Z', displacing every event by the viewer's UTC offset and
+// disagreeing with the .ics export from the same Date.
+assert.match(panelSrc, /var start = _celICSStamp\(evDate\);/,
+  'the Google Calendar start stamp reuses the shared UTC ICS helper');
+assert.match(panelSrc, /var end = _celICSStamp\(new Date\(evDate\.getTime\(\) \+ 3600000\)\);/,
+  'the Google Calendar end stamp reuses the shared UTC ICS helper');
+assert.ok(!/getFullYear\(\)[\s\S]{0,200}?'T' \+ hh \+ mi \+ '00Z'/.test(panelSrc),
+  'no local-wall-clock stamp is labelled Z any more');
+assert.ok(panelSrc.includes("window.open(url, '_blank', 'noopener')"),
+  'the calendar link opens without handing the opener to the new tab');
+
+// B-7 — window.globalShowConfirm is not an API anywhere in the repo, so the
+// guard was always false and the block never ran. The single canonical gate
+// (globalConfirmTripCreation, via _planTripFromEvent) is the only confirmation.
+assert.ok(!panelSrc.includes('globalShowConfirm('),
+  'the panel does not call the non-existent globalShowConfirm');
+assert.ok(!panelSrc.includes('panel.celestial.confirmPlanTrip'),
+  'no i18n key is referenced for the removed second confirmation');
+assert.match(panelSrc, /if \(window\._planTripFromEvent\) window\._planTripFromEvent\(planTripBtn\);/,
+  'Plan Trip routes straight through the canonical create-trip gate');
+
+// B-4 — activating the cold-cache branch means its own defects must not ship.
+// aria-hidden removes the subtree from the a11y tree, so it cannot coexist
+// with aria-live; the duplicate declarations made the first hint write a
+// detached node; the hint must be queried AFTER the skeleton injection.
+assert.ok(!/aria-hidden="true" aria-live/.test(panelSrc),
+  'no skeleton combines aria-hidden with aria-live (the live region could never announce)');
+assert.equal((panelSrc.match(/var loadingHint/g) || []).length, 1,
+  'loadingHint is declared once, not twice in the same scope');
+assert.equal((panelSrc.match(/var SP = window\._sharedPanel/g) || []).length, 1,
+  'SP is declared once in celestialPanelMount');
+assert.match(panelSrc, /featuredEl\.innerHTML = skeletonHtml;[\s\S]{0,1400}?loadingHint = slotEl\.querySelector/,
+  'the loading hint is re-queried after the skeleton injection detaches the old node');
+
+// ── Guards for two bugs an audit caught in the B-1…B-7 pass ──────────────
+
+// The sky payload's `moon` is { altitude, azimuth, distance, phase,
+// illumination } — it has NO RA/Dec, and there is no `sun` object at all.
+// Reading `enriched.moon.ra || 0` yields { ra: 0, dec: 0 }, a TRUTHY value
+// that then suppresses the real ephemeris from ObservationMath and computes
+// the Moon's altitude from RA 0h / Dec 0deg. RA/Dec must come only from
+// ObservationMath.getSolarSystemPositions.
+// Exactly two assignments, both inside the ObservationMath loop and both from
+// its `p` — that is what makes the count meaningful: any extra assignment (from
+// the payload, or from anywhere else) breaks it.
+assert.equal((panelCode.match(/livePositions\.(sun|moon)\s*=/g) || []).length, 2,
+  'livePositions is assigned exactly twice');
+assert.match(panelCode, /livePositions\.sun = \{ ra: p\.ra, dec: p\.dec \}/,
+  'livePositions.sun comes from the ObservationMath ephemeris');
+assert.match(panelCode, /livePositions\.moon = \{ ra: p\.ra, dec: p\.dec \}/,
+  'livePositions.moon comes from the ObservationMath ephemeris');
+assert.match(panelCode, /getSolarSystemPositions\(utcTimestamp, lat, lon\)/,
+  'RA/Dec comes from ObservationMath.getSolarSystemPositions');
+
+// The markup class is `panel-featured`, not `cel-featured`. The wrong selector
+// never matched, so the featured skeleton never injected and the empty/failure
+// path had nothing to restore into.
+assert.match(panelCode, /slotEl\.querySelector\('\.panel-featured'\)/,
+  'the skeleton targets the real .panel-featured element');
+assert.ok(!/querySelector\('\.cel-featured'\)/.test(panelCode), 'the non-existent .cel-featured selector is gone');
+// On an empty/failed fetch the skeletons and the wiped table must be restored —
+// otherwise the user is stranded on shimmer with no message and no sort headers.
+assert.match(panelCode, /function restoreEmptyState\(\)/, 'the cold-cache branch can restore the empty state');
+assert.match(panelCode, /^\s*restoreEmptyState\(\);$/m, 'the empty/failure path actually calls it');
+assert.match(panelCode, /if \(tableEl\) tableEl\.innerHTML = tableHtml;/,
+  'the table container (sort headers) is restored on the empty path');
+assert.ok(!/\}\.catch\(function \(\) \{\s*\n\s*if \(loadingHint\)/.test(panelCode),
+  'the unreachable catch on a never-rejecting promise is gone');
+// Remounting on failure would re-enter the branch (the cache is still empty).
+assert.ok(!/restoreEmptyState\(\);[\s\S]{0,400}?celestialPanelMount\(slotEl, props\);/.test(panelCode),
+  'the empty path restores in place rather than remounting into a fetch loop');
+// The i18n value already carries the emoji.
+assert.ok(!/textContent = '\uD83D\uDD2D ' \+/.test(panelCode) && !/textContent = '🔭 ' \+/.test(panelCode),
+  'the loading hint does not double the emoji the i18n string already has');
+// Moon angular size is DEGREES; it was rendered with an arcsecond mark.
+assert.ok(!/rows\.push\(\['🌙 Angular size', moonAngle \+ '″'\]\)/.test(panelCode),
+  'moon angular size is not labelled arcseconds (it is computed in degrees)');
+
+// ── One view, one empty note ──────────────────────────────────────────────
+// User report: filtering to a category with no matches printed "No events match
+// this filter." TWICE, and the table looked present alongside the grid.
+// Cause: the table's note was emitted AFTER `#cel-view-table-container` closed,
+// so it was a sibling of all three view containers and stayed on screen
+// whatever view was open; which view was visible was decided only by wiring
+// that an interrupted mount never reaches.
+assert.match(panelCode,
+  /html \+= '<div id="cel-view-table-container"[\s\S]{0,4000}?<div id="cel-table-empty"[\s\S]{0,200}?html \+= '<\/div>';\s*\n\s*html \+= '<\/div>';/,
+  'the table\'s "no results" note is emitted INSIDE #cel-view-table-container, not after it');
+assert.ok(!/html \+= '<\/tbody><\/table><\/div>';/.test(panelCode),
+  'the table container is no longer closed before its own empty note');
+assert.match(panelCode, /<div class="sheet-full-only cel-full-root" data-cel-view="' \+ _getCelView\(\) \+ '">/,
+  'the rendered root states which view is live, so the markup alone shows one surface');
+assert.match(panelCode, /viewRoot\.setAttribute\('data-cel-view', view\.id\)/,
+  '_setActiveView keeps the rendered attribute in step with the view it shows');
+assert.match(panelCode,
+  /if \(cardsContainer \|\| gridContainer \|\| tableContainer\) _setActiveView\(_celViewIdx\(\)\);/,
+  '_setActiveView runs whenever the containers exist, not only when the overflow chips were found');
+assert.strictEqual((panelCode.match(/_setActiveView\(_celViewIdx\(\)\)/g) || []).length, 1,
+  'the initial view is applied from exactly one place, the unconditional guard');
+assert.match(cssSrc,
+  /\.cel-full-root \.cel-view-cards-container,\s*\.cel-full-root \.cel-card-grid,\s*\.cel-full-root \.cel-view-table-container \{ display: none; \}/,
+  'CSS hides all three view containers by default, so none can leak in');
+assert.match(cssSrc, /\.cel-full-root\[data-cel-view="cards"\] \.cel-view-cards-container \{ display: block; \}/,
+  'CSS shows the cards view when it is the active one');
+assert.match(cssSrc, /\.cel-full-root\[data-cel-view="grid"\] \.cel-card-grid \{ display: grid; \}/,
+  'CSS shows the grid view (as a grid) when it is the active one');
+assert.match(cssSrc, /\.cel-full-root\[data-cel-view="table"\] \.cel-view-table-container \{ display: block; \}/,
+  'CSS shows the table view when it is the active one');
+const hideAllAt = cssSrc.indexOf('.cel-full-root .cel-view-cards-container,');
+const firstViewRuleAt = cssSrc.indexOf('.cel-full-root[data-cel-view=');
+assert.ok(hideAllAt !== -1 && firstViewRuleAt > hideAllAt,
+  'the attribute rules come after the hide-everything rule, so they win the cascade');
 
 console.log('CelestialOutlookPanel Cards & Group by tests passed');

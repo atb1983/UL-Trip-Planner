@@ -943,6 +943,19 @@
   width: 100%;
 }
 
+/* ── Exactly ONE view is on screen ───────────────────────────────────
+   Cards / Grid / Table are three renderings of the same list. Which one is
+   live is stamped on the root as data-cel-view by the render, so the markup
+   alone never stacks two of them — the rule below is the first-paint owner.
+   `_setActiveView` writes inline `display` afterwards, and inline wins, so the
+   user still switches views instantly with no re-render. */
+.cel-full-root .cel-view-cards-container,
+.cel-full-root .cel-card-grid,
+.cel-full-root .cel-view-table-container { display: none; }
+.cel-full-root[data-cel-view="cards"] .cel-view-cards-container { display: block; }
+.cel-full-root[data-cel-view="grid"] .cel-card-grid { display: grid; }
+.cel-full-root[data-cel-view="table"] .cel-view-table-container { display: block; }
+
 
 .cel-flow-track-wrap {
   padding: 6px 0 14px;

@@ -14,8 +14,13 @@
  *      free by getForecast (same source FloatingNearestAstroWidget +
  *      CelestialOutlookPanel.html read). Shape: { name, date, type, zhr,
  *      dist, link }.
- *   2. window.AstroEventsService.getSunTimes() → localStorage td_astro_events
- *      for sunrise/sunset/golden-hour/moon-phase (supplementary block).
+ *   2. window.AstroSkyPayload — the computed sky payload (sunrise/sunset,
+ *      golden + blue hour windows and durations, day length, moon phase and
+ *      illumination, twilight crossings, conditions). It arrives on the
+ *      getAstroEventsData RPC and is owned by src/services/AstroSkyPayload.mjs.
+ *      Do NOT reach for window.AstroEventsService: AstroEventsService imports
+ *      Node `child_process` and the bare specifier `astronomy-engine`, so it
+ *      cannot load in a browser and that global can never exist.
  *
  * P.1: Removed auto-call to globalChangeStep('astro-events') (opens in the
  * permanently hidden #setup-view). Content now renders in the inspector slot.
@@ -401,36 +406,31 @@ function _celestialPanelReadSunTimes() {
   var sunrise = null, sunset = null, goldenHour = null, moonPhase = null, moonIllum = null;
   var goldenDuration = null, blueDuration = null;
   var dayLength = null, sunDistance = null, moonAngle = null, moonParallactic = null;
+  // The sky payload arrives over the getAstroEventsData RPC and is owned
+  // browser-side by AstroSkyPayload. It used to be read from
+  // window.AstroEventsService, which is server-only and so permanently
+  // undefined here — every field below silently stayed empty.
   try {
-    var svc = window.AstroEventsService;
-    if (svc && typeof svc.getSunTimes === 'function') {
-      var times = svc.getSunTimes();
-      if (times) {
+    var sky = window.AstroSkyPayload;
+    if (sky && typeof sky.read === 'function') {
+      var enriched = sky.read();
+      if (enriched) {
+        var times = sky.sunTimes();
         sunrise = times.sunrise;
         sunset = times.sunset;
         goldenHour = times.goldenHour;
         moonPhase = times.moonPhase;
         moonIllum = times.moonIllum;
+        dayLength = times.dayLength;
+        sunDistance = times.sunDistance;
+        moonAngle = times.moonAngle;
+        moonParallactic = times.moonParallacticAngle;
+        var durations = sky.hourDurations();
+        var totalGolden = (durations.goldenHours.morningMinutes || 0) + (durations.goldenHours.eveningMinutes || 0);
+        var totalBlue = (durations.blueHours.morningMinutes || 0) + (durations.blueHours.eveningMinutes || 0);
+        if (totalGolden > 0) goldenDuration = totalGolden + ' min';
+        if (totalBlue > 0) blueDuration = totalBlue + ' min';
       }
-    }
-    // Golden/blue hour durations from enrichedSky.
-    if (svc && typeof svc.computeHourDurations === 'function') {
-      try {
-        var enriched = svc.getEnrichedSkyData();
-        if (enriched) {
-          var durations = svc.computeHourDurations(enriched);
-          if (durations) {
-            var totalGolden = (durations.goldenHours && durations.goldenHours.morningMinutes || 0) + (durations.goldenHours && durations.goldenHours.eveningMinutes || 0);
-            var totalBlue = (durations.blueHours && durations.blueHours.morningMinutes || 0) + (durations.blueHours && durations.blueHours.eveningMinutes || 0);
-            if (totalGolden > 0) goldenDuration = totalGolden + ' min';
-            if (totalBlue > 0) blueDuration = totalBlue + ' min';
-            if (enriched.dayLength) dayLength = enriched.dayLength;
-            if (enriched.sunDistance) sunDistance = enriched.sunDistance;
-            if (enriched.moonAngle) moonAngle = enriched.moonAngle;
-            if (enriched.moonParallacticAngle) moonParallactic = enriched.moonParallacticAngle;
-          }
-        }
-      } catch (_) {}
     }
   } catch (_) { /* fall through */ }
   try {
@@ -456,7 +456,10 @@ function _celestialPanelReadSunTimes() {
   if (sunDistance) rows.push(['🌍 Sun distance', typeof sunDistance === 'number' ? Math.round(sunDistance).toLocaleString() + ' km' : sunDistance]);
   if (moonPhase) rows.push(['🌙 Moon Phase', moonPhase]);
   if (moonIllum != null) rows.push(['🌙 Illumination', Math.round(moonIllum) + '%']);
-  if (moonAngle) rows.push(['🌙 Angular size', moonAngle + '″']);
+  // moonAngle is DEGREES (2*asin(r/dist)*180/PI), not arcseconds — this used to
+  // render '0.49″', wrong by 3600x. Unreachable until the sky payload had a
+  // browser delivery path.
+  if (moonAngle) rows.push(['🌙 Angular size', (Math.round(moonAngle * 100) / 100) + '°']);
   if (moonParallactic) rows.push(['🌙 Parallactic', Math.round(moonParallactic) + '°']);
   return rows;
 }
@@ -749,6 +752,10 @@ function _fetchCelestialEvents(forceRefresh) {
         : window.API.rpc('getAstroEventsData', loc, 'live', !!forceRefresh);
       return Promise.resolve(rpcCall)
         .then(function (result) {
+          if (result && window.AstroSkyPayload &&
+              typeof window.AstroSkyPayload.fromRpcResult === 'function') {
+            window.AstroSkyPayload.fromRpcResult(result);
+          }
           if (result && result.events && Array.isArray(result.events)) {
             events = result.events;
             try {
@@ -1039,8 +1046,9 @@ function _buildCelRangeButtons(S) {
 function _celestialVisiblePlanets(lat, lon, date, elevation) {
   var solarSystem = [
     // Approximate mean positions (J2000 epoch) — used as fallback when live ephemeris unavailable.
-    // For real-time positions, the function attempts to fetch live ephemeris from
-    // AstroEventsService or ObservationMath.getSolarSystemPositions below.
+    // Real positions come from ObservationMath.getSolarSystemPositions below.
+    // NOT from the sky payload: its `moon` is {altitude, azimuth, distance,
+    // phase, illumination} with no RA/Dec, and it has no `sun` object at all.
     { name: 'Sun', ra: 0, dec: 0, icon: '☉', type: 'sun' },
     { name: 'Moon', ra: 0, dec: 0, icon: '☽', type: 'moon' },
     { name: 'Mercury', ra: 0.5, dec: 8, icon: '☿', type: 'planet' },
@@ -1059,19 +1067,17 @@ function _celestialVisiblePlanets(lat, lon, date, elevation) {
   var sunRa = _celSunRaHrs(date);
   var lst = (sunRa + localHour + utcOffset - longitudeHours + 24) % 24;
   var utcTimestamp = Math.floor(date.getTime() / 1000);
+  // RA/Dec comes from ObservationMath.getSolarSystemPositions, which returns
+  // real ephemeris for every body.
+  //
+  // There is deliberately NO AstroSkyPayload source here. The payload's `moon`
+  // is { altitude, azimuth, distance, phase, illumination } and it has no `sun`
+  // object at all, so `enriched.moon.ra || 0` yielded { ra: 0, dec: 0 } — a
+  // TRUTHY value that then suppressed the real ephemeris below and computed the
+  // Moon's altitude from RA 0h / Dec 0deg (vernal equinox). That read was
+  // invisible while the payload had no browser delivery path; it became a live
+  // wrong-altitude bug the moment one existed.
   var livePositions = {};
-  try {
-    if (typeof window !== 'undefined' && window.AstroEventsService &&
-        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-      var enriched = window.AstroEventsService.getEnrichedSkyData({ lat: lat, lon: lon });
-      if (enriched && enriched.moon) {
-        livePositions.moon = { ra: enriched.moon.ra || 0, dec: enriched.moon.dec || 0 };
-      }
-      if (enriched && enriched.sun) {
-        livePositions.sun = { ra: enriched.sun.ra || 0, dec: enriched.sun.dec || 0 };
-      }
-    }
-  } catch (_) {}
   if (!livePositions.sun || !livePositions.moon) {
     try {
       if (typeof window !== 'undefined' && window.ObservationMath &&
@@ -1425,6 +1431,13 @@ function _celestialDataStatus(state, deps) {
 function _celestialPanelBuildBodyHtml(props) {
   var S = window._sharedPanel;
   var events = _celestialPanelReadEvents();
+  // How many events the PROVIDER gave us, captured here before any synthetic
+  // entry is appended below. mount() needs this to decide whether to fetch:
+  // every later signal is contaminated, because the constellation,
+  // planet-visibility, Milky Way, deep-sky and satellite pushes below all fire
+  // even with zero provider data (the constellation list alone is never
+  // empty), so `events.length` is always truthy by the time mount() sees it.
+  var providerEventCount = events.length;
   // Provenance facts, read once. The two cache questions are separate: a
   // payload can be cached without its timestamp, and a live in-memory payload
   // can have neither. `lastApiResult` is the in-memory copy the fetch path
@@ -1463,12 +1476,13 @@ function _celestialPanelBuildBodyHtml(props) {
   var constells = _celestialVisibleConstellations(missionCtx.lat, refDate, missionCtx.lon, missionCtx.elevation);
   var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, refDate, missionCtx.elevation);
 
-  // Enriched sky payload (IPGeolocation astronomy) for position context.
+  // Computed sky payload for position context (RPC-delivered, see
+  // src/services/AstroSkyPayload.mjs).
   var enrichedSky = null;
   try {
-    if (typeof window !== 'undefined' && window.AstroEventsService &&
-        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-      enrichedSky = window.AstroEventsService.getEnrichedSkyData({ lat: missionCtx.lat, lon: missionCtx.lon, name: missionCtx.name || '' });
+    if (typeof window !== 'undefined' && window.AstroSkyPayload &&
+        typeof window.AstroSkyPayload.read === 'function') {
+      enrichedSky = window.AstroSkyPayload.read();
     }
   } catch (_) {}
   // Conjunction events (server/engine-computed planet-planet zero crossings)
@@ -1489,7 +1503,10 @@ function _celestialPanelBuildBodyHtml(props) {
   // Planet visibility entries are generated locally and intentionally have no
   // event date; they remain inspectable in every view while the optional
   // category filter controls only its own generated/server data.
-  var hasEvents = events.length > 0;
+  //
+  // NB: this is the PROVIDER count, snapshotted above — not events.length,
+  // which by now includes the constellation and planet pushes.
+  var hasEvents = providerEventCount > 0;
 
   // Promote the Milky Way Core entry into the shared collection (always
   // shown — the optional-category toggle was removed).
@@ -1640,7 +1657,13 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '</div></div>';  // close panel-condensed + sheet-condensed
 
   // ── Full-only view ──
-  html += '<div class="sheet-full-only cel-full-root">';
+  // The active view is stamped on the panel root so the MARKUP alone shows
+  // exactly one of Cards / Grid / Table. It used to be decided only by the
+  // post-mount wiring, which every interrupted mount (the skeleton /
+  // cold-cache early return) skips — and the CSS defaults then left the cards
+  // view on screen whatever the user had chosen. The wiring still owns the
+  // switch; this owns the first paint and any render that stops early.
+  html += '<div class="sheet-full-only cel-full-root" data-cel-view="' + _getCelView() + '">';
 
   // Next event (soonest) — drives the hero spotlight + mode glow
   var nextEv = events.length ? events[0] : null;
@@ -1862,7 +1885,12 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
         + '</div>'
         + '</div>';
     }
-    html += '</div>';
+    // NO close here: `#cel-view-grid-container` is closed once, after the
+    // group loop and after the grid's own "no results" note. The close used to
+    // sit INSIDE the loop, so the first group already shut the container —
+    // every later group, the grid's empty note and the entire Table view were
+    // emitted as siblings of it, outside `.cel-full-root`, which is why the
+    // table could sit on screen next to the grid (user report).
   }
   // No results message for grid view (shown when all items filtered out)
   html += '<div id="cel-grid-empty" class="cel-grid-empty" hidden>' + S.t('panel.celestial.noResults', 'No events match this filter.') + '</div>';
@@ -1899,9 +1927,14 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
         + '</tr>';
     }
   }
-  html += '</tbody></table></div>';
-  // No results message for table view (shown when all items filtered out)
+  html += '</tbody></table>';
+  // The table's "no results" note belongs INSIDE the table view container,
+  // exactly as the grid's does. It used to be emitted after the container's
+  // closing tag, which made it a sibling of all three views: it stayed on
+  // screen whatever view the user had open, so one filter that matched nothing
+  // printed the same sentence twice (user report).
   html += '<div id="cel-table-empty" class="cel-table-empty" hidden>' + S.t('panel.celestial.noResults', 'No events match this filter.') + '</div>';
+  html += '</div>';
   html += '</div>';
 
   // Return the final events array alongside the HTML so mount/getContent can
@@ -1910,7 +1943,12 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
   // SHORTER list, so appended events (synthetic Milky Way, constellations,
   // local planet visibility) had stale indices and their Inspect/details did
   // nothing (user report).
-  return { html: html, events: events };
+  // `hasProviderEvents` is the provider count captured immediately after
+  // _celestialPanelReadEvents(), so it means "did the provider give us
+  // anything" rather than "is the array non-empty" — the constellation,
+  // planet, Milky Way, deep-sky and satellite pushes all fire regardless.
+  // mount()'s cold-cache guard depends on that distinction.
+  return { html: html, events: events, hasProviderEvents: hasEvents };
 }
 
 /** Open detail subpanel overlay for a selected event — enhanced with type pill, external links, Unsplash image, and resource links. */
@@ -2140,17 +2178,14 @@ function _openCelestialEventDetail(eventObj) {
     var planTripBtn = detailScope.querySelector('[data-cel-detail-plan-trip]');
     if (planTripBtn) {
       planTripBtn.addEventListener('click', function () {
-        // Confirm before switching to Trip Designer (destructive navigation)
-        if (typeof window.globalShowConfirm === 'function') {
-          window.globalShowConfirm(
-            (S && typeof S.t === 'function') ? S.t('panel.celestial.confirmPlanTrip', 'Open Trip Designer for this event? This will close the Celestial panel.') : 'Open Trip Designer for this event? This will close the Celestial panel.',
-            function (ok) {
-              if (ok && window._planTripFromEvent) window._planTripFromEvent(planTripBtn);
-            }
-          );
-        } else if (window._planTripFromEvent) {
-          window._planTripFromEvent(planTripBtn);
-        }
+        // No second dialog here on purpose. _planTripFromEvent() already routes
+        // through the single canonical create-trip gate (globalConfirmTripCreation
+        // → ModalsController), which asks the discard question when there IS an
+        // active trip to lose and proceeds silently when there is not. This used
+        // to wrap that in window.globalShowConfirm, which is not a real API
+        // anywhere in the repo — the guard was always false, so the block never
+        // ran and would have double-confirmed had it been renamed to a real one.
+        if (window._planTripFromEvent) window._planTripFromEvent(planTripBtn);
       });
     }
     // ── Detail image — Wikipedia thumbnail (key-less) → Unsplash → placeholder ──
@@ -2374,62 +2409,85 @@ function celestialPanelMount(slotEl, props) {
   // the base events, so indexing into a separately-read `events` here would
   // misalign data-event-idx and break detail-open (undefined lookups).
   var events = body.events;
-  if (!events || events.length === 0) {
+  // Cold-cache test. This used to be `events.length === 0`, which could never
+  // be true: the body builder always appends a synthetic Milky Way entry, so a
+  // device with NO cached provider data took the "we have data" branch and the
+  // auto-fetch below never ran. `hasProviderEvents` is the provider count
+  // captured immediately after _celestialPanelReadEvents(), before any of those
+  // pushes — including the constellation push, which alone guarantees the
+  // array is never empty.
+  if (!body.hasProviderEvents) {
     // Cold cache: fetch from the API and re-render when it lands. The
     // previous code assigned the fetch Promise to `events` and then coerced
     // it to [] — so the fetched events never made it into the DOM and the
     // panel stayed permanently empty until a manual refresh.
     // Show a skeleton loading state so the brief fetch window isn't mistaken
     // for a permanently empty panel.
-    // NOTE: use window._sharedPanel directly — `S` is NOT in scope here
-    // (it's only declared inside _celestialPanelBuildBodyHtml and the
-    // nested _setActiveView), and an undeclared S would throw ReferenceError
-    // before the fetch fires, recreating the empty-panel bug.
     var SP = window._sharedPanel;
-    var loadingHint = slotEl.querySelector('.cel-featured-empty-name');
-    var featuredEl = slotEl.querySelector('.cel-featured');
+    var loadingHint;
+    // Capture what we are about to overwrite so the empty/failure path can put
+    // it back. The table container holds the sort headers; wiping it and never
+    // restoring leaves the user on permanent shimmer rows with no sorting.
+    var gridHtml = gridEl ? gridEl.innerHTML : '';
+    var tableHtml = tableEl ? tableEl.innerHTML : '';
+    // The markup class is `panel-featured`, not `cel-featured` — the old
+    // selector never matched, so this skeleton never injected.
+    var featuredEl = slotEl.querySelector('.panel-featured');
+    var featuredHtml = featuredEl ? featuredEl.innerHTML : '';
     var gridEl = slotEl.querySelector('.cel-card-grid');
     var tableEl = slotEl.querySelector('.cel-view-table-container');
     // Inject skeleton cards for featured, grid, and table views
-    var skeletonHtml = '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+    var skeletonHtml = '<div class="cel-skeleton cel-skeleton-card" aria-busy="true">' +
       '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
       '<div class="cel-skeleton-block"></div>' +
       '<div class="cel-skeleton-block"></div></div>' +
-      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-busy="true">' +
       '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
       '<div class="cel-skeleton-block"></div>' +
       '<div class="cel-skeleton-block"></div></div>' +
-      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-busy="true">' +
       '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
       '<div class="cel-skeleton-block"></div>' +
       '<div class="cel-skeleton-block"></div></div>' +
-      '<div class="cel-skeleton cel-skeleton-card" aria-hidden="true" aria-live="polite" aria-busy="true">' +
+      '<div class="cel-skeleton cel-skeleton-card" aria-busy="true">' +
       '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
       '<div class="cel-skeleton-block"></div>' +
       '<div class="cel-skeleton-block"></div></div>';
     if (featuredEl) featuredEl.innerHTML = skeletonHtml;
     if (gridEl) gridEl.innerHTML = skeletonHtml;
+    // Only the table skeleton is announced; the featured/grid cards are visual.
+    // aria-busy on the wrapper tells AT the region is still settling.
     if (tableEl) tableEl.innerHTML = '<div class="cel-skeleton cel-skeleton-table" aria-live="polite" aria-busy="true"><div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div><div class="cel-skeleton-block"></div></div>';
-    var SP = window._sharedPanel;
-    var loadingHint = slotEl.querySelector('.cel-featured-empty-name');
-    if (loadingHint) loadingHint.textContent = '🔭 ' + (SP && typeof SP.t === 'function' ? SP.t('panel.celestial.loading', 'Loading celestial events…') : 'Loading celestial events…');
+    // Re-query AFTER the injections — featuredEl.innerHTML detaches whatever
+    // node was captured above. `S` IS in scope here (declared at the top of
+    // this function); the old comment claiming otherwise was stale.
+    loadingHint = slotEl.querySelector('.cel-featured-empty-name');
+    // The i18n value already carries the emoji; prefixing it again rendered
+    // "🔭 🔭 Loading celestial events…".
+    if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.loading', 'Loading celestial events…') : 'Loading celestial events…';
+
+    function restoreEmptyState() {
+      if (featuredEl) featuredEl.innerHTML = featuredHtml;
+      if (gridEl) gridEl.innerHTML = gridHtml;
+      if (tableEl) tableEl.innerHTML = tableHtml;
+      loadingHint = slotEl.querySelector('.cel-featured-empty-name');
+      if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+    }
     _fetchCelestialEvents(false).then(function (fresh) {
       if (!document.body.contains(slotEl)) return; // panel closed meanwhile
       if (fresh && fresh.length) {
         celestialPanelMount(slotEl, props);
       } else {
-        if (loadingHint) {
-          // Fetch returned nothing (server error / no keys) — restore the
-          // true empty state instead of leaving "Loading…" forever.
-          loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
-        }
+        // Fetch returned nothing (server error / no keys). Restore the real
+        // empty state — leaving the skeletons up stranded the user on shimmer
+        // with no message and no sort headers. Do NOT remount here: the provider
+        // cache is still empty, so a remount would re-enter this branch and
+        // fetch again.
+        restoreEmptyState();
         // The tap-through still has to land: no list came back, so open the
         // tapped event from its own payload rather than dropping the request.
         _celOpenPendingEventDetail(slotEl, props, null, { allowFallback: true });
       }
-    }).catch(function () {
-      if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
-      _celOpenPendingEventDetail(slotEl, props, null, { allowFallback: true });
     });
   }
 
@@ -2666,7 +2724,10 @@ function celestialPanelMount(slotEl, props) {
     var mainEmpty = slotEl.querySelector('.cel-grid-empty');
     if (!mainEmpty) mainEmpty = slotEl.querySelector('.cel-featured-empty');
     if (mainEmpty) mainEmpty.hidden = !(mainShown === 0 && events.length > 0);
-    // Also show/hide table empty state
+    // Also show/hide the table's own "no results" note. Both notes are
+    // unhideable at once now — each lives inside its own view container — so
+    // the user sees the sentence once, on the view they are actually looking
+    // at, instead of twice.
     var tableEmpty = slotEl.querySelector('.cel-table-empty');
     if (tableEmpty) tableEmpty.hidden = !(mainShown === 0 && events.length > 0);
     _updateCelGroupHeaders();
@@ -2769,6 +2830,10 @@ function celestialPanelMount(slotEl, props) {
    function _setActiveView(idx) {
      currentViewIdx = idx;
      var view = VIEW_CYCLE[idx];
+     // Keep the rendered attribute truthful so the CSS first-paint rules and
+     // the inline displays below can never disagree about which view is live.
+     var viewRoot = slotEl.querySelector('.cel-full-root');
+     if (viewRoot) viewRoot.setAttribute('data-cel-view', view.id);
      for (var vi = 0; vi < VIEW_CYCLE.length; vi++) {
        var c = VIEW_CYCLE[vi].container;
        if (!c) continue;
@@ -2801,9 +2866,12 @@ function celestialPanelMount(slotEl, props) {
          });
        })(viewChips[vk]);
      }
-     // Initialize with the user's persisted view (default Cards / 3D Flow)
-     _setActiveView(_celViewIdx());
    }
+   // Initialize with the user's persisted view (default Cards / 3D Flow).
+   // Runs whenever the containers exist, NOT only when the overflow chips were
+   // found: the chips are how the user CHANGES the view, not what makes the
+   // rendered surfaces agree with it.
+   if (cardsContainer || gridContainer || tableContainer) _setActiveView(_celViewIdx());
 
    // Wire sortable table headers
   var tableSortState = { column: null, asc: true };
@@ -2966,10 +3034,10 @@ function celestialPanelMount(slotEl, props) {
     var starlinkSnap = null;
     try {
       if (typeof window !== 'undefined' && window.StarlinkDataService &&
-          typeof window.StarlinkDataService.getStarlinkData === 'function') {
+          typeof window.StarlinkDataService.getCached === 'function') {
         var _slCtx = _resolveMissionContext();
         if (typeof _slCtx.lat === 'number' && typeof _slCtx.lon === 'number') {
-          starlinkSnap = window.StarlinkDataService.getCachedSnapshot && window.StarlinkDataService.getCachedSnapshot();
+          starlinkSnap = window.StarlinkDataService.getCached() || null;
         }
       }
     } catch (_) {}
@@ -2999,7 +3067,7 @@ function celestialPanelMount(slotEl, props) {
       })(tiles[ti]);
     }
     // Starlink pass rows
-    var starlinkData = starlinkSnap || (typeof window !== 'undefined' && window.StarlinkDataService && typeof window.StarlinkDataService.getStarlinkData === 'function' ? null : null);
+    var starlinkData = starlinkSnap;
     var passRows = slotEl.querySelectorAll('.cel-starlink-pass[data-pass-idx]');
     for (var pri = 0; pri < passRows.length; pri++) {
       (function (el) {
@@ -3143,24 +3211,17 @@ if (typeof window !== 'undefined') {
     var name = btn.getAttribute('data-event-name') || 'Celestial Event';
     var dateTs = btn.getAttribute('data-event-date');
     var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : new Date();
-    var yyyy = evDate.getFullYear();
-    var mm = String(evDate.getMonth() + 1).padStart(2, '0');
-    var dd = String(evDate.getDate()).padStart(2, '0');
-    var hh = String(evDate.getHours()).padStart(2, '0');
-    var mi = String(evDate.getMinutes()).padStart(2, '0');
-    var start = yyyy + mm + dd + 'T' + hh + mi + '00Z';
-    var endMm = new Date(evDate.getTime() + 3600000);
-    var endYyyy = endMm.getFullYear();
-    var endMmStr = String(endMm.getMonth() + 1).padStart(2, '0');
-    var endDd = String(endMm.getDate()).padStart(2, '0');
-    var endHh = String(endMm.getHours()).padStart(2, '0');
-    var endMi = String(endMm.getMinutes()).padStart(2, '0');
-    var end = endYyyy + endMmStr + endDd + 'T' + endHh + endMi + '00Z';
+    // UTC via the shared stamp helper. This used to build the string from
+    // getFullYear/getHours (LOCAL wall-clock) and then append 'Z', so every
+    // event landed at the wrong absolute time by the viewer's UTC offset and
+    // disagreed with the .ics export from the very same Date.
+    var start = _celICSStamp(evDate);
+    var end = _celICSStamp(new Date(evDate.getTime() + 3600000));
     var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
       + encodeURIComponent(name)
       + '&dates=' + start + '/' + end
       + '&details=' + encodeURIComponent('Celestial event from Trip Dialer');
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener');
   };
 
     window._planTripFromEvent = function (btn) {
