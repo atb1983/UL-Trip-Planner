@@ -1817,7 +1817,11 @@ function _ghostRow(name, entry) {
   // WATCH item, and letting it into this band is how one far-off cold night
   // silently rewrote the packing list. It stays visible on the Conditions
   // card's own advisory list; it just does not choose the gear.
-  function _scanTripTemps(dayArr, draft) {
+  var HAZARD_KEYS = ['rain', 'wind', 'uvi'];
+// The three named slots of a day row, beside `hourly`. They carry the day's
+// start / peak / cold readings, so a payload with no hourly rows still widens.
+var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
+function _scanTripTemps(dayArr, draft) {
     var lo = null, hi = null;
     if (!Array.isArray(dayArr) || dayArr.length === 0) return { lo: lo, hi: hi };
     var nDays = _tripForecastDayCount(draft);
@@ -1832,6 +1836,61 @@ function _ghostRow(name, entry) {
       if (dh != null && (hi == null || dh > hi)) hi = dh;
     }
     return { lo: lo, hi: hi };
+  }
+
+  // The WORST rain / wind / UV over the same trip window `_scanTripTemps`
+  // reads, and by the same two rules (the trip's own day count, and the
+  // actionable lead-time cap).
+  //
+  // This is the sibling of the temperature scan, not a new question: a trip is
+  // packed for its worst hour, which is exactly why the band takes min/max.
+  // Rain and wind were read from `current` alone, so a trip that was dry at
+  // departure and pouring at 14:00 packed as a dry one — no Rainy trigger, no
+  // wet override in the requirement ladder, no shell — while the Active Trip's
+  // own conditions card was announcing "Heavy rain - up to 100% - 14:00"
+  // (user report). UV joins them for the same reason and from the same slots: a
+  // cloudy 23 °C downpour must not wear "… UV · Sun protection" beside its own
+  // Rainy pill, while a sunny hour inside a wet trip still states both.
+  //
+  // WIDENING, never averaging and never replacing: each slot contributes a MAX,
+  // so a wetter or windier LIVE reading is never lost to a calmer day row, and
+  // a day row that states nothing leaves `current` in charge. `null` means the
+  // payload stated nothing — never a fabricated 0, which is what lets the badge
+  // fall back to its temperature proxy instead of reading a measurement that
+  // was never taken.
+  //
+  // Slots read per day row, in the real WeatherService shape: `peak`, `cold`,
+  // `start` and each `hourly[i].slot`.
+  function _scanTripHazard(dayArr, draft) {
+    var out = { rain: null, wind: null, uvi: null };
+    if (!Array.isArray(dayArr) || dayArr.length === 0) return out;
+    var nDays = _tripForecastDayCount(draft);
+    var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
+    var leadCap = _actionableLeadDays();
+    function widen(slot, key) {
+      if (!slot || typeof slot !== 'object') return;
+      var v = slot[key];
+      if (typeof v !== 'number' || !isFinite(v)) return;
+      if (out[key] == null || v > out[key]) out[key] = v;
+    }
+    for (var di = 0; di < limit; di++) {
+      var lead = _leadDaysForTripDay(draft, di);
+      if (lead != null && lead > leadCap) continue;
+      var day = dayArr[di];
+      if (!day || typeof day !== 'object') continue;
+      for (var k = 0; k < HAZARD_KEYS.length; k++) widen(day[HAZARD_KEYS[k]], HAZARD_KEYS[k]);
+      for (var ms = 0; ms < HAZARD_MARKER_SLOTS.length; ms++) {
+        var mark = day[HAZARD_MARKER_SLOTS[ms]];
+        for (var k1 = 0; k1 < HAZARD_KEYS.length; k1++) widen(mark, HAZARD_KEYS[k1]);
+      }
+      if (Array.isArray(day.hourly)) {
+        for (var hi2 = 0; hi2 < day.hourly.length; hi2++) {
+          var slot = day.hourly[hi2] && day.hourly[hi2].slot ? day.hourly[hi2].slot : day.hourly[hi2];
+          for (var k2 = 0; k2 < HAZARD_KEYS.length; k2++) widen(slot, HAZARD_KEYS[k2]);
+        }
+      }
+    }
+    return out;
   }
 
   // Trip-wide band from the trip WEATHER ENVELOPE (window.__tdTripEnvelope) —
@@ -1883,8 +1942,8 @@ function _ghostRow(name, entry) {
     // display form was all this context carried, so a genuinely windy trip
     // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
-                tempHigh: null, tempLow: null, rain: null, windKmh: null, hasLive: false,
-                tripTempKnown: false };
+                tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
+                hasLive: false, tripTempKnown: false };
     var liveSlot = null;
     var w = null;
     var lo = null, hi = null;
@@ -1942,6 +2001,11 @@ function _ghostRow(name, entry) {
         if (isFinite(c.wind)) ctx.windKmh = c.wind;
       }
       if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
+      // UV rides the same trip-window rule as rain and wind (see
+      // `_scanTripHazard`); a payload that states none leaves it NULL, which is
+      // what lets the trigger badge fall back to its temperature proxy instead
+      // of reading a fabricated 0 as a measurement.
+      if (typeof c.uvi === 'number' && isFinite(c.uvi)) ctx.uvi = c.uvi;
       if (w.icon) ctx.sky = w.icon;
       if (w.condition) ctx.sky = w.condition;
 
@@ -1958,6 +2022,23 @@ function _ghostRow(name, entry) {
         lo = scanW.lo;
         hi = scanW.hi;
       }
+      // …and rain / wind / UV widen over the SAME window, by the SAME day
+      // count and lead-time cap. Written as MAX so a wetter or windier live
+      // instant is never lost to a calmer day row, and the display strings are
+      // re-derived from the widened NUMBERS so the pair can never disagree.
+      var hazW = _scanTripHazard(
+        (Array.isArray(w.days) && w.days.length) ? w.days
+          : (Array.isArray(w.daily) ? w.daily : []),
+        draft);
+      if (hazW.rain != null && (ctx.rain == null || hazW.rain > ctx.rain)) {
+        ctx.rain = hazW.rain;
+        ctx.precip = ctx.rain + '%';
+      }
+      if (hazW.wind != null && (ctx.windKmh == null || hazW.wind > ctx.windKmh)) {
+        ctx.windKmh = hazW.wind;
+        ctx.wind = ctx.windKmh + ' km/h';
+      }
+      if (hazW.uvi != null && (ctx.uvi == null || hazW.uvi > ctx.uvi)) ctx.uvi = hazW.uvi;
       // No early return: a live payload with no low still lets the draft
       // fill the missing side (and wind/rain/sky the live slot omitted).
     }
