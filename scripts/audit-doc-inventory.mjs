@@ -66,7 +66,7 @@
  *     claim, and the only mechanical proxy for that is `check:agents-manual` for
  *     AGENTS.md alone.
  *
- * Usage: node scripts/audit-doc-inventory.mjs [--json] [--update]
+ * Usage: node scripts/audit-doc-inventory.mjs [--json] [--gate] [--update]
  */
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, join, relative, sep } from 'node:path';
@@ -197,6 +197,41 @@ export const REQUIRED_DOCS = [
  * inbound references, and the unreferenced ones carry 0.
  */
 export const FLOOR = 60;
+
+/**
+ * FINDINGS THAT CAN BE BASELINED, and the ones that must never be.
+ *
+ * A baseline is a promise that a known defect stops blocking while it is paid
+ * down — so it is only ever allowed to cover DEFECTS. These are defects in the
+ * DOC SET, each with an owner and a fix:
+ *
+ *   `dangling-manifest`        the inventory names a path that does not exist
+ *   `archived-but-referenced`  a retired doc that source still cites
+ *   `unreferenced-tombstone`   a doc that declares itself moved, linked by none
+ *   `orphan-growth`            a doc nothing references and that names no path
+ *   `stale-baseline`           an entry in this file that no longer describes a
+ *                              finding — slack in the debt list
+ *
+ * These are the gate's own SELF-CHECKS. A finding here does not mean a document
+ * is wrong; it means the INSTRUMENT is wrong — it is pointed at the wrong root,
+ * its walk stopped descending, or its required anchors are gone. Baselining one
+ * would be the worst outcome available: the gate would report a smaller, cleaner
+ * corpus because it can no longer see the part it lost, and it would do so
+ * silently. They are never recorded, never baselined, and always fail.
+ *
+ *   `probe-missing`   a named anchor document is not in the corpus
+ *   `floor`           fewer documents than the floor — a sweep, not a clean sweep
+ *   `baseline-drift`  the baseline file itself could not be read as this version
+ */
+export const DEBT_KINDS = Object.freeze([
+  'dangling-manifest',
+  'archived-but-referenced',
+  'unreferenced-tombstone',
+  'orphan-growth',
+  'stale-baseline',
+]);
+
+export const SELF_CHECK_KINDS = Object.freeze(['probe-missing', 'floor', 'baseline-drift']);
 
 /** Recursively list repo-relative files, skipping build output and vendored trees. */
 export function listCorpus(dir = ROOT, acc = []) {
@@ -415,10 +450,14 @@ export function runAudit(opts = {}) {
 
   const baseline = opts.baseline || readBaseline();
   const known = new Set(baseline.orphans || []);
-  const fresh = orphans.filter((o) => !known.has(o));
   const healed = (baseline.orphans || []).filter((o) => !orphans.includes(o));
-  for (const o of fresh) {
+  // EVERY orphan is a finding now, and the BASELINE decides which of them block.
+  // The old code pushed only the fresh ones, which meant the debt list could not
+  // hold anything: a baseline entry that stopped being an orphan vanished from
+  // the report instead of saying "this entry is slack".
+  for (const o of orphans) {
     findings.push(finding('orphan-growth', o, {
+      baselined: known.has(o),
       fix: 'a document nothing references and that names no live repo path is a document nobody '
         + 'will ever find — link it from something, or archive it. If the previous owner was real '
         + 'and has gone, this is a doc-inventory-baseline.json entry to remove.',
@@ -447,63 +486,145 @@ export function runAudit(opts = {}) {
       }));
     }
   }
-  if (baseline.orphans && baseline.orphans.length !== orphans.length) {
-    // Not a failure by itself — the two findings above already said why — but the
-    // counts are printed so a reader can see the sweep is live.
+  if (baseline.unreadable || (!Array.isArray(baseline.debt) && !Array.isArray(baseline.orphans))) {
+    // The baseline file exists but says nothing this gate can read. That is a
+    // broken INSTRUMENT, not a doc defect, so it is a self-check: every debt
+    // finding would otherwise be un-baselinable and the gate would be red for a
+    // reason nobody can act on.
     findings.push(finding('baseline-drift', null, {
-      baselineCount: baseline.orphans.length, measured: orphans.length,
-      fix: 'the orphan count moved; run with --update once the new findings are resolved',
+      fix: 'scripts/doc-inventory-baseline.json is unreadable or in an unknown shape — the gate '
+        + 'cannot tell debt from growth until it can read its own baseline (--update rewrites it)',
     }));
   }
 
-  return {
-    findings,
+  const gated = gateFindings(findings, baseline);
+  return Object.assign(gated, {
     measured: { docs: docs.length, archived: archived.length, sources: sources.length, orphans: orphans.length },
     orphans,
     tombstones,
-    baselineCount: (baseline.orphans || []).length,
+    baselineCount: baselineEntries(baseline).length,
+  });
+}
+
+/** The stable identity of a finding: kind + subject. */
+export function findingKey(f) {
+  return f.kind + '\t' + (f.doc || '(manifest)');
+}
+
+/** Every baselinable entry, from either the v2 `debt` list or the legacy orphans. */
+export function baselineEntries(baseline) {
+  const b = baseline || {};
+  if (Array.isArray(b.debt)) return b.debt.slice();
+  if (Array.isArray(b.orphans)) return b.orphans.map((o) => 'orphan-growth\t' + o);
+  return [];
+}
+
+/**
+ * The GATE, as a pure function of the findings and the baseline: which of them
+ * block, which are known debt, and which are the instrument complaining about
+ * itself.
+ *
+ * Split out for the reason every baseline gate here is split out — the thing
+ * being tested is a DECISION ("is this finding new?"), and that decision has to
+ * be callable without a tree, a walk, or a file.
+ */
+export function gateFindings(findings, baseline) {
+  const known = new Set(baselineEntries(baseline));
+  const debt = [];
+  const selfChecks = [];
+  const knownDebt = [];
+  const newDebt = [];
+  for (const f of findings) {
+    if (SELF_CHECK_KINDS.includes(f.kind)) { selfChecks.push(f); continue; }
+    if (!DEBT_KINDS.includes(f.kind)) { selfChecks.push(f); continue; }
+    debt.push(f);
+    if (known.has(findingKey(f))) knownDebt.push(f);
+    else newDebt.push(f);
+  }
+  // Entries in the baseline that no longer match a finding are slack, and are
+  // reported rather than silently ignored: a debt list that keeps rows nobody
+  // can see is a list that stops being believed.
+  const live = new Set(debt.map(findingKey));
+  const staleEntries = baselineEntries(baseline).filter((k) => !live.has(k));
+  return {
+    findings: newDebt.concat(selfChecks),
+    newDebt,
+    knownDebt,
+    selfChecks,
+    staleEntries,
   };
 }
 
 function readBaseline() {
   const abs = resolve(ROOT, BASELINE_PATH);
-  if (!existsSync(abs)) return { orphans: [] };
-  try { return JSON.parse(readFileSync(abs, 'utf8')); } catch (_) { return { orphans: [] }; }
+  if (!existsSync(abs)) return { debt: [] };
+  try {
+    return JSON.parse(readFileSync(abs, 'utf8'));
+  } catch (_) {
+    // NOT an empty baseline. A corrupt file read as "no debt" would turn every
+    // known finding into NEW debt and report nine unrelated problems instead of
+    // the one that is actually wrong, so the failure is flagged as a self-check.
+    return { debt: [], unreadable: true };
+  }
 }
 
 function main() {
   const args = process.argv.slice(2);
+  const strict = args.indexOf('--gate') !== -1;
   const result = runAudit();
   if (args.indexOf('--update') !== -1) {
+    // Records the CURRENT debt, and only debt: a self-check finding means the
+    // instrument is broken, and writing it into the baseline would convert a
+    // broken gate into a permanently green one.
+    const debt = result.newDebt.concat(result.knownDebt)
+      .filter((f) => DEBT_KINDS.includes(f.kind))
+      .map(findingKey).sort();
     writeFileSync(resolve(ROOT, BASELINE_PATH), JSON.stringify({
-      _comment: 'Baseline of documents nothing references and that name no live repo path. '
-        + 'Managed by scripts/audit-doc-inventory.mjs --update. Fails on GROWTH only: a migration '
-        + 'lowers this list and never breaks the build; run --update after a deliberate reduction.',
-      orphans: result.orphans,
+      _comment: 'Known doc-inventory DEBT. Managed by scripts/audit-doc-inventory.mjs --update. '
+        + 'The default gate fails on GROWTH only: fixing a document lowers this list and never '
+        + 'breaks the build. Entries are "kind<TAB>document". Self-check findings (probe-missing, '
+        + 'floor, baseline-drift) are never recorded here — they mean the gate itself is wrong.',
+      version: 2,
+      debt,
     }, null, 2) + '\n');
-    console.log('[audit:doc-inventory] baseline re-recorded — ' + result.orphans.length + ' orphan(s)');
+    console.log('[audit:doc-inventory] baseline re-recorded — ' + debt.length + ' known debt finding(s)'
+      + (result.selfChecks.length ? '; ' + result.selfChecks.length + ' self-check finding(s) NOT recorded' : ''));
     return;
   }
   if (args.indexOf('--json') !== -1) {
     console.log(JSON.stringify({
-      findings: result.findings, measured: result.measured,
-      orphans: result.orphans, tombstones: result.tombstones,
+      findings: result.findings, newDebt: result.newDebt, knownDebt: result.knownDebt,
+      selfChecks: result.selfChecks, staleEntries: result.staleEntries,
+      baselineCount: result.baselineCount,
+      measured: result.measured, orphans: result.orphans, tombstones: result.tombstones,
     }, null, 1));
   } else {
     console.log('[audit:doc-inventory] ' + result.measured.docs + ' doc(s) + '
       + result.measured.archived + ' archived, ' + result.measured.sources + ' source file(s); '
-      + result.orphans.length + ' orphan(s) against a baseline of ' + result.baselineCount
-      + '; ' + result.tombstones.length + ' tombstone(s) measured');
-    if (!result.findings.length) {
-      console.log('✓ the doc set is an inventory: every path resolves, every tombstone is still linked.');
+      + result.measured.orphans + ' orphan(s), ' + result.tombstones.length + ' tombstone(s) measured');
+    console.log('[audit:doc-inventory] debt: ' + result.knownDebt.length + ' known against a baseline of '
+      + result.baselineCount + ', ' + result.newDebt.length + ' new'
+      + (strict ? ' (--gate: known debt fails too)' : '')
+      + '; self-checks: ' + result.selfChecks.length);
+    if (result.staleEntries.length) {
+      console.log('  · ' + result.staleEntries.length + ' baseline entr(y/ies) no longer describe a finding — '
+        + 'run --update to prune them');
+    }
+    const blocking = strict ? result.newDebt.concat(result.knownDebt, result.selfChecks) : result.findings;
+    if (!blocking.length) {
+      console.log('✓ the doc set is an inventory: no NEW debt, and every path resolves.');
     } else {
-      for (const f of result.findings) {
-        console.log('  ✗ ' + f.kind + '  ' + f.doc + '  ' + JSON.stringify(f.detail));
+      for (const f of blocking) {
+        const tag = result.knownDebt.includes(f) ? ' (known debt)' : '';
+        console.log('  ✗ ' + f.kind + '  ' + f.doc + tag + '  ' + JSON.stringify(f.detail));
       }
-      console.log('✗ audit:doc-inventory: ' + result.findings.length + ' finding(s)');
+      console.log('✗ audit:doc-inventory: ' + blocking.length + ' blocking finding(s)');
     }
   }
-  process.exitCode = result.findings.length ? 1 : 0;
+  const blockingCount = strict
+    ? result.newDebt.length + result.knownDebt.length + result.selfChecks.length
+    : result.findings.length;
+  process.exitCode = blockingCount ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {

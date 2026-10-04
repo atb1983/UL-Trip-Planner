@@ -1,4 +1,15 @@
 {
-  "_comment": "Baseline of documents nothing references and that name no live repo path. Managed by scripts/audit-doc-inventory.mjs --update. Fails on GROWTH only: a migration lowers this list and never breaks the build; run --update after a deliberate reduction.",
-  "orphans": []
+  "_comment": "Known doc-inventory DEBT. Managed by scripts/audit-doc-inventory.mjs --update. The default gate fails on GROWTH only: fixing a document lowers this list and never breaks the build. Entries are \"kind<TAB>document\". Self-check findings (probe-missing, floor, baseline-drift) are never recorded here — they mean the gate itself is wrong.",
+  "version": 2,
+  "debt": [
+    "dangling-manifest\t(manifest)",
+    "orphan-growth\tdocs/03-features/FREE_POI_APIS.md",
+    "orphan-growth\tdocs/03-features/SCENARIOS_WIDGETS_MATRIX.md",
+    "orphan-growth\tdocs/04-ops/ACCESSIBILITY_CHECKLIST.md",
+    "orphan-growth\tdocs/04-ops/BROWSER_SUPPORT.md",
+    "orphan-growth\tdocs/05-archive/legacy/README.md",
+    "orphan-growth\tdocs/05-archive/legacy/gear-surface-inventory.md",
+    "orphan-growth\tdocs/README.md",
+    "unreferenced-tombstone\tdocs/05-archive/legacy/gear-surface-inventory.md"
+  ]
 }
