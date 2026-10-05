@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   PACK_ZONES, LAYER_TO_ZONE, DEFAULT_ZONE, isPackZone, assignPackZone,
   packZoneIds, bodyZoneIds, attachmentZoneIds, summariseZones, populatedZones,
-  packZoneSource, PACK_BANDS, PACK_GUIDANCE,
+  derivableZoneIds, packZoneSource, PACK_BANDS, PACK_GUIDANCE,
   PACK_SHAPE, DEFAULT_SHAPE, assignPackShape, packShapeIds
 } from './GearPackZones.mjs';
 
@@ -70,8 +70,44 @@ test('the derivation step places the load-bearing gear where it goes', () => {
   assert.equal(assignPackZone({ layer: 'food' }), 'base');       // food is ballast, and rule 2 says bulky and light go low
   assert.equal(assignPackZone({ layer: 'tent' }), 'core');       // tent central
   assert.equal(assignPackZone({ layer: 'shell' }), 'crown');     // rain shell reachable
-  assert.equal(assignPackZone({ layer: 'first' }), 'crown');     // first aid reachable
   assert.equal(assignPackZone({ layer: 'bottle' }), 'side');     // bottle at the edge
+  // THE LID IS A CONTAINER, the crown is the top of the LOAD, and the two used to
+  // be one answer: every small essential sat in `crown` because crown meant "what
+  // you reach for while moving". Reachable is not a place. The map, the phone,
+  // the first aid kit, the headlamp, the repair kit and the sunscreen go in the
+  // LID POCKET; the crown keeps the clothing you shed and put back on.
+  ['nav', 'phone', 'first', 'light', 'repair', 'sun'].forEach((l) => {
+    assert.equal(assignPackZone({ layer: l }), 'lid', l + ' lives in the lid pocket');
+  });
+  assert.equal(assignPackZone({ layer: 'ground' }), 'outside');  // the flat, wet thing that straps outside
+  // A pad is the other classic external carry and it does NOT follow the ground
+  // sheet out of the body, because the base share is checked against a MINIMUM and
+  // that check reads the bag: moving a pad out of the body fires "a light base
+  // leaves the pack resting on its core" about a load that has not moved.
+  assert.equal(assignPackZone({ layer: 'pad' }), 'base');
+});
+
+test('every zone except the belt can be reached from the item type alone', () => {
+  // The user report this exists for: "we don't seem to pack anything to the belt,
+  // lid, outside." Three zones were reachable ONLY through a hand-declared
+  // `packZone`, and no catalogue ships one, so they were empty for every user.
+  // `derivableZoneIds` is the ONE owner of that list, for the UI to ask.
+  assert.deepEqual(derivableZoneIds(), ['base', 'core', 'crown', 'lid', 'side', 'outside']);
+  assert.equal(derivableZoneIds().includes('belt'), false,
+    'the belt is deliberately NOT derivable: what goes in a hip-belt pocket is the user\u2019s call');
+  // …and the reachable set is exactly what the table plus the fail-soft default
+  // produce, so this cannot drift from the derivation itself.
+  const reachable = new Set(Object.keys(LAYER_TO_ZONE).map((k) => LAYER_TO_ZONE[k]));
+  reachable.add(DEFAULT_ZONE);
+  assert.deepEqual(derivableZoneIds().slice().sort(), Array.from(reachable).sort(),
+    'the declared reachable set IS the table\u2019s image');
+  // The three formerly-dead zones are reachable EXCEPT the belt, and every zone
+  // that is reachable actually answers for at least one real class.
+  derivableZoneIds().forEach((z) => {
+    const hit = Object.keys(LAYER_TO_ZONE).filter((k) => LAYER_TO_ZONE[k] === z);
+    assert.ok(hit.length > 0 || z === DEFAULT_ZONE,
+      z + ' is derivable but no layer class maps to it');
+  });
 });
 
 test('the declared override is step 2 and beats the derivation', () => {

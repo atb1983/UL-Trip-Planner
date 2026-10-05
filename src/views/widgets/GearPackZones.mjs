@@ -23,8 +23,18 @@
 //      because a name table was tried and stopped being trustworthy.
 //   2. THEN the declared per-item override. `packZone` is an OPTIONAL field on
 //      the gear item, stored beside `capacityL` / `comfortWeightG`, defaulting
-//      to empty. This is the only source for lid / belt / outside, and it is a
-//      declared field on the item rather than a regex over its name.
+//      to empty. It is a declared field on the item rather than a regex over its
+//      name, and it exists for the item that is an EXCEPTION to its class — a
+//      pad that really is strapped outside, a snack that goes on the hip belt.
+//
+//      It USED to be the only source for lid / belt / outside, which meant three
+//      of the seven zones could never fill for anyone: no catalogue ships a
+//      `packZone`, so Lid, Belt and Outside were permanently empty and the panel
+//      printed "Nothing packed in this zone." three times over — a setting
+//      reading as a fault (user report: "we don't seem to pack anything to the
+//      belt, lid, outside"). Lid and Outside now derive from the taxonomy like
+//      base / core / crown / side; BELT deliberately does not, and
+//      `derivableZoneIds` below is what the UI asks so it can say so.
 //
 // Pure: no DOM, no storage, no globals. Everything here is unit-tested against
 // fixtures (`GearPackZones.tests.js`), which is why it is its own module rather
@@ -103,18 +113,60 @@ export const LAYER_TO_ZONE = Object.freeze({
   food: 'base',
   // core — against the spine
   stove: 'core', cookware: 'core', tent: 'core', filter: 'core',
-  'winter-fuel': 'core', tarp: 'core', bivy: 'core', ground: 'core', stakes: 'core',
-  // crown — what you reach for while moving
-  shell: 'crown', first: 'crown', light: 'crown', nav: 'crown', sun: 'crown',
-  repair: 'crown', active: 'crown', insulation: 'crown', gloves: 'crown',
-  // A phone goes where a headlamp does: `crown` is "what you reach for while
-  // moving", and a navigation tool is exactly that. It is a separate key from
+  'winter-fuel': 'core', tarp: 'core', bivy: 'core', stakes: 'core',
+  // crown — the LAYERS you shed and put back on while moving.
+  //
+  // The crown is the top of the LOADED BODY, and what belongs there is clothing:
+  // you stop, the shell comes off, it goes on top of everything else. It used to
+  // also hold the reach-for-it kit below, and that was a CONTAINER confusion —
+  // those things live in the lid pocket, not on top of the load (see `lid`).
+  shell: 'crown', active: 'crown', insulation: 'crown', gloves: 'crown',
+  // lid — the pocket at the top of the pack, which is where the small
+  // essentials actually live: the map, the phone, the first aid kit, the
+  // headlamp, the repair kit, the sunscreen. The phone is a separate key from
   // `nav` rather than a second answer to it — the map and the phone are two
   // different things a trip can pack, and this table maps a ROLE to a place.
-  phone: 'crown',
+  nav: 'lid', phone: 'lid', first: 'lid', light: 'lid', repair: 'lid', sun: 'lid',
+  // outside — strapped to the body rather than packed in it. A groundsheet is
+  // the class whose PLACE is the outside of the bag: flat, wet and dirty, the
+  // first thing out at camp and the last thing in.
+  //
+  // The SLEEP PAD deliberately does NOT follow it, although a rolled pad is the
+  // other classic external carry. `base` is checked against a MINIMUM share of
+  // the load ("a light base leaves the pack resting on its core"), and that check
+  // reads the bag's BODY: moving a 500 g pad out of the body would fire a warning
+  // about a pack whose load is in fact still as low as it was. A pad can be
+  // declared `outside` on the item when it really is strapped there; the map does
+  // not do it behind the check's back.
+  ground: 'outside',
   // side — at the pack's edge
   bottle: 'side'
 });
+
+/**
+ * THE ZONES STEP 1 CAN REACH. `lid`, `side` and `outside` are derived from the
+ * item's type like everything else; `belt` is not, and that is a decision rather
+ * than an oversight.
+ *
+ * Three of the seven zones used to be reachable only through a hand-declared
+ * `packZone`, and nothing in the shipped catalogue sets one — so Lid, Belt and
+ * Outside were structurally empty for every user, and the panel rendered that as
+ * three identical "Nothing packed in this zone." lines. That made a setting read
+ * as a fault (user report: "we don't seem to pack anything to the belt, lid,
+ * outside"). Lid and Outside now derive, because a map and a groundsheet have one
+ * obvious place.
+ *
+ * BELT STAYS MANUAL, on purpose: what goes in a hip-belt pocket is a personal
+ * decision (a snack, a small camera, a folded map, nothing at all) and this table
+ * has no class that implies it. A guess here would put a user's food in a pocket
+ * they never use it from. The UI states that instead of pretending.
+ */
+export function derivableZoneIds() {
+  var seen = {};
+  Object.keys(LAYER_TO_ZONE).forEach(function (k) { seen[LAYER_TO_ZONE[k]] = true; });
+  seen[DEFAULT_ZONE] = true;
+  return PACK_ZONES.filter(function (z) { return seen[z.id] === true; }).map(function (z) { return z.id; });
+}
 
 /** Where a layer goes when the table has never heard of it. */
 export const DEFAULT_ZONE = 'core';
@@ -354,6 +406,7 @@ if (typeof window !== 'undefined') {
     attachmentZoneIds,
     summariseZones,
     populatedZones,
+    derivableZoneIds,
     packZoneSource,
     packZoneIds,
     PACK_BANDS,

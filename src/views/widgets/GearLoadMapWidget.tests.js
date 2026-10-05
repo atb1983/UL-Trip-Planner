@@ -47,8 +47,8 @@ const zoneCtx = { console, Math, Object, Array, String, Number, Boolean, JSON };
 vm.createContext(zoneCtx);
 /* `const` bindings do not become properties of a vm context (only `var` does),
    so the module's own names are copied onto it explicitly. */
-vm.runInContext(stripEsm(zoneSrc) + '\n;globalThis.__z = { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE };', zoneCtx);
-const { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE } = zoneCtx.__z;
+vm.runInContext(stripEsm(zoneSrc) + '\n;globalThis.__z = { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE };', zoneCtx);
+const { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE } = zoneCtx.__z;
 const SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapWidget.mjs'), 'utf8');
 /* The dictionary text, read once at the top. The zone NAMES asserted below are
    the dict's own EN values rather than a copy typed into the test \u2014 a copy is a
@@ -146,7 +146,7 @@ function makeWorld(opts = {}) {
     wireCardToggle: () => true,
     // The REAL vocabulary, read from the module file itself. A copy here would
     // let the fixture and the widget agree while disagreeing with the app.
-    assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE
+    assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE
   };
   vm.createContext(sb);
   try { vm.runInContext(stripEsm(SRC), sb); } catch (e) { throw new Error('widget failed to load: ' + e.message); }
@@ -599,6 +599,45 @@ const run = async () => {
       ok(html.indexOf('class="glmpack-att-head" data-zone="' + z + '"') !== -1, 'the ' + z + ' attachment zone is named even when empty');
       ok(html.indexOf('<span class="glmpack-att-lbl">' + z + '</span>') !== -1, 'the ' + z + ' attachment zone carries a visible label');
     });
+
+    /* TWO KINDS OF EMPTY \u2014 the fix for the user report. Lid, Belt and Outside
+       used to print the same "Nothing packed in this zone." as an empty SIDE,
+       which read as a pack MISSING an item rather than a zone the app can fill.
+       Two of the three are reachable from the item TYPE; the belt is not, and a
+       zone the taxonomy cannot reach now says what to do about it in the edit
+       dialog's own words for the field (`Pack zone`). The fixture below declares
+       NO packZone: every placement is the table's answer. */
+    const emptyW = makeWorld({ items: [
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
+      { name: 'Map & Compass', category: 'Essentials', weight: 85, layer: 'nav' },
+      { name: 'Headlamp', category: 'Essentials', weight: 60, layer: 'light' }
+    ], packed: { 'Tent 2P': true, 'Map & Compass': true, Headlamp: true } });
+    const emptyM = emptyW.buildModel();
+    const emptyHtml = emptyW.bodyHtml(emptyM, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    /* The card's OWN slice, not a lazy span to the next note \u2014 a `[\s\S]*` from
+       an EMPTY lid would happily return the belt's note and pass while the lid
+       printed nothing wrong. */
+    const cardOf = (h, z) => {
+      const start = h.indexOf('data-att="' + z + '"');
+      if (start === -1) return '';
+      const rest = h.slice(start);
+      const next = rest.indexOf('data-att="', 10);
+      return next === -1 ? rest : rest.slice(0, next);
+    };
+    const noteOf = (h, z) => {
+      const mm = /<p class="glmpack-att-note">([^<]*)<\/p>/.exec(cardOf(h, z));
+      return mm ? mm[1] : null;
+    };
+    ok(emptyM.rows.filter(r => r.zone === 'lid').length === 2,
+      'a map and a headlamp both derive to the LID from their TYPE alone');
+    ok(noteOf(emptyHtml, 'lid') === null, 'so the lid prints no empty note at all');
+    ok(/glmpack-chip" data-row="Map &amp; Compass" data-zone="lid"/.test(emptyHtml),
+      'the map is a chip in the lid, not a slab box');
+    ok(noteOf(emptyHtml, 'belt') !== null, 'while the belt IS empty \u2014 nothing derives to it');
+    ok(/set a Pack zone/.test(noteOf(emptyHtml, 'belt') || ''),
+      'and it says what to do about that');
+    ok(!/Nothing packed in this zone/.test(noteOf(emptyHtml, 'belt') || ''),
+      'never the generic line that read as a missing item');
 
     /* SHAPE — the rule the flat figure could not state. Read each item's shape and
        drawn size back out of the markup, keyed by row. */
@@ -1862,7 +1901,7 @@ const run = async () => {
       { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
       { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
       { name: 'Down Parka', category: 'Clothing', weight: 700, layer: 'insulation' },
-      { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav' },
+      { name: 'Gloves', category: 'Clothing', weight: 60, layer: 'gloves' },
       { name: 'Snacks', category: 'Other', weight: 300, layer: 'accessory' }
     ];
     const packed = {}; items.forEach((i) => { packed[i.name] = true; });
@@ -1888,10 +1927,32 @@ const run = async () => {
       const t = /--glm-thick:(\d+)px/.exec(b);
       return t ? Number(t[1]) : -1;
     };
-    const tent = thickOf('Tent 2P'), map = thickOf('Map');
-    ok(tent > 0 && map > 0, 'both fixtures stamped a thickness (' + tent + ' / ' + map + ' px)');
-    ok(tent > map, 'a tent is drawn DEEPER than a map \u2014 thickness follows the item, not a constant (' + tent + ' > ' + map + ')');
-    ok(tent <= 34 && map >= 7, 'and it stays inside the clamp the renderer can carry (7\u201334px)');
+    /* The two fixtures are BODY rows. A `nav` row is NOT one any more: it
+       derives to the LID, a pocket rather than a band, so it is drawn as a chip
+       in the aside and never as a slab box \u2014 asserted on its own below. The
+       small end of the comparison is a pair of gloves (crown) for that reason. */
+    const tent = thickOf('Tent 2P'), gloves = thickOf('Gloves');
+    ok(tent > 0 && gloves > 0, 'both fixtures stamped a thickness (' + tent + ' / ' + gloves + ' px)');
+    ok(tent > gloves, 'a tent is drawn DEEPER than a pair of gloves \u2014 thickness follows the item, not a constant (' + tent + ' > ' + gloves + ')');
+    ok(tent <= 34 && gloves >= 7, 'and it stays inside the clamp the renderer can carry (7\u201334px)');
+    /* AND AN ATTACHMENT-ZONE ROW IS NOT A BODY BOX. `nav` (a map) derives to the
+       LID \u2014 the user report this change answers ("we don't seem to pack
+       anything to the belt, lid, outside"). The old table put `nav` in the
+       crown, which drew a map on top of the LOAD; a map lives in the lid pocket.
+       The lid is not a band, so the map is a chip in the attachment list, not a
+       slab box \u2014 the same treatment `side` has always had. */
+    const lidW = makeWorld({ items: [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, comfortWeightG: 14000 },
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
+      { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav' }
+    ], packed: { 'Kestrel 48': true, 'Tent 2P': true, Map: true } });
+    const lidM = lidW.buildModel();
+    ok(lidM.rows.find(r => r.name === 'Map').zone === 'lid', 'a map derives to the LID, not the crown');
+    const lidHtml = lidW.bodyHtml(lidM, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(lidHtml.indexOf('data-row="Map" data-zone="lid" data-shape') === -1,
+      'and it is NOT drawn as a body box \u2014 the lid is a pocket, not a band');
+    ok(/class="glmpack-chip" data-row="Map" data-zone="lid"/.test(lidHtml),
+      'it is drawn as a chip in the attachment list instead');
     /* A CLOSED BOX, not a shell. Two left/right faces left every item open at the
        top and bottom, so tilting the bag showed the inside of a trough. Measured
        on the served app, every row reported 2 of 4 faces at every angle; the
