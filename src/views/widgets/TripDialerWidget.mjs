@@ -4252,9 +4252,15 @@ function mountTripDialerWidget(slotEl, props) {
         }
       } catch (_) {}
 
+      // The start changed on THIS tab; `storage` never fires here, so the
+      // companions (Trip Prep card, Active Trip card, and this widget's own
+      // remount) refresh off the announcement. This replaces a call to
+      // `window.globalRefreshActiveTripView`, which is defined NOWHERE in the
+      // tree — the guard could only ever be false, so confirming "Start now"
+      // left every dialer surface reading the old departure (user report).
       try {
-        if (typeof window !== 'undefined' && typeof window.globalRefreshActiveTripView === 'function') {
-          window.globalRefreshActiveTripView();
+        if (typeof window !== 'undefined' && typeof window.tdAnnounceDraftSaved === 'function') {
+          window.tdAnnounceDraftSaved({ source: 'trip-dialer-set-now', startDate: nowIso, startTime: timeStr });
         }
       } catch (_) {}
 
@@ -4677,12 +4683,14 @@ function mountTripDialerWidget(slotEl, props) {
           if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
             window.showToast('Start shifted to ' + dObj.startTime + ' (avoids rain)');
           }
+          // Same announcement as the Set-now action above (and for the same
+          // reason: this is a same-tab draft write, so nothing else on this
+          // tab hears it). Replaces the undefined `globalRefreshActiveTripView`
+          // call this block used to make.
+          if (typeof window !== 'undefined' && typeof window.tdAnnounceDraftSaved === 'function') {
+            window.tdAnnounceDraftSaved({ source: 'trip-dialer-shift-start', startTime: dObj.startTime });
+          }
         }
-      }
-    } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalRefreshActiveTripView === 'function') {
-        window.globalRefreshActiveTripView();
       }
     } catch (_) {}
     dismissSuggestionId('weather_shift');

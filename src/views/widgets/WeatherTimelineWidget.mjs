@@ -2323,6 +2323,11 @@ function _applyRecommendedTime(slotEl, kind, time, dateStr) {
       return;
     }
     window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    // A same-tab draft write: `storage` never fires here, so announce it or
+    // the Trip Dialer / Trip Prep card keep the old departure (user report).
+    if (typeof window !== 'undefined' && typeof window.tdAnnounceDraftSaved === 'function') {
+      window.tdAnnounceDraftSaved({ source: 'weather-timeline-' + kind, startDate: draft.startDate });
+    }
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast(_wtI18n(kind === 'return'
         ? 'weatherTimeline.applyReturnToast'

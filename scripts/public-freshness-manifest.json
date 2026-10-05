@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a6ac97c74f87f5ac",
+      "dest": "a93184a9baed98a6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "3a7e6f9f74f74659",
+      "dest": "a60419e1fb49c34d",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
