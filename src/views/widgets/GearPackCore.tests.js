@@ -860,6 +860,24 @@ async function runTests() {
     // is exactly the caption the report showed as "Accessory · Detail".
     t.assert(phone && phone.label === 'Essentials · Phone',
       'a phone row captions "Essentials · Phone" (got "' + (phone && phone.label) + '")');
+    // An Other-category row is Other's row, not the generic `accessory`
+    // fallback: a packed "Multi-tool" (a real `SUGGEST['Other']` entry) wore
+    // `data-gp-layer="accessory"` + the caption "Accessory · Detail" while its
+    // own detail popover already said "📦 Other" (user report: "same with this
+    // … Multi-tool"). `LAYERS.other` existed but no `_layer` rule could reach
+    // it — this is that rule.
+    const multitool = api._layer({ name: 'Multi-tool', category: 'Other', subcategory: 'Other' });
+    t.assert(multitool && multitool.cls === 'other',
+      'Multi-tool classifies as OTHER (got "' + (multitool && multitool.cls) + '")');
+    t.assert(multitool && multitool.label === 'Other · Kit' && multitool.color === '#94a3b8',
+      'an Other row captions "Other · Kit" in the category grey (got "'
+        + (multitool && multitool.label) + '" / ' + (multitool && multitool.color) + ')');
+    // The seam matters: a row with NO stated category is "could not classify",
+    // not "really Other" — it must keep its name/sub rule rather than borrow
+    // the Other role. `_statedCategory` is what tells the two apart.
+    const nameless = api._layer({ name: 'Trail Pants' });
+    t.assert(nameless && nameless.cls === 'bottom',
+      'a category-less synthetic row keeps its name answer (got "' + (nameless && nameless.cls) + '")');
   });
 
   await tester.group('_layer: the stored Category>Sub resolves the SUB, in step with GearKit.layerFor', (t) => {
@@ -880,7 +898,7 @@ async function runTests() {
     const EMOJI = { Clothing: '\uD83E\uDDE5', Companion: '\uD83D\uDC15', Sleep: '\uD83D\uDECC', Shelter: '\u26FA', 'Cook & Hydration': '\uD83C\uDF73', Essentials: '\uD83E\uDEDD' };
     // The engine's layer key → the pack's class (the pack keeps its own
     // vocabulary: static = insulation, acc = accessory, pack = carry).
-    const MIRROR = { static: 'insulation', acc: 'accessory', pack: 'carry' };
+    const MIRROR = { static: 'insulation', acc: 'accessory', pack: 'carry', Other: 'other' };
     // ONE documented, deliberate divergence: an Essentials 'Pack' row is the
     // backpack-as-gear carry role, which the engine's classification leaves to
     // the surface. There used to be a second — the pack resolved a Shelter
@@ -933,6 +951,9 @@ async function runTests() {
       ['Essentials', 'Headlamp', 'Headlamp'],
       ['Essentials', 'Repair', 'Repair Kit / Tape'],
       ['Essentials', 'Sun Protection', 'Sunscreen'],
+      // The Other category has no canonical subs, so its stored sub is the
+      // category's own token — the row the report named.
+      ['Other', 'Other', 'Multi-tool'],
     ];
     let checked = 0;
     for (const [cat, sub, name] of CASES) {
