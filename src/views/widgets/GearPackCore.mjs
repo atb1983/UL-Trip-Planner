@@ -2448,7 +2448,7 @@ function _scanTripTemps(dayArr, draft) {
           if (!s) continue;
           var nm = String(s.name || '');
           if (!nm || out[nm]) continue;
-          out[nm] = { name: nm, cat: k, wt: _parseGrams(s.wt) };
+          out[nm] = { name: nm, cat: k, wt: _parseGrams(s.wt), layer: s.layer || '' };
         }
       }
       return out;
@@ -2477,11 +2477,107 @@ function _scanTripTemps(dayArr, draft) {
       dwG: dwG,
       nFrom: Object.keys(a).length,
       nTo: Object.keys(b).length,
+      // `swap` is the pack-relative half of the same trade, and it is what a
+      // write can act on. `dropped`/`added` above name CATALOG rows — the
+      // entries the other mode offers and this one does not — and a checklist
+      // holds YOUR rows, so sending those names to the writer removed nothing
+      // and added nothing whenever the pack did not happen to carry the exact
+      // catalog spelling. The press then did nothing at all under a card that
+      // said "This replaces your checklist — 1 item would be dropped" (user
+      // report: "the replace button doesn't work").
+      //
+      // The swap answers the same trade in the pack's own terms, and stays
+      // SCOPED to the layers that trade moves — it is a swap, not a rebuild of
+      // the whole list: `dropped` is the packed row each dropped catalog layer
+      // would replace, and `added` is an added pick nothing they carry already
+      // covers. Purely additive: a reader that only wants the trade reads what
+      // it read before.
+      swap: _packSwapFromTrade(dropped, added, wxCtx, draft),
       // "No change" is a real answer — a day trip in mild weather has no
       // kitchen to trim, so the honest report is that the two modes agree
       // here, not a zero-weight saving dressed as a result.
       identical: dropped.length === 0 && added.length === 0
     };
+  }
+
+  /* The same trade, in the pack's own rows.
+   *
+   * Scoped to the layers the trade moves, and matched by LAYER rather than by
+   * name: the dropped catalog pick ("Packable Windbreaker") names a SLOT, and
+   * the row that fills that slot in this pack is whatever the user packed
+   * ("Rain Shell"). Matching by name is how the write ended up removing nothing.
+   *
+   * Only PACKED rows count — an unticked row is not in the bag, so a swap cannot
+   * drop it — and the ghosts are merged in first, so a placeholder answers its
+   * slot too.
+   */
+  function _packSwapFromTrade(droppedPicks, addedPicks, wxCtx, draft) {
+    var out = { dropped: [], added: [] };
+    var gkR = _gk();
+    var planR = _tripPlan(wxCtx, draft, 'ultralight');
+    var bandKey = (planR && (planR.bandKey || planR.band)) || '';
+    var rank = (gkR && gkR.TEMP_IDX && gkR.TEMP_IDX[bandKey] != null) ? gkR.TEMP_IDX[bandKey] : null;
+    var rows = [];
+    try { rows = _mergeGhostRows(_getGearItems()) || []; } catch (_) { rows = []; }
+    var packedNames = _packedNameSet();
+    var clsOf = function (pick) {
+      return ((SUG_LAYER_MAP[(pick || {}).layer] || {}).cls) || '';
+    };
+    var packedRows = [];
+    for (var ri = 0; ri < rows.length; ri++) {
+      var r = rows[ri];
+      if (!r) continue;
+      var rn = r.name || r.item || r._name || '';
+      if (rn && packedNames[rn]) packedRows.push(r);
+    }
+    var covers = function (pick) {
+      var cls = clsOf(pick);
+      if (!cls) return false;
+      for (var i = 0; i < packedRows.length; i++) {
+        if ((_layer(packedRows[i]).cls || '') === cls) return true;
+        try { if (_satisfiesLayer(packedRows[i], cls, rank, pick.cat)) return true; } catch (_) {}
+      }
+      return false;
+    };
+    // The slots this trade empties.
+    var vacated = {};
+    for (var dp = 0; dp < (droppedPicks || []).length; dp++) {
+      var dCls = clsOf(droppedPicks[dp]);
+      if (dCls) vacated[dCls] = true;
+    }
+    for (var pi = 0; pi < packedRows.length; pi++) {
+      var prow = packedRows[pi];
+      var pCls = (_layer(prow).cls || '');
+      if (!pCls || !vacated[pCls]) continue;
+      // A row an ADDED pick already answers is the one being kept, not dropped.
+      var kept = false;
+      for (var ap = 0; ap < (addedPicks || []).length; ap++) {
+        var apick = addedPicks[ap];
+        var aCls = clsOf(apick);
+        if (!aCls) continue;
+        if (aCls === pCls || (prow.name || prow.item || '') === apick.name) { kept = true; break; }
+        try { if (_satisfiesLayer(prow, aCls, rank, apick.cat)) { kept = true; break; } } catch (_) {}
+      }
+      if (kept) continue;
+      out.dropped.push({
+        name: prow.name || prow.item || prow._name || '',
+        cat: _catOfItem(prow),
+        wt: gearRowWeight(prow),
+        // The catalog row whose slot this row fills — so the card can say
+        // "replaces <that>" instead of pretending the pack carried it.
+        replaces: (function () {
+          for (var dm = 0; dm < (droppedPicks || []).length; dm++) {
+            if (clsOf(droppedPicks[dm]) === pCls) return droppedPicks[dm].name;
+          }
+          return '';
+        }())
+      });
+    }
+    for (var ai = 0; ai < (addedPicks || []).length; ai++) {
+      if (covers(addedPicks[ai])) continue;
+      out.added.push({ name: addedPicks[ai].name, cat: addedPicks[ai].cat, wt: addedPicks[ai].wt });
+    }
+    return out;
   }
 
   // The catalog's `wt` is a display string ("150 g", "1.2 kg"), so a plan-to-

@@ -817,6 +817,90 @@ async function runTests() {
       'and the item no longer reads as packed once its ghost row is gone');
   });
 
+  await tester.group('the Ultralight delta can act on the pack it describes (replace vs trade)', (t) => {
+    // User report: "the replace button doesn't work". The card's rows are the
+    // engine's mode-to-mode TRADE — the catalog entries Recommended offers that
+    // Ultralight does not — and the button sent exactly those to the checklist.
+    // The trade names CATALOG rows; the checklist holds YOUR rows. So on the
+    // ordinary case every remove and every add was a no-op and the press changed
+    // nothing, under a card that said "This replaces your checklist — 1 item
+    // would be dropped".
+    //
+    // The delta therefore also answers a question the write can act on: what
+    // replacing THIS pack with the Ultralight pick list would touch, matched by
+    // LAYER. The trade is kept beside it — it is the calm preview the card
+    // prints, and a real answer about the mode.
+    const { api, storage } = buildCore({
+      storage: {
+        td_gear_checklist: JSON.stringify({ 'Packable Windbreaker': true, 'Rain Shell': true }),
+        td_gear_closet: JSON.stringify([
+          { name: 'Packable Windbreaker', category: 'Clothing', weight: 180 },
+          { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        ]),
+        td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+      },
+      lastApiResult: { origin: 'Sierra', activity: 'Hike', current: { temp: 18, rain: 15, wind: 10 },
+        daily: [{ hi: 20, lo: 10, rain: 15, wind: 10 }] },
+    });
+    const delta = api._strategyModeDelta('ultralight');
+    t.assert(!!delta && !!delta.swap
+      && Array.isArray(delta.swap.dropped) && Array.isArray(delta.swap.added),
+      "the delta answers the same trade in this pack's own rows");
+    // THE PIN: every row the replace names is a row the CHECKLIST holds, so the
+    // write cannot be a no-op. The trade is under no such obligation — which is
+    // exactly the bug.
+    const checklist = JSON.parse(storage.td_gear_checklist);
+    const inChecklist = (n) => Object.keys(checklist).some((k) => api._normGearName(k) === api._normGearName(n));
+    t.assert(delta.swap.dropped.every((r) => inChecklist(r.name)),
+      'every DROPPED row is a row the pack actually carries (got '
+        + JSON.stringify(delta.swap.dropped.map((r) => r.name))
+        + ' vs ' + JSON.stringify(Object.keys(checklist)) + ')');
+    // …and the write LANDS: the rows the replace names go through the one
+    // mutation pair, which is what the card's button does. A no-op here is the
+    // bug, so it is asserted as a real write rather than as markup.
+    let changed = 0;
+    for (const row of delta.swap.dropped) {
+      try { if (api.gearPackChecklistMutation('remove', { name: row.name }).changed) changed++; } catch (_) {}
+    }
+    for (const row of delta.swap.added.slice(0, 3)) {
+      try { if (api.gearPackChecklistMutation('add', { name: row.name, category: row.cat, weight: row.wt }).changed) changed++; } catch (_) {}
+    }
+    const after = JSON.parse(storage.td_gear_checklist);
+    t.assert(changed > 0 && JSON.stringify(after) !== JSON.stringify(checklist),
+      'pressing Replace over these rows CHANGES the checklist (changed=' + changed
+        + ', ' + Object.keys(checklist).length + ' rows -> ' + Object.keys(after).length + ')');
+    // The trade is still there, and is still allowed to name catalog rows the
+    // pack does not carry — it is a preview of the MODE, not a write list.
+    t.assert(Array.isArray(delta.dropped) && Array.isArray(delta.added),
+      'the mode-to-mode trade is still reported for the card to print');
+    // THE REPORTED CASE: the pack does NOT carry the catalog row the trade drops.
+    // Name-matching found nothing to remove, so the press was a no-op. The swap
+    // resolves the dropped catalog pick to the SLOT it fills and names the
+    // packed row actually in that slot — so the write has something real to do.
+    api._writeChecklist({ 'Rain Shell': true, 'Tent 2P': true });
+    const checklist2 = JSON.parse(storage.td_gear_checklist);
+    const inChecklist2 = (n) => Object.keys(checklist2).some((k) => api._normGearName(k) === api._normGearName(n));
+    const swapNoTwin = api._strategyModeDelta('ultralight');
+    const vacating = swapNoTwin.dropped.filter((d) => !inChecklist2(d.name));
+    t.assert(vacating.length > 0,
+      'precondition: the trade drops at least one catalog row this pack does not carry ('
+        + JSON.stringify(vacating.map((d) => d.name)) + ')');
+    t.assert(swapNoTwin.swap.dropped.length > 0
+      && swapNoTwin.swap.dropped.every((r) => inChecklist2(r.name) && !!r.replaces),
+      '…and the swap still names a packed row to replace, with the catalog entry it stands in for (got '
+        + JSON.stringify(swapNoTwin.swap.dropped) + ')');
+    let swapChanged = 0;
+    for (const row of swapNoTwin.swap.dropped) {
+      try { if (api.gearPackChecklistMutation('remove', { name: row.name }).changed) swapChanged++; } catch (_) {}
+    }
+    for (const row of swapNoTwin.swap.added) {
+      try { if (api.gearPackChecklistMutation('add', { name: row.name, category: row.cat, weight: row.wt }).changed) swapChanged++; } catch (_) {}
+    }
+    t.assert(swapChanged > 0 && !('Rain Shell' in JSON.parse(storage.td_gear_checklist)),
+      'THE REPORT: with the catalog twin absent, the press STILL changes the pack (changed=' + swapChanged + ')');
+    void storage;
+  });
+
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
     const { api } = buildCore();
     t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),
