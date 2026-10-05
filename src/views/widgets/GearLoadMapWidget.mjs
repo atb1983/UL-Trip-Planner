@@ -66,7 +66,7 @@
  * segment or legend entry FILTERS the panel.
  */
 
-import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer } from '/js/widgets/GearPackCore.mjs';
+import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
@@ -338,8 +338,27 @@ function buildModel(over) {
   var wornG = 0;
   worn.forEach(function (r) { wornG += r.weightG; });
 
+  /* IS A PET COMING ON THIS TRIP? The companion FIGURE is gated on THIS, not on
+     whether dog gear happens to be packed. Dog gear in the kit is a fact about
+     the checklist; the figure is a claim about the trip — it draws a dog beside
+     the pack, and a reader takes that to mean the dog is coming (user report:
+     "the dog should only be shown if the user is bringing a pet companion to
+     the trip"). A kit that still carries a leash from a previous trip is not a
+     dog on this one.
+
+     `_hasCompanionPet` is Core's ONE answer to that question (draft flags,
+     `lastApiResult`, the dog-coming control, the persisted draft, the active
+     partners) — not a second copy of the rule here, and not a name grep over the
+     gear. An EXPLICIT population may carry the flags itself (the simulator
+     projects a pack for conditions), and it is handed straight to the same
+     function. */
+  var hasPet = false;
+  try { hasPet = _hasCompanionPet(explicit ? over : undefined) === true; } catch (_) { hasPet = false; }
+
   return {
     rows: rows, byZone: byZone, totalG: totalG, count: rows.length,
+    /* Whether a companion is ON THIS TRIP — see above. */
+    hasPet: hasPet,
     /* ON YOUR BODY, not in the bag — kept OUT of `rows`, `byZone` and every
        total, and rendered as its own labelled group so the dialog shows the
        whole projected kit without inflating what is carried. */
@@ -1602,10 +1621,20 @@ function figureHtml(rows, figure, state) {
 /** The companion gear the engine files in the pack. It is a LAYER question, not
  *  a name match: `dog`/`dog-sleep` are the two layer classes the kit uses for
  *  companion gear, and a name grep (`/dog/`) would also catch a user's
- *  "Dogwood" anything. The figure appears when such a row is IN THE KIT — the
- *  decision the user made — not merely because a pet is on the crew. */
+ *  "Dogwood" anything.
+ *
+ *  AND IT IS GATED ON THE TRIP, not on the kit. The figure used to appear
+ *  whenever such a row was packed, on the argument that "the kit is the decision
+ *  the user made" — but packing a leash is not the same statement as bringing the
+ *  dog, and the figure draws a DOG BESIDE THE PACK, which a reader takes as the
+ *  latter (user report: "the dog should only be shown if the user is bringing a
+ *  pet companion to the trip"). `m.hasPet` is Core's one answer to that
+ *  question (see `buildModel`), so both the drawing AND the scene height that
+ *  pays for it go away together. The rows are still in the bag list and the
+ *  zone sums — only the figure is gated. */
 var COMPANION_LAYERS = { dog: 1, 'dog-sleep': 1 };
 function companionRows(m) {
+  if (!m || m.hasPet !== true) return [];
   return m.rows.filter(function (r) {
     return COMPANION_LAYERS[String((r && r.layer) || '').trim().toLowerCase()] === 1;
   });
@@ -2489,7 +2518,28 @@ function injectGearLoadMapStyles(doc) {
       'position:absolute;left:calc(46% + var(--glm-bw,240px) / 2 + 10px);right:var(--glm-inset);' +
       'top:calc(var(--glm-hudband,116px) / 2);bottom:calc(var(--glm-hudband,116px) / 2);' +
       'display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;' +
-      'overflow:hidden;transform:scale(var(--glm-zoom,1));transform-origin:0 50%;pointer-events:none;} ' +
+      'overflow:hidden;pointer-events:none;' +
+      /* THE FIGURES TURN WITH THE PACK. A drag rotates the rig; the figures are
+         its SIBLING (pinned by the depth test in the suite), so they inherited
+         the ZOOM but sat frozen at every angle \u2014 the body stayed exactly where
+         it was while the bag turned beside it (user report: "the human and dog
+         figures are static and cannot rotate or zoom as the backpack").
+
+         The SAME rotateX/rotateY now apply, around the PACK'S OWN AXIS rather
+         than the layer's edge: `translateX(-d) \u2026 rotate \u2026 translateX(d)` moves
+         the pivot to `x = -(bw/2 + 10px)`, which is the pack's centre in this
+         layer's coordinates \u2014 the `10px` is the very gap `left` uses above, so
+         the pivot and the anchor cannot drift apart. Rotating about the layer's
+         own origin would swing the body ACROSS the bag instead of orbiting it.
+
+         `--glm-rx`/`--glm-ry` are registered `inherits:false` (that registration
+         is what keeps the per-frame rig write off the subtree), so a sibling
+         cannot inherit them \u2014 `applyOrbit` writes them here too. */
+      'transform:scale(var(--glm-zoom,1))' +
+      'translateX(calc(-1 * (var(--glm-bw,240px) / 2 + 10px)))' +
+      'rotateX(calc(var(--glm-rx,0) * 1deg))rotateY(calc(var(--glm-ry,0) * 1deg))' +
+      'translateX(calc(var(--glm-bw,240px) / 2 + 10px));' +
+      'transform-origin:0 50%;} ' +
     '.glmpack-figures>*{pointer-events:auto;} ' +
     /* The pill sits FIRST, at the layer's LEFT edge — i.e. hard against the
        pack — so the count travels with the thing it counts. It WRAPS rather
@@ -2790,6 +2840,11 @@ function _wire() {
     if (orbitEls && orbitEls.rig && orbitEls.rig.isConnected) return orbitEls;
     orbitEls = {
       rig: root.querySelector('.glmpack-rig'),
+      /* The figures layer turns with the rig and needs its OWN rotation write —
+         see `.glmpack-figures`. It rides the same memo, and the memo's rig
+         `isConnected` guard invalidates both together because a re-render
+         replaces the whole scene. */
+      figures: root.querySelector('.glmpack-figures'),
       stage: root.querySelector('.glmpack-stage'),
       level: root.querySelector('[data-zoom-level]'),
       status: root.querySelector('[data-orbit-status]'),
@@ -2816,6 +2871,16 @@ function _wire() {
        stylesheet is animating. */
     rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
     rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
+    /* AND THE FIGURES, which are the rig's SIBLING: `--glm-rx`/`--glm-ry` are
+       registered `inherits:false` precisely so the per-frame rig write does not
+       sweep the subtree, so a sibling sees the initial value and would stand
+       still while the bag turned beside it. Two writes on two small subtrees.
+       No `zoom` here — that one IS `inherits:true` and is published on the STAGE
+       (see below), which already reaches the figures. */
+    if (els.figures) {
+      els.figures.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
+      els.figures.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
+    }
     /* The ZOOM is published on the STAGE, not on the rig, because TWO things
        scale with it: the pack and the body figures around it — on the rig alone
        the figures stayed at 100% while the pack grew. The rig reads it by
