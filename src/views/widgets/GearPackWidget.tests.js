@@ -14234,11 +14234,18 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the mounted widget can resolve a decorated checklist key for a future toggle');
   });
 
-  await tester.group('Pack summary: Print / PDF and Copy Checklist are in the shared footer', (t) => {
+  await tester.group('Pack summary: Copy Checklist is in the shared footer, and Print / PDF is gone', (t) => {
     // The shared builder owns the footer actions, so the Active Trip checklist
     // summary, the Gear Weight summary and (through the same builder) every
     // other caller get them from ONE place (user report: the Active Trip
     // summary offered only "Done" — no way to take the pack list off-device).
+    //
+    // Print / PDF was the second action and is REMOVED on user request: the
+    // standalone document it opened re-themed the dark modal for paper, and a
+    // placeholder (ghost) row was the half that never survived the trip. The
+    // control, its delegated branch and the document builder all went together —
+    // a print path nothing can reach is a second, untested projection of the
+    // pack list, which is the exact thing the shared builder exists to prevent.
     const sb = buildSandbox();
     const items = [
       { _name: 'Trail Sandals', name: 'Trail Sandals', category: 'Footwear', weight: 420, weightType: 'carry' },
@@ -14247,26 +14254,25 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const packed = { 'Trail Sandals': true, 'Puffy Jacket': true };
     const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
 
-    t.assert(html.indexOf('data-gp-summary-print') !== -1,
-      'the shared summary footer carries a Print / PDF control');
     t.assert(html.indexOf('data-gp-summary-copy') !== -1,
       'the shared summary footer carries a Copy Checklist control');
-    // The button glyphs are part of the label. A hand-written surrogate escape
-    // is easy to get wrong — \uD83D\uDEA8 is the SIREN (U+1F6A8), not the
-    // printer (U+1F5A8) — and it ships a wrong icon rather than failing loudly,
-    // so the exact codepoints are pinned here.
-    t.assert(/🖨️/.test(html) && html.indexOf('🚨') === -1,
-      'the Print control shows the printer glyph, not a mistyped escape');
+    t.assert(html.indexOf('data-gp-summary-print') === -1 && html.indexOf('Print / PDF') === -1,
+      'and carries NO Print / PDF control (removed on user request)');
     t.assert(/<div class="summary-modal-footer"><div style="display:flex; gap:8px;">/.test(html),
       'the actions sit in the footer\'s left action group, not after Done');
     t.assert(html.indexOf('gop-mcp-btn--primary') !== -1 && html.indexOf('>Done</button>') !== -1,
       'Done is still the primary footer action');
-    // The print document must never carry the app chrome it is generated from.
-    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
-    t.assert(printDoc.indexOf('<!DOCTYPE html>') === 0 && printDoc.indexOf('@page') !== -1,
-      'the print builder returns a standalone paginated document');
-    t.assert(/\.summary-modal-footer,\.gop-mcp-close\{display:none!important\}/.test(printDoc),
-      'the footer and close button are excluded from the PDF (no Print button inside a print)');
+    // The whole print path went with the control: no dead builder, no dead
+    // export, and no delegated branch a stale markup elsewhere could still hit.
+    const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+    t.assert(!/data-gp-summary-print/.test(renderSrc)
+      && !/_printPackSummaryModal|_packSummaryPrintDocumentHtml/.test(renderSrc),
+      'the print wiring, the print document builder and their exports are gone with the button');
+    // The Gear Optimizer's simulator summary keeps ITS OWN print path — a
+    // separate surface with its own rows, not this modal.
+    const gopSrc0 = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(/data-gop-print-summary/.test(gopSrc0) && /function _printPackSummary\s*\(/.test(gopSrc0),
+      'the optimizer\'s separate Print / PDF is untouched');
 
     // The copy text is projected from the SAME model the modal renders, so the
     // clipboard can never state something the visible summary doesn't.
@@ -14275,21 +14281,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the copy payload names every packed item');
     t.assert(text.indexOf('730') !== -1, 'the copy payload states the same total the modal shows');
 
-    // Wiring: a click on either control acts, and NEITHER closes the dialog
-    // (they are siblings of the close attribute, not carriers of it).
-    // The print action requires a real `window.print` — without one it is a
-    // documented no-op rather than a half-open dialog.
-    sb.sandbox.window.print = function () { sb._printed = (sb._printed || 0) + 1; };
-    const printed = [];
-    sb.sandbox.window.open = function () {
-      return {
-        document: {
-          open() {}, close() {},
-          write(d) { printed.push(d); },
-        },
-        focus() {}, print() {}, close() {},
-      };
-    };
+    // Wiring: a click on the control acts, and it does NOT close the dialog (it
+    // is a sibling of the close attribute, not a carrier of it).
     const bound = [];
     const fakeModal = {
       outerHTML: html,
@@ -14304,12 +14297,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     };
     sb.sandbox._wirePackSummaryActions(fakeRoot, { title: 'Packed Items Summary' });
     t.assert(bound.length === 1 && bound[0][0] === 'click',
-      'the actions are bound by ONE delegated click listener on the overlay');
-
-    const handler = bound[0][1];
-    handler({ target: { closest: (sel) => (sel === '[data-gp-summary-print]' ? {} : null) }, preventDefault() {} });
-    t.assert(printed.length === 1 && printed[0].indexOf('Trail Sandals') !== -1,
-      'clicking Print opens a document containing the rendered summary');
+      'the action is bound by ONE delegated click listener on the overlay');
 
     // The caller's model projection is the copy payload, so the clipboard text
     // is the model the modal rendered — not a re-scrape that could disagree.
@@ -14325,13 +14313,19 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     handler2({ target: { closest: (sel) => (sel === '[data-gp-summary-copy]' ? {} : null) }, preventDefault() {} });
     t.assert(copied !== null && copied.indexOf('Trail Sandals') !== -1 && copied.indexOf('730') !== -1,
       'clicking Copy writes the model projection (items + total) to the clipboard');
+    // A click on anything else must do nothing at all — the removed print
+    // branch used to sit on this same listener.
+    let printedAfter = 0;
+    sb.sandbox.window.print = () => { printedAfter++; };
+    handler2({ target: { closest: () => null }, preventDefault() {} });
+    t.assert(printedAfter === 0 && toasts.length === 0,
+      'an unrelated click in the modal prints nothing and copies nothing');
     return Promise.resolve().then(function () {
       t.assert(toasts.length === 1 && toasts[0].indexOf('copied') !== -1,
         'a successful copy confirms with a toast');
-      // Neither action may double as a close — the dialog stays open.
-      t.assert(html.indexOf('data-gp-summary-print') < html.indexOf('gop-mcp-btn--primary')
-        && html.indexOf('data-gp-summary-copy') < html.indexOf('gop-mcp-btn--primary'),
-        'Print and Copy are siblings of Done, not carriers of its close attribute');
+      // The action may not double as a close — the dialog stays open.
+      t.assert(html.indexOf('data-gp-summary-copy') < html.indexOf('gop-mcp-btn--primary'),
+        'Copy is a sibling of Done, not a carrier of its close attribute');
       // The widget must actually bind the shared actions, or the buttons render
       // and do nothing.
       t.assert(/import \{[^}]*_wirePackSummaryActions[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
@@ -14344,22 +14338,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
   });
 
-  await tester.group('the printed summary states every item NAME (ghosts included)', (t) => {
-    // User report: Print / PDF "is not able to export ghost items correctly, it
-    // doesn't show the name of the item".
-    //
-    // The row DID carry the name — as an inline `style="color:#fff"`, correct on
-    // the dark modal and invisible on the white sheet. The print document
-    // carries no app stylesheet, and its only name-adjacent rule
-    // (`.summary-item-row>div:last-child`) targets the ROLE side of the row, so
-    // nothing could re-theme the name: every row exported nameless. A ghost row
-    // is the loudest case because its name is the only thing that says WHICH
-    // item is a placeholder — what was left was a bare NOT-IN-CLOSET badge.
-    //
-    // The fix is vocabulary, not a colour patch: the name and its caption wear
-    // the SAME `.summary-item-name` / `.summary-item-meta` classes the
-    // optimizer's rows (and the app's `@media print` block) already re-theme, so
-    // all three print paths agree.
+  await tester.group('every summary row names its item through the shared class vocabulary', (t) => {
+    // The name a row shows is not a private detail of the shared builder. The
+    // row used to carry an inline `style="color:#fff"` — correct on the dark
+    // modal, and untouchable by the app's `@media print` block, which re-themes
+    // `.summary-item-name` / `.summary-item-meta` (the classes the optimizer's
+    // own summary rows wear) for a white sheet. A ghost row is where that
+    // mattered most: its name is the only thing that says WHICH item is a
+    // placeholder.
     const sb = buildSandbox();
     const items = [
       { _name: 'Down Parka', name: 'Down Parka', category: 'Clothing', weight: 450, weightType: 'carry', _ghost: true, _must: true },
@@ -14370,39 +14356,34 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     t.assert(/<span class="summary-item-name">Down Parka<\/span>/.test(html)
       && /<span class="summary-item-name">Puffy Jacket<\/span>/.test(html),
-      'every row names its item through the class the print styles re-theme');
+      'every row names its item through the class the shared stylesheet owns');
     t.assert(html.indexOf('color:#fff') === -1,
-      'no inline white survives on a row - an inline colour is exactly what a print stylesheet cannot beat');
+      'no inline white survives on a row - an inline colour is exactly what a stylesheet rule cannot beat');
     t.assert(/<span class="summary-item-meta">/.test(html),
-      'the caption wears the matching class, so it is re-themed with the name');
+      'the caption wears the matching class, so it is themed with the name');
+    // The ghost's name and its NOT-IN-CLOSET marker are both in the row: a
+    // placeholder that shows as a bare badge says nothing about which item it
+    // stands for.
+    const ghostRow = html.split('summary-item-row').slice(1)
+      .find((c) => c.indexOf('>Down Parka<') !== -1) || '';
+    t.assert(/summary-item-name">Down Parka</.test(ghostRow) && /gp-badge-missing/.test(ghostRow),
+      'a ghost row states its name AND carries its NOT-IN-CLOSET marker');
 
-    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
-    t.assert(/\.summary-item-name\{color:#172033!important/.test(printDoc)
-      && /\.summary-item-meta\{color:#526274!important/.test(printDoc),
-      'the print document inks the name and greys the caption for a white sheet');
-    // The ghost identity must survive as a MARKER, not as loose words: its badge
-    // chrome is an injected app stylesheet this window does not carry.
-    t.assert(/\.gp-badge-missing\{[^}]*background:#f3e8ff!important[^}]*border:1px solid #c4b5fd!important/.test(printDoc)
-      && printDoc.indexOf('NOT IN CLOSET') !== -1,
-      'a ghost row keeps a visible NOT-IN-CLOSET badge in the PDF');
-    t.assert(/\.sum-role-badge\.role-packed\{/.test(printDoc)
-      && /\.sum-role-badge\.role-worn\{/.test(printDoc)
-      && /\.sum-role-badge\.role-consumable\{/.test(printDoc),
-      'the three role pills are re-themed for paper too (their screen colours are light-on-dark)');
-
-    // The class has an owner: the app stylesheet's print block already re-themes
-    // it, which is what covers the fallback path that prints the LIVE overlay
-    // when pop-ups are blocked.
+    // One vocabulary, not two copies: the app stylesheet owns these classes, so
+    // the shared rows and the optimizer's rows cannot drift apart in print.
     const gopCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.css'), 'utf8');
+    t.assert(/\.summary-item-name \{[^}]*color: #fff/.test(gopCss)
+      && /\.summary-item-meta \{[^}]*font-size: 10px/.test(gopCss),
+      'GearOptimizerPanel.css owns both classes (it styles the shared modal too)');
     const printBlock = gopCss.slice(gopCss.lastIndexOf('@media print'));
-    t.assert(/\.summary-item-name \{ color: #172033 !important; \}/.test(printBlock),
-      'the app\'s own @media print block re-themes the same class (live-overlay fallback)');
-
-    // And the optimizer's standalone document already stated these rules - the
-    // shared summary was the only print path that had to invent its own.
+    t.assert(/\.summary-item-name \{ color: #172033 !important; \}/.test(printBlock)
+      && /\.summary-item-meta \{ color: #526274 !important; \}/.test(printBlock),
+      'and the app\'s own print block re-themes the same two classes for paper');
+    // The optimizer's summary rows are the other half of that vocabulary.
     const gopSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
-    t.assert(/\.summary-item-name\{color:#172033!important/.test(gopSrc),
-      'both print documents state one vocabulary for the same list');
+    t.assert(/<span class="summary-item-name">/.test(gopSrc)
+      && /<span class="summary-item-meta">/.test(gopSrc),
+      'the optimizer\'s summary rows wear the same two classes');
   });
 
   await tester.group('Category Distribution: the summary OWNS the dock now', (t) => {
@@ -14447,14 +14428,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(sb.sandbox._mountSummaryCategoryCard(root) === false,
       'no bridge loaded is a no-op, not a throw');
 
-    // The PDF keeps the card whole and keeps its own light-on-dark chrome: its
-    // text is light, so re-theming it for a white sheet would need every .gc-*
-    // colour overridden, while the dark block is legible as it stands.
-    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
-    t.assert(/\.gc-card\{[^}]*break-inside:avoid[^}]*page-break-inside:avoid[^}]*\}/.test(printDoc),
-      'the distribution card may not be split across printed pages');
-    t.assert(!/\.gc-card\{[^}]*background:#fff/.test(printDoc),
-      'the card keeps its own dark chrome in the PDF rather than being re-themed');
+    // The distribution card is a MOUNTED widget in a dock the summary owns, so
+    // it is never part of a copied/printed projection of this modal any more
+    // (the Print / PDF path is gone with its control) — the assertions that
+    // used to pin its PDF chrome belong to the optimizer's own print document.
 
     // Wiring: mounted on OPEN (never at build — the checklist rebuilds this
     // overlay's markup on every pack tick) and unmounted on close.

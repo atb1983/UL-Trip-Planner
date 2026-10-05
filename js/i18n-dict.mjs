@@ -1610,7 +1610,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.windShell': 'Wind Protection · {wind} of wind on the route',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
-    'widget.gearpack.printPdf': 'Print / PDF',
     'widget.gearpack.copyChecklist': 'Copy Checklist',
     'widget.gearpack.done': 'Done',
     'widget.gearpack.toastChecklistCopied': '📋 Checklist copied to clipboard!',
@@ -8031,7 +8030,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategyUltralight': 'Ultraligero',
     'widget.gearpack.overnightStatic': 'Precaución nocturna · Una capa de abrigo para la noche fresca',
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
-    'widget.gearpack.printPdf': 'Imprimir / PDF',
     'widget.gearpack.copyChecklist': 'Copiar lista de verificación',
     'widget.gearpack.done': 'Listo',
     'widget.gearpack.toastChecklistCopied': '📋 ¡Lista de verificación copiada al portapapeles!',

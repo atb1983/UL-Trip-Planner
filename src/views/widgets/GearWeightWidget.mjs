@@ -297,9 +297,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       });
       document.body.appendChild(ov);
       _gwSummaryOv = ov;
-      // Shared Print / PDF + Copy Checklist actions — the SAME wiring the
-      // Gear Pack checklist and the optimizer's own summary use, so this
-      // surface is not a third design for the same dialog.
+      // The shared Copy Checklist action — the SAME wiring the Gear Pack
+      // checklist uses, so this surface is not a second design for the same
+      // dialog.
       _wirePackSummaryActions(ov, { title: 'Packed Items Summary' });
       // The Category Distribution card — the same `.gc-card` the Gear Checklist
       // used to dock in its side column, now docked in the summary it belongs to.

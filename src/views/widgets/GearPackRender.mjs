@@ -227,13 +227,10 @@ function _tierWord(which) {
         var rowBadges = _packedRowBadges(row.item);
         // The name and its caption wear the SAME classes the optimizer's own
         // summary rows wear (`GearOptimizerPanel.css` owns them), not a private
-        // inline copy of the same values. That matters on paper: the app's
-        // `@media print` block and the standalone print document below both
-        // re-theme `.summary-item-name` to ink for a white sheet, and an inline
-        // `color:#fff` — which no stylesheet rule can beat without `!important` —
-        // printed every item name white-on-white. A ghost row, whose name is the
-        // only thing that says WHICH item is a placeholder, exported as a bare
-        // NOT-IN-CLOSET badge with a blank in front of it.
+        // inline copy of the same values. A row that carried its own inline
+        // `color:#fff` was correct on the dark modal and untouchable by the app's
+        // `@media print` block, which re-themes these two classes for a white
+        // sheet — one list, one vocabulary, whatever renders it.
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
           '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' +
@@ -302,120 +299,21 @@ function _tierWord(which) {
     return lines.join('\n');
   }
 
-  // Standalone print document for the SHARED summary. Printing the live
-  // overlay is unreliable here for the same reason the optimizer builds its
-  // own: the modal is viewport-bound and scrollable, so a print engine can
-  // capture only the visible slice of a long pack. A dedicated document drops
-  // that constraint. `modalHtml` is the caller's rendered `.pack-summary-modal`
-  // markup, so the PDF is the same projection the user was just looking at.
-  function _packSummaryPrintDocumentHtml(modalHtml, title) {
-    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<title>' + _esc(title || 'Pack Summary') + '</title>' +
-      '<style>' +
-      '@page{size:A4;margin:11mm}' +
-      'html,body{margin:0;padding:0;background:#eef3f8;color:#172033}' +
-      'body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:0}' +
-      '.gop-pack-summary-overlay{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#eef3f8!important;backdrop-filter:none!important;animation:none!important}' +
-      '.pack-summary-modal{display:block!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:0 10px 30px rgba(15,39,66,.12)!important;background:#fff!important;color:#172033!important;animation:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-      '.summary-modal-header{padding:26px 34px!important;background:linear-gradient(135deg,#102a43,#164e63)!important;border:0!important;display:flex!important;align-items:flex-start!important}' +
-      '.summary-modal-title{color:#fff!important;font-size:21px!important;line-height:1.25!important;display:flex!important;flex-direction:column!important;gap:12px!important}' +
-      '.summary-modal-title>span:first-child{font-family:Sora,Inter,system-ui,sans-serif;font-size:22px!important;font-weight:900!important;letter-spacing:-.02em!important}' +
-      '.summary-strategy-badge{color:#e6f7f5!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.28)!important;font-size:10px!important;width:fit-content!important}' +
-      '.summary-metrics-ribbon{padding:16px 34px!important;background:#f5f8fc!important;border-bottom:1px solid #d8e2ef!important;display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:10px!important}' +
-      '.summary-metric-box{background:#fff!important;border:1px solid #d8e2ef!important;border-radius:10px!important;padding:10px 12px!important;min-height:54px!important}' +
-      '.summary-metric-box:last-child{background:#e8f7f4!important;border-color:#9bd8cf!important}' +
-      '.sum-metric-lbl{color:#526274!important;font-size:8px!important;letter-spacing:.08em!important}.sum-metric-val{color:#172033!important;font-size:16px!important;font-weight:900!important}' +
-      '.summary-modal-body{display:flex!important;flex-direction:column!important;gap:14px!important;padding:22px 34px 30px!important;overflow:visible!important;max-height:none!important;color:#172033!important}' +
-      '.summary-cat-section{background:#fff!important;border:1px solid #d8e2ef!important;border-radius:12px!important;break-inside:avoid;page-break-inside:avoid;margin:0!important;overflow:hidden!important}' +
-      '.summary-cat-head{padding:10px 14px!important;background:#edf5f7!important;border-bottom:1px solid #d8e2ef!important;color:#164e63!important;font-size:12px!important}' +
-      '.summary-cat-items{padding:7px 14px!important;display:flex!important;flex-direction:column!important;gap:0!important}' +
-      '.summary-item-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:8px 0!important;border-bottom:1px solid #e8eef4!important;break-inside:avoid;page-break-inside:avoid;color:#172033!important}' +
-      '.summary-item-row:last-child{border-bottom:0!important}.sum-item-left{gap:10px!important}.summary-item-visual{width:30px!important;height:30px!important;flex-basis:30px!important;border-radius:7px!important;background:#eef5f7!important}' +
-      // The item NAME and its caption are re-themed for paper by the same class
-      // rules the optimizer's standalone document and the app's `@media print`
-      // block use — one vocabulary for one list. This window carries no app
-      // stylesheet, so without these two the name kept its screen colour (white)
-      // over a white sheet and every row exported nameless.
-      '.summary-item-name{color:#172033!important;font-weight:800!important;font-size:11.5px!important}.summary-item-meta{color:#526274!important;font-size:9.5px!important}' +
-      // The role pill and the pack badges are also injected app styles, absent
-      // here. A ghost row's whole identity is its NOT-IN-CLOSET badge, so it has
-      // to survive as a MARKER on paper, not as loose words between two blanks.
-      '.sum-role-badge{font-size:8px!important;border-radius:999px!important;padding:1px 6px!important;border:1px solid #cbd5e1!important}' +
-      '.sum-role-badge.role-packed{color:#0369a1!important;background:#e0f2fe!important;border-color:#7dd3fc!important}' +
-      '.sum-role-badge.role-worn{color:#047857!important;background:#d1fae5!important;border-color:#6ee7b7!important}' +
-      '.sum-role-badge.role-consumable{color:#b45309!important;background:#fef3c7!important;border-color:#fcd34d!important}' +
-      '.summary-item-row .gp-badge{font-size:8px!important;border-radius:999px!important;padding:1px 6px!important;margin-left:4px!important;display:inline-block!important}' +
-      '.gp-badge-missing{color:#6d28d9!important;background:#f3e8ff!important;border:1px solid #c4b5fd!important}' +
-      '.gp-badge-rec,.gp-badge-must{color:#b45309!important;background:#fef3c7!important;border:1px solid #fcd34d!important}' +
-      '.summary-item-row>div:last-child{color:#172033!important}' +
-      // The Category Distribution card keeps its OWN dark chrome in the PDF
-      // rather than being re-themed: its text is light, so surviving a white
-      // sheet would mean overriding every `.gc-*` colour, while the dark block
-      // is legible as it stands — and this document already sets
-      // `print-color-adjust:exact`, so the gradient prints. Only what a page
-      // break or a hover could damage is neutralised.
-      '.gc-card{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important;transition:none!important;overflow:hidden!important}' +
-      // The footer is app chrome (Print / Copy / Done) — never part of the PDF.
-      '.summary-modal-footer,.gop-mcp-close{display:none!important}' +
-      '</style></head><body>' + (modalHtml || '') + '</body></html>';
-  }
-
-  // Print action for the shared summary. Prefers a standalone print document;
-  // falls back to printing the live overlay when pop-ups are blocked, and
-  // restores whatever hidden state it found.
-  function _printPackSummaryModal(modalEl, title) {
-    if (typeof window === 'undefined' || typeof window.print !== 'function') return;
-    var pw = null;
-    if (typeof window.open === 'function') {
-      try { pw = window.open('', '_blank', 'width=900,height=1200'); } catch (_) { pw = null; }
-    }
-    if (pw && pw.document && typeof pw.document.write === 'function') {
-      try {
-        pw.document.open();
-        pw.document.write(_packSummaryPrintDocumentHtml(modalEl ? modalEl.outerHTML : '', title));
-        pw.document.close();
-        if (typeof pw.focus === 'function') pw.focus();
-        pw.print();
-        return;
-      } catch (_) {
-        try { if (pw.close) pw.close(); } catch (_) {}
-      }
-    }
-    if (!modalEl) { window.print(); return; }
-    var doc = window.document;
-    var wasHidden = modalEl.hasAttribute('hidden');
-    modalEl.removeAttribute('hidden');
-    var restored = false;
-    var cleanup = function () {
-      if (restored) return;
-      restored = true;
-      if (typeof window.removeEventListener === 'function') window.removeEventListener('afterprint', cleanup);
-      if (wasHidden) modalEl.setAttribute('hidden', '');
-    };
-    if (typeof window.addEventListener === 'function') window.addEventListener('afterprint', cleanup);
-    try { window.print(); } catch (_) { cleanup(); return; }
-    if (typeof window.addEventListener !== 'function') cleanup();
-  }
-
-  // Wire the shared summary's Print / Copy actions inside `root`. Both are
-  // bound by delegated click on the modal itself, so a surface that re-renders
-  // its markup (or teleports the overlay to <body>) never needs re-binding.
-  // `getText` supplies the copy payload; when omitted the text is read back
-  // from the rendered modal, which keeps the clipboard equal to the view.
+  // Wire the shared summary's Copy action inside `root`. Bound by delegated
+  // click on the modal itself, so a surface that re-renders its markup (or
+  // teleports the overlay to <body>) never needs re-binding. `getText` supplies
+  // the copy payload; when omitted the text is read back from the rendered
+  // modal, which keeps the clipboard equal to the view.
   function _wirePackSummaryActions(root, opts) {
     if (!root || typeof root.addEventListener !== 'function') return;
     opts = opts || {};
     root.addEventListener('click', function (e) {
       var t = e && e.target;
       if (!t || typeof t.closest !== 'function') return;
-      var modal = typeof root.querySelector === 'function' ? root.querySelector('.pack-summary-modal') : null;
-      if (t.closest('[data-gp-summary-print]')) {
-        if (typeof e.preventDefault === 'function') e.preventDefault();
-        _printPackSummaryModal(modal, opts.title);
-        return;
-      }
       if (t.closest('[data-gp-summary-copy]')) {
         if (typeof e.preventDefault === 'function') e.preventDefault();
+        // The DOM read-back fallback needs the modal, and only this branch does.
+        var modal = typeof root.querySelector === 'function' ? root.querySelector('.pack-summary-modal') : null;
         var text = typeof opts.getText === 'function' ? opts.getText() : _summaryModalText(modal);
         if (!text) return;
         var done = function () {
@@ -511,14 +409,20 @@ function _tierWord(which) {
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
       '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
       metrics + '<div class="summary-modal-body">' + body + '</div>' + catHost +
-      // Footer actions. Print / PDF and Copy Checklist are NOT optional
-      // chrome here — a pack summary you cannot take off the device is half a
-      // feature, and this modal is the one a user opens mid-trail to read what
-      // they are carrying (user report: the Active Trip summary offered only
-      // "Done"). Both act on the SAME model this modal rendered, so the
-      // exported document can never state something the view didn't.
+      // Footer actions. Copy Checklist is NOT optional chrome here — a pack
+      // summary you cannot take off the device is half a feature, and this modal
+      // is the one a user opens mid-trail to read what they are carrying (user
+      // report: the Active Trip summary offered only "Done"). It acts on the SAME
+      // model this modal rendered, so the copied text can never state something
+      // the view didn't.
+      //
+      // Print / PDF was here too and is GONE on user request: the standalone
+      // document it built re-themed the dark modal for paper, and a placeholder
+      // (ghost) row was the half that never survived the trip — the export is
+      // not offered rather than offered wrong. The Gear Optimizer's own
+      // simulator summary keeps its separate Print / PDF, which renders from its
+      // own rows; the checklist/weight modal has no print path left to mislead.
       '<div class="summary-modal-footer"><div style="display:flex; gap:8px;">' +
-        '<button type="button" class="gop-mcp-btn" data-gp-summary-print style="max-width:130px;">🖨️ ' + _tR('widget.gearpack.printPdf', 'Print / PDF') + '</button>' +
         '<button type="button" class="gop-mcp-btn" data-gp-summary-copy style="max-width:140px;">📋 ' + _tR('widget.gearpack.copyChecklist', 'Copy Checklist') + '</button>' +
       '</div>' +
       '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" ' + closeAttr + ' style="max-width:100px;">' + _tR('widget.gearpack.done', 'Done') + '</button></div></div>';
@@ -2158,4 +2062,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
+export { _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
