@@ -162,7 +162,8 @@ Links are pre-seeded with the observer's location, date, and target name. The po
 | OpenWeatherMap weather | `sunrise`, `sunset`, `moonrise`, `moonset`, `moonPhase` | `WeatherService` + `SkyDataService.readSkyData()` |
 | IPGeolocation Astronomy API | `sun_azimuth`, `sun_altitude`, `solar_noon`, `day_length`, `moon_azimuth`, `moon_altitude`, `moon_distance`, `moon_illumination_percentage`, `moon_angle`, twilight windows, `night_begin`, `night_end`, `mid_night` | **Currently ignored except for eclipses** |
 | `LunarUtils` / `EnvironmentUtils` | Moon phase name, illumination, rise/set | Already wired into `SkyDataService` |
-| astronomy-engine | Eclipses, meteor showers, planet conjunctions | `_computeRealUpcomingEvents()` |
+| astronomy-engine | Eclipses, moon phases, planet conjunctions | `computeRealUpcomingEvents()` |
+| Built-in almanac (no provider, no API key) | Meteor-shower annual peaks | `computeMeteorShowerEvents()` — pure date arithmetic, computed unconditionally so showers survive when `astronomy-engine` is unavailable or its search throws |
 | NASA NeoWs | NEO close approaches | `fetchEvents()` |
 
 ### New data required for the Observation Planner
