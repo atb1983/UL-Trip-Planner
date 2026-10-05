@@ -552,6 +552,75 @@ async function runTests() {
       'the promising empty copy is replaced rather than promised');
   });
 
+  await tester.group('a row says WHY it is on the list, ranked, in ALL THREE its parts', (t) => {
+    // User request: "show other recommendations that are not already in the
+    // checklist … or maybe show some optional elements for safety reasons, or
+    // maybe just show what extra recommendations were added to the checklist due
+    // to weather triggers i.e. we added a rain shell because the rainy
+    // probability during the trip was 48%".
+    //
+    // These rows are the HOST's shape (`{name, cat, wt, must, rec, why,
+    // trigger}`) mounted through the real `mountGearPackAdvice`, so this is the
+    // only place that exercises `_groupStarters` CARRYING the two new fields —
+    // a grouped model handed straight to the renderer skips that step.
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    const rows = [
+      { name: 'Sun Cap', cat: 'Accessories', wt: 40, must: false, rec: true,
+        why: 'Overnight Precaution · One warm layer for the cool evening' },
+      { name: 'Mobile Phone', cat: 'Essentials', wt: 220, must: false, rec: false,
+        why: 'Essentials Required · Phone for this route' },
+      { name: 'Rain Shell', cat: 'Clothing', wt: 320, must: true, rec: false,
+        why: 'Weather Precaution · Rain chance 48% protection', trigger: 'weather' },
+      { name: 'Merino Base Layer', cat: 'Clothing', wt: 220, must: true, rec: false,
+        why: 'Required · You need to wear this' }
+    ];
+    sb.mountGearPackAdvice(dock, { starters: rows });
+    t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 3,
+      'three categories are offered (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
+
+    const cats = () => [].slice.call(dock.querySelectorAll('[data-gpa-starter]'));
+    const names = () => [].slice.call(dock.querySelectorAll('.gpa-item-name')).map((e) => e.textContent);
+    const chipFor = (cat) => cats().filter((c) => c.textContent.indexOf(cat) !== -1)[0];
+
+    // The default selection is the LARGEST category, so Clothing (2 rows) is open
+    // and its rows must arrive RANKED — the forecast-required one FIRST.
+    t.assert(names().join('|') === 'Rain Shell|Merino Base Layer',
+      'the open category lists its rows ranked, required-and-forecast first (got ' + names().join('|') + ')');
+
+    const why = () => [].slice.call(dock.querySelectorAll('.gpa-item-why')).map((e) => e.textContent);
+    t.assert(why().length === 2 && why()[0].indexOf('Rain chance 48%') !== -1,
+      'every row states the engine\u2019s OWN reason, and the forecast row quotes the measured rain chance');
+    t.assert(why().length === 2 && why()[1].indexOf('You need to wear this') !== -1,
+      'the second row carries its own, different sentence — one sentence is not copied down the list');
+
+    const tags = () => [].slice.call(dock.querySelectorAll('.gpa-item-tag')).map((e) => e.textContent);
+    t.assert(tags().length === 2 && tags()[0] === 'RECOMMENDED' && tags()[1] === 'RECOMMENDED',
+      'both rows carry the engine\u2019s own REQUIRED tier word (got ' + tags().join(',') + ')');
+
+    const fc = dock.querySelectorAll('.gpa-item-fc');
+    t.assert(fc.length === 1 && fc[0].textContent === 'Forecast',
+      'and ONLY the forecast-added row carries the Forecast mark (got ' + fc.length + ')');
+
+    // The OPTIONAL extra, which the user asked to be able to see for what it is.
+    chipFor('Accessories').dispatch('click');
+    t.assert(names().join('|') === 'Sun Cap',
+      'the optional category opens on its own row (got ' + names().join('|') + ')');
+    t.assert(dock.querySelectorAll('.gpa-item-tag--opt').length === 1,
+      'an OPTIONAL extra is labelled with the engine\u2019s word, not merely tinted');
+    t.assert(dock.querySelectorAll('.gpa-item-fc').length === 0,
+      'and a row the weather did not add carries no forecast mark');
+
+    // An UNTIERED row still explains itself, and is given no invented severity.
+    chipFor('Essentials').dispatch('click');
+    t.assert(names().join('|') === 'Mobile Phone' && dock.querySelectorAll('.gpa-item-tag').length === 0,
+      'an untiered row keeps its reason and gets no badge the engine never specified');
+    const lastWhy = dock.querySelector('.gpa-item-why');
+    t.assert(!!lastWhy && lastWhy.textContent.indexOf('Phone for this route') !== -1,
+      '…and it still says why it is there');
+  });
+
   return tester.report();
 }
 

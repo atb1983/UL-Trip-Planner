@@ -207,9 +207,31 @@ function _wtCellHtml(wt) {
  * hand-written category list here is a second vocabulary, which is the class of
  * bug this repo keeps measuring.
  *
- * @param {Array} rows — `{name, cat, wt, must, rec}` from the host.
+ * @param {Array} rows — `{name, cat, wt, must, rec, why, trigger}` from the host.
  * @returns {Array} ordered `{key, cat, label, items: [...]}` groups.
  */
+/**
+ * The order ONE category's rows are listed in.
+ *
+ * The list used to arrive in whatever order the engine emitted its layers,
+ * which put a "just in case" optional extra beside the base kit and left the
+ * reader to work out which rows mattered. The rank is built from the engine's
+ * OWN severity — the REQUIRED tier first, then a row it never tiered, then the
+ * OPTIONAL extra — and inside a tier the rows this trip's FORECAST added lead,
+ * because those are the ones the weather put on the list. Nothing here decides
+ * a tier; it only sorts by the one the row already carries.
+ *
+ * `Array.prototype.sort` is stable, so rows of equal rank keep the engine's own
+ * order rather than a new, arbitrary one. Applied where the list is RENDERED
+ * (`_starterItemsHtml`), so the hosted path and a model handed straight to the
+ * renderer cannot disagree about the order.
+ */
+function _starterRank(it) {
+  var row = it || {};
+  var tier = row.must ? 0 : (row.rec ? 2 : 1);
+  return tier * 2 + (row.trigger === 'weather' ? 0 : 1);
+}
+
 function _groupStarters(rows) {
   var list = Array.isArray(rows) ? rows : [];
   var order = null;
@@ -232,7 +254,14 @@ function _groupStarters(rows) {
       name: row.name,
       wt: Number(row.wt) || 0,
       must: row.must === true,
-      rec: row.rec === true
+      rec: row.rec === true,
+      // The row's OWN sentence, written by the code that produced its tier, and
+      // the engine's token for WHY the layer was required. Neither is composed
+      // here: the card explains the row, it does not re-derive it. The trigger is
+      // carried AS the engine wrote it — one field with one meaning, interpreted
+      // in the one place that renders it.
+      why: typeof row.why === 'string' ? row.why : '',
+      trigger: typeof row.trigger === 'string' ? row.trigger : ''
     });
   }
   keys.sort(function (a, b) {
@@ -459,9 +488,61 @@ function _stateNote(mode) {
  * alone was a NUMBER where the user had been asked to make a decision: "3" does
  * not say whether one of the three is the 1.4 kg shelter they already own.
  */
+/**
+ * What a starter row says BESIDE its name: why the trip asks for it.
+ *
+ * The block used to be name + grams and nothing else, so a "just in case"
+ * optional layer and a piece of mandatory kit read identically, and the reason
+ * the engine put the row on the list — the cold ladder, the forecast, a night
+ * out — was nowhere on the card (user report: "show other recommendations that
+ * are not already in the checklist … or maybe show some optional elements for
+ * safety reasons, or maybe just show what extra recommendations were added to
+ * the checklist due to weather triggers i.e. we added a rain shell because the
+ * rainy probability during the trip was 48%").
+ *
+ * Every part of it is engine data, already in both locales or already written by
+ * the owner that produced the row:
+ *   • the TIER word is the engine's own vocabulary (`tagRec` / `tagOpt`, the same
+ *     two keys the pack rows' badges use), so a row cannot be labelled a
+ *     severity its badge disagrees with;
+ *   • the FORECAST tag is the plan's own trigger for that layer, not a guess made
+ *     from the sentence below it;
+ *   • the sentence is the row's OWN `_reason`, written where the row was built.
+ *
+ * Nothing is composed here — the card explains a row, it does not re-derive one.
+ *
+ * @param {object} it — one group item.
+ * @returns {string} the markup, or '' for a row with nothing to add.
+ */
+function _starterMetaHtml(it) {
+  var row = it || {};
+  var why = typeof row.why === 'string' ? row.why : '';
+  var tag = row.must
+    ? { cls: 'rec', text: _t('widget.gearpack.v2.tagRec', 'RECOMMENDED') }
+    : (row.rec ? { cls: 'opt', text: _t('widget.gearpack.v2.tagOpt', 'OPTIONAL') } : null);
+  var forecast = row.trigger === 'weather';
+  if (!tag && !why && !forecast) return '';
+  var meta = '';
+  // Order is rank: the tier first (the row's severity), then WHY the weather put
+  // it here, then the engine's own sentence saying what the weather was.
+  if (tag) {
+    meta += '<span class="gpa-item-tag gpa-item-tag--' + tag.cls + '">' + _esc(tag.text) + '</span>';
+  }
+  if (forecast) {
+    meta += '<span class="gpa-item-fc">' + _esc(_t('widget.gearPack.advice.forecastTag', 'Forecast')) + '</span>';
+  }
+  if (why) meta += '<span class="gpa-item-why">' + _esc(why) + '</span>';
+  return '<span class="gpa-item-meta">' + meta + '</span>';
+}
+
 function _starterItemsHtml(group) {
-  var items = (group && Array.isArray(group.items)) ? group.items : [];
+  // A COPY, ranked: the order rows are LISTED in is a render decision (the
+  // engine's own order carries no claim the user can see), and the group's array
+  // is also what the write consumes — so ranking in place would silently reorder
+  // what a press adds.
+  var items = (group && Array.isArray(group.items)) ? group.items.slice() : [];
   if (!items.length) return '';
+  items.sort(function (a, b) { return _starterRank(a) - _starterRank(b); });
   // EVERY item, not a capped preview. The cap was measured against a block that
   // showed all five categories at once: 13 rows rendered as **five
   // content-width columns** that wrapped into three ragged rows, with five
@@ -482,6 +563,7 @@ function _starterItemsHtml(group) {
       // not.)
       + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
       + _wtCellHtml(it.wt)
+      + _starterMetaHtml(it)
       + '</li>';
   }
   return '<ul class="gpa-items" id="' + _esc(_itemsId()) + '">' + rows + '</ul>';
@@ -654,6 +736,53 @@ function _gpaHeadHtml(m) {
  * strings are static, so the head is not part of the update at all beyond its
  * mode caption.
  */
+/**
+ * The COMPLETE-list state: the engine found nothing this trip asks for that the
+ * checklist cannot answer.
+ *
+ * The card had no words for this. With no starter rows it fell through to the
+ * same "Nothing worth swapping" box a MANUAL pack gets — a different fact
+ * (a manual pack has no recommendation list to be missing) rendered as the same
+ * sentence, so the one screen where the user's next move is obvious read as a
+ * dead end. An auto mode with an empty list means every recommendation IS on
+ * the checklist (user: "all recommendations were added to your checklist, you
+ * can pack them all").
+ *
+ * So the state is stated and the move is offered, through the SAME bulk writer
+ * the Edit Pack footer already uses (`packAll` on the checklist owner) — the
+ * card is a second CALLER of one write, never a second writer. `primary` steps
+ * the button back to the ghost treatment when the card also carries Ultralight's
+ * Replace, which is the same one-primary-button rule the starter block follows.
+ *
+ * @param {object} m — the advice model.
+ * @param {{primary?: boolean}} [opts]
+ * @returns {string} the markup, or '' when this is not the state.
+ */
+function _allAddedHtml(m, opts) {
+  if (!m || m.mode === 'manual' || m.needsForecast) return '';
+  if ((m.starters || []).length) return '';
+  // An empty pack is the EMPTY state's business, not this one's — "pack them
+  // all" over nothing packed is a suggestion, not the completion it claims.
+  if ((Number((m.progress || {}).packed) || 0) <= 0) return '';
+  var o = opts || {};
+  return '<div class="gpa-block gpa-done">'
+    // Mode-NEUTRAL wording, and that is a decision rather than a shrug: this
+    // block renders while the pack is Recommended AND while it is Ultralight, so
+    // naming either mode's list here would state the other one
+    // (`audit:pack-mode-copy` measures exactly that class).
+    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.allAddedTitle',
+      'Nothing left to add')) + '</div>'
+    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.allAddedHint',
+      'Every item this trip asks for is already on your checklist.')) + '</p>'
+    + '<div class="gpa-acts"><button type="button" class="'
+    + (o.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
+    + '" data-gpa-pack-all aria-label="' + _esc(_t('widget.gearPack.advice.packAllTip',
+      'Pack every item on this checklist')) + '" title="' + _esc(_t('widget.gearPack.advice.packAllTip',
+      'Pack every item on this checklist')) + '">'
+    + _esc(_t('widget.gearPack.advice.packAll', 'Pack them all')) + '</button></div>'
+    + '</div>';
+}
+
 function _gpaBodyHtml(m) {
   var body;
   var packed = Number((m.progress || {}).packed) || 0;
@@ -669,6 +798,13 @@ function _gpaBodyHtml(m) {
   // first item is packed (see `_startersHtml`). It is empty only when the pack
   // already holds everything the engine asked for.
   var starters = _startersHtml(m, starterOpts);
+  // The complete-list state COMPOSES with the two branches below rather than
+  // replacing one of them: "nothing left to add" and "no trade to offer" are
+  // two different answers to two different questions, and the second is the
+  // engine's own comparison, not something this block may swallow. It cannot
+  // coincide with `starters` — it only renders when the list is empty — so the
+  // two never stack.
+  var allAdded = _allAddedHtml(m, { primary: !deltaApplies });
   if (packed <= 0) {
     // The empty state is its OWN copy, not the hero's count restated: the card
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
@@ -705,14 +841,14 @@ function _gpaBodyHtml(m) {
     // three items read as "the lightest option" the moment ONE of them was
     // ticked. `_strategyModeDelta`'s own note already says what the honest
     // report is: the two modes agree here.
-    body = starters + '<div class="gpa-empty">'
+    body = starters + allAdded + '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.setHint',
         'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.')) + '</p>'
       + '</div>';
   } else {
     var note = _stateNote(m.mode);
-    body = starters + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
+    body = starters + allAdded + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
   }
 
   // The recovery is the card's, and it is persistent rather than a one-render
@@ -800,6 +936,39 @@ function applyGearPackAdviceStarters(group) {
 }
 
 /**
+ * Pack every item on the checklist — the complete-list state's single write.
+ *
+ * It goes through the SAME `packAll` the Edit Pack footer's bulk write uses, so
+ * there is one write with two callers rather than a second path that could
+ * disagree about ghosts, worn layers or Counts-As. The snapshot is taken FIRST,
+ * exactly like the card's other bulk writes: this is the one write that can move
+ * dozens of rows, and the one-shot Undo has to exist before the first of them.
+ *
+ * @returns {number} how many rows the write added.
+ */
+function packAllGearFromAdvice() {
+  try { _setPackPreApply(); } catch (_) {}
+  var n = 0;
+  try {
+    var result = gearPackChecklistMutation('packAll', {});
+    n = (result && Number(result.count)) || 0;
+  } catch (_) { n = 0; }
+  try {
+    if (window.globalShowToast) {
+      // The footer's own words and count, so the two surfaces cannot describe
+      // the same write with two vocabularies.
+      window.globalShowToast(
+        _t('widget.gearpack.modal.packAll', 'Pack All'),
+        n > 0
+          ? _t('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: n })
+          : _t('widget.gearpack.modal.noItems', 'No items in your checklist yet.')
+      );
+    }
+  } catch (_) {}
+  return n;
+}
+
+/**
  * The card node inside its dock, or null.
  *
  * The guard asks the DOM rather than only a memo: the dock is emptied outright
@@ -884,6 +1053,17 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       // The category is spent: its rows are in the checklist now, so leaving the
       // selection on it would show a list the user has already taken.
       _starterSelKey = null;
+      repaint();
+    });
+  }
+  // The complete-list write. Bound unconditionally — `_gpaCard` only finds it
+  // when that state rendered it, so there is never a control here that writes a
+  // list the user cannot see.
+  var packAllBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-pack-all]') : null;
+  if (packAllBtn && packAllBtn.addEventListener) {
+    packAllBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      packAllGearFromAdvice();
       repaint();
     });
   }
