@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f41a840e134dcedc",
+      "dest": "a6ac97c74f87f5ac",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -59,7 +59,7 @@
         "src/components/TripCombinedPicker.mjs": "c940afbb9db6ae46",
         "src/components/TripCommonCard.html": "ccd2227b8d345f0e",
         "src/components/TripDatePicker.mjs": "d0fc58b9fdb9752b",
-        "src/components/TripDialerCompanionCard.mjs": "76818910494f8f86",
+        "src/components/TripDialerCompanionCard.mjs": "4b9b9c5ec1c15c03",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
         "src/components/TripMapPreviewCard.mjs": "c0924e8af34223a7",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "606805e66811359e",
+      "dest": "3a7e6f9f74f74659",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }

@@ -845,3 +845,32 @@ test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', 
   assert.match(html, /<strong class="br-tp-val" title="—">—<\/strong>/,
     'the controls remain, showing no measurement rather than a fabricated one');
 });
+
+test('TripDialerCompanionCard: the Water cell carries the real estimate (regression)', () => {
+  // The cell read "—" for every user, forever, while the hydration seam was
+  // right there returning litres. `_trailWater` computed `drank` and then tested
+  // `isFinite(dranked)` — a name that exists nowhere. This file is a module, so
+  // that ReferenceError was thrown and caught by the function's own
+  // `catch { return null; }`, which turned "the code is broken" into the same
+  // quiet placeholder used for "there is no data".
+  //
+  // The `—` above (no seam at all) and the `—` here (seam present, code
+  // throwing) were indistinguishable to every reader. This test pins the
+  // difference.
+  const w = onTrailWindow(); // hydration bridge returns totalWater 9.4
+  const planned = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: w.__tdWeatherService.getWeatherData() },
+  }));
+  const waterCell = (planned.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  assert.equal(waterCell, '9.4 L planned',
+    'the Water cell states the planned litres from the hydration seam');
+
+  // "Left" only when the trip records what was drunk.
+  const drank = withWindow(onTrailWindow(), () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT, waterConsumed: 4.4 }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  assert.equal(leftCell, '5 L left', 'a recorded consumption turns the plan into what is left');
+});

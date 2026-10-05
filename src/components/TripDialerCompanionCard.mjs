@@ -348,11 +348,23 @@ function _trailWater(draft) {
     if (!r || typeof r.totalWater !== 'number' || !isFinite(r.totalWater)) return null;
     var planned = Math.round(r.totalWater * 10) / 10;
     var drank = Number(draft && (draft.waterConsumed != null ? draft.waterConsumed : draft.waterLiters));
-    if (isFinite(dranked) && drank >= 0 && drank < planned) {
+    if (isFinite(drank) && drank >= 0 && drank < planned) {
       return { planned: planned, left: Math.round((planned - drank) * 10) / 10 };
     }
     return { planned: planned, left: null };
-  } catch (_) { return null; }
+  } catch (e) {
+    // Do NOT swallow this silently. The bare `catch (_) { return null; }` that
+    // stood here is what let a one-character typo (`isFinite(dranked)`, a name
+    // that exists nowhere) hide for so long: in a module — i.e. strict mode —
+    // that ReferenceError was caught, the Water cell fell back to its "—"
+    // placeholder, and nothing anywhere said why. A placeholder that means
+    // "the seam failed" must not be indistinguishable from one that means
+    // "there is no data", so the failure is announced.
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[TripDialerCompanion] water estimate unavailable:', (e && e.message) ? e.message : e);
+    }
+    return null;
+  }
 }
 
 // Minutes → "1h 24m" / "45m", the one duration shape this card uses. The unit
