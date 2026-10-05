@@ -1543,6 +1543,51 @@ function _wireWidgetFullPanelClicks() {
  * @param {string} widgetName — the data-widget name (e.g. "Forecast", "Achievements")
  * @returns {boolean} — true if a panel was opened
  */
+/**
+ * Does this widget have a Full variant that opens in the right panel?
+ *
+ * THE PREDICATE `globalOpenWidgetFullPanel` already answers by side effect, so
+ * asking it a question meant firing an open. This is the same resolution
+ * REPEATED as a pure question, and it is deliberately scoped to steps 2 and 3
+ * of that function — the two that look for a `<Widget>Full` variant:
+ *
+ *   2. WidgetRegistry has meta + a mountable widget named `<Name>Full`,
+ *   3. a legacy `window.mount<Name>Full` function exists.
+ *
+ * Step 1 (`PANEL_MAP`) is EXCLUDED on purpose. Those widgets open a dedicated
+ * inspector panel that is not their Full variant — Weather opens the weather
+ * detail panel, SavedRoutes the routes library — and several already own a
+ * rail entry that opens the same panel. Showing a "full view" button on them
+ * would promise the Full widget and deliver something else.
+ *
+ * The consumer is the widget header's expand button, which is rendered only
+ * when this returns true, so a widget without a Full variant never gets a
+ * dead affordance. Kept next to `globalOpenWidgetFullPanel` on purpose: the
+ * two must agree about what "full" means, so they live in one file and the
+ * exclusion above is the one place that says otherwise.
+ *
+ * @param {string} widgetName
+ * @returns {boolean}
+ */
+function globalHasWidgetFullPanel(widgetName) {
+  if (!widgetName || typeof window === 'undefined') return false;
+  // Step 2 — registry Full variant.
+  var fullName = widgetName + 'Full';
+  try {
+    if (window.WidgetRegistry &&
+        typeof window.WidgetRegistry.hasMeta === 'function' &&
+        window.WidgetRegistry.hasMeta(fullName)) {
+      var fullWidget = window.WidgetRegistry.get(fullName);
+      if (fullWidget && typeof fullWidget.mount === 'function') return true;
+    }
+  } catch (_) { /* fall through to step 3 */ }
+  // Step 3 — legacy convention mount function.
+  try {
+    if (typeof window['mount' + fullName] === 'function') return true;
+  } catch (_) { /* no */ }
+  return false;
+}
+
 function globalOpenWidgetFullPanel(widgetName, extraProps) {
   if (!widgetName || typeof window === 'undefined') return false;
   extraProps = extraProps || {};
@@ -1635,6 +1680,7 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
 
 if (typeof window !== 'undefined') {
   window.globalOpenWidgetFullPanel = globalOpenWidgetFullPanel;
+  window.globalHasWidgetFullPanel = globalHasWidgetFullPanel;
   // B12 test hook — empty-state sync is exposed so the test suite can
   // exercise the fCount===0 && sCount===0 branch directly.
   window._syncDashboardEmptyState = _syncDashboardEmptyState;

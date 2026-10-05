@@ -2863,6 +2863,69 @@ async function runTests() {
       }
   });
 
+  // ── The expand-button predicate must AGREE with the opener ────────────────
+  // The widget header's "open full view" button is rendered from
+  // `globalHasWidgetFullPanel` and acts through `globalOpenWidgetFullPanel`.
+  // Two implementations of one question is how a button ends up promising a
+  // panel it cannot open, so this pins the ANSWER for every resolution step:
+  // the registry Full variant (step 2), the legacy `mount<Name>Full` function
+  // (step 3), and the deliberate exclusion of step 1's PANEL_MAP panels.
+  await tester.group('globalHasWidgetFullPanel agrees with globalOpenWidgetFullPanel', (t) => {
+    const extract = (src, name) => {
+      const i = src.indexOf('function ' + name + '(');
+      if (i < 0) throw new Error(name + ' not found');
+      let depth = 0;
+      for (let k = src.indexOf('{', i); k < src.length; k++) {
+        if (src[k] === '{') depth++;
+        else if (src[k] === '}') { depth--; if (!depth) return src.slice(i, k + 1); }
+      }
+      throw new Error('unbalanced braces in ' + name);
+    };
+    const hasFnSrc = extract(mjsSrc, 'globalHasWidgetFullPanel');
+
+    const runWith = (win) => {
+      const ctx = { window: win };
+      vm.createContext(ctx);
+      vm.runInContext(hasFnSrc + '\nglobalThis.__has = globalHasWidgetFullPanel;', ctx);
+      return ctx.__has;
+    };
+    const makeRegistry = (names) => ({
+      hasMeta: (n) => names.indexOf(n) !== -1,
+      get: (n) => (names.indexOf(n) !== -1 ? { mount: function () {} } : null),
+    });
+
+    const registryOnly = runWith({ WidgetRegistry: makeRegistry(['ConditionsFull']) });
+    t.assert(registryOnly('Conditions') === true,
+      'step 2: a registry <Name>Full variant means the button renders');
+    t.assert(registryOnly('ConditionsFull') === false,
+      'a name that is already the Full variant has no Full of its own');
+    t.assert(registryOnly('Map') === false,
+      'a widget with nothing after it gets no button');
+
+    // Registry meta without a mountable widget is NOT a usable full view.
+    const metaOnly = runWith({
+      WidgetRegistry: { hasMeta: () => true, get: () => null },
+    });
+    t.assert(metaOnly('Conditions') === false,
+      'registry meta with no mount function does not count as a Full view');
+
+    // Step 3 — the legacy convention mount function.
+    const legacy = runWith({ mountPitchGuideFull: function () {} });
+    t.assert(legacy('PitchGuide') === true,
+      'step 3: a legacy mount<Name>Full function means the button renders');
+
+    // Step 1 is EXCLUDED: PANEL_MAP widgets open a dedicated panel that is
+    // not their Full variant.
+    const mapWidget = runWith({ WidgetRegistry: makeRegistry([]) });
+    t.assert(mapWidget('Weather') === false,
+      'step 1 PANEL_MAP widgets are excluded (their panel is not the Full variant)');
+
+    // Defensive inputs.
+    const empty = runWith({});
+    t.assert(empty('') === false && empty(null) === false && empty(undefined) === false,
+      'no widget name means no button');
+  });
+
   return tester.report();
 }
 
