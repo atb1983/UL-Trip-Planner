@@ -6069,13 +6069,24 @@ async function runTests() {
     t.assert(rowSeg.indexOf('data-gp-layer="other"') !== -1,
       'the packed Other row carries the OTHER layer strip (row: '
         + rowSeg.slice(0, 200).replace(/\s+/g, ' ') + ')');
-    // The caption is the OTHER role, not the accessory fallback. (A ghost's
-    // stored sub is synthesized as `cat + '>' + sub`, so the caption here reads
-    // the sub 'Other'; an OWNED closet Other row has no sub and captions the
-    // layer label 'Other · Kit' — pinned on `_layer` in GearPackCore.tests.js.)
+    // The caption is the ROLE an owned row of the same kind wears, not the
+    // synthesized `Category>Sub` sub. The old merge composed `Other>Other` out
+    // of the layer CLASS, so the ghost captioned the bare token while its owned
+    // twin captioned the role (user report: the same row said two things before
+    // and after packing). The read-side repair drops a fabricated sub that its
+    // category does not declare, leaving the row in exactly the state an owned
+    // sub-less row is in: `_subCaption(...)` answers '' and the renderer falls
+    // back to the layer's label (`LAYERS.other.label`) — the SAME expression the
+    // owned branch uses (`subTxt = _subCaption(g) || lyr.label`).
     const subM = /<span class="gp-sub">([^<]*)<\/span>/.exec(rowSeg);
-    t.assert(subM && subM[1].trim() === 'Other',
-      'the packed Other row captions the Other role (got "' + (subM && subM[1]) + '")');
+    const ownedCaption = sb.sandbox._layer({ name: recName, category: 'Other' }).label;
+    t.assert(subM && subM[1].trim() === ownedCaption,
+      'the packed Other row captions the SAME string an owned Other row shows (got "'
+        + (subM && subM[1]) + '" vs "' + ownedCaption + '")');
+    t.assert(subM && subM[1].trim() === 'Other · Kit',
+      'and that shared caption is the OTHER role label (got "' + (subM && subM[1]) + '")');
+    t.assert(subM && subM[1].trim() !== 'Other',
+      'the ghost no longer captions the bare synthesized sub token (got "' + (subM && subM[1]) + '")');
     t.assert(rowSeg.indexOf('Accessory') === -1,
       'the old "Accessory · Detail" caption is gone from the Other row (row text: '
         + rowSeg.replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ').slice(0, 400) + ')');

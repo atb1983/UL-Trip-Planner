@@ -364,12 +364,48 @@
   /** The canonical subcategory to store. An explicit one (quick add) wins;
    *  otherwise the layer's, from `LAYER_CLS_SUB` — the same map the pack
    *  buckets rows into, so the ghost files under the section its recommendation
-   *  row was painted in. Absent both, the row has no sub and claims none. */
+   *  row was painted in. Absent both, the row has no sub and claims none.
+   *
+   *  A LAYER CLASS is not a subcategory, though, and `_ghostSub` can only see
+   *  the class: whether the token it returns is one the row's CATEGORY actually
+   *  declares is a different question, asked at the one place the two are paired
+   *  (`_ghostSubOwnedBy`, used by `_mergeGhostRows`). */
   function _ghostSub(opts) {
     var o = opts || {};
     if (o.sub) return String(o.sub);
     var layerCls = o.layer || (o.item && o.item._layer && o.item._layer.cls) || '';
     return LAYER_CLS_SUB[layerCls] || '';
+  }
+
+  /** Is `sub` a subcategory the CATEGORY actually declares?
+   *
+   *  The ghost store keeps a sub because the ROW needs one to bucket and caption
+   *  by, and for the kit categories the layer-class token happens to be the real
+   *  subcategory ('filter' → 'Filter' under Cook & Hydration). For the OTHER
+   *  category it is not: `Other` declares NO subcategories at all, so
+   *  `LAYER_CLS_SUB.other` ('Other') and `LAYER_CLS_SUB.accessory`
+   *  ('Accessories') are layer CLASSES wearing a subcategory's name. Composing
+   *  one into a `Category>Sub` pair invented a sub no other surface would have
+   *  produced, and the row then captioned that bare token ('Other') where an
+   *  owned row of the same role captions the ROLE ('Other · Kit' — see
+   *  `LAYERS.other`) — the ghost disagreeing with its own owned twin.
+   *
+   *  The taxonomy is the one owner of each category's subcategory list, so it is
+   *  asked rather than a copy kept here. A legacy/unknown category declares
+   *  nothing (and has no enum entry), so nothing is claimed for it either; and a
+   *  harness with no taxonomy at all keeps the previous behaviour rather than
+   *  silently dropping every sub. */
+  function _ghostSubOwnedBy(cat, sub) {
+    var tx = _tax();
+    if (!tx || typeof tx.subs !== 'function') return !!sub;
+    var want = String(sub || '').trim().toLowerCase();
+    if (!want) return false;
+    var list = [];
+    try { list = tx.subs(cat) || []; } catch (_) { return true; }
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i]).trim().toLowerCase() === want) return true;
+    }
+    return false;
   }
 
   /** Did the caller (or the row itself) STATE a category? 'Other' is a real
@@ -546,6 +582,17 @@ function _ghostRow(name, entry) {
         if (gOrigin && gOrigin !== 'Clothing') gCat = gOrigin;
       }
       if (!gCat) gCat = 'Essentials';
+      // A FABRICATED SUB MUST BE ONE THE CATEGORY OWNS. See `_ghostSubOwnedBy`:
+      // a layer-class token that is nobody's subcategory (the Other category
+      // declares none) must not be composed into a `Category>Sub` pair, or the
+      // ghost captions that token while an owned row of the same role captions
+      // its layer label. Dropping it leaves the row with NO sub, which is
+      // exactly the state an owned row with no subcategory is in — so the two
+      // resolve their caption the same way, through `_subCaption(...) ||
+      // _layer(...).label`. A REAL sub is kept, so every kit ghost still buckets
+      // and captions under the subcategory its recommendation row was painted
+      // in (`gSub` stays the weight-type derivation's input either way).
+      var gSubKept = gSub && _ghostSubOwnedBy(gCat, gSub) ? gSub : '';
       var gWeightType = gd.weightType || gd.markedAsWeightType
         || _ghostWeightType({ name: gk, layer: gd.layer }, gSub);
       _insertAtCategoryStart(list, {
@@ -554,7 +601,7 @@ function _ghostRow(name, entry) {
         // under the same sub across reloads. Paired with the category it is what
         // lets `resolveCategory` file the row correctly; a category without this
         // half is the state that rendered everything as Clothing.
-        subcategory: gSub ? gCat + '>' + gSub : undefined,
+        subcategory: gSubKept ? gCat + '>' + gSubKept : undefined,
         weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
         // The Counts-As travels WITH the ghost. Without it a packed NOT-IN-CLOSET
         // row is unconditionally 🎒 Carry: the reader picked Worn or Consumed on

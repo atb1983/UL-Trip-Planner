@@ -2333,6 +2333,45 @@ async function runTests() {
     t.assert(b.api._catOfItem(row) === 'Other',
       'and its sub agrees with its category instead of filing it under Clothing');
 
+    // The CAPTION half of the same claim. The merged sub used to be composed as
+    // `cat + '>' + _ghostSub(...)`, and `_ghostSub` can only ever see the layer
+    // CLASS — so an Other row was stored as `Other>Other` and captioned the bare
+    // token 'Other', while an OWNED sub-less row of the same role captions the
+    // layer label 'Other · Kit' (`LAYERS.other`, via `_subCaption(g) || lyr.label`).
+    // A fabricated sub must therefore be one the CATEGORY declares; Other
+    // declares none, so it is dropped and the ghost lands in the SAME state as
+    // its owned twin — no sub at all. The taxonomy is the one owner of that
+    // list, so it is asked (never copied).
+    t.assert(b.api._ghostSubOwnedBy('Other', 'Other') === false,
+      'a layer-class token the Other category never declared is NOT a real sub');
+    t.assert(b.api._ghostSubOwnedBy('Other', 'Accessories') === false,
+      '…nor is the accessory class a sub of Other (the Other row must not borrow another category\'s sub)');
+    t.assert(b.api._ghostSubOwnedBy('Other', '') === false && b.api._ghostSubOwnedBy('Other', undefined) === false,
+      'and an absent sub claims nothing');
+    t.assert(b.api._ghostSubOwnedBy('Cook & Hydration', 'Filter') === true,
+      'a kit category DOES own its layer-class sub, so it is kept');
+    t.assert(b.api._ghostSubOwnedBy('Cook & Hydration', 'filter') === true,
+      'ownership is case-insensitive (the store and the taxonomy differ in case)');
+    t.assert(b.api._ghostSubOwnedBy('Essentials', 'Nope') === false,
+      'a token outside the category\'s declared list is not owned either');
+    t.assert(!!row && row.subcategory === undefined,
+      'the packed Other ghost stores NO subcategory (got ' + JSON.stringify(row && row.subcategory) + ')');
+    t.assert(!!row && b.api._subCaption(row) === '',
+      "…so `_subCaption` answers '' and the renderer falls through to the role label");
+    t.assert(!!row && b.api._layer(row).label === 'Other · Kit',
+      'THE FIX: the ghost and its owned twin render the same role caption (got '
+        + (row && b.api._layer(row).label) + ')');
+
+    // A REAL kit sub is untouched: the packing row still buckets and captions
+    // under the subcategory its recommendation row was painted in, so nothing
+    // but the fabricated pairs changed.
+    const kit = buildCore({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Water Filter': { cat: 'Cook & Hydration', sub: 'Filter', wt: 90 } }),
+    } });
+    const filter = kit.api._mergeGhostRows([]).find((it) => (it.name || it.item) === 'Water Filter');
+    t.assert(filter && filter.subcategory === 'Cook & Hydration>Filter',
+      'a real kit sub is KEPT on the merged row (got ' + JSON.stringify(filter && filter.subcategory) + ')');
+
     const c = buildCore({ storage: {
       td_gear_packed_missing: JSON.stringify({ 'Rain Shell': { cat: 'Clothing', sub: 'Shell', wt: 320 } }),
     } });
