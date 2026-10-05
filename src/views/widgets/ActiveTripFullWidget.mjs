@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _countsAs, _getUsedState, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _countsAs, _getUsedState, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -233,6 +233,23 @@ function _getGearPackChecklist() {
     if (!all.length) {
       all = _getOwnedClosetItems();
     }
+    /* THE TRIP'S PACK IS BIGGER THAN THE CLOSET. `all` above is closet-shaped
+       (the API list, the draft's list, the owned closet), but a packed row does
+       not have to live in the closet: a GHOST — a recommendation the user packed
+       without ever creating the item — and an owned item since deleted from the
+       closet are both checklist rows the closet cannot answer for.
+
+       They used to resolve to NOTHING here, and the pane's two halves then
+       disagreed in the field (user report, reproduced): the header read
+       "15 / 15 items packed · 0 g" directly above "No items packed yet", every
+       weight tile read 0 g, and the Dead Weight Audit offered NO control at
+       all — the used/unused toggle is injected only into packed rows, so the
+       audit was unreachable on exactly the trip it exists for.
+
+       `_mergeGhostRows` is the pack's OWN merge (the Gear Pack card calls this
+       same helper), so a ghost row here is the same row there, category and
+       weight included. */
+    try { _mergeGhostRows(all); } catch (_) {}
     var worn = {};
     try { var rawW = window.localStorage.getItem('td_gear_worn_state'); if (rawW) worn = JSON.parse(rawW) || {}; } catch (_) {}
     // Packed state comes from the OWNER, not from a private re-read of
@@ -609,10 +626,26 @@ function _injectActiveTripStyles() {
     '.atf-gear-chk { width:16px; height:16px; border:1.5px solid rgba(255, 255, 255, 0.2); border-radius:4px; background:rgba(255, 255, 255, 0.08); display:grid; place-content:center; transition:all 0.15s ease; }' +
     '.atf-gear-chk.checked { background:#10b981; border-color:#10b981; }' +
     '.atf-gear-chk.checked::before { content:"✓"; color:#fff; font-size:10.5px; font-weight:800; }' +
-    '.atf-dw-toggle { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:3px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; transition:all 0.15s ease; margin:0; width:auto; }' +
+    // The used/unused control on a packed row. It wears `.atf-dw-toggle` — the
+    // class these rules already own. It used to be stamped `.atf-dw-btn`, which
+    // no rule in this stylesheet matched, so the one control the Dead Weight
+    // Audit exists to offer rendered as an unstyled default button.
+    '.atf-dw-toggle { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:3px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; transition:all 0.15s ease; margin:0; width:auto; flex-shrink:0; }' +
     '.atf-dw-toggle.used { background:rgba(16, 185, 129, 0.15); border-color:rgba(16, 185, 129, 0.4); color:#6ee7b7; }' +
     '.atf-dw-toggle.unused { background:rgba(239, 68, 68, 0.15); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5; }' +
     '.atf-dw-toggle:hover { filter:brightness(1.2); transform:translateY(-1px); }' +
+    '.atf-dw-toggle:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; }' +
+    // The two hooks the injection puts on a packed row. A name that can dim
+    // (marked unused) needs a class to dim through; the 🎒/⚠️ marker needs a box
+    // that does not reflow the row when its glyph changes, and the checkbox +
+    // name block takes the slack so the control stays pinned to the row's end
+    // whatever the name's length.
+    '.atf-gear-ico { font-size:12px; width:16px; flex:0 0 16px; text-align:center; }' +
+    '.atf-gear-main { flex:1 1 auto; min-width:0; }' +
+    '.atf-gear-name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
+    // Touch floor: this is the only control the audit offers, and it is offered
+    // on a phone one-handed while the pack is on.
+    '@media (max-width:720px),(pointer:coarse){.atf-dw-toggle{min-height:44px;padding:6px 12px;}} ' +
     // Gear Pack v2 styles (active trip — status-first, max-height scroll, no optimize btn)
     '.atf-gear-v2 { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow:hidden; }' +
     '.atf-gear-v2 .gp2-status { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); background:rgba(16,185,129,0.08); }' +
@@ -4001,31 +4034,47 @@ function mountActiveTripFull(slotEl, props) {
   // Active state: inject dead-weight toggle buttons into each packed row and
   // wire them. The shared packedGroupsHtml stays toggle-free so the complete
   // state (which reuses it) never advertises actions it does not honour.
+  //
+  // The control's FIRST paint reads the canonical map, exactly as the click
+  // handler does. It used to stamp every row "✓ used" / unpressed, so a row the
+  // user had already marked unused came back claiming it was used until tapped
+  // — the row and the audit hero above it contradicting each other on load.
   if (state === 'active') {
+    var usedAtPaint = _getUsedState() || {};
     var packedRows = slotEl.querySelectorAll('.atf-gear-item');
     packedRows.forEach(function (row) {
       var chk = row.querySelector('.atf-gear-chk');
       if (!chk || !chk.classList.contains('checked')) return;
       var name = row.getAttribute('data-name') || '';
       if (!name) return;
+      var unusedNow = usedAtPaint[name] === false;
       var icon = document.createElement ? document.createElement('span') : null;
       if (icon) {
         icon.className = 'atf-gear-ico';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = '🎒';
+        icon.textContent = unusedNow ? '⚠️' : '🎒';
         row.insertBefore(icon, row.firstChild);
       }
+      var nameWrap = row.querySelector('div');
+      if (nameWrap) nameWrap.className = 'atf-gear-main';
       var nameSpan = row.querySelector('div > span');
-      if (nameSpan) nameSpan.className = 'atf-gear-name';
+      if (nameSpan) {
+        nameSpan.className = 'atf-gear-name';
+        if (unusedNow) nameSpan.style.color = '#fda4af';
+      }
       var btn = document.createElement ? document.createElement('button') : null;
       if (btn) {
         btn.type = 'button';
         btn.setAttribute('data-atf-dw-toggle', '');
         btn.setAttribute('data-atf-dw-name', name);
-        btn.className = 'atf-dw-btn used';
-        btn.setAttribute('aria-label', 'Mark item as used');
+        // `.atf-dw-toggle` is the class this widget's own stylesheet owns.
+        btn.className = 'atf-dw-toggle ' + (unusedNow ? 'unused' : 'used');
+        btn.setAttribute('aria-pressed', unusedNow ? 'true' : 'false');
+        btn.setAttribute('aria-label', unusedNow
+          ? ('Mark ' + name + ' as used (currently marked unused)')
+          : ('Mark ' + name + ' as unused (dead weight)'));
         btn.title = 'Mark as used / unused';
-        btn.textContent = '✓ used';
+        btn.textContent = unusedNow ? '✗ unused' : '✓ used';
         row.appendChild(btn);
       }
     });
