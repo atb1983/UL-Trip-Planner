@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _countsAs, _getUsedState, _toggleUsedState, gearPackChecklistMutation } from '/js/widgets/GearPackCore.mjs';
+import { _countsAs, _getUsedState, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -233,31 +233,32 @@ function _getGearPackChecklist() {
     if (!all.length) {
       all = _getOwnedClosetItems();
     }
-    var checklist = {};
-    try { var rawC = window.localStorage.getItem('td_gear_checklist'); if (rawC) checklist = JSON.parse(rawC) || {}; } catch (_) {}
     var worn = {};
     try { var rawW = window.localStorage.getItem('td_gear_worn_state'); if (rawW) worn = JSON.parse(rawW) || {}; } catch (_) {}
+    // Packed state comes from the OWNER, not from a private re-read of
+    // td_gear_checklist. This pane used to build its own normalized key set
+    // from localStorage while the headline count came from
+    // gearPackChecklistProgress() — two statements of one fact, which could
+    // disagree. When they did, the pane reported `16/16 · 100%` above a list
+    // reading "No items packed yet", every weight tile showed 0 g, and the
+    // Dead Weight Audit said "0 g · No dead weight" while offering no control at
+    // all (the used/unused toggle is injected only into rows whose checkbox is
+    // checked). The audit was unreachable on exactly the trip it exists for.
     var packedKeys = {};
-    for (var k in checklist) {
-      if (Object.prototype.hasOwnProperty.call(checklist, k) && checklist[k] === true) {
-        var pk = _normGearName(k);
-        if (pk) packedKeys[pk] = true;
-      }
-    }
+    try { packedKeys = gearPackPackedKeySet() || {}; } catch (_) { packedKeys = {}; }
     for (var i = 0; i < all.length; i++) {
       var it = all[i];
       if (!it) continue;
       var name = it.name || it.item || it._name || '';
       if (!name) continue;
       var wt = Number(it.weight || it.weightG) || 0;
-      var nk = _normGearName(name);
       // The Gear Pack card's Counts-As is the authority (see _countsAs), so the
       // deploy summary reads it rather than re-deriving worn/consumed from
       // `weightType` and arriving at a different split for the same pack.
       var atCountsAs = _countsAs(name, it);
       var isWorn = atCountsAs === 'worn';
       var isCons = atCountsAs === 'consumable';
-      var packed = (nk && packedKeys[nk] === true);
+      var packed = _packedKeyHas(packedKeys, name);
       out.items.push({ name: name, category: it.category || 'Essentials', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '' });
       out.total++;
       if (packed) {
@@ -646,6 +647,23 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; }' +
     '.atf-gear-v2 .gp2-btn-ghost { background:transparent; border-color:rgba(255,255,255,0.1); color:#94a3b8; }' +
     '.atf-gear-v2 .gp2-empty { font-size:10.5px; color:#64748b; text-align:center; padding:10px; }' +
+    // The Dead Weight hero. Once the pack is full this is what the pane is
+    // ABOUT, so its weight is a hero number and the audit copy sits under it,
+    // rather than a caption wedged between the status block and the tiles.
+    // Tone lives here (the `.has-dead` class) so the number and the panel
+    // background cannot be restyled from two places and disagree.
+    '.atf-gear-v2 .gp2-dw { display:flex; flex-direction:column; gap:3px; border:1px solid rgba(16,185,129,0.28); border-radius:10px; padding:11px 13px; background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); }' +
+    '.atf-gear-v2 .gp2-dw.has-dead { background:linear-gradient(165deg, rgba(38,18,24,0.85), rgba(24,10,16,0.92)); }' +
+    '.atf-gear-v2 .gp2-dw-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }' +
+    '.atf-gear-v2 .gp2-dw-title { font-size:11.5px; font-weight:800; color:#fff; }' +
+    '.atf-gear-v2 .gp2-dw-val { font-family:var(--font-display,Sora,sans-serif); font-size:16px; font-weight:800; color:#6ee7b7; white-space:nowrap; }' +
+    '.atf-gear-v2 .gp2-dw-val.red { color:#fca5a5; }' +
+    '.atf-gear-v2 .gp2-dw-val.green { color:#6ee7b7; }' +
+    '.atf-gear-v2 .gp2-dw-sub { font-size:10px; color:#94a3b8; line-height:1.4; }' +
+    // The settled pack status: one quiet line. The big percentage block is
+    // sized for a question ("what is still missing?") that a finished pack no
+    // longer has.
+    '.atf-gear-v2 .gp2-status--quiet { padding:6px 11px; background:rgba(255,255,255,0.03); }' +
     '.atf-gear-v2 .gp2-missing-row { border-color:rgba(239,68,68,0.18); background:rgba(239,68,68,0.04); }' +
     '.atf-gear-v2 .gp2-missing-row .meta { color:#fca5a5; }' +
 
@@ -3016,12 +3034,54 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
-  var activeGearPaneHtml =
-    '<div class="atf-gear-v2">' +
+  // Once the pack is FULL, the packing controls have nothing left to do: the
+  // only open question on the trail is what was carried and never used. So the
+  // pane leads with the Dead Weight Audit (its weight IS the headline number),
+  // demotes the now-settled pack status to one quiet line, and drops Pack All
+  // — which at 100% could only ever re-assert a state the trip is already in.
+  // Reset stays: correcting a mis-tick is still a real need.
+  //
+  // While packing is INCOMPLETE nothing is reordered: there the open question
+  // genuinely is "what is still missing", so the status block keeps the lead
+  // position and Pack All keeps its slot.
+  var packComplete = gear.total > 0 && packedPct >= 100;
+  var dwHeadline = activeDeadG > 0
+    ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' unused)'
+    : '0 g · No dead weight';
+  // Tone is carried by the class (`.has-dead`), not by an inline background —
+  // an inline `background` shorthand would override the gradient and there is
+  // no second statement of this fact allowed (the same rule the pack count
+  // broke on).
+  var dwBorder = activeDeadG > 0 ? 'rgba(239,68,68,0.28)' : 'rgba(16,185,129,0.28)';
+  var packStatusBlock =
       '<div class="gp2-status' + (packedPct < 100 ? ' warn' : '') + '">' +
         '<div class="gp2-pct' + (packedPct < 100 ? ' warn' : '') + '">' + packedPct + '%</div>' +
         '<div class="gp2-status-meta"><b>' + gear.packedCount + ' / ' + gear.total + ' items</b> packed for this trip<br>' + _fmtWt(gearTotalWt) + ' pack weight</div>' +
-      '</div>' +
+      '</div>';
+  var packStatusQuiet =
+      '<div class="gp2-status gp2-status--quiet">' +
+        '<div class="gp2-status-meta"><b>' + gear.packedCount + ' / ' + gear.total + ' items</b> packed · ' + _fmtWt(gearTotalWt) + '</div>' +
+      '</div>';
+  // The audit hero. Its weight is the number the trip actually cares about
+  // once packing is done, so it is sized as a hero rather than a caption.
+  var dwBlock =
+      '<div class="gp2-dw' + (activeDeadG > 0 ? ' has-dead' : '') + '" style="border-color:' + dwBorder + ';">' +
+        '<div class="gp2-dw-head">' +
+          '<span class="gp2-dw-title">⚖️ Dead Weight Audit</span>' +
+          '<span class="gp2-dw-val" id="atf-dw-status">' + dwHeadline + '</span>' +
+        '</div>' +
+        '<div class="gp2-dw-sub">' +
+          (activeDeadG > 0
+            ? 'Mark anything you carried but did not need — it comes off next trip\u2019s list.'
+            : (packComplete
+                ? 'Nothing marked unused yet. Mark anything you carried but did not need and it comes off next trip\u2019s list.'
+                : 'Mark items you carried but did not need or use on trail to optimize your pack for next time.')) +
+        '</div>' +
+      '</div>';
+
+  var activeGearPaneHtml =
+    '<div class="atf-gear-v2">' +
+      (packComplete ? dwBlock + packStatusQuiet : packStatusBlock + dwBlock) +
       '<div class="gp2-metrics">' +
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Total</div><div class="gp2-tile-val accent" id="atf-g-tot">' + _fmtWt(gearTotalWt) + '</div></div>' +
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green" id="atf-g-base">' + _fmtWt(gear.baseG) + '</div></div>' +
@@ -3029,17 +3089,10 @@ function mountActiveTripFull(slotEl, props) {
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple" id="atf-g-cons">' + _fmtWt(gear.consG) + '</div></div>' +
         (activeDeadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">Dead Wt</div><div class="gp2-tile-val red" id="atf-g-dead">' + _fmtWt(activeDeadG) + '</div></div>' : '') +
       '</div>' +
-      '<div style="background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;">' +
-        '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">' +
-          '<span style="font-weight:800; color:#fff;">⚖️ Dead Weight Audit</span>' +
-          '<span style="font-weight:800; color:#6ee7b7;" id="atf-dw-status">' + (activeDeadG > 0 ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' unused)' : '0 g · No dead weight') + '</span>' +
-        '</div>' +
-        '<div style="font-size:10px; color:#94a3b8; line-height:1.4;">Mark items you carried but did not need or use on trail to optimize your pack for next time.</div>' +
-      '</div>' +
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
       '<div class="gp2-actions">' +
-        '<button type="button" class="gp2-btn gp2-btn-primary" id="atf-pack-all">✓ Pack All</button>' +
+        (packComplete ? '' : '<button type="button" class="gp2-btn gp2-btn-primary" id="atf-pack-all">✓ Pack All</button>') +
         '<button type="button" class="gp2-btn gp2-btn-ghost" id="atf-reset-pack">↺ Reset</button>' +
       '</div>' +
     '</div>';
@@ -3993,6 +4046,10 @@ function mountActiveTripFull(slotEl, props) {
         btn.classList.toggle('unused', isNowUnused);
         btn.classList.toggle('used', !isNowUnused);
         btn.textContent = isNowUnused ? '✗ unused' : '✓ used';
+        btn.setAttribute('aria-pressed', isNowUnused ? 'true' : 'false');
+        btn.setAttribute('aria-label', isNowUnused
+          ? ('Mark ' + itemName + ' as used (currently marked unused)')
+          : ('Mark ' + itemName + ' as unused (dead weight)'));
 
         var rowItem = btn.closest ? btn.closest('.atf-gear-item') : null;
         if (rowItem) {
@@ -4019,12 +4076,20 @@ function mountActiveTripFull(slotEl, props) {
         var dwValEl = slotEl.querySelector('#atf-g-dead');
         if (dwValEl) {
           dwValEl.textContent = dG > 0 ? _fmtWt(dG) : '0 g';
-          dwValEl.style.color = dG > 0 ? '#ef4444' : '#10b981';
+          dwValEl.classList.toggle('red', dG > 0);
+          dwValEl.classList.toggle('green', dG <= 0);
         }
         var dwStatusEl = slotEl.querySelector('#atf-dw-status');
         if (dwStatusEl) {
           dwStatusEl.textContent = dG > 0 ? (_fmtWt(dG) + ' (' + dCount + ' unused)') : '0 g · No dead weight';
-          dwStatusEl.style.color = dG > 0 ? '#fca5a5' : '#6ee7b7';
+          // TONE IS THE CLASS'S, never an inline colour: the audit block was
+          // re-tinted from JS while its background was set from a template
+          // string, so the number and the panel could disagree. One owner —
+          // the `.has-dead` class — now decides both.
+          dwStatusEl.classList.toggle('red', dG > 0);
+          dwStatusEl.classList.toggle('green', dG <= 0);
+          var dwBlockEl = dwStatusEl.closest ? dwStatusEl.closest('.gp2-dw') : null;
+          if (dwBlockEl) dwBlockEl.classList.toggle('has-dead', dG > 0);
         }
         if (typeof window.atHydrateHeroTools === 'function') {
           try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}

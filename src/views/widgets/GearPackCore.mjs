@@ -583,6 +583,49 @@ function _ghostRow(name, entry) {
   // but unpicked row writes FALSE) with the plan's own `packed` flag and the
   // ghost map as fallbacks — a generated pack reads its real size before the
   // first tick.
+  // The packed-state ANSWER, keyed by normalized name, for any surface that
+  // needs a per-item flag rather than just the pair (a row that must paint
+  // itself checked, a weight that accumulates only over packed rows).
+  //
+  // This exists because two consumers were each re-deriving "is this item
+  // packed?" from raw localStorage with their own normalization, while the
+  // COUNT came from `gearPackChecklistProgress`. Those are two statements of one
+  // fact, so a surface could report `16/16 · 100%` while every one of its rows
+  // read unpacked — which is how the Active Trip gear pane ended up claiming
+  // "0 g · No dead weight" and offering no dead-weight control on a fully packed
+  // trip (the toggle is injected only into rows whose checkbox is checked).
+  //
+  // The rules are exactly `gearPackChecklistProgress`'s, in one place:
+  //   • checklist wins (normalized, via _packedKeySet);
+  //   • the planner's own `packed` flag also counts;
+  //   • a ghost counts unless the checklist says the user unticked that row.
+  // Anything that needs a packed flag asks HERE rather than reopening the key
+  // space; a new rule belongs in both calls above or in neither.
+  function gearPackPackedKeySet(opts) {
+    opts = opts || {};
+    var map = opts.checklist || _getPackedState() || {};
+    var plan = opts.planItems || _planGearItems();
+    var ghosts = opts.ghosts || _getGhostPacked() || {};
+    var packedKeys = _packedKeySet(map);
+    var out = {};
+    var k;
+    for (k in packedKeys) {
+      if (Object.prototype.hasOwnProperty.call(packedKeys, k)) out[k] = true;
+    }
+    for (var pi = 0; pi < plan.length; pi++) {
+      var pit = plan[pi] || {};
+      var pKey = _normGearName(pit.name || pit.item || pit._name);
+      if (pKey && pit.packed === true) out[pKey] = true;
+    }
+    var explicitlyUnpacked = _untickedKeySet(map);
+    for (k in ghosts) {
+      if (!Object.prototype.hasOwnProperty.call(ghosts, k)) continue;
+      var gKey = _normGearName(k);
+      if (gKey && explicitlyUnpacked[gKey] !== true) out[gKey] = true;
+    }
+    return out;
+  }
+
   function gearPackChecklistProgress(opts) {
     opts = opts || {};
     var map = opts.checklist || _getPackedState() || {};
@@ -5379,4 +5422,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType };
+export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType };

@@ -1970,12 +1970,25 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
     const html = slot._innerHTML;
-    t.assert(html.indexOf('gp2-status') !== -1, 'gear tab renders v2 status pill');
-    t.assert(html.indexOf('gp2-pct') !== -1, 'gear tab renders completion percentage');
+    // This fixture is a FULLY PACKED trip, which is exactly the state the pane
+    // is now designed around: the Dead Weight Audit leads, the pack status
+    // demotes to one quiet line, and Pack All disappears because at 100% it
+    // could only re-assert a state the trip is already in. Reset survives —
+    // correcting a mis-tick is still a real need.
+    t.assert(html.indexOf('gp2-status--quiet') !== -1,
+      'a fully packed trip demotes the status block to one quiet line');
+    t.assert(html.indexOf('gp2-pct') === -1,
+      '…and drops the big completion percentage, which sizes a question a finished pack no longer has');
+    t.assert(html.indexOf('gp2-dw') !== -1,
+      'gear tab leads with the Dead Weight Audit hero');
+    t.assert(html.indexOf('gp2-dw') < html.indexOf('gp2-status--quiet'),
+      '…and it comes FIRST, above the pack status');
     t.assert(html.indexOf('gp2-tile-lbl') !== -1, 'gear tab renders weight breakdown tiles');
     t.assert(html.indexOf('gp2-actions') !== -1, 'gear tab renders action buttons');
-    t.assert(html.indexOf('atf-pack-all') !== -1 && html.indexOf('atf-reset-pack') !== -1,
-      'gear tab keeps Pack All and Reset buttons');
+    t.assert(html.indexOf('atf-pack-all') === -1,
+      'Pack All is gone at 100% — there is nothing left to pack');
+    t.assert(html.indexOf('atf-reset-pack') !== -1,
+      'Reset remains so a mis-tick can still be corrected');
     // The READ half of the seam: the pane's dead weight is the canonical
     // `td_gear_used_state` map (one Puffy Jacket marked unused = 450 g), not a
     // private copy that could disagree with the Gear Pack's own audit.
@@ -1990,11 +2003,13 @@ async function runTests() {
     const btnCls = new Set(['used']);
     const btn = {
       _name: 'Tent', textContent: '', title: '',
+      _attrs: {},
       classList: {
         toggle(c, on) { if (on) btnCls.add(c); else btnCls.delete(c); },
         contains(c) { return btnCls.has(c); },
       },
-      getAttribute(k) { return k === 'data-atf-dw-name' ? this._name : ''; },
+      getAttribute(k) { return k === 'data-atf-dw-name' ? this._name : (this._attrs[k] || ''); },
+      setAttribute(k, v) { this._attrs[k] = v; },
       addEventListener(type, fn) { this._h = this._h || {}; this._h[type] = fn; },
       closest() { return null; },
     };
@@ -2012,6 +2027,13 @@ async function runTests() {
       'and leaves the other entries alone — a targeted flip, not a rewrite');
     t.assert(btn.textContent === '✗ unused' && btnCls.has('unused'),
       "the row repaints from the seam's answer");
+    // The toggle is a state, so it must expose one to assistive tech: the row
+    // already reads "✓ used" as its accessible name, which tells a screen-reader
+    // user nothing about whether pressing it will mark the item dead weight.
+    t.assert(btn.getAttribute('aria-pressed') === 'true'
+      && /unused/.test(btn.getAttribute('aria-label')),
+      'the toggle announces its state and its consequence (got pressed='
+      + btn.getAttribute('aria-pressed') + ', label="' + btn.getAttribute('aria-label') + '")');
   });
 
   // ── 2026-09 audit pass: correctness + briefing-parity additions ──────────
@@ -3553,6 +3575,62 @@ async function runTests() {
     // pins the MAP path, not mountPanel in general).
     t.assert(!/mountPanel\('map'/.test(mjsSrc) && !/openReadOnlyLocationsMap\(/.test(mjsSrc.split('_openAtfTripMap')[0]),
       'the card never mounts the map panel itself — the shared seam is the one opener');
+  });
+
+  await tester.group('gear pane: per-item packed flags come from the owner too, not a private re-read', (t) => {
+    // REGRESSION (one seam, per-item half). The COUNT was moved to
+    // window.gearPackChecklistProgress long ago, but each ROW's `packed` flag
+    // still came from a private normalized re-read of td_gear_checklist inside
+    // _getGearPackChecklist. Two statements of one fact, which disagreed in the
+    // field: the pane printed `100% · 16 / 16 items packed` over a list reading
+    // "No items packed yet", every weight tile showed 0 g, and the Dead Weight
+    // Audit said "0 g · No dead weight" while offering NO control — the used/
+    // unused toggle is injected only into rows whose checkbox is checked. The
+    // audit was unreachable on exactly the trip it exists for.
+    //
+    // The stub below makes the two sources disagree on purpose (pair says 3/3,
+    // the checklist key space holds none of them). If the pane still derives its
+    // own flags it prints 0 g and an empty list; asking the owner, it agrees.
+    const sb = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ]),
+        td_gear_checklist: JSON.stringify({ Tent: true, 'Puffy Jacket': true }),
+        td_gear_used_state: JSON.stringify({ 'Puffy Jacket': false }),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    Object.assign(sb.sandbox.window, {
+      gearPackChecklistProgress: function () { return { packed: 2, total: 2, pct: 100 }; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+
+    // 1800 + 450 g, stated in the app's own kg form. The property is "non-zero",
+    // not a magic number — the exact rendering unit is _fmtWt's business.
+    const totCell = (html.match(/id="atf-g-tot">([^<]*)/) || [])[1] || '';
+    t.assert(/[1-9]/.test(totCell),
+      'weight tiles accumulate over the OWNER\'s packed rows (got "' + totCell + '")');
+    t.assert(html.indexOf('gp2-empty') === -1,
+      'the pane does not claim "No items packed yet" while stating a full pack');
+    t.assert(html.indexOf('450 g (1 unused)') !== -1,
+      'the Dead Weight Audit finds the marked-unused item (got '
+      + (html.match(/id="atf-dw-status">[^<]*/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('has-dead') !== -1,
+      'the audit block carries the dead-weight tone class');
+
+    // The seam is the owner, imported — not a localStorage re-read. A private
+    // copy could answer the same thing today and drift tomorrow.
+    t.assert(/import \{[^}]*gearPackPackedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      "the pane imports the owner's per-item packed seam");
+    const checklistFn = (mjsSrc.slice(mjsSrc.indexOf('function _getGearPackChecklist'))
+      .slice(0, mjsSrc.slice(mjsSrc.indexOf('function _getGearPackChecklist')).indexOf('var i = 0;')));
+    t.assert(checklistFn.indexOf("getItem('td_gear_checklist')") === -1,
+      "…and no longer opens td_gear_checklist itself (the key GearPackCore owns, AGENTS.md §4.3)");
   });
 
   await tester.group('gear pane: the stated pack pair is the canonical checklist pair', (t) => {
