@@ -2167,8 +2167,11 @@ async function runTests() {
       'and a layer class a NAME cannot state still follows the table');
     t.assert(a.api._rowCountsAs('Stove', { _layer: { cls: 'stove' } }, { hasClosetMatch: false, layerCls: 'stove' }) === 'carry',
       'a layer that is neither worn by the engine nor in the table reads Carry');
-    t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: true, layerCls: 'shell' }) === 'carry',
-      'a row with a CLOSET MATCH is not guessed from the layer - the owned item decides');
+    t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: true, layerCls: 'shell' }) === 'worn',
+      'a row with a CLOSET MATCH is inferred from the layer like any other - a '
+      + 'closet item with no weightType used to decide NOTHING and read Carry while '
+      + 'the identical unowned row read Worn (user report: "why everything is '
+      + 'showed as element type carry?")');
     t.assert(a.api._rowCountsAs('Rain Shell', { _layer: { cls: 'shell' } }, { hasClosetMatch: false, layerCls: 'shell', }) === 'worn',
       'THE REPORT: the shape the pill was painting (Worn) is the shape the pack records');
 
@@ -2181,6 +2184,52 @@ async function runTests() {
     const cons = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Meal': 'consumable' }) } });
     t.assert(cons.api._rowCountsAs('Meal', { _layer: { cls: 'food' } }, { hasClosetMatch: false, layerCls: 'food' }) === 'consumable',
       'a stored Consumable is not downgraded to Worn by a worn-layer class');
+
+    // 1b. The OWNED row is the reported surface. It renders through `_countsAs`
+    //     (the renderer's row pill and every weight summary read it), so the
+    //     heuristic has to live in `_countsAs` too, not only in the
+    //     recommendation path. A closet item carries NO `_layer`, so the class
+    //     is re-derived from its own name/subcategory by `_layer()`.
+    const owned = (name, extra) => Object.assign({ name, category: 'Clothing', markedAsWeightType: 0 }, extra || {});
+    t.assert(a.api._countsAs('Sun Hoody', owned('Sun Hoody')) === 'worn',
+      'THE REPORT: an owned Sun Hoody (closet weightType 0) reads Worn, not Carry');
+    t.assert(a.api._countsAs('Full Technical Shell', owned('Full Technical Shell')) === 'worn',
+      'an owned Full Technical Shell reads Worn');
+    t.assert(a.api._countsAs('Ankle Liner Socks', owned('Ankle Liner Socks')) === 'worn',
+      'owned socks read Worn (the sock role the layer table never had)');
+    t.assert(a.api._countsAs('Trail Running Shoes', owned('Trail Running Shoes')) === 'worn',
+      'owned shoes read Worn');
+    t.assert(a.api._countsAs('Trail Pants / Shorts', owned('Trail Pants / Shorts')) === 'worn',
+      'owned bottoms read Worn');
+    t.assert(a.api._countsAs('Sun Hat / Cap', owned('Sun Hat / Cap')) === 'worn',
+      'an owned accessory (Sun Hat / Cap) reads Worn, matching the unowned row');
+    t.assert(a.api._countsAs('Freeze-Dried Meal', { name: 'Freeze-Dried Meal', category: 'Cook & Hydration' }) === 'consumable',
+      'an owned meal with no weightType reads Consumable from its name');
+    t.assert(a.api._countsAs('Rain Shell', owned('Rain Shell', { markedAsWeightType: 1 })) === 'worn'
+      && a.api._countsAs('Rain Shell', owned('Rain Shell', { weightType: 'worn' })) === 'worn',
+      'an owned closet Worn (numeric 1 or the string) still wins \u2014 the heuristic adds a default, it does not replace a stated one');
+    t.assert(a.api._countsAs('Freeze-Dried Meal', { name: 'Freeze-Dried Meal', markedAsWeightType: 2 }) === 'consumable',
+      'an owned closet Consumable (numeric 2) still wins');
+    t.assert(a.api._countsAs('Sun Hoody', owned('Sun Hoody', { weightType: 'carry' })) === 'carry',
+      'an owned item the closet set to Carry keeps Carry \u2014 an explicit weightType is never inferred away');
+    t.assert(a.api._countsAs('Stove', { name: 'Ul Canister Stove', category: 'Cook & Hydration' }) === 'carry',
+      'an owned non-worn, non-food item still reads Carry');
+    // The weight implication: the SAME owned row now feeds the WORN bucket of
+    // the summary, not the base one, so the change is not pill-only.
+    t.assert(a.api._countsAs('Full Technical Shell', owned('Full Technical Shell')) === 'worn'
+      && a.api._countsAs('Tent', { name: 'Tent', category: 'Shelter' }) === 'carry',
+      'so the summary counts an owned shell as WORN weight and a tent as base \u2014 the pill and the weight agree');
+
+    // When there is NO item to read \u2014 the click-cycle's `_planItemNamed`
+    // returns null for a pill outside this trip's plan \u2014 the render-time layer
+    // class is the only signal left, and it is honoured for an owned row too
+    // (the gate that used to suppress it on `hasClosetMatch` is gone).
+    t.assert(a.api._rowCountsAs('Mystery Garment', null, { layerCls: 'shell' }) === 'worn',
+      'with no item at all, the render-time layer class still answers Worn');
+    t.assert(a.api._rowCountsAs('Mystery Garment', null, { hasClosetMatch: true, layerCls: 'shell' }) === 'worn',
+      'and an OWNED row is no longer excluded from that fallback');
+    t.assert(a.api._rowCountsAs('Mystery Garment', null, { layerCls: 'stove' }) === 'carry',
+      'while a non-worn layer class still reads Carry');
 
     // THE engine owns the words. `WORN_LAYER_CLS` is a hand-written table and it
     // is exactly the kind of second answer that drifts: it listed every layer

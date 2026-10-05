@@ -6434,6 +6434,70 @@ async function runTests() {
       'cycle 3: pill re-renders as Carry');
   });
 
+  await tester.group('Counts-As: an OWNED row with no weightType is inferred from what it is', (t) => {
+    // User report, with the DOM pasted: in the Clothing group EVERY row read
+    // "🎒 Carry" — Sun Hat, Sun Hoody, Full Technical Shell, Trail Pants,
+    // Ankle Liner Socks, Trail Running Shoes — all "In your closet", none with
+    // a weightType. The owned row renders through `_countsAs`, which had NO
+    // layer/name heuristic — so an unclassified owned garment read Carry while
+    // the identical UNOWNED recommendation read Worn. This pins the reported
+    // surface: the pill the renderer paints for an owned plan row.
+    const CLOTH = [
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Ankle Liner Socks', category: 'Clothing', weight: 40 },
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Freeze-Dried Meal', category: 'Cook & Hydration', weight: 240 },
+    ];
+    const sb = buildSandbox({ gear: CLOTH, storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, tripType: 'overnight' }),
+      'td_gear_checklist': JSON.stringify({ 'Rain Shell': true, 'Ankle Liner Socks': true, 'Tent': true, 'Freeze-Dried Meal': true }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    const pillCls = (name) => {
+      const m = new RegExp('<span class="gp-worn-toggle([^"]*)" data-gp-worn="' + name + '"').exec(html);
+      return m ? m[1] : '<no row>';
+    };
+    t.assert(pillCls('Rain Shell').indexOf('is-worn') !== -1,
+      'THE REPORT: an owned Rain Shell with no weightType reads Worn, not Carry (got "' + pillCls('Rain Shell') + '")');
+    t.assert(pillCls('Ankle Liner Socks').indexOf('is-worn') !== -1,
+      'owned socks read Worn (got "' + pillCls('Ankle Liner Socks') + '")');
+    t.assert(pillCls('Freeze-Dried Meal').indexOf('--cons') !== -1,
+      'an owned meal with no weightType reads Consumable (got "' + pillCls('Freeze-Dried Meal') + '")');
+    t.assert(pillCls('Tent').indexOf('--carry') !== -1,
+      'an owned Tent still reads Carry \u2014 the heuristic adds a default, it does not wear the pack (got "' + pillCls('Tent') + '")');
+
+    // The inferred type is the TYPE the summary counts, so the same row is
+    // attributed to WORN weight, not carried weight \u2014 the pill and the
+    // weight split cannot disagree.
+    const m = sb.sandbox.buildGearPackSummaryV2Model({ allItems: CLOTH, packed: {
+      'Rain Shell': true, 'Ankle Liner Socks': true, 'Tent': true, 'Freeze-Dried Meal': true,
+    } });
+    t.assert(m.wornG === 360,
+      'the summary counts the two owned garments (320 + 40) as WORN weight (got ' + m.wornG + ' g)');
+    t.assert(m.consG === 240,
+      'and the meal as CONSUMED weight (got ' + m.consG + ' g)');
+    t.assert(m.baseG === 1800,
+      'leaving only the Tent in the carried bucket (got ' + m.baseG + ' g)');
+
+    // An explicit stored Carry still wins, so a reader can always say otherwise.
+    const sb2 = buildSandbox({ gear: CLOTH, storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, tripType: 'overnight' }),
+      'td_gear_checklist': JSON.stringify({ 'Rain Shell': true }),
+      'td_gear_worn_state': JSON.stringify({ 'Rain Shell': false }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const m2 = new RegExp('<span class="gp-worn-toggle([^"]*)" data-gp-worn="Rain Shell"').exec(slot2._innerHTML);
+    t.assert(m2 && m2[1].indexOf('--carry') !== -1,
+      'an explicit stored Carry is never inferred away (got "' + (m2 ? m2[1] : '<no row>') + '")');
+  });
+
   /* PACKING MUST NOT RESET THE COUNTS-AS. The report was "I got this but as soon
      as I pack it. then it changes the type to 'carried'" — packing a row answers
      "is it in the bag", the pill answers "how does it count", and a reader who
@@ -14465,8 +14529,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       const m = sb.sandbox.buildGearPackSummaryV2Model({
         allItems: items, packed: orphanPacked, progress: { packed: 15, total: 15, pct: 100 },
       });
-      t.assert(m.unresolved === 0 && m.packedRows.length === 15,
-        'a fully resolved pack adds no phantom rows');
+      // Rows now split by Counts-As (worn garments/consumables out of the
+      // carried bucket), so "all 15 painted" is the UNION of the three lists —
+      // the point here is that the sweep adds no PHANTOM row.
+      t.assert(m.unresolved === 0 &&
+        (m.packedRows.length + m.wornRows.length + m.consRows.length) === 15,
+        'a fully resolved pack adds no phantom rows (got '
+          + (m.packedRows.length + m.wornRows.length + m.consRows.length) + ' of 15)');
       t.assert(m.totalG === items.reduce((s, it) => s + it.weight, 0),
         'and its total is the real sum (got ' + m.totalG + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
