@@ -109,6 +109,8 @@ function makeFooterNode(rowNames) {
     '[data-gw-unpack-all]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-confirm]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-load-map]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gp-dw-filter]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gp-dw-mark-all]': { addEventListener(type, fn) { this.fn = fn; } },
   };
   const rows = (rowNames || []).map((entry) => {
     const missing = entry && typeof entry === 'object';
@@ -561,6 +563,168 @@ assert(groupHtml.indexOf('Show details for Puffy Jacket') !== -1,
 assert(groupHtml.indexOf('gp-em-dw-group-name">Clothing<') !== -1
   && groupHtml.indexOf('gp-em-dw-group-name">Shelter<') !== -1,
   'the category NAME is written out — the rows only ever carried an icon');
+
+// ── The dead-weight COMPANION + the tab's own three-action footer ───────────
+// The side column has to answer the TAB's question. In Dead Weight that is not
+// "how heavy is this pack" — the host stands the weight card down for this mode
+// (see `GearPackWidget._refreshEditModalCompanion`) and mounts this card
+// instead. Both halves are pinned here: the card's figures come from the SAME
+// computation as the list's headline, and its one action is handed the owner
+// rather than writing the closet itself.
+const dwSummaryCtx = {
+  // A FUNCTION, which is the contract both renderers take (`viewModel()`), so
+  // the list and the companion read the same rows rather than one of them
+  // silently falling back to the context object.
+  viewModel: () => ({
+    items: [
+      { name: 'Down Parka', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Water Filter', category: 'Essentials', weight: 90 },
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
+    ],
+    packedKeys: { 'down parka': true, 'rain shell': true, 'water filter': true, 'tent 2p': true },
+    usedKeys: { 'down parka': false, 'water filter': false },
+    live: true,
+  }),
+  esc: (v) => String(v == null ? '' : v),
+  fmtWt: (g) => String(g) + ' g',
+  catIcon: (c) => '[' + c + ']',
+  catOfItem: (i) => i.category,
+  catLabel: (c) => String(c),
+  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Clothing' ? 1 : 5)),
+  rowWeight: (i) => i.weight,
+  norm: (v) => String(v).toLowerCase(),
+  packedHas: (keys, n) => !!(keys && keys[String(n).toLowerCase()]),
+  t: (k, fb) => fb,
+  tFormat: (k, fb, vars) => String(fb).replace(/\{(\w+)\}/g, (m, n) => String(vars[n])),
+  icon: () => '<i class="ico"></i>',
+  toggleButtonHtml: () => '<button class="br-card-toggle" data-tgl></button>',
+  wireToggle: () => {},
+  onTagCloset: () => 0,
+};
+const dwcHost = { innerHTML: '' };
+assert(context.renderGearPackDeadWeightCompanion(dwcHost, dwSummaryCtx) === true && dwcHost.innerHTML !== '',
+  'the companion paints into the side dock');
+const dwcHtml = dwcHost.innerHTML;
+assert(dwcHtml.indexOf('Dead Weight Breakdown') !== -1 && dwcHtml.indexOf('data-gp-dwc-card') !== -1,
+  'it is a .gc-card with its own head and key, like its siblings');
+assert(dwcHtml.indexOf('540 g') !== -1 && dwcHtml.indexOf('2 items unused') !== -1,
+  'its headline states the SAME figures the list does (450 + 90 = 540 g, two rows)');
+assert(dwcHtml.indexOf('Clothing') !== -1 && dwcHtml.indexOf('Essentials') !== -1
+  && dwcHtml.indexOf('Shelter') === -1,
+  'only categories that CARRY dead weight get a bar — a used-only category has nothing to show');
+assert(/gp-em-dwc-pct">83%</.test(dwcHtml) && /gp-em-dwc-pct">17%</.test(dwcHtml),
+  'each bar states its share of the dead weight, and the shares add to 100');
+assert(dwcHtml.indexOf('Update Gear Closet (Tag Low Utilization)') !== -1,
+  'it offers the one action that carries the verdict into the closet');
+assert(dwcHtml.indexOf('gp-em-dwc-insight') !== -1 && dwcHtml.indexOf('450 g') !== -1
+  && dwcHtml.indexOf('carried for nothing') !== -1,
+  'its one-line verdict names the heaviest category and its grams — the decision, with the rows below as detail');
+assert(dwcHtml.indexOf('gp-em-dwc-insight') !== -1
+  && dwcHtml.indexOf('1800 g') === -1,
+  '…and the category it names is the one CARRYING dead weight, not the heaviest item in the pack');
+// The card's totals must be the LIST's totals — one computation, two renderings.
+const dwSum = context.deadWeightSummary(dwSummaryCtx.viewModel(), dwSummaryCtx);
+assert(dwSum.deadG === 540 && dwSum.unusedCount === 2 && dwSum.packTotalG === 450 + 320 + 90 + 1800
+  && dwSum.pct === Math.round((540 / (450 + 320 + 90 + 1800)) * 100),
+  'the shared summary is the single source of both figures (deadG=' + dwSum.deadG
+  + ', pct=' + dwSum.pct + ')');
+
+// The footer: three controls, each about THIS tab, and every write handed over.
+const dwFootHost = makeFooterNode(['Rain Shell']);
+let markedAll = 0;
+const listChanges = [];
+const dwFootCtx = Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  onMarkAllUsed() { markedAll++; return 2; },
+  onListChange(why) { listChanges.push(why); },
+  onConfirm() {},
+  refresh() {},
+});
+context.renderGearPackEditFooter(dwFootHost, dwFootCtx);
+const dwFootHtml2 = dwFootHost.innerHTML;
+assert(dwFootHtml2.indexOf('data-gp-dw-filter') !== -1
+  && dwFootHtml2.indexOf('data-gp-dw-mark-all') !== -1
+  && dwFootHtml2.indexOf('Show unused only') !== -1
+  && dwFootHtml2.indexOf('Mark all as used') !== -1
+  && dwFootHtml2.indexOf('data-gw-confirm') !== -1,
+  'the dead-weight footer offers the filter, the bulk clear and the acknowledgement');
+assert(dwFootHtml2.indexOf('data-gw-pack-all') === -1 && dwFootHtml2.indexOf('data-gw-unpack-all') === -1
+  && dwFootHtml2.indexOf('data-gw-summary') === -1 && dwFootHtml2.indexOf('gw-pp-track') === -1,
+  '…and still none of the checklist\'s bulk writers');
+// The row wrapper is still `.gw-progress-card` — it is the footer's LAYOUT row
+// (the checklist's progress card and this tab's three controls share one flex
+// row), and it carries no track and no caption here.
+assert(dwFootHtml2.indexOf('gp-em-foot--ack') !== -1,
+  'the acknowledgement row keeps its layout wrapper, without the card it does not caption');
+dwFootHost.querySelector('[data-gp-dw-mark-all]').fn({ stopPropagation() {} });
+assert(markedAll === 1, 'Mark all as used writes through the host (the used-state owner), never from here');
+dwFootHost.querySelector('[data-gp-dw-filter]').fn({ stopPropagation() {} });
+assert(listChanges.length === 2 && listChanges[0] === 'markAllUsed' && listChanges[1] === 'filter'
+  && dwFootHost.innerHTML.indexOf('Show all items') !== -1,
+  'BOTH controls ask the host for one repaint, saying which one it was, and the filter relabels itself from its own state (got '
+  + JSON.stringify(listChanges) + ')');
+// The summary tab is READ-ONLY, so it must not inherit this tab's writers: a
+// bulk clear sitting under a report that cannot be acted on is a button that
+// changes the world from a screen that says "here is what happened".
+const summaryFootHost = makeFooterNode(['Rain Shell']);
+context.renderGearPackEditFooter(summaryFootHost, Object.assign({}, dwSummaryCtx, {
+  mode: 'summary',
+  onMarkAllUsed() { throw new Error('the summary tab must not be handed a writer'); },
+  onListChange() {},
+  onConfirm() {},
+  refresh() {},
+}));
+assert(summaryFootHost.innerHTML.indexOf('data-gp-dw-mark-all') === -1
+  && summaryFootHost.innerHTML.indexOf('data-gp-dw-filter') === -1,
+  'the summary tab\'s footer is an acknowledgement of THIS trip, not this review\'s writers (mark-all: '
+  + (summaryFootHost.innerHTML.indexOf('data-gp-dw-mark-all') !== -1)
+  + ', filter: ' + (summaryFootHost.innerHTML.indexOf('data-gp-dw-filter') !== -1) + ')');
+// …and it is view state, not a stored preference.
+assert(!/td_gp_dw_filter/.test(fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8')),
+  'the filter is NOT a new td_* key — a persisted filter would outlive the review');
+
+// The list honours the filter, and says so when the filter is what emptied it.
+const dwListHost = makeNode('div', false);
+const listCtx = Object.assign({}, dwSummaryCtx, { mode: 'deadweight', filterUnused: () => false });
+context.renderGearPackDeadWeight(dwListHost, listCtx);
+const allRows = dwListHost.innerHTML;
+assert(allRows.indexOf('Down Parka') !== -1 && allRows.indexOf('Rain Shell') !== -1
+  && allRows.indexOf('>Tent 2P<') !== -1,
+  'unfiltered, the list shows used and unused rows alike (Rain Shell: '
+  + (allRows.indexOf('Rain Shell') !== -1) + ')');
+assert(allRows.indexOf('data-gp-dw-sort') !== -1 && allRows.indexOf('Sort by weight') !== -1,
+  'and offers the order control as a real button with a label');
+// The filter narrows the ROWS, not the FACTS: the headline and the group totals
+// still describe the whole pack, or the companion's bars (which always show the
+// whole pack) would contradict the card beside them the moment it was on.
+assert(allRows.indexOf('Dead weight: 540 g') !== -1 && allRows.indexOf('2 items unused') !== -1,
+  'the headline counts the WHOLE pack, filter or not (count row: '
+  + ((allRows.match(/gp-em-dw-count">([^<]*)</) || [])[1]) + ')');
+const filteredCtx = Object.assign({}, dwSummaryCtx, { mode: 'deadweight', filterUnused: () => true });
+context.renderGearPackDeadWeight(dwListHost, filteredCtx);
+const filteredRows = dwListHost.innerHTML;
+assert(filteredRows.indexOf('Down Parka') !== -1 && filteredRows.indexOf('Water Filter') !== -1
+  && filteredRows.indexOf('Rain Shell') === -1 && filteredRows.indexOf('Tent 2P') === -1,
+  'with the filter on, only the flagged rows are listed (got Rain Shell: '
+  + (filteredRows.indexOf('Rain Shell') !== -1) + ', Tent 2P: '
+  + (filteredRows.indexOf('Tent 2P') !== -1) + ')');
+assert(filteredRows.indexOf('Shelter') === -1,
+  'and a group with nothing flagged states nothing at all rather than an empty header');
+assert(filteredRows.indexOf('Dead weight: 540 g') !== -1,
+  'the figures are unchanged while the rows are not');
+// The footer owns the flag, the list asks — one flag, read through one seam. If
+// these were two copies the footer could read "show all" while the list showed
+// something else, which is the failure this pins.
+context.deadWeightFilterReset();
+context.renderGearPackDeadWeight(dwListHost, listCtx);
+assert(dwListHost.innerHTML.indexOf('Rain Shell') !== -1, 'the shared flag starts OFF, so the list starts unfiltered');
+dwFootHost.querySelector('[data-gp-dw-filter]').fn({ stopPropagation() {} });
+context.renderGearPackDeadWeight(dwListHost, Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
+assert(dwListHost.innerHTML.indexOf('Rain Shell') === -1
+  && dwListHost.innerHTML.indexOf('Down Parka') !== -1,
+  'the press the footer took is the state the list reads — one flag, not two');
+context.deadWeightFilterReset();
 
 const failedController = context.createGearPackEditModalController({});
 const failedSlot = { id: 'card' };
