@@ -294,7 +294,7 @@
     border-radius: 12px;
     background: rgba(245,158,11,0.15); color: var(--warning, #f59e0b);
 }
-.cel-card-detail { font-size: 10px; color: var(--success, #10b981); font-weight: 700; }
+
 
 /* ── Full view: table ─────────────────────────────────────────────── */
 .cel-table-wrap { display: none; width: 100%; overflow-x: auto; }

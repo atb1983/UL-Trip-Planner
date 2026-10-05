@@ -1880,7 +1880,7 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
         + '</div>'
         + '<div class="cel-card-footer">'
         +   '<span class="cel-card-date">📅 ' + _escCele(dateStr) + '</span>'
-        +   (ef.zhr ? '<span class="cel-card-zhr">ZHR ' + ef.zhr + '/hr</span>' : '<span class="cel-card-detail">● ' + S.t('panel.celestial.details', 'Details') + ' →</span>')
+        +   (ef.zhr ? '<span class="cel-card-zhr">ZHR ' + ef.zhr + '/hr</span>' : '')
         +   '<button type="button" class="cel-card-inspect-btn" data-event-idx="' + events.indexOf(ef) + '">' + S.t('panel.celestial.inspect', 'Inspect') + '</button>'
         + '</div>'
         + '</div>';

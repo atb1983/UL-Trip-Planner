@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "923a792a0534cace",
+      "dest": "1d0ebbff8b9f0cb2",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/BriefingPanel.mjs": "6d13b69dd29bb05a",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
-        "src/panels/CelestialOutlookPanel.css": "c66559ace48ef8d1",
-        "src/panels/CelestialOutlookPanel.mjs": "a697b16b7c8f43ee",
+        "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
+        "src/panels/CelestialOutlookPanel.mjs": "be3f6cf6cdbe5d57",
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "06541d0789406390",
         "src/panels/CrewPanel.css": "fe3a67536c6d58b7",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8446b1229eaac874",
+      "dest": "b99a32e291d13044",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
