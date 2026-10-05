@@ -2008,9 +2008,25 @@ async function runTests() {
       'the WRITE states what ONE press adds — the count and the category, in a translated sentence');
     t.assert(startersCard.indexOf('Nothing packed yet') === -1,
       '…and the dead-end copy is REPLACED, not stacked under the chips');
-    t.assert(render(Object.assign({}, starterModel, { progress: { packed: 3, total: 3 } }))
-      .indexOf('data-gpa-starter') === -1,
-      'starters are an EMPTY-pack affordance — gone once something is packed');
+    // …and they do NOT retire when the pack stops being empty. Gating them on
+    // `packed <= 0` meant ONE tick deleted the only list that says what this trip
+    // still asks for and replaced it with a mode comparison (user report:
+    // "after I add an item … the pack advice card just says Nothing worth
+    // swapping … but before there were many more options or suggestions to add").
+    // The list self-limits: `strategyMissing` shrinks as rows are added.
+    const somePacked = render(Object.assign({}, starterModel, {
+      progress: { packed: 3, total: 9 }, delta: null,
+    }));
+    t.assert(somePacked.indexOf('data-gpa-starter="') !== -1,
+      'the add-suggestions SURVIVE the first packed item');
+    t.assert(somePacked.indexOf('Nothing is packed yet') === -1 &&
+      somePacked.indexOf('not in your pack yet') !== -1,
+      '…with a sentence that is true of a partly-packed pack, not the empty-pack one');
+    t.assert(somePacked.indexOf('Nothing worth swapping') !== -1,
+      'the comparison still states its own result BELOW the list');
+    t.assert(somePacked.indexOf('Your pack is already the lightest option') === -1 &&
+      somePacked.indexOf('Recommendations and Ultralight pick the same items') !== -1,
+      '…and never claims the USER\'S pack is the lightest — the engine compared its two AUTO lists');
     t.assert(render({ mode: 'manual', progress: { packed: 0, total: 0 }, delta: null, canUndo: false, starters: [] })
       .indexOf('Nothing packed yet') !== -1,
       'with no starter rows the card keeps its plain empty state (never an empty chip row)');
@@ -2062,12 +2078,23 @@ async function runTests() {
     // rgba(255,255,255,0.05) on a 0.14 white border — which reads as a disabled
     // control (user: "it is grey so it looks like it is not enabled"). The card
     // already declares the vocabulary: `--primary` is commented "this is the
-    // write". No second primary is ever on screen with it — the starters and//    delta blocks are mutually exclusive (a packed count at zero or below, vs
-    //    the else branches).
+    // write".
     t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-starter-add/.test(startersCard),
       'the starters write wears the PRIMARY treatment, not the neutral base that reads as disabled');
     t.assert(startersCard.indexOf('class="gpa-btn" data-gpa-starter-add') === -1,
       '…and never falls back to the bare class');
+    // The starters and the delta used to be mutually exclusive, so "one primary"
+    // came free. They now share the card, so the rank has to be stated: the
+    // mode's REPLACE stays primary and the starter write steps back to ghost.
+    const bothWrites = render(Object.assign({}, starterModel, {
+      mode: 'ultralight', progress: { packed: 3, total: 9 },
+      delta: { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }], added: [], dwG: -900, identical: false },
+    }));
+    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-apply/.test(bothWrites),
+      'the mode\'s Replace stays the card\'s PRIMARY write');
+    t.assert(bothWrites.indexOf('class="gpa-btn gpa-btn--primary" data-gpa-starter-add') === -1 &&
+      /class="gpa-btn gpa-btn--ghost" data-gpa-starter-add/.test(bothWrites),
+      '…and the starter write is demoted to ghost while it shares the card (never two "this is the write" buttons)');
 
     // No cap any more: the list is bounded by what the user opened, and the old
     // "…and N more" hid rows the press would still write.
@@ -2738,8 +2765,8 @@ async function runTests() {
     await gpNextTurn();
     t.assert(foot.innerHTML !== footAfterSwitch,
       'a row tick reaches the footer through the same seam (not a second hand-placed call)');
-    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter') === -1,
-      'the starter chips retire as soon as something IS packed (one card, one state)');
+    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter="') !== -1,
+      'the starter chips STAY after something is packed — one card, both truths');
 
     // And the controller's OWN render must not add a second pass: one open = one
     // companion pass, or opening the modal would mount every companion card

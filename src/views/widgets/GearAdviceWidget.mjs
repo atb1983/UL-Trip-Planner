@@ -503,8 +503,23 @@ function _starterItemsHtml(group) {
  * So the chip now SELECTS and the list's own button WRITES. One writer, stated
  * where it is pressed, and the list is bounded by what the user chose to open
  * rather than by a cap somebody else picked for them.
+ *
+ * The block is NOT an empty-pack affordance. It used to be gated on
+ * `packed <= 0`, so ticking ONE item deleted the only list that says what this
+ * trip still asks for and replaced it with a mode comparison (user report:
+ * "after I add an item … the pack advice card just says Nothing worth swapping
+ * … but before there were many more options or suggestions to add"). The list
+ * is self-limiting — `strategyMissing` shrinks as rows are added — so it stays
+ * for as long as there is something left to add, and only its copy changes.
+ *
+ * @param {object} m — the advice model.
+ * @param {{packed?: boolean, primary?: boolean}} [opts] — `packed` swaps the
+ *   hint for the non-empty wording; `primary: false` gives the write the ghost
+ *   treatment, used when the card ALSO carries the Ultralight Replace (one
+ *   "this is the write" button per card).
  */
-function _startersHtml(m) {
+function _startersHtml(m, opts) {
+  opts = opts || {};
   var groups = m.starters || [];
   if (!groups.length) return '';
   var sel = null;
@@ -565,15 +580,22 @@ function _startersHtml(m) {
 
   return '<div class="gpa-block gpa-starters">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.startTitle', 'Start with a category')) + '</div>'
-    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.startHint',
-      'Nothing is packed yet. These are the items this trip asks for — pick a category to see them.')) + '</p>'
+    // The empty-pack sentence is a claim about the pack, and on a pack holding
+    // three items it is simply false. `packed` swaps it rather than stacking it.
+    + '<p class="gpa-note">' + _esc(opts.packed
+      ? _t('widget.gearPack.advice.startHintSome',
+        'These are the items this trip asks for that are not in your pack yet — pick a category to see them.')
+      : _t('widget.gearPack.advice.startHint',
+        'Nothing is packed yet. These are the items this trip asks for — pick a category to see them.')) + '</p>'
     + '<div class="gpa-chips" role="group" aria-label="' + _esc(_t('widget.gearPack.advice.pickCategory',
       'Categories this trip asks for')) + '">' + chips + '</div>'
     + '<div class="gpa-items-wrap" aria-live="polite">'
     + '<div class="gpa-items-cap"><span class="gpa-items-cat">' + _esc(sel.label) + '</span> '
     + '<span class="gpa-items-cap-t">' + _esc(cap) + '</span></div>'
     + _starterItemsHtml(sel)
-    + '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-starter-add="' + selIdx + '"'
+    + '<div class="gpa-acts"><button type="button" class="'
+    + (opts.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
+    + '" data-gpa-starter-add="' + selIdx + '"'
     + ' title="' + _esc(_t('widget.gearPack.advice.addCategory', 'Add {n} {cat} for this trip',
       { n: st.n, cat: sel.label })) + '">'
     + _esc(addThese) + '</button></div>'
@@ -635,6 +657,18 @@ function _gpaHeadHtml(m) {
 function _gpaBodyHtml(m) {
   var body;
   var packed = Number((m.progress || {}).packed) || 0;
+  // The delta's OWN write (Ultralight's Replace) only exists when there is a
+  // comparison to act on; while it is on the card the starter write steps back
+  // to the ghost treatment, so the card never shows two "this is the write"
+  // buttons. Both are real writes — the rule is about rank, not about which one
+  // is legitimate.
+  var deltaApplies = !!(m.delta && !m.delta.identical && m.mode === 'ultralight');
+  var starterOpts = { packed: packed > 0, primary: !deltaApplies };
+  // The starter block is composed with every non-empty branch below, because
+  // "what this trip still asks for" does not stop being true the moment the
+  // first item is packed (see `_startersHtml`). It is empty only when the pack
+  // already holds everything the engine asked for.
+  var starters = _startersHtml(m, starterOpts);
   if (packed <= 0) {
     // The empty state is its OWN copy, not the hero's count restated: the card
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
@@ -645,7 +679,6 @@ function _gpaBodyHtml(m) {
     // rows through the one writer, and "what this trip is missing" is a fact the
     // pack already computed with no forecast involved. Only the copy ABOUT
     // suggestions changes, because there are none to promise.
-    var starters = _startersHtml(m);
     body = starters || (m.needsForecast ? _forecastNeededHtml() : ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
@@ -657,17 +690,29 @@ function _gpaBodyHtml(m) {
     // them, so the card states the one thing that is true instead of a trade the
     // user cannot make. This is also where the "Switch to Ultralight" shortcut
     // and the bulk Apply go quiet — they are inside `_deltaBlockHtml`, which this
-    // branch does not reach.
+    // branch does not reach. The starters go quiet WITH it here, and that is the
+    // difference from the empty case above: the copy below promises that the pack
+    // "holds only what you put in it", which a list of items the user does NOT
+    // hold would contradict. An empty pack has no such promise to break — the
+    // block IS its content — so the gate only silences the block once the pack
+    // has something packed in it.
     body = _forecastNeededHtml();
   } else if (!m.delta || m.delta.identical) {
-    body = '<div class="gpa-empty">'
+    // The engine's comparison is between the two AUTO lists. "No change" means
+    // they agree for these conditions — it is NOT a statement about the pack the
+    // user is holding, and the copy used to make one ("Your pack is already the
+    // lightest option for these conditions"), which is how a manual pack holding
+    // three items read as "the lightest option" the moment ONE of them was
+    // ticked. `_strategyModeDelta`'s own note already says what the honest
+    // report is: the two modes agree here.
+    body = starters + '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.setHint',
-        'Your pack is already the lightest option for these conditions.')) + '</p>'
+        'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.')) + '</p>'
       + '</div>';
   } else {
     var note = _stateNote(m.mode);
-    body = (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
+    body = starters + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
   }
 
   // The recovery is the card's, and it is persistent rather than a one-render
