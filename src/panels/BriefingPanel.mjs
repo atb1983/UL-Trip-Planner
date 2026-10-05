@@ -1153,6 +1153,11 @@ function _brLiveSync(slotEl) {
     window.addEventListener('td:gear-closet-changed', onSync);
     window.addEventListener('weather:updated', onSync);
     window.addEventListener('td:weather-updated', onSync);
+    // The emergency contact lives in `td_user_profile`, which IS in the storage
+    // key list above — but that event only reaches other tabs. ProfilePanel
+    // announces a same-tab save with this one, so setting an SOS contact from
+    // the profile refreshes the card that reports it as missing (user report).
+    window.addEventListener('td:user-profile-changed', onSync);
   } catch (_) {}
 }
 
@@ -1176,6 +1181,7 @@ function _brCleanupLiveSync(slotEl) {
       window.removeEventListener('td:gear-closet-changed', slotEl.__brSyncHandler);
       window.removeEventListener('weather:updated', slotEl.__brSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__brSyncHandler);
+      window.removeEventListener('td:user-profile-changed', slotEl.__brSyncHandler);
     }
   } catch (_) {}
   slotEl.__brSyncWired = false;

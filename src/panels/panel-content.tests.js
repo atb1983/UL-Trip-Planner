@@ -3925,6 +3925,25 @@ async function runTests() {
     // Active Trip SOS button can deep-link straight to the setup form.
     t.assert(src.indexOf("props.section === 'emergency'") !== -1,
       'mount auto-opens the Emergency Contact subpanel for section:emergency');
+
+    // Same-tab save announcement (user report: the Trip Dialer card kept saying
+    // "No emergency contact" after the contact was saved). A `localStorage`
+    // write never fires `storage` in the writing tab, so the two hosts that
+    // already watch that key need an explicit window event.
+    //
+    // The RECEIVER side is proven behaviourally in BriefingPanel.tests.js
+    // (mount → announce → the SOS blocker disappears). Here we only pin the
+    // producer and the subscription, because driving ProfilePanel's save needs
+    // a real DOM for `#prof-em-name` / `#prof-em-save`, which this sandbox does
+    // not provide.
+    t.assert(/dispatchEvent\(new window\.CustomEvent\('td:user-profile-changed'/.test(src),
+      '_saveProfile announces the write, so same-tab readers are not left stale');
+    ['BriefingPanel.mjs', path.join(__dirname, '..', 'views', 'widgets', 'TripDialerWidget.mjs')].forEach((rel) => {
+      const hostSrc = readSrc(path.isAbsolute(rel) ? rel : path.join(__dirname, rel), 'utf8');
+      t.assert(/window\.addEventListener\('td:user-profile-changed', onSync\)/.test(hostSrc)
+        && /window\.removeEventListener\('td:user-profile-changed', slotEl\.__\w+SyncHandler\)/.test(hostSrc),
+        path.basename(rel) + ' subscribes to td:user-profile-changed AND unsubscribes on cleanup');
+    });
   });
 
   // ─── ProfilePanel single-name persistence (user request) ───────────

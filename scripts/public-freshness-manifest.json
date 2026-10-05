@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "83758250278f3c93",
+      "dest": "f41a840e134dcedc",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -94,7 +94,7 @@
         "src/panels/ApiKeysPanel.css": "83c77fa6d880d46e",
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
         "src/panels/BriefingPanel.css": "7bcaab2bceaad908",
-        "src/panels/BriefingPanel.mjs": "6d13b69dd29bb05a",
+        "src/panels/BriefingPanel.mjs": "e0e2fb8db26c919e",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
@@ -135,7 +135,7 @@
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "6862bb7ba520a305",
         "src/panels/ProfilePanel.css": "575bc41d3e5edaf0",
-        "src/panels/ProfilePanel.mjs": "e9dbdae499d6d746",
+        "src/panels/ProfilePanel.mjs": "d933338b593f1115",
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
         "src/panels/SavedRoutesPanel.css": "71359d10ce0d6a09",
         "src/panels/SetLocationPanel.mjs": "dd18a09337e2cbcc",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "bf6f6cf7ef310a6c",
+      "dest": "606805e66811359e",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }

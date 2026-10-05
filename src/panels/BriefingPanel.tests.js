@@ -249,6 +249,54 @@ async function runTests() {
       'refreshed card never introduces an inline handler');
   });
 
+  await tester.group('Setting an emergency contact refreshes the Trip Prep card', (t) => {
+    // A renderer that honours the REAL contract the canonical card has: the
+    // SOS pillar reads `td_user_profile.emergencyName/emergencyPhone` on every
+    // render. That is what makes this test behavioural rather than a call-count
+    // check — if the refresh does not happen, the blocker is still on screen.
+    const store = {};
+    const holder = {}; // the sandbox copies its storage, so read through the window
+    const sosRenderer = {
+      render() {
+        let has = false;
+        try {
+          const raw = holder.win ? holder.win.localStorage.getItem('td_user_profile') : null;
+          if (raw) {
+            const p = JSON.parse(raw) || {};
+            has = !!(String(p.emergencyName || '').trim() || String(p.emergencyPhone || '').trim());
+          }
+        } catch (_) { /* treat as unset */ }
+        return '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1" ' + CANONICAL_MARK + '>' +
+          (has
+            ? '<div class="br-tp-val">Maria</div>'
+            : '<button type="button" class="br-tp-blocker br-tp-blocker--action" data-br-trail-action="trail-sos">No emergency contact</button>') +
+          '</div>';
+      },
+      collect() { return {}; },
+    };
+    const sb = buildSandbox({ companionRenderer: sosRenderer, storage: store });
+    holder.win = sb.window;
+    const slot = buildMockSlot(sb.window);
+    sb.window.BriefingPanel.mount(slot, {});
+
+    t.assert(slot._innerHTML.indexOf('No emergency contact') !== -1,
+      'precondition: with no contact the card shows the SOS blocker');
+
+    // What ProfilePanel does on a same-tab save: write the key, then announce.
+    // The `storage` event is deliberately NOT fired — it never fires in the
+    // tab that wrote, which is the whole reason the card went stale.
+    sb.window.localStorage.setItem('td_user_profile',
+      JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }));
+    sb._fireWindow('td:user-profile-changed', {});
+
+    t.assert(slot._innerHTML.indexOf('No emergency contact') === -1,
+      'the SOS blocker is gone after the contact is saved');
+    t.assert(slot._innerHTML.indexOf('Maria') !== -1,
+      'the card now shows the contact it read back out of storage');
+    t.assert(slot._innerHTML.indexOf(CANONICAL_MARK) !== -1,
+      'the refresh went through the canonical renderer, not a local fallback');
+  });
+
   await tester.group('Activation is delegated so it survives the node swap (D2)', (t) => {
     const renderer = canonicalRenderer();
     const sb = buildSandbox({ companionRenderer: renderer });
