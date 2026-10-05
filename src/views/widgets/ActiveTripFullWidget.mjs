@@ -674,7 +674,18 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-row .badge-auto { background:rgba(245,158,11,0.15); color:#fde68a; border:1px solid rgba(245,158,11,0.3); }' +
     '.atf-gear-v2 .gp2-row .badge-worn { background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); }' +
     '.atf-gear-v2 .gp2-row .badge-cons { background:rgba(168,85,247,0.15); color:#d8b4fe; border:1px solid rgba(168,85,247,0.3); }' +
-    '.atf-gear-v2 .gp2-list { flex:1 1 auto; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:4px; }' +
+    // THE LIST SCROLLS; the GROUPS inside it do not shrink. `.gp2-list` is a
+    // scroll container (`overflow-y:auto`) inside a height-capped flex column,
+    // and its children — the category groups, which clip their own corners with
+    // `overflow:hidden` — were default flex items, so they SHRANK to the space
+    // left over and clipped their rows instead of overflowing the list. Measured
+    // with 15 packed rows: the list reported scrollHeight == clientHeight (no
+    // scrollbar to reach) while rows 8-15 were simply not on screen, so a long
+    // pack lost its tail with nothing to scroll. `flex:0 0 auto` keeps every
+    // group at its natural height, which is what makes the list's scrollHeight
+    // exceed its box — the scroll the pane always claimed to have.
+    '.atf-gear-v2 .gp2-list { flex:1 1 auto; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:4px; overscroll-behavior:contain; }' +
+    '.atf-gear-v2 .gp2-list > * { flex:0 0 auto; }' +
     '.atf-gear-v2 .gp2-actions { display:flex; gap:8px; flex-shrink:0; }' +
     '.atf-gear-v2 .gp2-btn { flex:1; padding:8px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer; border:1px solid; text-align:center; }' +
     '.atf-gear-v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; }' +
