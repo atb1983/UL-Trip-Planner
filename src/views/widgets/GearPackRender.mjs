@@ -476,11 +476,16 @@ function _tierWord(which) {
     // every pack tick and pay the no-rebuild contract for a surface nobody is
     // looking at. The optimizer's simulator summary is NOT this builder — it
     // renders its own `.pack-summary-modal` — so it has no dock and no card.
+    //
+    // It is a SIBLING of the scroll body, not a child of it: the dock sits
+    // immediately ABOVE the footer, so the distribution stays in view while the
+    // item sections scroll past it. Inside the body it rode the scroll and only
+    // appeared at the top of the list, above the sections it summarises.
     var catHost = model.count ? '<div data-gp-summary-category></div>' : '';
     return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
       '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
-      metrics + '<div class="summary-modal-body">' + catHost + body + '</div>' +
+      metrics + '<div class="summary-modal-body">' + body + '</div>' + catHost +
       // Footer actions. Print / PDF and Copy Checklist are NOT optional
       // chrome here — a pack summary you cannot take off the device is half a
       // feature, and this modal is the one a user opens mid-trail to read what

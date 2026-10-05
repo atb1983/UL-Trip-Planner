@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d9d6a53b8adc3373",
+      "dest": "d4e3fc036891e4f1",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -113,7 +113,7 @@
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "97b93644c48fbccb",
         "src/panels/GearClosetPanel.mjs": "1a340d3dc3389ff0",
-        "src/panels/GearOptimizerPanel.css": "bf19a64932f41409",
+        "src/panels/GearOptimizerPanel.css": "d6de0fd0e878b49c",
         "src/panels/GearOptimizerPanel.mjs": "f4b43839155a551a",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ad1da64eef1884da",
+      "dest": "65d31b2e7d6e2850",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
