@@ -3612,6 +3612,63 @@ async function runTests() {
       'the audit shows only packed canonical rows, not an empty or whole-closet list');
   });
 
+  await tester.group('pressing the footer Confirm CLOSES the modal (it used to only persist)', (t) => {
+    // User report: pressing "Update gear" in the modal footer left the modal on
+    // screen.
+    //
+    // The footer's context is MODULE scope, and its `onConfirm` closed the modal
+    // by naming the MOUNT's `slotEl` / `props` — not in scope there. That line
+    // threw a ReferenceError, and the `try {} catch (_) {}` around it swallowed
+    // it, so the pack was confirmed and the dialog stayed up. The test that
+    // claimed to cover this asserted the STRING `_closeEditPackModal` appeared
+    // in the adapter, which a call that can never run satisfies just as well —
+    // so the fix has to be pinned by RUNNING the press, not by reading it.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    let finishCalls = 0;
+    sb.sandbox.window.globalFinishPacking = function () { finishCalls++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let editPackHandler = null;
+    slot.querySelectorAll = function (sel) {
+      if (sel === '[data-gp-action="edit-pack"]') {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
+      }
+      return [];
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    editPackHandler({ stopPropagation: function () {} });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    t.assert(!!ov, 'precondition: the Edit Pack modal is open');
+    const btn = ov.querySelector('.gp-em-foot').querySelector('[data-gw-confirm]');
+    const clicks = [].concat((btn._handlers || {}).click || []);
+    t.assert(clicks.length === 1, 'the footer Confirm carries its click binding');
+
+    clicks.forEach((fn) => fn({ stopPropagation: function () {} }));
+
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'THE REPORT: pressing Confirm dismisses the modal');
+    t.assert(finishCalls === 1,
+      'and it still confirms the pack exactly once (the dismissal is in ADDITION to the confirm, got '
+        + finishCalls + ')');
+    t.assert(typeof md.getKeydownHandler() !== 'function',
+      'the Escape handler is unbound with the dialog, so a later Escape cannot close a second surface');
+    // The scope contract that caused it: a MODULE-scope adapter may not name
+    // the mount's locals. Pinned so the next closer cannot reintroduce it.
+    const ctxStart = mjsSrc.indexOf('function _editModalFooterContext');
+    const ctxEnd = mjsSrc.indexOf('\n  function _closeEditPackModal', ctxStart);
+    const ctx = mjsSrc.slice(ctxStart, ctxEnd);
+    t.assert(!/(^|[^.\w])slotEl\b/.test(ctx) && !/(^|[^.\w])props\b/.test(ctx),
+      'the footer context names no mount-scoped local (that is what threw)');
+  });
+
   await tester.group('Edit Pack modal: close / Escape re-mount the slot (no Update Pack CTA)', (t) => {
     // Static contract (user request): the Update Pack button is gone; the
     // foot hosts the HORIZONTAL gw-progress-card (left column stacks
@@ -15079,15 +15136,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const adapterStart = src.lastIndexOf('onConfirm: function () {', anchor);
     const adapterEnd = src.indexOf('\n      },', anchor);
     const adapter = src.slice(adapterStart, adapterEnd);
-    t.assert(adapterStart > 0 && adapterEnd > adapterStart && adapter.indexOf('_closeEditPackModal') !== -1,
+    t.assert(adapterStart > 0 && adapterEnd > adapterStart && adapter.indexOf('_gearPackEditModalController.close') !== -1,
       'the pack-modal onConfirm block was located at all (a silent miss here would assert nothing)');
 
     // (1) Confirming ends the interaction. The footer's post-confirm `refresh()`
     // is guarded on `isOpen()`, so it becomes a no-op rather than a repaint of a
-    // dismissed dialog.
-    t.assert(/_closeEditPackModal\(/.test(adapter),
+    // dismissed dialog. The dismissal goes through the CONTROLLER (a singleton
+    // that owns the one open session): the footer context is module scope and
+    // cannot see the mount's slot, which is how the close used to throw a
+    // swallowed ReferenceError and leave the dialog up. The RUNTIME press is
+    // pinned in "pressing the footer Confirm CLOSES the modal" — this block
+    // only states WHICH call and in what order.
+    t.assert(/_gearPackEditModalController\.close\(\{ reason: 'confirmed' \}\)/.test(adapter),
       'onConfirm closes the pack modal — the user answered its only question');
-    t.assert(adapter.indexOf('_closeEditPackModal') > adapter.indexOf('_capturePackSnapshot'),
+    t.assert(adapter.indexOf("_gearPackEditModalController.close") > adapter.indexOf('_capturePackSnapshot'),
       '…and it closes AFTER the confirmation is persisted and the snapshot taken, not before');
 
     // (2) The confirmed CTA is an ACTION, not an acknowledgement: the pack can
