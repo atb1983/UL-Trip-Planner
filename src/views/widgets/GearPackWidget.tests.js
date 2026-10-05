@@ -6058,6 +6058,27 @@ async function runTests() {
       'the packed ghost stays inside the Other group');
     t.assert(groupHtml(after, 'Clothing').indexOf('data-gp-item="' + recName + '"') === -1,
       "the ghost does NOT land in the Clothing group");
+    // …and the row wears the OTHER role, not the generic `accessory` fallback.
+    // The report's markup showed `data-gp-layer="accessory"` + the caption
+    // "Accessory · Detail" on a Multi-tool row whose own popover already read
+    // "📦 Other" (user report: "same with this"). The group test above proves
+    // WHERE the row lives; these prove WHAT it says.
+    const otherGroup = groupHtml(after, 'Other');
+    const at = otherGroup.indexOf('data-gp-item="' + recName + '"');
+    const rowSeg = at >= 0 ? otherGroup.slice(at, at + 2600) : '';
+    t.assert(rowSeg.indexOf('data-gp-layer="other"') !== -1,
+      'the packed Other row carries the OTHER layer strip (row: '
+        + rowSeg.slice(0, 200).replace(/\s+/g, ' ') + ')');
+    // The caption is the OTHER role, not the accessory fallback. (A ghost's
+    // stored sub is synthesized as `cat + '>' + sub`, so the caption here reads
+    // the sub 'Other'; an OWNED closet Other row has no sub and captions the
+    // layer label 'Other · Kit' — pinned on `_layer` in GearPackCore.tests.js.)
+    const subM = /<span class="gp-sub">([^<]*)<\/span>/.exec(rowSeg);
+    t.assert(subM && subM[1].trim() === 'Other',
+      'the packed Other row captions the Other role (got "' + (subM && subM[1]) + '")');
+    t.assert(rowSeg.indexOf('Accessory') === -1,
+      'the old "Accessory · Detail" caption is gone from the Other row (row text: '
+        + rowSeg.replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ').slice(0, 400) + ')');
   });
 
   await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {

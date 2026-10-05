@@ -2766,6 +2766,26 @@ function _scanTripTemps(dayArr, draft) {
     if (rawName.indexOf('phone') >= 0 || rawName.indexOf('smartphone') >= 0 ||
         rawName.indexOf('cellphone') >= 0 || rawName.indexOf('iphone') >= 0 ||
         rawName.indexOf('mobile') >= 0) return LAYERS.phone;
+    // The OTHER role: a row that STATES the canonical Other category is that
+    // category's row — the multi-tool, the pack liner — and wears its layer
+    // ('Other · Kit'), never the generic `accessory` fallback. `LAYERS.other`,
+    // `LAYER_CLS_SUB.other` and `SUG_LAYER_MAP.Other` all existed; this is the
+    // `_layer` rule that makes them REACHABLE, so a packed Other row stops
+    // captioning 'Accessory · Detail' beside a popover whose own category badge
+    // already reads '📦 Other' (user report: the Multi-tool row).
+    //
+    // `_statedCategory` is the seam, not a bare `category === 'Other'`: it is
+    // the ONE reader that separates a row that really IS Other from one that
+    // merely could not be classified (its own comment covers the difference),
+    // and it re-resolves through the taxonomy, so a row filed Other whose sub
+    // names another category's canonical sub — a Sunscreen stored as
+    // `Other > Sun Protection` — is reclassified to Essentials and answered by
+    // the sub rules below instead. The synthetic probes `_layer` is called with
+    // (name/sub only, no category) state none and keep their name/sub answers.
+    // Placed after the phone rule so a phone filed under Other still reads its
+    // own role; the engine answers the same pair the same way
+    // (`GearKit.layerFor(item, 'Other')`), pinned by the drift sweep below.
+    if (_statedCategory(item) === 'Other') return LAYERS.other;
     // NAME-FIRST insulation, the engine's rule and its answer. `shell` is a
     // broad outerwear bucket, so a Down Parka filed under `Clothing > Shell`
     // used to classify as a shell here and then SATISFY a rain requirement —
