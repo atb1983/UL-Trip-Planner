@@ -2477,6 +2477,18 @@ function celestialPanelMount(slotEl, props) {
       if (featuredEl) featuredEl.innerHTML = featuredHtml;
       if (gridEl) gridEl.innerHTML = gridHtml;
       if (tableEl) tableEl.innerHTML = tableHtml;
+      // Re-resolve the table handles. The skeleton above replaced the whole
+      // container's children, so by the time the mount reached
+      // `var tableTbody = slotEl.querySelector('#cel-view-table tbody')` there
+      // was NO table left to find: `tableTbody` was null and `sortHeaders` an
+      // empty NodeList. Restoring `tableHtml` puts a real `<table>` back on
+      // screen, but those two variables still pointed at nothing — which left
+      // the restored table completely inert: every row, and therefore every
+      // `.cel-inspect-btn` INSIDE it, did nothing (user report), and sorting
+      // was dead too. _wireInteractiveRows() cannot cover this: it
+      // deliberately skips table rows, which belong to _wireTableRows().
+      sortHeaders = slotEl.querySelectorAll('.cel-sort-th');
+      tableTbody = tableEl ? tableEl.querySelector('#cel-view-table tbody') : null;
       loadingHint = slotEl.querySelector('.cel-featured-empty-name');
       if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
       // Re-attach. The three lines above assigned HTML STRINGS, so every card,
@@ -2485,6 +2497,10 @@ function celestialPanelMount(slotEl, props) {
       // correct and was completely inert — the grid "Inspect" button did
       // nothing at all (user report).
       try { _wireInteractiveRows(); } catch (_) { /* non-critical */ }
+      // …and the table half the helper deliberately leaves out: the restored
+      // rows and sort headers are brand-new nodes, exactly like the cards.
+      try { _wireTableRows(); } catch (_) { /* non-critical */ }
+      try { _wireSortHeaders(); } catch (_) { /* non-critical */ }
     }
     _fetchCelestialEvents(false).then(function (fresh) {
       if (!document.body.contains(slotEl)) return; // panel closed meanwhile
@@ -2982,7 +2998,12 @@ function celestialPanelMount(slotEl, props) {
   // Wire the initially rendered table rows as well as rows rebuilt after sort.
   _wireTableRows();
 
-  if (sortHeaders.length && tableTbody) {
+  // Sort-header wiring, extracted for the same reason as _wireTableRows():
+  // the cold-cache path REBUILDS the header cells from an HTML string, so the
+  // restored `<th>`s are new nodes with no listeners. Kept a function so
+  // restoreEmptyState() can re-attach them.
+  function _wireSortHeaders() {
+    if (!sortHeaders.length || !tableTbody) return;
     _renderSortIndicators();
     for (var s = 0; s < sortHeaders.length; s++) {
       (function (th) {
@@ -2996,6 +3017,7 @@ function celestialPanelMount(slotEl, props) {
       })(sortHeaders[s]);
     }
   }
+  _wireSortHeaders();
 
   // ── Interactive wiring ───────────────────────────────────────────────────
   // ONE place that attaches listeners to the rendered rows, cards, tiles and

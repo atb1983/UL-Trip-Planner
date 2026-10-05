@@ -162,4 +162,30 @@ assert.ok(/_wireInteractiveRows\(\);/.test(mountSrc.split('function restoreEmpty
   || /_wireInteractiveRows\(\);\s*\n\s*\/\/ Tap-through/.test(mountSrc),
   'the mount still wires the freshly rendered DOM once, through the same seam');
 
+// The TABLE half of the same restore path.
+//
+// `_wireInteractiveRows()` deliberately skips table rows — they belong to
+// `_wireTableRows()` — so re-attaching only that helper left the restored
+// table completely inert on a cold cache: every row, and every Inspect button
+// inside it, did nothing, and the sort headers were dead too. The skeleton's
+// `tableEl.innerHTML = …` had already detached the `<table>`, which left the
+// mount-scoped `tableTbody` null and `sortHeaders` empty; restoring the markup
+// does NOT bring those variables back. The restore must therefore re-resolve
+// them and re-run the table wiring.
+//
+// Structural guard for the same reason as above; the behaviour is exercised in
+// e2e/celestial-table-inspect.spec.mjs (a real cold-cache open, then a real
+// click on a real table Inspect button opens the celestial-detail sub-panel).
+assert.match(mountSrc, /function _wireSortHeaders\(\)/,
+  'the sort-header listeners live in ONE re-runnable function');
+assert.ok(/tableTbody\s*=\s*[^;]*querySelector\('#cel-view-table tbody'\)/.test(restoreBlock),
+  'restoreEmptyState() re-resolves tableTbody — the skeleton detached the <table>, so the mount-scoped handle points at nothing'
+    + ' (got: ' + restoreBlock.replace(/\s+/g, ' ').slice(0, 200) + ')');
+assert.ok(/sortHeaders\s*=\s*[^;]*querySelectorAll\('\.cel-sort-th'\)/.test(restoreBlock),
+  'restoreEmptyState() re-resolves the sort headers the same way');
+assert.ok(/_wireTableRows\(\)/.test(restoreBlock),
+  'restoreEmptyState() re-attaches the table-row listeners it just discarded');
+assert.ok(/_wireSortHeaders\(\)/.test(restoreBlock),
+  'restoreEmptyState() re-attaches the restored sort headers');
+
 console.log('CelestialOutlookPanel.dom.tests.js: rendered structure is balanced and single-view');
