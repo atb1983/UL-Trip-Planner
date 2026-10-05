@@ -14220,9 +14220,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const html = sb.sandbox._buildPackSummaryModalHtml(items, { 'Puffy Jacket': true, Quilt: true }, { title: 'Packed Items Summary' });
     t.assert(html.indexOf('data-gp-summary-category') !== -1,
       'the shared summary ships the distribution dock');
-    t.assert(html.indexOf('data-gp-summary-category') > html.indexOf('summary-metrics-ribbon')
-      && html.indexOf('data-gp-summary-category') < html.indexOf('summary-cat-section'),
-      'the dock sits under the metrics ribbon and above the category sections');
+    t.assert(html.indexOf('data-gp-summary-category') > html.indexOf('summary-cat-section')
+      && html.indexOf('data-gp-summary-category') < html.indexOf('summary-modal-footer'),
+      'the dock sits below the category sections and immediately above the footer');
     const emptyHtml = sb.sandbox._buildPackSummaryModalHtml([], {}, { title: 'Packed Items Summary' });
     t.assert(emptyHtml.indexOf('data-gp-summary-category') === -1,
       'an empty checklist gets ONE empty state, not a dock for the card');

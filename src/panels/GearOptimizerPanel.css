@@ -1986,6 +1986,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    body scrollHeight === clientHeight → no scrollbar, lists clipped).
    Keep them at content height so the body overflows and scrolls. */
 .summary-modal-body > * { flex-shrink: 0; }
+/* The Category Distribution dock is a SIBLING of the scroll body — it sits
+   immediately above the footer — so the rule above does not reach it. A flex
+   item with a content basis is what absorbs overflow once the zero-basis body
+   has nothing left to give, so on a short viewport the dock would be squeezed
+   and the card clipped. Let it keep its height and scroll inside itself
+   instead, which is the same contract the body has. */
+.pack-summary-modal > [data-gp-summary-category] { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .summary-empty { padding: 14px; text-align: center; color: var(--text-secondary, #94a3b8); font-size: 11px; }
 .summary-cat-section { background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; overflow: hidden; }
 .summary-cat-head {
