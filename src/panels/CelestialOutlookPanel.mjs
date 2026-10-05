@@ -2428,14 +2428,21 @@ function celestialPanelMount(slotEl, props) {
     // Capture what we are about to overwrite so the empty/failure path can put
     // it back. The table container holds the sort headers; wiping it and never
     // restoring leaves the user on permanent shimmer rows with no sorting.
-    var gridHtml = gridEl ? gridEl.innerHTML : '';
-    var tableHtml = tableEl ? tableEl.innerHTML : '';
+    //
+    // QUERY FIRST, THEN CAPTURE. `gridHtml` / `tableHtml` were read ABOVE the
+    // two lines that assign `gridEl` / `tableEl`, so `var` hoisting made both
+    // `undefined` at capture time and `restoreEmptyState()` wrote the literal
+    // string "undefined" into both containers on a failed cold fetch — the
+    // sort headers vanished and the panel rendered garbage. Same shape as the
+    // `featuredEl` capture below, which was always in the right order.
     // The markup class is `panel-featured`, not `cel-featured` — the old
     // selector never matched, so this skeleton never injected.
     var featuredEl = slotEl.querySelector('.panel-featured');
     var featuredHtml = featuredEl ? featuredEl.innerHTML : '';
     var gridEl = slotEl.querySelector('.cel-card-grid');
     var tableEl = slotEl.querySelector('.cel-view-table-container');
+    var gridHtml = gridEl ? gridEl.innerHTML : '';
+    var tableHtml = tableEl ? tableEl.innerHTML : '';
     // Inject skeleton cards for featured, grid, and table views
     var skeletonHtml = '<div class="cel-skeleton cel-skeleton-card" aria-busy="true">' +
       '<div class="cel-skeleton-header"><div class="cel-skeleton-ring"></div><div class="cel-skeleton-line"></div></div>' +
@@ -2942,6 +2949,16 @@ function celestialPanelMount(slotEl, props) {
   }
 
   function _wireTableRows() {
+    // The cold-cache branch above replaces the WHOLE table container's
+    // innerHTML with a skeleton `<div>`, which detaches `#cel-view-table`
+    // and its `<tbody>` — so `tableTbody` is null on exactly the path a
+    // FIRST open takes (no cached provider data). Without this guard the
+    // TypeError escaped `celestialPanelMount`, `mountPanel` threw, the
+    // inspector never opened, and the rail tab looked completely inert
+    // (user report: "click Celestial Outlook, nothing happens"). Every
+    // sibling reader of `tableTbody` — `_renderTableBody`, the sort-header
+    // block — already guards; this one had to as well.
+    if (!tableTbody) return;
     var rows = tableTbody.querySelectorAll('.cel-item-clickable');
     for (var m = 0; m < rows.length; m++) {
       (function (el) {
