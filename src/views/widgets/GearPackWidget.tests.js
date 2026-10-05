@@ -14344,6 +14344,67 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
   });
 
+  await tester.group('the printed summary states every item NAME (ghosts included)', (t) => {
+    // User report: Print / PDF "is not able to export ghost items correctly, it
+    // doesn't show the name of the item".
+    //
+    // The row DID carry the name — as an inline `style="color:#fff"`, correct on
+    // the dark modal and invisible on the white sheet. The print document
+    // carries no app stylesheet, and its only name-adjacent rule
+    // (`.summary-item-row>div:last-child`) targets the ROLE side of the row, so
+    // nothing could re-theme the name: every row exported nameless. A ghost row
+    // is the loudest case because its name is the only thing that says WHICH
+    // item is a placeholder — what was left was a bare NOT-IN-CLOSET badge.
+    //
+    // The fix is vocabulary, not a colour patch: the name and its caption wear
+    // the SAME `.summary-item-name` / `.summary-item-meta` classes the
+    // optimizer's rows (and the app's `@media print` block) already re-theme, so
+    // all three print paths agree.
+    const sb = buildSandbox();
+    const items = [
+      { _name: 'Down Parka', name: 'Down Parka', category: 'Clothing', weight: 450, weightType: 'carry', _ghost: true, _must: true },
+      { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'carry' },
+    ];
+    const packed = { 'Down Parka': true, 'Puffy Jacket': true };
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+
+    t.assert(/<span class="summary-item-name">Down Parka<\/span>/.test(html)
+      && /<span class="summary-item-name">Puffy Jacket<\/span>/.test(html),
+      'every row names its item through the class the print styles re-theme');
+    t.assert(html.indexOf('color:#fff') === -1,
+      'no inline white survives on a row - an inline colour is exactly what a print stylesheet cannot beat');
+    t.assert(/<span class="summary-item-meta">/.test(html),
+      'the caption wears the matching class, so it is re-themed with the name');
+
+    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
+    t.assert(/\.summary-item-name\{color:#172033!important/.test(printDoc)
+      && /\.summary-item-meta\{color:#526274!important/.test(printDoc),
+      'the print document inks the name and greys the caption for a white sheet');
+    // The ghost identity must survive as a MARKER, not as loose words: its badge
+    // chrome is an injected app stylesheet this window does not carry.
+    t.assert(/\.gp-badge-missing\{[^}]*background:#f3e8ff!important[^}]*border:1px solid #c4b5fd!important/.test(printDoc)
+      && printDoc.indexOf('NOT IN CLOSET') !== -1,
+      'a ghost row keeps a visible NOT-IN-CLOSET badge in the PDF');
+    t.assert(/\.sum-role-badge\.role-packed\{/.test(printDoc)
+      && /\.sum-role-badge\.role-worn\{/.test(printDoc)
+      && /\.sum-role-badge\.role-consumable\{/.test(printDoc),
+      'the three role pills are re-themed for paper too (their screen colours are light-on-dark)');
+
+    // The class has an owner: the app stylesheet's print block already re-themes
+    // it, which is what covers the fallback path that prints the LIVE overlay
+    // when pop-ups are blocked.
+    const gopCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.css'), 'utf8');
+    const printBlock = gopCss.slice(gopCss.lastIndexOf('@media print'));
+    t.assert(/\.summary-item-name \{ color: #172033 !important; \}/.test(printBlock),
+      'the app\'s own @media print block re-themes the same class (live-overlay fallback)');
+
+    // And the optimizer's standalone document already stated these rules - the
+    // shared summary was the only print path that had to invent its own.
+    const gopSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(/\.summary-item-name\{color:#172033!important/.test(gopSrc),
+      'both print documents state one vocabulary for the same list');
+  });
+
   await tester.group('Category Distribution: the summary OWNS the dock now', (t) => {
     // The card used to be docked in the Gear Checklist modal's side column and
     // was mounted there on every checklist paint; that slot belongs to the pack
