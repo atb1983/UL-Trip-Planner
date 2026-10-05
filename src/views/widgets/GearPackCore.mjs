@@ -2755,6 +2755,17 @@ function _scanTripTemps(dayArr, draft) {
     var _gt = sub.lastIndexOf('>');
     if (_gt >= 0) sub = sub.slice(_gt + 1).trim();
     if (sub.indexOf('winter fuel') >= 0) return LAYERS['winter-fuel'];
+    // The PHONE is its OWN role — the same role the engine's classifier names
+    // (`GearKit.LAYER_CLASSIFIER.Essentials.phone`) — not a generic accessory.
+    // Without this an owned "iPhone"/"Mobile Phone" fell all the way to the
+    // `accessory` fallback and wore the caption "Accessory · Detail", a filing
+    // the closet never uses for a phone (user report: it should read the phone
+    // role). NAME-first and placed BEFORE the `accessor` subcategory rule
+    // below: a phone filed under an Accessories sub must not keep the wrong
+    // caption. Keywords mirror the engine's own list so the two stay in step.
+    if (rawName.indexOf('phone') >= 0 || rawName.indexOf('smartphone') >= 0 ||
+        rawName.indexOf('cellphone') >= 0 || rawName.indexOf('iphone') >= 0 ||
+        rawName.indexOf('mobile') >= 0) return LAYERS.phone;
     // NAME-FIRST insulation, the engine's rule and its answer. `shell` is a
     // broad outerwear bucket, so a Down Parka filed under `Clothing > Shell`
     // used to classify as a shell here and then SATISFY a rain requirement —

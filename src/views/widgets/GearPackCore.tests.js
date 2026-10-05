@@ -849,6 +849,17 @@ async function runTests() {
       't-shirt / sun hoody are NOT insulation');
     t.assert(parka && parka.cls === 'insulation',
       'down parka still classifies as INSULATION (got "' + (parka && parka.cls) + '")');
+    // A phone is its own role, not the generic `accessory` fallback: an owned
+    // "Mobile Phone"/"iPhone" used to fall through every rule and wear the
+    // caption "Accessory · Detail" (user report: it should read the phone
+    // role). Its layer label + sub both come from the one `phone` entry.
+    const phone = api._layer({ name: 'Mobile Phone', category: 'Essentials' });
+    t.assert(phone && phone.cls === 'phone',
+      'Mobile Phone classifies as PHONE (got "' + (phone && phone.cls) + '")');
+    // A row with no stored subcategory falls back to its LAYER LABEL — which
+    // is exactly the caption the report showed as "Accessory · Detail".
+    t.assert(phone && phone.label === 'Essentials · Phone',
+      'a phone row captions "Essentials · Phone" (got "' + (phone && phone.label) + '")');
   });
 
   await tester.group('_layer: the stored Category>Sub resolves the SUB, in step with GearKit.layerFor', (t) => {
@@ -917,6 +928,7 @@ async function runTests() {
       ['Cook & Hydration', 'Food', 'Freeze-Dried Meal'],
       ['Essentials', 'Pack', 'Backpack 30L'],
       ['Essentials', 'Navigation', 'Map & Compass'],
+      ['Essentials', 'Phone', 'Mobile Phone'],
       ['Essentials', 'First Aid', 'First Aid Kit'],
       ['Essentials', 'Headlamp', 'Headlamp'],
       ['Essentials', 'Repair', 'Repair Kit / Tape'],
