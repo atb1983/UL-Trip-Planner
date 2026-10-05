@@ -157,7 +157,15 @@ function renderGearPackDeadWeight(mainEl, context) {
     if (!name || !packedHas(packedKeys, name)) continue;
     var nameKey = norm(name);
     var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
-    var wt = Number(item.weight || item.weightG) || 0;
+    // THE weight seam, passed in by the caller. This site used
+    // `Number(item.weight || item.weightG) || 0`, which ignores both the user's
+    // typed override and the engine estimate — so a weightless owned row
+    // showed 0 g here while Packed Items Summary showed its estimate for the
+    // same row. The caller owns the seam (it imports GearPackCore); a local
+    // fallback keeps the module renderable standalone.
+    var wt = typeof context.rowWeight === 'function'
+      ? Number(context.rowWeight(item)) || 0
+      : Number(item.weight || item.weightG) || 0;
     if (isUnused) { deadG += wt; unusedCount++; }
     var label = isUnused ? t('widget.gearpack.modal.deadweight.unused', 'Unused') : t('widget.gearpack.modal.deadweight.used', 'Used');
     var stateIcon = icon(isUnused ? 'svgX' : 'svgCheck', 'gp-em-dw-state-ico');
@@ -219,7 +227,16 @@ function renderGearPackDeadWeight(mainEl, context) {
       + '<div class="gp-em-dw-group-rows">' + grp.rows + '</div>'
       + '</section>';
   }
-  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadG > 0 ? fmtWt(deadG) : t('widget.gearpack.modal.deadweight.none', 'None') })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' + (rows || '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
+  // The headline must not contradict the count beside it. It printed "None"
+  // whenever `deadG === 0`, so marking three items the seam weighs at 0 g
+  // rendered "Dead weight: None - 3 items unused" - the DEFAULT case, not an
+  // edge case. "None" is only true when NOTHING is marked unused.
+  var deadTotalText = unusedCount === 0
+    ? t('widget.gearpack.modal.deadweight.none', 'None')
+    : (deadG > 0
+      ? fmtWt(deadG)
+      : t('widget.gearpack.modal.deadweight.noWeight', '{n} marked, no recorded weight', { n: unusedCount }));
+  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadTotalText })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' + (rows || '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
   mainEl.innerHTML = html;
   // Row expansion: one row open at a time. Clicking the row (or Enter/Space on
   // it) toggles the SHARED GearItemDetail popover the caller rendered into the

@@ -4664,6 +4664,22 @@ function _atPackedKeyHas(keys, name) {
   return !!key && !!keys && keys[key] === true;
 }
 
+function _atRowWeight(item) {
+  // THE weight a surface must print for one row: the user's typed override,
+  // then the recorded weight, then the engine's estimate. Four surfaces were
+  // each doing `Number(item.weight || item.weightG) || 0` instead, so a
+  // weightless owned row printed 0 g in the dead-weight tab, both summary tile
+  // sets and this debrief while Packed Items Summary printed its estimate for
+  // the SAME row.
+  try {
+    if (typeof window !== 'undefined' && typeof window.gearPackResolvedWeight === 'function') {
+      var seam = window.gearPackResolvedWeight(item);
+      if (typeof seam === 'number' && isFinite(seam)) return seam;
+    }
+  } catch (_) { /* fall through to the mirror */ }
+  return Number(item.weight || item.weightG) || 0;
+}
+
 function atGearChecklistProgress() {
   // Prefer the OWNER: GearPackCore.gearPackChecklistProgress, published as
   // window.gearPackChecklistProgress by GearPackWidget.mjs (its module-scope
@@ -10860,7 +10876,14 @@ function atDeadWeightSnapshot() {
       var item = list[i] || {};
       var name = item.name || item.item || item._name || '';
       if (!name || !_atPackedKeyHas(packedKeys, name) || !_atPackedKeyHas(unusedKeys, name)) continue;
-      var weight = Number(item.weight || item.weightG) || 0;
+      // THE weight seam, not the raw read. This site used
+      // `Number(item.weight || item.weightG) || 0`, which ignores the user's
+      // typed override AND the engine estimate, so the debrief reported 0 g for
+      // a weightless row that the pack elsewhere weighed. This module is an
+      // inlined include and cannot import, so it reads the owner's seam through
+      // the same bridge pattern as `atGearChecklistProgress`; the raw read stays
+      // only as the pre-boot / test fallback.
+      var weight = _atRowWeight(item);
       items.push(name);
       deadWeight += weight;
     }
@@ -11540,7 +11563,11 @@ function atComputeBpwG() {
       if (!it) continue;
       var name = it.name || it.item || it._name || '';
       if (!name) continue;
-      var wt = Number(it.weight || it.weightG) || 0;
+      // The BPW figure the hero chip prints — through the SAME seam as every
+      // gear surface, not the raw read. This was a FIFTH site doing
+      // `Number(it.weight || it.weightG) || 0`, so a weightless row reported
+      // 0 g here while the pack weighed it.
+      var wt = _atRowWeight(it);
       var isWorn = _atPackedKeyHas(wornKeys, name) || it.weightType === 'worn' || Number(it.weightType) === 1;
       var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
       var packed = _atPackedKeyHas(packedKeys, name);
