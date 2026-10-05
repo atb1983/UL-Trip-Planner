@@ -675,6 +675,100 @@ async function runTests() {
       'a legacy array checklist is healed by the seam, so packed items still count');
   });
 
+  // "It always says no gear items loaded" (user report). The card answered
+  // "what is in the pack" with the CHECKLIST alone — one of THREE statements
+  // the pack makes. A pack built by the planner (`packed: true` on the mission
+  // totalList) or by ghost-packing (a recommendation packed without a closet
+  // twin) never writes `td_gear_checklist`, so every such trip rendered the
+  // empty state while the Gear Pack beside it showed a full pack. The three
+  // membership sources are now ONE seam (`gearPackPackedKeySet`).
+  await tester.group('Gear Performance populates from every pack record, not just the checklist', (t) => {
+    // 1. A pack recorded by the PLANNER — no checklist key anywhere.
+    const plan = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: { 'td_gear_used_state': JSON.stringify({}) },
+    });
+    plan.window.lastApiResult = {
+      totalList: [
+        { name: 'Tarp', category: 'Shelter', weight: 320, packed: true },
+        { name: 'Stove', category: 'Cook', weight: 210, packed: true },
+      ],
+    };
+    const sPlan = buildMockSlot();
+    plan.window.mountSummaryFull(sPlan, {});
+    const hPlan = sPlan._innerHTML;
+    t.assert(hPlan.indexOf('No gear items loaded.') === -1,
+      'a pack recorded by the planner does not render the empty state');
+    t.assert(hPlan.indexOf('Tarp') !== -1 && hPlan.indexOf('Stove') !== -1,
+      'both planned pack items are listed');
+    t.assert(hPlan.indexOf('2 items') !== -1,
+      'the badge counts the two packed rows (not 0)');
+
+    // 2. A GHOST-packed placeholder: packed for speed without a closet twin.
+    //    The card used to filter these out entirely, so a row the user
+    //    explicitly ticked was invisible here and present in the Gear Pack.
+    const ghost = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_packed_missing': JSON.stringify({ 'Down Parka': { cat: 'Clothing', wt: 450 } }),
+        'td_gear_used_state': JSON.stringify({ 'Down Parka': false }),
+      },
+    });
+    const sGhost = buildMockSlot();
+    ghost.window.mountSummaryFull(sGhost, {});
+    const hGhost = sGhost._innerHTML;
+    t.assert(hGhost.indexOf('No gear items loaded.') === -1,
+      'a ghost-packed placeholder does not render the empty state');
+    t.assert(hGhost.indexOf('Down Parka') !== -1,
+      'the placeholder the user packed is listed');
+    t.assert(/Dead weight<\/span><span class="v">450 g/.test(hGhost),
+      'the placeholder carries its recorded pack weight into the dead-weight total');
+
+    // 3. No pack record at all AND no `appDataStore`: the old last-resort read
+    //    asked only that store, so the card was empty whenever the closet was
+    //    held by the other seam. The owner's union (mission ∪ owned closet)
+    //    is the fallback now.
+    const noStore = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Headlamp', category: 'Electronics', weight: 90 }]),
+      },
+    });
+    t.assert(typeof noStore.window.appDataStore === 'undefined',
+      'precondition: this case has NO appDataStore, which is what it is about');
+    const sNoStore = buildMockSlot();
+    noStore.window.mountSummaryFull(sNoStore, {});
+    const hNoStore = sNoStore._innerHTML;
+    t.assert(hNoStore.indexOf('No gear items loaded.') === -1 && hNoStore.indexOf('Headlamp') !== -1,
+      'with no appDataStore the card still populates from the owner\'s closet union');
+
+    // 4. One weight, one seam. The card read `item.weight` raw, so a typed
+    //    override was ignored here while the Gear Pack and the Weight
+    //    Breakdown both used it. `gearResolvedWeight` is the one seam.
+    const seam = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_used_state': JSON.stringify({ Tent: true }),
+        'td_gear_pack_weight_overrides': JSON.stringify({ Tent: 2500 }),
+      },
+    });
+    seam.window.appDataStore = { getGearList: function () { return [{ name: 'Tent', category: 'Shelter', weight: 1800 }]; } };
+    const sSeam = buildMockSlot();
+    seam.window.mountSummaryFull(sSeam, {});
+    const hSeam = sSeam._innerHTML;
+    t.assert(/Total pack weight<\/span><span class="v">2.5 kg/.test(hSeam),
+      'the pack total honours a typed weight override (the seam), not the raw closet weight');
+  });
+
   await tester.group('dead weight live-syncs with the Gear Pack modal (no remount)', (t) => {
     // The reported gap: marking an item unused in the Gear Pack's dead-weight
     // modal re-rendered THAT modal, while this card kept its old total until a
