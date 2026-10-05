@@ -4798,6 +4798,11 @@ function _wireLiveSync(slotEl, props) {
     window.addEventListener('td:gear-closet-changed', onSync);
     window.addEventListener('weather:updated', onSync);
     window.addEventListener('td:weather-updated', onSync);
+    // `td_user_profile` is in the storage key list above, but the `storage`
+    // event only reaches OTHER tabs — so a same-tab save from ProfilePanel
+    // (the emergency contact) left this card still reporting the SOS pillar
+    // as unmet (user report). ProfilePanel announces that write explicitly.
+    window.addEventListener('td:user-profile-changed', onSync);
   } catch (_) {}
 }
 
@@ -4816,6 +4821,7 @@ function _cleanupLiveSync(slotEl) {
       window.removeEventListener('td:gear-closet-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('weather:updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__tpSyncHandler);
+      window.removeEventListener('td:user-profile-changed', slotEl.__tpSyncHandler);
     }
   } catch (_) {}
   slotEl.__tpSyncWired = false;

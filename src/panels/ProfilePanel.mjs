@@ -139,6 +139,21 @@
           if (Object.prototype.hasOwnProperty.call(data, k)) merged[k] = data[k];
         }
         window.localStorage.setItem('td_user_profile', JSON.stringify(merged));
+        // Same-tab localStorage writes NEVER fire the `storage` event — that
+        // only reaches OTHER tabs. The Trip Dialer companion card (Briefing
+        // panel + Trip Dialer widget) already listens for a `td_user_profile`
+        // storage event, so it silently missed every save made here and kept
+        // claiming "No emergency contact" / SOS "Not set" after the user had
+        // just set one (user report). Announce the write the way every other
+        // in-app state change already is (`notes:changed`, `journal:saved`),
+        // so both hosts refresh in the tab that did the saving.
+        try {
+          if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+            window.dispatchEvent(new window.CustomEvent('td:user-profile-changed', {
+              detail: { fields: Object.keys(data || {}) }
+            }));
+          }
+        } catch (_) { /* announcing is best-effort */ }
       }
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         window.__userIdentity.displayName = data.name;
