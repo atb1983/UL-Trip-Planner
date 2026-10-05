@@ -2717,7 +2717,6 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
     ['data-i18n="at.hero.wx.now"', 'weather "Now" tag'],
     ['data-i18n="at.outbox.pending"', 'outbox pill label'],
     ['data-i18n="at.hero.chips.loading"', 'collapsed-chips placeholder'],
-    ['data-i18n="at.more.share"', 'Share item'],
     ['data-i18n="at.more.socialShare"', 'Social Share Card item'],
     ['data-i18n="at.more.exportPdf"', 'Export PDF item'],
     ['data-i18n="at.more.discard"', 'Discard Trip item'],
@@ -2731,7 +2730,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   // Icons carry their U+FE0F selector where the codepoint is text-default
   // (U+1F5D1 here) — bare, the platform is asked for a TEXT glyph and draws a
   // boxed hex code. `npm run audit:emoji-presentation` enforces this repo-wide.
-  const emojiPairs = [['share', '📤'], ['social-share', '📲'], ['export-pdf', '📄']];
+  const emojiPairs = [['social-share', '📲'], ['export-pdf', '📄']];
   for (const pair of emojiPairs) {
     const re = new RegExp('data-at-action="' + pair[0] + '"[^<]*' + pair[1] + '\\s*<span data-i18n=');
     tester.assert(re.test(hero), pair[0] + ' keeps its emoji outside the translated span');
@@ -2749,7 +2748,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
     'at.hero.moon.aria', 'at.hero.tools.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
-    'at.hero.activeSuffix', 'at.more.share', 'at.more.socialShare', 'at.more.exportPdf', 'at.more.discard'];
+    'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.exportPdf', 'at.more.discard'];
   for (const key of keys) {
     const values = [...dictSrc.matchAll(new RegExp("'" + key.replace(/\./g, '\\.') + "': '([^']*)'", 'g'))]
       .map((m) => m[1]);
@@ -12326,10 +12325,11 @@ tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the sh
   };
   ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
 
-  // Menu stubs: button + menu + three items; capture per-item click handlers.
+  // Menu stubs: button + menu + the two non-share items; capture per-item
+  // click handlers.
   var itemHandlers = {};
   var itemStubs = {};
-  ['share', 'export-pdf', 'discard'].forEach(function (a) {
+  ['export-pdf', 'discard'].forEach(function (a) {
     itemStubs[a] = {
       getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
       addEventListener: function (t, fn) { itemHandlers[a] = fn; },
@@ -12355,7 +12355,7 @@ tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the sh
     contains: function () { return false; },
     querySelectorAll: function (sel) {
       if (sel === '.at-trip-more-item[data-at-action]') {
-        return ['share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+        return ['export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
       }
       return [];
     },
@@ -12386,19 +12386,19 @@ tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the sh
   tester.assert(discarded === 1, 'confirming discards the trip (globalDiscardActiveTrip)');
 });
 
-tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', function () {
+tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actually work', function () {
   var fs = require('fs');
   var vm = require('vm');
   var src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  // Source: the phantom globalOpenShareCard target is GONE, replaced by a
-  // real atShareActiveTrip implementation, and the PDF call passes the
-  // click event + the active trip draft (the old bare call crashed on
-  // event.target inside globalDownloadJournalOnlyPdf).
+  // Source: the phantom globalOpenShareCard target is GONE, and the PDF call
+  // passes the click event + the active trip draft (the old bare call crashed
+  // on event.target inside globalDownloadJournalOnlyPdf).
   tester.assert(!/globalOpenShareCard/.test(src), 'phantom globalOpenShareCard reference removed');
-  tester.assert(/function atShareActiveTrip\s*\(/.test(src)
-    && /navigator\.share\s*\(/.test(src)
-    && /navigator\.clipboard/.test(src),
-    'atShareActiveTrip uses the Web Share API with a clipboard fallback');
+  // The plain "Share" item (Web Share API + clipboard fallback) was removed on
+  // user request — Social Share Card is the menu's only share surface, so the
+  // helper that only that item called went with it.
+  tester.assert(!/atShareActiveTrip/.test(src), 'the removed Share item takes its Web Share helper with it');
+  tester.assert(!/data-at-action="share"/.test(src), 'the ⋯ menu declares no plain Share item');
   tester.assert(/globalDownloadTripSummary\(ev, atReadTripDraft\(\)\)/.test(src),
     'Export PDF passes the click event + the active trip draft');
   tester.assert(/function atShowSocialShareCard\s*\(/.test(src)
@@ -12407,10 +12407,8 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
   tester.assert(/globalShowSharedModal/.test(src),
     'Social Share Card opens in the shared modal (iframe srcdoc, app-styled card)');
 
-  // Runtime: click Share → navigator.share receives the trip summary;
-  // click Export PDF → globalDownloadTripSummary receives (event, draft).
-  var shared = null;
-  var copied = null;
+  // Runtime: click Export PDF → globalDownloadTripSummary receives
+  // (event, draft).
   var toasts = [];
   var pdfArgs = null;
   var lsStore = {};
@@ -12436,7 +12434,7 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
 
   var itemHandlers = {};
   var itemStubs = {};
-  ['share', 'social-share', 'export-pdf', 'discard'].forEach(function (a) {
+  ['social-share', 'export-pdf', 'discard'].forEach(function (a) {
     itemStubs[a] = {
       getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
       addEventListener: function (t, fn) { itemHandlers[a] = fn; },
@@ -12462,7 +12460,7 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
     contains: function () { return false; },
     querySelectorAll: function (sel) {
       if (sel === '.at-trip-more-item[data-at-action]') {
-        return ['share', 'social-share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+        return ['social-share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
       }
       return [];
     },
@@ -12475,12 +12473,6 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
     },
   };
   var sb = runOrchestratorInSandbox(sbWindow);
-  // navigator is resolved from the sandbox context at click time — stub it
-  // AFTER the orchestrator loads (mirrors the browser global).
-  sb.navigator = {
-    share: function (opts) { shared = opts; },
-    clipboard: { writeText: function (txt) { copied = txt; } },
-  };
   // Social Share Card: synchronous thenable so the RPC callback runs inline
   // (SimpleTester is synchronous); the card HTML is stubbed.
   var shareModalOpts = null;
@@ -12493,14 +12485,6 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
   sb.window.globalShowSharedModal = function (opts) { shareModalOpts = opts; };
   sb.window.globalCloseTopmostModal = function () { modalClosings++; };
   sb.window.atWireHeaderMore(canvas);
-
-  // Share → Web Share API with the trip summary text; menu closes.
-  itemHandlers.share.call(itemStubs.share, { stopPropagation: function () {} });
-  tester.assert(shared !== null, 'share invokes navigator.share');
-  tester.assert(shared && shared.title === 'Sierra', 'share title is the trip name');
-  tester.assert(shared && /Trip: Sierra — Hike — 4 days/.test(shared.text),
-    'share text carries the trip summary (name · activity · duration)');
-  tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after share');
 
   // Export PDF → the shared trip-summary PDF helper gets (event, draft).
   var clickEv = { stopPropagation: function () {}, target: itemStubs['export-pdf'] };

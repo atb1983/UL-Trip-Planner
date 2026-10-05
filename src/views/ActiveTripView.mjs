@@ -1019,7 +1019,6 @@ var AT_HERO_TEMPLATE = `
         <!-- Labels ride a nested [data-i18n] span so the walker's textContent
              assignment never wipes the emoji (same pattern as the category
              pills and the Wrap-hub cards). -->
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 <span data-i18n="at.more.share">Share</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 <span data-i18n="at.more.socialShare">Social Share Card</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
@@ -6254,41 +6253,8 @@ function atUpdateCanvasTools() {
 }
 
 // ── Header more-menu wiring ──────────────────────────────────────────
-// Share the ACTIVE trip via the Web Share API with a clipboard fallback
-// (same pattern as the panels' _tripDetailShare). The old share target
-// was never defined anywhere, so the ⋯ Share item silently did nothing —
-// this is the real implementation (user request: fix Share).
-function atShareActiveTrip() {
-  var draft = atReadTripDraft() || {};
-  var bits = [];
-  var name = (draft.originName || atFormatLocation(draft.origin, '')) || 'Active Trip';
-  bits.push(name);
-  var activity = draft.activity || '';
-  if (activity) bits.push(activity.charAt(0).toUpperCase() + activity.slice(1));
-  var days = draft.durationDays;
-  if (typeof days === 'number' && days > 0) bits.push(days + (days === 1 ? ' day' : ' days'));
-  var dist = draft.distance;
-  if (typeof dist === 'number' && dist > 0) bits.push(Math.round(dist).toLocaleString() + ' km');
-  var text = 'Trip: ' + bits.join(' — ');
-  if (typeof navigator !== 'undefined' && navigator.share) {
-    try {
-      navigator.share({ title: name, text: text }).catch(function () {});
-      return;
-    } catch (_) { /* fall through to clipboard */ }
-  }
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      navigator.clipboard.writeText(text).catch(function () {});
-      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('Trip summary copied to clipboard'); } catch (_) {}
-      }
-      return;
-    } catch (_) { /* no clipboard */ }
-  }
-  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-    try { window.globalShowToast('Sharing not supported on this device'); } catch (_) {}
-  }
-}
+// The ⋯ menu's only share surface is the Social Share Card item; there is
+// no plain "Share the trip text" item.
 
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
 // Social Share Card (item 14): renders the app-styled adventure card from the
@@ -6391,11 +6357,7 @@ function atWireHeaderMore(canvas) {
     items[i].addEventListener('click', function (ev) {
       ev.stopPropagation();
       var action = this.getAttribute('data-at-action');
-      if (action === 'share') {
-        try {
-          atShareActiveTrip();
-        } catch (_) {}
-      } else if (action === 'social-share') {
+      if (action === 'social-share') {
         try {
           atShowSocialShareCard();
         } catch (_) {}

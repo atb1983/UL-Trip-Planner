@@ -866,7 +866,7 @@ with EN + ES copy in the canonical dict (`js/i18n-dict.mjs`):
 |---|---|
 | section aria-label | `at.hero.overview` |
 | ⋯ button aria-label | `at.hero.more.label` |
-| menu items | `at.more.share` · `at.more.socialShare` · `at.more.exportPdf` · `at.more.discard` |
+| menu items | `at.more.socialShare` · `at.more.exportPdf` · `at.more.discard` |
 | weather cell aria-label + "Now" tag | `at.hero.wx.aria` · `at.hero.wx.now` |
 | moon indicator aria-label | `at.hero.moon.aria` |
 | tool cluster aria-label | `at.hero.tools.aria` |
