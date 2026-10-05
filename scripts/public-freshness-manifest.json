@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1d0ebbff8b9f0cb2",
+      "dest": "753158198971f46f",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -98,7 +98,7 @@
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
-        "src/panels/CelestialOutlookPanel.mjs": "be3f6cf6cdbe5d57",
+        "src/panels/CelestialOutlookPanel.mjs": "58a71390f97dce32",
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "06541d0789406390",
         "src/panels/CrewPanel.css": "fe3a67536c6d58b7",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b99a32e291d13044",
+      "dest": "1bf0bc3abd2d43ae",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
