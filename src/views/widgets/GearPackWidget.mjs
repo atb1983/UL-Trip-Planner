@@ -3799,10 +3799,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var _gpFocusKey = _gpCaptureFocusKey(slotEl);
 
     slotEl.innerHTML = html;
-    // The pack summary's Print / PDF + Copy Checklist actions (shared builder,
+    // The pack summary's Copy Checklist action (shared builder,
     // `GearPackRender._wirePackSummaryActions`). Bound on the OVERLAY itself,
     // not the card: the overlay is teleported to <body> when it opens, and a
-    // listener on the node travels with it, so the actions keep working in
+    // listener on the node travels with it, so the action keeps working in
     // modal position without a second binding.
     try {
       var gpSumOv = _findSummaryOverlay(slotEl);
