@@ -1934,7 +1934,19 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
     if (wEl && typeof window.mountGearWeightWidget === 'function') {
-      try { window.mountGearWeightWidget(wEl); } catch (_) {}
+      try {
+        window.mountGearWeightWidget(wEl, {
+          // The weight card's own Confirm button must dismiss THIS modal: the
+          // card runs globalFinishPacking (which closes the side tool panel),
+          // but the full-screen gear checklist is a separate surface it cannot
+          // reach. Without this callback, "Confirm gear packed" on the card
+          // inside the dock left the modal on screen (user report: "after
+          // confirming gear, the gear checklist panel should be dismissed").
+          onConfirmed: function () {
+            try { _gearPackEditModalController.close({ reason: 'finishedPacking' }); } catch (_) {}
+          }
+        });
+      } catch (_) {}
     }
     // Pack advice: the companion card that REPLACED the Category Distribution in
     // this dock (the distribution moved to the Packed Items Summary, which mounts

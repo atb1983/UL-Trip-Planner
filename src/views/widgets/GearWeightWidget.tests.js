@@ -1241,6 +1241,22 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
     slotG._handlers['[data-gw-confirm]']._handlers.click();
     t.assert(finished === true,
       'Confirm CTA calls globalFinishPacking when the seam is available');
+
+    // A mount that passes `onConfirmed` (the Edit Pack modal's side dock) is told
+    // the confirm landed, so IT can dismiss the surface this widget cannot reach
+    // — the full-screen gear checklist modal. A standalone mount (AT side stack,
+    // dashboard) passes nothing, so this is a no-op there.
+    const sbDock = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    let dockConfirmed = 0;
+    vm.runInContext(stripEsm(mjsSrc), sbDock.sandbox);
+    const slotDock = buildMockSlot({ wire: true });
+    sbDock.sandbox.window.mountGearWeightWidget(slotDock, { onConfirmed: function () { dockConfirmed++; } });
+    slotDock._handlers['[data-gw-confirm]']._handlers.click();
+    t.assert(dockConfirmed === 1,
+      'Confirm calls props.onConfirmed so a hosting surface (the Edit Pack modal) can dismiss itself');
   });
 
   await tester.group('unmount clears the slot', (t) => {
