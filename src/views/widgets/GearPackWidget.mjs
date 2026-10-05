@@ -1755,8 +1755,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
   // The segmented control, built from the phase's availability table: the
   // phase default carries .active + aria-selected, a segment the phase does
-  // not offer is disabled (native `disabled` so it leaves the tab order, plus
-  // aria-disabled + a title stating the reason).
+  // not offer is marked aria-disabled with its reason stated as the accessible
+  // DESCRIPTION.
+  //
+  // A locked segment is NOT native-[disabled]. It was, and that made it
+  // unreachable by every path: a disabled button cannot take focus, the
+  // roving tabindex already put it at -1, and the arrow handler filters on
+  // `.disabled` — so the `title` explaining WHY ("Summary unlocks once you
+  // finish the trip") could never be rendered, focused, or announced. A user
+  // was shown a dead control with no way to find out what would unlock it.
+  // APG's tabs pattern keeps disabled tabs focusable for exactly this reason:
+  // `aria-disabled` + a described-by reason keeps it in the accessibility tree
+  // and lets the arrow keys land on it, while the click handler still refuses.
   function _gpEditSegHtml(st) {
     var html = '<div class="gp-em-seg" role="tablist" aria-label="' +
       _tGp('widget.gearpack.seg.aria', 'Pack view') + '">';
@@ -1767,10 +1777,24 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       html += '<button type="button" class="gp-em-seg-btn' + (on ? ' active' : '') +
         '" id="gp-em-tab-' + m + '" data-gp-em-mode="' + m + '" role="tab" aria-controls="gp-em-panel"' +
         ' aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"';
-      if (!st[m]) html += ' disabled aria-disabled="true" title="' + _gpEditSegLockedCopy(m) + '"';
+      if (!st[m]) {
+        // The reason is the accessible DESCRIPTION, not just a tooltip, so it
+        // is announced on focus. `title` stays as the mouse affordance but is
+        // no longer the only carrier (it was, and it was unreadable). Both are
+        // emitted here as well as by updateTabs, because the first paint is
+        // this markup and updateTabs only runs once the modal has a DOM.
+        html += ' aria-disabled="true" aria-describedby="gp-em-locked-' + m +
+          '" data-gp-em-locked="' + _esc(_gpEditSegLockedCopy(m)) +
+          '" title="' + _esc(_gpEditSegLockedCopy(m)) + '"';
+      }
       html += '>' + _gpModalIcon(iconName, 'gp-em-seg-ico') + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1])) + '</button>';
     }
-    return html + '</div>';
+    return html + '</div>' +
+      // One live region per locked segment, so the description resolves. Kept
+      // in step by updateTabs (the reason can change with the phase).
+      '<span class="sr-only" id="gp-em-locked-edit"></span>' +
+      '<span class="sr-only" id="gp-em-locked-deadweight"></span>' +
+      '<span class="sr-only" id="gp-em-locked-summary"></span>';
   }
 
 

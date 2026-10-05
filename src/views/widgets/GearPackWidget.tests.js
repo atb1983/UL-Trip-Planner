@@ -329,12 +329,26 @@ function makeFakeEl(tag) {
       // from the header so tests can drive mode switching. aria-selected
       // mirrors the real header markup (edit is active by default).
       if (html.indexOf('data-gp-em-mode="edit"') !== -1) {
+        // Parse the LOCKED state out of the painted markup rather than assuming
+        // it. A locked segment must be focusable (aria-disabled, never native
+        // disabled) so its "unlocks once you start the trip" reason can be
+        // announced — a stub that hard-codes availability would let a regression
+        // that re-adds `disabled` pass.
         this._els['[data-gp-em-mode]'] = ['edit', 'deadweight', 'summary'].map((mode, mi) => {
           const b = makeFakeEl('button');
           b.setAttribute('data-gp-em-mode', mode);
           b.setAttribute('aria-selected', mi === 0 ? 'true' : 'false');
+          const at = html.indexOf('data-gp-em-mode="' + mode + '"');
+          const tag = at === -1 ? '' : html.slice(Math.max(0, html.lastIndexOf('<button', at)), html.indexOf('</button>', at));
+          if (tag.indexOf('aria-disabled="true"') !== -1) {
+            b.setAttribute('aria-disabled', 'true');
+            const desc = /aria-describedby="([^"]*)"/.exec(tag);
+            if (desc) b.setAttribute('aria-describedby', desc[1]);
+            const title = /title="([^"]*)"/.exec(tag);
+            if (title) b.setAttribute('title', title[1]);
+          }
           return b;
-  });
+        });
       }
       // The pack advice card's own controls. The modal's side column is a real
       // host, so its buttons are parsed out of the painted markup the way the
@@ -2983,6 +2997,16 @@ async function runTests() {
             stopPropagation: function () {},
           });
         },
+        keyOnSeg: function (i, key) {
+          let prevented = false;
+          ov.fire('keydown', {
+            key: key,
+            target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? segBtns[i] : null) },
+            preventDefault: function () { prevented = true; },
+            stopPropagation: function () {},
+          });
+          return prevented;
+        },
       };
     }
 
@@ -2993,9 +3017,9 @@ async function runTests() {
     t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
       && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-selected="true"') !== -1,
       'created: the checklist segment is active and the modal opens on it');
-    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('disabled aria-disabled="true"') !== -1,
+    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1,
       'created: Dead Weight is disabled (nothing carried yet)');
-    t.assert(segMarkup(pre.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+    t.assert(segMarkup(pre.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
       'created: Summary is disabled (trip not finished)');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you start the trip"') !== -1,
       'created: the disabled Dead Weight segment states its reason');
@@ -3013,7 +3037,7 @@ async function runTests() {
       'started: Dead Weight is the default (enabled) segment');
     t.assert(segMarkup(live.ov._innerHTML, 'edit').indexOf('disabled') === -1,
       'started: the checklist segment is still enabled');
-    t.assert(segMarkup(live.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+    t.assert(segMarkup(live.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
       'started: Summary is still disabled');
     t.assert(live.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'started: the modal opens on the dead-weight audit');
@@ -3042,7 +3066,7 @@ async function runTests() {
     const done = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' });
     t.assert(segMarkup(done.ov._innerHTML, 'summary').indexOf('class="gp-em-seg-btn active"') !== -1,
       'finished: Summary is the default segment');
-    t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('disabled aria-disabled="true"') !== -1,
+    t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('aria-disabled="true"') !== -1,
       'finished: the checklist segment is disabled (the trip is over)');
     t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
       'finished: Dead Weight is still enabled');
@@ -3062,6 +3086,34 @@ async function runTests() {
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: Dead Weight is still reachable after the trip');
 
+    // ── a LOCKED segment must be findable, or its reason is unreadable ─────
+    // The locked tabs used to carry native [disabled] AND aria-disabled. That
+    // made them unreachable by EVERY path: a disabled button cannot take focus,
+    // the roving tabindex had already put them at -1, and the arrow handler
+    // filtered on `.disabled`. So the title explaining what would unlock them
+    // ("Dead weight unlocks once you start the trip") could never be hovered,
+    // focused, or announced — the user saw a dead control and no way to learn
+    // why. APG's tabs pattern keeps disabled tabs focusable for exactly this
+    // reason: aria-disabled + a described-by reason.
+    t.assert(pre.segBtns[1].getAttribute('aria-disabled') === 'true'
+      && pre.segBtns[1].getAttribute('aria-describedby') === 'gp-em-locked-deadweight',
+      'a locked segment points its description at a live region');
+    t.assert(pre.segBtns[1].disabled !== true,
+      'a locked segment is NOT native-disabled — that is what made it unreachable');
+    // The region is a SIBLING of the tablist (after `</div>`), so it must be
+    // looked for in the whole overlay, not inside the one button's markup.
+    t.assert(/class="sr-only" id="gp-em-locked-deadweight"/.test(pre.ov._innerHTML),
+      'the described-by live region actually exists in the markup');
+    // Arrowing onto a locked tab moves FOCUS there (announcing the reason) but
+    // must NOT select it — activation is a separate decision.
+    pre.keyOnSeg(0, 'ArrowRight');
+    t.assert(pre.segBtns[1]._focused === true,
+      'ArrowRight moves focus ONTO the locked segment, so its reason is read');
+    t.assert(pre.segBtns[1].getAttribute('aria-selected') === 'false',
+      '…but focusing a locked segment never selects it');
+    t.assert(pre.segBtns[0].getAttribute('aria-selected') === 'true',
+      '…and the selected segment is unchanged');
+
     // ── the PHASE outranks a leftover legacy stamp (user report) ───────────
     // An Active Trip the user has NOT started must open on the checklist with
     // Dead Weight + Summary locked — even when an earlier trip left a deploy
@@ -3071,8 +3123,8 @@ async function runTests() {
       { storage: { 'mission_deployed_at': '1700000000000' } });
     t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
       'unstarted trip + leftover mission_deployed_at: Edit Pack is the default segment');
-    t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('disabled aria-disabled="true"') !== -1
-      && segMarkup(stampPre.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+    t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1
+      && segMarkup(stampPre.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
       'unstarted trip + leftover stamp: Dead Weight and Summary stay locked');
     t.assert(stampPre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'unstarted trip + leftover stamp: the modal opens on the checklist, not the audit');
@@ -3080,7 +3132,7 @@ async function runTests() {
     const stampDone = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { storage: { 'mission_completed_at': '1700000000000', 'is_mission_locked': 'true' } });
     t.assert(segMarkup(stampDone.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
-      && segMarkup(stampDone.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+      && segMarkup(stampDone.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
       'unstarted trip + leftover completion/lock stamps: still the checklist, Summary locked');
 
     // The canonical phase reader wins over the private fallback: the seg states
