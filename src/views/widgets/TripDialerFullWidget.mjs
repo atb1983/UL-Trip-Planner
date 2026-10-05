@@ -169,9 +169,6 @@ var FULL_CSS = ''
   + '.tp-full-ach-val{color:var(--text-success,#34d399);font-weight:700;font-family:JetBrains Mono,monospace;font-size:10px;white-space:nowrap}'
   + '.tp-full-ach-progress{color:var(--accent-cyan,#22d3ee);font-weight:700;font-family:JetBrains Mono,monospace;font-size:10px;white-space:nowrap}'
   + '.tp-full-advisor-feed{display:flex;flex-direction:column;gap:8px}'
-  // Direct Dashboard Actions (mockup §Quick Launch): 2×2 ghost-button grid.
-  + '.tp-full-action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}'
-  + '.tp-full-action-grid .tp-full-sug-btn{width:100%;justify-content:center}'
   + '.tp-full-advisor-empty{padding:12px;background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);font-size:11.5px;color:var(--text-muted,#64748b);text-align:center}'
 
   + '@media (prefers-reduced-motion:reduce){.tp-full-check,.tp-full-tele-card,.tp-full-sug-btn{transition:none}}';
@@ -1559,28 +1556,15 @@ function _openLogicRules() {
   return false;
 }
 
-// Direct Dashboard Actions (mockup §Quick Launch & Plugin Bridges): a 2×2
-// grid of 1-tap ghost buttons — New Trip Plan / Import GPX Route / Manage
-// Closet / Rules Engine — each drilling into its canonical surface. The
-// grid is plugin-aware: Manage Closet needs gearManager, Import GPX needs
-// the map plugin — those buttons are omitted when the owning plugin is
-// disabled so the grid never offers a dead tap target (user request).
-function _dashboardActionsHtml(locale) {
-  var gearOn = _isPluginEnabled('gearManager');
-  var mapOn = _isPluginEnabled('map');
-  return '<div class="tp-full-box" data-dashboard-view="actions">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.actDashHead', '⚡ Direct Dashboard Actions') + '</span>'
-    + '<span class="tp-mono">' + _t(locale, 'dashboard.widget.tripDialerFull.actOneTapSeams', '1-Tap Seams') + '</span></div>'
-    + '<div class="tp-full-action-grid">'
-    + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="new-trip">' + _t(locale, 'dashboard.widget.tripDialerFull.actNewTrip', '➕ New Trip Plan') + '</button>'
-    + (mapOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="import">' + _t(locale, 'dashboard.widget.tripDialerFull.actImportGpx', '📁 Import GPX Route') + '</button>' : '')
-    + (gearOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="closet">' + _t(locale, 'dashboard.widget.tripDialerFull.actManageCloset', '🎒 Manage Closet') + '</button>' : '')
-    + (gearOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="rules">' + _t(locale, 'dashboard.widget.tripDialerFull.actRulesEngine', '⚙️ Rules Engine') + '</button>' : '')
-    + '</div></div>';
-}
-
-// 1-tap drill-down for the Direct Dashboard Actions grid. Reuses the same
+// 1-tap drill-down for the Trip Dialer's dashboard surfaces. Reuses the same
 // seams as the advisor rules + telemetry cards — no duplicated navigation.
+//
+// The Direct Dashboard Actions grid (mockup §Quick Launch — New Trip Plan /
+// Import GPX Route / Manage Closet / Rules Engine) was REMOVED: it restated
+// four entry points the surrounding surfaces already own, so the panel had
+// two routes to the same destination. This function stays because the Logic
+// Rules box (`data-tp-rules-open`) and the readiness checklist still drill
+// through it — a grid that vanished must not take its seam with it.
 function _runDashboardAction(act) {
   if (typeof window === 'undefined') return;
   // A grid tile that reaches nothing is a dead tap target: no error, no
@@ -1647,17 +1631,6 @@ function _runDashboardAction(act) {
       window.globalShowToast('That action is not available right now. Please try again.', 'error');
     }
   }
-}
-
-function _wireDashboardActions(slotEl) {
-  if (!slotEl) return;
-  var btns = slotEl.querySelectorAll('[data-tp-dash-act]');
-  for (var i = 0; i < btns.length; i++) (function (b) {
-    b.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      _runDashboardAction(b.getAttribute('data-tp-dash-act'));
-    });
-  })(btns[i]);
 }
 
 // Readiness checklist drill-down: each foundation row opens its resolving
@@ -1846,8 +1819,7 @@ function mountTripDialerDashboard(slotEl, props) {
     + (routesEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="routes"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRoutes', '🗺️ Saved Routes') + '</span><span class="tp-full-tele-dot' + (routes ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesCount', '{n} Routes', { n: routes }) + '</div><div class="tp-full-tele-sub">' + (routes ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready') : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved')) + '</div></button>' : '')
     + (favouritesEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="favourites"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleFavs', '🌟 Favourites') + '</span><span class="tp-full-tele-dot' + (favourites ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleFavsCount', '{n} Spots', { n: favourites }) + '</div><div class="tp-full-tele-sub">' + (favourites ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps') : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins')) + '</div></button>' : '')
     + '</div></div>'
-    + _dashboardAdvisorHtml(locale, draft)
-    + _dashboardActionsHtml(locale);
+    + _dashboardAdvisorHtml(locale, draft);
   var contact = _readEmergencyContact();
   // Order the readiness checklist by enabled: active (non-n/a) foundations
   // first, disabled-plugin rows pushed to the bottom so the actionable state
@@ -1901,7 +1873,7 @@ function mountTripDialerDashboard(slotEl, props) {
     // they were reading instead of bouncing them to the default one.
     slotEl.__tpActiveDashboardTab = tab;
     var views = slotEl.querySelectorAll('[data-dashboard-view]');
-    for (var i = 0; i < views.length; i++) views[i].style.display = (tab === 'logic' && ['logic','advisor','actions'].indexOf(views[i].getAttribute('data-dashboard-view')) !== -1) || views[i].getAttribute('data-dashboard-view') === tab ? 'flex' : 'none';
+    for (var i = 0; i < views.length; i++) views[i].style.display = (tab === 'logic' && ['logic','advisor'].indexOf(views[i].getAttribute('data-dashboard-view')) !== -1) || views[i].getAttribute('data-dashboard-view') === tab ? 'flex' : 'none';
     if (tab === 'active') mountTripDialerFull(slotEl, Object.assign({}, props, { surface: 'active' }));
   };
   var dashboardTabs = slotEl.querySelectorAll('[data-dashboard-tab]');
@@ -1930,7 +1902,6 @@ function mountTripDialerDashboard(slotEl, props) {
   }
   showDashboard('logic');
   _wireDashboardAdvisor(slotEl, props);
-  _wireDashboardActions(slotEl);
   _wireDashboardReadiness(slotEl);
   _wireDashboardRules(slotEl);
 

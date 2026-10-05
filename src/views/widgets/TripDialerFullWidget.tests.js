@@ -701,22 +701,28 @@ async function runTests() {
     t.assert(!slotC._innerHTML.includes('Leave No Trace 100km'), 'not-yet-earned badges are not listed as unlocked');
   });
 
-  await tester.group('dashboard Direct Dashboard Actions render a 2×2 action grid (mockup §Quick Launch)', (t) => {
+  await tester.group('the Direct Dashboard Actions grid is gone, and its seam survives', (t) => {
+    // Removed: the "⚡ Direct Dashboard Actions" box (mockup §Quick Launch)
+    // restated four entry points the surrounding surfaces already own, so the
+    // panel had two routes to the same destination. The regression that
+    // matters is not "the markup is absent" — it is that removing the grid
+    // must NOT take `_runDashboardAction` with it, because the Logic Rules box
+    // and the readiness checklist still drill through it.
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
-    t.assert(slot._innerHTML.includes('data-dashboard-view="actions"'), 'actions box renders in the dashboard logic view');
-    t.assert(slot._innerHTML.includes('data-tp-dash-act="new-trip"') && slot._innerHTML.includes('New Trip Plan'), 'New Trip Plan button renders');
-    t.assert(slot._innerHTML.includes('data-tp-dash-act="import"') && slot._innerHTML.includes('Import GPX Route'), 'Import GPX Route button renders');
-    t.assert(slot._innerHTML.includes('data-tp-dash-act="closet"') && slot._innerHTML.includes('Manage Closet'), 'Manage Closet button renders');
-    t.assert(slot._innerHTML.includes('data-tp-dash-act="rules"') && slot._innerHTML.includes('Rules Engine'), 'Rules Engine button renders');
-    t.assert(/tp-full-action-grid\{[^}]*grid-template-columns:repeat\(2,1fr\)/.test(mjsSrc),
-      'actions render as a 2×2 grid (mockup grid layout)');
-    // The actions grid is real 1-tap seams (buttons wired to navigation),
-    // not a static text line.
-    t.assert(!slot._innerHTML.includes('New trip planning, route import, Gear Closet, and Logic Rules are ready'),
-      'static placeholder text replaced by the action grid');
+    t.assert(!slot._innerHTML.includes('data-dashboard-view="actions"'), 'the actions box does not render');
+    t.assert(!slot._innerHTML.includes('data-tp-dash-act'), 'no action-grid buttons render');
+    t.assert(!slot._innerHTML.includes('Direct Dashboard Actions'), 'the grid heading is gone');
+    t.assert(!mjsSrc.includes('tp-full-action-grid'), 'the grid CSS is removed with it');
+    t.assert(!mjsSrc.includes('_dashboardActionsHtml') && !mjsSrc.includes('_wireDashboardActions'),
+      'neither the renderer nor the grid wiring survives as dead code');
+    // The tab router must not still name a view that no longer exists.
+    t.assert(!mjsSrc.includes("'logic','advisor','actions'"), 'the logic tab no longer lists the removed view');
+    // The seam itself is still there for its two remaining callers.
+    t.assert(mjsSrc.includes("function _runDashboardAction(act)"), '_runDashboardAction still exists');
+    t.assert(slot._innerHTML.includes('data-tp-rules-open'), 'the Logic Rules box still opens the configurator');
   });
 
   await tester.group('dashboard plugin-aware surfaces hide when their owning plugin is off (user request)', (t) => {
@@ -732,8 +738,8 @@ async function runTests() {
     t.assert(!slotA._innerHTML.includes('data-dashboard-view="rules"'), 'gearManager off → Logic Rules box is omitted');
     t.assert(!slotA._innerHTML.includes('data-tp-dash-act="closet"'), 'gearManager off → Manage Closet action is omitted');
     t.assert(!slotA._innerHTML.includes('data-tp-dash-act="rules"'), 'gearManager off → Rules Engine action is omitted');
-    t.assert(slotA._innerHTML.includes('data-dashboard-view="actions"') && slotA._innerHTML.includes('data-tp-dash-act="new-trip"'),
-      'gearManager off → actions grid still renders with the plugin-free actions');
+    t.assert(!slotA._innerHTML.includes('data-dashboard-view="actions"'),
+      'the removed actions grid has no plugin-dependent surface left to gate');
     t.assert(slotA._innerHTML.includes('Knowledge &amp; Achievements'), 'achievements box stays when only gearManager is off');
 
     // (b) map off → Import GPX action hidden; readiness route row becomes a
@@ -743,7 +749,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
-    t.assert(!slotB._innerHTML.includes('data-tp-dash-act="import"'), 'map off → Import GPX action is omitted');
+    t.assert(!slotB._innerHTML.includes('data-tp-dash-act="import"'), 'map off → Import GPX action is omitted (the grid it lived in is gone)');
+    t.assert(slotB._innerHTML.includes('data-dashboard-view="advisor"'), 'map off → the advisor surface still renders');
     t.assert(slotB._innerHTML.includes('data-tp-readiness-na-act="routes"'), 'map off → routes readiness row renders as an Enable button');
     t.assert(!slotB._innerHTML.includes('data-tp-tele-act="routes"'), 'map off → Saved Routes telemetry card is omitted');
 
@@ -762,8 +769,8 @@ async function runTests() {
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountTripDialerFull(slotD, { surface: 'dashboard' });
     t.assert(slotD._innerHTML.includes('data-dashboard-tab="rules"'), 'plugins on → Logic Rules tab renders');
-    t.assert(slotD._innerHTML.includes('data-tp-dash-act="import"') && slotD._innerHTML.includes('data-tp-dash-act="closet"'),
-      'plugins on → Import GPX + Manage Closet actions render');
+    t.assert(slotD._innerHTML.includes('data-tp-rules-open'),
+      'plugins on → the Logic Rules box still opens the configurator');
   });
 
   await tester.group('dashboard achievements list shows ALL earned badges (no 3-row cap, user request)', (t) => {
@@ -1003,33 +1010,28 @@ async function runTests() {
         const r = build();
         const slot = buildMockSlot();
         r.sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
-        const fired = (slot._handlersByFingerprint['data-tp-dash-act="' + act + '"'] || {}).click || [];
-        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
-        t.assert(r.calls.length > 0,
-          'the ' + act + ' tile reaches a surface (called: ' + (r.calls.join(', ') || 'NOTHING') + ')');
-        t.assert(!r.calls.some((c) => c.indexOf('DEAD:') === 0),
-          'the ' + act + ' tile does not reach a dead seam (called: ' + r.calls.join(', ') + ')');
+        // The grid is gone, so nothing renders `data-tp-dash-act` any more.
+        // Assert the ABSENCE rather than pretending to click a dead node:
+        // a test that fires handlers on markup the panel no longer renders
+        // passes vacuously (an empty handler list "reaches" nothing and the
+        // assertion below would have to be deleted, not satisfied).
+        t.assert(!slot._innerHTML.includes('data-tp-dash-act'),
+          'no ' + act + ' tile renders any more — the grid was removed, not re-homed');
       }
-      // The two that were specifically wrong, pinned to the right answer.
+      // The seam is still exercised by the Logic Rules box, which is the one
+      // caller that survived. Click it and assert it reaches a LIVE surface
+      // and none of the dead ones — the tripwires above stay meaningful.
       {
-        const ri = build();
-        const si = buildMockSlot();
-        ri.sb.sandbox.window.mountTripDialerFull(si, { surface: 'dashboard' });
-        for (const fn of ((si._handlersByFingerprint['data-tp-dash-act="import"'] || {}).click || [])) {
+        const rr = build();
+        const sr = buildMockSlot();
+        rr.sb.sandbox.window.mountTripDialerFull(sr, { surface: 'dashboard' });
+        for (const fn of ((sr._handlersByFingerprint['data-tp-rules-open'] || {}).click || [])) {
           fn({ stopPropagation() {}, preventDefault() {} });
         }
-        t.assert(ri.calls.indexOf('widgetFull:Map') !== -1,
-          'the Import tile opens the Map panel, which owns the GPX importer (called: ' + ri.calls.join(', ') + ')');
-      }
-      {
-        const rn = build();
-        const sn = buildMockSlot();
-        rn.sb.sandbox.window.mountTripDialerFull(sn, { surface: 'dashboard' });
-        for (const fn of ((sn._handlersByFingerprint['data-tp-dash-act="new-trip"'] || {}).click || [])) {
-          fn({ stopPropagation() {}, preventDefault() {} });
-        }
-        t.assert(rn.calls.indexOf('shellMode.set:designing') !== -1,
-          'the New Trip tile asks the shell for designing mode (called: ' + rn.calls.join(', ') + ')');
+        t.assert(rr.calls.length > 0,
+          'the Logic Rules button still reaches a surface (called: ' + (rr.calls.join(', ') || 'NOTHING') + ')');
+        t.assert(!rr.calls.some((c) => c.indexOf('DEAD:') === 0),
+          'the Logic Rules button does not reach a dead seam (called: ' + rr.calls.join(', ') + ')');
       }
     }
 
@@ -1044,10 +1046,10 @@ async function runTests() {
     //      `globalOpenGearConfigurationDirect` is still stubbed in the sandbox
     //      below purely as a tripwire.
     //
-    //      ALL THREE seams are exercised, because they are three separate
+    //      BOTH remaining seams are exercised, because they are separate
     //      functions (`_runFullAction`, `_runDashboardAction`,
     //      `_runReadinessAction`) that each carried their own copy of the dead
-    //      id — fixing one and pinning one would have left two live.
+    //      id — fixing one and pinning one would have left the other live.
     //
     //      Both real seams (`globalRightInspector.mountPanel` and
     //      `globalShowPanel`) are exercised: the first is the happy path, the
@@ -1083,22 +1085,9 @@ async function runTests() {
         t.assert(r1.dead.length === 0,
           '...and never reaches the retired Pack List Optimizer modal (it called: ' + (r1.dead.join(', ') || 'nothing') + ')');
       }
-      // Seam 2 — the "⚙️ Rules Engine" tile in the Direct Actions grid.
-      {
-        const r2 = build();
-        const slot2 = buildMockSlot();
-        r2.sb.sandbox.window.mountTripDialerFull(slot2, { surface: 'dashboard' });
-        const tile = slot2._mkNode('data-tp-dash-act="rules"');
-        // The grid is wired through querySelectorAll, so drive the listener the
-        // same way the DOM would: the one the tile itself attached.
-        const fired = (slot2._handlersByFingerprint['data-tp-dash-act="rules"'] || {}).click || [];
-        t.assert(fired.length >= 1, 'the Rules Engine tile is wired (got ' + fired.length + ' listener(s))');
-        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
-        t.assert(r2.opens.length === 1 && r2.opens[0] === 'mountPanel:gear-optimizer',
-          'the Direct Actions Rules Engine tile opens the same panel (got: ' + (r2.opens.join(', ') || 'nothing') + ')');
-        t.assert(r2.dead.length === 0, '...and not the retired modal');
-      }
-      // Seam 3 — the readiness checklist's Logic Rules row.
+      // Seam 2 — the readiness checklist's Logic Rules row. (The Direct Actions
+      // grid was the third seam and is GONE; two callers remain, and both
+      // must still route to the same live panel.)
       {
         const r3 = build();
         const slot3 = buildMockSlot();
