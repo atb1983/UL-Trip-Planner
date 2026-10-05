@@ -225,10 +225,19 @@ function _tierWord(which) {
         // it is not; a summary that drops its tier is a list that hides why the
         // engine picked it.
         var rowBadges = _packedRowBadges(row.item);
+        // The name and its caption wear the SAME classes the optimizer's own
+        // summary rows wear (`GearOptimizerPanel.css` owns them), not a private
+        // inline copy of the same values. That matters on paper: the app's
+        // `@media print` block and the standalone print document below both
+        // re-theme `.summary-item-name` to ink for a white sheet, and an inline
+        // `color:#fff` — which no stylesheet rule can beat without `!important` —
+        // printed every item name white-on-white. A ghost row, whose name is the
+        // only thing that says WHICH item is a placeholder, exported as a bare
+        // NOT-IN-CLOSET badge with a blank in front of it.
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
-          '<div><span style="font-weight:750; color:#fff;">' + _esc(row.name) + '</span> ' +
-          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span>' + rowBadges.html + '</div></div>' +
+          '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' +
+          '<span class="summary-item-meta">(' + _esc(_subCaption(row.item)) + ')</span>' + rowBadges.html + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
@@ -322,7 +331,23 @@ function _tierWord(which) {
       '.summary-cat-items{padding:7px 14px!important;display:flex!important;flex-direction:column!important;gap:0!important}' +
       '.summary-item-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:8px 0!important;border-bottom:1px solid #e8eef4!important;break-inside:avoid;page-break-inside:avoid;color:#172033!important}' +
       '.summary-item-row:last-child{border-bottom:0!important}.sum-item-left{gap:10px!important}.summary-item-visual{width:30px!important;height:30px!important;flex-basis:30px!important;border-radius:7px!important;background:#eef5f7!important}' +
-      '.summary-item-row>div:last-child{color:#172033!important}.sum-role-badge{font-size:8px!important}' +
+      // The item NAME and its caption are re-themed for paper by the same class
+      // rules the optimizer's standalone document and the app's `@media print`
+      // block use — one vocabulary for one list. This window carries no app
+      // stylesheet, so without these two the name kept its screen colour (white)
+      // over a white sheet and every row exported nameless.
+      '.summary-item-name{color:#172033!important;font-weight:800!important;font-size:11.5px!important}.summary-item-meta{color:#526274!important;font-size:9.5px!important}' +
+      // The role pill and the pack badges are also injected app styles, absent
+      // here. A ghost row's whole identity is its NOT-IN-CLOSET badge, so it has
+      // to survive as a MARKER on paper, not as loose words between two blanks.
+      '.sum-role-badge{font-size:8px!important;border-radius:999px!important;padding:1px 6px!important;border:1px solid #cbd5e1!important}' +
+      '.sum-role-badge.role-packed{color:#0369a1!important;background:#e0f2fe!important;border-color:#7dd3fc!important}' +
+      '.sum-role-badge.role-worn{color:#047857!important;background:#d1fae5!important;border-color:#6ee7b7!important}' +
+      '.sum-role-badge.role-consumable{color:#b45309!important;background:#fef3c7!important;border-color:#fcd34d!important}' +
+      '.summary-item-row .gp-badge{font-size:8px!important;border-radius:999px!important;padding:1px 6px!important;margin-left:4px!important;display:inline-block!important}' +
+      '.gp-badge-missing{color:#6d28d9!important;background:#f3e8ff!important;border:1px solid #c4b5fd!important}' +
+      '.gp-badge-rec,.gp-badge-must{color:#b45309!important;background:#fef3c7!important;border:1px solid #fcd34d!important}' +
+      '.summary-item-row>div:last-child{color:#172033!important}' +
       // The Category Distribution card keeps its OWN dark chrome in the PDF
       // rather than being re-themed: its text is light, so surviving a white
       // sheet would mean overriding every `.gc-*` colour, while the dark block
