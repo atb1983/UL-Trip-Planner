@@ -2112,20 +2112,40 @@ function injectGearLoadMapStyles(doc) {
        plane the front face now does — they are what pulled it there. `::before`
        is free (the far face is the `::after`), and it takes `currentColor`, which
        the slab's own inline style already sets to the band's hue. */
+    /* THE TWO STRAPS ARE THE WHOLE `::before` NOW. It also carried a 1px hatch
+       every 12px as "the fabric creases between them" — and `CINCH_Z` is
+       `ITEM_Z + 3`, so that texture sat THREE PIXELS IN FRONT OF THE GEAR and
+       drew ~11 lines across each zone's items and their own text. Three zones
+       made ~33 stripes over the load for a texture nobody read as fabric (user
+       report: "the outer layer shows the 3 zones … but it is filled with
+       horizontal lines. so it is difficult to read"). The straps ARE the
+       compression story and they are two lines; the stripes were decoration
+       painted on top of the content. */
     '.glmpack-slab::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.18;' +
       'background:' +
       'linear-gradient(180deg,transparent 20%,currentColor 20%,currentColor 21.2%,transparent 21.2%),' +
-      'linear-gradient(180deg,transparent 58%,currentColor 58%,currentColor 59.2%,transparent 59.2%),' +
-      'repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 12px);} ' +
+      'linear-gradient(180deg,transparent 58%,currentColor 58%,currentColor 59.2%,transparent 59.2%);} ' +
     /* THE SLACK THE STRAPS CLOSE. The bag's LOOSE front plane — where the panel
-       would sit if nothing were cinched — as a dotted, hatched panel. It is a
-       LABEL for the dead space, not a second bag: faint, un-filled and dotted
-       (distinct from the solid border an ordinary band draws and the dashed one
-       an OVERFLOWING band draws), so it reads as the room the straps take up
-       rather than as more packing. */
+       would sit if nothing were cinched — as a dotted panel. It is a LABEL for
+       the dead space, not a second bag: faint, un-filled and dotted (distinct
+       from the solid border an ordinary band draws and the dashed one an
+       OVERFLOWING band draws), so it reads as the room the straps take up
+       rather than as more packing.
+
+       IT IS AN OUTLINE AND NOTHING ELSE, and that is a correction rather than a
+       simplification. It used to be filled with a 1px hatch every 8px, and this
+       is the FRONT-most layer in the whole scene (`+PACK_D/2`, the loose front
+       plane), so its hatching crossed every zone, every item box and every
+       caption it sits in front of — ~16 lines per band, ~48 over the bag (user
+       report: "the outer layer shows the 3 zones … it is filled with horizontal
+       lines. so it is difficult to read"). Every pixel of every other background
+       here is free: there is no strip inside a band that carries no content (the
+       caption owns the reserved top strip, the items own the rest), so a fill in
+       front of the load is a fill OVER the load whatever its pitch. The dotted
+       border says "dead space" on its own, costs no content a single stripe, and
+       the slack is still NAMED in the legend below the figure. */
     '.glmpack-slack{position:absolute;left:0;right:0;border-radius:10px;' +
       'border:1px dotted currentColor;opacity:.30;' +
-      'background:repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 8px);' +
       'transform:translateZ(calc(var(--glm-pd,118px) / 2 - 1px));} ' +
     /* A band whose contents need more than its declared SHARE of the bag is
        MARKED. The bag grows to hold them, so this is no longer a clipping

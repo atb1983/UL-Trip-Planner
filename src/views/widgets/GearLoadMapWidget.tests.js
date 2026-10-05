@@ -883,6 +883,27 @@ const run = async () => {
        caption covered the Rain Shell). */
     ok(/\.glmpack-band-h\{[^}]*top:3px/.test(SRC), 'the band caption is pinned to the reserved top strip, not centred over an item');
 
+    /* NO LAYER THAT SITS IN FRONT OF THE LOAD MAY HATCH IT. Both the slab's
+       `::before` (at `CINCH_Z`, which is `ITEM_Z + 3`) and the slack (at
+       `+PACK_D/2` — the FRONT-most layer in the whole scene) used to carry a 1px
+       repeating gradient: ~11 lines per slab and ~16 per slack, so ~78 horizontal
+       lines across a three-band bag, every one of them painted OVER the item
+       boxes and their own text. User report: "the outer layer shows the 3 zones.
+       but it is filled with horizontal lines. so it is difficult to read." */
+    ok(!/\.glmpack-slab::before\{[^}]*repeating-linear-gradient/.test(SRC),
+      'the slab does not hatch its own face — its `::before` sits 3px in front of the gear');
+    ok(!/\.glmpack-slack\{[^}]*repeating-linear-gradient/.test(SRC),
+      'the slack is not a hatched fill — it is the FRONT-most layer, so any fill in it is a fill OVER the load');
+    ok(!/\.glmpack-slack\{[^}]*background/.test(SRC),
+      '…and it declares no background at all, in any slot (fill, image or colour)');
+    ok(/\.glmpack-slack\{[^}]*border:1px dotted currentColor/.test(SRC),
+      'the dotted outline is what still names it — the mark must not go with the hatch');
+    /* The fix must not take the compression story with the stripes: the two cinch
+       straps ARE the `::before` now, and both ends of the band still say so. */
+    ok(/\.glmpack-slab::before\{[^}]*linear-gradient\(180deg,transparent 20%/.test(SRC) &&
+      /\.glmpack-slab::before\{[^}]*linear-gradient\(180deg,transparent 58%/.test(SRC),
+      'both cinch straps survive — the texture went, the compression stayed');
+
     /* THE UNTERMINATED-ATTRIBUTE GUARD, at string level. A literal written `'>'`
        instead of `'">'` swallows the rest of the tag and the browser rebuilds a
        different tree, silently. */
