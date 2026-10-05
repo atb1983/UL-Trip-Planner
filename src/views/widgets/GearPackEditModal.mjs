@@ -15,6 +15,41 @@
 
 var _stylesInjected = false;
 
+/* Dead-weight view state, deliberately NOT persisted.
+ *
+ * `deadWeightFilterUnused` is the "Show unused only" filter the tab's footer
+ * owns: it narrows what the LIST shows and nothing else. It is view state of
+ * this modal, so it lives here (module-scoped, like the advice card's starter
+ * selection) rather than in a `td_*` key — a persisted filter would outlive
+ * the review, come back on a list with nothing on screen saying why rows are
+ * missing, and add a second owner for a preference nobody asked to keep.
+ *
+ * `deadWeightFilterActive()` is the READ side the list renderer asks, so the
+ * button and the list cannot disagree about whether the filter is on. */
+var deadWeightFilterUnused = false;
+function deadWeightFilterActive() {
+  return deadWeightFilterUnused === true;
+}
+/* Test seam: hand the shared flag back. Without it one case's press would decide
+   the next case's starting state — a suite that passes in one order and fails in
+   another is worse than no suite, because it hides a real leak. */
+function deadWeightFilterReset() {
+  deadWeightFilterUnused = false;
+}
+
+/* Row ORDER, same reasoning: it is a view preference of this tab, not a fact
+ * about the pack. `deadWeightSortByWeight` puts the heaviest rows first, which
+ * is the order that answers "what do I regret carrying?"; the default is the
+ * owner's own category order with names A-Z inside each group. */
+var deadWeightSortByWeight = false;
+function deadWeightSortActive() {
+  return deadWeightSortByWeight === true;
+}
+function deadWeightToggleSort() {
+  deadWeightSortByWeight = !deadWeightSortByWeight;
+  return deadWeightSortByWeight;
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -88,6 +123,11 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    '.gp-em-dw-sort{margin:0 0 0 auto;padding:3px 8px;border-radius:6px;font:inherit;font-size:9.5px;font-weight:800;cursor:pointer;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);} ' +
+    '.gp-em-dw-sort[aria-pressed="true"]{border-color:rgba(6,182,212,0.5);background:rgba(6,182,212,0.12);color:#67e8f9;} ' +
+    '.gp-em-dw-sort:hover{filter:brightness(1.2);} ' +
+    '.gp-em-dw-sort:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '@media (max-width:720px),(pointer:coarse){.gp-em-dw-sort{min-height:44px;padding:6px 12px;}} ' +
     '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
     '.gp-em-dw-group{display:flex;flex-direction:column;gap:6px;} ' +
     '.gp-em-dw-group-hd{display:flex;align-items:center;gap:7px;margin:2px 0 0;padding:0 2px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
@@ -98,14 +138,274 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-group-rows{display:flex;flex-direction:column;gap:6px;} ' +
     '.gp-em-dw-row{position:relative;cursor:pointer;} ' +
     '.gp-em-dw-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    /* ── The dead-weight companion card ─────────────────────────────────────
+       Same surface language as its siblings (a `.gc-card` with a collapsible
+       head), sized for the side column. The bars are the point: the reader is
+       asking "which CATEGORY is my dead weight in", and a number per category
+       answers it without reading a row. Widths are percentages of the DEAD
+       weight, so the pills always add up to the headline above the list. */
+    /* The dead-weight tab's own action group. NOT `.gw-pp-actions`: that class
+       belongs to the progress card this footer deliberately does not render,
+       and reusing it would make the tab's two controls indistinguishable from
+       the checklist's four bulk writers in the cascade and in the 400px scroll
+       rule. */
+    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;} ' +
+    '.gp-em-dw-acts .gw-pack-btn{flex:1 1 0;min-width:0;justify-content:center;} ' +
+    '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
+    '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
+    '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +
+    '.gp-em-dwc-title{display:flex;align-items:center;font-size:11.5px;font-weight:800;color:#fff;} ' +
+    '.gp-em-dwc-body{display:flex;flex-direction:column;gap:9px;padding:11px 12px;} ' +
+    '.gp-em-dwc-bars{display:flex;flex-direction:column;gap:6px;} ' +
+    '.gp-em-dwc-row{display:flex;align-items:center;gap:7px;font-size:10.5px;} ' +
+    '.gp-em-dwc-ico{font-size:12px;width:15px;flex:0 0 15px;text-align:center;} ' +
+    '.gp-em-dwc-name{flex:1;min-width:0;color:#cbd5e1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} ' +
+    '.gp-em-dwc-bar{width:52px;height:6px;flex:0 0 52px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;} ' +
+    '.gp-em-dwc-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#ef4444);} ' +
+    '.gp-em-dwc-wt{font-family:var(--font-mono,monospace);font-size:10px;font-weight:700;color:#fca5a5;white-space:nowrap;} ' +
+    '.gp-em-dwc-pct{font-size:9.5px;font-weight:800;color:var(--text-tertiary,#94a3b8);min-width:30px;text-align:right;} ' +
+    '.gp-em-dwc-insight{margin:0;font-size:10px;line-height:1.45;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dwc-scope{margin:0;font-size:9.5px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dwc-acts{display:flex;} ' +
+    '.gp-em-dwc-btn{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;font:inherit;font-size:10px;font-weight:800;cursor:pointer;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.12);color:#67e8f9;} ' +
+    '.gp-em-dwc-btn:hover{filter:brightness(1.15);} ' +
+    '.gp-em-dwc-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-dwc-btn[disabled],.gp-em-dwc-btn[aria-disabled="true"]{opacity:0.5;cursor:not-allowed;} ' +
+
     '.gp-em-dw-row.dw-open{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
     '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:260px;max-width:min(260px,calc(100vw - 24px));z-index:1000;} ' +
     '.gp-em-dw-row.dw-open .gp-detail-pop{display:block;} ' +
     '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
 
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
-    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
+    '@media (max-width:600px){.gp-em-dw-acts{flex-direction:column;}.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
+  return true;
+}
+
+/* ── The dead-weight numbers, ONCE ─────────────────────────────────────────
+ *
+ * The list (`renderGearPackDeadWeight`) and its companion card are the same
+ * question asked twice — "how much of this pack did not get used, and where".
+ * Two passes over the rows meant two answers: the companion's category pills
+ * could add up to a different total than the headline above the list, which is
+ * the one number the reader checks the pills against.
+ *
+ * Pure: it reads the view model and the caller's seams (packed / used /
+ * weight / category / order) and returns figures. Both renderers paint it, so
+ * there is nothing to keep in step but the markup.
+ *
+ * @returns {{deadG:number, unusedCount:number, packTotalG:number, pct:number,
+ *   groups:Array<{key:string,label:string,icon:string,n:number,unused:number,deadG:number,pct:number}>,
+ *   worst:Array<{name:string,wt:number}>}}
+ */
+function deadWeightSummary(vm, context) {
+  var ctx = context || {};
+  vm = vm || {};
+  var items = Array.isArray(vm.items) ? vm.items : [];
+  var packedKeys = vm.packedKeys || {};
+  var usedKeys = vm.usedKeys || {};
+  var norm = ctx.norm || function (value) { return String(value || '').toLowerCase(); };
+  var packedHas = ctx.packedHas || function (keys, name) { return !!(keys && keys[norm(name)]); };
+  var catOfItem = ctx.catOfItem || function (item) { return (item && item.category) || ''; };
+  var catLabel = ctx.catLabel || function (c) { return String(c || ''); };
+  var catIcon = ctx.catIcon || function () { return ''; };
+  var catOrder = ctx.catOrder || function () { return 0; };
+  var rowWeight = typeof ctx.rowWeight === 'function'
+    ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
+    : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
+
+  var deadG = 0;
+  var packTotalG = 0;
+  var unusedCount = 0;
+  var byCat = {};
+  var worst = [];
+  for (var i = 0; i < items.length; i++) {
+    var item = items[i] || {};
+    var name = item.name || item.item || item._name || '';
+    if (!name || !packedHas(packedKeys, name)) continue;
+    var wt = rowWeight(item);
+    packTotalG += wt;
+    var key = norm(name);
+    var isUnused = !!key && Object.prototype.hasOwnProperty.call(usedKeys, key) && usedKeys[key] === false;
+    var catKey = catOfItem(item) || '';
+    var g = byCat[catKey];
+    if (!g) { g = byCat[catKey] = { key: catKey, n: 0, unused: 0, deadG: 0 }; }
+    g.n++;
+    if (!isUnused) continue;
+    deadG += wt;
+    unusedCount++;
+    g.unused++;
+    g.deadG += wt;
+    // Heaviest first: the rows that cost the most are the ones worth deciding
+    // about, and the companion's insight line names them.
+    worst.push({ name: name, wt: wt });
+  }
+  var groups = [];
+  for (var ck in byCat) {
+    if (Object.prototype.hasOwnProperty.call(byCat, ck)) groups.push(byCat[ck]);
+  }
+  // The OWNER's category order first, then anything it does not rank, by name
+  // so the order is still stable — the same rule the list uses, so the pills
+  // and the groups read in the same sequence.
+  groups.sort(function (a, b) {
+    var oa = catOrder(a.key);
+    var ob = catOrder(b.key);
+    var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
+    var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
+    if (oaN !== obN) return oaN - obN;
+    return String(a.key).localeCompare(String(b.key));
+  });
+  for (var gi = 0; gi < groups.length; gi++) {
+    groups[gi].label = catLabel(groups[gi].key) || String(groups[gi].key);
+    groups[gi].icon = catIcon(groups[gi].key);
+    // Share of the DEAD weight, not of the pack: a pill is a slice of the
+    // problem, so it answers "how much of the 180 g is this category".
+    groups[gi].pct = deadG > 0 ? Math.round((groups[gi].deadG / deadG) * 100) : 0;
+  }
+  worst.sort(function (a, b) { return b.wt - a.wt; });
+  // The heaviest category that CARRIES dead weight — the companion's one-line
+  // verdict. Taken from the already-sorted groups (owner's order, so the
+  // heaviest is found by comparing grams, never by re-ranking categories here).
+  var worstCategory = null;
+  for (var wi = 0; wi < groups.length; wi++) {
+    var wg = groups[wi];
+    if (!wg.unused) continue;
+    if (!worstCategory || wg.deadG > worstCategory.deadG) worstCategory = wg;
+  }
+  return {
+    deadG: deadG,
+    unusedCount: unusedCount,
+    packTotalG: packTotalG,
+    pct: packTotalG > 0 && deadG > 0 ? Math.round((deadG / packTotalG) * 100) : 0,
+    groups: groups,
+    worst: worst,
+    worstCategory: worstCategory
+  };
+}
+
+/* ── The dead-weight COMPANION card ────────────────────────────────────────
+ *
+ * The side column's answer to "what does this tab want me to look at". In the
+ * Dead Weight tab the weight-breakdown card stood there answering a different
+ * question — how heavy the pack is — while the tab is about how much of that
+ * weight never got used. So the host hides that card for this mode and mounts
+ * this one instead (see `GearPackWidget._refreshEditModalCompanion`, which owns
+ * the per-mode policy; this module owns the markup).
+ *
+ * It is a `.gc-card` like its siblings, with the shared collapsible switch, so
+ * it collapses and repaints exactly as they do.
+ */
+function renderGearPackDeadWeightCompanion(sideEl, context) {
+  if (!sideEl || typeof sideEl.innerHTML === 'undefined') return false;
+  var ctx = context || {};
+  var vm = typeof ctx.viewModel === 'function' ? ctx.viewModel() : ctx.viewModel;
+  vm = vm || {};
+  var esc = ctx.esc || escapeHtml;
+  var t = ctx.t || function (_key, fallback) { return fallback; };
+  var tFormat = ctx.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var fmtWt = ctx.fmtWt || function (value) { return String(value || 0) + ' g'; };
+  var icon = ctx.icon || function () { return ''; };
+  var live = vm.live === true;
+  var sum = deadWeightSummary(vm, ctx);
+
+  var head = '<div class="gp-em-dw-sum"><span class="gp-em-dw-total">' +
+    icon('svgScale', 'gp-em-dw-total-ico') +
+    esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: fmtWt(sum.deadG) })) +
+    '</span><span class="gp-em-dw-count">' +
+    esc(tFormat(sum.unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany',
+      sum.unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: sum.unusedCount })) +
+    (sum.pct ? esc(tFormat('widget.gearpack.modal.deadweight.pct', ' ({pct}% of pack)', { pct: sum.pct })) : '') +
+    '</span></div>';
+
+  var bars = '';
+  for (var gi = 0; gi < sum.groups.length; gi++) {
+    var g = sum.groups[gi];
+    if (!g.unused) continue;
+    bars += '<div class="gp-em-dwc-row">' +
+      '<span class="gp-em-dwc-ico" aria-hidden="true">' + g.icon + '</span>' +
+      '<span class="gp-em-dwc-name">' + esc(g.label) + '</span>' +
+      '<span class="gp-em-dwc-bar" aria-hidden="true"><span class="gp-em-dwc-fill" style="width:' + (g.pct > 100 ? 100 : g.pct) + '%"></span></span>' +
+      '<span class="gp-em-dwc-wt">' + esc(fmtWt(g.deadG)) + '</span>' +
+      '<span class="gp-em-dwc-pct">' + esc(g.pct + '%') + '</span>' +
+      '</div>';
+  }
+  var body = bars
+    ? '<div class="gp-em-dwc-bars">' + bars + '</div>'
+    : '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.companionNone',
+      'Nothing unused — every packed item earned its weight.')) + '</div>';
+
+  // The insight names the HEAVIEST rows, because "these 3 items saved 180 g" is
+  // only actionable when it says which three.
+  // The insight names the WORST category, not a list of items: this card sits
+  // beside a list that already names every row, so its job is to say which
+  // category the grams are in — "540 g is in Clothing" is the decision; the row
+  // names below are the detail.
+  var insight = '';
+  if (sum.unusedCount > 0 && sum.deadG > 0 && sum.worstCategory) {
+    insight = '<p class="gp-em-dwc-insight">' + esc(tFormat('widget.gearpack.modal.deadweight.companionInsight',
+      '{wt} of it is in {cat}, carried for nothing.',
+      { wt: fmtWt(sum.worstCategory.deadG), cat: sum.worstCategory.label })) + '</p>';
+  }
+
+  // The one action: carry the verdict into the closet, so it outlives the trip.
+  // The WRITE is the host's (`context.onTagCloset` → GearPackCore's
+  // `gearTagLowUtilization`, the same owner the trip summary's card calls) —
+  // this module never touches the closet itself.
+  var actions = '';
+  if (sum.unusedCount > 0) {
+    actions = '<div class="gp-em-dwc-acts">' +
+      '<button type="button" class="gp-em-dwc-btn" data-gp-dwc-tag-closet' + (live ? '' : ' disabled aria-disabled="true"') + '>' +
+        '🏷️ ' + esc(t('widget.tripStats.updateCloset', 'Update Gear Closet (Tag Low Utilization)')) +
+      '</button></div>';
+    if (!live) {
+      actions += '<p class="gp-em-dwc-scope">' + esc(t('widget.gearpack.modal.deadweight.companionLocked',
+        'Tagging the closet unlocks once the trip is live.')) + '</p>';
+    }
+  }
+
+  // The collapsible switch is the SHARED one, and this module has no imports by
+  // design — so the host hands over both halves of it (`toggleButtonHtml` for
+  // the markup, `wireToggle` for the behaviour) rather than this file growing a
+  // second copy of a control four other cards already share.
+  var toggleHtml = typeof ctx.toggleButtonHtml === 'function'
+    ? ctx.toggleButtonHtml({
+      ariaLabel: t('widget.gearpack.modal.deadweight.companionCollapse', 'Collapse the dead-weight breakdown')
+    })
+    : '';
+  sideEl.innerHTML = '<div class="gc-card gp-em-dwc-card" data-gp-dwc-card>' +
+    '<div class="gp-em-dwc-head"><span class="gp-em-dwc-title"><span class="gp-em-ico" aria-hidden="true">⚖️</span> ' +
+      esc(t('widget.gearpack.modal.deadweight.companionTitle', 'Dead Weight Breakdown')) + '</span>' +
+      toggleHtml +
+    '</div>' +
+    '<div class="gp-em-dwc-body">' + head + body + insight + actions + '</div>' +
+  '</div>';
+  // …and it collapses under its OWN key, so it can never take a sibling with it.
+  if (typeof ctx.wireToggle === 'function') {
+    try { ctx.wireToggle(sideEl, { card: '[data-gp-dwc-card]', key: 'td_gp_dwc_expanded', keep: '.gp-em-dwc-head' }); }
+    catch (_) { /* a stub dock never breaks the modal */ }
+  }
+  var tagBtn = typeof sideEl.querySelector === 'function' ? sideEl.querySelector('[data-gp-dwc-tag-closet]') : null;
+  if (tagBtn && tagBtn.addEventListener && typeof ctx.onTagCloset === 'function') {
+    tagBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var n = 0;
+      try { n = Number(ctx.onTagCloset()) || 0; } catch (_) { n = 0; }
+      tagBtn.textContent = '✓ ' + esc(n > 0
+        ? tFormat('widget.tripStats.taggedCount', '{n} Items Tagged in Closet', { n: n })
+        : t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast('🏷️ ' + t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
+            t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.', { n: n }));
+        } catch (_) {}
+      }
+    });
+  }
   return true;
 }
 
@@ -149,8 +449,17 @@ function renderGearPackDeadWeight(mainEl, context) {
   var deadG = 0;
   var unusedCount = 0;
   var groupRows = function (catKey) {
-    return { key: catKey, rows: '', wt: 0, deadW: 0, n: 0, unused: 0 };
+    return { key: catKey, rows: '', rowList: [], shown: false, wt: 0, deadW: 0, n: 0, unused: 0 };
   };
+  // "Show unused only" narrows the LIST, not the totals: the headline keeps
+  // stating the whole pack's dead weight (that is what the companion card's
+  // bars add up to), while the rows on screen are the ones the filter selected.
+  // Filtering the figures too would make the two disagree the moment it is on.
+  var filterUnused = typeof context.filterUnused === 'function'
+    ? context.filterUnused() === true
+    : deadWeightFilterActive();
+  var sortByWeight = deadWeightSortByWeight === true;
+  var rowEntries = [];
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
@@ -191,10 +500,28 @@ function renderGearPackDeadWeight(mainEl, context) {
     var catKey = catOfItem(item) || '';
     var g = groupBy[catKey];
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
-    g.rows += rowHtml;
+    // Every row is collected first and ordered per group afterwards, so the
+    // sort is a statement about ORDER rather than a second rendering path.
+    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name });
     g.wt += wt;
     g.n++;
     if (isUnused) { g.unused++; g.deadW += wt; }
+  }
+  for (var rgi = 0; rgi < groups.length; rgi++) {
+    var rg = groups[rgi];
+    // Heaviest unused first is the order that answers the question ("what do I
+    // regret carrying?"), and the flag travels with the row so a cleared item
+    // sorts to the bottom rather than jumping the queue.
+    rg.rowList.sort(function (a, b) {
+      if (a.unused !== b.unused) return a.unused ? -1 : 1;
+      if (sortByWeight && b.wt !== a.wt) return b.wt - a.wt;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    for (var rli = 0; rli < rg.rowList.length; rli++) {
+      if (filterUnused && !rg.rowList[rli].unused) continue;
+      rg.rows += rg.rowList[rli].html;
+    }
+    rg.shown = rg.rows ? true : false;
   }
   // The owner's category order first, then anything it does not rank (a
   // recommendation's own category), alphabetically so it is still stable.
@@ -212,6 +539,10 @@ function renderGearPackDeadWeight(mainEl, context) {
   var rows = '';
   for (var gi = 0; gi < groups.length; gi++) {
     var grp = groups[gi];
+    // With the filter on, a group whose rows are all used has nothing to show —
+    // an empty "Clothing (4 items)" header over no rows is the filtered list
+    // describing a pack the reader cannot see.
+    if (filterUnused && !grp.rows) continue;
     var gLabel = catLabel(grp.key) || String(grp.key || t('widget.gearpack.modal.deadweight.uncategorized', 'Other'));
     rows += '<section class="gp-em-dw-group">'
       + '<h4 class="gp-em-dw-group-hd">'
@@ -236,8 +567,57 @@ function renderGearPackDeadWeight(mainEl, context) {
     : (deadG > 0
       ? fmtWt(deadG)
       : t('widget.gearpack.modal.deadweight.noWeight', '{n} marked, no recorded weight', { n: unusedCount }));
-  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadTotalText })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' + (rows || '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
+  // Percentage context: show dead weight as % of total pack weight when known.
+  var packTotalWt = 0;
+  try {
+    if (typeof context.packTotalWeight === 'function') {
+      packTotalWt = Number(context.packTotalWeight()) || 0;
+    } else if (context.packTotalWeight) {
+      packTotalWt = Number(context.packTotalWeight) || 0;
+    }
+  } catch (_) {}
+  var deadPctText = '';
+  if (packTotalWt > 0 && deadG > 0) {
+    var deadPct = Math.round((deadG / packTotalWt) * 100);
+    deadPctText = esc(tFormat('widget.gearpack.modal.deadweight.pct', ' ({pct}% of pack)', { pct: deadPct }));
+  }
+  // Next-trip tip: when items are unused, suggest dropping them next time.
+  var nextTripTip = '';
+  if (unusedCount > 0 && deadG > 0) {
+    nextTripTip = '<div class="gp-em-dw-tip">' + esc(tFormat('widget.gearpack.modal.deadweight.nextTripTip', 'These {n} items saved {wt}. Consider leaving them behind for similar conditions.', { n: unusedCount, wt: fmtWt(deadG) })) + '</div>';
+  }
+  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadTotalText })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + deadPctText + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>'    // ORDER is a control, so it is a real button with a pressed state rather
+    // than a second sort nobody can reach. The GROUPS stay in the OWNER's
+    // category order either way — this only orders the rows inside each group.
+    + '<button type="button" class="gp-em-dw-sort" data-gp-dw-sort aria-pressed="' + (sortByWeight ? 'true' : 'false') + '" title="'
+      + esc(sortByWeight
+        ? t('widget.gearpack.modal.deadweight.sortByCategory', 'Sort by category')
+        : t('widget.gearpack.modal.deadweight.sortByWeight', 'Sort by weight'))
+      + '">' + esc(sortByWeight
+        ? t('widget.gearpack.modal.deadweight.sortByCategory', 'Sort by category')
+        : t('widget.gearpack.modal.deadweight.sortByWeight', 'Sort by weight')) + '</button>'
+  + nextTripTip + (rows || '<div class="gp-em-dw-empty">' + esc(filterUnused && unusedCount > 0
+    // The filter emptied the view, which is not the same as having nothing to
+    // report: the headline above still counts every unused row in the pack.
+    ? t('widget.gearpack.modal.deadweight.noneUnused', 'Nothing marked unused — turn the filter off to see the whole pack.')
+    : t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
   mainEl.innerHTML = html;
+  // The order control, bound here rather than through the view adapter: it
+  // changes THIS render and nothing else, so it must not travel as host state.
+  if (mainEl.querySelector) {
+    var sortBtn = mainEl.querySelector('[data-gp-dw-sort]');
+    if (sortBtn && sortBtn.addEventListener) {
+      sortBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        deadWeightToggleSort();
+        if (typeof context.onRerender === 'function') {
+          try { context.onRerender(); } catch (_) {}
+        } else {
+          renderGearPackDeadWeight(mainEl, context);
+        }
+      });
+    }
+  }
   // Row expansion: one row open at a time. Clicking the row (or Enter/Space on
   // it) toggles the SHARED GearItemDetail popover the caller rendered into the
   // row; clicking the Used/Unused button does NOT — the button stops
@@ -413,7 +793,32 @@ function renderGearPackEditFooter(footEl, context) {
     // `.gw-confirm-btn { color:#fff }`, which is the same reasoning the whole
     // UL_ICONS set is built on (see src/utils/UiKit.html).
     var dwIco = (context.icon || function () { return ''; })('svgCheck', 'gp-em-dw-state-ico');
+    // THREE controls, each one about THIS tab. The bare OK it replaced could
+    // only leave; a review you cannot narrow or clear is a report, and the one
+    // job of this tab is deciding what you did not need.
+    //   Show unused only — narrows the list to what is actually flagged, so the
+    //     decision is made against those rows instead of the whole pack.
+    //   Mark all as used — clears every flag in one press. The WRITE is the
+    //     host's (`context.onMarkAllUsed` → the used-state owner), because this
+    //     module does not touch that map.
+    //   OK — the same acknowledgement, unchanged.
+    // (`footIco` is declared further down this function, past this early
+    // return, so the two glyphs are wrapped by hand here — the same wrapper
+    // class, for the same reason: the glyph is decoration beside a real label.)
+    var dwFilterOn = deadWeightFilterUnused === true;
+    var dwFilterLbl = dwFilterOn
+      ? t('widget.gearpack.modal.deadweight.showAll', 'Show all items')
+      : t('widget.gearpack.modal.deadweight.showUnusedOnly', 'Show unused only');
+    var dwMarkAllLbl = t('widget.gearpack.modal.deadweight.markAllUsed', 'Mark all as used');
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--ack">' +
+      '<div class="gp-em-dw-acts">' +
+        '<button type="button" class="gw-pack-btn' + (dwFilterOn ? ' gw-pack-btn--write' : '') + '" data-gp-dw-filter' +
+          ' aria-pressed="' + (dwFilterOn ? 'true' : 'false') + '" title="' + esc(dwFilterLbl) + '">' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">🔍</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
+        '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
+          ' title="' + esc(dwMarkAllLbl) + '">' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
+      '</div>' +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
           '<span class="gw-confirm-ico">' + dwIco + '</span>' +
@@ -432,6 +837,44 @@ function renderGearPackEditFooter(footEl, context) {
         if (typeof context.onConfirm === 'function') context.onConfirm();
         if (typeof context.refresh === 'function') {
           try { context.refresh(); } catch (_) {}
+        }
+      });
+    }
+    // The filter is VIEW state, held here on purpose: it belongs to this tab and
+    // dies with the modal, exactly like the advice card's starter selection.
+    // Persisting it would mean a new `td_*` key — a second owner for a
+    // preference nobody asked to keep — and a list that comes back filtered
+    // after a reload with nothing on screen saying why.
+    var dwFilterBtn = footEl.querySelector('[data-gp-dw-filter]');
+    if (dwFilterBtn && dwFilterBtn.addEventListener) {
+      dwFilterBtn.addEventListener('click', function (event) {
+        if (event && event.stopPropagation) event.stopPropagation();
+        deadWeightFilterUnused = !deadWeightFilterUnused;
+        if (typeof context.onListChange === 'function') {
+          try { context.onListChange('filter'); } catch (_) {}
+        }
+        // Re-render THIS footer, so the pressed state is its own truth rather
+        // than a second flag kept in step with it.
+        renderGearPackEditFooter(footEl, context);
+      });
+    }
+    var dwMarkAllBtn = footEl.querySelector('[data-gp-dw-mark-all]');
+    if (dwMarkAllBtn && dwMarkAllBtn.addEventListener && typeof context.onMarkAllUsed === 'function') {
+      dwMarkAllBtn.addEventListener('click', function (event) {
+        if (event && event.stopPropagation) event.stopPropagation();
+        var n = 0;
+        try { n = Number(context.onMarkAllUsed()) || 0; } catch (_) { n = 0; }
+        if (n > 0 && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try {
+            window.globalShowToast('✅ ' + t('widget.gearpack.modal.deadweight.markedAllUsed', 'All items marked used'),
+              tFormat('widget.gearpack.modal.deadweight.markedAllUsedHint', '{n} unused item(s) cleared.', { n: n }));
+          } catch (_) {}
+        }
+        // One repaint for the WHOLE tab's reaction to a write: the flags are
+        // gone from the used-state map, so the list, the companion's bars and
+        // the headline are all stale now.
+        if (typeof context.onListChange === 'function') {
+          try { context.onListChange('markAllUsed'); } catch (_) {}
         }
       });
     }
@@ -798,7 +1241,7 @@ function createGearPackEditModalController(adapter) {
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
         '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || 'Pack breakdown') + '">' +
-          '<div data-gp-em-weight></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
+          '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
         '</aside>' +
       '</div>' +
       '<footer class="gp-em-foot"></footer>';
@@ -908,4 +1351,4 @@ function createGearPackEditModalController(adapter) {
   };
 }
 
-export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackEditFooter };
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter };

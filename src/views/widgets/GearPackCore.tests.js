@@ -3176,6 +3176,80 @@ async function runTests() {
       'Pack All after the fix still counts and records the placeholder it packed');
   });
 
+  // ── "You didn't use it" → the closet remembers (one owner, store-only write) ─
+  await tester.group('gearTagLowUtilization — the shared closet tagger', (t) => {
+    const CLOSET = [{ name: 'Down Parka', tags: ['rain'] }, { name: 'Headlamp', tags: [] }];
+
+    function closetHarness(closet, used) {
+      const harness = buildCore({ storage: { td_gear_closet: JSON.stringify(closet) } });
+      // On `window`, not on the sandbox global: the store is reached through
+      // `window.gearClosetStore`, which in the real app is the module's own
+      // sanctioned bridge (gearClosetStore.mjs) and in here is this stub.
+      //
+      // The stub PERSISTS, because the real store does: a write that only
+      // mutated an in-memory array would make a second press report 1 again and
+      // the suite would be testing a fiction (an idempotence failure that no
+      // user could ever see).
+      harness.sandbox.window.gearClosetStore = {
+        writes: 0,
+        last: null,
+        read() { return JSON.parse(harness.storage['td_gear_closet'] || '[]'); },
+        write(list) {
+          this.writes++;
+          this.last = list;
+          harness.storage['td_gear_closet'] = JSON.stringify(list);
+        },
+      };
+      harness.api._setUsedState(used || {});
+      return harness;
+    }
+
+    // Used-state keys are `_normGearName` spellings — `down parka` and
+    // `Down Parka` are the same item to every reader, and `downparka` is what
+    // the map actually holds. The fixtures say so rather than relying on a
+    // spelling the writer never produces.
+    //
+    // A FACTORY, because tagging mutates the rows in place (that is how the
+    // store's list is meant to change) and a shared fixture would let one
+    // case's tag decide the next case's starting state.
+    const closet = () => [{ name: 'Down Parka', tags: ['rain'] }, { name: 'Headlamp', tags: [] }];
+    const flagged = { downparka: false };
+
+    const h = closetHarness(closet(), flagged);
+    t.assert(h.api.gearTagLowUtilization() === 1,
+      'tags only the item this trip flagged unused');
+    t.assert(h.sandbox.window.gearClosetStore.writes === 1
+      && h.sandbox.window.gearClosetStore.last[0].tags.indexOf('low-utilization') !== -1,
+      'the write goes THROUGH the closet store — the pair (closet key + cache) stays in step (PR-SEP-6d)');
+    t.assert(h.sandbox.window.gearClosetStore.last[1].tags.length === 0,
+      'an item nobody flagged is left alone');
+
+    const again = closetHarness(closet(), flagged);
+    t.assert(again.api.gearTagLowUtilization() === 1 && again.api.gearTagLowUtilization() === 0,
+      'a second press reports 0 rather than writing the same tag twice');
+
+    const legacy = closetHarness([{ name: 'Quilt', tags: ['low trail utilization'] }], { quilt: false });
+    t.assert(legacy.api.gearTagLowUtilization() === 0,
+      'the older "low trail utilization" spelling already counts as tagged — no duplicate tag');
+
+    const decorated = closetHarness([{ name: 'Down Parka 🧥', tags: [] }], flagged);
+    t.assert(decorated.api.gearTagLowUtilization() === 1,
+      'the flag matches through the normalized name, so a decorated closet row matches the plain flag');
+
+    const later = closetHarness(closet(), { headlamp: false });
+    t.assert(later.api.gearTagLowUtilization() === 1
+      && later.sandbox.window.gearClosetStore.last[0].tags.length === 1,
+      'the one flagged item is tagged even when it is not the first row');
+
+    // No store, no write. The closet layer owns its keys; a second writer is how
+    // the two copies drift — and an action that reported success without writing
+    // would be worse than one that reports nothing.
+    const storeless = buildCore({ storage: { td_gear_closet: JSON.stringify(closet()) } });
+    storeless.api._setUsedState(flagged);
+    t.assert(storeless.api.gearTagLowUtilization() === 0,
+      'with no closet store loaded it reports 0 and writes nothing');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

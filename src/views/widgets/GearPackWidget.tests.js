@@ -309,10 +309,15 @@ function makeFakeEl(tag) {
       this._els = {};
       this._atCard = null;
       const html = this._innerHTML;
+      // `[data-gp-em-dwc]` is the DEAD WEIGHT tab's companion dock and
+      // `[data-gp-dw-filter]` / `[data-gp-dw-mark-all]` are that tab's footer
+      // controls. Listed here for the same reason every other modal selector is:
+      // a harness that cannot see a slot cannot catch the code that fills it.
       ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-advice]',
-        '[data-gp-em-advisory]',
+        '[data-gp-em-advisory]', '[data-gp-em-dwc]',
         '[data-gp-em-close]', '[data-gw-summary]', '[data-gw-pack-all]',
-        '[data-gw-unpack-all]', '[data-gw-confirm]'].forEach((sel) => {
+        '[data-gw-unpack-all]', '[data-gw-confirm]',
+        '[data-gp-dw-filter]', '[data-gp-dw-mark-all]'].forEach((sel) => {
         if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
       });
       // Modal foot (class-only selector) — the horizontal pack progress card,
@@ -1751,7 +1756,12 @@ async function runTests() {
     const md = buildModalDoc();
     sb.sandbox.document = md.document;
     const weightCalls = [];
+    const unmounts = [];
     sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
+    // The card's OWN teardown, spied rather than faked: the caller must reach for
+    // it (a bare `innerHTML = ''` would leave the card's listeners and its render
+    // memo alive behind the card that replaced it).
+    sb.sandbox.window.unmountGearWeightWidget = function (el) { unmounts.push(el); if (el) el.innerHTML = ''; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let editPackHandler = null;
@@ -1812,6 +1822,105 @@ async function runTests() {
       'modal interaction re-mounts the weight companion');
     t.assert(adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1,
       'modal interaction repaints the advice card into its dock');
+
+  });
+
+  // ── ONE CARD PER QUESTION: the Dead Weight tab answers a different one ──────
+  // In Dead Weight the reader is not asking "how heavy is this pack" — the
+  // headline already said that — they are asking "how much of it never got used,
+  // and where". So the weight breakdown STANDS DOWN for that mode (through its
+  // OWN unmount, so its listeners and render memo go with it) and the
+  // dead-weight breakdown takes the slot. Leaving both mounted means two cards
+  // answering two questions in one column, with the later one in DOM order
+  // answering the wrong question.
+  //
+  // Its own sandbox, opened from an ACTIVE trip: Dead Weight is locked
+  // pre-deploy, and a locked segment swallows the click — correctly — which
+  // would leave every assertion below failing for a reason that has nothing to
+  // do with the companion.
+  await tester.group('the side column answers the TAB\'s question: Dead Weight stands the weight card down', async (t) => {
+    const dwSb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'td_gear_used_state': JSON.stringify({ 'puffy jacket': false, tent: true }),
+      },
+    });
+    const dwMd = buildModalDoc();
+    dwSb.sandbox.document = dwMd.document;
+    const mounts = [];
+    const unmounts = [];
+    dwSb.sandbox.window.mountGearWeightWidget = function (el) {
+      mounts.push(el);
+      if (el) el.innerHTML = '<div class="gw-card">Pack Weight</div>';
+    };
+    dwSb.sandbox.window.unmountGearWeightWidget = function (el) {
+      unmounts.push(el);
+      if (el) el.innerHTML = '';
+    };
+    vm.runInContext(stripEsm(mjsSrc), dwSb.sandbox);
+    const dwSlot = buildMockSlot();
+    dwSb.sandbox.window.mountGearPackWidget(dwSlot, { showConfirm: true });
+    dwSb.sandbox.window.gearPackOpenEditModal(dwSlot, { showConfirm: true });
+    const ov = dwMd.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const weightEl = ov.querySelector('[data-gp-em-weight]');
+    const dwcEl = ov.querySelector('[data-gp-em-dwc]');
+    const toMode = (m) => ({
+      target: {
+        closest: (sel) => (sel === '[data-gp-em-mode]' ? { getAttribute: () => m, disabled: false } : null),
+        stopPropagation() {},
+      },
+    });
+    // On a LIVE trip the modal OPENS in Dead Weight — which is this policy's
+    // sharpest case: the weight breakdown is never mounted at all, so there is
+    // no card behind the companion answering a question nobody asked.
+    t.assert(mounts.length === 0 && unmounts.length === 0,
+      'a live trip opens straight into Dead Weight, and the weight card is never mounted at all');
+    t.assert(dwcEl._innerHTML.indexOf('data-gp-dwc-card') !== -1
+      && dwcEl._innerHTML.indexOf('gp-em-dwc-fill') !== -1,
+      'the dead-weight companion is the card in the dock, with real category bars from the live pack');
+
+    ov.fire('click', toMode('edit'));
+    t.assert(mounts.length === 1 && mounts[0] === weightEl,
+      'the checklist tab answers with the weight breakdown instead');
+    t.assert(dwcEl._innerHTML === '',
+      'and the companion dock is emptied, so no stale card survives into the next visit');
+
+    ov.fire('click', toMode('deadweight'));
+    t.assert(unmounts.length === 1 && unmounts[0] === weightEl && weightEl._innerHTML === '',
+      'coming back UNMOUNTS the weight card through its own teardown — a hidden card is still reachable by keyboard');
+    t.assert(dwcEl._innerHTML.indexOf('data-gp-dwc-card') !== -1,
+      'and remounts the companion from live state rather than from a cached card');
+    t.assert(mounts.length === 1,
+      'and does not leave a second copy of the weight card behind it');
+
+    // ── "Mark all as used" — ONE press, and only the flags ────────────────────
+    // It CLEARS the flags rather than writing `true` across the map: an item
+    // nobody flagged is not a claim that it was used, and writing fifteen `true`s
+    // to fix two rows would leave a map claiming every item was used on every
+    // trip that ever had a review. The map below proves which of the two
+    // happened: the flagged row's entry is GONE, the unflagged `true` is kept.
+    const foot = ov.querySelector('.gp-em-foot');
+    const markAll = foot && foot.querySelector('[data-gp-dw-mark-all]');
+    t.assert(!!markAll,
+      'the Dead Weight footer offers the bulk clear');
+    if (markAll) {
+      markAll.fire('click', { stopPropagation() {} });
+      const after = dwSb.sandbox._getUsedState();
+      t.assert(after['puffy jacket'] === undefined && after.tent === true,
+        'a press clears the flagged entry and LEAVES the unflagged one alone (got '
+        + JSON.stringify(after) + ')');
+      t.assert(String(dwSb.storage['td_gear_used_state'] || '').indexOf('puffy jacket') === -1,
+        'and it was persisted through the map owner, not left in a local copy');
+      t.assert(dwcEl._innerHTML.indexOf('data-gp-dwc-card') !== -1,
+        'the companion repaints from the same map instead of keeping its old bars');
+    }
+    // …and it is not a control the other tabs get.
+    ov.fire('click', toMode('edit'));
+    t.assert(!/data-gp-dw-mark-all/.test(String(foot.innerHTML || '')),
+      'the checklist tab\'s footer has no bulk-clear (its rows are not this tab\'s review)');
   });
 
   await tester.group('Edit Pack modal: the pack advice card — Edit Pack only, one writer', (t) => {

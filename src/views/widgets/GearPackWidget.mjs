@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -46,8 +46,8 @@ import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdvi
 // Hydration & Nutrition planner runs, so checklist and card never drift.
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
-import { wireCardToggle } from '/js/card-toggle.mjs';
-import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackEditFooter } from '/js/widgets/GearPackEditModal.mjs';
+import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
 import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMapWidget.mjs';
@@ -1932,21 +1932,59 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
   function _refreshEditModalCompanion(ov, mode, repaint, starterList, needsForecast) {
     if (!ov) return;
+    var activeMode = String(mode == null ? 'edit' : mode);
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
+    /* ONE CARD PER QUESTION. The side column answers the tab's question, and in
+       the DEAD WEIGHT tab that is not "how heavy is this pack" — it is "how much
+       of it never got used, and where". So the weight breakdown stands down for
+       that mode (through its OWN unmount, so its listeners and its render memo
+       go with it) and the dead-weight breakdown takes the slot.
+       Everywhere else the weight card is the answer, so it is mounted again.
+       Unmounting rather than hiding is deliberate: a hidden card left mounted
+       would keep answering a question the tab stopped asking, and would still
+       be reachable by keyboard behind the card that replaced it. */
+    var weightAnswersThisTab = activeMode !== 'deadweight';
     if (wEl && typeof window.mountGearWeightWidget === 'function') {
-      try {
-        window.mountGearWeightWidget(wEl, {
-          // The weight card's own Confirm button must dismiss THIS modal: the
-          // card runs globalFinishPacking (which closes the side tool panel),
-          // but the full-screen gear checklist is a separate surface it cannot
-          // reach. Without this callback, "Confirm gear packed" on the card
-          // inside the dock left the modal on screen (user report: "after
-          // confirming gear, the gear checklist panel should be dismissed").
-          onConfirmed: function () {
-            try { _gearPackEditModalController.close({ reason: 'finishedPacking' }); } catch (_) {}
+      if (!weightAnswersThisTab) {
+        try {
+          if (wEl._gpWeightMounted && typeof window.unmountGearWeightWidget === 'function') {
+            window.unmountGearWeightWidget(wEl);
+          } else {
+            wEl.innerHTML = '';
           }
-        });
-      } catch (_) {}
+        } catch (_) { try { wEl.innerHTML = ''; } catch (_e) {} }
+        wEl._gpWeightMounted = false;
+      } else {
+        try {
+          window.mountGearWeightWidget(wEl, {
+            // The weight card's own Confirm button must dismiss THIS modal: the
+            // card runs globalFinishPacking (which closes the side tool panel),
+            // but the full-screen gear checklist is a separate surface it cannot
+            // reach. Without this callback, "Confirm gear packed" on the card
+            // inside the dock left the modal on screen (user report: "after
+            // confirming gear, the gear checklist panel should be dismissed").
+            onConfirmed: function () {
+              try { _gearPackEditModalController.close({ reason: 'finishedPacking' }); } catch (_) {}
+            }
+          });
+          wEl._gpWeightMounted = true;
+        } catch (_) {}
+      }
+    }
+    // The dead-weight breakdown: this tab's companion. Mounted from the SAME
+    // view model the list reads, so the card's bars and the headline above the
+    // list are one computation rather than two that can disagree.
+    var dwEl = ov.querySelector ? ov.querySelector('[data-gp-em-dwc]') : null;
+    if (dwEl) {
+      if (activeMode === 'deadweight') {
+        try {
+          renderGearPackDeadWeightCompanion(dwEl, _editModalDeadWeightCompanionContext(repaint));
+        } catch (_) { try { dwEl.innerHTML = ''; } catch (_e) {} }
+      } else if (dwEl.innerHTML) {
+        // Emptied through the card's own markup owner, so no stale card (and no
+        // stale render memo) can survive into the next Dead Weight paint.
+        try { dwEl.innerHTML = ''; } catch (_) {}
+      }
     }
     // Pack advice: the companion card that REPLACED the Category Distribution in
     // this dock (the distribution moved to the Packed Items Summary, which mounts
@@ -2201,6 +2239,80 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return _toggleUsedState(name);
   }
 
+  /* The pack's total carried weight — the denominator the dead-weight percentage
+     divides by. Summed through the SAME weight seam the rows and the companion's
+     bars use (`gearResolvedWeight`), so "12% of pack" cannot be measured against
+     a different pack than the one on screen. */
+  function _editModalDeadWeightTotalWeight() {
+    var vm = _editModalDeadWeightViewModel() || {};
+    var items = Array.isArray(vm.items) ? vm.items : [];
+    var packed = vm.packedKeys || {};
+    var total = 0;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      var name = item.name || item.item || item._name || '';
+      if (!name || !_packedKeyHas(packed, name)) continue;
+      total += Number(gearResolvedWeight(item)) || 0;
+    }
+    return total;
+  }
+
+  /* The companion card's context. Same seams the list is handed, so the two
+     renderings of "how much dead weight, and where" cannot drift — and the
+     actions it owns are handed OVER, never re-implemented here:
+       onTagCloset — GearPackCore's `gearTagLowUtilization`, the same owner the
+         trip summary's card calls (the tagging used to be a private handler
+         there, which is how two surfaces end up tagging different closets).
+       toggleButtonHtml / wireToggle — the shared collapsible switch, which this
+         dependency-free modal module cannot import for itself. */
+  function _editModalDeadWeightCompanionContext(repaint) {
+    return {
+      viewModel: _editModalDeadWeightViewModel,
+      esc: _esc,
+      fmtWt: _fmtWt,
+      catIcon: _catIcon,
+      catOfItem: _catOfItem,
+      catLabel: _catLabel,
+      catOrder: _catOrder,
+      rowWeight: gearResolvedWeight,
+      norm: _normGearName,
+      packedHas: _packedKeyHas,
+      t: _tGp,
+      tFormat: _tGpFormat,
+      icon: _gpModalIcon,
+      refresh: repaint,
+      toggleButtonHtml: cardToggleButtonHtml,
+      wireToggle: wireCardToggle,
+      onTagCloset: function () {
+        try { return gearTagLowUtilization(); } catch (_) { return 0; }
+      }
+    };
+  }
+
+  /* Mark EVERY flagged row used, in one press.
+   *
+   * It clears the flags rather than writing `true` across the whole map: an
+   * item nobody ever flagged is not a claim that it was used, it is an absence
+   * of one, and writing fifteen `true`s to fix two rows would leave a map that
+   * says every item was used on every trip that ever had a review. Only the
+   * explicit `false` entries are removed, through the owner's writer so the
+   * Gear Pack card, the weight card and this tab land on the same map.
+   *
+   * @returns {number} how many flags were cleared. */
+  function _clearEditModalDeadWeightFlags() {
+    var used = _getUsedState() || {};
+    var next = {};
+    var cleared = 0;
+    for (var name in used) {
+      if (!Object.prototype.hasOwnProperty.call(used, name)) continue;
+      if (used[name] === false) { cleared++; continue; }
+      next[name] = used[name];
+    }
+    if (!cleared) return 0;
+    try { _setUsedState(next); } catch (_) { return 0; }
+    return cleared;
+  }
+
   function _renderEditModalDeadWeightForHost(mainEl, view) {
     renderGearPackDeadWeight(mainEl, {
       viewModel: _editModalDeadWeightViewModel,
@@ -2228,9 +2340,26 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       },
       norm: _normGearName,
       packedHas: _packedKeyHas,
+      // The percentage context ("… 12% of pack") was rendered by the list but
+      // never FED, because no caller passed this — so the figure the reader
+      // checks the companion's bars against had never once appeared. The total
+      // comes from the same seam the bars divide.
+      packTotalWeight: function () {
+        return _editModalDeadWeightTotalWeight();
+      },
+      // The footer owns the filter flag; the list asks. Passed as a function so
+      // the two cannot read a stale copy of it.
+      filterUnused: deadWeightFilterActive,
       t: _tGp,
       tFormat: _tGpFormat,
       icon: _gpModalIcon,
+      // The order control repaints through the host, so the companion's bars are
+      // rebuilt with the same numbers in the same pass.
+      onRerender: function () {
+        _renderEditModalDeadWeightForHost(mainEl, view);
+        var el = view && view.element ? view.element() : null;
+        if (el) _refreshEditModalCompanion(el, 'deadweight', null, null, false);
+      },
       onToggle: function (name) {
         var isUnused = _toggleEditModalDeadWeight(name);
         _renderEditModalDeadWeightForHost(mainEl, view);
@@ -2449,6 +2578,33 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // not an edit.
       onLoadMap: function () {
         try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
+      },
+      // ── The dead-weight tab's footer ──────────────────────────────────────
+      // Three controls, all writes this card does NOT perform itself: the
+      // module that renders the footer has no dependency on the checklist, the
+      // used-state map or the closet, so each action is handed the owner that
+      // does. The filter is the exception — it is view state the footer keeps
+      // itself, and only the LIST re-render travels back this way.
+      onMarkAllUsed: function () {
+        var n = _clearEditModalDeadWeightFlags();
+        // One repaint for both halves: the list loses its flags and the
+        // companion's bars empty, from a single pass through the modal.
+        try {
+          if (_gearPackEditModalController.isOpen()) _gearPackEditModalController.refresh();
+          var view = _gearPackEditModalController.view ? _gearPackEditModalController.view() : null;
+          if (view && view.refresh) view.refresh();
+        } catch (_) {}
+        return n;
+      },
+      onListChange: function () {
+        // The LIST only. The companion is deliberately untouched: the filter
+        // narrows what is on screen, it does not change what is dead — so a
+        // card whose bars emptied with the filter would be lying.
+        try {
+          var el = _gearPackEditModalController.element ? _gearPackEditModalController.element() : null;
+          var mainEl = el && el.querySelector ? el.querySelector('[data-gp-em-main]') : null;
+          if (mainEl) _renderEditModalDeadWeightForHost(mainEl, _gearPackEditModalController.view ? _gearPackEditModalController.view() : null);
+        } catch (_) {}
       },
       onConfirm: function () {
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {

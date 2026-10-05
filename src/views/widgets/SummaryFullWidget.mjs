@@ -48,7 +48,7 @@ function _sfwTripKm(rec, fallback) {
   // reported a ticked item as unpacked whenever the stored key differed from
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
-  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow } from '/js/widgets/GearPackCore.mjs';
+  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow, gearTagLowUtilization } from '/js/widgets/GearPackCore.mjs';
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -1118,41 +1118,12 @@ function _sfwTripKm(rec, fallback) {
     if (!tagBtn) return;
     tagBtn.addEventListener('click', function () {
       try {
-        var usedByName = _flagMapByName(_getUsedState());
-        // Same union as the list above (store first, then the owner's
-        // mission ∪ closet read) so the button cannot tag a different
-        // collection than the card lists.
-        var closet = _getGearList();
-        if (!Array.isArray(closet) || !closet.length) closet = _getGearItems() || [];
-        var flaggedCount = 0;
-        for (var c = 0; c < closet.length; c++) {
-          var item = closet[c];
-          if (!item) continue;
-          var iName = item.name || item.item || '';
-          if (usedByName[_normGearName(iName)] === false) {
-            if (!Array.isArray(item.tags)) item.tags = [];
-            if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
-              item.tags.push('low-utilization');
-              flaggedCount++;
-            }
-          }
-        }
-        if (typeof window !== 'undefined' && window.localStorage && closet.length) {
-// PR-SEP-6d (audit D7): through the ONE writer. Every hand-written copy of
-// `td_gear_closet` + `trip_dialed_master_gear_cache` is a second owner of two
-// keys that must stay in lockstep - which is how a confirmed delete came
-// back (67 deleted, 53 on the next open). The store is preferred; the raw
-// pair remains only as a load-order fallback, so a caller that runs before
-// it still persists rather than dropping the write.
-
-          var _gcs = window.gearClosetStore;
-          if (_gcs && typeof _gcs.write === 'function') { _gcs.write(closet); }
-          else {
-            window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
-            window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
-          }
-          window.cachedGearItems = closet;
-        }
+        // The tagging itself is GearPackCore's, because the Edit Pack modal's
+        // dead-weight companion offers the same action: two private copies of
+        // "tag everything unused in the closet" is how they end up reading
+        // different collections (store vs cache) or disagreeing about what
+        // "already tagged" means. One owner, two callers.
+        var flaggedCount = gearTagLowUtilization();
         tagBtn.textContent = '✓ ' + (flaggedCount > 0
           ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)
           : _t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
