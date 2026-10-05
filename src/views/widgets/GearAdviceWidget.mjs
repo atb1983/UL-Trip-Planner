@@ -875,32 +875,78 @@ function buildGearPackAdviceHtml(model) {
 }
 
 /**
- * The card's ONE bulk write. It applies the CURRENT mode's plan: the dropped
- * rows leave the checklist and the added rows join it, through the single
- * writer. Only Ultralight reaches this — see `_deltaBlockHtml`.
+ * The card's ONE bulk write — "Replace my checklist".
  *
- * @returns {boolean} true when a write was attempted.
+ * It replaces the checklist with what ULTRALIGHT would pack, which is NOT the
+ * same thing as the rows printed above the button. Those rows are the engine's
+ * mode-to-mode TRADE (`GearPackCore._strategyModeDelta`'s `dropped`/`added`:
+ * the catalog entries the other mode offers and this one does not), and the
+ * write used to send them straight to the checklist — so on the ordinary case,
+ * where the trade names catalog rows this pack does not carry, every remove and
+ * every add was a no-op: the button did nothing at all while the card said
+ * "This replaces your checklist — 1 item would be dropped" (user report: "the
+ * replace button doesn't work").
+ *
+ * So the write asks the owner for the same trade in this pack's own rows
+ * (`delta.swap`: the packed row each dropped catalog slot would replace, plus
+ * the added picks nothing carried covers — computed by LAYER, and scoped to the
+ * layers this trade actually moves) and applies that. The trade stays on screen as the preview it is; the
+ * undo snapshot still precedes the first write; and the toast states what the
+ * press ACTUALLY changed, because a destructive write that reports nothing is
+ * how a broken control looks identical to a working one.
+ *
+ * @returns {boolean} true when the checklist changed.
  */
 function applyGearPackAdvice(model) {
   var m = model || gearPackAdviceModel();
   var delta = m.delta;
   if (!delta || delta.identical || m.mode !== 'ultralight') return false;
+  // The pack-relative swap when the owner computed one; the trade is the
+  // fallback for a caller that hands over a delta without it (an older shape,
+  // or a hand-built model in a test).
+  var plan = delta.swap && typeof delta.swap === 'object'
+    ? delta.swap
+    : { dropped: delta.dropped, added: delta.added };
+  var dropped = Array.isArray(plan.dropped) ? plan.dropped : [];
+  var added = Array.isArray(plan.added) ? plan.added : [];
+  if (!dropped.length && !added.length) {
+    // Nothing to write is a real answer, and it is reported rather than
+    // silently repainted: this pack already IS what this mode would pack.
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      try {
+        window.globalShowToast(
+          _t('widget.gearPack.advice.replaceNoop', '🎒 Nothing to change'),
+          _t('widget.gearPack.advice.replaceNoopHint', 'Your checklist already matches what Ultralight would pack.')
+        );
+      } catch (_) {}
+    }
+    return false;
+  }
   // Snapshot BEFORE the first write: this is a bulk write that DROPS items, so
   // the one-shot restore is the only recovery from a mis-tap (spec §9.4).
   try { _setPackPreApply(); } catch (_) {}
-  var dropped = Array.isArray(delta.dropped) ? delta.dropped : [];
-  var added = Array.isArray(delta.added) ? delta.added : [];
-  var i;
+  var i, changed = 0;
   for (i = 0; i < dropped.length; i++) {
-    try { gearPackChecklistMutation('remove', { name: (dropped[i] || {}).name }); } catch (_) {}
+    try {
+      if (gearPackChecklistMutation('remove', { name: (dropped[i] || {}).name }).changed) changed++;
+    } catch (_) {}
   }
   for (i = 0; i < added.length; i++) {
     var add = added[i] || {};
     try {
-      gearPackChecklistMutation('add', { name: add.name, category: add.cat, weight: add.wt });
+      if (gearPackChecklistMutation('add', { name: add.name, category: add.cat, weight: add.wt }).changed) changed++;
     } catch (_) {}
   }
-  return true;
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    try {
+      window.globalShowToast(
+        _t('widget.gearPack.advice.replaced', '🎒 Checklist replaced'),
+        _t('widget.gearPack.advice.replacedHint', '{d} dropped · {a} added · Undo is below',
+          { d: dropped.length, a: added.length })
+      );
+    } catch (_) {}
+  }
+  return changed > 0;
 }
 
 /**

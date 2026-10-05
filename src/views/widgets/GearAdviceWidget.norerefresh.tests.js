@@ -333,6 +333,68 @@ const STARTERS_B = [
 async function runTests() {
   const tester = new SimpleTester();
 
+  await tester.group('pressing "Replace my checklist" writes through the pack-relative swap', (t) => {
+    // User report: "the replace button doesn't work". The card's rows are the
+    // engine's mode-to-mode TRADE — catalog entries the other mode offers and
+    // this one does not — and the writer sent exactly those names to the
+    // checklist. A trade names CATALOG rows; a checklist holds YOUR rows, so
+    // whenever the pack did not carry the catalog spelling, every remove and
+    // every add was a no-op and the press changed nothing, under a card that
+    // said "This replaces your checklist — 1 item would be dropped".
+    //
+    // The write now asks the owner for the same trade in the pack's own rows
+    // (`delta.swap`) and applies THAT, and it reports what it actually did — a
+    // destructive write that says nothing is how a broken control looks
+    // identical to a working one.
+    const storage = {
+      td_gear_checklist: JSON.stringify({ 'Rain Shell': true, 'Tent 2P': true }),
+      td_gear_closet: JSON.stringify([
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
+      ]),
+      td_gear_pack_strategy: 'ultralight',
+      td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+    };
+    const dom = createDom();
+    const toasts = [];
+    const { sb } = buildSandbox(dom, { storage });
+    sb.window.globalShowToast = (a, b) => toasts.push([a, b]);
+    if (sb.window.ApiResults) {
+      sb.window.ApiResults.set({ origin: 'Sierra', activity: 'Hike', current: { temp: 18, rain: 15, wind: 10 },
+        daily: [{ hi: 20, lo: 10, rain: 15, wind: 10 }] });
+    }
+    const delta = sb._strategyModeDelta('ultralight');
+    t.assert(!!delta && !!delta.swap, 'the owner answers the trade in this pack\'s rows');
+    const model = { mode: 'ultralight', delta, needsForecast: false,
+      progress: { packed: 2, total: 2, pct: 100 }, starters: [], canUndo: false, canSwitchMode: true };
+    const before = storage.td_gear_checklist;
+    const changed = sb.applyGearPackAdvice(model);
+    const after = JSON.parse(storage.td_gear_checklist);
+    t.assert(changed === true && storage.td_gear_checklist !== before,
+      'THE REPORT: the press CHANGES the pack (got ' + changed + ', ' + before + ' -> ' + storage.td_gear_checklist + ')');
+    // Whatever it dropped, it dropped a row the mode's own trade vacated (the
+    // core suite pins that pairing) — and it did not empty the list on the way.
+    t.assert(Object.keys(after).length >= 1,
+      'and it did not empty the list on the way (now ' + JSON.stringify(Object.keys(after)) + ')');
+    t.assert(toasts.length === 1 && /Checklist replaced|reemplazada|replaced/i.test(String(toasts[0][0])),
+      'the write REPORTS what it did (got ' + JSON.stringify(toasts) + ')');
+    t.assert(sb._hasPackPreApply() === true,
+      'and the one-shot undo snapshot still precedes it, so a mis-tap is recoverable');
+
+    // The no-op case is reported, not silently repainted: a pack that already
+    // matches this mode has nothing to replace, and a button that says nothing
+    // there is the same dead control in a different costume.
+    // A delta whose TRADE is real but whose swap is empty: the catalog offers a
+    // trade this pack already satisfies. `identical` is computed from the trade,
+    // so the card still offers the button here — and the press has to say so.
+    const emptyDelta = { dropped: [{ name: 'Packable Windbreaker', cat: 'Clothing', wt: 180 }],
+      added: [], swap: { dropped: [], added: [] }, identical: false };
+    toasts.length = 0;
+    const noop = sb.applyGearPackAdvice({ mode: 'ultralight', delta: emptyDelta, progress: {}, starters: [] });
+    t.assert(noop === false && toasts.length === 1 && /Nothing to change|Nada que cambiar/i.test(String(toasts[0][0])),
+      'nothing to replace is stated in words (got ' + JSON.stringify(toasts) + ')');
+  });
+
   await tester.group('the first paint builds the card into the dock', (t) => {
     const dom = createDom();
     const { sb } = buildSandbox(dom, EMPTY_PACK);
