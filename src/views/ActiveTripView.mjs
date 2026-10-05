@@ -8599,31 +8599,17 @@ function atWireDeployBtn(canvas) {
   if (gearCta && typeof gearCta.getAttribute === 'function' && gearCta.getAttribute('data-wired-gear-cta') === null) {
     gearCta.setAttribute('data-wired-gear-cta', '');
     gearCta.addEventListener('click', function () {
-      // User request: with 0 items packed, ask for explicit confirmation
-      // before proceeding — the CTA is amber/warned, so a tap must confirm
-      // the user really wants to confirm the gear step with an empty pack.
-      // "Nothing packed" is the CHECKLIST's question (the same pair the Gear
-      // Weight card's confirm button shows), not the closet's.
-      var gearPacked = atGearPackCounts().packed;
-      var proceed = function () {
-        if (typeof window.globalFinishPacking === 'function') {
-          try { window.globalFinishPacking(); } catch (_) {}
-        }
-        // Immediately swap back to deploy button.
-        gearCta.style.display = 'none';
-        if (btn && btn.style) btn.style.display = '';
-        atHydrateDeployBtn(canvas);
-      };
-      if (gearPacked === 0 && atShowConfirmDialog({
-        title: 'Proceed with 0 items?',
-        message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
-        confirmLabel: 'Proceed with 0 items',
-        type: 'warning',
-        onConfirm: proceed,
-      })) {
-        return;
+      // Confirming is unconditional: the gear pack is OPTIONAL, so an empty
+      // pack confirms through the same path as a full one (user request — the
+      // "1 element must be packed" validation is removed). "Nothing packed" is
+      // the CHECKLIST's own state, not a gate.
+      if (typeof window.globalFinishPacking === 'function') {
+        try { window.globalFinishPacking(); } catch (_) {}
       }
-      proceed();
+      // Immediately swap back to deploy button.
+      gearCta.style.display = 'none';
+      if (btn && btn.style) btn.style.display = '';
+      atHydrateDeployBtn(canvas);
     });
   }
 }

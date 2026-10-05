@@ -6,7 +6,8 @@
  *      GearPackCore, window attach, registry register).
  *   2. Mount renders the mockup v2 anatomy: BPW hero display, 3 segment
  *      weight bars, pack progress card, Confirm CTA.
- *   3. Empty pack warns in amber (sync with the confirm CTA warn-empty).
+ *   3. Empty pack keeps the normal confirm (the pack is optional, so 0/N
+ *      confirms like any other count — no amber "must pack first" state).
  *   4. Closet fallback: packed closet items count on the Active Trip view.
  *   5. Ghost-only pack computes weight and is not flagged empty.
  *   6. Ghost-packed warning: packed items not in the closet are flagged.
@@ -460,12 +461,14 @@ async function runTests() {
       'a disabled button states itself, so one dead button cannot wear the live treatment');
   });
 
-  await tester.group('empty pack warns in amber (sync with the confirm CTA warn-empty)', (t) => {
-    // Nothing packed → the SAME warning state as the Gear Pack's confirm bar
-    // (gp-confirm-wrap.warn-empty, packedCount === 0): the progress bar is
-    // 0%, the Confirm CTA flips to the amber warning state, and the tip
-    // carries the amber treatment. The PACK EMPTY head badge was removed in
-    // the dedup audit (progress + tip carry the empty state).
+  await tester.group('empty pack keeps the normal confirm (pack is optional, no amber)', (t) => {
+    // Nothing packed -> the progress bar is 0% and the confirm CTA stays the
+    // NORMAL green confirm. There is no amber "must pack first" state: the
+    // gear pack is optional, so confirming an empty pack is legitimate (user
+    // request: "we can confirm gear with 0 items, this is optional, not
+    // mandatory, remove the 1 element must be packed validation"). The PACK
+    // EMPTY head badge was removed in the dedup audit (progress + tip carry
+    // the empty state).
     const sb = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
       storage: {}, // nothing packed
@@ -479,8 +482,9 @@ async function runTests() {
     t.assert(html.indexOf('gw-note-warn') === -1, 'empty pack → no gw-note-warn rendered');
     t.assert(html.indexOf('0 of 1 Packed (0%)') !== -1, 'empty pack → progress 0 of 1 Packed (0%)');
     t.assert(html.indexOf('Confirm gear packed (0/1)') !== -1, 'empty pack → Confirm CTA says Confirm gear packed (0/1)');
-    t.assert(html.indexOf('gw-confirm-btn warning') !== -1,
-      'empty pack → Confirm CTA flips to the amber warning state');
+    t.assert(html.indexOf('gw-confirm-btn dialed') !== -1
+      && html.indexOf('gw-confirm-btn warning') === -1,
+      'empty pack → Confirm CTA is the normal green confirm, NOT the amber warning state');
     t.assert(html.indexOf('gw-tip-warn') === -1,
       'empty pack → no tip here any more; the warn treatment belongs to the pack advisory card');
     t.assert(html.indexOf('gw-warn') === -1,
@@ -1182,35 +1186,31 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
     t.assert(cs.packedComplete === true,
       'Confirm CTA persists packedComplete via _persistConfirm');
 
-    // Confirm CTA with NOTHING packed → no persist (warns instead).
+    // Confirm CTA with NOTHING packed → confirms anyway. The gear pack is
+    // OPTIONAL, so there is no "must pack one item" gate (user request: "we can
+    // confirm gear with 0 items, this is optional, not mandatory, remove the 1
+    // element must be packed validation").
     const sbEmpty = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
       storage: {},
     });
-    const toasts = [];
-    sbEmpty.sandbox.window.globalShowToast = function (title) { toasts.push(title); };
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slotE = buildMockSlot({ wire: true });
     sbEmpty.sandbox.window.mountGearWeightWidget(slotE);
     const confirmE = slotE._handlers['[data-gw-confirm]'];
     confirmE._handlers.click();
-    t.assert(sbEmpty.storage['td_active_trip_confirm_state'] === undefined,
-      'empty pack Confirm does NOT persist confirmation');
-    t.assert(toasts.length === 1 && toasts[0].indexOf('Pack at least one item') !== -1,
-      'empty pack Confirm warns the user to pack first');
+    const csEmpty = JSON.parse(sbEmpty.storage['td_active_trip_confirm_state'] || '{}');
+    t.assert(csEmpty.packedComplete === true,
+      'empty pack Confirm persists packedComplete — an empty pack is a legit confirm');
 
-    // The 0-item guard must ask the LIVE state, not the count this card was
-    // painted with (report: "it is possible to confirm the gear packed with 0
-    // items packed"). The hole is a pack changed on ANOTHER surface: this card
-    // re-mounts after its own buttons, but the pack canvas / Edit Pack modal do
-    // not re-mount it, so a closure that trusted its render-time number armed
-    // the confirm while the label already read "(0/18)".
+    // The card re-mounts after its own buttons, but a pack changed on ANOTHER
+    // surface (pack canvas / Edit Pack modal / quick-add) does not re-mount it.
+    // Confirming must still work with a now-empty checklist — the pack is
+    // optional, so there is no stale-count guard to trip.
     const sbStale = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
       storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
     });
-    const staleToasts = [];
-    sbStale.sandbox.window.globalShowToast = function (title) { staleToasts.push(title); };
     let staleFinished = false;
     sbStale.sandbox.window.globalFinishPacking = function () { staleFinished = true; };
     vm.runInContext(stripEsm(mjsSrc), sbStale.sandbox);
@@ -1220,16 +1220,12 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
       'the card painted a packed count to confirm against (got: '
         + (slotStale._innerHTML.match(/gw-confirm-lbl">[^<]*/) || ['?'])[0] + ')');
     // Another surface empties the checklist. This card is NOT re-mounted, so its
-    // button keeps the DOM it was wired with — exactly the reported state.
+    // button keeps the DOM it was wired with.
     sbStale.storage['td_gear_checklist'] = JSON.stringify({});
     const staleConfirm = slotStale._handlers['[data-gw-confirm]'];
     staleConfirm._handlers.click();
-    t.assert(staleFinished === false,
-      'a confirm pressed after the checklist was emptied ELSEWHERE does not confirm a 0/N pack');
-    t.assert(staleToasts.length === 1 && staleToasts[0].indexOf('Pack at least one item') !== -1,
-      '…it warns instead (got: ' + JSON.stringify(staleToasts) + ')');
-    t.assert(sbStale.storage['td_active_trip_confirm_state'] === undefined,
-      'and nothing is persisted as confirmed');
+    t.assert(staleFinished === true,
+      'a confirm pressed after the checklist was emptied ELSEWHERE still confirms (the pack is optional)');
 
     // Confirm CTA routes through globalFinishPacking when present (the real
     // app seam the Gear Pack confirm bar uses).

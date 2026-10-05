@@ -10940,11 +10940,12 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
     'a second confirm (panel already closed) is a no-op — no focus stolen, nothing hidden twice');
 });
 
-// ─── Group 24-D10: gear CTA with 0 items asks for confirmation ──
-// User request: when 0/N items are packed, the confirm-gear CTA is orange
-// (warn-amber) and tapping it must ask the user whether they really want
-// to proceed with 0 items — globalFinishPacking only runs after confirming.
-tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', function () {
+// ─── Group 24-D10: gear CTA with 0 items proceeds directly ──
+// User request: the gear pack is OPTIONAL, so when 0/N items are packed the
+// confirm-gear CTA confirms on the first tap — there is no amber
+// "must pack one item" gate and no proceed-with-0-items dialog (the "1 element
+// must be packed" validation is removed).
+tester.group('Group 24-D10 — 0/N gear CTA confirms directly (pack is optional)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atClearActiveTripState();
@@ -10998,9 +10999,7 @@ tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', fun
   sandbox.window.atWireDeployBtn(canvas);
   tester.assert(gearClicks.length >= 1, 'gear CTA click handler attached');
 
-  let confirmOpts = null;
   let packedLog = 0;
-  sandbox.window.globalShowDeleteConfirmModal = function (opts) { confirmOpts = opts; };
   sandbox.window.globalFinishPacking = function () {
     packedLog++;
     // The real globalFinishPacking persists packedComplete — re-hydration
@@ -11009,21 +11008,16 @@ tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', fun
       JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
   };
 
-  // 0/N → tap opens the confirmation modal; packing does NOT run yet.
+  // 0/N → the tap proceeds DIRECTLY. The gear pack is optional, so there is no
+  // proceed-with-0-items gate (user request — the "1 element must be packed"
+  // validation is removed).
   gearClicks[gearClicks.length - 1]();
-  tester.assert(confirmOpts !== null && /0 items/.test(confirmOpts.title),
-    '0/N tap opens the proceed-with-0-items confirmation modal');
-  tester.assert(packedLog === 0, 'confirmation pending → globalFinishPacking NOT called');
-  tester.assert(gearCta.style.display === 'none', 'CTA still visible while the modal is open');
-
-  // Confirming the modal runs the packing + CTA swap.
-  confirmOpts.onConfirm();
-  tester.assert(packedLog === 1, 'confirming the modal calls globalFinishPacking');
+  tester.assert(packedLog === 1,
+    '0/N tap calls globalFinishPacking directly — no confirmation modal');
   tester.assert(gearCta.style.display === 'none' && btn.style.display === '',
-    'after confirming the modal the CTA hides and the deploy button returns');
+    'after confirming, the CTA hides and the deploy button returns');
 
-  // Items packed → tap proceeds directly, no modal.
-  confirmOpts = null;
+  // Items packed → tap proceeds through the same direct path.
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true }));
   const gearClicks2 = [];
   const gearCta2 = {
@@ -11042,8 +11036,8 @@ tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', fun
   };
   sandbox.window.atWireDeployBtn(canvas2);
   gearClicks2[0]();
-  tester.assert(confirmOpts === null && packedLog === 2,
-    'items packed → tap proceeds directly without the confirmation modal');
+  tester.assert(packedLog === 2,
+    'items packed → tap proceeds (same direct path as the empty pack)');
 });
 
 // ─── Group 33-C3e: Brief (weather) chip tap opens the review-hazards dialog ──

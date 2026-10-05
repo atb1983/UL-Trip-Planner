@@ -2426,9 +2426,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       onLoadMap: function () {
         try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
       },
-      onConfirmEmpty: function () {
-        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.needItem', '⚠️ Pack at least one item'), _tGp('widget.gearpack.modal.needItemHint', 'Select gear items before confirming.'));
-      },
       onConfirm: function () {
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
@@ -3690,17 +3687,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
     if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
-      var gearEmpty = progress.packed === 0;
-      body += '<div class="gp-confirm-wrap' + (gearEmpty ? ' warn-empty' : '') + '">' +
-        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1"' +
-          (gearEmpty ? ' title="No gear items packed yet — mark items in the checklist, then confirm."' : ' title="Confirm gear packing"') + '>' +
-          // The pair is stated only when there IS a checklist to state it for
-          // — an empty one reads "Confirm Gear Packed" instead of a vacant
-          // "(0/0)".
-          (gearEmpty ? '&#9888;&#65039;' : '&#10003;') + ' Confirm Gear Packed' +
+      // No empty-pack warning state: the gear pack is OPTIONAL, so confirming
+      // with 0 items packed is legitimate (user request — the "1 element must
+      // be packed" validation is removed). The CTA is the normal green confirm
+      // whether or not anything is ticked; the pair is stated only when there
+      // IS a checklist, so an empty one avoids a vacant "(0/0)".
+      body += '<div class="gp-confirm-wrap">' +
+        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1" title="Confirm gear packing">' +
+          '&#10003; Confirm Gear Packed' +
           (progress.total > 0 ? ' (' + progress.packed + '/' + progress.total + ')' : '') +
         '</button>' +
-        '<div class="gp-confirm-hint">' + (gearEmpty ? 'Nothing packed yet — mark items above, then confirm.' : 'Locks in your checklist and unlocks &#128640; Start Trip.') + '</div>' +
+        '<div class="gp-confirm-hint">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
       '</div>';
     } else if (showConfirm && confirmState.packedComplete) {
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
@@ -4754,40 +4751,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
       // UX audit Rec 4: Confirm Gear Packed
       if (e.target.closest('[data-gp-confirm]')) {
-        // User request: with 0 items packed, ask for explicit confirmation
-        // before proceeding (mirrors the AT deploy row's gear CTA guard).
-        var _gearConfirmProceed = function () {
-          if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
-            try { window.globalFinishPacking(); } catch (_) {}
-          } else {
-            _persistConfirm({ packedComplete: true });
-            try {
-              if (window.globalShowToast) {
-                window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
-              }
-            } catch (_) {}
-          }
-          // Baseline the pack for the closet-drift toasts on the next return.
-          _capturePackSnapshot();
-          mountGearPackWidget(slotEl, props);
-        };
-        var _gpPacked = _getPackedState();
-        var _gpPackedCount = 0;
-        try {
-          for (var _pk in _gpPacked) {
-            if (_gpPacked.hasOwnProperty(_pk) && _gpPacked[_pk] === true) _gpPackedCount++;
-          }
-        } catch (_) {}
-        if (_gpPackedCount === 0 && typeof window.globalShowDeleteConfirmModal === 'function') {
-          window.globalShowDeleteConfirmModal({
-            title: 'Proceed with 0 items?',
-            message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
-            confirmLabel: 'Proceed with 0 items',
-            onConfirm: _gearConfirmProceed,
-          });
-          return;
+        // Confirming is unconditional: the gear pack is OPTIONAL, so an empty
+        // pack confirms through the same path as a full one (user request —
+        // the "1 element must be packed" validation is removed).
+        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        } else {
+          _persistConfirm({ packedComplete: true });
+          try {
+            if (window.globalShowToast) {
+              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+            }
+          } catch (_) {}
         }
-        _gearConfirmProceed();
+        // Baseline the pack for the closet-drift toasts on the next return.
+        _capturePackSnapshot();
+        mountGearPackWidget(slotEl, props);
         return;
       }
 
@@ -6561,10 +6540,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-confirm-btn { width:100%; height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:11px; border:1px solid rgba(16,185,129,0.55); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11.5px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 18px rgba(16,185,129,0.3); transition:all .18s ease; } ' +
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 24px rgba(16,185,129,0.5); } ' +
       '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gp-confirm-wrap.warn-empty { background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.04)); border-color:rgba(245,158,11,0.45); } ' +
-      '.gp-confirm-wrap.warn-empty .gp-confirm-btn { border:1px solid rgba(245,158,11,0.6); background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 0 18px rgba(245,158,11,0.35); } ' +
-      '.gp-confirm-wrap.warn-empty .gp-confirm-btn:hover { box-shadow:0 0 24px rgba(245,158,11,0.5); } ' +
-      '.gp-confirm-wrap.warn-empty .gp-confirm-hint { color:#f59e0b; font-weight:700; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +

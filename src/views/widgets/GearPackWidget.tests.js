@@ -1491,8 +1491,11 @@ async function runTests() {
       'no confirmed-state chip while unconfirmed');
   });
 
-  await tester.group('User request: confirm gear with NOTHING packed warns orange (⚠️ + tint + tooltip), packed clears it', (t) => {
-    // 1) Nothing packed → warn-empty amber treatment + ⚠️ icon + tooltip.
+  await tester.group('User request: confirm gear with NOTHING packed is the normal green confirm (pack is optional)', (t) => {
+    // 1) Nothing packed → NO warn-empty amber treatment: the pack is optional,
+    // so an empty pack confirms like any other count (user request: "we can
+    // confirm gear with 0 items, this is optional, not mandatory, remove the 1
+    // element must be packed validation").
     const sb = buildSandbox({
       storage: {
       // PR-GP-3: stated, not inherited from the default.
@@ -1504,14 +1507,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
-    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap warn-empty') !== -1,
-      'nothing packed → confirm wrap carries the warn-empty class');
-    t.assert(slot._innerHTML.indexOf('&#9888;&#65039;') !== -1,
-      'nothing packed → confirm button shows the ⚠️ icon');
-    t.assert(slot._innerHTML.indexOf('No gear items packed yet') !== -1,
-      'nothing packed → confirm button carries the warning tooltip');
-    t.assert(slot._innerHTML.indexOf('Nothing packed yet') !== -1,
-      'nothing packed → hint explains the warning');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap warn-empty') === -1,
+      'nothing packed → NO warn-empty class (the pack is optional, 0/N is a legit confirm)');
+    t.assert(slot._innerHTML.indexOf('Confirm Gear Packed') !== -1,
+      'nothing packed → the confirm bar still renders with its label');
+    t.assert(slot._innerHTML.indexOf('Locks in your checklist') !== -1,
+      'nothing packed → the normal (non-warning) hint copy');
 
     // 2) Some items packed → normal green confirm (no warning).
     const sb2 = buildSandbox({
@@ -3349,15 +3350,14 @@ async function runTests() {
       'Pack All and Unpack All stay visually distinct');
     t.assert(footerIcons.packAll !== footerIcons.summary,
       'Pack All and Summary stay visually distinct');
-    // ⚠ is text-default without its variation selector: bare, the platform is
-    // asked for a text glyph no ordinary font carries and answers with the
-    // boxed hex code. The confirm CTA is the only place this footer uses it,
-    // and EVERY occurrence must be followed by U+FE0F — one bare copy is
-    // enough to render the boxed hex code on that device.
+    // No ⚠ warning glyph in the footer any more: the pack is OPTIONAL, so the
+    // confirm CTA is the normal ✓ in every pack state and there is no amber
+    // warning to present (user request — the "1 element must be packed"
+    // validation is removed). A bare U+26A0 would still be the boxed-hex bug
+    // if one came back, so the footer must carry NONE.
     const warnCount = (foot.innerHTML.match(/\u26A0/gu) || []).length;
-    const bareWarn = /\u26A0(?!\uFE0F)/u.test(foot.innerHTML);
-    t.assert(warnCount > 0 && !bareWarn,
-      'the warning state carries U+26A0 WITH U+FE0F — ' + warnCount + ' occurrence(s), bare: ' + bareWarn);
+    t.assert(warnCount === 0,
+      'the footer carries no U+26A0 warning glyph — the confirm state is normal (got ' + warnCount + ')');
 
     foot.querySelector('[data-gw-summary]').fire('click', { stopPropagation() {} });
     t.assert(summaryOpen === 1, 'Summary opens the shared summary while the checklist is empty but rows are visible');

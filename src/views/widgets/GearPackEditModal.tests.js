@@ -207,16 +207,15 @@ assert(loadMapOpened === 1 && loadMapRefreshes === 0,
   'the Load-Map button delegates to onLoadMap, which is read-only and never refreshes');
 
 const emptyFooter = makeFooterNode([]);
-let emptyConfirm = 0;
+let emptyConfirmed = 0;
 context.renderGearPackEditFooter(emptyFooter, {
   progress() { return { packed: 0, total: 0, pct: 0 }; },
   confirmState() { return {}; },
-  onConfirmEmpty() { emptyConfirm++; },
-  onConfirm() { emptyConfirm += 10; },
+  onConfirm() { emptyConfirmed++; },
 });
 emptyFooter.controls['[data-gw-confirm]'].fn({ stopPropagation() {} });
-assert(emptyConfirm === 1,
-  'Confirm with an empty checklist delegates the empty-state message and does not confirm');
+assert(emptyConfirmed === 1,
+  'Confirm with an empty checklist confirms anyway — the pack is optional, no item is required');
 
 // The footer counts the LIST, not the closet. Reproduces the reported state
 // exactly: a user who owns 67 items has a checklist on screen whose rows are
@@ -448,12 +447,11 @@ context.renderGearPackEditFooter(dwEmptyFooter, {
   mode: 'deadweight',
   progress() { return { packed: 0, total: 0, pct: 0 }; },
   confirmState() { return {} },
-  onConfirmEmpty() { dwEmpty++; },
   onConfirm() { dwEmpty += 10; },
 });
 dwEmptyFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
-assert(dwEmpty === 1,
-  'the deadweight OK still delegates the empty-state message instead of confirming');
+assert(dwEmpty === 10,
+  'the deadweight OK confirms on an empty pack too — the optional pack has no item requirement');
 // Any other mode keeps the full checklist footer.
 const editTabFooter = makeFooterNode(['Tent', 'Stove']);
 context.renderGearPackEditFooter(editTabFooter, {
