@@ -148,16 +148,76 @@ const PLANET_CONJ_PAIRS = ASTRONOMY_ENGINE_AVAILABLE ? [
 ] : [];
 
 /**
- * Compute REAL upcoming celestial events with astronomy-engine (solar/lunar
- * eclipses, new/full moons, planet conjunctions) plus the meteor-shower
- * almanac, all within [startDate, startDate + daysAhead]. Synchronous.
- * Never throws — returns [] on any failure so the NASA NEO path always
- * survives. This replaces the old fabricated `_getMockEvents` calendar
- * entries with events that genuinely happen.
+ * Meteor-shower almanac events falling inside
+ * [startDate, startDate + daysAhead], chronologically sorted.
+ *
+ * PURE CALENDAR ARITHMETIC — this function touches NO `astronomy-engine`
+ * symbol, so it must never sit behind `ASTRONOMY_ENGINE_AVAILABLE`. It
+ * runs in every context the file is loaded in: the Node server, the
+ * browser-inlined copy where the build strips the astronomy-engine
+ * import, and any environment where the engine fails to resolve.
+ *
+ * Never throws — a malformed argument yields [].
+ *
+ * @param {Date} startDate - Window start.
+ * @param {number} daysAhead - Window length in days.
+ * @returns {Array<{name: string, date: Date, type: 'meteor', zhr: number}>}
  */
-function _computeRealUpcomingEvents(startDate, daysAhead) {
-  if (!ASTRONOMY_ENGINE_AVAILABLE) return [];
+export function computeMeteorShowerEvents(startDate, daysAhead) {
   const events = [];
+  try {
+    if (!(startDate instanceof Date) || isNaN(startDate.getTime())) return events;
+    const days = Number(daysAhead);
+    if (!isFinite(days) || days <= 0) return events;
+    const startMs = startDate.getTime();
+    const windowEnd = startMs + days * 86400000;
+    const year = startDate.getFullYear();
+    // Peaks recur on fixed calendar dates, so check this year and next —
+    // a window straddling new year still sees the following season.
+    for (const sh of REAL_METEOR_SHOWERS) {
+      for (const y of [year, year + 1]) {
+        const t = new Date(y, sh.month - 1, sh.day, 12, 0, 0).getTime();
+        if (t < startMs || t > windowEnd) continue;
+        events.push({
+          name: `Meteor Shower: ${sh.name}`,
+          date: new Date(t),
+          type: 'meteor',
+          zhr: sh.zhr
+        });
+      }
+    }
+  } catch (e) {
+    console.error('[ASTRO] meteor almanac computation failed:', e && e.message ? e.message : e);
+    return events;
+  }
+  events.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return events;
+}
+
+/**
+ * Compute REAL upcoming celestial events within
+ * [startDate, startDate + daysAhead]: the meteor-shower almanac ALWAYS,
+ * plus the astronomy-engine-computed solar/lunar eclipses, new/full moons
+ * and planet conjunctions when the engine is available. Synchronous.
+ * Never throws — a partial list is returned on any failure so the NASA
+ * NEO path always survives. This replaces the old fabricated
+ * `_getMockEvents` calendar entries with events that genuinely happen.
+ *
+ * The meteor almanac is computed FIRST and OUTSIDE the engine guard for
+ * two reasons: it needs no engine (see `computeMeteorShowerEvents`), and
+ * the engine loop below can throw part-way through — the `catch` returns
+ * whatever was pushed, so anything registered after the throw would be
+ * silently lost. Showers used to live inside that `try` and behind
+ * `if (!ASTRONOMY_ENGINE_AVAILABLE) return []`, which emptied the whole
+ * list whenever the engine was missing (browser-inlined copy, unresolved
+ * import) or threw.
+ *
+ * Exported as a test seam: the regression suite loads an engine-stripped
+ * copy of this module and asserts showers still come back.
+ */
+export function computeRealUpcomingEvents(startDate, daysAhead) {
+  const events = computeMeteorShowerEvents(startDate, daysAhead);
+  if (!ASTRONOMY_ENGINE_AVAILABLE) return events;
   try {
     const startMs = startDate.getTime();
     const windowEnd = startMs + daysAhead * 86400000;
@@ -236,19 +296,10 @@ function _computeRealUpcomingEvents(startDate, daysAhead) {
       pushIfInWindow('Milky Way Core', new Date(startMs + 22 * 3600000), 'milky-way', { quality: 'dark-sky' });
     }
 
-    // Meteor-shower almanac — annual real peaks (current or next year)
-    const year = startDate.getFullYear();
-    for (const sh of REAL_METEOR_SHOWERS) {
-      for (const y of [year, year + 1]) {
-        const d = new Date(y, sh.month - 1, sh.day, 12, 0, 0);
-        if (d.getTime() >= startMs && d.getTime() <= windowEnd) {
-          pushIfInWindow(`Meteor Shower: ${sh.name}`, d, 'meteor', { zhr: sh.zhr });
-        }
-      }
-    }
-  } catch (e) {
+    } catch (e) {
     console.error('[ASTRO] astronomy-engine computation failed:', e && e.message ? e.message : e);
   }
+  events.sort((a, b) => a.date.getTime() - b.date.getTime());
   return events;
 }
 
@@ -764,7 +815,7 @@ export const AstroEventsService = {
       console.error("NASA API Fetch Failed:", e);
     }
 
-    // Eclipses from astronomy-engine (same as _computeRealUpcomingEvents,
+    // Eclipses from astronomy-engine (same as computeRealUpcomingEvents,
     // but surfaced here so they appear in the current date's events).
     try {
       const solarInfo = SearchGlobalSolarEclipse(safeDate, 1);
@@ -800,7 +851,7 @@ export const AstroEventsService = {
     // replaces them with events that genuinely happen (eclipses, moon
     // phases, planet conjunctions) + a real meteor-shower almanac. Limit to
     // top 50; handle mixed string/Date types defensively to avoid hangs.
-    const combined = [...apiEvents, ..._computeRealUpcomingEvents(safeDate, daysAhead)]
+    const combined = [...apiEvents, ...computeRealUpcomingEvents(safeDate, daysAhead)]
       // Dedup by (normalized name|day, except eclipse rows keyed by type|day):
       // the IPG astronomy API can flag an eclipse happening TODAY while
       // astronomy-engine also computes it — under different names
