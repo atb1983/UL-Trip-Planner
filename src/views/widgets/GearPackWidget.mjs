@@ -3013,7 +3013,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         cat: sr._displayCategory || _catOfItem(sr),
         wt: sr.wt != null ? sr.wt : sr.weight,
         must: sr._must === true,
-        rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true
+        rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true,
+        // The row's OWN sentence, written by the same code that produced the
+        // row's tier and its entry in this list — so the card can explain a
+        // recommendation without inventing a second reason. `trigger` is the
+        // engine's token for WHY the layer was required ('base' | 'temp' |
+        // 'weather' | 'shape' | 'optional'), which is what lets the card mark
+        // the rows this trip's forecast added.
+        why: sr._reason || '',
+        trigger: sr._trigger || ''
       });
     }
     _publishStarters(starterRows);
@@ -5828,7 +5836,25 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gpa-items-cap { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-items-cat { font-weight:700; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-items { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; min-width:0; } ' +
-      '.gpa-item { display:flex; align-items:baseline; gap:10px; min-width:0; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      // `flex-wrap` + the full-width `.gpa-item-meta` line is what lets a row carry
+      // its reason WITHOUT breaking the grams gutter: the name and the weight stay
+      // on line 1 in the same two columns as every other row, and everything the
+      // engine has to say about why the row is here goes on line 2, spanning both.
+      '.gpa-item { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; min-width:0; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-item-meta { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 7px; margin-top:3px; } ' +
+      // The row's tier, in the engine's own two words. NOT a bare tint: the word is
+      // the claim, and the tint only ranks it.
+      '.gpa-item-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; border:1px solid; } ' +
+      '.gpa-item-tag--rec { color:#c4b5fd; border-color:rgba(139,92,246,0.45); background:rgba(139,92,246,0.12); } ' +
+      '.gpa-item-tag--opt { color:#7dd3fc; border-color:rgba(6,182,212,0.40); background:rgba(6,182,212,0.10); } ' +
+      // The forecast mark. Copy, not chrome, so the word carries it — the tint is
+      // only there to make the few forecast-added rows findable at a glance.
+      '.gpa-item-fc { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; color:#fcd34d; border:1px solid rgba(245,158,11,0.40); background:rgba(245,158,11,0.10); } ' +
+      // Secondary, not tertiary: this is a sentence the user is meant to READ, and
+      // tertiary composites to 3.71:1 at this size — the same measurement that put
+      // the grams on secondary above.
+      '.gpa-item-why { flex:1 1 auto; min-width:0; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-done { display:flex; flex-direction:column; gap:5px; } ' +
       '.gpa-item:last-child { border-bottom:0; } ' +
       '.gpa-item-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       // Tertiary is RIGHT here and it is measured, not lazy: composited against

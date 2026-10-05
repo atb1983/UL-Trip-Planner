@@ -4003,6 +4003,54 @@ async function runTests() {
       'the companion refresh RE-READS the draft and re-renders the card in place');
   });
 
+  // ─── Pack advice: WHY a row is on the list, and what is left to do ────────
+  // User report: "the pack advice should show other recommendations that are not
+  // already in the checklist. i.e. all recommendations were added to your
+  // checklist, you can pack them all. or maybe show some optional elements for
+  // safety reasons, or maybe just show what extra recommendations were added to
+  // the checklist due to weather triggers i.e. we added a rain shell because the
+  // rainy probability during the trip was 48%."
+  //
+  // Three owners are pinned here; the RENDERED result is proven behaviourally in
+  // GearPackWidget.tests.js (rank order, tier words, the forecast mark, the
+  // complete-list block and its bulk write).
+  await tester.group('Pack advice: the engine explains its rows, and the card can say why', (t) => {
+    const gdir = path.join(__dirname, '..', 'views', 'widgets');
+    const coreSrc = readSrc(path.join(gdir, 'GearPackCore.mjs'), 'utf8');
+    const hostSrc = readSrc(path.join(gdir, 'GearPackWidget.mjs'), 'utf8');
+    const cardSrc = readSrc(path.join(gdir, 'GearAdviceWidget.mjs'), 'utf8');
+
+    // 1. The engine attributes every row to the trigger that required it, read
+    //    from the plan's OWN reason token — never by matching the row's prose.
+    t.assert(/function layerTrigger\(spec, layerKey\)/.test(coreSrc) &&
+      /row\._trigger = layerTrigger\(plan && plan\.required, layerKey\)/.test(coreSrc),
+      'GearPackCore stamps every clothing row with the plan\'s own trigger for that layer');
+    t.assert(/_trigger: layerTrigger\(kcPlan && kcPlan\.required, kl\)/.test(coreSrc),
+      '…and the kit block — which pushes directly instead of via pushIfMissing — stamps its rows too');
+    t.assert(/spec && spec\.reasons/.test(coreSrc) && /rs\[layerKey\] != null/.test(coreSrc),
+      'the trigger comes from the engine\'s reasons map, so the token stays the engine\'s vocabulary');
+
+    // 2. The host hands the card the row's OWN sentence and that trigger.
+    t.assert(/why: sr\._reason \|\| ''/.test(hostSrc) && /trigger: sr\._trigger \|\| ''/.test(hostSrc),
+      'the starter rows carry the engine reason and the trigger through to the card');
+
+    // 3. The card renders all three parts, ranks the list, and offers the
+    //    complete-list write through the ONE checklist writer.
+    t.assert(/function _starterRank\(it\)/.test(cardSrc),
+      'the card ranks a category\'s rows rather than emitting the engine\'s order');
+    t.assert(/items\.sort\(function \(a, b\) \{ return _starterRank\(a\) - _starterRank\(b\); \}\)/.test(cardSrc),
+      '…and applies that rank to the rendered list (the write still sees the group\'s own array)');
+    t.assert(/gpa-item-tag/.test(cardSrc) && /widget\.gearpack\.v2\.tagRec/.test(cardSrc) &&
+      /widget\.gearpack\.v2\.tagOpt/.test(cardSrc),
+      'the row carries the engine\'s own RECOMMENDED/OPTIONAL words — the same keys the pack badges use');
+    t.assert(/row\.trigger === 'weather'/.test(cardSrc),
+      'the forecast mark is the plan trigger, not a match on the sentence below it');
+    t.assert(/gearPackChecklistMutation\('packAll', \{\}\)/.test(cardSrc),
+      'the complete-list write goes through the ONE checklist writer (packAll), never a second path');
+    t.assert(/m\.mode === 'manual' \|\| m\.needsForecast\) return '';/.test(cardSrc),
+      'and it is offered only where there IS a recommendation list to be complete');
+  });
+
   // ─── ProfilePanel single-name persistence (user request) ───────────
   // The username+profile-name duality is gone: the profile edit saves ONE
   // name, syncs the local identity caches (displayName AND username so no

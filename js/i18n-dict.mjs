@@ -1537,6 +1537,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.startTitle': 'Start with a category',
     'widget.gearPack.advice.startHint': 'Nothing is packed yet. These are the items this trip asks for — pick a category to see them.',
     'widget.gearPack.advice.startHintSome': 'These are the items this trip asks for that are not in your pack yet — pick a category to see them.',
+    'widget.gearPack.advice.forecastTag': 'Forecast',
+    // Mode-NEUTRAL wording on purpose: this block renders while the pack is
+    // Recommended AND Ultralight, so naming either mode's list here would state
+    // the other one (`audit:pack-mode-copy` measures exactly that class).
+    'widget.gearPack.advice.allAddedTitle': 'Nothing left to add',
+    'widget.gearPack.advice.allAddedHint': 'Every item this trip asks for is already on your checklist.',
+    'widget.gearPack.advice.packAll': 'Pack them all',
+    'widget.gearPack.advice.packAllTip': 'Pack every item on this checklist',
     'widget.gearPack.advice.pickCategory': 'Categories this trip asks for',
     'widget.gearPack.advice.showCategoryOne': 'Show the {n} {cat} item',
     'widget.gearPack.advice.showCategory': 'Show the {n} {cat} items',
@@ -7944,6 +7952,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.startTitle': 'Empieza por una categoría',
     'widget.gearPack.advice.startHint': 'Todavía no hay nada empacado. Estos son los artículos que pide este viaje — elige una categoría para verlos.',
     'widget.gearPack.advice.startHintSome': 'Estos son los artículos que pide este viaje y que aún no están en tu mochila — elige una categoría para verlos.',
+    'widget.gearPack.advice.forecastTag': 'Previsión',
+    'widget.gearPack.advice.allAddedTitle': 'Nada más que añadir',
+    'widget.gearPack.advice.allAddedHint': 'Todos los artículos que pide este viaje ya están en tu lista.',
+    'widget.gearPack.advice.packAll': 'Prepararlos todos',
+    'widget.gearPack.advice.packAllTip': 'Preparar todos los elementos de esta lista',
     'widget.gearPack.advice.pickCategory': 'Categorías que pide este viaje',
     'widget.gearPack.advice.showCategoryOne': 'Mostrar el {n} artículo de {cat}',
     'widget.gearPack.advice.showCategory': 'Mostrar los {n} artículos de {cat}',

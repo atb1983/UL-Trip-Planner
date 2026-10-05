@@ -4209,6 +4209,7 @@ function _scanTripTemps(dayArr, draft) {
       if (layerKey === 'acc' && (rank <= 1 ? hasWarmHat : hasAcc)) return;
       if (layerKey === 'static' && hasInsulation) return;
       if (layerKey === 'shell' && hasShell) return;
+      if (row && row._trigger == null) row._trigger = layerTrigger(plan && plan.required, layerKey);
       missing.push(row);
     }
 
@@ -4247,6 +4248,16 @@ function _scanTripTemps(dayArr, draft) {
       row.name = pick.name;
       if (pick.icon) row._thumb = pick.icon;
       return true;
+    }
+    // WHY the engine asked for a layer, in the engine's own token —
+    // 'base' | 'temp' | 'weather' | 'shape' | 'optional', set by
+    // `requiredLayersForBand` / `requiredLayersForMode` (see `reasons` in
+    // GearKit). A surface that wants to say "this row is here because of the
+    // forecast" reads THIS rather than re-deriving a trigger by matching the
+    // row's prose — the prose is copy, and copy changes.
+    function layerTrigger(spec, layerKey) {
+      var rs = spec && spec.reasons;
+      return (rs && rs[layerKey] != null) ? rs[layerKey] : '';
     }
     // The row's TIER comes from the engine, never from the row's own
     // construction: the catalog pick the plan names for this layer decides
@@ -4533,6 +4544,9 @@ function _scanTripTemps(dayArr, draft) {
           missing.push({
             _name: pick.name,
             name: pick.name,
+            // The kit block pushes directly (it does not go through
+            // `pushIfMissing`), so its rows claim their trigger here.
+            _trigger: layerTrigger(kcPlan && kcPlan.required, kl),
             // The catalog's OWN grams, so a row reads its real weight rather
             // than a per-layer estimate. The engine now reads the catalog
             // first too (`estimatedWeight`), so this and the estimate agree by

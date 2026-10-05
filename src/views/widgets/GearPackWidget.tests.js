@@ -2147,6 +2147,88 @@ async function runTests() {
     t.assert(/gpa-item-name" title="&lt;img src=x/.test(nasty),
       '…including in the title, which is a TEXT attribute and would otherwise terminate on the quote');
 
+    // ── WHY a row is on the list, and in WHAT ORDER (user request) ───────────
+    // "…all recommendations were added to your checklist, you can pack them all.
+    // or maybe show some optional elements for safety reasons, or maybe just show
+    // what extra recommendations were added to the checklist due to weather
+    // triggers i.e. we added a rain shell because the rainy probability during
+    // the trip was 48%". The block used to be name + grams and NOTHING else: an
+    // optional "just in case" layer and mandatory kit read identically, and the
+    // reason the engine put a row on the list was nowhere on the card.
+    const explained = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing', items: [
+        // Deliberately in the WRONG order: the optional extra first, then an
+        // untiered row, then the forecast-required one last.
+        { name: 'Sun Cap', wt: 40, must: false, rec: true, why: 'Overnight Precaution · One warm layer for the cool evening' },
+        { name: 'Phone', wt: 220, must: false, rec: false, why: 'Essentials Required · Phone for this route' },
+        { name: 'Rain Shell', wt: 210, must: true, rec: false,
+          why: 'Weather Precaution · Rain chance 48% protection', trigger: 'weather' }
+      ] }] }));
+    const rankIdx = ['Rain Shell', 'Phone', 'Sun Cap'].map((n) => explained.indexOf(n));
+    t.assert(rankIdx[0] !== -1 && rankIdx[0] < rankIdx[1] && rankIdx[1] < rankIdx[2],
+      'REQUIRED leads, an untiered row is next and the OPTIONAL extra is last — the list is RANKED, '
+        + 'not emitted in engine order (got ' + JSON.stringify(rankIdx) + ')');
+    t.assert(explained.indexOf('RECOMMENDED') !== -1 && explained.indexOf('OPTIONAL') !== -1,
+      'each row carries the engine\'s own tier word, so a severity is never colour alone');
+    t.assert(explained.indexOf('Forecast') !== -1 &&
+      explained.indexOf('Rain chance 48% protection') !== -1,
+      'a forecast-added row says WHY it is here AND states the engine\'s own reason — the measured 48%, '
+        + 'not a second claim this card made up');
+    t.assert(explained.indexOf('Phone for this route') !== -1,
+      'an untiered row still explains itself rather than falling silent');
+    t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 3,
+      'every row gets its own meta line, so the name and grams stay in their two columns');
+    // A reason is engine copy, but it can quote a gear NAME — so it leaves through
+    // the same escaping boundary as everything else on this card.
+    const nastyWhy = render(Object.assign({}, starterModel, { starters: [
+      { key: 'Clothing', cat: 'Clothing', label: 'Clothing',
+        items: [{ name: 'Shell', wt: 10, must: true, rec: false, why: '<b>x</b>' }] }] }));
+    t.assert(nastyWhy.indexOf('<b>x</b>') === -1 && nastyWhy.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1,
+      'the reason line is escaped at this boundary like every other (XSS)');
+
+    // ── The COMPLETE list: nothing missing (user request) ───────────────────
+    // "all recommendations were added to your checklist, you can pack them all".
+    // The card had no words for this: with no starter rows it fell through to the
+    // same "Nothing worth swapping" box a MANUAL pack gets — a different fact
+    // rendered as the same sentence, so the one screen where the next move is
+    // obvious read as a dead end.
+    const complete = render({ mode: 'recommended', progress: { packed: 5, total: 5 },
+      delta: null, canUndo: false, starters: [] });
+    t.assert(complete.indexOf('Nothing left to add') !== -1 &&
+      complete.indexOf('data-gpa-pack-all') !== -1 &&
+      complete.indexOf('Pack them all') !== -1,
+      'an auto mode with an empty list says so and offers the one move left: pack them');
+    // Mode-NEUTRAL on purpose: this block renders while the pack is Recommended
+    // AND Ultralight, so naming either mode's list here would state the other
+    // one — the exact class `audit:pack-mode-copy` measures. The slice is the
+    // block's OWN markup (it ends with the button's closing tags), so the mode
+    // caption above it and the delta below it are not part of the claim.
+    const doneStart = complete.indexOf('class="gpa-block gpa-done"');
+    const doneCut = complete.slice(doneStart,
+      complete.indexOf('</button></div></div>', doneStart));
+    t.assert(doneStart !== -1 && doneCut.indexOf('Recommendation') === -1 &&
+      doneCut.indexOf('Ultralight') === -1 && doneCut.indexOf('Your pack') === -1,
+      'the complete-list block itself names no mode, because it answers two of them');
+    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-pack-all/.test(complete),
+      'the complete-list write wears the primary treatment while it is the card\'s only write');
+    t.assert(render({ mode: 'manual', progress: { packed: 5, total: 5 }, delta: null,
+      canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
+      'a MANUAL pack has no engine list to be complete, so it is never told nothing is left to add');
+    t.assert(render({ mode: 'recommended', progress: { packed: 0, total: 5 }, delta: null,
+      canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
+      'and an EMPTY pack is the empty state\'s business — packing nothing is not a completion');
+    const doneWithTrade = render({ mode: 'ultralight', progress: { packed: 5, total: 5 },
+      delta: plan, canUndo: false, starters: [] });
+    t.assert(doneWithTrade.indexOf('data-gpa-pack-all') !== -1 &&
+      doneWithTrade.indexOf('data-gpa-apply') !== -1,
+      'the complete-list block and the engine\'s comparison answer two questions and both stay on the card');
+    t.assert(/class="gpa-btn gpa-btn--ghost" data-gpa-pack-all/.test(doneWithTrade),
+      '…with the bulk PACK stepping back to ghost while Ultralight\'s Replace is the primary write (never two)');
+    t.assert(render({ mode: 'recommended', progress: { packed: 5, total: 5 }, delta: null,
+      canUndo: false, startsWith: [], needsForecast: true, starters: [] })
+      .indexOf('data-gpa-pack-all') === -1,
+      'a GATED pack never offers a bulk write over a list the engine has not answered');
+
 
     // ── The Ultralight SHORTCUT (user request) ──────────────────────────────
     // It replaces the "set it with the chip" punt, and only exists when the host
