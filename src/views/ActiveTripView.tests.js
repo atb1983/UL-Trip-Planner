@@ -14466,6 +14466,47 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
   sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
   tester.assert(cap3.gearStatus === '' && String(cap3.gearAria || '').indexOf('2/2 packed') !== -1,
     'full pack: no visible status, and the accessible name still reads the plain count (got: ' + cap3.gearAria + ')');
+
+  // 4. Pack CONFIRMED → the required-item warning clears (user report).
+  //    The chip kept `tool-warn` (amber) and the "N required item missing"
+  //    wording after the user confirmed the pack, because the count keyed on
+  //    the recommendation list alone. A confirmed pack is settled: no required
+  //    item is outstanding, so the amber tint and the suffix both go.
+  const cap4 = {};
+  const sb4 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb4.window.atClearActiveTripState();
+  sb4.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': false }));
+  sb4.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy',
+  }));
+  sb4.window.lastApiResult = { totalList: [
+    { name: 'Tent', _must: true, weight: 1200 },
+    { name: 'Puffy Jacket', _must: true, weight: 400 },
+  ] };
+  const cls4 = {};
+  const canvas4 = {
+    querySelector: function (sel) {
+      if (sel === '#sc-gear') return {
+        style: { display: '' },
+        classList: { toggle: function (c, on) { cls4[c] = !!on; }, add: function () {}, remove: function () {} },
+        setAttribute: function (k, v) { if (k === 'aria-label') cap4.gearAria = v; },
+        getAttribute: function () { return null; },
+      };
+      if (sel === '#sc-journal') return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} }, setAttribute: function () {}, getAttribute: function () { return null; } };
+      if (sel === '#at-hero-tools') return { style: { display: '' } };
+      if (sel === '.hf-tool-sep') return { style: { display: '' } };
+      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { cap4.gearStatus = v; } };
+      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  sb4.window.atHydrateHeroTools(canvas4);
+  tester.assert(cls4['tool-warn'] !== true,
+    'confirmed pack: the hero Gear chip is NOT amber (tool-warn) — no outstanding requirement (got ' + cls4['tool-warn'] + ')');
+  tester.assert(String(cap4.gearAria || '').indexOf('required') === -1,
+    'confirmed pack: the aria-label drops the "required" suffix too (got: ' + cap4.gearAria + ')');
+  tester.assert(String(cap4.gearAria || '').indexOf('1/2 packed') !== -1,
+    'confirmed pack: the packed count itself stays in the label (got: ' + cap4.gearAria + ')');
 });
 
 // ─── Group 41-F: hero Gear chip vs the footer Review gear pill ─────────

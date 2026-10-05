@@ -10582,11 +10582,21 @@ function atGearToolStatus() {
   var counts = atGearPackCounts();
   var required = 0;
   var packedRequired = 0;
+  // A CONFIRMED pack is settled: the user has signed off on what they are
+  // taking, so no required recommendation is OUTSTANDING any more. The amber
+  // tool-warn tint AND the "· N required" suffix both key on `missing`, so
+  // gating the scan here clears both at once (user report: the hero Gear chip
+  // "remained amber" after confirming the pack — it warned "1 required item
+  // missing" about a recommendation the user had consciously left behind).
+  // Confirmation is the same state the footer pill (atGearPackPending) and the
+  // deploy CTA read, so the hero cannot disagree with them.
+  var _cs = tdTripConfirmState || (typeof atLoadConfirmState === 'function' ? atLoadConfirmState() : null);
+  var _packConfirmed = !!(_cs && _cs.packedComplete);
   try {
     var list = window.lastApiResult && Array.isArray(window.lastApiResult.totalList)
       ? window.lastApiResult.totalList : [];
     var packedKeys = _atPackedKeys();
-    for (var i = 0; i < list.length; i++) {
+    for (var i = 0; !_packConfirmed && i < list.length; i++) {
       var item = list[i] || {};
       // Gear engine retired the 'must'/'auto' badge pair in favor of
       // RECOMMENDED/OPTIONAL tiers. The pack's own count tests
