@@ -1469,6 +1469,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.markUnused': 'Mark as unused',
     'widget.gearpack.modal.deadweight.markedUsed': 'Marked used',
     'widget.gearpack.modal.deadweight.markedUnused': 'Marked unused',
+    'widget.gearpack.modal.deadweight.groupMeta': '{n} items · {wt}',
+    'widget.gearpack.modal.deadweight.groupDead': '{wt} dead',
+    'widget.gearpack.modal.deadweight.uncategorized': 'Other',
+    'widget.gearpack.modal.deadweight.rowAria': 'Show details for {name}',
     // The backpack advisory's own ▾ — the canonical collapsible-card switch
     // (js/card-toggle.mjs), labelled for this card so the accessible name
     // says WHAT collapses rather than a generic "this card".
@@ -7879,6 +7883,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.markUnused': 'Marcar como sin usar',
     'widget.gearpack.modal.deadweight.markedUsed': 'Marcado como usado',
     'widget.gearpack.modal.deadweight.markedUnused': 'Marcado como sin usar',
+    'widget.gearpack.modal.deadweight.groupMeta': '{n} elementos · {wt}',
+    'widget.gearpack.modal.deadweight.groupDead': '{wt} muerto',
+    'widget.gearpack.modal.deadweight.uncategorized': 'Otros',
+    'widget.gearpack.modal.deadweight.rowAria': 'Ver detalles de {name}',
     'widget.gearPack.badge.recommended': 'Recomendado',
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',

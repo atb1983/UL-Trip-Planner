@@ -510,6 +510,60 @@ assert(deadweightMain.innerHTML.indexOf('Dead weight: 450 g') !== -1
 assert(toggled === 'Puffy <Jacket>' && deadweightButton._type === 'click',
   'Dead Weight toggles delegate the canonical mutation through the adapter');
 
+// ── GROUPED BY CATEGORY, and a row opens the item's details ────────────────
+// A flat list of 17 rows buried the answer ("which did I not need?") and the
+// category was on every row as an icon ALONE, so three identical-looking rows
+// were indistinguishable without reading each name. The header now states the
+// category, the count and that group's own dead-weight grams.
+const groupMain = { innerHTML: '', querySelectorAll: () => [] };
+context.renderGearPackDeadWeight(groupMain, {
+  viewModel() {
+    return {
+      items: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Sun Hat', category: 'Clothing', weight: 45 },
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+      ],
+      packedKeys: { 'puffy jacket': true, 'sun hat': true, tent: true },
+      usedKeys: { 'puffy jacket': false },
+      live: true,
+    };
+  },
+  esc(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); },
+  fmtWt(value) { return value + ' g'; },
+  catIcon(cat) { return '[' + cat + ']'; },
+  catOfItem(item) { return item.category; },
+  catLabel(cat) { return String(cat || 'Other'); },
+  // Shelter is deliberately ranked FIRST so the assertion proves the caller's
+  // order is honoured rather than the input order happening to match.
+  catOrder(cat) { return cat === 'Shelter' ? 0 : cat === 'Clothing' ? 1 : 99; },
+  norm(value) { return String(value).toLowerCase(); },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  onToggle() {},
+  detailHtml(item) { return '<div class="gp-detail-pop">D:' + item.name + '</div>'; },
+});
+const groupHtml = groupMain.innerHTML;
+assert((groupHtml.match(/gp-em-dw-group-hd/g) || []).length === 2,
+  'rows are grouped under one header per category (got '
+  + (groupHtml.match(/gp-em-dw-group-hd/g) || []).length + ')');
+assert(groupHtml.indexOf('[Shelter]') < groupHtml.indexOf('[Clothing]'),
+  'groups follow the OWNER category order, not the input order');
+assert(groupHtml.indexOf('2 items · 495 g') !== -1,
+  'a group header states its item count and packed weight');
+assert(groupHtml.indexOf('450 g dead') !== -1,
+  '…and its own dead-weight grams, so the summary is readable before any row is');
+// Every row carries the shared detail popover and is a real control, so
+// Enter/Space work and the open state is announced.
+assert(groupHtml.indexOf('gp-detail-pop') !== -1
+  && groupHtml.indexOf('role="button" tabindex="0" aria-expanded="false"') !== -1,
+  'each row embeds the shared GearItemDetail popover and is keyboard-operable');
+assert(groupHtml.indexOf('Show details for Puffy Jacket') !== -1,
+  'a row states what activating it does (got: '
+  + (groupHtml.match(/aria-label="([^"]*)"/) || [])[1] + ')');
+assert(groupHtml.indexOf('gp-em-dw-group-name">Clothing<') !== -1
+  && groupHtml.indexOf('gp-em-dw-group-name">Shelter<') !== -1,
+  'the category NAME is written out — the rows only ever carried an icon');
+
 const failedController = context.createGearPackEditModalController({});
 const failedSlot = { id: 'card' };
 const oldDocument = context.document;
