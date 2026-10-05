@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _countsAs, _getUsedState, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -276,7 +276,19 @@ function _getGearPackChecklist() {
       var isWorn = atCountsAs === 'worn';
       var isCons = atCountsAs === 'consumable';
       var packed = _packedKeyHas(packedKeys, name);
-      out.items.push({ name: name, category: it.category || 'Essentials', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '' });
+      // THE ITEM'S OWN VISUAL, not the category's. `_itemVisual` is the pack's
+      // ONE resolver — a stored photo first, then the item's own emoji, then a
+      // keyword thumb on the name — so a row here is the same picture the Gear
+      // Pack card, the pack summary and the optimizer's cells draw. The pane
+      // used to have no icon at all and stamped a generic 🎒 on every packed
+      // row, which says "bag" about fifteen different things (user report: the
+      // rows need their real icons, not generic ones). It returns HTML — an
+      // escaped glyph or an `<img>` whose src went through `_safeUrl` — which
+      // is why it is stored, not re-escaped at the call site.
+      var atCat = it.category || 'Essentials';
+      var visual = '';
+      try { visual = _itemVisual(it, atCat, { cls: 'atf-gear-thumb' }) || ''; } catch (_) { visual = ''; }
+      out.items.push({ name: name, category: atCat, wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '', visual: visual });
       out.total++;
       if (packed) {
         out.packedCount++;
@@ -640,7 +652,14 @@ function _injectActiveTripStyles() {
     // that does not reflow the row when its glyph changes, and the checkbox +
     // name block takes the slack so the control stays pinned to the row's end
     // whatever the name's length.
-    '.atf-gear-ico { font-size:12px; width:16px; flex:0 0 16px; text-align:center; }' +
+    // The row's icon box, sized for BOTH shapes the pack's resolver returns: a
+    // stored photo (an `<img>`) and a plain glyph. The glyph box is fixed so the
+    // 🎒→⚠️ swap of an earlier pass could not reflow the row, and `is-unused`
+    // dims the item's OWN visual rather than replacing it — a row that stopped
+    // being a parka the moment you did not need it would lie about the pack.
+    '.atf-gear-ico { width:18px; height:18px; flex:0 0 18px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; line-height:1; }' +
+    '.atf-gear-ico img, .atf-gear-ico .atf-gear-thumb { width:18px; height:18px; object-fit:cover; border-radius:5px; border:1px solid rgba(255,255,255,0.12); }' +
+    '.atf-gear-ico.is-unused { opacity:0.45; }' +
     '.atf-gear-main { flex:1 1 auto; min-width:0; }' +
     '.atf-gear-name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
     // Touch floor: this is the only control the audit offers, and it is offered
@@ -3012,7 +3031,8 @@ function mountActiveTripFull(slotEl, props) {
         else if (gi.type === 'cons') { badgeTxt = 'Consumable'; badgeStyle = 'font-size:9.5px; color:#a855f7; font-weight:700;'; }
         else { badgeTxt = _fmtWt(gi.wt); badgeStyle = 'font-family:monospace; font-size:10px; color:#94a3b8;'; }
         gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '" data-name="' + _esc(gi.name) + '">' +
-          '<div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
+          (gi.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + gi.visual + '</span>' : '') +
+          '<div class="atf-gear-main" style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
           '<span style="' + badgeStyle + '">' + _esc(badgeTxt) + '</span>' +
           '</div>';
       }
@@ -3056,7 +3076,8 @@ function mountActiveTripFull(slotEl, props) {
         else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeStyle = 'font-size:9px; color:#a855f7; font-weight:700;'; }
         else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeStyle = 'font-family:monospace; font-size:9.5px; color:#94a3b8;'; }
         packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
-          '<div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
+          (pgiItem.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + pgiItem.visual + '</span>' : '') +
+          '<div class="atf-gear-main" style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
           '<span style="' + pgiBadgeStyle + '">' + _esc(pgiBadgeTxt) + '</span>' +
         '</div>';
       }
@@ -4059,12 +4080,13 @@ function mountActiveTripFull(slotEl, props) {
       var name = row.getAttribute('data-name') || '';
       if (!name) return;
       var unusedNow = usedAtPaint[name] === false;
-      var icon = document.createElement ? document.createElement('span') : null;
-      if (icon) {
-        icon.className = 'atf-gear-ico';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = unusedNow ? '⚠️' : '🎒';
-        row.insertBefore(icon, row.firstChild);
+      // The row's OWN icon is already in the markup (the pack's `_itemVisual`),
+      // so the injection never stamps a glyph over it — it only dims it when the
+      // item is marked unused. It used to insert a 🎒 in front of every packed
+      // row, which is how fifteen different items all claimed to be backpacks.
+      var icon = row.querySelector('.atf-gear-ico');
+      if (icon && icon.classList && typeof icon.classList.toggle === 'function') {
+        icon.classList.toggle('is-unused', unusedNow);
       }
       var nameWrap = row.querySelector('div');
       if (nameWrap) nameWrap.className = 'atf-gear-main';
@@ -4091,6 +4113,27 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
+  // A closet photo can 404 after it was saved. The rows now draw the pack's own
+  // visual, so this pane can carry a broken image too — and a broken-image box
+  // on the row the user is deciding whether they needed is worse than the
+  // item's own glyph. The SAME contract the Gear Pack card and the Gear
+  // Optimizer apply, read off the same `data-visual-fallback` the resolver
+  // writes. `error` does not bubble, so this is capture-phase and introduces no
+  // inline `onerror` (AGENTS.md §3.6); bound to the SLOT, not to the rows,
+  // because the gear pane re-renders on every mount.
+  if (slotEl && typeof slotEl.addEventListener === 'function') {
+    slotEl.addEventListener('error', function (ev) {
+      var img = ev && ev.target;
+      if (!img || !img.getAttribute || img.getAttribute('data-visual-fallback') == null) return;
+      var fallback = img.getAttribute('data-visual-fallback') || '📦';
+      var host = img.parentNode;
+      if (!host) return;
+      if (typeof img.remove === 'function') img.remove();
+      else if (typeof host.removeChild === 'function') host.removeChild(img);
+      host.textContent = fallback;
+    }, true);
+  }
+
   // Active state: dead weight toggles wiring
   if (state === 'active') {
     var dwBtns = slotEl.querySelectorAll('[data-atf-dw-toggle]');
@@ -4115,8 +4158,14 @@ function mountActiveTripFull(slotEl, props) {
         if (rowItem) {
           var nameSpan = rowItem.querySelector('span.atf-gear-name');
           if (nameSpan) nameSpan.style.color = isNowUnused ? '#fda4af' : '';
+          // The icon is the ITEM's (photo or its own glyph); marking it dead
+          // dims it rather than replacing it with a warning sign, because a row
+          // that stops being a parka the moment you did not need it is a row
+          // that lies about what is in the bag.
           var iconSpan = rowItem.querySelector('span.atf-gear-ico');
-          if (iconSpan) iconSpan.textContent = isNowUnused ? '⚠️' : '🎒';
+          if (iconSpan && iconSpan.classList && typeof iconSpan.classList.toggle === 'function') {
+            iconSpan.classList.toggle('is-unused', isNowUnused);
+          }
         }
 
         // Re-derive the totals from the canonical map AFTER the flip. Same
