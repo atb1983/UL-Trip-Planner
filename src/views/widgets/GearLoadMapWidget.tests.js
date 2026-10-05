@@ -2656,6 +2656,53 @@ const run = async () => {
        the other locale. */
     ok(/closest\('\[data-view-tab\]'\)/.test(SRC), 'the tab is wired through the dialog\u2019s own delegated click');
     ok(/state\.tab = view\.dataset\.viewTab/.test(SRC), 'and a tap switches the view');
+    /* ONE CONTROL STRIP. The view switch and the scene mode answer two questions
+       about the same card, so they share a row with a divider between them
+       instead of stacking as two bars. The divider is an ELEMENT, not a gap: a
+       gap belongs to the flex container it is declared on, so on `.glm-modes` it
+       would land between two chips of ONE group. Each group keeps its own
+       wrapper and its own accessible name, so it is still two switches. */
+    ok(/modeRowHtml\(state\)/.test(SRC), 'the "What to show" mode row is built from its own helper, so it can sit beside the tab row');
+    ok(/'<div class="glm-switchrow">' \+/.test(SRC)
+      && /viewTabsHtml\(state\)/.test(SRC)
+      && /modeRowHtml\(state\)/.test(SRC),
+      'one strip holds the view tabs and the mode row');
+    ok(/<span class="glm-mode-sep" aria-hidden="true"><\/span>/.test(SRC),
+      'the divider is an element between the two groups (a gap would land between two chips of one group)');
+    ok(/<div class="glm-modes" role="group" aria-label="[^"]*What to show[^"]*">/.test(SRC), 'the mode row keeps its own named group, announced separately from the tab');
+    // The tab row's markup lives in the LAYERING module (the view is its own
+    // module); reading it out of the widget's source could only ever fail.
+    ok(/<div class="glm-modes glm-viewtabs" role="group" aria-label="[^"]*What this map shows[^"]*">/.test(LAYERING_SRC),
+      'the tab row keeps its own named group (view switch vs mode switch)');
+    // THE ONCE-ONLY PIN. The strip drew the mode row from its own helper while
+    // the pack branch still carried a hand-written copy of the same three chips,
+    // so the Pack view showed Outside/Both/Inside TWICE and the Layering view
+    // once. Both views must state the mode exactly once. Counted on the mode
+    // GROUP, not on `data-mode` — the pack scene root carries its own
+    // `data-mode` for the CSS transforms, which is not a second switch.
+    const modeGroups = (h) => (h.match(/<div class="glm-modes" role="group" aria-label="[^"]*What to show[^"]*">/g) || []).length;
+    ok(modeGroups(packHtml) === 1 && modeGroups(layHtml) === 1,
+      'the mode row is drawn ONCE in each view (pack ' + modeGroups(packHtml)
+        + ', layering ' + modeGroups(layHtml) + ')');
+    // Counted on the chip itself (`class="glm-mode…" data-mode="…"`), so the
+    // pack scene root — which carries its own `data-mode` for the CSS
+    // transforms — cannot be counted as a switch.
+    const modeChips = (h) => (h.match(/class="glm-mode[^"]*" data-mode="/g) || []).length;
+    ok(modeChips(packHtml) === 3 && modeChips(layHtml) === 3,
+      'and it is the three mode chips, not a longer row (pack ' + modeChips(packHtml)
+        + ', layering ' + modeChips(layHtml) + ')');
+    ok((packHtml.match(/data-view-tab=/g) || []).length === 2
+      && (layHtml.match(/data-view-tab=/g) || []).length === 2,
+      'and the tab pair is drawn once in each view');
+    // The strip is what puts them on one line, and it drops each row's own
+    // bottom margin because it owns the space below both.
+    ok(/\.glm-switchrow\{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;\}/.test(SRC)
+      && /\.glm-switchrow>\.glm-modes\{margin-bottom:0;justify-content:flex-start;\}/.test(SRC),
+      'the strip is the flex row that centres both switches on one line');
+    ok(/\.glm-mode-sep\{[^}]*width:1px[^}]*background:var\(--glm-line\)/.test(SRC),
+      'the divider is a 1px rule in the card\'s own line colour');
+    ok(/@media \(max-width:480px\)\{\.glm-switchrow\{flex-direction:column;align-items:flex-start;gap:6px;\}\.glm-mode-sep\{display:none;\}\}/.test(SRC),
+      'on a phone the two groups stack and the divider goes with them - no stray vertical rule between two lines');
     ok((SRC.match(/tab: 'pack'/g) || []).length === 2,
       'both entry points open on the pack view — the tab is an option, not a new default');
     ok(SRC.indexOf("from '/js/widgets/GearLoadMapLayering.mjs'") !== -1,
