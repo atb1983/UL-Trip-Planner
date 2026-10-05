@@ -136,4 +136,30 @@ assert.ok(!/\blabel\s*:/.test(viewCycle),
     'precondition: ' + owner + ' is still the renderer that owns those labels');
 });
 
+// ── Restoring markup must restore BEHAVIOUR ───────────────────────────────
+// The cold-cache branch wipes the featured / grid / table containers to
+// skeleton markup and then puts the original HTML STRING back. A string carries
+// no listeners, so a restore that stops there leaves fully visible cards whose
+// Inspect buttons, table rows and tonight tiles are all inert. The wiring is
+// therefore one re-runnable function that the restore calls again.
+//
+// This is a structural guard, not a behavioural one: what it pins is that a
+// single named seam exists and that BOTH the mount and the restore go through
+// it, so a future edit cannot quietly re-inline the wiring and leave the
+// restore path behind. The behaviour itself is exercised in a real browser
+// (a real click on a real card button opens the celestial-detail sub-panel).
+const mountSrc = fs.readFileSync(PANEL, 'utf8');
+assert.ok(/function _wireInteractiveRows\(\)/.test(mountSrc),
+  'the row/card/tile listeners live in ONE re-runnable function');
+
+const restoreBlock = (mountSrc.match(/function restoreEmptyState\(\)\s*\{[\s\S]*?\n {4}\}/) || [''])[0];
+assert.ok(restoreBlock,
+  'precondition: the cold-cache branch still has a restoreEmptyState()');
+assert.ok(/_wireInteractiveRows\(\)/.test(restoreBlock),
+  'restoreEmptyState() re-attaches the listeners it just discarded by restoring markup'
+    + ' (got: ' + restoreBlock.replace(/\s+/g, ' ').slice(0, 160) + ')');
+assert.ok(/_wireInteractiveRows\(\);/.test(mountSrc.split('function restoreEmptyState')[0].slice(-400))
+  || /_wireInteractiveRows\(\);\s*\n\s*\/\/ Tap-through/.test(mountSrc),
+  'the mount still wires the freshly rendered DOM once, through the same seam');
+
 console.log('CelestialOutlookPanel.dom.tests.js: rendered structure is balanced and single-view');
