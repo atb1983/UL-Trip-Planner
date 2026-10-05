@@ -3431,17 +3431,24 @@ function _scanTripTemps(dayArr, draft) {
     return false;
   }
 
-  /** What this row COUNTS AS, for a reader who has never chosen.
+  /** What this row COUNTS AS, when the renderer knows a layer the item itself
+   *  may not state.
    *
-   *  `_countsAs` cannot answer this on its own: it deliberately collapses
-   *  "stored carry" and "no choice at all" into the same `carry`, because its
-   *  callers only ever wanted the type. Here that difference IS the question —
-   *  a heuristic-Worn row whose reader clicked it to Carry must STAY Carry,
-   *  which is why the stored map is consulted for PRESENCE here and only its
-   *  absence opens the fallback.
+   *  `_countsAs` already answers this for every name and item; the ONLY extra
+   *  thing the renderer has is a layer class that was resolved at paint time
+   *  (an unowned recommendation's engine layer, `m._layer.cls`), which is why
+   *  that class is preferred here over the item's own. The stored map is
+   *  consulted for PRESENCE first so an explicit choice can never be overruled
+   *  by the layer fallback below.
    *
-   *  Consumed is tried before worn: a name cannot be both, and `food` is the
-   *  more specific of the two claims. */
+   *  This used to gate the heuristic on `!opts.hasClosetMatch`: an OWNED row
+   *  was never guessed from its layer, on the theory that "the owned item
+   *  decides". But an owned closet item with no `weightType` decided NOTHING,
+   *  so every garment the user owned read Carry while the identical unowned
+   *  recommendation read Worn (user report: "why everything is showed as
+   *  element type carry? what happened with the worn or consumable???"). The
+   *  item's own `weightType` is already an explicit signal `_countsAs` honours
+   *  before any heuristic, so the gate was never doing the job it claimed. */
   function _rowCountsAs(name, item, opts) {
     opts = opts || {};
     // A STORED choice is the reader's, and the heuristic may not touch it.
@@ -3449,32 +3456,63 @@ function _scanTripTemps(dayArr, draft) {
     var key = name ? _checklistKeyFor(map, name) : '';
     if (key && Object.prototype.hasOwnProperty.call(map, key)) return _countsAs(name, item);
     var resolved = _countsAs(name, item);
-    if (resolved === 'worn' || resolved === 'consumable') return resolved;
-    if (_isConsumedLayer(name)) return 'consumable';
-    if (!opts.hasClosetMatch && _isWornLayer(opts.layerCls, name)) return 'worn';
+    if (resolved !== 'carry') return resolved;
+    // An item that STATES a `weightType` has spoken: 'carry' can only reach
+    // here from one, because `_countsAs` answers worn/consumable for the
+    // other values, and the heuristic may not overrule that declaration.
+    var t = '';
+    try { t = _wtType(item); } catch (_) { t = ''; }
+    if (t) return 'carry';
+    if (opts.layerCls && _isWornLayer(opts.layerCls, name)) return 'worn';
     return 'carry';
   }
 
   /** The Counts-As of a row: 'carry' | 'worn' | 'consumable'.
    *
-   *  THE OVERRIDE WINS OVER THE ITEM, and the item's own `weightType` is the
-   *  fallback. That order is the fix: the row's stored map entry is what the
-   *  reader just chose, while `weightType` is a default that may have been set
-   *  in the closet or by the engine. Reading the item first is exactly how a
-   *  ghost re-rendered as Carry, and reading the map second is exactly how
-   *  "Consumed" could not be remembered.
+   *  THE OVERRIDE WINS OVER THE ITEM, the item's own `weightType` next, and a
+   *  row that states NOTHING falls to what the item IS (its layer and its
+   *  name). That order is the fix: the row's stored map entry is what the
+   *  reader just chose, `weightType` is a default that may have been set in the
+   *  closet or by the engine \u2014 and only a row with neither is guessed.
+   *
+   *  Skipping that last step for OWNED rows is why every garment in the closet
+   *  read Carry (user report: "why everything is showed as element type
+   *  carry?"). An owned shell has no item flag to distinguish it from a towel,
+   *  so the layer + name heuristic has to answer for it exactly as it already
+   *  answers for the identical unowned recommendation.
    *
    *  `item` is optional \u2014 a caller with only a name (a ghost, a chip, a summary
-   *  row) still gets the override. */
+   *  row) still gets the override; the heuristic then has only the NAME. */
   function _countsAs(name, item) {
     var map = _getWornState() || {};
     var key = name ? _checklistKeyFor(map, name) : '';
     var stored = key ? map[key] : undefined;
     if (stored === true || stored === 'worn') return 'worn';
     if (stored === 'consumable') return 'consumable';
+    // A falsy stored entry is the reader SAYING carry \u2014 a choice, not an
+    // absence \u2014 and neither the item nor the heuristic may overrule it.
+    if (key && Object.prototype.hasOwnProperty.call(map, key)) return 'carry';
     var t = '';
     try { t = _wtType(item); } catch (_) { t = ''; }
     if (t === 'worn' || t === 'consumable') return t;
+    // Any OTHER non-empty `weightType` ('carry', 'base', 'wear') is the item
+    // DECLARING carry; only a row that states nothing at all is inferred.
+    if (t) return 'carry';
+    // Consumed is tried before worn: a name cannot be both, and `food` is the
+    // more specific of the two claims.
+    if (_isConsumedLayer(name)) return 'consumable';
+    if (item) {
+      // An item that already carries its resolved layer (a ghost, an engine
+      // recommendation) is asked for it directly. Otherwise `_layer` is asked
+      // to derive it, from the SAME name this row is keyed by \u2014 the pack
+      // stores owned rows as `_name`, which `_layer` cannot read on its own, so
+      // a name-less probe would fall to its `accessory` default and call a
+      // Tent worn.
+      var probeName = item.name || item.item || name;
+      var probeSub = item.subcategory || item.subCategory || item.sub_category || item.layer || '';
+      var layerCls = (item._layer && item._layer.cls) || _layer({ name: probeName, subcategory: probeSub }).cls;
+      if (_isWornLayer(layerCls, name)) return 'worn';
+    }
     return 'carry';
   }
 
