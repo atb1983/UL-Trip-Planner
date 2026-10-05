@@ -48,7 +48,7 @@ function _sfwTripKm(rec, fallback) {
   // reported a ticked item as unpacked whenever the stored key differed from
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
-  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow } from '/js/widgets/GearPackCore.mjs';
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -202,28 +202,81 @@ function _sfwTripKm(rec, fallback) {
     return true;
   }
 
-  // The trip's PACK as rows: the packed checklist plus ghosts, resolved to real
-  // items so a row carries a category, a layer and a weight. Membership goes
-  // through `_packedKeySet` / `_packedKeyHas` — the normalized lookups — because
-  // a raw `checklist[name]` read reports a packed item as unpacked whenever the
-  // stored key differs from the item's own name, which is the bug class
-  // `audit:gear-storage-ownership` exists to catch. Weights come from
-  // `gearRowWeight`, the same estimator the Gear Pack and the weight card use,
+  // THE PACK, as normalized-name membership.
+  //
+  // This used to be `_packedKeySet(_getPackedState())` — the checklist and
+  // nothing else — which is a NARROWER question than "what is in this pack".
+  // The pack answers that with three statements, and `gearPackPackedKeySet` is
+  // the one seam that holds all three: the checklist, the plan's own `packed`
+  // flag, and the ghost map (a recommendation packed without a closet twin).
+  // Reading only the checklist is what made this card report "No gear items
+  // loaded" on a trip whose pack was full — a pack built by the planner or by
+  // ghost-packing never writes the checklist, so all three surfaces agreed the
+  // pack was empty (user report).
+  //
+  // The fallback exists only so a Core read that throws still yields the
+  // checklist membership rather than nothing.
+  function _sfPackedKeys() {
+    try {
+      var keys = gearPackPackedKeySet();
+      if (keys && typeof keys === 'object') return keys;
+    } catch (_) {}
+    try { return _packedKeySet(_getChecklist()); } catch (_) {}
+    return {};
+  }
+
+  // The trip's PACK as rows: the packed membership above, resolved to real
+  // items so a row carries a category and a weight. Membership goes through
+  // `_packedKeyHas` — the normalized lookup — because a raw `checklist[name]`
+  // read reports a packed item as unpacked whenever the stored key differs from
+  // the item's own name, which is the bug class `audit:gear-storage-ownership`
+  // exists to catch. Weights come from `gearResolvedWeight`, the one seam the
+  // Gear Pack, the Weight Breakdown and the Active Trip debrief already read,
   // so this card cannot state a different weight for the same item.
+  //
+  // Ghost-packed placeholders have no closet twin, so they are rebuilt as rows
+  // through Core's own `_ghostRow` — the same builder every other surface
+  // uses — rather than filtered out. Without this a placeholder the user
+  // explicitly packed was invisible here while the Gear Pack showed it.
   function _sfPackedRows() {
     var rows = [];
     try {
-      var packedKeys = _packedKeySet(_getPackedState() || {});
+      var packedKeys = _sfPackedKeys();
+      var seen = {};
       var items = _getGearItems() || [];
       for (var i = 0; i < items.length; i++) {
         var it = items[i] || {};
         var name = it.name || it.item || it._name || '';
-        if (!name) continue;
-        if (!_packedKeyHas(packedKeys, name)) continue;
+        var key = name ? _normGearName(name) : '';
+        if (!key || seen[key]) continue;
+        if (packedKeys[key] !== true) continue;
+        seen[key] = true;
         rows.push(it);
+      }
+      var ghosts = _getGhostPacked() || {};
+      for (var gk in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, gk)) continue;
+        var gKey = _normGearName(gk);
+        if (!gKey || seen[gKey] || packedKeys[gKey] !== true) continue;
+        seen[gKey] = true;
+        rows.push(_ghostRow(gk, ghosts[gk]));
       }
     } catch (_) {}
     return rows;
+  }
+
+  // One weight, one seam. `gearResolvedWeight` (typed override → recorded →
+  // engine estimate) is what the Gear Pack, the Weight Breakdown and the
+  // Active Trip debrief read; the raw `item.weight` this card used is the
+  // defect GearPackCore documents at length — a weightless owned row printed
+  // 0 g here while the Weight Breakdown printed the engine's estimate.
+  function _sfRowWeight(item) {
+    try {
+      var w = gearResolvedWeight(item);
+      return Number(w) > 0 ? Number(w) : 0;
+    } catch (_) {
+      try { return Number(item && item.weight) || 0; } catch (_) { return 0; }
+    }
   }
 
   function _getGearList() {
@@ -236,11 +289,11 @@ function _sfwTripKm(rec, fallback) {
     return null;
   }
 
-  // The canonical checklist read. Kept as a local name because the Gear
-  // Performance card asks for it in two places, but it is no longer a private
-  // `localStorage` access: the key, the array healing and the
-  // plan-snapshot precedence all live in GearPackCore now, so this panel
-  // cannot fall out of step with the pack that writes the map.
+  // The canonical checklist read — the NARROWEST of the three pack statements,
+  // and therefore only the fallback of `_sfPackedKeys`. It is NOT a private
+  // `localStorage` access: the key, the array healing and the plan-snapshot
+  // precedence all live in GearPackCore now, so this panel cannot fall out of
+  // step with the pack that writes the map.
   function _getChecklist() {
     try {
       return _getPackedState() || {};
@@ -710,7 +763,6 @@ function _sfwTripKm(rec, fallback) {
         '</div>';
     }
 
-    var checklist = _getChecklist();
     var totalWt = 0;
     var deadWt = 0;
     var gearRows = '';
@@ -723,7 +775,7 @@ function _sfwTripKm(rec, fallback) {
     // actually packed. `isUnused(name)` is the one rule both the dead-weight
     // sum and the row tags below use, so the headline number and the rows
     // cannot disagree either.
-    var packedKeys = _packedKeySet(checklist);
+    var packedKeys = _sfPackedKeys();
     var usedByName = _flagMapByName(usedState);
     var isUnused = function (name) {
       return _packedKeyHas(packedKeys, name) && usedByName[_normGearName(name)] === false;
@@ -739,7 +791,7 @@ function _sfwTripKm(rec, fallback) {
       var dwItem = gearList[dw];
       if (!dwItem) continue;
       var dwName = dwItem.name || dwItem.item || '';
-      if (isUnused(dwName)) deadWt += Number(dwItem.weight || 0);
+      if (isUnused(dwName)) deadWt += _sfRowWeight(dwItem);
     }
 
     // Group by category and show a few key items
@@ -750,7 +802,7 @@ function _sfwTripKm(rec, fallback) {
       var cat = (g && g.category) || _t('widget.tripStats.uncategorized', 'Uncategorized');
       if (!cats[cat]) cats[cat] = [];
       cats[cat].push(g);
-      totalWt += (g.weight != null) ? Number(g.weight) : 0;
+      totalWt += _sfRowWeight(g);
     }
 
     var catOrder = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
@@ -980,24 +1032,31 @@ function _sfwTripKm(rec, fallback) {
     // gear items loaded" on a trip whose pack was full (user: "this empty").
     //
     // The order is deliberate:
-    //   1. THE PACK, read through GearPackCore's seams (packed checklist ∪
-    //      ghosts, resolved to real items so each row has a category and a
-    //      weight). This is what the trip carried, and the card's own used /
-    //      unused verdict reads the used-state beside it.
+    //   1. THE PACK, read through GearPackCore's seams (packed membership =
+    //      checklist ∪ plan `packed` flags ∪ ghosts, resolved to real items so
+    //      each row has a category and a weight). This is what the trip
+    //      carried, and the card's own used / unused verdict reads the
+    //      used-state beside it.
     //   2. The trip's recorded `totalList`, which is the only record a FINISHED
     //      trip has.
     //   3. The closet, unchanged and still last — a card about this trip that
     //      can describe gear the trip never carried is a bad fallback, but
     //      removing it outright would blank the card for a trip with no pack
     //      record at all, which is a worse regression than an over-broad list.
+    //      The store comes first, then GearPackCore's own union (mission
+    //      `totalList` ∪ owned closet, read through the repository) — asking
+    //      only `appDataStore` left the card empty whenever that store was not
+    //      the seam that held the closet, which is the "always says no gear
+    //      items loaded" report.
     var gearList = _sfPackedRows();
     if (!gearList.length && draft && Array.isArray(draft.totalList) && draft.totalList.length) {
       gearList = draft.totalList;
     }
     if (!gearList.length) {
       var _closet = _getGearList();
-      gearList = Array.isArray(_closet) ? _closet : [];
+      gearList = Array.isArray(_closet) && _closet.length ? _closet : (_getGearItems() || []);
     }
+    if (!Array.isArray(gearList)) gearList = [];
 
     // Plugin-owned cards are gated (user request): the Gear Performance
     // card needs the gearManager plugin (no gear data without it). Trip
@@ -1060,7 +1119,11 @@ function _sfwTripKm(rec, fallback) {
     tagBtn.addEventListener('click', function () {
       try {
         var usedByName = _flagMapByName(_getUsedState());
-        var closet = _getGearList() || [];
+        // Same union as the list above (store first, then the owner's
+        // mission ∪ closet read) so the button cannot tag a different
+        // collection than the card lists.
+        var closet = _getGearList();
+        if (!Array.isArray(closet) || !closet.length) closet = _getGearItems() || [];
         var flaggedCount = 0;
         for (var c = 0; c < closet.length; c++) {
           var item = closet[c];
