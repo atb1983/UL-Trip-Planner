@@ -3052,7 +3052,14 @@ function _scanTripTemps(dayArr, draft) {
 
   function _satisfiesLayer(it, cls, band, category) {
     if (!it) return false;
-    if (category != null && cls !== 'carry') {
+    // The category guard, with ONE documented exception: the phone. A phone is
+    // whatever it is called and wherever the user filed it — `_layer` resolves
+    // it by NAME first, precisely so a phone filed under Accessories still reads
+    // as the phone role — so demanding the category match would leave the same
+    // false "this trip asks for a Mobile Phone" recommendation standing for
+    // anyone who filed theirs as an accessory. Every other layer keeps the
+    // guard: a stove filed under Electronics does not answer the stove ask.
+    if (category != null && cls !== 'carry' && cls !== 'phone') {
       var wantedCat = _catKey(category);
       var actualCat = _catKey(_catOfItem(it));
       if (wantedCat !== actualCat) return false;
@@ -3103,6 +3110,19 @@ function _scanTripTemps(dayArr, draft) {
     if (cls === 'sun') return lyr.cls === 'sun' || nm.indexOf('sunscreen') >= 0 || nm.indexOf('sunglasses') >= 0 || nm.indexOf('sun screen') >= 0;
     if (cls === 'dog') return lyr.cls === 'dog' || nm.indexOf('dog') >= 0;
     if (cls === 'dog-sleep') return lyr.cls === 'dog-sleep' || (nm.indexOf('dog') >= 0 && (nm.indexOf('sleep') >= 0 || nm.indexOf('bed') >= 0 || nm.indexOf('blanket') >= 0 || nm.indexOf('pad') >= 0));
+    // The PHONE had NO case here, so every owned phone fell through to the
+    // `return false` at the end: the coverage scan that decides "this trip asks
+    // for a layer the pack does not cover" could never see a phone, whatever it
+    // was called. An owned + packed "iPhone 15" therefore still produced a
+    // "Mobile Phone" recommendation row — in the checklist's still-need list and
+    // as the Pack advice card's only starter (user report: "I already have a
+    // mobile phone added").
+    //
+    // The classifier is the whole rule here, not a second keyword list: `_layer`
+    // already resolves phone / smartphone / cellphone / iphone / mobile to the
+    // `phone` class (see its name-first phone rule), so trusting it is what keeps
+    // the two from drifting.
+    if (cls === 'phone') return lyr.cls === 'phone';
     if (cls === 'other') return lyr.cls === 'other';
     // Headwear classification is band-aware (see the band param doc above).
     // A sun cap is NOT a warm beanie — see the 'Sun hat does NOT satisfy the

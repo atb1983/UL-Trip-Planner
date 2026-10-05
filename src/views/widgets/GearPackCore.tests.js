@@ -835,6 +835,32 @@ async function runTests() {
       'running cap satisfies accessory at a warm band');
     t.assert(api._satisfiesLayer({ name: 'Neck Gaiter', category: 'Clothing' }, 'accessory', 5),
       'neck gaiter satisfies accessory at a warm band (lockstep with missing scan)');
+
+    // THE PHONE HAD NO CASE AT ALL, so every owned phone fell through to the
+    // final `return false`: the coverage scan behind "this trip asks for a
+    // layer you do not carry" could not see a phone under ANY name, so an owned
+    // and packed "iPhone 15" still produced a "Mobile Phone" recommendation —
+    // in the checklist's still-need list and as the Pack advice card's one
+    // starter (user report: "I already have a mobile phone added").
+    for (const spelling of ['Mobile Phone', 'iPhone 15', 'Phone', 'My phone', 'Cell phone', 'Smartphone']) {
+      t.assert(api._satisfiesLayer({ name: spelling, category: 'Essentials' }, 'phone', 3, 'Essentials'),
+        'an owned "' + spelling + '" satisfies the phone layer');
+    }
+    // …and a phone filed as an accessory still counts: `_layer` resolves the
+    // phone by NAME first precisely so it wears the phone role wherever it sits,
+    // so the category guard must not send it back to "missing".
+    t.assert(api._satisfiesLayer({ name: 'iPhone 15', category: 'Accessories' }, 'phone', 3, 'Essentials'),
+      'a phone filed under Accessories still satisfies the phone layer');
+    // …while nothing that is not a phone may claim the layer.
+    for (const notPhone of ['Sunglasses', 'Bandana', 'Nokia 3310', 'Multi-tool']) {
+      t.assert(!api._satisfiesLayer({ name: notPhone, category: 'Essentials' }, 'phone', 3, 'Essentials')
+        && !api._satisfiesLayer({ name: notPhone, category: 'Accessories' }, 'phone', 3, 'Essentials'),
+        '"' + notPhone + '" does NOT satisfy the phone layer');
+    }
+    // The category guard is untouched for every OTHER layer: an exception for the
+    // phone must not become a general loosening.
+    t.assert(!api._satisfiesLayer({ name: 'UL Canister Stove', category: 'Electronics' }, 'stove', 3, 'Cook & Hydration'),
+      'a stove filed under Electronics still does not answer the stove ask');
     // Item 25: a long-sleeve t-shirt and a sun hoody are ACTIVE garments —
     // never insulation, never the accessory fallback; a down parka stays
     // insulation. (This is the layer classifier the pack strip + label use.)
