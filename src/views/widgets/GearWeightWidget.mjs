@@ -869,6 +869,17 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
             _persistConfirm({ packedComplete: true });
             if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
           }
+          // This card is ALSO mounted inside the gear-checklist modal's side
+          // dock. There, the card's own confirm must dismiss that modal too:
+          // the handler above runs `globalFinishPacking`, which closes the SIDE
+          // tool panel, but the full-screen modal is a different surface this
+          // widget cannot close itself. The modal passes `onConfirmed` for
+          // exactly that (user report: confirming gear left the gear checklist
+          // modal open). A standalone mount — the AT side stack, the dashboard —
+          // passes nothing, so this is a no-op there.
+          if (props && typeof props.onConfirmed === 'function') {
+            try { props.onConfirmed(); } catch (_) {}
+          }
           _refreshSideAndPack();
         });
       }

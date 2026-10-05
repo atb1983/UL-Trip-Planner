@@ -3531,6 +3531,46 @@ async function runTests() {
         + [statedItems(modalWt.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
   });
 
+  // User report: "after confirming gear, the gear checklist panel should be
+  // dismissed." The prominent Confirm control in the checklist is the WEIGHT
+  // card's (`gw-confirm-btn`), which also mounts in this modal's side dock. Its
+  // click runs globalFinishPacking — which closes the SIDE tool panel — but the
+  // full-screen modal is a separate surface it cannot reach, so the modal stayed
+  // open. The dock now hands the card an `onConfirmed`; this proves the prop is
+  // passed AND that calling it really dismisses the overlay.
+  await tester.group('Edit Pack modal: confirming from the docked weight card dismisses the modal', (t) => {
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 900 }]),
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    const weightProps = [];
+    sb.sandbox.window.mountGearWeightWidget = function (target, props) {
+      weightProps.push(props || {});
+      if (target) target.innerHTML = '<div class="gw-card"></div>';
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+
+    const dockProps = weightProps[weightProps.length - 1];
+    t.assert(dockProps && typeof dockProps.onConfirmed === 'function',
+      'the docked weight card is mounted with an onConfirmed callback');
+    t.assert(md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'precondition: the gear checklist modal is open');
+    dockProps.onConfirmed();
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'onConfirmed dismisses the gear checklist modal — confirming gear leaves no panel behind');
+  });
+
   await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
     // Dead Weight is the default segment once a trip starts. It used to read
     // only lastApiResult.totalList, which the Active Trip deliberately clears,
