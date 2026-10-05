@@ -112,6 +112,18 @@ function makeWorld(opts = {}) {
       });
       return list;
     },
+    /* Core's ONE answer to "is a pet coming on this trip" (`_hasCompanionPet`).
+       The contract mirrored here: an explicit population's own flags win, else
+       the trip's state — which the fixture stands in for with `opts.pet`. A
+       world that wants the dog figure must say a pet is coming, exactly as the
+       app requires; the kit's dog gear alone is NOT enough. */
+    _hasCompanionPet: draft => {
+      if (draft) {
+        if (draft.dogComing === true || draft.hasDog === true || draft.companionPet === true || draft.hasPet === true) return true;
+        if (Number(draft.petCount) > 0 || Number(draft.pets) > 0) return true;
+      }
+      return opts.pet === true;
+    },
     _isCarryItem: it => !!(it && it.isBackpack === true),
     _layer: it => ({ cls: (it && it.layer) || 'accessory' }),
     gearRowWeight: it => {
@@ -1156,13 +1168,16 @@ const run = async () => {
     ok(/@property --glm-zoom\{syntax:"<number>";inherits:true;/.test(SRC)
       && /@property --glm-face-dir\{syntax:"<angle>";inherits:true;/.test(SRC),
       'and the two the figures and the item walls DO read are registered as inheriting');
-    /* `inherits:false` is only safe while the rig is the SOLE reader: a
-       descendant that read one would silently get the initial value 0 and its
-       wall would stop following the light. Pinned as a COUNT so a second reader
-       fails here rather than rendering a wrong angle. */
-    ok((SRC.match(/var\(--glm-rx/g) || []).length === 1
-      && (SRC.match(/var\(--glm-ry/g) || []).length === 1,
-      'only the rig reads the non-inheriting angle properties, which is what makes inherits:false safe');
+    /* `inherits:false` is only safe while EVERY reader is also WRITTEN. There are
+       exactly TWO readers now: the rig's own transform, and `.glmpack-figures`,
+       which turns with it (user report: the figures were static). A reader that
+       was not written would silently get the initial value 0 \u2014 which is exactly
+       how a CSS-only fix for the figures would have been a no-op, because a
+       SIBLING cannot inherit the rig's non-inheriting property. Pinned as a
+       COUNT, and the corresponding `els.figures` write is pinned below. */
+    ok((SRC.match(/var\(--glm-rx/g) || []).length === 2
+      && (SRC.match(/var\(--glm-ry/g) || []).length === 2,
+      'exactly two readers of the non-inheriting angle properties \u2014 the two applyOrbit writes');
     /* The properties that genuinely must inherit are written ONLY ON CHANGE
        instead, so a drag frame cannot re-invalidate the widget to say nothing
        changed \u2014 zoom is constant through a drag, and the light flips once. */
@@ -1450,6 +1465,27 @@ const run = async () => {
     ok(/\.glmpack-figures\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the figure reads it');
     ok(/\.glmpack-figures\{[^}]*transform-origin:0 50%/.test(SRC),
       'growing AWAY from the pack on its anchor edge rather than through it');
+    /* AND THE FIGURES TURN WITH THE PACK. They are the rig's SIBLING, so they
+       inherited the zoom but stood frozen at every angle \u2014 the bag turned and
+       the body did not (user report: "the human and dog figures are static and
+       cannot rotate or zoom as the backpack").
+
+       THREE assertions, because any one alone is green over a frozen figure: the
+       CSS must read the rig's rotation vars, the pivot must be the PACK's axis
+       (not the layer's edge, which would swing the body across the bag), and
+       `applyOrbit` must WRITE the angle onto the figure layer \u2014 those vars are
+       registered `inherits:false`, so the rig's own per-frame write never
+       reaches a sibling and a CSS-only fix would have been a no-op. */
+    ok(/\.glmpack-figures\{[^}]*rotateX\(calc\(var\(--glm-rx,0\) \* 1deg\)\)rotateY\(calc\(var\(--glm-ry,0\) \* 1deg\)\)/.test(SRC),
+      'the figures layer carries the SAME rotateX/rotateY the rig does');
+    ok(/\.glmpack-figures\{[^}]*translateX\(calc\(-1 \* \(var\(--glm-bw,240px\) \/ 2 \+ 10px\)\)\)/.test(SRC)
+      && /\.glmpack-figures\{[^}]*translateX\(calc\(var\(--glm-bw,240px\) \/ 2 \+ 10px\)\)/.test(SRC),
+      'orbiting about the PACK\u2019s axis, not the layer\u2019s edge \u2014 the same `10px` gap `left` uses');
+    ok(/figures: root\.querySelector\('\.glmpack-figures'\)/.test(SRC),
+      'the scene memo resolves the figures layer, so the angle can be written to it');
+    ok(/if \(els\.figures\) \{\s*els\.figures\.style\.setProperty\('--glm-rx'/.test(SRC)
+      && /if \(els\.figures\) \{\s*els\.figures\.style\.setProperty\('--glm-rx'[\s\S]{0,200}?setProperty\('--glm-ry'/.test(SRC),
+      'and the orbit writes BOTH angles onto it \u2014 `inherits:false` means the rig\u2019s write cannot reach a sibling');
     /* Where there is no room for a body beside the pack, the figure is REMOVED
        rather than clipped: half a person, or a chip over the pack, is a worse
        answer than none \u2014 and the worn group in the list still carries the
@@ -1656,11 +1692,18 @@ const run = async () => {
   }
 
   /* ── 15b. the FIGURE puts each worn item ON the part of the body it is worn
-     on, and draws the companion when companion gear is in the kit ────────────
+     on, and draws the companion only when A PET IS ON THE TRIP ────────────────
      Two facts a weight-sorted rail could not state, and both are the point of
      the redesign: a boot belongs at the FEET and a hat at the HEAD (so the
      figure reads head-to-feet, not heaviest-to-lightest), and the kit's dog gear
      belongs on a dog rather than nowhere.
+
+     AND THE DOG IS THE TRIP'S CLAIM, NOT THE KIT'S (user report: "the dog should
+     only be shown if the user is bringing a pet companion to the trip"). The
+     figure draws a dog BESIDE THE PACK, which reads as "your dog is coming"; a
+     leash left in the kit from last time must not say that. So a world here
+     declares `pet: true`, and the `pet`-less cases below are the ones that pin
+     the gate.
 
      `dict: true` is what makes the SPOKEN region a real value here. With the
      default seam the region phrase collapses to its fallback, so a missing
@@ -1678,10 +1721,11 @@ const run = async () => {
       { name: 'Dog Coat', category: 'Companion', weight: 260, layer: 'dog', packZone: 'base' }
     ];
     const packed = {}; items.forEach((i) => { packed[i.name] = true; });
-    const w = makeWorld({ items, packed, dict: true });
+    const w = makeWorld({ items, packed, dict: true, pet: true });
     const m = w.buildModel();
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
     ok(m.wornCount === 6, 'the fixture carries six worn rows (' + m.wornCount + ')');
+    ok(m.hasPet === true, 'PRECONDITION: a pet is on this trip, so the dog MAY be drawn');
 
     /* EVERY REGION, read out of the HUMAN figure alone: the dog carries its own
        chip column, and a scan of the whole document would splice its regions
@@ -1719,8 +1763,10 @@ const run = async () => {
     ok(figh >= 250 && figh <= 330, 'the figure is sized from its own contents, capped (' + figh + 'px)');
     ok(figh > 250, 'and a two-on-the-torso, five-region stack really is taller than the floor');
 
-    /* THE COMPANION, and it appears because DOG GEAR IS IN THE KIT. */
-    ok(/class="glmpack-figure"[^>]*data-figure="companion"/.test(html), 'a companion is drawn when companion gear is in the kit');
+    /* THE COMPANION, and it appears because DOG GEAR IS PACKED **AND** A PET IS
+       COMING — both halves. */
+    ok(/class="glmpack-figure"[^>]*data-figure="companion"/.test(html),
+      'a companion is drawn when companion gear is packed and a pet is coming');
     /* The dog's box is read off DOG_SIL's OWN declaration: both silhouettes carry
        `viewBox`, and a search over the whole file \u2014 or over the rendered markup
        \u2014 has to guess which one it found. */
@@ -1758,13 +1804,28 @@ const run = async () => {
     ok((html.match(/data-figure="companion"[^>]*data-body="torso"/g) || []).length === 2,
       'the dog\u2019s gear is grouped in ONE region, because a packed row carries no body part');
 
-    /* A PACK WITH NO COMPANION GEAR draws no dog, even though the crew may have
-       a pet: the figure is keyed to the KIT, which is the decision. */
-    const noDog = makeWorld({ items: items.filter((i) => i.layer !== 'dog'), packed, dict: true });
+    /* NEITHER HALF ALONE DRAWS THE DOG.
+
+       (a) A pet is coming but nothing is packed for it: there is no companion
+       figure because there is nothing to attach to it. (b) Companion gear IS
+       packed but no pet is coming: the figure is GONE, which is the report this
+       pins — the old rule keyed the dog to the kit alone, so a stale leash drew
+       a dog on a trip the user was taking alone. */
+    const noDog = makeWorld({ items: items.filter((i) => i.layer !== 'dog'), packed, dict: true, pet: true });
     const ndm = noDog.buildModel();
     const ndh = noDog.bodyHtml(ndm, { zone: '', row: '', sort: 'zone', mode: 'both' });
     ok(ndm.wornCount === 6 && ndh.indexOf('data-figure="companion"') === -1,
-      'no dog gear in the kit → no dog drawn');
+      'a pet coming but no dog gear packed → no dog drawn');
+    const noPet = makeWorld({ items, packed, dict: true });
+    const npm = noPet.buildModel();
+    const nph = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(npm.hasPet === false, 'PRECONDITION: this world has no pet on the trip');
+    ok(nph.indexOf('data-figure="companion"') === -1,
+      'dog gear packed but NO pet on the trip → no dog drawn (the reported fix)');
+    ok(nph.indexOf('class="glmpack-figures"') !== -1, 'and the person is still drawn');
+    ok(nph.indexOf('data-figure="companion"') === -1
+      && /class="glmpack-item[^"]*"[^>]*data-row="Dog Harness"/.test(nph),
+      'the dog gear is still drawn in its zone \u2014 only the FIGURE is gated, not the row');
     ok(ndh.indexOf('class="glmpack-figures"') !== -1, 'but the person is still there');
     /* THE SCENE GROWS FOR THE DOG AND ONLY FOR THE DOG. Measured on the built
        scene before this: the dog sat 47px below the stage's bottom edge and
@@ -1805,7 +1866,7 @@ const run = async () => {
     const dogOnly = makeWorld({
       items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
         { name: 'Dog Harness', category: 'Companion', weight: 210, layer: 'dog', packZone: 'base' }],
-      packed: { 'Kestrel 48': true, 'Dog Harness': true }, dict: true
+      packed: { 'Kestrel 48': true, 'Dog Harness': true }, dict: true, pet: true
     });
     const dom = dogOnly.buildModel();
     const doh = dogOnly.bodyHtml(dom, { zone: '', row: '', sort: 'zone', mode: 'both' });
@@ -1824,7 +1885,7 @@ const run = async () => {
       items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
         { name: 'Dogwood Storm Jacket', category: 'Clothing', weight: 400, layer: 'shell', isWorn: true },
         { name: 'Dogwood Trekking Poles', category: 'Essentials', weight: 480, layer: 'nav', packZone: 'side' }],
-      packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true, 'Dogwood Trekking Poles': true }, dict: true
+      packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true, 'Dogwood Trekking Poles': true }, dict: true, pet: true
     });
     const ffm = falseFriend.buildModel();
     const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
@@ -1836,7 +1897,7 @@ const run = async () => {
       'it is an ordinary bag chip, drawn in its own zone beside the pack');
     ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'and the worn jacket is a worn chip on the person');
 
-    console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog when the kit has dog gear');
+    console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog only when a pet is coming');
   }
 
   /* ── 16. the CHECKS give DIFFERENT advice for the two failures ────────────
