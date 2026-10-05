@@ -342,7 +342,7 @@ Dashboard Achievements widget and Achievements inspector panel.
 
 Dashboard Sponsor widget displaying sponsored gear recommendations.
 
-**Suggestions:** disclose sponsorship consistently, respect reduced motion, and provide a data-saver/offline placeholder rather than repeatedly fetching media. Sponsor cards now disclose sponsored recommendations and that media may be unavailable offline; data-saver-specific media suppression remains open.
+**Suggestions:** disclose sponsorship consistently, respect reduced motion, and provide a data-saver/offline placeholder rather than repeatedly fetching media. Sponsor cards disclose sponsorship through the SPONSORED pill and the card's accessible name; the per-card "media may be unavailable offline" status line was removed (user request), so data-saver-specific media suppression remains fully open.
 
 ### Weather and environment
 
