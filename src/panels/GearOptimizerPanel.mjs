@@ -5519,9 +5519,17 @@
       { key: 'recommended', icon: '✨', label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
       { key: 'ultralight', icon: '🪶', label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
     ];
+    // The hero states the ACTIVE strategy, because the setter itself lives in
+    // the ⋯ popover: without it the panel gave no hint which of the three was
+    // in force unless the user opened the options (user request). Reuses the
+    // same `strategyUsed` wording the pack-summary modal already speaks, so
+    // the feature names the strategy ONE way, and falls back to the first
+    // option if a persisted mode ever stops matching the table above.
+    var activeModeOption = modeOptions[0];
     for (var mo = 0; mo < modeOptions.length; mo++) {
       var modeOption = modeOptions[mo];
       var modeActive = _mode === modeOption.key;
+      if (modeActive) activeModeOption = modeOption;
       modeButtonsHtml += '<button type="button" class="gop-mode-btn gop-mode-now gop-mode-now--' + modeOption.key + (modeActive ? ' active' : '') + '"' +
         (modeActive ? ' id="gop-mode-now" aria-pressed="true"' : ' aria-pressed="false"') +
         ' data-mode="' + modeOption.key + '">' + modeOption.icon + ' ' + _esc(modeOption.label) + '</button>';
@@ -5602,6 +5610,13 @@
             '<div class="gop-hero-title-group">' +
               '<div class="gop-hero-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
               '<div class="gop-hero-subtitle">' + _t('panel.gearOptimizer.subtitle', 'Multi-season layering matrix &amp; adaptive gap solver') + '</div>' +
+              // Which strategy is in force, always visible. Plain text, not a
+              // control: the three real buttons stay in the ⋯ popover, so this
+              // states state instead of pretending to be a switch.
+              '<div class="gop-hero-strategy gop-hero-strategy--' + _escAttr(activeModeOption.key) + '" id="gop-hero-strategy" data-gop-strategy="' + _escAttr(activeModeOption.key) + '">' +
+                activeModeOption.icon + ' ' +
+                _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}').replace('{mode}', _esc(activeModeOption.label)) +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div class="gop-hero-actions">' +

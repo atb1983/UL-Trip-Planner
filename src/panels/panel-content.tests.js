@@ -11869,6 +11869,14 @@ async function runTests() {
         const b = slot.querySelector('#gop-mode-now');
         return b ? String(b.textContent || '') : '';
       };
+      // The hero STATES the active strategy: the setter lives in the ⋯
+      // popover, so without this line the panel never told the user which of
+      // the three modes was in force.
+      const heroStrategy = () => {
+        const h = slot.querySelector('#gop-hero-strategy');
+        if (!h) return { key: null, text: '' };
+        return { key: h.getAttribute('data-gop-strategy'), text: String(h.textContent || '') };
+      };
       t.assert(slot.querySelector('#gop-mode-now') !== null
         && slot.querySelector('#gop-mode-now').tagName === 'BUTTON'
         && slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
@@ -11876,6 +11884,8 @@ async function runTests() {
         'the mode note banner names the default Manual mode (the mode STATE stays visible even though its switch moved into the options popover)');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
+      t.assert(heroStrategy().key === 'manual' && heroStrategy().text.indexOf('Manual') !== -1,
+        'the hero names the active strategy on load (got "' + heroStrategy().text + '")');
       const ovBtn = slot.querySelector('#gop-overflow-btn');
       ovBtn.dispatchEvent(evt('click', { target: ovBtn }));
       const ovPop = slot.querySelector('#gop-overflow-popover');
@@ -11891,6 +11901,8 @@ async function runTests() {
         'the mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
         '⋯ popover closes after mode select');
+      t.assert(heroStrategy().key === 'recommended' && heroStrategy().text.indexOf('Recommended') !== -1,
+        'the hero follows the switch to Recommended (got "' + heroStrategy().text + '")');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-mode="ultralight"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="ultralight"]') }));
       t.assert(slot.querySelector('.gop-b-feather') === null,
@@ -11900,6 +11912,8 @@ async function runTests() {
         'the mode control follows the switch to Ultralight (got "' + badgeTxt() + '")');
       t.assert(slot.querySelectorAll('.gop-tg-any').length === 0,
         'Ultralight hides the pinned any-temp group');
+      t.assert(heroStrategy().key === 'ultralight' && heroStrategy().text.indexOf('Ultralight') !== -1,
+        'the hero follows the switch to Ultralight (got "' + heroStrategy().text + '")');
       const modeNote = slot.querySelector('#gop-mode-note');
       t.assert(modeNote !== null && !modeNote.hasAttribute('hidden'),
         'Ultralight shows the mode-note banner');
@@ -11910,6 +11924,8 @@ async function runTests() {
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
         && badgeTxt().indexOf('Manual') !== -1,
         'primary mode control follows the switch back to Manual (got "' + badgeTxt() + '")');
+      t.assert(heroStrategy().key === 'manual' && heroStrategy().text.indexOf('Manual') !== -1,
+        'the hero follows the switch back to Manual (got "' + heroStrategy().text + '")');
       const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
       const manualNote = slot.querySelector('#gop-mode-note');
       t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
