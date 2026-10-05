@@ -2929,6 +2929,72 @@ async function runTests() {
       'tapping the card opens the Trip Dialer full panel (got ' + JSON.stringify(opened) + ')');
   });
 
+  // User report: "I updated the start trip time but the trip dialer and
+  // companion is not updated." The card is rendered ONCE at mount from the
+  // draft read then, and localState writes do NOT fire `storage` in the tab
+  // that wrote them — so a new departure needed a panel close/reopen. The card
+  // must re-read the draft when the writing surface announces `at:draft_saved`.
+  // Behavioural, not a call count: the stub renderer renders the draft's own
+  // startDate, so the assertion is on the copy the user reads.
+  await tester.group('a trip-start change refreshes the companion card in place', (t) => {
+    const seedDraft = { name: 'Sierra Loop', origin: 'Sierra', startDate: '2026-04-10T06:00', durationDays: 2 };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify(seedDraft) } });
+    sb.sandbox.window.TripDialerCompanionCard = {
+      collect: function (draft) { return { draft: draft }; },
+      render: function (params) {
+        const d = (params && params.draft) || {};
+        return '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
+          + '<div class="br-card-head"><span class="br-card-title">Trip Dialer</span>'
+          + '<button type="button" class="br-card-toggle" aria-expanded="true">▾</button></div>'
+          + '<div class="br-card-sep"></div>'
+          + '<div class="br-tp-departs">Departs ' + String(d.startDate || '') + '</div></div>';
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The host window listener registry. Installed AFTER the module is
+    // evaluated but BEFORE the mount: the wiring is read at mount time, and
+    // this sandbox's default window has no addEventListener at all (so the
+    // companion host had no way to hear anything).
+    const winListeners = {};
+    sb.sandbox.window.addEventListener = function (type, fn) {
+      (winListeners[type] = winListeners[type] || []).push(fn);
+    };
+    sb.sandbox.window.removeEventListener = function (type, fn) {
+      const arr = winListeners[type] || [];
+      const i = arr.indexOf(fn);
+      if (i !== -1) arr.splice(i, 1);
+    };
+    const slot = buildMockSlot();
+    const host = { innerHTML: '' };
+    slot._els['.atf-companion-host'] = host;
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+
+    t.assert(slot._innerHTML.indexOf('Departs 2026-04-10T06:00') !== -1,
+      'the mount renders the stored departure');
+    t.assert(typeof (winListeners['at:draft_saved'] || [])[0] === 'function',
+      'the companion host subscribes to the draft-saved announcement');
+
+    // The start is updated by the writing surface (Trip Dialer Set-now /
+    // Shift-start, the FULL banner, or the Weather Timeline apply).
+    sb.storage['td_shell_designer_draft'] = JSON.stringify(
+      Object.assign({}, seedDraft, { startDate: '2026-04-11T07:30' }));
+    (winListeners['at:draft_saved'] || []).slice().forEach((fn) => fn({}));
+
+    t.assert(host.innerHTML.indexOf('Departs 2026-04-11T07:30') !== -1,
+      'the card re-reads the draft and shows the new departure (got: ' + host.innerHTML + ')');
+    t.assert(host.innerHTML.indexOf('2026-04-10T06:00') === -1,
+      'the stale departure is gone');
+    t.assert(host.innerHTML.indexOf('br-card-toggle') !== -1,
+      'the re-render keeps the card chrome (innerHTML replacement)');
+
+    // Unmount releases the listener (AGENTS.md §6.2 panel cleanup).
+    const before = (winListeners['at:draft_saved'] || []).length;
+    sb.sandbox.window.unmountActiveTripFull(slot);
+    const after = (winListeners['at:draft_saved'] || []).length;
+    t.assert(after === before - 1,
+      'unmount removes the companion listener (before ' + before + ', after ' + after + ')');
+  });
+
   await tester.group('Trip Status: planned return + trip-window progress bar (user request)', (t) => {
     const startMs = Date.now() - 6 * 3600000;
     const startIso = (() => {

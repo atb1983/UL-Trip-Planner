@@ -279,6 +279,30 @@ globalThis.tdApplyStartISO = function tdApplyStartISO(canvasEl, iso) {
   tdScheduleInspectorRefresh(canvasEl);
 };
 
+// The ONE announcement for "the deployed trip draft was written on THIS tab".
+//
+// Why an explicit event at all: `localStorage` fires `storage` only in OTHER
+// tabs, so a same-tab draft write is invisible to every reader on this tab.
+// The Trip Dialer widget and the Trip Prep companion card (BriefingPanel +
+// the Active Trip companion host) already subscribe to `at:draft_saved`;
+// nothing dispatched it, so every in-place start-time editor — this file's
+// tdFixPastStart, the Trip Dialer widget's Set-now / Shift-start actions, the
+// Trip Dialer FULL banner, and the Weather Timeline's depart/return apply —
+// left those surfaces showing the OLD departure (user report: changing the
+// start trip time did not update the Trip Dialer or the companion card).
+//
+// Owner: js/views/trip-designer/starting.mjs, loaded through mount.mjs which
+// the shell imports at boot, so the seam exists on every surface. Callers must
+// stay guarded (`typeof window.tdAnnounceDraftSaved === 'function'`).
+// Removal target: delete once the deployed draft has one observable store and
+// its readers subscribe to that instead of to a DOM event.
+globalThis.tdAnnounceDraftSaved = function tdAnnounceDraftSaved(detail) {
+  try {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+    window.dispatchEvent(new window.CustomEvent('at:draft_saved', { detail: detail || null }));
+  } catch (_) { /* never let the announcement break the write it describes */ }
+};
+
 globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
   var now = new Date(Date.now() + 5 * 60 * 1000);
   var pad = function (n) { return String(n).padStart(2, '0'); };
@@ -324,6 +348,10 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
       if (typeof tdRefreshRangePillLabel === 'function') tdRefreshRangePillLabel(cEl);
       if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
       if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
+    }
+    // The start changed on this tab — tell the surfaces that render it.
+    if (typeof tdAnnounceDraftSaved === 'function') {
+      tdAnnounceDraftSaved({ source: 'fix-start', startDate: nowIso, startTime: timeStr });
     }
     if (typeof window !== 'undefined') {
       var toastFn = (typeof window.globalShowToast === 'function')

@@ -681,8 +681,14 @@ function _setStartToNow() {
   try {
     if (typeof window.tdFixPastStart === 'function') window.tdFixPastStart();
   } catch (_) {}
+  // Announce the same-tab draft write so the Trip Dialer widget, the Trip
+  // Prep card and the Active Trip companion card all re-read the departure.
+  // This replaces a call to `window.globalRefreshActiveTripView`, which is
+  // defined nowhere in the tree (the guard was always false).
   try {
-    if (typeof window.globalRefreshActiveTripView === 'function') window.globalRefreshActiveTripView();
+    if (typeof window !== 'undefined' && typeof window.tdAnnounceDraftSaved === 'function') {
+      window.tdAnnounceDraftSaved({ source: 'trip-dialer-full-set-now', startDate: nowIso, startTime: timeStr });
+    }
   } catch (_) {}
   try {
     if (typeof window.showToast === 'function') window.showToast('Start time set to now (' + timeStr + ')');

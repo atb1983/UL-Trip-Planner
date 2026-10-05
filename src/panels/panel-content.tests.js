@@ -3946,6 +3946,63 @@ async function runTests() {
     });
   });
 
+  // ─── Trip-start writers announce the same-tab draft write ───────────
+  // User report: "I updated the start trip time but the trip dialer and
+  // companion is not updated." Every in-place start editor writes
+  // `td_shell_designer_draft` straight to localStorage, and a same-tab write
+  // fires NO `storage` event — so the two hosts that already subscribe to
+  // `at:draft_saved` stayed stale, because nothing dispatched it. The
+  // RECEIVER side is proven behaviourally in BriefingPanel.tests.js and
+  // ActiveTripFullWidget.tests.js (mount → announce → the card shows the new
+  // departure); here the producer half and the host wiring are pinned.
+  await tester.group('Trip start: every writer announces at:draft_saved; every host refreshes', (t) => {
+    const designerDir = path.join(__dirname, '..', '..', 'js', 'views', 'trip-designer');
+    const startingSrc2 = readSrc(path.join(designerDir, 'starting.mjs'), 'utf8');
+    const widgetDir = path.join(__dirname, '..', 'views', 'widgets');
+
+    // ONE seam, and it dispatches the event name the hosts already watch.
+    t.assert(/globalThis\.tdAnnounceDraftSaved\s*=\s*function/.test(startingSrc2),
+      'starting.mjs publishes the one draft-save announcement seam');
+    t.assert(/dispatchEvent\(new window\.CustomEvent\('at:draft_saved'/.test(startingSrc2),
+      'the seam dispatches at:draft_saved (not a new event name the hosts do not know)');
+    t.assert(/tdAnnounceDraftSaved\(\{ source: 'fix-start'/.test(startingSrc2),
+      'tdFixPastStart — the companion card\'s own "update it" remedy — announces its write');
+
+    // Every OTHER in-place start writer (Set-now / Shift-start / the FULL
+    // banner / the Weather Timeline apply) calls the same seam. The count is
+    // asserted, not just presence: TripDialerWidget owns TWO start writers.
+    const writers = [
+      { rel: path.join(widgetDir, 'TripDialerWidget.mjs'), calls: 2 },
+      { rel: path.join(widgetDir, 'TripDialerFullWidget.mjs'), calls: 1 },
+      { rel: path.join(widgetDir, 'WeatherTimelineWidget.mjs'), calls: 1 },
+    ];
+    writers.forEach((w) => {
+      const src2 = readSrc(w.rel, 'utf8');
+      const calls = (src2.match(/window\.tdAnnounceDraftSaved\(/g) || []).length;
+      t.assert(calls >= w.calls,
+        path.basename(w.rel) + ' announces its start write through the shared seam (calls: ' + calls + ', expected >= ' + w.calls + ')');
+      // The dead seam it replaced: an undefined global whose guard could only
+      // ever be false, so the refresh it promised never ran.
+      t.assert(!/window\.globalRefreshActiveTripView\s*\(/.test(src2),
+        path.basename(w.rel) + ' no longer calls the undefined globalRefreshActiveTripView');
+    });
+
+    // Hosts: the Trip Dialer widget + the Briefing card already subscribed;
+    // the Active Trip companion host is the one that had NO refresh path at all.
+    ['BriefingPanel.mjs', path.join(widgetDir, 'TripDialerWidget.mjs')].forEach((rel) => {
+      const hostSrc = readSrc(path.isAbsolute(rel) ? rel : path.join(__dirname, rel), 'utf8');
+      t.assert(/window\.addEventListener\('at:draft_saved', onSync\)/.test(hostSrc)
+        && /window\.removeEventListener\('at:draft_saved', slotEl\.__\w+SyncHandler\)/.test(hostSrc),
+        path.basename(rel) + ' subscribes to at:draft_saved AND unsubscribes on cleanup');
+    });
+    const atfSrc2 = readSrc(path.join(widgetDir, 'ActiveTripFullWidget.mjs'), 'utf8');
+    t.assert(/window\.addEventListener\('at:draft_saved', compListener\)/.test(atfSrc2)
+      && /window\.removeEventListener\('at:draft_saved', compListener\)/.test(atfSrc2),
+      'ActiveTripFullWidget wires the companion host to at:draft_saved and releases it on cleanup');
+    t.assert(/compHost\.innerHTML = fresh/.test(atfSrc2) && /_companionCardHtml\(_getDraft\(\)/.test(atfSrc2),
+      'the companion refresh RE-READS the draft and re-renders the card in place');
+  });
+
   // ─── ProfilePanel single-name persistence (user request) ───────────
   // The username+profile-name duality is gone: the profile edit saves ONE
   // name, syncs the local identity caches (displayName AND username so no

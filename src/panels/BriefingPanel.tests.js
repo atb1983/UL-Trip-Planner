@@ -297,6 +297,49 @@ async function runTests() {
       'the refresh went through the canonical renderer, not a local fallback');
   });
 
+  await tester.group('Changing the trip start refreshes the Trip Prep card', (t) => {
+    // User report: "I updated the start trip time but the trip dialer and
+    // companion is not updated." The card renders the draft's departure on
+    // every render, so this assertion is on the copy the user reads — if the
+    // refresh does not happen the stale departure is still on screen.
+    const holder = {};
+    const departsRenderer = {
+      render() {
+        let departs = '';
+        try {
+          const raw = holder.win ? holder.win.localStorage.getItem('td_shell_designer_draft') : null;
+          if (raw) departs = String((JSON.parse(raw) || {}).startDate || '');
+        } catch (_) { /* treat as unset */ }
+        return '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1" ' + CANONICAL_MARK + '>'
+          + '<span class="br-card-sub">Departs ' + departs + '</span></div>';
+      },
+      collect() { return {}; },
+    };
+    const sb = buildSandbox({
+      companionRenderer: departsRenderer,
+      storage: { td_shell_designer_draft: JSON.stringify({ origin: 'Boulder', startDate: '2099-05-01T07:00' }) },
+    });
+    holder.win = sb.window;
+    const slot = buildMockSlot(sb.window);
+    sb.window.BriefingPanel.mount(slot, {});
+    t.assert(slot._innerHTML.indexOf('Departs 2099-05-01T07:00') !== -1,
+      'precondition: the card shows the stored departure');
+
+    // What a start writer does on a same-tab edit: write the draft, then
+    // announce. `storage` is deliberately NOT fired — it never reaches the
+    // tab that wrote, which is the whole reason the card went stale.
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Boulder', startDate: '2099-05-02T06:30' }));
+    sb._fireWindow('at:draft_saved', {});
+
+    t.assert(slot._innerHTML.indexOf('Departs 2099-05-02T06:30') !== -1,
+      'the card re-reads the draft and shows the new departure');
+    t.assert(slot._innerHTML.indexOf('2099-05-01T07:00') === -1,
+      'the stale departure is gone');
+    t.assert(slot._innerHTML.indexOf(CANONICAL_MARK) !== -1,
+      'the refresh went through the canonical renderer, not a local fallback');
+  });
+
   await tester.group('Activation is delegated so it survives the node swap (D2)', (t) => {
     const renderer = canonicalRenderer();
     const sb = buildSandbox({ companionRenderer: renderer });

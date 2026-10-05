@@ -4508,6 +4508,43 @@ function mountActiveTripFull(slotEl, props) {
       };
     }
   } catch (_) { /* best-effort — slot may be absent in stubs */ }
+
+  // Trip Dialer companion card re-render on a same-tab draft write (user
+  // report: the trip start was updated but the card kept the OLD departure).
+  // The card is rendered ONCE at mount from the draft/state read above, and
+  // `storage` never fires in the tab that wrote the draft, so without this
+  // the only way to see a new start here was to close and reopen the panel.
+  // Same signal the Briefing host watches; the render is re-read, not cached.
+  try {
+    var compHost = (slotEl.querySelector && typeof slotEl.querySelector === 'function')
+      ? slotEl.querySelector('.atf-companion-host') : null;
+    if (compHost && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      var compListener = function () {
+        try {
+          if (!compHost || typeof compHost.innerHTML === 'undefined') return;
+          var fresh = _companionCardHtml(_getDraft() || {}, _getTripState(), _getWeather());
+          // No renderer / disabled plugin ⇒ leave the host exactly as it is;
+          // blanking it would delete a card the user is currently reading.
+          if (!fresh) return;
+          compHost.innerHTML = fresh;
+          // innerHTML drops the card's toggle + activation listeners, so the
+          // re-render is followed by the same wiring the mount performed.
+          _wireCompanionCard(slotEl);
+        } catch (_) { /* best-effort — a failed re-render never breaks the panel */ }
+      };
+      window.addEventListener('at:draft_saved', compListener);
+      window.addEventListener('td:trip-changed', compListener);
+      var _prevCompCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
+      slotEl.__atfCleanup = function () {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          try { window.removeEventListener('at:draft_saved', compListener); } catch (_) {}
+          try { window.removeEventListener('td:trip-changed', compListener); } catch (_) {}
+        }
+        if (typeof _prevCompCleanup === 'function') { try { _prevCompCleanup(); } catch (_) {} }
+        slotEl.__atfCleanup = null;
+      };
+    }
+  } catch (_) { /* best-effort — slot may be absent in stubs */ }
 }
 
 function unmountActiveTripFull(slotEl) {
