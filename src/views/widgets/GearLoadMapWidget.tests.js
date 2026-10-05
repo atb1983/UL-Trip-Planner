@@ -2672,8 +2672,10 @@ const run = async () => {
       'the layering chip overrides outrank `.glmpack-bodychip` on specificity, not on source order');
     ok(/\.glm-lay \.glm-lay-chip::after\{display:none;\}/.test(SRC),
       'and the leader line is off: in the stack there is no silhouette to lead back to');
-    ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;/.test(SRC),
-      'the shared figure renderer is given its own width budget, so it works outside the stage');
+    ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:84px;--glm-chipw:92px;/.test(SRC),
+      'the Layering tab re-draws the same body figure at a larger scale, with its chips stacked as a row');
+    ok(/--glm-rgap:6px;--glm-fgap:6px;/.test(SRC),
+      'the shared chip-count scale (6px leader gap, 6px chip gap) is untouched — the figure and its chips still pack the same way');
 
     const esAt = DICT_TEXT.indexOf("'widget.gearPack.loadmap.title': 'Mapa de carga'");
     const esBlock = esAt === -1 ? '' : DICT_TEXT.slice(esAt);

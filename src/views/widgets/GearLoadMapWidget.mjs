@@ -2463,9 +2463,20 @@ function injectGearLoadMapStyles(doc) {
        column read these four, and the figure computes its height into
        `--glm-figh` itself. Supplying them is what lets the SAME figure renderer
        stand outside the stage, whose `--glm-hudband`-driven box is orbit chrome
-       rather than part of the drawing. */
-    '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;' +
-      'display:flex;flex-direction:column;gap:6px;min-width:0;max-width:180px;} ' +
+       rather than part of the drawing.
+
+       On the Layering tab the card has room to spare (no pack scene, no gutter
+       column), so the repeat re-draws the same human ON THE BODY at a larger
+       scale here than the pack tab's 56px. The column grows; the chip column
+       grows with it by the SAME 6px gap that packs the chips on the body; and
+       the chips themselves stack HORIZONTALLY in the block, so a short trip's
+       step with three worn items is a row, not three full-height chips.
+       `--glm-figh` is the block's OWN height, computed by `figureHeight` from
+       the worn rows' region count, so it grows with the body — a trip that
+       wears torso + legs + feet reads taller than one that wears torso only,
+       and a bare body still reads at the corridor width. */
+    '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:84px;--glm-chipw:92px;' +
+      'display:flex;flex-direction:column;gap:6px;min-width:0;} ' +
     '.glm-lay-main{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
     '.glm-lay-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--glm-mute,#94a3b8);} ' +
     '.glm-lay-steps{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
@@ -2477,13 +2488,15 @@ function injectGearLoadMapStyles(doc) {
     '.glm-lay-title{margin:0;font-size:12px;font-weight:800;color:var(--glm-fg);} ' +
     '.glm-lay-sub{font-weight:600;color:var(--glm-mute,#94a3b8);} ' +
     '.glm-lay-grp{display:flex;gap:8px;align-items:flex-start;min-width:0;} ' +
-    '.glm-lay-gl{flex:0 0 58px;padding-top:5px;font-size:9px;font-weight:800;letter-spacing:.07em;' +
+    '.glm-lay-gl{flex:0 0 52px;padding-top:5px;font-size:9px;font-weight:800;letter-spacing:.07em;' +
       'text-transform:uppercase;color:var(--glm-dim);} ' +
-    '.glm-lay-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0;} ' +
-    /* A layering chip reads as a row chip, not as a chip on a figure: no leader
-       line (there is no silhouette to lead back to in the stack) and
-       left-aligned like the list rows it stands beside. The 44px height is
-       `.glmpack-bodychip`'s and stays.
+    /* The chips inside a layering step read as a ROW (worn on body, or in the
+       bag), not as chips on a figure: no leader line, and the column the map
+       rows use rather than the chip column the body reads. A step is one idea
+       per line, so its chips flow across the available width — even a short
+       trip with three worn items is one row, not three full-height chips.
+       The 44px height stays `.glmpack-bodychip`'s, and it is the only height a
+       chip can be (the map counts every chip by its toggle).
 
        SCOPED TO `.glm-lay`, and that is not decoration: a layering chip carries
        BOTH classes, `.glmpack-bodychip` SHIPS LATER in this same stylesheet
@@ -2491,9 +2504,14 @@ function injectGearLoadMapStyles(doc) {
        later rule wins — so a single-class `.glm-lay-chip` override would be
        silently dead and every chip would take a whole row. Two classes outrank
        one wherever either rule moves. */
-    '.glm-lay .glm-lay-chip{flex:0 1 auto;width:auto;min-width:96px;max-width:100%;' +
-      'align-items:flex-start;justify-content:flex-start;text-align:left;font-size:9.5px;padding:4px 7px;} ' +
+    '.glm-lay .glm-lay-chip{flex:0 0 auto;width:auto;min-width:110px;max-width:100%;' +
+      'align-items:center;justify-content:flex-start;text-align:left;font-size:10px;padding:4px 8px;' +
+      'gap:6px;height:44px;} ' +
     '.glm-lay .glm-lay-chip::after{display:none;} ' +
+    /* The chip column itself stops at 92px (the chip column); outside it the
+       step chips already stack, so only the figure's chips scroll, and only
+       when the body is taller than the card. */
+    '.glm-lay .glm-lay-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0;} ' +
     '.glm-lay-none{margin:0;font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
     /* One column when the two stop fitting side by side, at the same breakpoint
        the dialog body itself uses, so the figure never squeezes the stack. */
@@ -2508,8 +2526,8 @@ function injectGearLoadMapStyles(doc) {
     '.glm-legend b{color:var(--glm-dim);font-weight:600;} ' +
     '.glm-sort{display:flex;gap:6px;margin-bottom:8px;} ' +
     /* `.glm-list` owns the height cap (below the sort control), because the cap has
-   to sit above the GROUPS: no single group reaches 44vh on its own, so a
-   per-group cap never engaged and the groups summed past the card. */
+    to sit above the GROUPS: no single group reaches 44vh on its own, so a
+    per-group cap never engaged and the groups summed past the card. */
 '.glm-list{max-height:44vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;} ' +
 '.glm-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;} ' +
     
