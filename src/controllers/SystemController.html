@@ -177,6 +177,7 @@
           <button type="button" class="ul-cta ul-cta--warning" onclick="if(typeof globalHardReset === 'function') globalHardReset()">🧹 Clear Cache &amp; Reload</button>
           <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">Reload App</button>
           <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorContext())">🐛 Report Bug</button>
+          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
         </div>
 
         <!-- Non-developer action row. -->
@@ -187,6 +188,7 @@
         <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
           <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorMessage())">🐛 Report Bug</button>
           <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">🔄 Reload App</button>
+          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
         </div>
       </div>`;
 
@@ -205,16 +207,26 @@
       icon: '🛠️',
       title: 'Something went wrong',
       // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
-      // flag). The server error dialog is fully unclosable — the X
-      // close button is hidden, the backdrop click is locked, AND
-      // the global ESC handler skips this modal via the
-      // data-no-close attribute (set in js/shared-modal/core.mjs).
-      // The user MUST act via the action buttons below (Copy Error /
-      // Clear Cache & Reset / Reload / Report Bug). The "copy error"
-      // success toast renders ABOVE the dialog (z-index bumped in
-      // src/styles/Styles.html from 10002 → 200000) so the user gets visible
-      // confirmation of the clipboard write.
+      // flag). The X close button is hidden and the backdrop click is
+      // locked, so a stray click outside the card never drops the
+      // diagnostic context mid-investigation.
+      //
+      // ESC still closes it (`escapeClose`), and the Dismiss button
+      // below closes it. That is deliberate and it is a BUG FIX, not a
+      // relaxation: this overlay is `position:fixed` across the whole
+      // viewport with pointer-events:auto, so while it is up it eats
+      // EVERY click in the app. With no ✕, no backdrop dismissal and an
+      // ESC handler that skipped it, one transient RPC failure turned the
+      // entire UI into a dead screen — measured in a real browser: the
+      // Active Trip Camp Checklist button was completely inert behind this
+      // dialog, and the only exits were Copy Error, Clear Cache & Reload,
+      // Reload App and Report Bug.
+      //
+      // The "copy error" success toast renders ABOVE the dialog (z-index
+      // bumped in src/styles/Styles.html from 10002 → 200000) so the user
+      // gets visible confirmation of the clipboard write.
       noClose: true,
+      escapeClose: true,
       bodyHtml: bodyHtml,
       fullscreen: false
     });

@@ -199,6 +199,23 @@
  *                                    Default false preserves the standard
  *                                    modal UX for the ~47 shared-modal
  *                                    callers.
+ * @param {boolean} [opts.escapeClose] — escape hatch OUT of noClose:
+ *                                    a noClose modal that also sets this
+ *                                    is closable with ESC. A noClose
+ *                                    overlay is `position:fixed` across
+ *                                    the whole viewport with
+ *                                    pointer-events:auto, so it eats
+ *                                    EVERY click in the app; one whose
+ *                                    only exits are its own buttons turns
+ *                                    any transient failure into a dead
+ *                                    screen (measured: the Camp Checklist
+ *                                    button was inert behind
+ *                                    `smc-server-error`, which had no ✕,
+ *                                    no backdrop dismissal, and an ESC
+ *                                    handler that skipped it). Set this
+ *                                    where the dialog MUST stay up until
+ *                                    acknowledged, but must never be a
+ *                                    trap.
  * @returns {string} overlay+card HTML string (one root div).
  */
 function globalRenderSharedModal(opts) {
@@ -460,6 +477,13 @@ function globalShowSharedModal(opts) {
     try { overlay.setAttribute('data-no-close', 'true'); } catch (_) { /* non-fatal */ }
   }
 
+  // Opt-in escape hatch OUT of noClose. The attribute (not a closure or a
+  // window Set) keeps the contract where the ESC handler already looks for
+  // it — the DOM node — so the two decisions cannot drift.
+  if (opts.escapeClose) {
+    try { overlay.setAttribute('data-escape-close', 'true'); } catch (_) { /* non-fatal */ }
+  }
+
   // Delegated click handler — bound to the OVERLAY so any descendant
   // matching the data-action selectors fires without per-element
   // listeners (which would be lost when the body is re-rendered).
@@ -558,7 +582,8 @@ function globalShowSharedModal(opts) {
       const _localDoc = document;
       const _parentDoc = (window.parent && window.parent.document) ? window.parent.document : null;
       const _topOverlay = _localDoc.getElementById(topId) || (_parentDoc ? _parentDoc.getElementById(topId) : null);
-      if (_topOverlay && _topOverlay.getAttribute('data-no-close') === 'true') return;
+      if (_topOverlay && _topOverlay.getAttribute('data-no-close') === 'true'
+          && _topOverlay.getAttribute('data-escape-close') !== 'true') return;
     } catch (_) { /* non-fatal — fall through to close */ }
     try { globalCloseSharedModal(topId); } catch (e) { console.warn('[shared-modal] esc close failed', e); }
   };

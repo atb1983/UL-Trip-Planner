@@ -1275,6 +1275,7 @@
           <button type="button" class="ul-cta ul-cta--warning" onclick="if(typeof globalHardReset === 'function') globalHardReset()">🧹 Clear Cache &amp; Reload</button>
           <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">Reload App</button>
           <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorContext())">🐛 Report Bug</button>
+          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
         </div>
 
         <!-- Non-dev toggle: hides technical details by default, reveals on click. -->
@@ -1284,6 +1285,7 @@
         <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
           <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorMessage())">🐛 Report Bug</button>
           <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">🔄 Reload App</button>
+          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
         </div>
         <!-- Source-context: resolved synchronously after the overlay mounts.
              Shows ~5 lines of built-output source around the error line number,
@@ -1309,6 +1311,15 @@
       // drops the diagnostic context mid-investigation. ESC still
       // closes via the global keydown handler. No-op modal flag
       // defined in js/shared-modal/core.mjs:globalShowSharedModal.
+      //
+      // The Dismiss button in the rows above is the second way out, and it
+      // is mandatory, not a nicety: this overlay covers the viewport with
+      // pointer-events:auto, so it swallows every click in the app until it
+      // is gone. NOTE this copy is shadowed at runtime by the
+      // same-named function in src/controllers/SystemController.html (a
+      // later declaration wins) — that one sets noClose, which is why the
+      // measured live behaviour had no ✕ and an ESC-skipped dialog. Both
+      // copies carry the Dismiss button so neither can be a dead end.
       noBackdropClose: true,
       bodyHtml: bodyHtml,
       fullscreen: false
