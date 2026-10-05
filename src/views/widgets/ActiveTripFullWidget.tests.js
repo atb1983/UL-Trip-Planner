@@ -3643,6 +3643,65 @@ async function runTests() {
       'the card never mounts the map panel itself — the shared seam is the one opener');
   });
 
+  await tester.group('gear pane: a row shows the ITEM\'s icon, never a generic one', (t) => {
+    // User request: "make sure we use the right icons not just generic ones for
+    // the items". The pane had no icon resolver at all — the dead-weight
+    // injection stamped a 🎒 in front of every packed row, so a parka, a tent, a
+    // filter and a stove all claimed to be backpacks.
+    //
+    // The visual is the pack's ONE resolver, `_itemVisual`: a stored photo
+    // first, then the item's own emoji, then a keyword thumb on the name, then
+    // the category glyph. That is the same call the Gear Pack card, the Packed
+    // Items Summary and the optimizer's cells make, so one item cannot wear two
+    // pictures in two places.
+    const sb = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Down Parka', category: 'Clothing', weight: 450 },
+          { name: 'Osprey Kestrel 38', category: 'Backpack', weight: 890, photo: 'https://cdn.example.com/pack.jpg' },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Down Parka': true, 'Osprey Kestrel 38': true }),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+
+    t.assert(/<span class="atf-gear-ico" aria-hidden="true">/.test(html),
+      'each row carries its own icon box, marked decorative beside the visible name');
+    t.assert(/atf-gear-ico[^>]*>\s*<img class="atf-gear-thumb" src="https:\/\/cdn\.example\.com\/pack\.jpg"/.test(html),
+      "an item with a stored photo draws the PHOTO (the resolver's first choice)");
+    t.assert(/data-visual-fallback="[^"]+" alt=""/.test(html),
+      'and the glyph rides along as the fallback for a photo that 404s');
+    t.assert(html.indexOf('>🎒</span>') === -1,
+      'no row is stamped with the generic 🎒 any more');
+    t.assert(html.indexOf('data-visual-fallback') !== -1
+      && /addEventListener\('error',[\s\S]{0,400}data-visual-fallback/.test(mjsSrc.slice(mjsSrc.indexOf("// A closet photo can 404"))),
+      'a dead photo falls back to the item\'s own glyph (the same seam the Gear Pack card binds)');
+
+    // The resolver is imported, not re-derived: a private copy is how a surface
+    // ends up with its own idea of what a "tent" looks like.
+    t.assert(/import \{[^}]*_itemVisual[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'the pane asks GearPackCore for the visual');
+    t.assert(mjsSrc.indexOf("'🎒'") === -1,
+      'and hardcodes no glyph of its own');
+    // Marking an item dead DIMS its icon; it does not replace it with a warning
+    // sign, because a row that stops being a parka the moment you did not need
+    // it is a row that lies about what is in the bag.
+    const inject = mjsSrc.slice(mjsSrc.indexOf('var usedAtPaint'), mjsSrc.indexOf('// Active state: dead weight toggles wiring'));
+    t.assert(/classList\.toggle\('is-unused'/.test(inject)
+      && !/icon\.textContent\s*=/.test(inject),
+      'the injection dims the item\'s icon rather than overwriting its glyph');
+    const handler = mjsSrc.slice(mjsSrc.indexOf('var rowItem = btn.closest'));
+    t.assert(/classList\.toggle\('is-unused'/.test(handler) && !/iconSpan\.textContent\s*=/.test(handler),
+      'and so does the click handler');
+    t.assert(/\.atf-gear-ico\.is-unused \{ opacity:0\.45; \}/.test(mjsSrc)
+      && /\.atf-gear-ico img, \.atf-gear-ico \.atf-gear-thumb \{[^}]*width:18px/.test(mjsSrc),
+      'the icon box is sized for both shapes the resolver returns — glyph and photo');
+  });
+
   await tester.group('gear pane: a long packed list SCROLLS rather than clipping its tail', (t) => {
     // The pane's list has always declared `overflow-y:auto` inside a
     // height-capped flex column, so it LOOKED scrollable and was not. Its
