@@ -7368,6 +7368,14 @@ function atFooterReviewPending(state, cs) {
 // prevent: its entire reason for standing down is that the pill took its
 // place, so the two must be the SAME question, asked once.
 //
+// Gear is OPTIONAL, so the pack is never a gate on the footer CTA (user
+// request, 2026-10). The green START TRIP button (#at-deploy-btn) stays put
+// while the pack is unconfirmed, and this pill is the ONE gear nudge on the
+// row. The CTA used to be REPURPOSED as a gear-review action
+// ("REVIEW GEAR & CONTINUE (n/m)", amber) while the pill stood down beside
+// it — which made an optional step look like a requirement and cost the green
+// start its place in the row.
+//
 // The hazard exclusion (user request): a red REVIEW HAZARDS & CONTINUE CTA and
 // a hint reading "Serious hazards require review before you can continue" are
 // already telling the user what to do. An amber "Review gear pack" pill beside
@@ -7376,36 +7384,16 @@ function atFooterReviewPending(state, cs) {
 // lists the unconfirmed pack as its first row, the CTA's title says "gear pack
 // also pending", and the hero Gear tool chip comes BACK for it (this predicate
 // is what that chip reads, so the two can never disagree).
-//
-// The CTA-ownership exclusion (user request): once the weather step is
-// satisfied the confirm-weather CTA is REPURPOSED as the gear-review action
-// ("REVIEW GEAR & CONTINUE (n/m)", amber, opens the same gear checklist).
-// Showing the "Review gear pack" pill beside it put TWO identical gear nudges
-// in one footer row — the exact duplication the hero chip already stands down
-// for — so the pill yields to the CTA and the hero chip keeps standing down
-// for BOTH (see atCtaShowsGearReview in atHydrateHeroTools).
-function atCtaShowsGearReview(state, cs) {
-  try {
-    if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
-    if (!atGearPackCautionText()) return false;
-    cs = cs || tdTripConfirmState || atLoadConfirmState();
-    if (atHazardsNeedAcknowledgement(cs)) return false;
-    return atWeatherStepSatisfied(cs);
-  } catch (_) { return false; }
-}
-
 function atFooterGearPillShown(state, cs) {
   try {
     if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
     if (!atGearPackCautionText()) return false;
     cs = cs || tdTripConfirmState || atLoadConfirmState();
-    // Two independent exclusions, and BOTH must be named: the hazard review
-    // (nothing competes with the red CTA) and the CTA-owns-the-gear-review
-    // state. Written as `!atCtaShowsGearReview` alone, the hazard case would
-    // RE-SHOW the pill — ctaShowsGearReview is false there precisely because
-    // the hazard review is owed.
+    // The hazard review owns the row; the red CTA is the one instruction and
+    // the pack is not what blocks. The hero Gear chip returns for the pack in
+    // that state (it reads this same predicate).
     if (atHazardsNeedAcknowledgement(cs)) return false;
-    return !atCtaShowsGearReview(state, cs);
+    return true;
   } catch (_) { return false; }
 }
 
@@ -7445,13 +7433,14 @@ function atHydrateDeployBtn(canvas) {
   var finishCta = canvas.querySelector('#at-finish-trip-cta');
   if (gearCta && gearCta.style) gearCta.style.display = 'none';
   if (logCta && logCta.style) logCta.style.display = 'none';
-  // While the pack is pending the weather-confirm CTA doubles as the gear
-  // review CTA (label/icon swapped below) and the green START button stays
-  // hidden — one amber action until the pack is confirmed.
-  var showWxCta = state === 'pre-deploy' && (!wxSatisfied || gearPending);
+  // The confirm-weather CTA is about CONDITIONS only (user request 2026-10):
+  // gear is optional, so a pending pack never summons it and never stands the
+  // green START TRIP button down. The amber "Review gear pack (optional)" pill
+  // in the hint row is the gear nudge; the CTA stays the green start.
+  var showWxCta = state === 'pre-deploy' && !wxSatisfied;
   if (wxCta && wxCta.style) wxCta.style.display = showWxCta ? '' : 'none';
   if (finishCta && finishCta.style) finishCta.style.display = state === 'active' ? '' : 'none';
-  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied && !gearPending) || state === 'complete') ? '' : 'none';
+  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied) || state === 'complete') ? '' : 'none';
   if (btn.classList && typeof btn.classList.remove === 'function') {
     btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
   }
@@ -7491,68 +7480,51 @@ function atHydrateDeployBtn(canvas) {
     var wxLabel = wxCta.querySelector('.cta-label');
     var wxIcon = wxCta.querySelector('.cta-ico');
     var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
-    // Gear-only caution: weather is fine (auto-satisfied) but the pack is
-    // not confirmed → the CTA becomes the gear-review action (opens the
-    // gear-checklist panel; the pack's Confirm bar sets packedComplete,
-    // which swaps this CTA for the green START button).
-    var gearOnly = gearPending && wxSatisfied;
     // Generic CTA copy (user request): the wording must not presume the
     // weather/forecast plugin — the gate is the conditions briefing step
-    // and the hazard review, which exist regardless of plugins.
+    // and the hazard review, which exist regardless of plugins. Gear is
+    // optional, so it never appears on this CTA any more (the amber footer
+    // pill carries the pack nudge and its progress).
     if (redPending) {
       // Severe hazards always keep the review action on top — the pending
       // pack shows up as the amber gear row inside the review dialog.
       if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONTINUE';
       if (wxIcon) wxIcon.textContent = '🚩';
-    } else if (gearOnly) {
-      // Carry the packed/total ratio on the CTA (user request): the amber
-      // action doubles as the pack progress readout ("0/3" → "3/3"), so the
-      // footer communicates progress at a glance before the green START.
-      if (wxLabel) {
-        wxLabel.textContent = gearCaution && gearCaution.total > 0
-          ? 'REVIEW GEAR & CONTINUE (' + gearCaution.packed + '/' + gearCaution.total + ')'
-          : 'REVIEW GEAR & CONTINUE';
-      }
-      if (wxIcon) wxIcon.textContent = '🎒';
     } else if (yellowOnly) {
-      // With the pack still pending the one-click start is withheld — the
-      // confirm goes through the soft-caution review dialog instead.
-      if (wxLabel) wxLabel.textContent = gearPending ? 'CONFIRM & CONTINUE' : 'CONFIRM & START TRIP';
-      if (wxIcon) wxIcon.textContent = gearPending ? '🎒' : '✅';
+      // A MED-only caution is the weather step's own soft confirmation; the
+      // one-click CONFIRM & START TRIP is offered.
+      if (wxLabel) wxLabel.textContent = 'CONFIRM & START TRIP';
+      if (wxIcon) wxIcon.textContent = '✅';
     } else {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONTINUE' : 'CONFIRM & CONTINUE';
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
     }
     if (wxCta.classList) {
       wxCta.classList.remove('warn-red', 'warn-amber', 'amber', 'emerald');
-      // Red is reserved for a hazard review that is still OWED (redPending).
-      // An ACKNOWLEDGED high advisory no longer owns this CTA's tint —
-      // otherwise the optional gear review inherited a red button
-      // (user report: "review the gear is optional so the colour should be
-      // amber"). gearOnly therefore wins over the acknowledged-high red.
-      // Gear-only review (optional) uses plain amber, not warn-amber (which
-      // signals weather MED advisories).
-      if (redPending) wxCta.classList.add('warn-red', 'amber');
-      else if (gearOnly) wxCta.classList.add('amber');
-      else if (yellowOnly && !gearPending) wxCta.classList.add('emerald');
-      else if (counts.high > 0) wxCta.classList.add('warn-red', 'amber');
-      else if (gearPending) wxCta.classList.add('warn-amber', 'amber');
-      else wxCta.classList.add('amber');
+      // Only a SHOWN CTA carries a tint: a hidden one (weather step satisfied)
+      // must not hold a stale red — an acknowledged HIGH leaves
+      // `redPending` false but `counts.high > 0`, and red is reserved for a
+      // review that is still OWED (user report: "review the gear is optional so
+      // the colour should be amber"). A MED-only caution (yellowOnly) is the
+      // soft one-click confirm, so it is emerald like the green start.
+      if (showWxCta) {
+        if (redPending) wxCta.classList.add('warn-red', 'amber');
+        else if (yellowOnly) wxCta.classList.add('emerald');
+        else if (counts.high > 0) wxCta.classList.add('warn-red', 'amber');
+        else wxCta.classList.add('amber');
+      }
     }
     if (typeof wxCta.setAttribute === 'function') {
-      var gearNote = gearPending ? (gearCaution.detail + '. ') : '';
-      if (gearOnly) {
-        wxCta.setAttribute('aria-label', 'Review the gear pack and continue');
-        wxCta.setAttribute('title', gearNote + 'Tapping opens the gear checklist — confirm the pack there to start');
-      } else if (redPending) {
+      var gearNote = gearPending ? (gearCaution.detail + ' ') : '';
+      if (redPending) {
         wxCta.setAttribute('aria-label', 'Review serious hazards and continue');
         wxCta.setAttribute('title', 'Review the serious hazards and explicitly continue in one action' + (gearPending ? ' · gear pack also pending' : ''));
       } else if (yellowOnly) {
         wxCta.setAttribute('aria-label', 'Confirm the briefing and continue');
-        wxCta.setAttribute('title', (gearPending ? 'Confirm the conditions briefing, then review the gear pack before starting' : 'Confirm the conditions briefing and start your trip in one step'));
+        wxCta.setAttribute('title', gearNote + 'Confirm the conditions briefing and start your trip in one step');
       } else {
         wxCta.setAttribute('aria-label', 'Confirm and continue');
-        wxCta.setAttribute('title', (gearPending ? gearNote : '') + 'Confirm the current conditions briefing and continue');
+        wxCta.setAttribute('title', gearNote + 'Confirm the current conditions briefing and continue');
       }
     }
   }
@@ -7694,14 +7666,13 @@ function atHydrateDeployBtn(canvas) {
   // full panel where the pack gets packed + confirmed. Same chrome family
   // as the weather Review Warnings pill (hint-warn-btn warn-amber).
   //
-  // It stands down in two states (both user requests): while serious hazards
-  // are unacknowledged — the red CTA is the one instruction, and the pack is
-  // not what blocks — and once the weather step is satisfied, when the CTA
-  // itself becomes the gear-review action (atCtaShowsGearReview). See
-  // atFooterGearPillShown for the full rule. `gearCaution` is still read above
-  // for the CTA label, the title and the hint, so the pack is not dropped from
-  // the footer, only from this second button beside the one that already owns
-  // it.
+  // It is the ONE gear nudge on the row (gear is optional, so the CTA stays the
+  // green START TRIP button), and it stands down only while serious hazards are
+  // unacknowledged — the red CTA is the one instruction there, and the pack is
+  // not what blocks; the hero Gear chip returns for the pack in that state. See
+  // atFooterGearPillShown for the full rule. `gearCaution` still feeds the
+  // hint, the pill's own label/aria/title, and the weather CTA's "gear also
+  // pending" note.
   var gearBtn = canvas.querySelector('#at-footer-gear-btn');
   var showGearBtn = atFooterGearPillShown(state, cs);
   if (gearBtn) {
@@ -8604,22 +8575,11 @@ function atWireDeployBtn(canvas) {
       var current = tdTripConfirmState || atLoadConfirmState();
       var counts = atWeatherWarningCounts();
       var yellowOnly = !atHazardsNeedAcknowledgement(current) && counts.med > 0 && counts.high === 0;
-      // Gear-only caution: the CTA is REVIEW GEAR & CONTINUE — tapping opens
-      // the gear-checklist full panel (same route as the sc-gear tool chip)
-      // where the pack is packed + confirmed; the confirm flip (globalFinish-
-      // Packing → globalUpdateTripUI) then swaps this CTA for the green
-      // START button.
-      var gearOnly = atGearPackPending(current) && atWeatherStepSatisfied(current) && !atHazardsNeedAcknowledgement(current);
+      // Gear never reaches this CTA any more: the pack is optional, so the
+      // footer's green START TRIP button stays up and the amber "Review gear
+      // pack (optional)" pill is the gear route (see atFooterGearPillShown).
       if (atHazardsNeedAcknowledgement(current)) {
         try { atReviewHazards(); } catch (_) {}
-      } else if (gearOnly) {
-        try {
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('gear-checklist');
-          } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('gear-checklist');
-          }
-        } catch (_) { /* best-effort */ }
       } else if (yellowOnly) {
         if (typeof window.globalConfirmWeather === 'function') {
           try { window.globalConfirmWeather(); } catch (_) {}
@@ -10731,13 +10691,12 @@ function atHydrateHeroTools(canvas) {
   // this chip comes BACK — which is what keeps the gear review reachable
   // instead of the pill's removal quietly deleting it from the screen.
   //
-  // The chip also stands down for the confirm-weather CTA when THAT owns the
-  // gear review (pack pending, weather satisfied, no hazard owed): the pill is
-  // gone in that state, so without this second clause the chip would return and
-  // duplicate the "REVIEW GEAR & CONTINUE" CTA instead (user request).
+  // The chip stands down for the footer pill ONLY (user request 2026-10): the
+  // confirm-weather CTA no longer owns a gear review, so there is no second
+  // carrier to stand down for — the pill shows whenever the pack is pending,
+  // and the chip returns the moment it stands down.
   var footerGearShown = atFooterGearPillShown();
-  var ctaGearReview = atCtaShowsGearReview();
-  var gearChipOn = gearOn && !footerGearShown && !ctaGearReview;
+  var gearChipOn = gearOn && !footerGearShown;
   var cluster = canvas.querySelector('#at-hero-tools');
   var sep = canvas.querySelector('.hf-tool-sep');
   var clusterVisible = gearChipOn || journalOn;
