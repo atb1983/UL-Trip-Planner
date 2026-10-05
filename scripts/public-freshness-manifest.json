@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2804187c9a3bb14f",
+      "dest": "78c31e65d3fab978",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -83,7 +83,7 @@
         "src/controllers/ModalsController.html": "f15c0e03deacd3aa",
         "src/controllers/NavigationController.html": "294ce08b55b06c0a",
         "src/controllers/QuickEditorsController.html": "fe1bbbdbd9021f3c",
-        "src/controllers/SystemController.html": "693a1a76e63c8af5",
+        "src/controllers/SystemController.html": "8a505534009eb8d5",
         "src/legacy/ApiKeyManager.mjs": "9b4c2bdfef8ae6b7",
         "src/onboarding/Onboarding_Handler.html": "76f8ed9ca1e5a03c",
         "src/onboarding/Onboarding_Shell.html": "6bcb4b1e409cf8a2",
@@ -217,7 +217,7 @@
         "src/utils/AnimationEffects.html": "efbc32158744504d",
         "src/utils/ClientUtils.html": "e3b0c44298fc1c14",
         "src/utils/GearDataImporter.html": "b1014e10f2b00068",
-        "src/utils/GlobalCore.html": "fa1a4ad40fdce9a1",
+        "src/utils/GlobalCore.html": "232b16a2d6d16bfd",
         "src/utils/GlobalJournal.html": "37626840c3fc7d27",
         "src/utils/GlobalPdf.html": "b17164f2d93f12f9",
         "src/utils/GlobalPreferences.html": "ebee2d42761bfd6b",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6e66433632c612c3",
+      "dest": "f78d121430309d94",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "8c30ec11a462c8dc",
+      "dest": "9623706457cd517f",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
