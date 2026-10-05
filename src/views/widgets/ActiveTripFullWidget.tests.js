@@ -3643,6 +3643,154 @@ async function runTests() {
       'the card never mounts the map panel itself — the shared seam is the one opener');
   });
 
+  await tester.group('gear pane: a packed GHOST row is listed, so it can be marked used / unused', (t) => {
+    // USER REPORT (the Active Trip full card, Gear tab): the pane said
+    // "15 / 15 items packed · 0 g" directly above "No items packed yet", every
+    // weight tile read 0 g, and the Dead Weight Audit offered NO control —
+    // because the used/unused toggle is injected only into rows whose checkbox
+    // is checked, and NO ROW rendered. The audit was unreachable on exactly the
+    // trip it exists for.
+    //
+    // The rows resolve against a CLOSET-shaped universe (`lastApiResult` ∪
+    // draft ∪ owned closet). A ghost — a recommendation the user packed without
+    // ever creating the item in the closet — is a checklist row the closet
+    // cannot answer for, so it resolved to nothing. The fixture below is
+    // exactly that: a closet that shares NO name with the three packed rows.
+    const sb = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Down Parka': true, 'Water Filter': true }),
+        td_gear_packed_missing: JSON.stringify({
+          'Down Parka': { cat: 'Clothing', sub: 'Insulation', wt: 450, weightType: 'carry', must: true },
+          'Water Filter': { cat: 'Essentials', wt: 90, weightType: 'carry' },
+        }),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('gp2-empty') === -1,
+      'THE REPORT: the pane no longer claims "No items packed yet" over a full pack');
+    const rowsOf = (h) => h.split('<div class="atf-gear-item"').slice(1);
+    const rows = rowsOf(html);
+    const packedRows = rows.filter((r) => r.indexOf('atf-gear-chk checked') !== -1);
+    t.assert(rows.length > 0 && packedRows.length === rows.length,
+      'every listed row is a packed row, checked — which is what the toggle injection keys on ('
+        + packedRows.length + '/' + rows.length + ')');
+    t.assert(html.indexOf('>Down Parka<') !== -1 && html.indexOf('>Water Filter<') !== -1,
+      'both ghost rows are listed by name');
+    // A ghost row carries its REAL weight: `_mergeGhostRows` builds the same row
+    // the Gear Pack card builds, so the tiles stop reading 0 g over a full pack.
+    t.assert(/id="atf-g-tot">540 g</.test(html),
+      'the weight tiles accumulate the ghosts\' own weights (got: '
+        + (html.match(/id="atf-g-tot">[^<]*/) || ['none'])[0] + ')');
+    // …and marking one unused moves the canonical audit, which is the whole
+    // point of the control the user could not reach.
+    t.assert(/id="atf-dw-status">0 g · No dead weight</.test(html),
+      'nothing is marked unused yet, and the audit says so');
+    t.assert(html.indexOf('id="atf-g-dead"') === -1,
+      'and the dead-weight tile stays out of the way until something is marked');
+    // The seam is the owner's merge, not a private copy of the ghost store.
+    t.assert(/import \{[^}]*_mergeGhostRows[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'the pane merges ghost rows through GearPackCore\'s own helper');
+    const clFn = mjsSrc.slice(mjsSrc.indexOf('function _getGearPackChecklist'),
+      mjsSrc.indexOf('function _readChecklist'));
+    t.assert(clFn.indexOf("_mergeGhostRows(all)") !== -1
+      && clFn.indexOf("'td_gear_packed_missing'") === -1,
+      '…and still never opens the ghost store itself (AGENTS.md §4.3)');
+
+    // The control itself: the injection runs on the rows this pane rendered, and
+    // the flip it performs is the canonical used-state transition. Driven
+    // through a stub button the way the pane's own delegated wiring sees it.
+    const btnCls = new Set(['used']);
+    const btn = {
+      _name: 'Down Parka', textContent: '✓ used', title: '', _attrs: {},
+      classList: {
+        toggle(c, on) { if (on) btnCls.add(c); else btnCls.delete(c); },
+        contains(c) { return btnCls.has(c); },
+      },
+      getAttribute(k) { return k === 'data-atf-dw-name' ? this._name : (this._attrs[k] || ''); },
+      setAttribute(k, v) { this._attrs[k] = v; },
+      addEventListener(type, fn) { this._h = this._h || {}; this._h[type] = fn; },
+      closest() { return null; },
+    };
+    slot._all['[data-atf-dw-toggle]'] = [btn];
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    t.assert(!!btn._h && !!btn._h.click, 'the dead-weight toggle is wired on the active pane');
+    btn._h.click({ stopPropagation() {} });
+    const used = JSON.parse(sb.storage['td_gear_used_state']);
+    t.assert(used['Down Parka'] === false,
+      'marking a ghost unused writes the canonical used-state map (got ' + JSON.stringify(used) + ')');
+    t.assert(btn.textContent === '✗ unused' && btnCls.has('unused')
+      && btn.getAttribute('aria-pressed') === 'true',
+      'and the control repaints from the seam\'s answer, announcing its state');
+
+    // THE PAINT IS NOT A BLANK SLATE. A row already marked unused came back
+    // stamped "✓ used" / unpressed until tapped, so the row contradicted the
+    // audit hero above it on load — and the control wore `.atf-dw-btn`, a class
+    // no rule in the widget's stylesheet matches, so it rendered unstyled.
+    const sb2 = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([{ name: 'Down Parka', category: 'Clothing', weight: 450 }]),
+        td_gear_checklist: JSON.stringify({ 'Down Parka': true }),
+        td_gear_used_state: JSON.stringify({ 'Down Parka': false }),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    // The injection creates its own button; capture what it stamped by letting
+    // the pane build against a document whose createElement records the calls.
+    const created = [];
+    sb2.sandbox.document.createElement = function (tag) {
+      const el = { tagName: String(tag).toUpperCase(), _cls: '', textContent: '', _attrs: {}, children: [],
+        set className(v) { this._cls = v; }, get className() { return this._cls; },
+        setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k] == null ? '' : this._attrs[k]; },
+        appendChild(c) { this.children.push(c); }, insertBefore(c) { this.children.unshift(c); },
+        classList: { toggle() {}, contains() { return false; }, add() {}, remove() {} } };
+      created.push(el);
+      return el;
+    };
+    // The pane asks the SLOT for rows, so the packed row has to answer with a
+    // checked checkbox and its name.
+    const packedRow = {
+      _attrs: { 'data-name': 'Down Parka' },
+      getAttribute(k) { return this._attrs[k] || ''; },
+      querySelector(sel) {
+        if (sel === '.atf-gear-chk') return { classList: { contains: (c) => c === 'checked' } };
+        if (sel === 'div > span') return { className: '', style: {} };
+        return null;
+      },
+      appendChild() {}, insertBefore() {}, addEventListener() {},
+    };
+    slot2._all['.atf-gear-item'] = [packedRow];
+    slot2._all['[data-atf-dw-toggle]'] = [];
+    sb2.sandbox.window.mountActiveTripFull(slot2, { state: 'active' });
+    const toggleEl = created.filter((e) => e.tagName === 'BUTTON')[0];
+    t.assert(!!toggleEl,
+      'the pane creates the toggle on the packed row');
+    t.assert(/atf-dw-toggle/.test(toggleEl.className) && toggleEl.className.indexOf('unused') !== -1,
+      'it wears the class the stylesheet owns AND the state the map already holds (got "'
+        + toggleEl.className + '")');
+    t.assert(toggleEl.textContent === '✗ unused'
+      && toggleEl.getAttribute('aria-pressed') === 'true'
+      && /currently marked unused/.test(toggleEl.getAttribute('aria-label')),
+      'a row already marked unused paints as unused, pressed, and says so (got "'
+        + toggleEl.textContent + '", pressed=' + toggleEl.getAttribute('aria-pressed') + ')');
+    t.assert(/id="atf-g-dead">450 g</.test(slot2._innerHTML),
+      'and the audit hero above it already agrees (got: '
+        + (slot2._innerHTML.match(/id="atf-g-dead">[^<]*/) || ['no dead-weight tile'])[0] + ')');
+    // The 44px touch floor is not optional on the one control the audit offers.
+    t.assert(/@media \(max-width:720px\),\(pointer:coarse\)\{\.atf-dw-toggle\{min-height:44px/.test(mjsSrc),
+      'the toggle reaches the 44px touch floor on a coarse pointer');
+  });
+
   await tester.group('gear pane: per-item packed flags come from the owner too, not a private re-read', (t) => {
     // REGRESSION (one seam, per-item half). The COUNT was moved to
     // window.gearPackChecklistProgress long ago, but each ROW's `packed` flag
