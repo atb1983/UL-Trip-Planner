@@ -41,7 +41,14 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
     '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} .gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} .gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    '.gp-em-seg-btn:disabled{opacity:0.4;cursor:not-allowed;} .gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
+    // A LOCKED segment is styled through [aria-disabled] rather than :disabled,
+// because it is no longer native-disabled: it stays focusable so the reason
+// can be announced (aria-describedby → .sr-only region). opacity+not-allowed
+// keep it reading as unavailable. `:disabled` is kept for a build that still
+// emits it, so the two expressions cannot disagree on how locked looks.
+'.gp-em-seg-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn[aria-disabled="true"]:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
+    '.gp-em-seg-btn[aria-disabled="true"]:focus-visible{outline:2px solid var(--text-tertiary,#94a3b8);outline-offset:2px;opacity:0.7;} ' +
+    '.gp-em-seg-btn:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
     '.gp-em-close{margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
@@ -526,11 +533,29 @@ function createGearPackEditModalController(adapter) {
       }
       if (available) {
         if (tab.removeAttribute) tab.removeAttribute('title');
+        if (tab.removeAttribute) tab.removeAttribute('data-gp-em-locked');
+        if (tab.removeAttribute) tab.removeAttribute('aria-describedby');
+        var openRegion = host.querySelector ? host.querySelector('#gp-em-locked-' + tabMode) : null;
+        if (openRegion && 'textContent' in openRegion) openRegion.textContent = '';
       } else {
         var locked = call('lockedTitle', [tabMode], '');
-        if (tab.setAttribute && locked) tab.setAttribute('title', locked);
+        if (tab.setAttribute && locked) {
+          tab.setAttribute('title', locked);
+          // Mirror the reason into the live region `aria-describedby` points
+          // at, so focus on a locked tab ANNOUNCES what would unlock it. The
+          // element is NOT native-disabled: that would drop it from the
+          // accessibility tree and make the reason unreadable by any path.
+          //
+          // Set here as well as in the markup because a tab can BECOME locked
+          // after the first paint (the trip starts, the checklist completes),
+          // and updateTabs is what sees that. Markup-only would leave a tab that
+          // locked at runtime with a reason nothing points at.
+          tab.setAttribute('data-gp-em-locked', locked);
+          tab.setAttribute('aria-describedby', 'gp-em-locked-' + tabMode);
+          var region = host.querySelector ? host.querySelector('#gp-em-locked-' + tabMode) : null;
+          if (region && 'textContent' in region) region.textContent = locked;
+        }
       }
-      tab.disabled = !available;
     }
     if (main && main.setAttribute) {
       main.setAttribute('id', 'gp-em-panel');
@@ -563,7 +588,14 @@ function createGearPackEditModalController(adapter) {
   function onHostClick(e) {
     if (!e || !e.target) return;
     var seg = e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
-    if (seg && !seg.disabled) {
+    // Refuses a LOCKED segment without treating the click as a backdrop close:
+    // the segment is focusable now (so its reason can be announced), so this
+    // path is live where native `disabled` used to make it inert.
+    if (seg && seg.getAttribute && seg.getAttribute('aria-disabled') === 'true') {
+      if (e.stopPropagation) e.stopPropagation();
+      return;
+    }
+    if (seg) {
       if (e.stopPropagation) e.stopPropagation();
       setMode(seg.getAttribute('data-gp-em-mode') || 'edit');
       return;
@@ -582,21 +614,28 @@ function createGearPackEditModalController(adapter) {
     if (!target) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
     var tabs = host.querySelectorAll('[data-gp-em-mode]') || [];
-    var enabled = [];
-    for (var i = 0; i < tabs.length; i++) if (!tabs[i].disabled) enabled.push(tabs[i]);
-    if (!enabled.length) return;
-    var current = enabled.indexOf(target);
+    if (!tabs.length) return;
+    // Roving moves over ALL segments, LOCKED included: arrowing onto a locked
+    // tab is how its "unlocks once you start the trip" reason gets read. It
+    // only moves FOCUS there — activation is a separate decision, so a locked
+    // tab is never selected. (Previously the set was filtered to enabled tabs,
+    // so the arrow keys skipped exactly the tabs that needed explaining.)
+    var current = -1;
+    for (var i = 0; i < tabs.length; i++) if (tabs[i] === target) { current = i; break; }
     if (current === -1) current = 0;
     var next = current;
     if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = enabled.length - 1;
-    else if (e.key === 'ArrowRight') next = (current + 1) % enabled.length;
-    else next = (current - 1 + enabled.length) % enabled.length;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else if (e.key === 'ArrowRight') next = (current + 1) % tabs.length;
+    else next = (current - 1 + tabs.length) % tabs.length;
     if (e.preventDefault) e.preventDefault();
-    var nextTab = enabled[next];
-    if (nextTab && setMode(nextTab.getAttribute('data-gp-em-mode')) && nextTab.focus) {
-      try { nextTab.focus(); } catch (_) {}
-    }
+    var nextTab = tabs[next];
+    if (!nextTab) return;
+    // FOCUS FIRST, unconditionally: that is what announces a locked tab.
+    if (nextTab.focus) { try { nextTab.focus(); } catch (_) {} }
+    // Activation only onto an available segment.
+    if (nextTab.getAttribute && nextTab.getAttribute('aria-disabled') === 'true') return;
+    setMode(nextTab.getAttribute('data-gp-em-mode'));
   }
 
   function mount(current) {
