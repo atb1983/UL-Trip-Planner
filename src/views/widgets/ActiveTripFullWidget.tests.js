@@ -3643,6 +3643,29 @@ async function runTests() {
       'the card never mounts the map panel itself — the shared seam is the one opener');
   });
 
+  await tester.group('gear pane: a long packed list SCROLLS rather than clipping its tail', (t) => {
+    // The pane's list has always declared `overflow-y:auto` inside a
+    // height-capped flex column, so it LOOKED scrollable and was not. Its
+    // children are the category groups, which clip their own rounded corners
+    // with `overflow:hidden` — and as default flex items they SHRANK to the
+    // space left over, clipping their rows instead of overflowing the list.
+    //
+    // Measured in Chromium with 15 packed rows: the list reported
+    // `scrollHeight === clientHeight` (258 = 258, so no scrollbar existed to
+    // reach) while rows 8-15 were simply not on screen. A long pack lost its
+    // tail with nothing to scroll — and the tail is where the used/unused
+    // controls live.
+    t.assert(/\.atf-gear-v2 \.gp2-list \{[^}]*overflow-y:auto/.test(mjsSrc),
+      'the packed list is the pane\'s scroll container');
+    t.assert(/\.atf-gear-v2 \.gp2-list > \* \{ flex:0 0 auto; \}/.test(mjsSrc),
+      'and its groups keep their natural height — the shrink was what clipped the tail');
+    t.assert(/overscroll-behavior:contain/.test(mjsSrc),
+      'scrolling the list does not scroll the panel behind it');
+    // The pane still caps its own height, so the scroll has somewhere to happen.
+    t.assert(/\.atf-gear-v2 \{[^}]*max-height:420px/.test(mjsSrc),
+      'the pane keeps its height cap, which is what gives the list its scroll');
+  });
+
   await tester.group('gear pane: a packed GHOST row is listed, so it can be marked used / unused', (t) => {
     // USER REPORT (the Active Trip full card, Gear tab): the pane said
     // "15 / 15 items packed · 0 g" directly above "No items packed yet", every
