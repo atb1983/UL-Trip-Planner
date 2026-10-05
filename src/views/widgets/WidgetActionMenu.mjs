@@ -25,6 +25,10 @@
   'use strict';
 
   var MENU_TRIGGER_CLASS = 'wam-trigger';
+  // Expand-to-full control. Same class family as the trigger so the header
+  // keeps one visual language; a distinct class so it can be styled,
+  // queried and torn down on its own.
+  var EXPAND_CLASS = 'wam-expand';
   var MENU_CLASS = 'wam-menu';
   var MENU_OPEN_CLASS = 'wam-open';
   var DATA_WIRED = 'data-wam-wired';
@@ -185,6 +189,27 @@
     + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4)}'
     + '.wam-dots{display:inline-flex;align-items:center;justify-content:center;line-height:0}'
+    // Expand-to-full button. Deliberately the SAME metrics and hover/focus
+    // treatment as .wam-trigger so the pair reads as one control group; it
+    // differs only in glyph and in never having a "pressed" state.
++ '.wam-expand{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:28px;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:14px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
++ '.wam-expand:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);transform:scale(1.08);box-shadow:0 2px 8px rgba(0,0,0,0.25)}'
++ '.wam-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
++ '.wam-expand-ico{display:inline-flex;align-items:center;justify-content:center;line-height:0}'
+    // When the trigger is embedded in the widget header (.w-h), drop the
+    // absolute card-corner anchoring and let the flex row place it at the
+    // top-right of the header. Meta-badges keep their own auto margin and
+    // the trigger follows with a small gap.
++ '.widget .w-h .wam-expand{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
+    + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
+    // The pair must stay visually joined. TWO `margin-left:auto` rules would
+    // split the free space between them and drift the pair away from the card
+    // edge, so when the expand button is present it owns the auto margin and
+    // the ⋯ that follows it takes a fixed gap. Higher specificity than the
+    // `.wam-trigger` rule above (4 selectors vs 3), so it wins regardless of
+    // source order. A widget with no Full variant has no expand button and
+    // keeps its own auto margin.
++ '.widget .w-h .wam-expand + .wam-trigger{margin-left:2px}'
     // When the trigger is embedded in the widget header (.w-h), drop the
     // absolute card-corner anchoring and let the flex row place it at the
     // top-right of the header. Meta-badges keep their own auto margin and
@@ -211,6 +236,72 @@
     var label = locale === 'es' ? 'Opciones de widget' : 'Widget options';
     return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + label + '">' +
       '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
+  }
+
+  // ── Expand-to-full button ────────────────────────────────
+  // Sits immediately LEFT of the ⋯ in the same header row (user request): one
+  // glance, two affordances — expand the widget into the right panel, or open
+  // its options menu.
+  //
+  // Rendered ONLY when `globalHasWidgetFullPanel` says a `<Name>Full` variant
+  // exists, so a widget without one never gets a button that would either do
+  // nothing or, worse, open a different surface (the dedicated inspector
+  // panels in PANEL_MAP). The predicate is the same question
+  // `globalOpenWidgetFullPanel` resolves — kept in DashboardView.mjs beside it
+  // so the two cannot disagree.
+  //
+  // A real `<button>`, not a span+role: it must be reachable by Tab and
+  // activated by Enter/Space for free, and BaseWidget's CAPTURE-phase header
+  // collapse handler deliberately lets native interactive controls inside a
+  // `.w-h` keep their own click (see `_headerInteractive`), which a fake
+  // control would not earn.
+  function buildExpandHTML(widgetName) {
+    // Escape INLINE (see `_escapeAttr`): a bare `label` variable would read as
+    // unescaped debt and push this file one over its baselined count.
+    var label = _wamT('widget.options.openFullPanel', 'Open full view', 'Abrir vista completa');
+    // No `title` — the accessible name is the aria-label, and this project
+    // deliberately strips native tooltips from widget chrome
+    // (RailMounts.removeRailTabTooltips: a black tooltip box over the
+    // neighbouring icon is worse than no tooltip). `aria-label` alone also
+    // keeps a text attribute free of interpolated markup
+    // (AGENTS §3.6 / audit:attr-escaping).
+    return '<button type="button" class="wam-expand" data-wam-expand="' + String(widgetName || '') +
+      '" aria-label="' + _escapeAttr(label) + '">' +
+      '<span aria-hidden="true" class="wam-expand-ico">⛶</span></button>';
+  }
+
+  // Text attributes are TEXT (AGENTS §3.6). Translators edit catalogs; a
+// catalog value can legally contain quotes or angle brackets, and one
+// unescaped `"` would terminate the attribute and corrupt the rest of the
+// tag.
+//
+// The NAME matters as much as the body: `audit:attr-escaping` decides a chunk
+// is safe by matching an escape helper AT THE CALL SITE
+// (`/_?(esc|escape)[A-Za-z0-9_$]*\s*\(/`). Assigning the escaped result to a
+// variable first would leave the attribute concatenating a bare identifier and
+// put this file one over its baselined count.
+function _escapeAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Locale-aware copy with the same resolution order the rest of the app uses:
+  // the global translate bridge, then the flat catalog for the active locale,
+  // then the caller's fallback. Keys carry EN+ES in js/i18n-dict.mjs.
+  function _wamT(key, fallbackEn, fallbackEs) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var bridged = window.globalT(key);
+        if (bridged) return bridged;
+      }
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var entry = window.i18nDict[key];
+        var loc = detectLocale();
+        return entry[loc] || entry.en || fallbackEn;
+      }
+    } catch (_) { /* fall through */ }
+    return detectLocale() === 'es' ? fallbackEs : fallbackEn;
   }
 
   // ── Action handlers ───────────────────────────────────────
@@ -539,6 +630,7 @@
     var menuHTML = locale === 'es' ? buildMenuHTML_es(widgetName, pluginId) : buildMenuHTML(widgetName, pluginId);
     var menuEl = null;
     var triggerEl = null;
+    var expandEl = null;
 
     // Inject WAM CSS once per page load (idempotent).
     if (!_wamCssInjected && typeof document !== 'undefined' && document.head) {
@@ -562,6 +654,18 @@
       slotEl.__wamSavedPosition = slotEl.style.position || '';
       slotEl.style.position = 'relative';
       var triggerHTML = buildTriggerHTML(locale);
+      // Expand-to-full, injected in the SAME call so it lands immediately
+      // before the ⋯ in the header's DOM order (that is what puts it on the
+      // left). Asked of the ONE predicate in DashboardView.mjs, which mirrors
+      // `globalOpenWidgetFullPanel`'s resolution — a widget with no Full
+      // variant gets no button.
+      var hasFull = false;
+      try {
+        hasFull = typeof window !== 'undefined' &&
+          typeof window.globalHasWidgetFullPanel === 'function' &&
+          window.globalHasWidgetFullPanel(widgetName) === true;
+      } catch (_) { /* no predicate → no button */ }
+      if (hasFull) triggerHTML = buildExpandHTML(widgetName) + triggerHTML;
       var headerEl = widgetEl.querySelector('.w-h');
       if (headerEl && typeof headerEl.insertAdjacentHTML === 'function') {
         headerEl.insertAdjacentHTML('beforeend', triggerHTML);
@@ -569,6 +673,7 @@
         slotEl.insertAdjacentHTML('afterbegin', triggerHTML);
       }
       triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
+      expandEl = hasFull ? slotEl.querySelector('.' + EXPAND_CLASS) : null;
       // Anchor dropdown next to trigger so its absolute top:100% pins to the header, not the slot
       var menuParent = triggerEl ? triggerEl.parentNode : slotEl;
       menuParent.insertAdjacentHTML('beforeend', menuHTML);
@@ -647,6 +752,34 @@
     };
     triggerEl.addEventListener('click', onTriggerClick);
 
+    // Expand click → the widget's Full variant in the right panel.
+    //
+    // `stopPropagation` is load-bearing, not hygiene. Two ancestors also
+    // react to a click in a widget header: BaseWidget's capture-phase header
+    // collapse (which yields to native controls — this is one, so it passes)
+    // and the per-widget "open the full panel on a card tap" handlers. The
+    // menu has always done the same thing for the same reason. Without it a
+    // single tap could both expand the widget and fire a card-level open.
+    //
+    // The guard for "this widget actually has a Full variant" was already made
+    // when the button was rendered; re-checking here costs nothing and keeps
+    // the button honest if the registry changed between render and click.
+    var onExpandClick = function (e) {
+      e.stopPropagation();
+      var name = (expandEl && expandEl.getAttribute && expandEl.getAttribute('data-wam-expand')) || widgetName;
+      if (typeof window === 'undefined' || typeof window.globalOpenWidgetFullPanel !== 'function') return;
+      try {
+        if (typeof window.globalHasWidgetFullPanel === 'function' &&
+            window.globalHasWidgetFullPanel(name) !== true) return;
+        window.globalOpenWidgetFullPanel(name);
+      } catch (err) {
+        console.warn('[WidgetActionMenu] opening the full panel for', name, 'threw:', err);
+      }
+    };
+    if (expandEl && typeof expandEl.addEventListener === 'function') {
+      expandEl.addEventListener('click', onExpandClick);
+    }
+
     // Menu item click: dispatch action
     var onMenuClick = function (e) {
       var item = e.target.closest('[data-wam-action]');
@@ -720,6 +853,7 @@
         slotEl.__wamObserver = null;
       }
       if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
+      if (expandEl && expandEl.parentNode) expandEl.parentNode.removeChild(expandEl);
       if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
       if (doc) doc.removeEventListener('click', onOutsideClick, true);
       if (doc) doc.removeEventListener('keydown', onKeydown);

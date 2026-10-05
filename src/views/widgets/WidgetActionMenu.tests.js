@@ -108,6 +108,35 @@ function makeMockElement(tagName, attrs) {
           },
         };
       }
+      if (sel === '.wam-expand') {
+        // Same node shape as the trigger: a native <button> the suite can
+        // click and read listeners from. Memoized for the same reason the
+        // menu node is — a fresh object per lookup would report an empty
+        // _listeners and read as "attach never wired it".
+        if (html.indexOf('wam-expand') !== -1) {
+          if (el.__wamExpand) return el.__wamExpand;
+          return (el.__wamExpand = {
+            tagName: 'BUTTON',
+            _attrs: {},
+            _listeners: {},
+            style: {},
+            classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+            getAttribute: function (a) { return this._attrs[a] || null; },
+            setAttribute: function (a, v) { this._attrs[a] = String(v); },
+            removeAttribute: function (a) { delete this._attrs[a]; },
+            addEventListener: function (t, fn) {
+              if (!this._listeners[t]) this._listeners[t] = [];
+              this._listeners[t].push(fn);
+            },
+            removeEventListener: function (t, fn) {
+              if (!this._listeners[t]) return;
+              this._listeners[t] = this._listeners[t].filter(function (f) { return f !== fn; });
+            },
+            focus: function () {},
+            parentNode: el,
+          });
+        }
+      }
       if (sel === '.wam-trigger') {
         if (html.indexOf('wam-trigger') !== -1) {
           return {
@@ -292,6 +321,78 @@ async function runTests() {
     var second = sb.window.widgetActionMenu.attach(slot, 'Conditions');
     t.assert(first === true, 'first attach succeeds');
     t.assert(second === false, 'second attach returns false (no-op)');
+  });
+
+  // ─── 1b. Expand-to-full button, only for widgets that HAVE one ──
+  // The ⋯ already owns the header's right edge. The new button sits
+  // immediately LEFT of it and appears only when the widget has a Full
+  // variant — the same question `globalOpenWidgetFullPanel` resolves, asked
+  // of the one predicate in DashboardView.mjs.
+  await tester.group('WidgetActionMenu: expand button renders left of ⋯ only for Full variants', function (t) {
+    var opened = [];
+    function sandboxWith(hasFull) {
+      return buildSandbox({
+        globalHasWidgetFullPanel: function (name) { return hasFull.indexOf(name) !== -1; },
+        globalOpenWidgetFullPanel: function (name) { opened.push(name); return true; },
+      });
+    }
+
+    // (a) A widget WITH a Full variant gets the button, positioned before
+    //     the ⋯ in the header markup.
+    var sbA = sandboxWith(['Conditions']);
+    vm.runInContext(MENU_SRC, sbA);
+    var slotA = makeMockElement('div');
+    slotA._attrs['data-widget'] = 'Conditions';
+    t.assert(sbA.window.widgetActionMenu.attach(slotA, 'Conditions', 'weather') === true, 'attach returns true');
+    var htmlA = slotA._innerHTML;
+    t.assert(htmlA.indexOf('wam-expand') !== -1, 'expand button is injected for a Full-capable widget');
+    t.assert(htmlA.indexOf('wam-expand') < htmlA.indexOf('wam-trigger'),
+      'the expand button comes BEFORE the ⋯ in the header (so it renders on its left)');
+    t.assert(htmlA.indexOf('data-wam-expand="Conditions"') !== -1, 'the button carries the widget it expands');
+    t.assert(htmlA.indexOf('Open full view') !== -1, 'the button has an English accessible name');
+
+    // (b) Clicking it opens that widget's Full panel, exactly once, and does
+    //     NOT fall through to a card-level handler.
+    var expandA = slotA.__wamExpand;
+    t.assert(expandA && (expandA._listeners.click || []).length === 1, 'the expand button has exactly one click listener');
+    var stopped = false;
+    expandA._listeners.click[0]({ stopPropagation: function () { stopped = true; } });
+    t.assert(stopped, 'the click stops propagation (a card-level open must not also fire)');
+    t.assert(opened.length === 1 && opened[0] === 'Conditions', 'it opens exactly this widget\'s Full panel (opened: ' + opened.join(', ') + ')');
+
+    // (c) A widget WITHOUT a Full variant gets NO button — never a dead
+    //     affordance promising a view that does not exist.
+    var sbC = sandboxWith([]);
+    vm.runInContext(MENU_SRC, sbC);
+    var slotC = makeMockElement('div');
+    slotC._attrs['data-widget'] = 'Map';
+    sbC.window.widgetActionMenu.attach(slotC, 'Map', 'map');
+    t.assert(slotC._innerHTML.indexOf('wam-expand') === -1, 'no expand button for a widget with no Full variant');
+    t.assert(slotC._innerHTML.indexOf('wam-trigger') !== -1, 'the ⋯ trigger still renders');
+
+    // (d) Spanish copy comes from the same key, both locales shipped.
+    var sbEs = buildSandbox({
+      navigator: { language: 'es-ES' },
+      globalHasWidgetFullPanel: function () { return true; },
+      globalOpenWidgetFullPanel: function () { return true; },
+      i18nDict: { 'widget.options.openFullPanel': { en: 'Open full view', es: 'Abrir vista completa' } },
+    });
+    vm.runInContext(MENU_SRC, sbEs);
+    var slotEs = makeMockElement('div');
+    slotEs._attrs['data-widget'] = 'Conditions';
+    sbEs.window.widgetActionMenu.attach(slotEs, 'Conditions', 'weather');
+    t.assert(slotEs._innerHTML.indexOf('Abrir vista completa') !== -1, 'the Spanish locale gets the Spanish accessible name');
+
+    // (e) Teardown removes the button with the trigger — a leaked expand
+    //     button would keep opening a panel for an unmounted widget.
+    var removed = [];
+    var realRemove = slotA.removeChild.bind(slotA);
+    slotA.removeChild = function (node) { removed.push(node); return realRemove(node); };
+    slotA.__wamCleanup();
+    t.assert(removed.indexOf(slotA.__wamExpand) !== -1,
+      'cleanup removes the expand button alongside the trigger');
+    t.assert(removed.length === 3,
+      'cleanup removes the trigger, the expand button and the menu — nothing extra (removed: ' + removed.length + ')');
   });
 
   // ─── 2b. Stripped guard + existing trigger never double-injects ──
