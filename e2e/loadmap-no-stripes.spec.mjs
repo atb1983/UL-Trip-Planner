@@ -186,4 +186,66 @@ test.describe('Pack Load Map: no layer in front of the load stripes it', () => {
     });
     expect(hidden, 'the zones belong to the inside view').toBe('none');
   });
+
+  /**
+   * THE THREE ZONES THAT USED TO BE STRUCTURALLY EMPTY.
+   *
+   * THE REPORTED JOURNEY (user report): "we don't seem to pack anything to the
+   * belt, lid, outside or belt." Lid, Belt and Outside all read "Nothing packed
+   * in this zone." while Side had an item, because those three zones had no
+   * taxonomy entry \u2014 and no catalogue ships a `packZone`, so nothing ever
+   * reached them.
+   *
+   * The population below declares NO `packZone`: every placement is the table's
+   * own answer. That is the contract \u2014 a map, a first-aid kit and a headlamp
+   * have to reach the LID from their TYPE, or the user has to set a field on
+   * every item before the pocket exists. The belt is the deliberate exception,
+   * and the last two assertions are what keeps it honest.
+   */
+  test('the lid and outside fill from the item type; the belt says why it cannot', async ({ page }) => {
+    const DERIVED = [
+      { name: 'Tent 2P', cat: 'Shelter', layer: 'tent', weightG: 1800 },
+      { name: 'Map & Compass', cat: 'Essentials', layer: 'nav', weightG: 85 },
+      { name: 'First Aid Kit', cat: 'Essentials', layer: 'first', weightG: 120 },
+      { name: 'Headlamp', cat: 'Essentials', layer: 'light', weightG: 60 },
+      { name: 'Groundsheet', cat: 'Shelter', layer: 'ground', weightG: 200 },
+      { name: 'Collapsible Bottle', cat: 'Cook & Hydration', layer: 'bottle', weightG: 60 }
+    ];
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof window.GearLoadMap === 'object', null, { timeout: 60_000 });
+    const opened = await page.evaluate((rows) => window.GearLoadMap.open({ rows }), DERIVED);
+    expect(opened, 'the load map dialog opens').toBe(true);
+    await page.waitForSelector('.glmpack-att', { state: 'attached' });
+
+    const att = await page.evaluate(() => {
+      const out = {};
+      [].forEach.call(document.querySelectorAll('.glmpack-att'), (card) => {
+        out[card.getAttribute('data-att')] = {
+          chips: [].map.call(card.querySelectorAll('.glmpack-chip'), (c) => c.getAttribute('data-row')).sort(),
+          note: (card.querySelector('.glmpack-att-note') || {}).textContent || '',
+          sum: (card.querySelector('.glmpack-att-sum') || {}).textContent || ''
+        };
+      });
+      return out;
+    });
+
+    // Lid: all three reach it from their TYPE alone, with no packZone declared.
+    expect(att.lid.chips, 'a map, a first-aid kit and a headlamp all derive to the LID')
+      .toEqual(['First Aid Kit', 'Headlamp', 'Map & Compass']);
+    expect(att.lid.note, 'so the lid prints no empty note at all').toBe('');
+    expect(att.lid.sum, 'and it states its own weight instead of an em dash').toMatch(/\d+\s*g/);
+
+    // Outside: a groundsheet's PLACE is strapped outside, so it derives there too.
+    expect(att.outside.chips, 'a groundsheet derives to OUTSIDE').toEqual(['Groundsheet']);
+
+    // Side: unchanged by any of this, still the bottle at the edge.
+    expect(att.side.chips, 'a bottle still derives to SIDE').toEqual(['Collapsible Bottle']);
+
+    // Belt: deliberately MANUAL. Nothing derives to it, and it says WHAT to do
+    // rather than reporting the pack as missing an item.
+    expect(att.belt.chips, 'the belt stays empty until a user names a zone').toEqual([]);
+    expect(att.belt.note, 'and it says WHAT to do, not the generic empty line').toMatch(/set a Pack zone/);
+    expect(att.belt.note, 'it does not print the derive-zone empty copy')
+      .not.toMatch(/Nothing packed in this zone/);
+  });
 });

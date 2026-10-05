@@ -68,7 +68,7 @@
 
 import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
-import { assignPackZone, assignPackShape, packZoneSource, isPackZone, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
+import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
@@ -78,7 +78,31 @@ var COLORS = {
   lid: '#94a3b8', belt: '#c4b5fd', side: '#fbbf24', outside: '#64748b'
 };
 var BODY_ZONES = ['crown', 'core', 'base'];   /* top-down, matching PACK_BANDS */
-var ATTACH_ZONES = ['lid', 'belt', 'side', 'outside'];
+/* The four zones that hang off the body, from the module that DECLARES them —
+   this list used to be a literal here as well, which is a second owner of the
+   seven-zone vocabulary the header promises lives in one place. The order is the
+   module's (`order`), which is the order they are listed in. */
+var ATTACH_ZONES = attachmentZoneIds();
+
+/* WHICH of those zones the TAXONOMY can reach (see `derivableZoneIds`). An empty
+   zone is two different facts and the card used to state one sentence for both:
+   a zone the map can fill is empty because nothing landed there, while `belt` is
+   empty because nothing EVER will — it is a pocket you fill yourself. Read at
+   call time, and on any doubt assume every zone is reachable, so a stub sandbox
+   can never turn a real emptiness into a settings lecture. */
+function derivableZones() {
+  try {
+    var ids = derivableZoneIds();
+    if (ids && ids.length) {
+      var out = {};
+      ids.forEach(function (id) { out[id] = true; });
+      return out;
+    }
+  } catch (_) { /* fall through to the permissive default */ }
+  var all = {};
+  ATTACH_ZONES.forEach(function (z) { all[z] = true; });
+  return all;
+}
 
 function _t(key, fallback, vars) { return resolveText(key, fallback, vars); }
 
@@ -1097,6 +1121,7 @@ function packSceneHtml(m, state) {
   out += '<p class="glmpack-att-cap">' + _esc(_t('widget.gearPack.loadmap.attachCap', 'On the outside')) + '</p>';
   out += '<p class="glmpack-att-sub">' + _esc(_t('widget.gearPack.loadmap.attachSub', 'The four zones that hang off the body. Tap one to filter.')) + '</p>';
   out += '<div class="glmpack-attlist">';
+  var derivable = derivableZones();
   ATTACH_ZONES.forEach(function (z) {
     var bucket = m.byZone[z] || { g: 0, n: 0, rows: [] };
     var col = COLORS[z];
@@ -1110,7 +1135,16 @@ function packSceneHtml(m, state) {
       '<span class="glmpack-att-sum">' + (bucket.n ? _esc(fmtKg(kg) + ' \u00b7 ' + pct + '%') : '\u2014') + '</span>' +
       '</button>';
     if (!bucket.n) {
-      out += '<p class="glmpack-att-note">' + _esc(_t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')) + '</p>';
+      /* TWO KINDS OF EMPTY. `belt` is not reachable from the item's type at all,
+         so "Nothing packed in this zone." told the user their pack was missing
+         something the app would never put there either way (user report: "we
+         don't seem to pack anything to the belt, lid, outside"). A zone the
+         taxonomy cannot reach says so, and says what to do about it — in the
+         edit dialog's own words for the field (`Pack zone`). */
+      out += '<p class="glmpack-att-note">' + _esc(derivable[z]
+        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
+        : _t('widget.gearPack.loadmap.attManual',
+          'Nothing here — set a Pack zone on an item to use this pocket.')) + '</p>';
     } else {
       out += '<div class="glmpack-att-grid">';
       bucket.rows.slice().sort(function (a, c) {
