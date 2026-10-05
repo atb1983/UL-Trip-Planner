@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1507,7 +1507,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     for (var i = 0; i < (allItems || []).length; i++) {
       var it = allItems[i];
       if (!it) continue;
-      var wt = Number(it.weight || it.weightG) || 0;
+      // THE weight seam. This site used the raw read, which ignores the user's
+      // typed override AND the engine estimate — so a weightless owned row
+      // printed 0 g in these tiles while Packed Items Summary printed its
+      // estimate for the same row.
+      var wt = gearResolvedWeight(it);
       var isPk = _packedKeyHas(_packedKeySet(packed), it._name || it.name || it.item);
       // ONE resolver, as everywhere else: a summary that re-derived the type
       // from `weightType` alone would call a Consumed row base weight while the
@@ -2197,6 +2201,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // bag ends up listed two different ways in two places.
       catLabel: _catLabel,
       catOrder: _catOrder,
+      // The weight seam, handed down so the modal does NOT re-derive it.
+      rowWeight: gearResolvedWeight,
       // Clicking a row opens the SHARED GearItemDetail popover — the same dialog
       // the pack rows and the optimizer show — so a dead-weight review can
       // answer "what exactly is this?" without leaving the tab.
@@ -2204,7 +2210,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         try {
           return _buildQaDetailHtml(item, {
             name: item.name || item.item || item._name || '',
-            wt: Number(item.weight || item.weightG) || 0
+            wt: gearResolvedWeight(item)
           });
         } catch (_) { return ''; }
       },
@@ -6834,6 +6840,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     // ONE rule instead of mirroring it. GearPackCore owns the function; this
     // is the sanctioned exposure of it (AGENTS.md §8 window bridges).
     window.gearPackChecklistProgress = gearPackChecklistProgress;
+    // The WEIGHT seam on its own global, because it is a different question:
+    // `gearPackChecklistProgress` answers "how many of the universe are
+    // packed", which cannot tell a debrief what one row WEIGHS. ActiveTripView
+    // is an inlined include (no ESM imports — see src/shell/README.md "Known
+    // Gotcha") and was reading `Number(item.weight || item.weightG) || 0`
+    // directly, so a weightless owned row reported 0 g there while every gear
+    // surface printed the engine's estimate for the same row. GearPackCore owns
+    // the function; this is the sanctioned exposure of it, same as the block
+    // below (AGENTS.md §8 window bridges).
+    window.gearPackResolvedWeight = gearResolvedWeight;
     // The per-NAME half of the same seam, on the SAME global rather than a
     // second one. `gearPackChecklistProgress` answers "how many of the universe
     // are packed", which no caller can use to decide whether ONE row is packed —

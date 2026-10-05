@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight, gearResolvedWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1816,7 +1816,13 @@ function _tierWord(which) {
       var it = allItems[i];
       if (!it) continue;
       var nm = it._name || it.name || it.item || '';
-      var wt = Number(it.weight || it.weightG) || 0;
+      // THE weight seam — `gearResolvedWeight`, not the raw read. This site used
+      // `Number(it.weight || it.weightG) || 0`, which ignores BOTH the user's
+      // typed override and the engine estimate, so a weightless owned row
+      // printed 0 g here while Packed Items Summary printed its estimate for
+      // the same row. The comment above this loop claimed the seam was already
+      // obeyed; it was not.
+      var wt = gearResolvedWeight(it);
       // Counts mirror v1 exactly (truthy lookup, every item totals) so the v2
       // status badge can never disagree with the mini preview beside it.
       totalCount++;
@@ -1892,10 +1898,20 @@ function _tierWord(which) {
       if (!Object.prototype.hasOwnProperty.call(packedMap, ck) || !packedMap[ck]) continue;
       var cnm = String(ck);
       if (!cnm) continue;
+      // NORMALIZED, like every other membership test on this surface. This was
+      // an exact `===` compare against RAW checklist keys while the loop above
+      // uses `_packedKeyHas`, so a decorated key ('Puffy Jacket U+1F9E5' packed
+      // vs 'Puffy Jacket' listed) failed to match: the rescue appended a
+      // DUPLICATE row, double-counted packedCount/totalCount, and printed a
+      // false "(1 with no recorded weight)" directly beneath a row that does
+      // show a weight. The rescue exists to prevent exactly this class of
+      // raw-key drift, so it must not reintroduce it (AGENTS.md 4.3 / 9.6).
+      var cKey = _normGearName(cnm);
+      if (!cKey) continue;
       var has = false;
-      for (var ri = 0; ri < packedRows.length && !has; ri++) { if (packedRows[ri].name === cnm) has = true; }
-      for (var wi = 0; wi < wornRows.length && !has; wi++) { if (wornRows[wi].name === cnm) has = true; }
-      for (var ci = 0; ci < consRows.length && !has; ci++) { if (consRows[ci].name === cnm) has = true; }
+      for (var ri = 0; ri < packedRows.length && !has; ri++) { if (_normGearName(packedRows[ri].name) === cKey) has = true; }
+      for (var wi = 0; wi < wornRows.length && !has; wi++) { if (_normGearName(wornRows[wi].name) === cKey) has = true; }
+      for (var ci = 0; ci < consRows.length && !has; ci++) { if (_normGearName(consRows[ci].name) === cKey) has = true; }
       if (has) continue;
       packedRows.push({ name: cnm, icon: '\u2753', wt: 0, tag: '', unresolved: true });
       unresolved++;
@@ -2041,6 +2057,12 @@ function _tierWord(which) {
 
     // ── Item list: REQUIRED-but-missing first, then what is actually packed ──
     var tagOf = function (tag) {
+      // `must` is passed by the missing-rows branch below and was NOT handled
+      // here, so it fell through to `return ''` and every REQUIRED-but-missing
+      // row shipped an EMPTY red pill: a `<span class="gp2-tag must"></span>`
+      // styled as a badge by CSS, containing nothing. The tag existed; its
+      // label never did.
+      if (tag === 'must') return tt(K + 'tagMust', 'REQUIRED');
       if (tag === 'recommended') return tt(K + 'tagRec', 'RECOMMENDED');
       if (tag === 'optional') return tt(K + 'tagOpt', 'OPTIONAL');
       if (tag === 'worn') return tt(K + 'tagWorn', 'WORN');
