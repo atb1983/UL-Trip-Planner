@@ -579,10 +579,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var toUnpackN = packedCount;
     var packBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span>';
     var unpackBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span>';
-    // Empty-pack warning state — the SAME condition as the Gear Pack's
-    // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
-    // card warns in the same amber when nothing is packed instead of showing
-    // a misleading green "Dialed" badge.
+    // Empty-pack state (nothing PACKED yet) — drives the progress bar's warn
+    // fill and the no-celebration rule below. It is NOT a confirm gate: the
+    // gear pack is OPTIONAL, so an empty pack still confirms normally (user
+    // request: "we can confirm gear with 0 items, this is optional, not
+    // mandatory").
     var emptyPack = packedCount === 0;
     // UL base-pack (carry-only) target — 4.5 kg, read from the canonical
     // GearLogicCore constants. NOT the 5.0 kg UL_TARGET_GRAMS the Pack Weight
@@ -667,13 +668,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       ctaIco = '&#128274;';
       ctaLbl = _tGw('widget.gearpack.modal.confirmed', 'Update gear');
       ctaCls = ' dialed';
-    } else if (!hasChecklist) {
-      // Nothing to confirm yet: state the ACTION without a vacant pair.
-      ctaIco = '&#9888;&#65039;'; ctaLbl = _tGw('widget.gearWeight.confirmBare', 'Confirm gear packed'); ctaCls = ' warning';
-    } else if (packedCount === 0) {
-      ctaIco = '&#9888;&#65039;'; ctaLbl = 'Confirm gear packed (0/' + totalCount + ')'; ctaCls = ' warning';
     } else {
-      ctaIco = '&#10003;'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
+      // Confirming an EMPTY pack is legitimate — the gear pack is optional
+      // (user request: "we can confirm gear with 0 items, this is optional,
+      // not mandatory"). There is deliberately no amber "must pack first"
+      // state: a bare checklist states the ACTION without a vacant pair, any
+      // other count states (packed/total), and both are the normal green
+      // confirm treatment. The progress bar still shows the empty pack.
+      ctaIco = '&#10003;';
+      ctaLbl = hasChecklist
+        ? 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'
+        : _tGw('widget.gearWeight.confirmBare', 'Confirm gear packed');
+      ctaCls = ' dialed';
     }
 
     // The Base Pack Weight ADVICE used to live here, behind a ⓘ icon that
@@ -851,21 +857,12 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var confirmBtn = slotEl.querySelector('[data-gw-confirm]');
       if (confirmBtn && confirmBtn.addEventListener) {
         confirmBtn.addEventListener('click', function () {
-          /* The count is read AT CLICK TIME from the one seam that owns it, and
-             never from the `packedCount` this card was PAINTED with. That
-             closure value was the hole: this card re-mounts itself after its own
-             Pack All / Unpack All / Confirm, but a pack changed on ANOTHER
-             surface (the pack canvas, the Edit Pack modal, a quick-add) does not
-             re-mount it — so a user could pack here, empty the checklist over
-             there, and still confirm a 0/N pack through a button whose label
-             said "(0/18)" (report: "it is possible to confirm the gear packed with
-             0 items packed"). A guard has to ask the state, not remember it. */
-          var live = gearPackChecklistProgress();
-          if (!live || !live.packed) {
-            if (window.globalShowToast) window.globalShowToast('⚠️ Pack at least one item', 'Select gear items before confirming.');
-            _refreshSideAndPack();
-            return;
-          }
+          /* Confirming does NOT require a packed item: the gear pack is
+             OPTIONAL, so an empty pack confirms exactly like a full one (user
+             request: "we can confirm gear with 0 items, this is optional, not
+             mandatory, remove the 1 element must be packed validation"). The
+             pack is the user's checklist to answer for — the app does not
+             insist they put anything in it. */
           if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
             try { window.globalFinishPacking(); } catch (_) {}
           } else {

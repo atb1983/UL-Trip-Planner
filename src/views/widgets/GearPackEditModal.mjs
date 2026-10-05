@@ -427,11 +427,8 @@ function renderGearPackEditFooter(footEl, context) {
       dwConfirm.addEventListener('click', function (event) {
         if (event && event.stopPropagation) event.stopPropagation();
         // Same branch the full footer takes, so the ack is the SAME control —
-        // it just stops reporting the pack's counts.
-        if (packedCount <= 0) {
-          if (typeof context.onConfirmEmpty === 'function') context.onConfirmEmpty();
-          return;
-        }
+        // it just stops reporting the pack's counts. No empty-pack gate: the
+        // pack is optional, so an empty pack confirms too (user request).
         if (typeof context.onConfirm === 'function') context.onConfirm();
         if (typeof context.refresh === 'function') {
           try { context.refresh(); } catch (_) {}
@@ -451,7 +448,6 @@ function renderGearPackEditFooter(footEl, context) {
   var ICO_UNPACK = '📤';    // take everything out
   var ICO_SUMMARY = '📊';   // the numbers
   var ICO_LOADMAP = '🎒';   // where they go
-  var ICO_WARN = '⚠️';  // U+26A0 + FE0F — see the note below
   var ICO_OK = '✅';
   var ICO_LOCK = '🔒';
   // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
@@ -461,12 +457,6 @@ function renderGearPackEditFooter(footEl, context) {
   var footIco = function (glyph) {
     return '<span class="gp-em-foot-ico" aria-hidden="true">' + glyph + '</span>';
   };
-  // ⚠ (U+26A0) is TEXT-DEFAULT: bare, the engine is asked for a text glyph that
-  // no ordinary text font carries and the platform answers with the boxed hex
-  // code users report as "a weird icon". The U+FE0F after it is what makes the
-  // request an emoji, and `npm run audit:emoji-presentation` fails on the bare
-  // form. Every other glyph here is Emoji_Presentation by default and owes no
-  // selector.
   // An empty CHECKLIST is not an empty LIST. In an auto mode the list on screen
   // is the recommendation set, so "No items in your checklist yet" sat under six
   // packable rows with every bulk action disabled (user report, switching manual
@@ -494,17 +484,17 @@ function renderGearPackEditFooter(footEl, context) {
     ctaIco = ICO_LOCK;
     ctaLbl = t('widget.gearpack.modal.confirmed', 'Update gear');
     ctaCls = ' dialed';
-  } else if (!hasChecklist) {
-    ctaIco = ICO_WARN;
-    ctaLbl = t('widget.gearWeight.confirmBare', 'Confirm gear packed');
-    ctaCls = ' warning';
-  } else if (shownPacked === 0) {
-    ctaIco = ICO_WARN;
-    ctaLbl = tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: 0, total: shownTotal });
-    ctaCls = ' warning';
   } else {
+    // Confirming an EMPTY pack is legitimate — the gear pack is optional
+    // (user request: "we can confirm gear with 0 items, this is optional, not
+    // mandatory, remove the 1 element must be packed validation"). No amber
+    // "must pack first" state: a bare checklist states the ACTION without a
+    // vacant pair, any other count states (packed/total), both the normal
+    // green confirm treatment.
     ctaIco = ICO_OK;
-    ctaLbl = tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: shownPacked, total: shownTotal });
+    ctaLbl = hasChecklist
+      ? tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: shownPacked, total: shownTotal })
+      : t('widget.gearWeight.confirmBare', 'Confirm gear packed');
     ctaCls = ' dialed';
   }
   footEl.innerHTML = '<div class="gw-progress-card">' +
@@ -558,10 +548,9 @@ function renderGearPackEditFooter(footEl, context) {
     refresh();
   });
   bind('[data-gw-confirm]', function () {
-    if (packedCount <= 0) {
-      if (typeof context.onConfirmEmpty === 'function') context.onConfirmEmpty();
-      return;
-    }
+    // No empty-pack gate: the pack is optional, so an empty checklist confirms
+    // through the same path as a full one (user request — the "1 element must
+    // be packed" validation is removed).
     if (typeof context.onConfirm === 'function') context.onConfirm();
     refresh();
   });

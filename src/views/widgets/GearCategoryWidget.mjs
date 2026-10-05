@@ -245,9 +245,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // "Nothing packed" is no longer a WARNING state here — it is the empty
     // state. The amber wash existed to flag a full-closet dump beside an empty
     // checklist; with the closet no longer in the subject there is nothing to
-    // warn about, only nothing to show. The Gear Pack's own confirm bar keeps
-    // its own warn-empty, which is where "you have not packed anything yet"
-    // still belongs.
+    // warn about, only nothing to show. The Gear Pack's confirm bar no longer
+    // carries a warn-empty either: the pack is optional, so confirming an
+    // empty pack is legitimate and needs no warning.
 
     // ONE ordering rule, shared with the pack's filter bar, item groups and
     // summary list: _catOrder()'s ranks, looked up through _catKey so a
