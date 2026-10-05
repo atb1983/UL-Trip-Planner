@@ -50,6 +50,14 @@ vm.createContext(zoneCtx);
 vm.runInContext(stripEsm(zoneSrc) + '\n;globalThis.__z = { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE };', zoneCtx);
 const { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE } = zoneCtx.__z;
 const SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapWidget.mjs'), 'utf8');
+/* The Layering view is its own module (AGENTS.md §4.2: a pure renderer is what
+   leaves a god file next, after state/data), and the widget imports it by URL.
+   Loaded the SAME way as the subject — ESM keywords stripped, run in the same
+   context whose globals ARE the seams (`_esc`, `resolveText`) — so the suite
+   exercises the real module rather than a copy. Its other three needs
+   (`figureHtml`, `fmtKg`, `zoneLabel`) arrive as ARGUMENTS from the widget, so
+   no stub is needed for them and the widget stays their one owner. */
+const LAYERING_SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapLayering.mjs'), 'utf8');
 /* The dictionary text, read once at the top. The zone NAMES asserted below are
    the dict's own EN values rather than a copy typed into the test \u2014 a copy is a
    second thing to drift, and it drifts the same way a stale label would. */
@@ -161,6 +169,7 @@ function makeWorld(opts = {}) {
     assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE
   };
   vm.createContext(sb);
+  try { vm.runInContext(stripEsm(LAYERING_SRC), sb); } catch (e) { throw new Error('layering module failed to load: ' + e.message); }
   try { vm.runInContext(stripEsm(SRC), sb); } catch (e) { throw new Error('widget failed to load: ' + e.message); }
   return sb;
 }
@@ -2518,6 +2527,165 @@ const run = async () => {
   // re-attempted as an obvious-looking tidy-up.
   ok((SRC.match(/class="glmpack-side glmpack-side-/g) || []).length === 4,
     'the four side walls remain real children - folding two into the item pseudo-elements changes the 3D render');
+
+  /* ── 19. the LAYERING view: the Gear Optimizer's anatomy, in this map ─────
+     User request: "in the gear optimizer we got the layering button in the live
+     simulator, it shows a figure with the right way to place the worn layers.
+     can we add the same view in the pack load map? maybe an additional tab with
+     those?" The tab has to (a) leave the pack view exactly as it was, (b) draw
+     NO bag at all so the pack keeps one renderer, (c) state the dressing ORDER,
+     and (d) file every chip under the fact it carries — worn or in the bag —
+     because that distinction is this dialog's whole premise. */
+  {
+    const items = [
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 150, layer: 'active', isWorn: true },
+      { name: 'Grid Fleece', category: 'Clothing', weight: 320, layer: 'insulation', isWorn: true },
+      { name: 'Rain Shell', category: 'Clothing', weight: 310, layer: 'shell' },
+      { name: 'Spare Socks', category: 'Clothing', weight: 60, layer: 'socks' },
+      { name: 'Beanie', category: 'Clothing', weight: 55, layer: 'accessory', isWorn: true },
+      { name: 'Trekking Poles', category: 'Other', weight: 480, layer: 'other' }
+    ];
+    const packed = {}; items.forEach(i => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed, dict: true });
+    const m = w.buildModel();
+    const base = { zone: '', row: '', sort: 'zone', mode: 'both' };
+    const withTab = tab => Object.assign({}, base, { tab });
+    const packHtml = w.bodyHtml(m, withTab('pack'));
+    const layHtml = w.bodyHtml(m, withTab('layering'));
+    const T = k => dictEn('widget.gearPack.loadmap.' + k);
+
+    ok(w.bodyHtml(m, base) === packHtml,
+      'an ABSENT tab means the pack view — every other group in this suite passes that state, and the default must not have moved');
+    ok(packHtml.indexOf('glmpack-stage') !== -1 && packHtml.indexOf('glm-lay') === -1,
+      'the pack tab draws the scene and no layering markup');
+    ok(layHtml.indexOf('glmpack-stage') === -1 && layHtml.indexOf('glmpack-rig') === -1,
+      'the layering tab draws NO bag at all — so the pack still has exactly one renderer');
+    ok(!/glm3d|data-view-btn|glm-view\b/.test(layHtml),
+      'and the tab does not reintroduce the old second-renderer control');
+
+    ['pack', 'layering'].forEach(t => {
+      ok(packHtml.indexOf('data-view-tab="' + t + '"') !== -1 && layHtml.indexOf('data-view-tab="' + t + '"') !== -1,
+        'the ' + t + ' tab is offered in both views');
+    });
+    ok(/data-view-tab="pack"[^>]*aria-pressed="true"/.test(packHtml),
+      'the pack tab reads pressed while the pack is shown');
+    ok(/data-view-tab="layering"[^>]*aria-pressed="true"/.test(layHtml),
+      'and the layering tab reads pressed while the layers are shown');
+    ok(layHtml.indexOf('>' + T('viewLayering') + '</button>') !== -1,
+      'the tab is a real button whose label is the visible word');
+    ok(layHtml.indexOf('aria-label="' + T('viewTabs') + '"') !== -1,
+      'and the pair sits in a named group, so the switch is announced');
+
+    /* THE DRESSING ORDER: five numbered steps, in the order a person dresses —
+       which is the one fact the pack figure cannot state. Each step is asserted
+       on its OWN slice of the markup (split on the step's own wrapper), because
+       the worn rows are also drawn on the body figure ABOVE the stack, so a
+       whole-document `indexOf` would find the figure's chip and read the order
+       backwards. And the titles are compared in their ESCAPED form: the widget
+       escapes every value it writes, so `Hands & head` reaches the markup as
+       `Hands &amp; head`. */
+    const escHtml = s => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const order = [
+      ['layBase', 'Merino Base Layer'],
+      ['layMid', 'Grid Fleece'],
+      ['layShell', 'Rain Shell'],
+      ['layExt', 'Beanie'],
+      ['layLow', 'Spare Socks']
+    ];
+    const stepParts = layHtml.split('<div class="glm-lay-step">');
+    ok(stepParts.length === 6, 'all five steps are drawn (' + (stepParts.length - 1) + ')');
+    const step = i => stepParts[i] || '';
+    order.forEach(([key, chip], i) => {
+      const part = step(i + 1);
+      ok(part.indexOf('glm-lay-ord" aria-hidden="true">' + (i + 1) + '</span>') !== -1,
+        'step ' + (i + 1) + ' carries its own number in the dressing order');
+      ok(part.indexOf(escHtml(T(key))) !== -1,
+        'and it is the ' + T(key) + ' step');
+      ok(part.indexOf(chip) !== -1,
+        'which holds its own item (' + chip + ')');
+    });
+    ok(step(1).indexOf(T('layWornGroup')) !== -1 && step(1).indexOf(T('layBagGroup')) === -1,
+      'the base step files its worn item under "' + T('layWornGroup') + '" and shows no in-the-bag group');
+    ok(step(3).indexOf(T('layBagGroup')) !== -1 && step(3).indexOf(T('layWornGroup')) === -1,
+      'the shell step files the spare under "' + T('layBagGroup') + '" — a carried shell is not worn');
+    ok(step(4).indexOf(T('layWornGroup')) !== -1 && step(5).indexOf(T('layBagGroup')) !== -1,
+      'and the same split holds for the extremities and the lower body');
+
+    const chips = layHtml.match(/class="glmpack-bodychip glm-lay-chip[^"]*" data-row="[^"]+"/g) || [];
+    ok(chips.length === 5, 'every clothing row is a chip, and only clothing rows are (' + chips.length + ')');
+    ok(layHtml.indexOf('glm-lay-chip" data-row="Trekking Poles"') === -1,
+      'a row whose layer is outside the dressing order is not invented into a step (it is still in the bag list)');
+    ok(/class="glmpack-bodychip glm-lay-chip[^"]*" data-row="Grid Fleece"[^>]*aria-pressed="false"/.test(layHtml),
+      'a chip is addressed by the SAME data-row the list uses, and states its pressed state');
+    ok(/<button type="button" class="glmpack-bodychip glm-lay-chip[^"]*" data-row="Grid Fleece"/.test(layHtml),
+      'and it is a real button, so Enter and Space already work');
+
+    /* THE PERSON. The anatomy's figure is the worn layers ON a body; a CARRIED
+       item on that body would be the exact untruth the Worn/In-the-bag split
+       exists to avoid, so the figure gets the worn rows only. */
+    ok(/data-figure="human"/.test(layHtml), 'the worn layers are drawn ON a body');
+    const figAt = layHtml.indexOf('class="glm-lay-fig"');
+    const figSlice = figAt === -1 ? '' : layHtml.slice(figAt, layHtml.indexOf('class="glm-lay-main"'));
+    ok(figSlice.indexOf('Merino Base Layer') !== -1, 'and what IS worn is on it');
+    ok(figSlice.indexOf('Rain Shell') === -1,
+      'while a CARRIED layer is kept off the body — the figure is fed the worn rows only');
+
+    ok(layHtml.indexOf(T('layNote')) !== -1, 'the stack states the rule it is drawing');
+
+    const thin = makeWorld({
+      items: [{ name: 'Merino Base Layer', category: 'Clothing', weight: 150, layer: 'active', isWorn: true }],
+      packed: { 'Merino Base Layer': true }, dict: true
+    });
+    const thinHtml = thin.bodyHtml(thin.buildModel(), withTab('layering'));
+    ok(thinHtml.indexOf(T('layNone')) !== -1,
+      'a layer with nothing in it says so in words rather than drawing an empty box');
+    ok(thinHtml.indexOf(T('layBase')) !== -1, 'while the layer it does have is still drawn');
+
+    const bare = makeWorld({
+      items: [{ name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' }],
+      packed: { 'Tent 2P': true }, dict: true
+    });
+    const bareHtml = bare.bodyHtml(bare.buildModel(), withTab('layering'));
+    ok(bareHtml.indexOf(T('layEmpty')) !== -1,
+      'a pack with no clothing says so instead of showing an order it cannot fill');
+    ok(bareHtml.indexOf(T('layNote')) === -1, 'and does not state the dressing rule over nothing');
+
+    /* WIRING and the dictionary, both read out of the source: a view nothing can
+       switch to is a picture, and a key with no Spanish value fails silently in
+       the other locale. */
+    ok(/closest\('\[data-view-tab\]'\)/.test(SRC), 'the tab is wired through the dialog\u2019s own delegated click');
+    ok(/state\.tab = view\.dataset\.viewTab/.test(SRC), 'and a tap switches the view');
+    ok((SRC.match(/tab: 'pack'/g) || []).length === 2,
+      'both entry points open on the pack view — the tab is an option, not a new default');
+    ok(SRC.indexOf("from '/js/widgets/GearLoadMapLayering.mjs'") !== -1,
+      'the view is its own module, not more lines in the god file');
+    ok(SRC.indexOf('LAY_STEPS') === -1 && LAYERING_SRC.indexOf('export function layeringViewHtml') !== -1,
+      'and the step table lives there, with the view');
+    ok(/figureHtml\(m\.worn, 'human', state\)/.test(SRC),
+      'the widget hands the view the WORN body figure it already renders — not a second drawing');
+    /* THE CASCADE. A layering chip wears BOTH classes, and `.glmpack-bodychip`
+       ships LATER in the one stylesheet — so an unscoped override is dead and
+       every chip takes a whole row. Pinned rather than trusted: the failure is
+       silent and looks like a design choice. */
+    ok(/\.glm-lay \.glm-lay-chip\{/.test(SRC),
+      'the layering chip overrides outrank `.glmpack-bodychip` on specificity, not on source order');
+    ok(/\.glm-lay \.glm-lay-chip::after\{display:none;\}/.test(SRC),
+      'and the leader line is off: in the stack there is no silhouette to lead back to');
+    ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;/.test(SRC),
+      'the shared figure renderer is given its own width budget, so it works outside the stage');
+
+    const esAt = DICT_TEXT.indexOf("'widget.gearPack.loadmap.title': 'Mapa de carga'");
+    const esBlock = esAt === -1 ? '' : DICT_TEXT.slice(esAt);
+    const keys = ['viewTabs', 'viewPack', 'viewLayering', 'layeringTitle', 'layNote', 'layEmpty',
+      'layBase', 'layBaseSub', 'layMid', 'layMidSub', 'layShell', 'layShellSub',
+      'layExt', 'layExtSub', 'layLow', 'layLowSub', 'layWornGroup', 'layBagGroup', 'layNone'];
+    const noEs = keys.filter(k => esBlock.indexOf("'widget.gearPack.loadmap." + k + "':") === -1);
+    ok(noEs.length === 0, 'every Layering key has a Spanish value too', noEs.join(', '));
+    const noEn = keys.filter(k => dictEn('widget.gearPack.loadmap.' + k) === null);
+    ok(noEn.length === 0, 'and an English one', noEn.join(', '));
+    console.log('  \u2713 the Layering tab: the dressing order, worn and carried apart, on the map\u2019s own rows');
+  }
 
   done('GearLoadMapWidget.tests.js');
 };

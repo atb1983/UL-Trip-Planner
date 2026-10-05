@@ -71,6 +71,13 @@ import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
+/* The Pack / Layering tab's own view. A sibling module (AGENTS.md §4.2: a pure
+   renderer is what leaves a god file next, after state/data), so this dialog
+   keeps the shell, the stylesheet and the WIRING while the view's markup lives
+   where it can be read on its own. It reaches the dialog's three seams by
+   argument, not by import: `figureHtml`, `fmtKg` and `zoneLabel` have exactly
+   one owner and this file is it. */
+import { layeringViewHtml, viewTabsHtml } from '/js/widgets/GearLoadMapLayering.mjs';
 
 var MODAL_ID = 'gear-load-map';
 var COLORS = {
@@ -1916,21 +1923,45 @@ function bodyHtml(m, state) {
      header first would print the PREVIOUS render's centre, or nothing at all on
      a first paint. */
   var scene = packSceneHtml(m, state);
+  /* WHICH VIEW the full-width card shows. `pack` is the DEFAULT and the only
+     view that draws the scene, so the bag still has exactly one renderer; the
+     Layering view draws the BODY, not a second bag (GearLoadMapLayering.mjs).
+
+     THE SCENE IS STILL BUILT on the Layering view, and it has to be: the rule
+     above is that the header is built from the scene's RESULT, because
+     `packSceneHtml` is what publishes the MEASURED load centre (`m.cog` /
+     `m.cogZone`) that `subHtml` quotes. Skipping it to save the markup would
+     leave the header quoting the previous render's centre, or nothing at all.
+
+     THE FIGURE IS PASSED IN, and only the WORN rows go into it: a carried spare
+     is not ON a body, and drawing it on one is the exact claim the view's
+     Worn / In-the-bag groups exist to avoid. `figureHtml` already returns ''
+     for an empty list, so the guard here is for the reader, not for the markup. */
+  var layering = state.tab === 'layering';
+  var packView = '<div class="glm-modes" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.whatToShow', 'What to show')) + '">' +
+      modeBtn('outside', state.mode, _t('widget.gearPack.loadmap.mOutside', 'Outside')) +
+      modeBtn('both', state.mode, _t('widget.gearPack.loadmap.mBoth', 'Both')) +
+      modeBtn('inside', state.mode, _t('widget.gearPack.loadmap.mInside', 'Inside')) +
+    '</div>' +
+    /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
+       one bag is two things that can disagree, and the default orbit is
+       near head-on so the first thing drawn IS the flat diagram. The scene
+       is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
+       outside the markup (see `_wire`), so a tap never resets the turn. */
+    scene;
   return '<div class="glm">' + subHtml(m) + emptyStateHtml(m) +
     '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
-        card('td_glm_pack_expanded', _t('widget.gearPack.loadmap.onBack', 'On your back'),
-          '<div class="glm-modes" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.whatToShow', 'What to show')) + '">' +
-            modeBtn('outside', state.mode, _t('widget.gearPack.loadmap.mOutside', 'Outside')) +
-            modeBtn('both', state.mode, _t('widget.gearPack.loadmap.mBoth', 'Both')) +
-            modeBtn('inside', state.mode, _t('widget.gearPack.loadmap.mInside', 'Inside')) +
-          '</div>' +
-          /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
-             one bag is two things that can disagree, and the default orbit is
-             near head-on so the first thing drawn IS the flat diagram. The scene
-             is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
-             outside the markup (see `_wire`), so a tap never resets the turn. */
-          scene) +
+        card('td_glm_pack_expanded',
+          layering
+            ? _t('widget.gearPack.loadmap.layeringTitle', 'Layering order')
+            : _t('widget.gearPack.loadmap.onBack', 'On your back'),
+          viewTabsHtml(state) + (layering
+            ? layeringViewHtml(m, state, {
+                figHtml: m.wornCount ? figureHtml(m.worn, 'human', state) : '',
+                fmtKg: fmtKg, zoneLabel: zoneLabel
+              })
+            : packView)) +
       '</div>' +
       '<div class="glm-col">' +
         card('td_glm_dist_expanded', _t('widget.gearPack.loadmap.distribution', 'Load distribution'), distributionHtml(m, state)) +
@@ -2416,6 +2447,57 @@ function injectGearLoadMapStyles(doc) {
     '.glm-mode:focus-visible,.glm-tab:focus-visible,.glm-sort button:focus-visible,.glm-row:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     '.glm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;} ' +
     '.glm-tab{display:inline-flex;align-items:center;gap:5px;} ' +
+    /* ── THE PACK / LAYERING TABS, and the Layering view's stack. The markup is
+       GearLoadMapLayering.mjs's; the stylesheet stays here, because this file
+       injects the dialog's ONE stylesheet (the same split GearPackRender's
+       markup and GearPackWidget's CSS have).
+
+       The tabs REUSE `.glm-mode`, so they inherit the pressed styling, the hover
+       and the 44px touch floor the media query below already puts on that class
+       — one control look in this card, not a second one. They are separated from
+       what they switch by a touch more room than the mode row had, because the
+       view identity changes rather than a part of one scene. */
+    '.glm-viewtabs{margin-bottom:12px;} ' +
+    '.glm-lay{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:start;} ' +
+    /* The person's own width budget, in ONE place: `.glmpack-figure` and its chip
+       column read these four, and the figure computes its height into
+       `--glm-figh` itself. Supplying them is what lets the SAME figure renderer
+       stand outside the stage, whose `--glm-hudband`-driven box is orbit chrome
+       rather than part of the drawing. */
+    '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;' +
+      'display:flex;flex-direction:column;gap:6px;min-width:0;max-width:180px;} ' +
+    '.glm-lay-main{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
+    '.glm-lay-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-lay-steps{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
+    '.glm-lay-step{display:flex;gap:10px;padding:9px 11px;border:1px solid var(--glm-line);' +
+      'border-radius:11px;background:rgba(255,255,255,0.03);} ' +
+    '.glm-lay-ord{flex:0 0 22px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;' +
+      'font-size:11px;font-weight:800;color:#0b1220;background:#a78bfa;} ' +
+    '.glm-lay-body{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0;} ' +
+    '.glm-lay-title{margin:0;font-size:12px;font-weight:800;color:var(--glm-fg);} ' +
+    '.glm-lay-sub{font-weight:600;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-lay-grp{display:flex;gap:8px;align-items:flex-start;min-width:0;} ' +
+    '.glm-lay-gl{flex:0 0 58px;padding-top:5px;font-size:9px;font-weight:800;letter-spacing:.07em;' +
+      'text-transform:uppercase;color:var(--glm-dim);} ' +
+    '.glm-lay-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0;} ' +
+    /* A layering chip reads as a row chip, not as a chip on a figure: no leader
+       line (there is no silhouette to lead back to in the stack) and
+       left-aligned like the list rows it stands beside. The 44px height is
+       `.glmpack-bodychip`'s and stays.
+
+       SCOPED TO `.glm-lay`, and that is not decoration: a layering chip carries
+       BOTH classes, `.glmpack-bodychip` SHIPS LATER in this same stylesheet
+       (full-width, centred type, an 8px font), and at equal specificity the
+       later rule wins — so a single-class `.glm-lay-chip` override would be
+       silently dead and every chip would take a whole row. Two classes outrank
+       one wherever either rule moves. */
+    '.glm-lay .glm-lay-chip{flex:0 1 auto;width:auto;min-width:96px;max-width:100%;' +
+      'align-items:flex-start;justify-content:flex-start;text-align:left;font-size:9.5px;padding:4px 7px;} ' +
+    '.glm-lay .glm-lay-chip::after{display:none;} ' +
+    '.glm-lay-none{margin:0;font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
+    /* One column when the two stop fitting side by side, at the same breakpoint
+       the dialog body itself uses, so the figure never squeezes the stack. */
+    '@media (max-width:900px){.glm-lay{grid-template-columns:minmax(0,1fr);}.glm-lay-fig{max-width:100%;}} ' +
     '.glm-dot{width:8px;height:8px;border-radius:50%;flex:none;} ' +
     '.glm-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.06);} ' +
     '.glm-seg{border:0;padding:0;cursor:pointer;min-width:3px;} ' +
@@ -2675,7 +2757,7 @@ export function openGearLoadMap(over) {
   try {
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
     var m = buildModel(_activeOverride);
-    var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
+    var state = { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
     injectGearLoadMapStyles();
     var title = m.packName
       ? _t('widget.gearPack.loadmap.titleWithPack', 'Pack Load Map — {pack}', { pack: m.packName })
@@ -2704,7 +2786,7 @@ function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel(_activeOverride);
-  var state = { zone: '', row: '', sort: 'zone', mode: 'both' };
+  var state = { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
   /* The orbit ANGLE is UI state, not part of the model, and it deliberately
      survives every re-render: selecting an item re-renders the subtree, and an
      orbit that snapped back to its start on each tap would be unusable. */
@@ -3178,6 +3260,13 @@ function _wire() {
        swallowing every branch below it. */
     var mode = ev.target.closest ? ev.target.closest('.glm-mode[data-mode]') : null;
     if (mode) { state.mode = mode.dataset.mode; applyMode(); return; }
+    /* The Pack / Layering tab. It REBUILDS (the two views are different trees,
+       not two attributes on one), and `render()` is what re-binds the new
+       subtree. Matched on `data-view-tab`, NOT a bare `[data-view]`: `data-view`
+       is the orbit angle buttons' attribute, and matching it here would swallow
+       those. */
+    var view = ev.target.closest ? ev.target.closest('[data-view-tab]') : null;
+    if (view) { state.tab = view.dataset.viewTab; render(); return; }
     var sort = ev.target.closest ? ev.target.closest('[data-sort]') : null;
     if (sort) { state.sort = sort.dataset.sort; render(); return; }
   });
