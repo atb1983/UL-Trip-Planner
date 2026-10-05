@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2192,6 +2192,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       fmtWt: _fmtWt,
       catIcon: _catIcon,
       catOfItem: _catOfItem,
+      // Grouping is by the OWNER's category, in the OWNER's order and labelled
+      // by the OWNER. A second category ordering inside the modal is how the same
+      // bag ends up listed two different ways in two places.
+      catLabel: _catLabel,
+      catOrder: _catOrder,
+      // Clicking a row opens the SHARED GearItemDetail popover — the same dialog
+      // the pack rows and the optimizer show — so a dead-weight review can
+      // answer "what exactly is this?" without leaving the tab.
+      detailHtml: function (item) {
+        try {
+          return _buildQaDetailHtml(item, {
+            name: item.name || item.item || item._name || '',
+            wt: Number(item.weight || item.weightG) || 0
+          });
+        } catch (_) { return ''; }
+      },
       norm: _normGearName,
       packedHas: _packedKeyHas,
       t: _tGp,

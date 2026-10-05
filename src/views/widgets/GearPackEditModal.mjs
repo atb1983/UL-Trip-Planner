@@ -36,7 +36,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
     '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-total-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
     '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
-    '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-total-ico{font-size:14px;margin-right:5px;color:#fbbf24;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
+    '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-total-ico{font-size:14px;margin-right:5px;color:#fbbf24;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} ' +
+    // The dead-weight OK CTA draws its checkmark with `stroke="currentColor"`,
+    // so it needs a size and an INHERITED colour. It was an emoji (U+2714
+    // U+FE0F), which the platform's colour font draws in its own palette and
+    // no CSS `color` can reach.
+    '.gp-em-foot .gw-confirm-ico .gp-em-dw-state-ico{font-size:15px;color:currentColor;display:inline-flex;align-items:center;justify-content:center;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
     '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
@@ -84,6 +89,20 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
+    '.gp-em-dw-group{display:flex;flex-direction:column;gap:6px;} ' +
+    '.gp-em-dw-group-hd{display:flex;align-items:center;gap:7px;margin:2px 0 0;padding:0 2px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw-group-ico{font-size:13px;line-height:1;flex:0 0 auto;} ' +
+    '.gp-em-dw-group-name{color:var(--text-secondary,#cbd5e1);} ' +
+    '.gp-em-dw-group-meta{margin-left:auto;font-weight:700;letter-spacing:0.2px;text-transform:none;} ' +
+    '.gp-em-dw-group-dead{color:#fca5a5;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.32);border-radius:99px;padding:2px 7px;letter-spacing:0.2px;text-transform:none;} ' +
+    '.gp-em-dw-group-rows{display:flex;flex-direction:column;gap:6px;} ' +
+    '.gp-em-dw-row{position:relative;cursor:pointer;} ' +
+    '.gp-em-dw-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-dw-row.dw-open{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
+    '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:260px;max-width:min(260px,calc(100vw - 24px));z-index:1000;} ' +
+    '.gp-em-dw-row.dw-open .gp-detail-pop{display:block;} ' +
+    '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
+
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
     '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
@@ -111,9 +130,27 @@ function renderGearPackDeadWeight(mainEl, context) {
     return value;
   };
   var icon = context.icon || function () { return ''; };
-  var rows = '';
+  var catLabel = context.catLabel || function (c) { return String(c || ''); };
+  var catOrder = context.catOrder || function () { return 0; };
+  // Rows are GROUPED BY CATEGORY, in the pack's own category order. A flat
+  // list of 17 near-identical rows buried the one thing a reader is looking
+  // for ("which of these did I not need?"), and the categories were already on
+  // every row as an icon with no grouping to disambiguate them — three 🧥 rows
+  // in a row looked like three copies of one item. A header carries the name,
+  // the count and that group's own dead-weight grams, so the summary is
+  // readable before any row is read.
+  //
+  // Category order and label come from the OWNER (GearPackCore's _catOrder /
+  // _catLabel) via the caller, never re-derived here: a second category
+  // ordering is how two surfaces end up listing the same bag in different
+  // orders.
+  var groups = [];
+  var groupBy = {};
   var deadG = 0;
   var unusedCount = 0;
+  var groupRows = function (catKey) {
+    return { key: catKey, rows: '', wt: 0, deadW: 0, n: 0, unused: 0 };
+  };
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
@@ -128,10 +165,99 @@ function renderGearPackDeadWeight(mainEl, context) {
     var toggle = live
       ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + esc(title) + '">' + stateIcon + esc(label) + '</button>'
       : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + stateIcon + esc(label) + '</span>';
-    rows += '<div class="gp-em-dw-row"><span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span><span class="gp-em-dw-name">' + esc(name) + '</span><span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
+    // Clicking a row opens the SHARED gear-item detail popover
+    // (GearItemDetail, the same dialog the pack rows and the optimizer show),
+    // so a dead-weight review can answer "what exactly is this?" without
+    // leaving the tab. The row is a real `role="button"` with `aria-expanded`
+    // rather than a div with a click handler, so Enter/Space work and the
+    // toggle state is announced.
+    var detail = typeof context.detailHtml === 'function' ? context.detailHtml(item) : '';
+    var rowOpen = '<div class="gp-em-dw-row" role="button" tabindex="0" aria-expanded="false"'
+      + ' data-gp-dw-row="' + esc(name) + '"'
+      + ' aria-label="' + esc(tFormat('widget.gearpack.modal.deadweight.rowAria', 'Show details for {name}', { name: name })) + '"'
+      + '>' + detail;
+    var rowHtml = rowOpen
+      + '<span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span>'
+      + '<span class="gp-em-dw-name">' + esc(name) + '</span>'
+      + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
+    var catKey = catOfItem(item) || '';
+    var g = groupBy[catKey];
+    if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
+    g.rows += rowHtml;
+    g.wt += wt;
+    g.n++;
+    if (isUnused) { g.unused++; g.deadW += wt; }
+  }
+  // The owner's category order first, then anything it does not rank (a
+  // recommendation's own category), alphabetically so it is still stable.
+  groups.sort(function (a, b) {
+    var oa = catOrder(a.key);
+    var ob = catOrder(b.key);
+    // Rank 0 is a REAL rank, so the unranked default must key on "no number
+    // came back", not on falsiness — `oa || 999` sent the top-ranked category
+    // (Shelter, rank 0) to the BOTTOM of the list.
+    var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
+    var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
+    if (oaN !== obN) return oaN - obN;
+    return String(a.key).localeCompare(String(b.key));
+  });
+  var rows = '';
+  for (var gi = 0; gi < groups.length; gi++) {
+    var grp = groups[gi];
+    var gLabel = catLabel(grp.key) || String(grp.key || t('widget.gearpack.modal.deadweight.uncategorized', 'Other'));
+    rows += '<section class="gp-em-dw-group">'
+      + '<h4 class="gp-em-dw-group-hd">'
+        + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + catIcon(grp.key) + '</span>'
+        + '<span class="gp-em-dw-group-name">' + esc(gLabel) + '</span>'
+        + '<span class="gp-em-dw-group-meta">'
+          + esc(tFormat('widget.gearpack.modal.deadweight.groupMeta', '{n} items · {wt}', { n: grp.n, wt: fmtWt(grp.wt) }))
+        + '</span>'
+        + (grp.unused > 0
+          ? '<span class="gp-em-dw-group-dead">' + esc(tFormat('widget.gearpack.modal.deadweight.groupDead', '{wt} dead', { wt: fmtWt(grp.deadW || 0) })) + '</span>'
+          : '')
+      + '</h4>'
+      + '<div class="gp-em-dw-group-rows">' + grp.rows + '</div>'
+      + '</section>';
   }
   var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadG > 0 ? fmtWt(deadG) : t('widget.gearpack.modal.deadweight.none', 'None') })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' + (rows || '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
   mainEl.innerHTML = html;
+  // Row expansion: one row open at a time. Clicking the row (or Enter/Space on
+  // it) toggles the SHARED GearItemDetail popover the caller rendered into the
+  // row; clicking the Used/Unused button does NOT — the button stops
+  // propagation, so marking an item never also opens its details, and a
+  // keyboard user arrowing along the rows cannot trigger a mark by accident.
+  if (mainEl.querySelectorAll) {
+    var rowsEl = mainEl.querySelectorAll('[data-gp-dw-row]') || [];
+    var closeAll = function (except) {
+      for (var ci = 0; ci < rowsEl.length; ci++) {
+        if (rowsEl[ci] === except) continue;
+        if (rowsEl[ci].classList) rowsEl[ci].classList.remove('dw-open');
+        if (rowsEl[ci].setAttribute) rowsEl[ci].setAttribute('aria-expanded', 'false');
+      }
+    };
+    for (var ri = 0; ri < rowsEl.length; ri++) {
+      (function (row) {
+        if (!row || typeof row.addEventListener !== 'function') return;
+        var flip = function (event) {
+          if (event && event.target && event.target.closest
+            && event.target.closest('[data-gp-dw-toggle]')) return;
+          if (event && event.stopPropagation) event.stopPropagation();
+          var wasOpen = !!(row.classList && row.classList.contains('dw-open'));
+          closeAll(row);
+          if (row.classList) row.classList.toggle('dw-open', !wasOpen);
+          if (row.setAttribute) row.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+        };
+        row.addEventListener('click', flip);
+        // role="button" owes the keyboard the same affordance a mouse gets.
+        row.addEventListener('keydown', function (event) {
+          if (!event) return;
+          if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+          if (event.preventDefault) event.preventDefault();
+          flip(event);
+        });
+      }(rowsEl[ri]));
+    }
+  }
   if (live && mainEl.querySelectorAll && typeof context.onToggle === 'function') {
     var buttons = mainEl.querySelectorAll('[data-gp-dw-toggle]') || [];
     for (var bi = 0; bi < buttons.length; bi++) {
@@ -263,10 +389,17 @@ function renderGearPackEditFooter(footEl, context) {
   var isDeadWeightTab = String(context.mode || '').trim().toLowerCase() === 'deadweight';
   if (isDeadWeightTab) {
     var dwCtaLbl = t('widget.gearpack.modal.deadweight.ok', 'OK');
+    // The checkmark is INLINE SVG, not ✔️ (U+2714 U+FE0F). An emoji is drawn by
+    // the platform's COLOUR font and IGNORES `color`, so no CSS could ever make
+    // it white on the green CTA — it stayed the platform's own green-on-white
+    // glyph and vanished into the button. `stroke="currentColor"` inherits
+    // `.gw-confirm-btn { color:#fff }`, which is the same reasoning the whole
+    // UL_ICONS set is built on (see src/utils/UiKit.html).
+    var dwIco = (context.icon || function () { return ''; })('svgCheck', 'gp-em-dw-state-ico');
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--ack">' +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
-          '<span class="gw-confirm-ico">' + '<span class="gp-em-foot-ico" aria-hidden="true">\u2714\uFE0F</span>' + '</span>' +
+          '<span class="gw-confirm-ico">' + dwIco + '</span>' +
           '<span class="gw-confirm-lbl">' + esc(dwCtaLbl) + '</span>' +
         '</button>' +
       '</div>' +

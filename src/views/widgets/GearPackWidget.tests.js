@@ -13374,11 +13374,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'it keeps the green confirm CTA, without the checklist subline');
     t.assert(dwFoot.indexOf('>OK<') !== -1,
       'relabelled to a plain OK (got: ' + (dwFoot.match(/gw-confirm-lbl">([^<]*)</) || [])[1] + ')');
-    // Same glyph rules as the checklist footer: one per control, decorative,
-    // and never standing in for the control's name.
-    t.assert(dwFoot.indexOf('ul-ico-svg') === -1
-      && (dwFoot.match(/<span class="gp-em-foot-ico" aria-hidden="true">/g) || []).length === 1,
-      'the ack draws exactly one inline glyph and no stroke icon');
+    // Same glyph rules as the checklist footer: ONE per control, decorative, and
+    // never standing in for the control's name — but drawn as INLINE SVG, not
+    // an emoji. The ack used ✔️ (U+2714 U+FE0F), which the platform's COLOUR font
+    // draws in its own palette: no CSS `color` can reach it, so it could never
+    // be white on the green CTA. `stroke="currentColor"` inherits the button's
+    // `#fff`. The old assertion here required an emoji AND forbade a stroke
+    // icon, so it would have failed on the fix.
+    t.assert(dwFoot.indexOf('ul-ico-svg') !== -1
+      && dwFoot.indexOf('\u2714') === -1,
+      'the ack draws a stroke icon, not an emoji — an emoji glyph ignores CSS colour entirely');
+    t.assert(/<svg[^>]*stroke="currentColor"[^>]*aria-hidden="true"/.test(dwFoot),
+      '…and it is stroke="currentColor", so the button colour actually reaches it');
+    t.assert((dwFoot.match(/<span class="gw-confirm-ico">/g) || []).length === 1,
+      'the ack draws exactly one icon');
     t.assert(/<span class="gw-confirm-lbl">OK<\/span>/.test(dwFoot),
       'the control keeps a readable label, so the glyph is never the name');
   });
