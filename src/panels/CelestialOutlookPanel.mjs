@@ -2479,6 +2479,12 @@ function celestialPanelMount(slotEl, props) {
       if (tableEl) tableEl.innerHTML = tableHtml;
       loadingHint = slotEl.querySelector('.cel-featured-empty-name');
       if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+      // Re-attach. The three lines above assigned HTML STRINGS, so every card,
+      // row and Inspect button in them is a fresh node carrying none of the
+      // listeners the mount attached. Without this the panel came back looking
+      // correct and was completely inert — the grid "Inspect" button did
+      // nothing at all (user report).
+      try { _wireInteractiveRows(); } catch (_) { /* non-critical */ }
     }
     _fetchCelestialEvents(false).then(function (fresh) {
       if (!document.body.contains(slotEl)) return; // panel closed meanwhile
@@ -2991,167 +2997,186 @@ function celestialPanelMount(slotEl, props) {
     }
   }
 
-  // Condensed and grid cards need their own inspection handler. Table rows
-  // are intentionally handled only by _wireTableRows(), which is rerun after
-  // each table sort/render and prevents duplicate detail opens.
-  var gridInspectButtons = slotEl.querySelectorAll('#cel-view-grid-container .cel-card-inspect-btn');
-  for (var gib = 0; gib < gridInspectButtons.length; gib++) {
-    gridInspectButtons[gib].addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var idx = parseInt(ev.currentTarget.getAttribute('data-event-idx'), 10);
-      if (!isNaN(idx) && events[idx]) {
-        _openCelestialEventDetail(Object.assign({}, events[idx], {
-          description: _celDescTranslated(S, events[idx])
-        }));
-      }
-    });
-  }
-
-  var nonTableItems = slotEl.querySelectorAll('.sheet-condensed .cel-item-clickable, #cel-view-grid-container .cel-item-clickable:not(:has(.cel-card-inspect-btn))');
-  for (var nti = 0; nti < nonTableItems.length; nti++) {
-    (function (el) {
-      function openNonTableItem(ev) {
-        if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-        if (ev.type === 'keydown') ev.preventDefault();
+  // ── Interactive wiring ───────────────────────────────────────────────────
+  // ONE place that attaches listeners to the rendered rows, cards, tiles and
+  // buttons. It exists as a re-runnable function, not a straight-line run,
+  // because the cold-cache branch above REPLACES the featured / grid / table
+  // containers with skeleton markup and then restores them from a captured
+  // HTML STRING. Restoring markup does not restore listeners: every restored
+  // node is brand new, so a `restoreEmptyState()` that put the DOM back and
+  // stopped left the cards fully visible and completely inert — the grid
+  // "Inspect" button did nothing at all (user report).
+  //
+  // Called once after the initial render and again after every restore.
+  function _wireInteractiveRows() {
+    // Condensed and grid cards need their own inspection handler. Table rows
+    // are intentionally handled only by _wireTableRows(), which is rerun after
+    // each table sort/render and prevents duplicate detail opens.
+    var gridInspectButtons = slotEl.querySelectorAll('#cel-view-grid-container .cel-card-inspect-btn');
+    for (var gib = 0; gib < gridInspectButtons.length; gib++) {
+      gridInspectButtons[gib].addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var idx = parseInt(el.getAttribute('data-event-idx'), 10);
-        if (!isNaN(idx) && events[idx]) _openCelestialEventDetail(events[idx]);
-      }
-      el.addEventListener('click', openNonTableItem);
-      el.addEventListener('keydown', openNonTableItem);
-    })(nonTableItems[nti]);
-  }
-
-  // Wire 3D Flow Card view items (cards, inspect buttons, calendar buttons)
-  var flowCardItems = slotEl.querySelectorAll('#cel-view-cards-container .cel-flow-card');
-  for (var fci = 0; fci < flowCardItems.length; fci++) {
-    (function (card) {
-      function openFlowCard(ev) {
-        if (ev.target && ev.target.closest && (ev.target.closest('.flow-card-btn-icon') || ev.target.closest('.cel-card-cal-btn'))) {
-          return;
+        var idx = parseInt(ev.currentTarget.getAttribute('data-event-idx'), 10);
+        if (!isNaN(idx) && events[idx]) {
+          _openCelestialEventDetail(Object.assign({}, events[idx], {
+            description: _celDescTranslated(S, events[idx])
+          }));
         }
-        if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-        if (ev.type === 'keydown') ev.preventDefault();
-        ev.stopPropagation();
-        var idx = parseInt(card.getAttribute('data-event-idx'), 10);
-        if (!isNaN(idx) && events[idx]) _openCelestialEventDetail(events[idx]);
-      }
-      card.addEventListener('click', openFlowCard);
-      card.addEventListener('keydown', openFlowCard);
-    })(flowCardItems[fci]);
-  }
-
-  var calBtns = slotEl.querySelectorAll('#cel-view-cards-container .cel-card-cal-btn');
-  for (var cbi = 0; cbi < calBtns.length; cbi++) {
-    (function (btn) {
-      btn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(btn);
       });
-    })(calBtns[cbi]);
+    }
+
+    var nonTableItems = slotEl.querySelectorAll('.sheet-condensed .cel-item-clickable, #cel-view-grid-container .cel-item-clickable:not(:has(.cel-card-inspect-btn))');
+    for (var nti = 0; nti < nonTableItems.length; nti++) {
+      (function (el) {
+        function openNonTableItem(ev) {
+          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.type === 'keydown') ev.preventDefault();
+          ev.stopPropagation();
+          var idx = parseInt(el.getAttribute('data-event-idx'), 10);
+          if (!isNaN(idx) && events[idx]) _openCelestialEventDetail(events[idx]);
+        }
+        el.addEventListener('click', openNonTableItem);
+        el.addEventListener('keydown', openNonTableItem);
+      })(nonTableItems[nti]);
+    }
+
+    // Wire 3D Flow Card view items (cards, inspect buttons, calendar buttons)
+    var flowCardItems = slotEl.querySelectorAll('#cel-view-cards-container .cel-flow-card');
+    for (var fci = 0; fci < flowCardItems.length; fci++) {
+      (function (card) {
+        function openFlowCard(ev) {
+          if (ev.target && ev.target.closest && (ev.target.closest('.flow-card-btn-icon') || ev.target.closest('.cel-card-cal-btn'))) {
+            return;
+          }
+          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.type === 'keydown') ev.preventDefault();
+          ev.stopPropagation();
+          var idx = parseInt(card.getAttribute('data-event-idx'), 10);
+          if (!isNaN(idx) && events[idx]) _openCelestialEventDetail(events[idx]);
+        }
+        card.addEventListener('click', openFlowCard);
+        card.addEventListener('keydown', openFlowCard);
+      })(flowCardItems[fci]);
+    }
+
+    var calBtns = slotEl.querySelectorAll('#cel-view-cards-container .cel-card-cal-btn');
+    for (var cbi = 0; cbi < calBtns.length; cbi++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(btn);
+        });
+      })(calBtns[cbi]);
+    }
+
+    // Wire Visible Tonight tiles + Starlink rows: tap to open detail sub-panel.
+    // tonightTargets is computed from the same data the body HTML used.
+    try {
+      var starlinkSnap = null;
+      try {
+        if (typeof window !== 'undefined' && window.StarlinkDataService &&
+            typeof window.StarlinkDataService.getCached === 'function') {
+          var _slCtx = _resolveMissionContext();
+          if (typeof _slCtx.lat === 'number' && typeof _slCtx.lon === 'number') {
+            starlinkSnap = window.StarlinkDataService.getCached() || null;
+          }
+        }
+      } catch (_) {}
+      var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkSnap);
+      // Tiles: deep-sky objects + planets + Starlink passes in the tonight grid
+      var tiles = slotEl.querySelectorAll('.cel-deepsky-tile[data-target-idx]');
+      for (var ti = 0; ti < tiles.length; ti++) {
+        (function (el) {
+          function openTile(ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+            if (ev.type === 'keydown') ev.preventDefault();
+            ev.stopPropagation();
+            var idx = parseInt(el.getAttribute('data-target-idx'), 10);
+            if (!isNaN(idx) && tonightTargets[idx]) {
+              var t = tonightTargets[idx];
+              _openCelestialEventDetail({
+                name: t.name, type: t.type, date: null,
+                magnitude: t.magnitude, constellation: t.constellation,
+                bestAlt: t.bestAlt, altitude: t.bestAlt,
+                visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
+                description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
+              });
+            }
+          }
+          el.addEventListener('click', openTile);
+          el.addEventListener('keydown', openTile);
+        })(tiles[ti]);
+      }
+      // Starlink pass rows
+      var starlinkData = starlinkSnap;
+      var passRows = slotEl.querySelectorAll('.cel-starlink-pass[data-pass-idx]');
+      for (var pri = 0; pri < passRows.length; pri++) {
+        (function (el) {
+          function openPass(ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+            if (ev.type === 'keydown') ev.preventDefault();
+            ev.stopPropagation();
+            var idx = parseInt(el.getAttribute('data-pass-idx'), 10);
+            // Find the pass data from tonightTargets (Starlink passes are type 'satellite')
+            if (!isNaN(idx)) {
+              var passTarget = null;
+              for (var j = 0; j < tonightTargets.length; j++) {
+                if (tonightTargets[j].type === 'satellite') {
+                  if (idx === 0) { passTarget = tonightTargets[j]; break; }
+                  idx--;
+                }
+              }
+              if (passTarget) {
+                _openCelestialEventDetail({
+                  name: passTarget.name, type: 'satellite', date: null,
+                  bestAlt: passTarget.bestAlt, altitude: passTarget.bestAlt,
+                  visibleTonight: passTarget.visibleTonight,
+                  description: passTarget.name + ' — Starlink pass visible tonight'
+                });
+              }
+            }
+          }
+          el.addEventListener('click', openPass);
+          el.addEventListener('keydown', openPass);
+        })(passRows[pri]);
+      }
+      // Starlink re-entry rows
+      var reentryRows = slotEl.querySelectorAll('.cel-starlink-reentry[data-reentry-idx]');
+      for (var rri = 0; rri < reentryRows.length; rri++) {
+        (function (el) {
+          function openReentry(ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+            if (ev.type === 'keydown') ev.preventDefault();
+            ev.stopPropagation();
+            var idx = parseInt(el.getAttribute('data-reentry-idx'), 10);
+            if (!isNaN(idx)) {
+              var reTarget = null;
+              for (var j = 0; j < tonightTargets.length; j++) {
+                if (tonightTargets[j].type === 'satellite') {
+                  if (idx === 0) { reTarget = tonightTargets[j]; break; }
+                  idx--;
+                }
+              }
+              if (reTarget) {
+                _openCelestialEventDetail({
+                  name: reTarget.name, type: 'satellite', date: null,
+                  description: reTarget.name + ' — Starlink re-entry event'
+                });
+              }
+            }
+          }
+          el.addEventListener('click', openReentry);
+          el.addEventListener('keydown', openReentry);
+        })(reentryRows[rri]);
+      }
+    } catch (_) { /* best-effort — tonight targets wiring is non-critical */ }
   }
 
-  // Wire Visible Tonight tiles + Starlink rows: tap to open detail sub-panel.
-  // tonightTargets is computed from the same data the body HTML used.
-  try {
-    var starlinkSnap = null;
-    try {
-      if (typeof window !== 'undefined' && window.StarlinkDataService &&
-          typeof window.StarlinkDataService.getCached === 'function') {
-        var _slCtx = _resolveMissionContext();
-        if (typeof _slCtx.lat === 'number' && typeof _slCtx.lon === 'number') {
-          starlinkSnap = window.StarlinkDataService.getCached() || null;
-        }
-      }
-    } catch (_) {}
-    var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkSnap);
-    // Tiles: deep-sky objects + planets + Starlink passes in the tonight grid
-    var tiles = slotEl.querySelectorAll('.cel-deepsky-tile[data-target-idx]');
-    for (var ti = 0; ti < tiles.length; ti++) {
-      (function (el) {
-        function openTile(ev) {
-          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-          if (ev.type === 'keydown') ev.preventDefault();
-          ev.stopPropagation();
-          var idx = parseInt(el.getAttribute('data-target-idx'), 10);
-          if (!isNaN(idx) && tonightTargets[idx]) {
-            var t = tonightTargets[idx];
-            _openCelestialEventDetail({
-              name: t.name, type: t.type, date: null,
-              magnitude: t.magnitude, constellation: t.constellation,
-              bestAlt: t.bestAlt, altitude: t.bestAlt,
-              visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
-              description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
-            });
-          }
-        }
-        el.addEventListener('click', openTile);
-        el.addEventListener('keydown', openTile);
-      })(tiles[ti]);
-    }
-    // Starlink pass rows
-    var starlinkData = starlinkSnap;
-    var passRows = slotEl.querySelectorAll('.cel-starlink-pass[data-pass-idx]');
-    for (var pri = 0; pri < passRows.length; pri++) {
-      (function (el) {
-        function openPass(ev) {
-          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-          if (ev.type === 'keydown') ev.preventDefault();
-          ev.stopPropagation();
-          var idx = parseInt(el.getAttribute('data-pass-idx'), 10);
-          // Find the pass data from tonightTargets (Starlink passes are type 'satellite')
-          if (!isNaN(idx)) {
-            var passTarget = null;
-            for (var j = 0; j < tonightTargets.length; j++) {
-              if (tonightTargets[j].type === 'satellite') {
-                if (idx === 0) { passTarget = tonightTargets[j]; break; }
-                idx--;
-              }
-            }
-            if (passTarget) {
-              _openCelestialEventDetail({
-                name: passTarget.name, type: 'satellite', date: null,
-                bestAlt: passTarget.bestAlt, altitude: passTarget.bestAlt,
-                visibleTonight: passTarget.visibleTonight,
-                description: passTarget.name + ' — Starlink pass visible tonight'
-              });
-            }
-          }
-        }
-        el.addEventListener('click', openPass);
-        el.addEventListener('keydown', openPass);
-      })(passRows[pri]);
-    }
-    // Starlink re-entry rows
-    var reentryRows = slotEl.querySelectorAll('.cel-starlink-reentry[data-reentry-idx]');
-    for (var rri = 0; rri < reentryRows.length; rri++) {
-      (function (el) {
-        function openReentry(ev) {
-          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-          if (ev.type === 'keydown') ev.preventDefault();
-          ev.stopPropagation();
-          var idx = parseInt(el.getAttribute('data-reentry-idx'), 10);
-          if (!isNaN(idx)) {
-            var reTarget = null;
-            for (var j = 0; j < tonightTargets.length; j++) {
-              if (tonightTargets[j].type === 'satellite') {
-                if (idx === 0) { reTarget = tonightTargets[j]; break; }
-                idx--;
-              }
-            }
-            if (reTarget) {
-              _openCelestialEventDetail({
-                name: reTarget.name, type: 'satellite', date: null,
-                description: reTarget.name + ' — Starlink re-entry event'
-              });
-            }
-          }
-        }
-        el.addEventListener('click', openReentry);
-        el.addEventListener('keydown', openReentry);
-      })(reentryRows[rri]);
-    }
-  } catch (_) { /* best-effort — tonight targets wiring is non-critical */ }
+
+  // Attach every row / card / tile listener for the CURRENT DOM. Declared as a
+  // hoisted function so `restoreEmptyState` (defined far above, inside the
+  // cold-cache branch) can call it after it puts the markup back.
+  _wireInteractiveRows();
 
   // Tap-through: when the mount was requested WITH an event (the Near Events
   // card hands over the tapped event as props.event), open its detail now
