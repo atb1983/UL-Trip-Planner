@@ -1938,17 +1938,26 @@ function bodyHtml(m, state) {
      Worn / In-the-bag groups exist to avoid. `figureHtml` already returns ''
      for an empty list, so the guard here is for the reader, not for the markup. */
   var layering = state.tab === 'layering';
-  var packView = '<div class="glm-modes" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.whatToShow', 'What to show')) + '">' +
-      modeBtn('outside', state.mode, _t('widget.gearPack.loadmap.mOutside', 'Outside')) +
-      modeBtn('both', state.mode, _t('widget.gearPack.loadmap.mBoth', 'Both')) +
-      modeBtn('inside', state.mode, _t('widget.gearPack.loadmap.mInside', 'Inside')) +
-    '</div>' +
-    /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
-       one bag is two things that can disagree, and the default orbit is
-       near head-on so the first thing drawn IS the flat diagram. The scene
-       is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
-       outside the markup (see `_wire`), so a tap never resets the turn. */
-    scene;
+  /* ONE control strip. The view switch (Pack / Layering) and the scene mode
+     (Outside / Both / Inside) answer two questions about the SAME card, so they
+     share one row with a divider between them instead of stacking as two bars —
+     a card that opens on two unrelated-looking rows reads as two features.
+     Each group keeps its own `.glm-modes` wrapper and its own accessible name,
+     so a screen reader still hears two switches, not one six-way one. The
+     divider is an ELEMENT between the groups, not a `gap` on either of them: a
+     gap belongs to the flex container it is declared on, so it would land
+     BETWEEN TWO CHIPS of one group rather than between the groups. */
+  var switchRow = '<div class="glm-switchrow">' +
+    viewTabsHtml(state) +
+    '<span class="glm-mode-sep" aria-hidden="true"></span>' +
+    modeRowHtml(state) +
+    '</div>';
+  /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
+     one bag is two things that can disagree, and the default orbit is
+     near head-on so the first thing drawn IS the flat diagram. The scene
+     is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
+     outside the markup (see `_wire`), so a tap never resets the turn. */
+  var packView = scene;
   return '<div class="glm">' + subHtml(m) + emptyStateHtml(m) +
     '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
@@ -1956,7 +1965,7 @@ function bodyHtml(m, state) {
           layering
             ? _t('widget.gearPack.loadmap.layeringTitle', 'Layering order')
             : _t('widget.gearPack.loadmap.onBack', 'On your back'),
-          viewTabsHtml(state) + (layering
+          switchRow + (layering
             ? layeringViewHtml(m, state, {
                 figHtml: m.wornCount ? figureHtml(m.worn, 'human', state) : '',
                 fmtKg: fmtKg, zoneLabel: zoneLabel
@@ -1974,6 +1983,20 @@ function bodyHtml(m, state) {
 }
 function modeBtn(mode, current, label) {
   return '<button type="button" class="glm-mode' + (mode === current ? ' is-on' : '') + '" data-mode="' + mode + '" aria-pressed="' + (mode === current) + '">' + _esc(label) + '</button>';
+}
+/** The "What to show" mode row, built as its own reusable block so the shared
+ *  control strip can place it BESIDE the view tabs without either switch
+ *  inheriting the other's wrapper. It keeps its own class (`.glm-modes`) and its
+ *  own accessible name: two switches, one row. The divider between them belongs
+ *  to the strip, not here — a separator inside this row would sit between two of
+ *  ITS chips. */
+function modeRowHtml(state) {
+  var cur = state.mode || 'both';
+  return '<div class="glm-modes" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.whatToShow', 'What to show')) + '">' +
+      modeBtn('outside', cur, _t('widget.gearPack.loadmap.mOutside', 'Outside')) +
+      modeBtn('both', cur, _t('widget.gearPack.loadmap.mBoth', 'Both')) +
+      modeBtn('inside', cur, _t('widget.gearPack.loadmap.mInside', 'Inside')) +
+    '</div>';
 }
 /* The storage key is a LITERAL, not `'td_glm_' + key + '_expanded'`: the
    namespace audit and any grep read the markup, and a string-built key is
@@ -2458,6 +2481,16 @@ function injectGearLoadMapStyles(doc) {
        what they switch by a touch more room than the mode row had, because the
        view identity changes rather than a part of one scene. */
     '.glm-viewtabs{margin-bottom:12px;} ' +
+    /* The strip that puts the view switch and the scene mode on ONE row. The
+       two `.glm-modes` rows keep their own margins as free-standing rows and
+       drop them HERE, where the strip owns the space below both; `flex-wrap` is
+       the safety net for a card narrower than the six chips, and the divider is
+       dropped with it on a phone (it separates two groups that are then on two
+       lines, where a vertical rule between them would be a stray mark). */
+    '.glm-switchrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;} ' +
+    '.glm-switchrow>.glm-modes{margin-bottom:0;justify-content:flex-start;} ' +
+    '.glm-mode-sep{flex:0 0 auto;width:1px;height:20px;border-radius:1px;background:var(--glm-line);} ' +
+    '@media (max-width:480px){.glm-switchrow{flex-direction:column;align-items:flex-start;gap:6px;}.glm-mode-sep{display:none;}} ' +
     '.glm-lay{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:start;} ' +
     /* The person's own width budget, in ONE place: `.glmpack-figure` and its chip
        column read these four, and the figure computes its height into
