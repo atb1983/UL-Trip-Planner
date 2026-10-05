@@ -2366,6 +2366,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return name;
   }
 
+  /* The footer's context. MODULE scope, like the rest of the adapter — and its
+     `onConfirm` used to name the MOUNT's `slotEl` / `props` to close the modal,
+     which is not in scope here. That line threw a ReferenceError, swallowed by
+     the surrounding `try {} catch (_) {}`, so pressing "Update gear" persisted
+     the pack and LEFT THE MODAL ON SCREEN (user report). The test that claimed
+     to cover this only asserted the string `_closeEditPackModal` appeared in the
+     adapter — which a call that can never run satisfies just as well.
+
+     So the dismissal goes through the CONTROLLER, which is a singleton and
+     therefore owns the one open session: there is no slot to guess and no other
+     widget's modal it could close by mistake. `teardown` restores focus to the
+     session's own opener. */
   function _editModalFooterContext(mode, missingList) {
     return {
       mode: mode || 'edit',
@@ -2455,7 +2467,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         //
         // Focus goes back to the opener through the controller's own restore
         // path, so closing does not strand keyboard focus on a removed node.
-        try { _closeEditPackModal(slotEl, props, null, { reason: 'confirmed' }); } catch (_) {}
+        try { _gearPackEditModalController.close({ reason: 'confirmed' }); } catch (_) {}
       },
       refresh: function () {
         if (_gearPackEditModalController.isOpen()) _gearPackEditModalController.setMode(_gearPackEditModalController.mode());
