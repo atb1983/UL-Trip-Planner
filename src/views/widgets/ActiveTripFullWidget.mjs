@@ -1654,6 +1654,32 @@ function _atfOpenForecastPanel() {
   return false;
 }
 
+/**
+ * Open the Gear Pack full widget — the route ONE place owns, exactly as
+ * `_atfOpenForecastPanel` owns the Forecast one: shell seam first, then the
+ * inspector adapter, and a click that changed nothing if neither answers.
+ */
+function _atfOpenGearPackPanel() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { if (window.globalOpenWidgetFullPanel('GearPack')) return true; } catch (_) { /* fall through */ }
+    }
+    var insp = window.globalRightInspector;
+    if (insp && typeof insp.mountPanel === 'function' && typeof window.mountGearPackFull === 'function') {
+      if (typeof insp.getPanel !== 'function' || !insp.getPanel('GearPackFull')) {
+        insp.registerPanel('GearPackFull', {
+          mount: function (slot, props) { window.mountGearPackFull(slot, props || {}); },
+          unmount: function (slot) { if (typeof window.unmountGearPackFull === 'function') window.unmountGearPackFull(slot); }
+        });
+      }
+      insp.mountPanel('GearPackFull');
+      return true;
+    }
+  } catch (_) { /* pre-boot / a shell without the seam: the click is a no-op */ }
+  return false;
+}
+
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
   try {
     // NO PAYLOAD IS A STATE, NOT AN ABSENCE. This used to `return ''`, which left
@@ -3272,7 +3298,8 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
       '<div class="gp2-actions">' +
         (packComplete ? '' : '<button type="button" class="gp2-btn gp2-btn-primary" id="atf-pack-all">✓ Pack All</button>') +
-        '<button type="button" class="gp2-btn gp2-btn-ghost" id="atf-reset-pack">↺ Reset</button>' +
+        '<button type="button" class="gp2-btn gp2-btn-ghost" id="atf-open-gear-pack">🎒 '
+        + _esc(_t('widget.activeTrip.gear.openPack', 'Open Gear Pack')) + '</button>' +
       '</div>' +
     '</div>';
 
@@ -4163,17 +4190,17 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  var resetPackBtn = slotEl.querySelector('#atf-reset-pack');
-  if (resetPackBtn) {
-    resetPackBtn.addEventListener('click', function () {
-      var all = {};
-      gearItems.forEach(function (row) {
-        var name = gearRowName(row);
-        setRowChecked(row, false, false);
-        if (name) all[name] = false;
-      });
-      if (Object.keys(all).length) _persistGearUpdateThroughCore(all);
-      updateGearMath();
+  // "Open Gear Pack", not "Reset". This button used to CLEAR every packed row
+  // from under the reader — a destructive write behind a 24px ghost button, on
+  // a card whose whole job is to show what is packed, and one press from the
+  // Pack All beside it. The card is a summary; the place to change the pack is
+  // the pack, so the control now says where that is and opens it. Unpacking is
+  // not lost: the Gear Pack surface's own Unpack All, and this card's Edit Pack
+  // modal, both still do it — deliberately, not by omission.
+  var openPackBtn = slotEl.querySelector('#atf-open-gear-pack');
+  if (openPackBtn) {
+    openPackBtn.addEventListener('click', function () {
+      _atfOpenGearPackPanel();
     });
   }
 
