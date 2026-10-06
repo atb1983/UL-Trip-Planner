@@ -276,8 +276,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   // The forecast button is the other half of that pair, and it goes the other
   // way: 📈 is a pictograph the platform already draws better than a 22px
   // stroke trend line, and every other mark in this card head is an emoji.
-  tester.assert(/📈<\/span><\/button>/.test(src),
-    'the "Open full forecast" button prints 📈 directly');
+  tester.assert(/class="wam-expand-ico">⛶<\/span><\/button>/.test(src),
+    'the "Open full forecast" button prints ⛶ in the shared wrapper');
   tester.assert(!/_atfIcon\('svgForecast'/.test(src),
     'and no longer reaches the registry for it');
 });
@@ -4178,17 +4178,24 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     // User request: a SECOND head control that opens the Weather full widget.
     const openSeam = strip(src.slice(src.indexOf('function _atfCondOpenForecastHtml'), src.indexOf('function _atfConditionsCardHtml')));
-    // The forecast button's mark is the 📈 EMOJI, not the registry's
-    // svgForecast: every other mark in this card head is one (the title chip is
-    // ⛅), and U+1F4C8 has no text presentation, so it needs no variation
-    // selector. Still a different mark from the title's cloud — two identical
-    // marks in one row read as decoration, not as two controls.
-    t.assert(/\u{1F4C8}|\uD83D\uDCC8|📈/.test(openSeam),
-      'the open-forecast button prints the 📈 emoji directly');
+    // The open-forecast button wears `⛶` in the SHARED `.wam-expand-ico`
+    // wrapper — the same markup the widget header's expand button prints. It
+    // says "leave this card for the full surface"; the card's own marks (⛅ title
+    // chip, 📈 recap) say what the card is about. One spelling of "full screen"
+    // in the app.
+    t.assert(/class="wam-expand-ico">⛶</.test(openSeam),
+      'the open-forecast button prints ⛶ inside the shared .wam-expand-ico span');
     t.assert(/_atfIcon\('svgForecast'/.test(openSeam) === false,
       'and does not reach the registry for it any more');
     t.assert(openSeam.indexOf('\u26C5') === -1,
       'the two head controls stay visually distinct (no cloud reused as the forecast mark)');
+    // …and the shared owner is the thing it copies, asserted rather than assumed.
+    const wamSrc = fs.readFileSync(path.join(__dirname, 'WidgetActionMenu.mjs'), 'utf8');
+    // The owner builds that span inside a single-quoted JS string, so its quotes
+    // are escaped in the SOURCE (`aria-hidden=\"true\"`). The match tolerates
+    // both spellings rather than asserting on one escaping style.
+    t.assert(/wam-expand-ico(?:\\")?">⛶</.test(wamSrc),
+      'the widget header\'s own expand button prints the same ⛶ / .wam-expand-ico pair');
     t.assert(/_atfCondRefreshAvailable\(draft\)/.test(openSeam) === false,
       'opening the panel is always meaningful — it is NOT gated on the can-we-fetch predicate');
     t.assert(/globalOpenWidgetFullPanel\('Forecast'\)/.test(openSeam),

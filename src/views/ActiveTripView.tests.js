@@ -1225,16 +1225,15 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   // different Notes mark than the widget.
   const notesWidgetSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'NotesWidget.mjs'), 'utf8');
   const briefingSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
-  const widgetHeaderEmoji = /BaseWidget\.header\('([^']+)'/.exec(notesWidgetSrc);
-  tester.assert(widgetHeaderEmoji && widgetHeaderEmoji[1] === '\u{1F4DD}',
-    'the Notes widget header still prints 📝 (the identity this button follows)');
-  // The button's glyph sits at the end of a concatenated markup string, so the
-  // assertion reads the tail of that literal rather than trying to walk the
-  // markup across the `+` seams.
-  // The `u` flag is LOAD-BEARING: without it `\u{1F4DD}` is an identity escape
-  // (a run of the letter `u`), and the assertion silently matches nothing.
-  tester.assert(/'">\u{1F4DD}<\/button>'/u.test(briefingSrc),
-    'the briefing notes button prints the SAME character as the widget header');
+  const wamSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'WidgetActionMenu.mjs'), 'utf8');
+  tester.assert(/class="at-brief-notes-open"[\s\S]{0,320}class="wam-expand-ico">⛶</.test(briefingSrc),
+    'the briefing notes button wears the shared ⛶ / .wam-expand-ico mark');
+  tester.assert(!/class="at-brief-notes-open"[^>]*>📝</.test(briefingSrc),
+    "…and no longer repeats the section's own 📝 identity as its control");
+  // The owner's own spelling, escaping tolerated: it builds that span inside a
+  // single-quoted JS string, so its quotes appear escaped in the source.
+  tester.assert(/wam-expand-ico(?:\\")?">⛶</.test(wamSrc),
+    "and that mark is the one the widget header's expand button prints");
   const briefingCss = fs.readFileSync(path.join(__dirname, 'ActiveTripView.html'), 'utf8');
   const openBtnRule = (briefingCss.match(/\.at-brief-notes-open \{[^}]*\}/) || [''])[0];
   tester.assert(/font-size: var\(--widget-font-md/.test(openBtnRule),

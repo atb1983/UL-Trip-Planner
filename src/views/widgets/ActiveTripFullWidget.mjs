@@ -1615,14 +1615,15 @@ function _atfCondRefreshHtml(draft) {
  */
 function _atfCondOpenForecastHtml() {
   var lbl = _t('widget.activeTrip.conditions.openForecast', 'Open full forecast');
-  // `📈` rather than the registry's `svgForecast`: the card's other marks are
-  // emoji (the title chip is ⛅), and a stroke icon in the same 22px row read as
-  // a different language. U+1F4C8 has no text presentation, so it renders in
-  // full colour with no variation selector to forget — and it is the same mark
-  // the stroke icon drew: a rising line over a baseline with an arrow.
+  // `⛶` in the SHARED `.wam-expand-ico` wrapper — the exact markup the widget
+  // header's expand button prints. That button says "open the full surface", and
+  // this one says the same thing, so they wear the same mark in the same span:
+  // a card's own glyph (📈, ⛅) says what the card is ABOUT, and a control that
+  // leaves the card says how to get out of it. One spelling of "full screen" in
+  // the app, so it cannot drift between the surfaces that offer it.
   return '<button type="button" class="atf-cond-open" data-atf-cond-open="1"'
-    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">'
-    + '📈</span></button>';
+    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '">'
+    + '<span aria-hidden="true" class="wam-expand-ico">⛶</span></button>';
 }
 
 /**
