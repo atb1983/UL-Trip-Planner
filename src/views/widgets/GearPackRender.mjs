@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight, gearResolvedWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight, gearResolvedWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -184,8 +184,28 @@ function _tierWord(which) {
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
     var packedKeys = _packedKeySet(packed);
+    /* THE DEAD-WEIGHT FLAGS, read through the SAME normalisation the summary
+       rows are keyed on. `td_gear_used_state` is the pack's used/unused map
+       (GearPackCore's single owner), and its keys are whatever the row was
+       called when it was toggled \u2014 an emoji suffix or a case variant would
+       miss a raw `used[name]` lookup, which is exactly the bug the Trip
+       Summary's card documents at its own `isUnused` seam. So the map is
+       re-keyed through `_normGearName` once here, and both the total and the
+       per-row flag below ask that one map.
+
+       The semantics are the pack's, not this modal's: an entry that is
+       STRICTLY `false` is dead weight, `true` is used, and an item with NO
+       entry has simply not been decided \u2014 it is not dead weight, it is
+       unjudged, and counting it would report the whole pack as dead the first
+       time a reader opened this dialog. */
+    var usedState = _getUsedState() || {};
+    var usedByKey = {};
+    for (var uk in usedState) {
+      if (Object.prototype.hasOwnProperty.call(usedState, uk)) usedByKey[_normGearName(uk)] = usedState[uk];
+    }
     var byCat = {};
     var packedWt = 0, wornWt = 0, consWt = 0, count = 0;
+    var unusedWt = 0, unusedCount = 0, flaggedCount = 0;
     for (var i = 0; i < filtered.length; i++) {
       var it = filtered[i];
       var name = it && (it._name || it.name || it.item);
@@ -217,11 +237,21 @@ function _tierWord(which) {
       else if (role === 'consumable') consWt += wt;
       else packedWt += wt;
       count++;
+      /* The flag is read from the map built above, on the normalised name. A row
+         the reader never decided carries no entry at all, so it is neither used
+         nor unused \u2014 see the comment at the map. */
+      var usedFlag = usedByKey[_normGearName(name)];
+      var isUnused = usedFlag === false;
+      if (usedFlag === true || isUnused) flaggedCount++;
+      if (isUnused) { unusedWt += wt; unusedCount++; }
       var cat = _catOfItem(it);
       if (!byCat[cat]) byCat[cat] = [];
-      byCat[cat].push({ item: it, name: name, wt: wt, role: role, cat: cat });
+      byCat[cat].push({ item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused });
     }
-    return { byCat: byCat, packedWt: packedWt, wornWt: wornWt, consWt: consWt, count: count };
+    return {
+      byCat: byCat, packedWt: packedWt, wornWt: wornWt, consWt: consWt, count: count,
+      unusedWt: unusedWt, unusedCount: unusedCount, flaggedCount: flaggedCount
+    };
   }
 
   function _packSummarySectionsHtml(model) {
@@ -259,6 +289,16 @@ function _tierWord(which) {
           '<span class="summary-item-meta">(' + _esc(_subCaption(row.item)) + ')</span>' + rowBadges.html + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
+          /* THE ROW'S OWN VERDICT, beside its class. A dead-weight TOTAL with no
+             way to see WHICH rows it counts is a number the reader has to go
+             elsewhere to explain \u2014 and the elsewhere is a different tab. The
+             chip reuses `role-unused` on the badge the row already has, so the
+             two read as one column (`carried` \u00b7 `Unused`) rather than as a
+             second design. Only flagged rows carry it: an undecided row shows
+             nothing, because it is not dead weight. */
+          (row.unused
+            ? '<span class="sum-role-badge role-unused">' + _esc(_tR('widget.gearpack.modal.deadweight.unused', 'Unused')) + '</span>'
+            : '') +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
       }
       html += '</div></div>';
@@ -425,6 +465,28 @@ function _tierWord(which) {
       '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 In Bag</span><span class="sum-metric-val">' + _esc(_fmtWt(model.packedWt)) + '</span></div>' +
       '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 Worn</span><span class="sum-metric-val">' + _esc(_fmtWt(model.wornWt)) + '</span></div>' +
       '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 Consumed</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt)) + '</span></div>' +
+      /* THE DEAD WEIGHT IS PART OF WHAT THE PACK WEIGHED, so the ribbon states
+         it \u2014 user request: "include the dead weight in the summary … add if the
+         user has an item marked as USED or NOT USED".
+
+         IT APPEARS ONLY ONCE THE READER HAS DECIDED SOMETHING
+         (`flaggedCount > 0`), which is exactly what that request asks for and
+         also what keeps the box honest: with no flags at all the dialog has no
+         opinion about utilization, and a `Dead weight: 0 g` on every pack a
+         reader opens reads as a finding rather than as an untouched default.
+         Once a single row is marked, the box is a fact \u2014 including `None`,
+         which is a real result: every flagged item earned its weight.
+
+         It sits BEFORE the Total box on purpose. The print re-theme styles
+         `.summary-metric-box:last-child` as the summary's accent, and Total is
+         the figure that job belongs to \u2014 appended after it, this box would
+         silently inherit it. */
+      (model.flaggedCount > 0
+        ? '<div class="summary-metric-box" title="' + _esc(_tR('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.')) + '">' +
+            '<span class="sum-metric-lbl">⚖️ ' + _esc(_tR('widget.gearpack.summary.deadWeight', 'Dead weight')) + '</span>' +
+            '<span class="sum-metric-val">' + _esc(model.unusedCount > 0 ? _fmtWt(model.unusedWt) : _tR('widget.gearpack.modal.deadweight.none', 'None')) + '</span>' +
+          '</div>'
+        : '') +
       '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
     var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>';

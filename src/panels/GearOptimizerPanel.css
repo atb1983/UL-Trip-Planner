@@ -2040,6 +2040,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sum-role-badge.role-packed { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
 .sum-role-badge.role-worn { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); }
 .sum-role-badge.role-consumable { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+/* A row marked UNUSED in the pack's dead-weight audit. It reuses the role
+   badge's box because it IS the row's second verdict, not a new cell in the
+   layout, and it is tinted with `--critical` rather than the warm amber above:
+   amber already means "consumable" on the badge beside it, so a warm unused
+   chip would read as a fourth role. */
+.sum-role-badge.role-unused { background: rgba(239, 68, 68, 0.15); color: var(--critical, #ef4444); border: 1px solid rgba(239, 68, 68, 0.35); }
 /* The food tally on a pack-summary section head. It sits INSIDE the head's
    existing count span (font-size 10px, mono, text-secondary), so it only
    warms the food rows' amber role colour and leaves that typography alone —

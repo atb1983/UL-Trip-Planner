@@ -1495,6 +1495,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.readyToStart': 'All gear confirmed — ready to start!',
     'widget.gearpack.modal.deadweight.total': 'Dead weight: {wt}',
     'widget.gearpack.modal.deadweight.none': 'None',
+    // The Packed Items Summary's own dead-weight box. Its own key rather than a
+    // reuse of the `…deadweight.total` sentence: that one is a whole line
+    // ("Dead weight: 180 g") and the ribbon states the same fact as a LABEL over
+    // a VALUE, so the colon and the figure belong to the markup.
+    'widget.gearpack.summary.deadWeight': 'Dead weight',
     'widget.gearpack.modal.deadweight.noWeight': '{n} marked, no recorded weight',
     'widget.gearpack.modal.deadweight.countOne': '{n} item unused',
     'widget.gearpack.modal.deadweight.countMany': '{n} items unused',
@@ -8021,6 +8026,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.readyToStart': '¡Todo el equipo está confirmado!',
     'widget.gearpack.modal.deadweight.total': 'Peso muerto: {wt}',
     'widget.gearpack.modal.deadweight.none': 'Ninguno',
+    'widget.gearpack.summary.deadWeight': 'Peso muerto',
     'widget.gearpack.modal.deadweight.noWeight': '{n} marcados, sin peso registrado',
     'widget.gearpack.modal.deadweight.countOne': '{n} elemento sin usar',
     'widget.gearpack.modal.deadweight.countMany': '{n} elementos sin usar',

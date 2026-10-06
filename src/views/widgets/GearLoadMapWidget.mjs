@@ -2179,10 +2179,23 @@ function bodyHtml(m, state) {
   /* The badge numbers are the MODEL's own: the bag's rows and the worn
      bucket's, the same two numbers the sub-header, the pill and the list
      already print — so a badge cannot count something the view does not draw. */
+  /* THE MODE ROW BELONGS TO THE BAG, so it is drawn only in the view that has
+     one. `Outside / Both / Inside` chooses which FACE of the bag scene to face
+     the reader — it re-modes `.glmpack-rig`, which only the Pack view draws.
+     On the Worn-in-body tab there is no bag and no scene, so the switch named
+     something that could not change what was on screen: pressing it repainted
+     the SAME order of layers (user report: "if worn in body we don't need
+     [Outside/Both/Inside] — hide it"). The DIVIDER goes with it, because its
+     only job was to separate the two groups, and a rule between one group and
+     nothing is a stray mark.
+
+     The choice is NOT discarded: `state.mode` is untouched, so switching back
+     to Pack lands on the face the reader had chosen. Hidden, not reset. */
   var switchRow = '<div class="glm-switchrow">' +
     viewTabsHtml(state, { pack: m.count, worn: m.wornCount }) +
-    '<span class="glm-mode-sep" aria-hidden="true"></span>' +
-    modeRowHtml(state) +
+    (layering
+      ? ''
+      : '<span class="glm-mode-sep" aria-hidden="true"></span>' + modeRowHtml(state)) +
     '</div>';
   /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
      one bag is two things that can disagree, and the default orbit is

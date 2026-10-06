@@ -42,14 +42,32 @@ const HERE = __dirname;
    discovered). `GearPackZones.mjs` has no `/js/` imports, so `createRequire`
    cannot load it — so its source is run in its own vm context instead, which is
    exactly the same treatment and reads the same file. */
-const zoneSrc = fs.readFileSync(path.join(HERE, 'GearPackZones.mjs'), 'utf8');
+/* ONE source reader, so the CHECKOUT's line-ending style can never decide what a
+   source assertion sees.
+  
+   Every assertion in this file that reads the source is a regex or an
+   `indexOf(';' + '\n')` anchored on a LINE END, and the stored blobs are LF
+   while a Windows checkout hands them back as CRLF (no `.gitattributes`, and
+   `core.autocrlf=true`). Read raw, five of them failed on Windows and passed in
+   CI about the same bytes — e.g. `indexOf(';\n')` returned -1 inside a CRLF file,
+   so `slice()` ran to the END of the source and the segment under test was
+   replaced by the whole rest of the module (which is how the dog's "never
+   `none`" check found a `none` belonging to another figure). None of those
+   contracts is about `\r`: the assertion is about the SHAPE of the code, and a
+   line terminator is not shape. Normalising here makes the read platform-
+   independent without weakening a single check — a regex that could not match
+   still cannot match. */
+function readSource(file) {
+  return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+}
+const zoneSrc = readSource(path.join(HERE, 'GearPackZones.mjs'));
 const zoneCtx = { console, Math, Object, Array, String, Number, Boolean, JSON };
 vm.createContext(zoneCtx);
 /* `const` bindings do not become properties of a vm context (only `var` does),
    so the module's own names are copied onto it explicitly. */
 vm.runInContext(stripEsm(zoneSrc) + '\n;globalThis.__z = { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE };', zoneCtx);
 const { assignPackZone, assignPackShape, packZoneSource, isPackZone, bodyZoneIds, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES, PACK_SHAPE } = zoneCtx.__z;
-const SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapWidget.mjs'), 'utf8');
+const SRC = readSource(path.join(HERE, 'GearLoadMapWidget.mjs'));
 /* The Layering view is its own module (AGENTS.md §4.2: a pure renderer is what
    leaves a god file next, after state/data), and the widget imports it by URL.
    Loaded the SAME way as the subject — ESM keywords stripped, run in the same
@@ -57,11 +75,11 @@ const SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapWidget.mjs'), 'utf8');
    exercises the real module rather than a copy. Its other three needs
    (`figureHtml`, `fmtKg`, `zoneLabel`) arrive as ARGUMENTS from the widget, so
    no stub is needed for them and the widget stays their one owner. */
-const LAYERING_SRC = fs.readFileSync(path.join(HERE, 'GearLoadMapLayering.mjs'), 'utf8');
+const LAYERING_SRC = readSource(path.join(HERE, 'GearLoadMapLayering.mjs'));
 /* The dictionary text, read once at the top. The zone NAMES asserted below are
    the dict's own EN values rather than a copy typed into the test \u2014 a copy is a
    second thing to drift, and it drifts the same way a stale label would. */
-const DICT_TEXT = fs.readFileSync(path.join(HERE, '../../../js/i18n-dict.mjs'), 'utf8');
+const DICT_TEXT = readSource(path.join(HERE, '../../../js/i18n-dict.mjs'));
 
 function stripEsm(src) {
   return src
@@ -2768,21 +2786,36 @@ const run = async () => {
       'the tab row keeps its own named group (view switch vs mode switch)');
     // THE ONCE-ONLY PIN. The strip drew the mode row from its own helper while
     // the pack branch still carried a hand-written copy of the same three chips,
-    // so the Pack view showed Outside/Both/Inside TWICE and the Layering view
-    // once. Both views must state the mode exactly once. Counted on the mode
+    // so the Pack view showed Outside/Both/Inside TWICE. Counted on the mode
     // GROUP, not on `data-mode` — the pack scene root carries its own
     // `data-mode` for the CSS transforms, which is not a second switch.
+    //
+    // …AND IT IS THE BAG VIEW'S SWITCH ALONE. Outside/Both/Inside re-modes the
+    // `.glmpack-rig` the Pack view draws; the Worn-in-body tab has no bag and no
+    // scene, so the three chips named something that could not change what was
+    // on screen (user report: "if worn in body we don't need [Outside/Both/
+    // Inside] — hide it"). Zero here is the CONTRACT, not an absence.
     const modeGroups = (h) => (h.match(/<div class="glm-modes" role="group" aria-label="[^"]*What to show[^"]*">/g) || []).length;
-    ok(modeGroups(packHtml) === 1 && modeGroups(layHtml) === 1,
-      'the mode row is drawn ONCE in each view (pack ' + modeGroups(packHtml)
-        + ', layering ' + modeGroups(layHtml) + ')');
+    ok(modeGroups(packHtml) === 1 && modeGroups(layHtml) === 0,
+      'the mode row is drawn once in the bag view and NOT AT ALL in the worn-in-body view (pack '
+        + modeGroups(packHtml) + ', layering ' + modeGroups(layHtml) + ')');
     // Counted on the chip itself (`class="glm-mode…" data-mode="…"`), so the
     // pack scene root — which carries its own `data-mode` for the CSS
     // transforms — cannot be counted as a switch.
     const modeChips = (h) => (h.match(/class="glm-mode[^"]*" data-mode="/g) || []).length;
-    ok(modeChips(packHtml) === 3 && modeChips(layHtml) === 3,
+    ok(modeChips(packHtml) === 3 && modeChips(layHtml) === 0,
       'and it is the three mode chips, not a longer row (pack ' + modeChips(packHtml)
         + ', layering ' + modeChips(layHtml) + ')');
+    // The DIVIDER is the mode row's, and it leaves with it: it separated two
+    // groups, and a rule between one group and nothing is a stray mark.
+    const seps = (h) => (h.match(/<span class="glm-mode-sep"/g) || []).length;
+    ok(seps(packHtml) === 1 && seps(layHtml) === 0,
+      'the divider leaves with the group it separated (pack ' + seps(packHtml)
+        + ', layering ' + seps(layHtml) + ')');
+    // HIDDEN, NOT RESET: the choice survives the round trip, so a reader who
+    // picks `Outside` and looks at the body is back on `Outside` afterwards.
+    ok(/var cur = state\.mode \|\| 'both';/.test(SRC),
+      'the mode the reader chose is still read from the state, not defaulted away while hidden');
     ok((packHtml.match(/data-view-tab=/g) || []).length === 2
       && (layHtml.match(/data-view-tab=/g) || []).length === 2,
       'and the tab pair is drawn once in each view');
