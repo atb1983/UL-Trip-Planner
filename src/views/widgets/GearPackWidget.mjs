@@ -3194,16 +3194,26 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     for (var ppi = 0; ppi < allPops.length; ppi++) {
       if (allPops[ppi] && !allPops[ppi].hidden) allPops[ppi].hidden = true;
     }
-    var allRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-item') : [];
+    // The sweep is BY CLASS, not by row shape. `popover-open` is the pack's one
+    // open-row marker and THIS function is its only writer, so "close every open
+    // row" is exactly "drop the class from every row that carries it" — the same
+    // walk `_closeDetailPopovers` and the outside-click cleanup already do. It
+    // used to enumerate `.gp-item` rows instead, which silently skipped a row of
+    // another shape (the Edit Pack modal's Dead Weight list): that row kept the
+    // class for the rest of the session, and because the class is what drives the
+    // highlight, the reveal and the `:has()` overflow lift, a stale marker meant
+    // a highlight on a row whose popover was hidden. Enumeration by shape is the
+    // bug; the class is the contract.
+    var allRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.popover-open') : [];
     for (var ri = 0; ri < allRows.length; ri++) {
       if (allRows[ri] && allRows[ri].classList) allRows[ri].classList.remove('popover-open');
     }
     if (wasOpen) {
       if (pop) pop.hidden = true;
-      // The clicked row loses `popover-open` too. The sweep above only reaches
-      // `.gp-item` rows, so a row of another shape (the Dead Weight list) kept
-      // the class for the rest of the session once it had been opened and
-      // closed — a stale "open" marker on a row whose popover is hidden.
+      // The clicked row is in the sweep above when it carried the class, and the
+      // close path is the one place it may not have: a row opened and closed in
+      // the same frame. Removing it here is idempotent, so the marker can never
+      // survive its own popover.
       if (rowEl.classList && typeof rowEl.classList.remove === 'function') {
         rowEl.classList.remove('popover-open');
       }

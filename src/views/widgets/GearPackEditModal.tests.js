@@ -1134,6 +1134,132 @@ assert(dwListHost.innerHTML.indexOf('Rain Shell') === -1
   'the press the footer took is the state the list reads — one flag, not two');
 context.deadWeightFilterReset();
 
+// ─── ONE OPEN-ROW CLASS, ONE WRITER ─────────────────────────────────────────
+//
+// A Dead Weight row's open state is a single fact, and it used to have two
+// names: the widget's popover function marked the row it opened with
+// `popover-open` while THIS module marked the same row `dw-open` beside it. Two
+// modules wrote two classes for one fact, and the readers split — the highlight
+// read `dw-open`, the reveal and the z-index isolation read `popover-open`. That
+// is precisely the shape where a row highlights without opening, or opens
+// without a highlight.
+//
+// The collapse is not "rename one class": it is that the OPEN STATE has one
+// owner. `onRowDetails` is the widget's `_openRowDetailPop`, it is the only
+// writer, and this module now DELEGATES to it and reads the state back instead
+// of deciding it a second time.
+const codeOnly = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+const modalCode = codeOnly(modalSrc);
+const widgetCode = codeOnly(fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8'));
+
+assert(/var GP_ROW_OPEN_CLS = 'popover-open';/.test(modalCode),
+  "the modal names the one open-row class once (got "
+  + (modalCode.match(/GP_ROW_OPEN_CLS = '([^']+)'/) || [])[1] + ')');
+// ONE definition of the name. A second literal anywhere is a second thing to
+// keep in step with the widget, which is how the pair diverged in the first
+// place; every read and write here must go through the constant.
+const literalCount = (modalCode.match(/'popover-open'/g) || []).length;
+assert(literalCount === 1,
+  'and the literal appears exactly once in its code — every use goes through the name (got '
+  + literalCount + ')');
+assert(modalCode.indexOf('dw-open') === -1,
+  'the parallel class is gone from the module\'s code, not merely unused');
+// The class the modal keys on has to be the class the widget WRITES. A rename
+// on either side throws nothing and silently unhooks the highlight from the
+// popover, so the two sources are compared here rather than trusted.
+const widgetWriter = widgetCode.match(/classList\.add\('([a-z\-]+)'\)/g) || [];
+assert(widgetWriter.indexOf("classList.add('popover-open')") !== -1,
+  'GearPackWidget is still the row-open WRITER (found: ' + widgetWriter.join(', ') + ')');
+assert(widgetCode.indexOf('dw-open') === -1,
+  'and the widget never learned the parallel class');
+// The injected stylesheet states the same contract for THIS row shape: the
+// Dead Weight rows are not `.gp-item`, so the widget's own reveal rule does not
+// reach them and these three rules are it.
+assert(stylesheetText.indexOf('.gp-em-dw-row.popover-open{border-color') !== -1,
+  'the open-row HIGHLIGHT is keyed on the shared class');
+assert(stylesheetText.indexOf('.gp-em-dw-row.popover-open .gp-detail-pop{display:block;}') !== -1
+  && stylesheetText.indexOf('.gp-em-dw-row.popover-open .gp-detail-pop[hidden]{display:none;}') !== -1,
+  'and so are the REVEAL and its `hidden` companion');
+assert(stylesheetText.indexOf('dw-open') === -1,
+  'the stylesheet carries no second class for one state');
+
+function makeDwRow() {
+  const cls = new Set();
+  const attrs = {};
+  const pop = { hidden: true };
+  const row = { pop, cls, attrs };
+  row.classList = {
+    add(c) { cls.add(c); },
+    remove(c) { cls.delete(c); },
+    contains(c) { return cls.has(c); },
+    toggle(c, force) {
+      const on = force === undefined ? !cls.has(c) : !!force;
+      if (on) cls.add(c); else cls.delete(c);
+      return on;
+    },
+  };
+  row.setAttribute = (k, v) => { attrs[k] = String(v); };
+  row.getAttribute = (k) => (attrs[k] === undefined ? null : attrs[k]);
+  row.addEventListener = (t, fn) => { if (t === 'click') row.click = fn; };
+  row.querySelector = (sel) => (sel === '.gp-detail-pop' ? pop : null);
+  return row;
+}
+const listMain = (rows) => ({
+  innerHTML: '',
+  querySelectorAll: (sel) => (sel === '[data-gp-dw-row]' ? rows : []),
+});
+
+// ── HOSTED (the app): the module delegates and writes NO class ──────────────
+const hostedRows = [makeDwRow(), makeDwRow()];
+const hostCalls = [];
+context.renderGearPackDeadWeight(listMain(hostedRows), Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  onRowDetails(row) { hostCalls.push(row); return false; },
+}));
+assert(typeof hostedRows[0].click === 'function',
+  'the rows are wired for a real click (the fixture reaches the wiring)');
+hostedRows[0].click({ stopPropagation() {} });
+assert(hostCalls.length === 1 && hostCalls[0] === hostedRows[0],
+  'a hosted row hands its open state to the widget\'s popover function (calls: ' + hostCalls.length + ')');
+assert(hostedRows[0].cls.size === 0,
+  'and writes NO row class of its own — the owner does that (got ['
+  + Array.from(hostedRows[0].cls).join(',') + '])');
+assert(hostedRows[0].attrs['aria-expanded'] === 'false',
+  'the announcement is READ BACK off the row, so a host that declines to open cannot leave it lying (got '
+  + hostedRows[0].attrs['aria-expanded'] + ')');
+
+// …and when the owner DOES open the row, the aria follows the one class it
+// wrote — not this module's guess about the click.
+const openingRows = [makeDwRow(), makeDwRow()];
+context.renderGearPackDeadWeight(listMain(openingRows), Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  onRowDetails(row) { row.classList.add('popover-open'); row.pop.hidden = false; return false; },
+}));
+openingRows[0].click({ stopPropagation() {} });
+assert(openingRows[0].attrs['aria-expanded'] === 'true',
+  'an opened row announces itself from the owner\'s class (got '
+  + openingRows[0].attrs['aria-expanded'] + ')');
+assert(openingRows[1].attrs['aria-expanded'] === 'false',
+  'and its neighbour does not');
+
+// ── STANDALONE (unit mounts with no host): the SAME class, never a second ──
+const soloRows = [makeDwRow(), makeDwRow()];
+context.renderGearPackDeadWeight(listMain(soloRows), Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
+soloRows[1].click({ stopPropagation() {} });
+assert(soloRows[1].cls.has('popover-open') && soloRows[1].pop.hidden === false
+  && soloRows[1].attrs['aria-expanded'] === 'true',
+  'with no host the module performs the same transition on the same class');
+assert(soloRows[1].cls.size === 1,
+  'and puts exactly ONE class on the row (got [' + Array.from(soloRows[1].cls).join(',') + '])');
+soloRows[0].click({ stopPropagation() {} });
+assert(!soloRows[1].cls.has('popover-open') && soloRows[1].pop.hidden === true
+  && soloRows[1].attrs['aria-expanded'] === 'false',
+  'opening another row closes the first through that one class');
+soloRows[0].click({ stopPropagation() {} });
+assert(!soloRows[0].cls.has('popover-open') && soloRows[0].pop.hidden === true
+  && soloRows[0].attrs['aria-expanded'] === 'false',
+  'and clicking an open row closes it — the reveal and the marker move together');
+
 const failedController = context.createGearPackEditModalController({});
 const failedSlot = { id: 'card' };
 const oldDocument = context.document;

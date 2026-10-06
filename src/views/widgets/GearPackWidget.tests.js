@@ -9690,6 +9690,35 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
   });
 
+  await tester.group('popover-open is the row-open state with ONE writer, and it is written by class not by shape', (t) => {
+    // `popover-open` is the pack's ONE open-row marker. The Edit Pack modal's
+    // Dead Weight rows are NOT `.gp-item`, and the open/close sweep here used to
+    // enumerate `.gp-item` — so a row of another shape kept the class after its
+    // popover closed. Because that class drives the highlight, the reveal and the
+    // `:has()` overflow lift, a stale marker meant a highlight on a row whose
+    // popover was hidden. The sweep is by CLASS now: "close every open row" is
+    // exactly "drop the class from every row that carries it".
+    const addSites = (mjsSrc.match(/classList\.add\('popover-open'\)/g) || []).length;
+    t.assert(addSites === 1,
+      'exactly ONE site in the pack marks a row open (got ' + addSites + ') — two writers is how the class and the highlight drift');
+    t.assert(/classList\.add\('popover-open'\)/.test(mjsSrc),
+      'and that site is a plain add, so the marker has one spelling');
+    const openFn = mjsSrc.slice(mjsSrc.indexOf('function _openRowDetailPop'),
+      mjsSrc.indexOf('// Hide every open detail popover in this widget'));
+    t.assert(openFn !== '' && openFn.indexOf("querySelectorAll('.popover-open')") !== -1,
+      'the open/close sweep ADDRESSES rows by the class, so every row shape is covered');
+    t.assert(openFn.indexOf("querySelectorAll('.gp-item')") === -1,
+      'and no longer enumerates rows by element shape — the omission that left a Dead Weight row marked open');
+    // The removal sites are the other half of the contract: a class with one
+    // writer and no closers is a row that stays open forever. Every close path
+    // drops it BY NAME, so adding a close path that forgets it is visible here.
+    const removeSites = (mjsSrc.match(/classList\.remove\('popover-open'\)/g) || []).length;
+    t.assert(removeSites >= 4,
+      'and every close path drops the marker by name (found ' + removeSites + ' close sites)');
+    t.assert(mjsSrc.indexOf('dw-open') === -1,
+      'the pack knows ONE open-row class — there is no parallel marker to keep in step');
+  });
+
   await tester.group('item details open only on an explicit row click (user request)', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
