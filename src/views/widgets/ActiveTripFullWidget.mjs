@@ -1691,9 +1691,25 @@ function _atfOpenForecastPanel() {
  * `_atfOpenForecastPanel` owns the Forecast one: shell seam first, then the
  * inspector adapter, and a click that changed nothing if neither answers.
  */
-function _atfOpenGearPackPanel() {
+function _atfOpenGearPackPanel(opener) {
   try {
     if (typeof window === 'undefined') return false;
+    // The Active Trip's OWN gear surface: the full-screen gear checklist
+    // (`atRoutePanelToSideInspector('gear-checklist')` is the router behind the
+    // rail tab, the stepper chip and the Edit Pack button, and it is what opens
+    // `gearPackOpenEditModal`). That is the panel this button promises — the
+    // CHECKLIST — so it goes through the router rather than reaching for the
+    // modal or the widget registry itself.
+    //
+    // `globalOpenWidgetFullPanel('GearPack')` stays as the FALLBACK for a shell
+    // with no Active Trip router: the gear pack surface is a better answer than
+    // a click that changed nothing, and both are the same subject.
+    if (typeof window.atRoutePanelToSideInspector === 'function') {
+      try {
+        var routed = window.atRoutePanelToSideInspector('gear-checklist', opener ? { opener: opener } : {});
+        if (routed !== false) return true;
+      } catch (_) { /* fall through */ }
+    }
     if (typeof window.globalOpenWidgetFullPanel === 'function') {
       try { if (window.globalOpenWidgetFullPanel('GearPack')) return true; } catch (_) { /* fall through */ }
     }
@@ -4274,7 +4290,9 @@ function mountActiveTripFull(slotEl, props) {
   var openPackBtn = slotEl.querySelector('#atf-open-gear-pack');
   if (openPackBtn) {
     openPackBtn.addEventListener('click', function () {
-      _atfOpenGearPackPanel();
+      // The button IS the opener, so the modal's close can put focus back here
+      // instead of stranding it on a removed node.
+      _atfOpenGearPackPanel(openPackBtn);
     });
   }
 
