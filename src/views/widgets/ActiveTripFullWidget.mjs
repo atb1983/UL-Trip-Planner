@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -294,9 +294,13 @@ function _getGearPackChecklist() {
           category: prow.category || 'Essentials',
           weight: prow.weight || 0,
           // The row's OWN Counts-As (`consumable` for the derived hydration and
-          // food rows), not its layer: `_countsAs` reads `weightType`, and a
-          // layer alone would file a consumable's grams as In Bag.
-          weightType: prow.weightType || prow.layer || '',
+          // food rows), kept SEPARATE from its layer: `weightType` is what
+          // `_countsAs` reads, and a layer is not a weight type. The layer goes
+          // on its own field below because it is a different kind of fact — it
+          // is how this row is CLASSIFIED when the item itself states nothing
+          // (see the `_rowCountsAs` call in the loop).
+          weightType: prow.weightType || '',
+          _publishedLayer: prow.layer || '',
           subcategory: prow.sub || '',
           // The row badges in THIS pane are read as the literals 'must' /
           // 'auto' (see the render below), and a published recommendation
@@ -328,7 +332,17 @@ function _getGearPackChecklist() {
       // The Gear Pack card's Counts-As is the authority (see _countsAs), so the
       // deploy summary reads it rather than re-deriving worn/consumed from
       // `weightType` and arriving at a different split for the same pack.
-      var atCountsAs = _countsAs(name, it);
+      // A PUBLISHED row carries the layer the pack painted it under, which is
+      // often the only thing that says "worn": Trail Sandals states no
+      // `weightType`, and reading it as carry printed its 420 g beside the other
+      // worn rows instead of the Worn badge — three rows in one group, two of
+      // them wearing and one silently not. `_rowCountsAs` is Core's own answer
+      // for exactly this ("what this row COUNTS AS, when the renderer knows a
+      // layer the item itself may not state"), and it still honours a stored
+      // choice and a stated `weightType` first.
+      var atCountsAs = it._publishedLayer
+        ? _rowCountsAs(name, it, { layerCls: it._publishedLayer })
+        : _countsAs(name, it);
       var isWorn = atCountsAs === 'worn';
       var isCons = atCountsAs === 'consumable';
       var packed = _packedKeyHas(packedKeys, name);

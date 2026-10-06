@@ -1886,8 +1886,49 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(/id="atf-g-cons">10 g</.test(html),
       '…and its grams counted as Consumed, not as In Bag (got: '
       + (html.match(/id="atf-g-cons">[^<]*/) || ['no consumable tile'])[0] + ')');
-    t.assert(/id="atf-g-cons">10 g</.test(html),
-      '…and its grams counted as Consumed, not as In Bag (DEBUG ' + html.replace(/<[^>]*>/g, '|').slice(0, 200) + ')');
+
+    // A published row that states NO weightType is classified by the LAYER the
+    // pack painted it under. Trail Sandals states nothing, and reading it as
+    // carry printed its 420 g beside two rows wearing the Worn badge — three
+    // rows in one group, one of them silently not wearing anything.
+    const wSb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'River Crossing Sandals': true, 'Zorb Shell': true }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    wSb.sandbox.window.lastApiResult = { totalList: [] };
+    vm.runInContext(stripEsm(mjsSrc), wSb.sandbox);
+    // Names the engine's role vocabulary cannot classify on its own ("sandals"
+    // and "hoody" both resolve by keyword, which would hide the defect): only
+    // the LAYER can say worn here, which is the case under test.
+    wSb.sandbox._setRenderedExtraRows([
+      { name: 'River Crossing Sandals', category: 'Footwear', weight: 420, layer: 'shoes' },
+      { name: 'Zorb Shell', category: 'Clothing', weight: 180, layer: 'shell' },
+    ]);
+    const wSlot = { _innerHTML: '', set innerHTML(v) { this._innerHTML = String(v); }, get innerHTML() { return this._innerHTML; },
+      querySelector() { return null; }, querySelectorAll() { return []; } };
+    wSb.sandbox.window.mountActiveTripFull(wSlot);
+    const wHtml = wSlot._innerHTML;
+    const sandAt = wHtml.indexOf('data-name="River Crossing Sandals"');
+    const sandRow = sandAt === -1 ? '' : wHtml.slice(sandAt - 40, sandAt + 320);
+    t.assert(sandRow.indexOf('data-type="worn"') !== -1,
+      'a published WEAR-layer row is worn, from the layer it was painted under — the name alone says nothing (row: '
+      + (sandRow.match(/data-type="[^"]*"/) || ['?'])[0] + ')');
+    t.assert(sandRow.indexOf('atf-badge-worn') !== -1 && sandRow.indexOf('atf-gear-wt') === -1,
+      '…so it wears the Worn badge instead of printing its weight');
+    t.assert(/id="atf-g-worn">600 g</.test(wHtml),
+      'and its grams count as Worn on the tile, not as base (got: '
+      + (wHtml.match(/id="atf-g-worn">[^<]*/) || ['no worn tile'])[0] + ')');
+    // …and the MECHANISM, because the behaviour above cannot isolate it: the
+    // engine's role vocabulary resolves several of these names by keyword, so a
+    // row can come out worn for the wrong reason. This is the assertion that
+    // fails when the painted layer stops reaching the classifier.
+    t.assert(/_rowCountsAs\(name, it, \{ layerCls: it\._publishedLayer \}\)/.test(mjsSrc)
+      && /it\._publishedLayer\s*\?\s*_rowCountsAs/.test(mjsSrc),
+      'a published row is classified through Core\'s _rowCountsAs with the layer it was painted under');
+    t.assert(/_publishedLayer: prow\.layer \|\| ''/.test(mjsSrc),
+      'and that layer travels on its own field, kept separate from weightType — a layer is not a weight type');
   });
 
   // The row is a CONTROL: it packs and unpacks, so it owes the keyboard and an
