@@ -164,11 +164,17 @@ function injectGearPackEditModalStyles(doc) {
        asking "which CATEGORY is my dead weight in", and a number per category
        answers it without reading a row. Widths are percentages of the DEAD
        weight, so the pills always add up to the headline above the list. */
-    /* The dead-weight tab's own action group. NOT `.gw-pp-actions`: that class
-       belongs to the progress card this footer deliberately does not render,
-       and reusing it would make the tab's controls indistinguishable from the
-       checklist's four bulk writers in the cascade and in the 400px scroll
-       rule. */
+    /* The dead-weight tab's own action group. It stays its OWN class rather than
+       `.gw-pp-actions`: that class belongs to the progress-card column
+       (`.gw-pp-col`) this footer deliberately does not render, where
+       `width:100%` means "the column" — while this group is a SIBLING of the OK
+       and needs `flex:1 1 auto` to own what the OK leaves. The layout differs;
+       the BEHAVIOUR must not. The three narrow-width rules that decide how four
+       action buttons survive a small screen — the ≤600 sizing, the ≤560 glyph
+       drop and the ≤400 scroll — name BOTH selectors rather than sharing one
+       class, so the two rows cannot drift apart the way they had: at 600px this
+       row used to fold into a four-tall column (297px of footer) while the
+       checklist's row stayed one line (178px). */
     // The group OWNS the width the OK leaves — `flex:1 1 auto`, not a
     // content-width `0 1 auto` button strip hugging the right edge with the
     // rest of the row empty (user request: "expand the buttons so they take
@@ -225,7 +231,23 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
 
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
-    '@media (max-width:600px){.gp-em-dw-acts{flex-direction:column;} .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;}.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
+    /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
+       its own action row is starved. The CTA holds its content width (299px of nowrap label,
+       `flex:0 0 auto`), the column beside it is `flex:1` with a zero basis, and
+       a zero basis on a shrinkable item takes no share of an overflow — so
+       nothing yields and the four buttons are left with whatever remains:
+       measured at 640px, 267px for four controls, i.e. 61px each, 7-9 wrapped
+       lines and an ELLIPSISED label (the one outcome this footer is not allowed
+       to produce). The squeeze reaches further than it looks: at 700px the same
+       buttons get 76px and nine wrapped lines, and Unpack All still ellipsises.
+       Stacking the card at 768px gives the row the full card width instead,
+       which is where this footer stops trading label integrity for one row.
+       The ack card is deliberately EXCLUDED: its OK is 82px, so its own row
+       still has 484px at 640px and needs no help — and stretching it would
+       undo the content-sized OK the tests pin for this footer. The ≤600 block below
+       still covers both cards, as it always did. */
+    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){flex-direction:column;align-items:stretch;gap:10px;}} ' +
+    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
 }

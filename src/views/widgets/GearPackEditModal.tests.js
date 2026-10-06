@@ -800,12 +800,31 @@ assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
 assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:1 1 0;/.test(stylesheetText)
   && /\.gp-em-dw-acts\{[^}]*flex:1 1 auto;/.test(stylesheetText),
   'the dead-weight actions fill the width the OK leaves and split it evenly between them');
-// …and on a phone the group is a COLUMN, where `flex-basis:0` would hand each
-// button's height to the container's auto height. The override back to `0 0 auto`
-// is pinned so that stacking can never collapse the four targets.
-const dwPhoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
-assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 0 auto;\}/.test(dwPhoneBlock),
-  'and stacked on a phone each button returns to its content height instead of a zero basis');
+// THE TWO ACTION ROWS SHARE ONE NARROW-WIDTH LADDER.
+//
+// The dead-weight row and the checklist's `.gw-pp-actions` are four controls in
+// a row on the same footer, so how they survive a small screen must not depend on
+// which tab you are on. They used to: at 600px the dead-weight row folded into a
+// four-tall column (measured 297px of footer) while the checklist row stayed one
+// line (178px), and it kept its glyphs and never scrolled where the checklist row
+// dropped them at 560 and scrolled at 400. The rules now name BOTH selectors.
+//
+// Asserted on the stylesheet because the defect IS a declaration: at 600px the
+// two footers' geometry comes from these three blocks, not from the markup.
+const dwLadder = (function () {
+  const at = (q) => (stylesheetText.split('@media (max-width:' + q + 'px)')[1] || '').split('@media')[0];
+  return { p600: at(600), p560: at(560), p400: at(400) };
+}());
+assert(!/\.gp-em-dw-acts\{flex-direction:column;\}/.test(dwLadder.p600),
+  'the footer\'s action row no longer folds into a column at 600px while the other tab\'s stays a row');
+assert(/\.gp-em-dw-acts .gw-pack-btn\{flex:1 1 0;/.test(dwLadder.p600)
+  && /\.gp-em-dw-acts\{width:100%;gap:6px;\}/.test(dwLadder.p600),
+  'and at 600px both rows take the same full-width, equal-column treatment');
+assert(/\.gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico\{display:none;\}/.test(dwLadder.p560),
+  'both rows drop their decorative glyph at 560px to keep four whole labels on one line');
+assert(/\.gp-em-dw-acts\{overflow-x:auto;/.test(dwLadder.p400)
+  && /\.gp-em-dw-acts .gw-pack-btn\{flex:0 0 auto;padding:0 8px;\}/.test(dwLadder.p400),
+  'and below 400px both rows scroll rather than truncate a label that says what it does');
 assert(/\.gp-em-foot--ack\{[^}]*flex-wrap:wrap;/.test(stylesheetText),
   '…and the row wraps rather than overlapping when even that is not enough');
 assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;/.test(stylesheetText),
@@ -817,6 +836,21 @@ assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;
 const phoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
 assert(/\.gp-em-foot \.gw-confirm-btn\{width:100%;\}/.test(phoneBlock),
   '…except on a phone, where the full-width target is the right answer');
+// THE CHECKLIST CARD STACKS BEFORE ITS ACTIONS ARE SQUEEZED.
+//
+// Its CTA keeps its content width (`flex:0 0 auto`, ~299px of nowrap label) while
+// the column beside it is `flex:1` with a ZERO basis — and a zero-basis item takes
+// no share of an overflow, so nothing yields and the action row gets the
+// remainder: 61px per button at 640px, 7-9 wrapped lines and an ellipsised label.
+// The card stacks at 768px instead — the squeeze reaches further than the 640px
+// case: at 700px the same buttons get 76px and nine wrapped lines, and "Unpack
+// All" still ellipsises. The ack card is excluded — its 82px OK leaves its row
+// 484px at 640px, and stretching it would undo the content-sized OK pinned above.
+const p768 = (stylesheetText.split('@media (max-width:768px)')[1] || '').split('@media')[0];
+assert(/\.gw-progress-card:not\(\.gp-em-foot--ack\)\{flex-direction:column;/.test(p768),
+  'the checklist card stacks at 768px so its four actions keep a real row width');
+assert(!/\.gp-em-foot--ack\{/.test(p768),
+  '…and never as a TARGET, only as the :not() exclusion — the ack card keeps its content-sized OK above 600px');
 // The footer: three controls about THIS tab, the two read-only reports, and
 // every write handed over.
 const dwFootHost = makeFooterNode(['Rain Shell']);
