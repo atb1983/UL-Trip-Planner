@@ -1921,6 +1921,53 @@ async function runTests() {
     t.assert(!/data-gp-dw-mark-all/.test(String(foot.innerHTML || '')),
       'the checklist tab\'s footer has no bulk-clear (its rows are not this tab\'s review)');
 
+    // ── A PACKED PLACEHOLDER SAYS SO, ON THE ROW ─────────────────────────────
+    // "Stove + Pot" is packed with nothing in the closet behind it. The dead
+    // weight review is where that fact matters MOST (weight the reader never
+    // even bought), and the purple badge is not re-derived here: the same owner
+    // the checklist rows and the Packed Items Summary use decides it, so the
+    // three surfaces cannot print different badges for one row.
+    ov.fire('click', toMode('deadweight'));
+    const ghostSb = buildSandbox({
+      gear: [{ name: 'Ankle Liner Socks', category: 'Clothing', weight: 30 }],
+      packedItems: { 'Ankle Liner Socks': true, 'Stove + Pot': true },
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ 'Ankle Liner Socks': true, 'Stove + Pot': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Stove + Pot': { wt: 300 } }),
+        'td_gear_used_state': JSON.stringify({ 'stovepot': false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    const ghostMd = buildModalDoc();
+    ghostSb.sandbox.document = ghostMd.document;
+    ghostSb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = ''; };
+    ghostSb.sandbox.window.unmountGearWeightWidget = function (el) { if (el) el.innerHTML = ''; };
+    vm.runInContext(stripEsm(mjsSrc), ghostSb.sandbox);
+    const ghostSlot = buildMockSlot();
+    ghostSb.sandbox.window.mountGearPackWidget(ghostSlot, { showConfirm: true });
+    ghostSb.sandbox.window.gearPackOpenEditModal(ghostSlot, { showConfirm: true });
+    const ghostOv = ghostMd.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const ghostMain = ghostOv && ghostOv.querySelector('[data-gp-em-main]');
+    const ghostRows = ghostMain ? ghostMain.innerHTML : '';
+    t.assert(ghostRows.indexOf('Stove + Pot') !== -1,
+      'the placeholder is a row in this tab like any other packed item');
+    const ghostRow = (ghostRows.split('gp-em-dw-row').filter((part) => part.indexOf('Stove + Pot') !== -1)[0] || '');
+    t.assert(ghostRow.indexOf('gp-badge-missing') !== -1 && ghostRow.indexOf('gop-b-miss-ico') !== -1,
+      'its row carries the purple NOT-IN-CLOSET badge from the shared owner');
+    const ownedRow = ghostRows.split('gp-em-dw-row').filter((part) => part.indexOf('Ankle Liner Socks') !== -1)[0] || '';
+    t.assert(ownedRow.indexOf('Ankle Liner Socks') !== -1 && ownedRow.indexOf('gp-badge-missing') === -1,
+      '…and an owned row in the same list carries no NOT-IN-CLOSET badge (the owner\'s own tier badge still comes through: '
+      + (ownedRow.indexOf('gp-badge-rec') !== -1) + ')');
+    // The row's own detail popover must not contradict the badge one tap later:
+    // it used to print "In your closet" unconditionally.
+    t.assert(ghostRow.indexOf('gid-closet') === -1,
+      'its detail popover does not claim closet ownership the row just denied');
+    t.assert(ghostRows.indexOf('gid-closet') !== -1,
+      'while an owned row\'s popover still says so');
+
     // ── OK ACKNOWLEDGES AND CLOSES ───────────────────────────────────────────
     // Last, because it ends the interaction. The dead-weight review ends with a
     // two-word acknowledgement, and the modal has to go when it is pressed — a

@@ -37,7 +37,7 @@ function _tierWord(which) {
 }
 
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -2225,7 +2225,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var ghostKey = _normGearName(ghostName);
       if (!ghostKey || listed[ghostKey]) continue;
       listed[ghostKey] = true;
-      list.push({ name: ghostName, item: ghostName, weight: (ghostRows[ghostName] && Number(ghostRows[ghostName].wt)) || 0, category: ghostRows[ghostName] && ghostRows[ghostName].cat });
+      // `_ghost: true` is not decoration: the row-badge owner keys the purple
+      // NOT-IN-CLOSET badge on it, and these rows are exactly that — packed
+      // placeholders with nothing in the closet behind them. Built without the
+      // flag they read as owned gear and told the reader the opposite.
+      list.push({ name: ghostName, item: ghostName, _ghost: true, weight: (ghostRows[ghostName] && Number(ghostRows[ghostName].wt)) || 0, category: ghostRows[ghostName] && ghostRows[ghostName].cat });
     }
     return {
       items: list,
@@ -2340,6 +2344,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       },
       norm: _normGearName,
       packedHas: _packedKeyHas,
+      // Which rows are NOT in the closet is ONE rule with one owner
+      // (`_packedRowBadges`, shared with the checklist rows and the Packed
+      // Items Summary). It is handed over, not re-derived: a second copy is how
+      // the Summary ended up printing half a row's badges.
+      rowBadges: function (item) {
+        try { return _packedRowBadges(item) || { html: '', cls: '' }; } catch (_) { return { html: '', cls: '' }; }
+      },
       // The percentage context ("… 12% of pack") was rendered by the list but
       // never FED, because no caller passed this — so the figure the reader
       // checks the companion's bars against had never once appeared. The total
