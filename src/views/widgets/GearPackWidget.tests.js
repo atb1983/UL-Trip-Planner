@@ -13975,7 +13975,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(dwFoot.indexOf('gw-pp-track') === -1 && dwFoot.indexOf('gw-pp-col') === -1
       && dwFoot.indexOf('data-gw-pack-all') === -1 && dwFoot.indexOf('data-gw-unpack-all') === -1,
       'the dead-weight tab hides the progress card and the checklist\'s bulk writers');
-    t.assert(dwFoot.indexOf('data-gw-summary') !== -1 && dwFoot.indexOf('data-gw-load-map') !== -1,
+    t.assert(dwFoot.indexOf('data-gw-summary="1"') !== -1 && dwFoot.indexOf('data-gw-load-map="1"') !== -1,
       '…but offers the two read-only reports — Summary and Pack Load Map — here as well');
     // The dw-acts row draws FOUR emoji glyphs (filter, mark-all, summary,
     // load-map); the CTA's checkmark is inline SVG behind `.gw-confirm-ico`, so

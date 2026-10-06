@@ -1621,6 +1621,7 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
     'TripHistory': 'trip-history',
     'LifetimeStats': 'stats',
     'Achievements': 'achievements',
+    'CelestialOutlook': 'celestial',
   };
   var panelId = PANEL_MAP[widgetName];
   if (panelId && window.globalRightInspector &&

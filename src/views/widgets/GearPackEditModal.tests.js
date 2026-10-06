@@ -199,7 +199,23 @@ function makeFooterNode(rowNames) {
   return {
     innerHTML: '',
     parentNode: { querySelector(selector) { return selector === '[data-gp-em-main]' ? main : null; } },
-    querySelector(selector) { return controls[selector] || null; },
+    // FAITHFUL TO THE REAL DOM: a selector whose attribute is absent from the
+    // rendered markup finds NOTHING. The plain map used to answer for both
+    // sides — a button rendered without its handler, or a handler bound for a
+    // button that never rendered — so both failures were invisible here and
+    // only visible in the app.
+    querySelector(selector) {
+      const m = /^\[([a-z0-9-]+)\]$/.exec(selector);
+      if (m) {
+        const attr = m[1];
+        const html = this.innerHTML || '';
+        const present = html.indexOf(attr + '=') !== -1
+          || html.indexOf(attr + ' ') !== -1
+          || html.indexOf(attr + '>') !== -1;
+        if (!present) return null;
+      }
+      return controls[selector] || null;
+    },
     controls,
   };
 }
@@ -501,7 +517,7 @@ assert(dwHtml.indexOf('gw-pp-track') === -1 && dwHtml.indexOf('gw-pp-col') === -
 // reader to another tab to read the pack's totals or see its layout is a
 // detour around dialogs that already answer it — and neither report writes,
 // so neither can contradict the list beneath it.
-assert(dwHtml.indexOf('data-gw-summary') !== -1 && dwHtml.indexOf('data-gw-load-map') !== -1,
+assert(dwHtml.indexOf('data-gw-summary="1"') !== -1 && dwHtml.indexOf('data-gw-load-map="1"') !== -1,
   'the deadweight tab offers the two read-only reports — Summary and Pack Load Map');
 assert(dwHtml.indexOf('Packed (') === -1 && dwHtml.indexOf('20 of 68') === -1
   && dwHtml.indexOf('Confirm gear packed') === -1,
@@ -514,8 +530,12 @@ assert(dwConfirmed === 1 && dwPacked === 0,
 // Present AND live: a report button rendered without its handler is the same
 // defect one step removed. Both press from THIS tab, delegate to the host, and
 // neither packs nor confirms on the way — read-only is the contract.
-dwFooter.querySelector('[data-gw-summary]').fn({ stopPropagation() {} });
-dwFooter.querySelector('[data-gw-load-map]').fn({ stopPropagation() {} });
+const dwSumBtn = dwFooter.querySelector('[data-gw-summary]');
+const dwMapBtn = dwFooter.querySelector('[data-gw-load-map]');
+assert(dwSumBtn && dwMapBtn && typeof dwSumBtn.fn === 'function' && typeof dwMapBtn.fn === 'function',
+  'both report buttons are WIRED in the deadweight footer — render without handler is not a pass');
+if (dwSumBtn && dwSumBtn.fn) dwSumBtn.fn({ stopPropagation() {} });
+if (dwMapBtn && dwMapBtn.fn) dwMapBtn.fn({ stopPropagation() {} });
 assert(dwSummaryOpened === 1 && dwMapOpened === 1 && dwPacked === 0 && dwConfirmed === 1,
   'both reports delegate to the host from the deadweight footer and write nothing');
 // An empty pack still takes the empty-state branch, exactly as the full
@@ -800,8 +820,8 @@ assert(dwFootHtml2.indexOf('data-gp-dw-filter') !== -1
   'the dead-weight footer offers the filter, the bulk clear and the acknowledgement');
 assert(dwFootHtml2.indexOf('data-gw-pack-all') === -1 && dwFootHtml2.indexOf('data-gw-unpack-all') === -1
   && dwFootHtml2.indexOf('gw-pp-track') === -1
-  && dwFootHtml2.indexOf('data-gw-summary') !== -1
-  && dwFootHtml2.indexOf('data-gw-load-map') !== -1,
+  && dwFootHtml2.indexOf('data-gw-summary="1"') !== -1
+  && dwFootHtml2.indexOf('data-gw-load-map="1"') !== -1,
   '…and none of the checklist\'s bulk writers — but the two read-only reports they sat beside');
 // The row wrapper is still `.gw-progress-card` — it is the footer's LAYOUT row
 // (the checklist's progress card and this tab's three controls share one flex
@@ -818,8 +838,12 @@ assert(listChanges.length === 2 && listChanges[0] === 'markAllUsed' && listChang
 // The reports are read-only HERE too, in a fixture whose context hands over
 // no report handlers at all: an unbound press must be a no-op, never a crash,
 // and never a repaint — opening a dialog is not an edit.
-dwFootHost.querySelector('[data-gw-summary]').fn({ stopPropagation() {} });
-dwFootHost.querySelector('[data-gw-load-map]').fn({ stopPropagation() {} });
+const dwRep1 = dwFootHost.querySelector('[data-gw-summary]');
+const dwRep2 = dwFootHost.querySelector('[data-gw-load-map]');
+assert(dwRep1 && dwRep2 && typeof dwRep1.fn === 'function' && typeof dwRep2.fn === 'function',
+  'the reports are wired even where the context hands over no report handlers');
+if (dwRep1 && dwRep1.fn) dwRep1.fn({ stopPropagation() {} });
+if (dwRep2 && dwRep2.fn) dwRep2.fn({ stopPropagation() {} });
 assert(listChanges.length === 2,
   'pressing a report never asks the host for a repaint — read-only in both directions');
 // The summary tab is READ-ONLY, so it must not inherit this tab's writers: a
