@@ -1917,10 +1917,27 @@ async function runTests() {
       t.assert(dwcEl._innerHTML.indexOf('data-gp-dwc-card') !== -1,
         'the companion repaints from the same map instead of keeping its old bars');
     }
-    // …and it is not a control the other tabs get.
     ov.fire('click', toMode('edit'));
     t.assert(!/data-gp-dw-mark-all/.test(String(foot.innerHTML || '')),
       'the checklist tab\'s footer has no bulk-clear (its rows are not this tab\'s review)');
+
+    // ── OK ACKNOWLEDGES AND CLOSES ───────────────────────────────────────────
+    // Last, because it ends the interaction. The dead-weight review ends with a
+    // two-word acknowledgement, and the modal has to go when it is pressed — a
+    // dialog left open on top of a trip that just answered its last question
+    // reads as "did it work?" (user request; the same rule the checklist
+    // footer's Confirm already follows).
+    ov.fire('click', toMode('deadweight'));
+    const okFoot = ov.querySelector('.gp-em-foot');
+    const okBtn = okFoot && okFoot.querySelector('[data-gw-confirm]');
+    t.assert(!!okBtn, 'the dead-weight footer ends in an OK');
+    if (okBtn) {
+      const before = dwMd.bodyChildren.length;
+      okBtn.fire('click', { stopPropagation() {} });
+      t.assert(dwMd.bodyChildren.indexOf(ov) === -1 && dwMd.bodyChildren.length < before,
+        'pressing OK takes the modal off the document (body children ' + before + ' → '
+        + dwMd.bodyChildren.length + ')');
+    }
   });
 
   await tester.group('Edit Pack modal: the pack advice card — Edit Pack only, one writer', (t) => {

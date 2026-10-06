@@ -663,6 +663,27 @@ assert(dwSum.deadG === 540 && dwSum.unusedCount === 2 && dwSum.packTotalG === 45
   'the shared summary is the single source of both figures (deadG=' + dwSum.deadG
   + ', pct=' + dwSum.pct + ')');
 
+// THE OK IS CONTENT-SIZED.
+//
+// `.gw-confirm-btn { width:100% }` inside a `flex:1 1 auto` wrap is right for the
+// CHECKLIST footer, where one CTA owns the row. Here it stretched a two-word "OK"
+// across the full width beside two other buttons — a control whose size claims a
+// weight of attention its label does not. Asserted on the stylesheet, because the
+// defect IS a CSS declaration: a rendered-markup test cannot see a button being
+// too wide.
+assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
+  && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
+  && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
+  'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
+assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 0 auto;/.test(stylesheetText),
+  'and the two actions beside it are content-width too, so all three read as one row');
+// On a phone the SAME `width:auto` is overridden back to full width by the
+// ≤600px block, which comes later at equal specificity — a full-width target is
+// the right answer at 320px. The order is load-bearing, so it is pinned: the
+// desktop rule must not be given enough specificity to survive the media block.
+const phoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
+assert(/\.gp-em-foot \.gw-confirm-btn\{width:100%;\}/.test(phoneBlock),
+  '…except on a phone, where the full-width target is the right answer');
 // The footer: three controls, each about THIS tab, and every write handed over.
 const dwFootHost = makeFooterNode(['Rain Shell']);
 let markedAll = 0;

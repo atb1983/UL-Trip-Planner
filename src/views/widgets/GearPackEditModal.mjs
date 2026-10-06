@@ -115,11 +115,18 @@ function injectGearPackEditModalStyles(doc) {
        change the button width as the number changes makes the whole row twitch
        while you pack. */
     '.gp-em-foot .gw-pp-badge{flex:none;font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;} ' +
-    // Dead weight tab: the progress card is gone, so the ack is the footer's
-    // only child and takes the row. `.gw-confirm-wrap` keeps its desktop
-    // min-width from the shared rule above, so it is reset here — the point of
-    // this footer is that it occupies what is left, not a 200px island.
-    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;} .gp-em-foot--ack .gw-confirm-wrap{flex:1 1 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:100%;} ' +
+    // Dead weight tab: this footer is a row of three SHORT controls, not a
+    // progress card with a CTA hung off it — so every one of them is sized to
+    // its own label and the row is right-aligned.
+    //
+    // `.gw-confirm-btn { width:100% }` + `.gw-confirm-wrap { flex:1 1 auto }` is
+    // what the CHECKLIST footer wants (one lone CTA that owns the row), and here
+    // it made a two-word "OK" stretch the whole width beside two other buttons:
+    // a button 500px wide to say "OK" is a control that misstates how much
+    // saying it will do. `width:auto` with a `0 0 auto` wrap is the content
+    // width; the ≤600px rule below still goes full-width, where a full-width
+    // touch target is the right answer on a phone.
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
@@ -156,8 +163,11 @@ function injectGearPackEditModalStyles(doc) {
        and reusing it would make the tab's two controls indistinguishable from
        the checklist's four bulk writers in the cascade and in the 400px scroll
        rule. */
-    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;} ' +
-    '.gp-em-dw-acts .gw-pack-btn{flex:1 1 0;min-width:0;justify-content:center;} ' +
+    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:0 0 auto;} ' +
+    // Content-width, like the OK beside them: "Show unused only" and "Mark all
+    // as used" are two short labels, and splitting the leftover space between
+    // them made each one a different width for a different label.
+    '.gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;min-width:0;justify-content:center;} ' +
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
     '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
     '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +
