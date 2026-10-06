@@ -678,7 +678,7 @@ context.renderGearPackDeadWeight(groupMain, {
   catLabel(cat) { return String(cat || 'Other'); },
   // Shelter is deliberately ranked FIRST so the assertion proves the caller's
   // order is honoured rather than the input order happening to match.
-  catOrder(cat) { return cat === 'Shelter' ? 0 : cat === 'Clothing' ? 1 : 99; },
+  catRank(cat) { return cat === 'Shelter' ? 0 : cat === 'Clothing' ? 1 : 99; },
   norm(value) { return String(value).toLowerCase(); },
   packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
   onToggle() {},
@@ -733,7 +733,7 @@ const dwSummaryCtx = {
   catIcon: (c) => '[' + c + ']',
   catOfItem: (i) => i.category,
   catLabel: (c) => String(c),
-  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Clothing' ? 1 : 5)),
+  catRank: (c) => (c === 'Shelter' ? 0 : (c === 'Clothing' ? 1 : 5)),
   rowWeight: (i) => i.weight,
   norm: (v) => String(v).toLowerCase(),
   packedHas: (keys, n) => !!(keys && keys[String(n).toLowerCase()]),
@@ -1041,7 +1041,7 @@ const orderCtx = Object.assign({}, dwSummaryCtx, {
     usedKeys: { 'down parka': false, 'water filter': false },
     live: true,
   }),
-  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Essentials' ? 1 : 5)),
+  catRank: (c) => (c === 'Shelter' ? 0 : (c === 'Essentials' ? 1 : 5)),
 });
 context.deadWeightFilterReset();
 context.renderGearPackDeadWeight(orderHost, orderCtx);

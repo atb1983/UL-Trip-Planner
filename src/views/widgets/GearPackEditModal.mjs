@@ -279,7 +279,9 @@ function deadWeightSummary(vm, context) {
   var catOfItem = ctx.catOfItem || function (item) { return (item && item.category) || ''; };
   var catLabel = ctx.catLabel || function (c) { return String(c || ''); };
   var catIcon = ctx.catIcon || function () { return ''; };
-  var catOrder = ctx.catOrder || function () { return 0; };
+  // A key → RANK lookup (the host passes Core's `_catRank`). Unranked categories
+  // fall to `undefined`, which the sort below reads as "last, stable".
+  var catRank = ctx.catRank || function () { return undefined; };
   var rowWeight = typeof ctx.rowWeight === 'function'
     ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
     : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
@@ -318,8 +320,8 @@ function deadWeightSummary(vm, context) {
   // so the order is still stable — the same rule the list uses, so the pills
   // and the groups read in the same sequence.
   groups.sort(function (a, b) {
-    var oa = catOrder(a.key);
-    var ob = catOrder(b.key);
+    var oa = catRank(a.key);
+    var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
     var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
     if (oaN !== obN) return oaN - obN;
@@ -562,7 +564,12 @@ function renderGearPackDeadWeight(mainEl, context) {
   };
   var icon = context.icon || function () { return ''; };
   var catLabel = context.catLabel || function (c) { return String(c || ''); };
-  var catOrder = context.catOrder || function () { return 0; };
+  // Key → RANK lookup, as in `deadWeightSummary` above.
+  var catRank = context.catRank || function () { return undefined; };
+  // Where a row sits in the CHECKLIST's subcategory sequence (Core's
+  // `_checklistSubRank`), so a category's rows read in the same order here as
+  // they do on the tab beside this one.
+  var rowSubRank = typeof context.rowSubRank === 'function' ? context.rowSubRank : function () { return 0; };
   // Rows are GROUPED BY CATEGORY, in the pack's own category order. A flat
   // list of 17 near-identical rows buried the one thing a reader is looking
   // for ("which of these did I not need?"), and the categories were already on
@@ -651,21 +658,24 @@ function renderGearPackDeadWeight(mainEl, context) {
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // Every row is collected first and ordered per group afterwards, so the
     // sort is a statement about ORDER rather than a second rendering path.
-    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name });
+    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name, sub: rowSubRank(item) });
     g.wt += wt;
     g.n++;
     if (isUnused) { g.unused++; g.deadW += wt; }
   }
   for (var rgi = 0; rgi < groups.length; rgi++) {
     var rg = groups[rgi];
-    // NO re-sort inside a group. The checklist builds its rows by walking its
-    // own item list in order and pushing each into its category bucket, so the
-    // order of a category's rows there IS the order of that category's rows
-    // here — and it is not alphabetical: an A–Z pass is what made this tab list
-    // "Ankle Socks, Down Parka" where the checklist lists "Down Parka, Ankle
-    // Socks", and a reader comparing the two tabs saw a different bag. The rows
-    // are collected in view-model order and left alone; grouping only decides
-    // WHICH groups, and in the owner's category order.
+    // The rows are ordered the way the CHECKLIST paints them: by canonical
+    // subcategory, in the taxonomy's `subs` order (`rowSubRank`, Core's own
+    // ranking of the same buckets GearPackRender builds). NOT alphabetically —
+    // an A–Z pass is what once made this tab list "Ankle Socks, Down Parka"
+    // where the checklist lists "Down Parka, Ankle Socks" — and not in raw
+    // view-model order either, which is how one category read
+    // "Socks · Shell · Static · Bottoms · Active Layer" here while the
+    // checklist read "Active Layer · Static · Shell · Bottoms · Socks". The
+    // sort is STABLE (ties keep the pack's own order), so rows inside one
+    // subcategory stay in the sequence the checklist lists them in.
+    rg.rowList.sort(function (a, b) { return a.sub - b.sub; });
     for (var rli = 0; rli < rg.rowList.length; rli++) {
       if (filterUnused && !rg.rowList[rli].unused) continue;
       rg.rows += rg.rowList[rli].html;
@@ -674,12 +684,15 @@ function renderGearPackDeadWeight(mainEl, context) {
   }
   // The owner's category order first, then anything it does not rank (a
   // recommendation's own category), alphabetically so it is still stable.
+  // Rank 0 is a REAL rank, so the unranked default keys on "no number came
+  // back", not on falsiness — `oa || 999` sent the top-ranked category
+  // (Backpack, rank -1) to the BOTTOM of the list. `catRank` is asked for a
+  // NUMBER; handing it the whole map is what made every group compare equal and
+  // fall to the alphabetical tiebreak, which listed this tab's categories in a
+  // different order from the checklist and the summary.
   groups.sort(function (a, b) {
-    var oa = catOrder(a.key);
-    var ob = catOrder(b.key);
-    // Rank 0 is a REAL rank, so the unranked default must key on "no number
-    // came back", not on falsiness — `oa || 999` sent the top-ranked category
-    // (Shelter, rank 0) to the BOTTOM of the list.
+    var oa = catRank(a.key);
+    var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
     var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
     if (oaN !== obN) return oaN - obN;
@@ -795,10 +808,32 @@ function renderGearPackDeadWeight(mainEl, context) {
           if (event && event.target && event.target.closest
             && event.target.closest('[data-gp-dw-toggle]')) return;
           if (event && event.stopPropagation) event.stopPropagation();
-          var wasOpen = !!(row.classList && row.classList.contains('dw-open'));
           closeAll(row);
-          if (row.classList) row.classList.toggle('dw-open', !wasOpen);
-          if (row.setAttribute) row.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+          // The POPOVER itself is the host's: `onRowDetails` reveals the shared
+          // GearItemDetail shell, positions it against the box that clips it,
+          // lifts that box, and closes every other popover — the same function
+          // the checklist rows call. It answers whether this row's popover was
+          // already open, which is the only thing this module still needs to
+          // know, because `dw-open` is this list's own highlight.
+          //
+          // Without a host (this module renders standalone in its unit tests)
+          // the row still has to work, so the shell is revealed here — the row
+          // class alone was never enough: `.gp-detail-pop` ships `hidden`, and
+          // `.gp-em-dw-row.dw-open .gp-detail-pop[hidden]` keeps a hidden shell
+          // hidden, so tapping a row toggled a class and nothing appeared (user
+          // report: dead-weight rows should be tappable to show details).
+          var pop = row.querySelector ? row.querySelector('.gp-detail-pop') : null;
+          var host = typeof context.onRowDetails === 'function' ? context.onRowDetails : null;
+          if (host) {
+            var wasOpen = host(row) === true;
+            if (row.classList) row.classList.toggle('dw-open', !wasOpen);
+            if (row.setAttribute) row.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+            return;
+          }
+          var open = !(row.classList && row.classList.contains('dw-open'));
+          if (pop) pop.hidden = !open;
+          if (row.classList) row.classList.toggle('dw-open', open);
+          if (row.setAttribute) row.setAttribute('aria-expanded', open ? 'true' : 'false');
         };
         row.addEventListener('click', flip);
         // role="button" owes the keyboard the same affordance a mouse gets.

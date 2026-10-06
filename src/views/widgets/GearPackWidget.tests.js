@@ -13662,6 +13662,19 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       && /function injectGearPackEditModalStyles/.test(editModalSrc)
       && /function renderGearPackDeadWeight/.test(editModalSrc),
       'modal CSS and dead-weight markup live in GearPackEditModal, not the widget');
+    // …and they are handed a RANK LOOKUP, not the rank MAP. The Dead Weight
+    // context passed `_catOrder` — the map factory — so `catOrder(key)` answered
+    // with the map, no group had a number, and both that tab and its companion
+    // card fell through to their alphabetical tiebreak: one pack listed as
+    // 'Cook & Hydration, Essentials, Shelter, Sleep' while the checklist and the
+    // Packed Items Summary listed it in the taxonomy's order.
+    const rankWiring = mjsSrc.match(/catRank:\s*_catRank/g) || [];
+    t.assert(rankWiring.length === 2,
+      'both Dead Weight contexts hand over the key-to-rank lookup (got ' + rankWiring.length + ')');
+    t.assert(!/catOrder:\s*_catOrder/.test(mjsSrc),
+      'and never the map factory, whose answer is the map rather than a number');
+    t.assert(/rowSubRank:\s*_checklistSubRank/.test(mjsSrc),
+      'the Dead Weight rows take the checklist own subcategory ranking, so one category reads in one order');
   });
 
   await tester.group('Edit Pack modal is keyboard-modal, scroll-locked, and narrow-layout safe', (t) => {
