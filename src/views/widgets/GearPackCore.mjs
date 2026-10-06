@@ -5186,18 +5186,42 @@ function _scanTripTemps(dayArr, draft) {
    * The WRITE goes through `window.gearClosetStore` and only through it: the
    * closet keys belong to the closet layer, and a second writer is how the pair
    * `td_gear_closet` + `trip_dialed_master_gear_cache` falls out of lockstep
-   * (PR-SEP-6d). No store, no write — the caller is told 0 rather than the
-   * action quietly reporting success it did not perform.
+   * (PR-SEP-6d). No store, no write — and the caller is told so rather than
+   * being handed a success it did not have.
    *
-   * @returns {number} how many items were newly tagged.
+   * @returns {{tagged: number, notInCloset: number}} what it did, AND what it
+   *   could not. `notInCloset` is the count of flagged PACKED rows with nothing
+   *   in the closet behind them (the placeholders): they cannot carry a closet
+   *   tag, so a caller that only reports `tagged` is quietly dropping rows the
+   *   user just flagged, and the toast has to be able to say so. Counted from
+   *   the PACK rather than from the map, or a flag left over from a previous
+   *   trip would be reported as skipped work nobody asked about.
    */
   function gearTagLowUtilization() {
     var closet = _getOwnedClosetItems() || [];
-    if (!closet.length) return 0;
+    var closetKeys = {};
+    for (var ci = 0; ci < closet.length; ci++) {
+      var cItem = closet[ci];
+      if (!cItem) continue;
+      var cName = cItem.name || cItem.item || '';
+      var cKey = _normGearName(cName);
+      if (cKey) closetKeys[cKey] = true;
+    }
+    var used = _getUsedState() || {};
+    var packed = _packedKeySet(_getPackedState());
+    var notInCloset = 0;
+    for (var un in used) {
+      if (!Object.prototype.hasOwnProperty.call(used, un) || used[un] !== false) continue;
+      var uKey = _normGearName(un);
+      if (!uKey || closetKeys[uKey]) continue;
+      if (packed && !_packedKeyHas(packed, uKey)) continue;
+      notInCloset++;
+    }
+    var result = { tagged: 0, notInCloset: notInCloset };
+    if (!closet.length) return result;
     var store = null;
     try { store = window.gearClosetStore || null; } catch (_) { store = null; }
-    if (!store || typeof store.write !== 'function') return 0;
-    var used = _getUsedState() || {};
+    if (!store || typeof store.write !== 'function') return result;
     var tagged = 0;
     for (var i = 0; i < closet.length; i++) {
       var item = closet[i];
@@ -5211,10 +5235,11 @@ function _scanTripTemps(dayArr, draft) {
         tagged++;
       }
     }
-    if (!tagged) return 0;
-    try { store.write(closet); } catch (_) { return 0; }
+    if (!tagged) return result;
+    try { store.write(closet); } catch (_) { return result; }
     try { window.cachedGearItems = closet; } catch (_) {}
-    return tagged;
+    result.tagged = tagged;
+    return result;
   }
 
   // ── Canonical checklist mutations ──────────────────────────────────────
