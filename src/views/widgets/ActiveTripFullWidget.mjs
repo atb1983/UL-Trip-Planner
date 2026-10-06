@@ -683,7 +683,12 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-pct.warn { color:#fbbf24; }' +
     '.atf-gear-v2 .gp2-status-meta { font-size:10.5px; color:#94a3b8; line-height:1.35; }' +
     '.atf-gear-v2 .gp2-status-meta b { color:#f8fafc; font-weight:700; }' +
-    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
+    // THREE columns, so the tiles read as a block instead of one long strip:
+    // five tiles across a card left every label short of its own width and made
+    // the row the widest thing on the pane. Two columns at phone width, where a
+    // third would put a 4-character label ("Cons.") against its own edge.
+    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }' +
+    '@media (max-width:420px){.atf-gear-v2 .gp2-metrics{grid-template-columns:repeat(2, minmax(0, 1fr));}}' +
     '.atf-gear-v2 .gp2-tile { background:rgba(8,14,28,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:1px; }' +
     '.atf-gear-v2 .gp2-tile-lbl { font-size:8.5px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }' +
     '.atf-gear-v2 .gp2-tile-val { font-size:12px; font-weight:800; margin-top:1px; }' +
@@ -3225,6 +3230,18 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
+  /* One tile. Built here rather than pasted six times: the grid only holds
+   * together if the tiles are IDENTICAL in shape, and a hand-copied row is how a
+   * label stops being escaped, a tone class stops being applied, and the sixth
+   * tile ends up a pixel narrower than the other five. The tone is a CLASS
+   * (`green` / `red` / …), never an inline colour — same rule as the audit hero
+   * above, and for the same reason: the number and its panel must not disagree
+   * about what they are saying. */
+  var gearTile = function (id, label, value, tone) {
+    return '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(label) + '</div>'
+      + '<div class="gp2-tile-val ' + (tone || '') + '" id="' + id + '">' + _esc(value) + '</div></div>';
+  };
+
   // Active-state dead weight pre-compute (feeds the tile + the summary, and
   // is re-computed by the toggle wiring on every click).
   var activeUsedState = _getUsedState();
@@ -3288,11 +3305,23 @@ function mountActiveTripFull(slotEl, props) {
     '<div class="atf-gear-v2">' +
       (packComplete ? dwBlock + packStatusQuiet : packStatusBlock + dwBlock) +
       '<div class="gp2-metrics">' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Total</div><div class="gp2-tile-val accent" id="atf-g-tot">' + _fmtWt(gearTotalWt) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green" id="atf-g-base">' + _fmtWt(gear.baseG) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Worn</div><div class="gp2-tile-val" id="atf-g-worn">' + _fmtWt(gear.wornG) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple" id="atf-g-cons">' + _fmtWt(gear.consG) + '</div></div>' +
-        (activeDeadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">Dead Wt</div><div class="gp2-tile-val red" id="atf-g-dead">' + _fmtWt(activeDeadG) + '</div></div>' : '') +
+        gearTile('atf-g-tot', _t('widget.activeTrip.gear.tileTotal', 'Total'), _fmtWt(gearTotalWt), 'accent') +
+        gearTile('atf-g-base', _t('widget.activeTrip.gear.tileBase', 'Base'), _fmtWt(gear.baseG), 'green') +
+        gearTile('atf-g-worn', _t('widget.activeTrip.gear.tileWorn', 'Worn'), _fmtWt(gear.wornG), '') +
+        gearTile('atf-g-cons', _t('widget.activeTrip.gear.tileConsum', 'Consum.'), _fmtWt(gear.consG), 'purple') +
+        // USED / UNUSED: the two halves of the audit, as COUNTS. The Dead
+        // Weight tile below answers the same question in grams ("how much did I
+        // regret carrying"), and it only appears once something is flagged —
+        // so a reader with nothing flagged had no way to see that the review
+        // was clean. "0 unused" is that answer, and it is not the same number
+        // as the grams: 3 unused socks and 1 unused tent are both "480 g".
+        //
+        // Counted from the SAME canonical map the grams come from, and "used"
+        // is what is left after the flagged rows: an item nobody flagged is not
+        // a claim that it was used, but it is not dead weight either.
+        gearTile('atf-g-used', _t('widget.activeTrip.gear.tileUsed', 'Used'), String(gear.packedCount - activeDeadCount), 'green') +
+        gearTile('atf-g-unused', _t('widget.activeTrip.gear.tileUnused', 'Unused'), String(activeDeadCount), activeDeadCount > 0 ? 'red' : '') +
+        (activeDeadG > 0 ? gearTile('atf-g-dead', _t('widget.activeTrip.gear.tileDead', 'Dead Wt'), _fmtWt(activeDeadG), 'red') : '') +
       '</div>' +
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
@@ -4322,6 +4351,17 @@ function mountActiveTripFull(slotEl, props) {
             dG += itm.wt;
             dCount++;
           }
+        }
+        // The USED / UNUSED COUNTS move with the grams, or the tile pair would
+        // answer yesterday's question: a flip that takes dead weight to 0 g must
+        // also take "2 unused" to "0" and hand those two items back to Used.
+        var usedCountEl = slotEl.querySelector('#atf-g-used');
+        if (usedCountEl) usedCountEl.textContent = String(Math.max(0, gear.packedCount - dCount));
+        var unusedCountEl = slotEl.querySelector('#atf-g-unused');
+        if (unusedCountEl) {
+          unusedCountEl.textContent = String(dCount);
+          unusedCountEl.classList.toggle('red', dCount > 0);
+          unusedCountEl.classList.toggle('green', dCount <= 0);
         }
         var dwValEl = slotEl.querySelector('#atf-g-dead');
         if (dwValEl) {
