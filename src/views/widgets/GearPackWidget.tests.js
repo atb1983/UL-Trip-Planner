@@ -14627,62 +14627,58 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the optimizer\'s summary rows wear the same two classes');
   });
 
-  await tester.group('Category Distribution: the summary OWNS the dock now', (t) => {
-    // The card used to be docked in the Gear Checklist modal's side column and
-    // was mounted there on every checklist paint; that slot belongs to the pack
-    // advice card now, so the distribution moved to the summary it describes.
+  await tester.group('Category Distribution: it is a SECTION of the summary, not a card in a dock', (t) => {
+    // It was a separately-mounted widget in its own card, docked as a SIBLING of
+    // the scroll body — so a summary of the list sat outside the list, in
+    // different chrome, with its own head and its own collapse switch, deriving
+    // its percentages from a second pass over the same rows the sections beside
+    // it had already totalled. It is now the last section of the body, built
+    // from the same `model.byCat`.
     const sb = buildSandbox();
     const items = [
       { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'carry' },
       { _name: 'Quilt', name: 'Quilt', category: 'Sleep', weight: 540, weightType: 'carry' },
     ];
-    const html = sb.sandbox._buildPackSummaryModalHtml(items, { 'Puffy Jacket': true, Quilt: true }, { title: 'Packed Items Summary' });
-    t.assert(html.indexOf('data-gp-summary-category') !== -1,
-      'the shared summary ships the distribution dock');
-    t.assert(html.indexOf('data-gp-summary-category') > html.indexOf('summary-cat-section')
-      && html.indexOf('data-gp-summary-category') < html.indexOf('summary-modal-footer'),
-      'the dock sits below the category sections and immediately above the footer');
+    const packed = { 'Puffy Jacket': true, Quilt: true };
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+
+    t.assert(html.indexOf('data-gp-summary-category') === -1,
+      'the summary ships no dock at all — there is nothing to mount');
+    t.assert(html.indexOf('summary-cat-dist') !== -1
+      && html.indexOf('Category Distribution') !== -1,
+      'the distribution rides in the body as a `.summary-cat-section`');
+    t.assert(html.indexOf('summary-cat-dist') > html.indexOf('summary-cat-section')
+      && html.indexOf('summary-cat-dist') < html.indexOf('</div><div class="summary-modal-footer')
+      || html.indexOf('summary-cat-dist') < html.indexOf('gop-mcp-footer'),
+      '…at the BOTTOM of the scroll body, below the item sections it summarises');
+    t.assert(html.indexOf('summary-dist-row') !== -1
+      && /summary-dist-name">[\s\S]{0,80}?Puffy Jacket|Clothing/.test(html),
+      'one row per category, carrying the same vocabulary as the sections');
+    t.assert(/summary-dist-pct">\d+%</.test(html) && html.indexOf('summary-dist-bar') !== -1,
+      'with the share and the segment bar — the part that made the card worth keeping');
+    // The arithmetic is over the numbers ALREADY on screen, so the two cannot
+    // disagree: 310 of 850 is 36%, 540 of 850 is 64%.
+    const clothingPct = /data-gp-dist-cat="Clothing"[\s\S]*?summary-dist-pct">(\d+)%/.exec(html);
+    const sleepPct = /data-gp-dist-cat="Sleep"[\s\S]*?summary-dist-pct">(\d+)%/.exec(html);
+    t.assert(clothingPct && sleepPct && Number(clothingPct[1]) === 36 && Number(sleepPct[1]) === 64,
+      "the shares are arithmetic over the sections' own weights (got "
+      + (clothingPct ? clothingPct[1] : '?') + '% / ' + (sleepPct ? sleepPct[1] : '?') + '%)');
     const emptyHtml = sb.sandbox._buildPackSummaryModalHtml([], {}, { title: 'Packed Items Summary' });
-    t.assert(emptyHtml.indexOf('data-gp-summary-category') === -1,
-      'an empty checklist gets ONE empty state, not a dock for the card');
+    t.assert(emptyHtml.indexOf('summary-cat-dist') === -1 && emptyHtml.indexOf('summary-empty') !== -1,
+      'an empty checklist gets ONE empty state — a distribution of nothing is not a second one');
 
-    // Mount / unmount go through the guarded bridge and are idempotent.
-    const calls = [];
-    const host = { querySelector: () => null };
-    const root = { querySelector: (sel) => (sel === '[data-gp-summary-category]' ? host : null) };
-    sb.sandbox.window.mountGearCategoryWidget = (el) => { calls.push(['mount', el]); };
-    sb.sandbox.window.unmountGearCategoryWidget = (el) => { calls.push(['unmount', el]); };
-    t.assert(sb.sandbox._mountSummaryCategoryCard(root) === true
-      && calls.length === 1 && calls[0][0] === 'mount' && calls[0][1] === host,
-      'opening a summary mounts the real widget into the dock');
-    const liveHost = { querySelector: (sel) => (sel === '.gc-card' ? {} : null) };
-    t.assert(sb.sandbox._mountSummaryCategoryCard({
-      querySelector: (sel) => (sel === '[data-gp-summary-category]' ? liveHost : null),
-    }) === true && calls.length === 1,
-      'a dock that already holds the card is never double-mounted');
-    t.assert(sb.sandbox._unmountSummaryCategoryCard(root) === true
-      && calls.length === 2 && calls[1][0] === 'unmount' && calls[1][1] === host,
-      'closing runs the widget\'s own teardown against the dock it was given');
-    t.assert(sb.sandbox._mountSummaryCategoryCard({ querySelector: () => null }) === false,
-      'a summary with no dock (the optimizer renders its own markup) is a no-op');
-    delete sb.sandbox.window.mountGearCategoryWidget;
-    t.assert(sb.sandbox._mountSummaryCategoryCard(root) === false,
-      'no bridge loaded is a no-op, not a throw');
-
-    // The distribution card is a MOUNTED widget in a dock the summary owns, so
-    // it is never part of a copied/printed projection of this modal any more
-    // (the Print / PDF path is gone with its control) — the assertions that
-    // used to pin its PDF chrome belong to the optimizer's own print document.
-
-    // Wiring: mounted on OPEN (never at build — the checklist rebuilds this
-    // overlay's markup on every pack tick) and unmounted on close.
+    // Nothing mounts it any more, on either host, and the seam is gone with the
+    // dock: a helper whose only job was filling a node that no longer exists is
+    // a helper that will be called again by somebody.
     const gwSrc2 = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
-    t.assert(/_mountSummaryCategoryCard\(sumOv\)/.test(mjsSrc)
-      && /_unmountSummaryCategoryCard\(sumOv2\)/.test(mjsSrc),
-      'the checklist summary mounts the dock on open and unmounts it on close');
-    t.assert(/_mountSummaryCategoryCard\(ov\)/.test(gwSrc2)
-      && /_unmountSummaryCategoryCard\(_gwSummaryOv\)/.test(gwSrc2),
-      'the gear-weight summary mounts on open and unmounts on close');
+    const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+    t.assert(!/_mountSummaryCategoryCard|_unmountSummaryCategoryCard/.test(mjsSrc)
+      && !/_mountSummaryCategoryCard|_unmountSummaryCategoryCard/.test(gwSrc2),
+      'neither host mounts or unmounts a distribution card any more');
+    t.assert(!/function _mountSummaryCategoryCard|function _unmountSummaryCategoryCard/.test(renderSrc),
+      'and the mount seam itself is deleted, not left for a caller that does not exist');
+    t.assert(!/data-gp-summary-category/.test(renderSrc),
+      'no dock markup is left behind for a future mount to fill');
   });
 
   await tester.group('The pack role badge says CARRIED, and the dict owns that wording', (t) => {

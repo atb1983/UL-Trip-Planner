@@ -1627,6 +1627,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
     'widget.gearpack.copyChecklist': 'Copy Checklist',
+    'widget.gearPack.summary.distributionTitle': 'Category Distribution',
     'widget.gearpack.done': 'Done',
     'widget.gearpack.toastChecklistCopied': '📋 Checklist copied to clipboard!',
     // Gear Pack v2 — trip-specific status card, live AT gear slot only.
@@ -8064,6 +8065,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.overnightStatic': 'Precaución nocturna · Una capa de abrigo para la noche fresca',
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
     'widget.gearpack.copyChecklist': 'Copiar lista de verificación',
+    'widget.gearPack.summary.distributionTitle': 'Distribución por categoría',
     'widget.gearpack.done': 'Listo',
     'widget.gearpack.toastChecklistCopied': '📋 ¡Lista de verificación copiada al portapapeles!',
     'widget.title.weatherSnapshot': 'Resumen del Tiempo',

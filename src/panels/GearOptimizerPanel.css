@@ -1992,7 +1992,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    has nothing left to give, so on a short viewport the dock would be squeezed
    and the card clipped. Let it keep its height and scroll inside itself
    instead, which is the same contract the body has. */
-.pack-summary-modal > [data-gp-summary-category] { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .summary-empty { padding: 14px; text-align: center; color: var(--text-secondary, #94a3b8); font-size: 11px; }
 .summary-cat-section { background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; overflow: hidden; }
 .summary-cat-head {
@@ -2000,6 +1999,26 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; font-family: var(--font-display, 'Sora', sans-serif);
 }
 .summary-cat-items { padding: 6px 12px; display: flex; flex-direction: column; gap: 4px; }
+
+/* The Category Distribution, as the last section of the summary body.
+   These rules live HERE, beside the `.summary-*` chrome they extend, because the
+   distribution used to be a separately-mounted widget whose `.gc-*` styles were
+   injected by that widget: a summary section styled by a card's payload is a
+   section that loses its layout the moment that card stops being mounted. */
+.summary-cat-dist .summary-dist-total { font-family: var(--font-mono, monospace); font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 700; }
+.summary-dist-bar { display: flex; height: 8px; border-radius: 5px; overflow: hidden; margin: 2px 0 6px; background: rgba(255, 255, 255, 0.05); }
+.summary-dist-seg { display: block; height: 100%; }
+.summary-dist-row {
+  display: flex; align-items: center; gap: 10px; font-size: 11px; padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+.summary-dist-row:last-child { border-bottom: none; }
+.summary-dist-name { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; font-weight: 700; color: inherit; }
+.summary-dist-dot { width: 8px; height: 8px; border-radius: 2px; flex: 0 0 auto; }
+.summary-dist-count, .summary-dist-wt { font-family: var(--font-mono, monospace); font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 700; flex: 0 0 auto; }
+.summary-dist-count { min-width: 26px; text-align: right; }
+.summary-dist-wt { min-width: 52px; text-align: right; }
+.summary-dist-pct { font-size: 10px; font-weight: 800; color: inherit; opacity: 0.75; min-width: 34px; text-align: right; flex: 0 0 auto; }
 .summary-item-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; padding: 4px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);

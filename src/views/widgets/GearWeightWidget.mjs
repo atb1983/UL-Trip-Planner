@@ -30,7 +30,7 @@ import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPac
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
-import { _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard } from '/js/widgets/GearPackRender.mjs';
+import { _buildPackSummaryModalHtml, _wirePackSummaryActions } from '/js/widgets/GearPackRender.mjs';
 // Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
 // is THIS card's target (base pack weight, carry only) — it used to be a local
 // 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
@@ -301,11 +301,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // checklist uses, so this surface is not a second design for the same
       // dialog.
       _wirePackSummaryActions(ov, { title: 'Packed Items Summary' });
-      // The Category Distribution card — the same `.gc-card` the Gear Checklist
-      // used to dock in its side column, now docked in the summary it belongs to.
-      // Mounted on OPEN (this overlay is created per open), so the card's
-      // no-rebuild paths are never asked to survive a repaint they cannot see.
-      _mountSummaryCategoryCard(ov);
+      // The Category Distribution rides in this overlay's own body now — the
+      // last section of the list, built by the same builder that wrote the rows
+      // it summarises, so there is nothing to mount and nothing to keep in step.
       ov.addEventListener('click', function (e) {
         if (!e) return;
         var t = e.target;
@@ -320,11 +318,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 
   function _closePackSummary() {
-    if (_gwSummaryOv) {
-      // The dock's teardown is the widget's own documented unmount, so its
-      // per-slot memo does not outlive the node it describes.
-      _unmountSummaryCategoryCard(_gwSummaryOv);
-    }
     if (_gwSummaryOv && _gwSummaryOv.parentNode) {
       try { _gwSummaryOv.parentNode.removeChild(_gwSummaryOv); } catch (_) {}
     }
