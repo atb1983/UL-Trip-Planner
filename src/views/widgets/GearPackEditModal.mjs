@@ -136,7 +136,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
-    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
     // toned like a hint (accent, left rule) rather than like the amber summary
     // bar directly above it: two amber blocks in a row would read as the same
@@ -569,7 +569,14 @@ function renderGearPackDeadWeight(mainEl, context) {
       + '>' + detail;
     var rowHtml = rowOpen
       + '<span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span>'
-      + '<span class="gp-em-dw-name">' + esc(name) + '</span>' + badges
+      // The name and its badges travel together in ONE growing cluster, so the
+      // badge reads as a property OF THE ITEM rather than as a column of its own
+      // on the right: with `flex:1` on the name, the name absorbed the whole
+      // leftover width and pushed every badge away from the words it belongs to.
+      // The cluster grows instead, the name inside it shrinks first
+      // (`0 1 auto` + the ellipsis it already had), and the badge
+      // (`flex-shrink:0`) is the last thing standing.
+      + '<span class="gp-em-dw-label"><span class="gp-em-dw-name">' + esc(name) + '</span>' + badges + '</span>'
       + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
     var catKey = catOfItem(item) || '';
     var g = groupBy[catKey];
