@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight, gearResolvedWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1782,10 +1782,26 @@ function _tierWord(which) {
   // Trip-specific pack STATUS card, rendered ONLY into the Active Trip's
   // #slot-gearpack-at while the trip is live (the gate lives in
   // GearPackWidget._mountGearPackSummary — every other surface keeps v1).
-  // Where v1 states closet-wide metric tiles + category chips, v2 states what
-  // THIS trip's pack actually holds: completion status, weight by role, the
-  // items under each role, the REQUIRED items still missing, and the closet
-  // items this trip's own rules keep out of the pack.
+  //
+  // It answers three questions and nothing else (user request: "we only want to
+  // know if the user has confirmed the gear pack, how many items, and a short
+  // cut to the pack load map, the summary, the layouring anatomy, also to the
+  // gear closet and to the gear optimizer… all of those panels should open un
+  // full screen"):
+  //
+  //   1. is the pack CONFIRMED,
+  //   2. how many items it holds,
+  //   3. five shortcuts, each opening its destination FULL SCREEN.
+  //
+  // What it used to carry — a completion percentage, four weight tiles, the
+  // role-grouped item rows, the REQUIRED-missing section, the closet-drift
+  // sentence and the contextual action button — is stated ONCE, in the surface
+  // that owns it: the Packed Items Summary dialog (the `Summary` shortcut) draws
+  // the rows and their weights, the Pack Load Map draws the arrangement, and the
+  // header's Edit Pack button owns the pre-deploy confirmation. Re-stating them
+  // here made this card a SECOND renderer of the same pack, which is how its
+  // percentage, its rows and its fraction could all describe a different list
+  // from the surfaces the reader opened next.
   //
   // Both builders are pure — the caller owns the gate, the i18n resolver and
   // the event wiring.
@@ -1806,72 +1822,47 @@ function _tierWord(which) {
 
     var allItems = o.allItems || [];
     var packed = o.packed || {};
-    var wornState = o.wornState || {};
 
-    // Required-but-unpacked rows the caller already detected (manual strategy
-    // hands back none). _thumb mirrors the checklist row's icon fallback.
+    // Required-but-unpacked rows the caller already detected (the manual
+    // strategy hands back none, which is how a manual list never claims a
+    // recommendation it did not make). Only the header badge's count survives
+    // the simplification, so this is a COUNT, not a row list.
     var srcMissing = o.missingItems || [];
-    var missing = [];
+    var missingCount = 0;
     for (var mi = 0; mi < srcMissing.length; mi++) {
       var mm = srcMissing[mi];
       if (!mm) continue;
-      var mnm = mm._name || mm.name || mm.item || '';
-      if (!mnm) continue;
-      missing.push({ name: mnm, icon: mm._thumb || _thumb(mm), must: mm._must === true });
+      if (!(mm._name || mm.name || mm.item || '')) continue;
+      missingCount++;
     }
 
-    var baseG = 0, wornG = 0, consG = 0;
+    // ── How many items, and how many of them are packed ─────────────────────
+    // The count describes the TRIP'S PACK LIST — that is the list the reader
+    // asked about…
     var totalCount = 0, packedCount = 0;
     var packedKeys = _packedKeySet(packed);
-    var packedRows = [], wornRows = [], consRows = [];
-
+    // Normalized names the pack list RESOLVED to a ticked item. The sweep below
+    // asks this set which ticks the list could not answer for.
+    var resolved = null;
     for (var i = 0; i < allItems.length; i++) {
       var it = allItems[i];
       if (!it) continue;
       var nm = it._name || it.name || it.item || '';
-      // THE weight seam — `gearResolvedWeight`, not the raw read. This site used
-      // `Number(it.weight || it.weightG) || 0`, which ignores BOTH the user's
-      // typed override and the engine estimate, so a weightless owned row
-      // printed 0 g here while Packed Items Summary printed its estimate for
-      // the same row. The comment above this loop claimed the seam was already
-      // obeyed; it was not.
-      var wt = gearResolvedWeight(it);
-      // Counts mirror v1 exactly (truthy lookup, every item totals) so the v2
-      // status badge can never disagree with the mini preview beside it.
       totalCount++;
       if (!_packedKeyHas(packedKeys, nm)) continue;
       packedCount++;
-      var row = { name: nm, icon: it._thumb || _thumb(it), wt: wt, tag: '' };
-      /* ONE resolver for base weight, so the mini preview can never disagree
-         with the pill beside it: the pill reads `_countsAs`, and a preview that
-         re-derived worn/consumed from `weightType` alone counted a Consumed row
-         as base weight. */
-      var nmCountsAs = _countsAs(nm, it);
-      var isWorn = nmCountsAs === 'worn';
-      var isCons = nmCountsAs === 'consumable';
-      if (isWorn) { wornG += wt; row.tag = 'worn'; wornRows.push(row); }
-      else if (isCons) { consG += wt; row.tag = 'cons'; consRows.push(row); }
-      else {
-        baseG += wt;
-        row.tag = it._badge === _tierWord('RECOMMENDED') ? 'recommended' : (it._badge === _tierWord('OPTIONAL') ? 'optional' : '');
-        packedRows.push(row);
-      }
+      var rKey = _normGearName(nm);
+      if (rKey) { if (!resolved) resolved = {}; resolved[rKey] = true; }
     }
 
-    // The completion PAIR describes the LIST this card draws, exactly as the
-    // Edit Pack footer was corrected to do (see `docs/AUDIT_SEPT_2026.md` §24,
-    // which absorbed the former standalone checklist audit).
-    // `o.progress` is
-    // gearPackChecklistProgress, whose denominator is `_gearUniverse` — the
-    // plan ∪ ghosts ∪ the whole GEAR CLOSET — so a user who owns 68 items
-    // whose trip packs 19 read "20 / 68 items packed for this trip" and "29%"
-    // directly above a list of their own 19 rows totalling 3.21 kg (user
-    // report: "it is counting the gear closet total items"). The rows, the
-    // weight tiles and the fraction were describing three different sets.
-    //
-    // The list counts above are therefore kept, and the universe is now a
-    // FALLBACK for the no-rows case only — so a direct model call with an empty
-    // list still reports the checklist rather than claiming "0 / 0".
+    // …not the GEAR CLOSET. `o.progress` is gearPackChecklistProgress, whose
+    // denominator is `_gearUniverse` — the plan ∪ ghosts ∪ the whole closet — so
+    // a user who owns 68 items whose trip packs 19 read "20 / 68 items packed
+    // for this trip" above a list of their own 19 (user report: "it is counting
+    // the gear closet total items"). The list counts above are authoritative;
+    // the universe is a FALLBACK for the no-rows case only, so a direct model
+    // call with an empty list still reports the checklist rather than claiming
+    // "0 / 0".
     var prog = o.progress;
     var countsFromProgress = false;
     if (!totalCount && prog && prog.total !== undefined && prog.total !== null) {
@@ -1880,109 +1871,51 @@ function _tierWord(which) {
       countsFromProgress = true;
     }
 
-    // ── Rows the checklist holds that the pack list could NOT resolve ──────
-    // A packed row must never disappear.
-    //
-    // In MANUAL mode the two halves of this card read DIFFERENT seams: the
-    // fraction comes from `gearPackChecklistProgress`, whose universe IS the
-    // checklist, while the rows come from `allItems` (plan ∪ closet ∪ ghosts)
-    // narrowed to the checklist. So a checklist name the app has no record of —
-    // the realistic case being an OWNED item later deleted from the closet,
-    // which leaves its name in `td_gear_checklist` and writes no ghost, because
-    // ghosts are only written for not-owned recommendations — is counted as
-    // packed by one half and rendered by neither.
-    //
-    // The result was measured, not imagined: "100% · 15 / 15 items packed for
-    // this trip · 0 g total pack weight" directly above "Nothing packed yet"
-    // (user report). A count without the rows is not a summary of a pack; it is
-    // two surfaces disagreeing, which is the exact thing the count was moved
-    // onto the checklist to prevent.
-    //
-    // So every packed name that produced no row becomes a row. Its weight is 0
-    // because we do not know it — the row prints a dash, never a "0 g" claim —
-    // and the totals stay a FLOOR, which the header already reports honestly.
+    // ── Ticked names the pack list could NOT resolve ────────────────────────
+    // A ticked item must never go UNCOUNTED. An OWNED item later deleted from
+    // the closet stays in `td_gear_checklist` and writes no ghost (ghosts are
+    // written only for not-owned recommendations), so the list has no record of
+    // it while the checklist the user ticks still does — and counting only what
+    // the list resolved printed "15 / 15 items packed" beside a checklist of 30,
+    // one surface reporting two different packs.
     //
     // It runs AFTER the progress fallback because that is where we learn which
-    // seam supplied the counts: if `progress` did, these names are already
-    // counted and adding them again would print 15 / 30.
-    var unresolved = 0;
-    var packedMap = o.packed || {};
-    for (var ck in packedMap) {
-      if (!Object.prototype.hasOwnProperty.call(packedMap, ck) || !packedMap[ck]) continue;
-      var cnm = String(ck);
-      if (!cnm) continue;
-      // NORMALIZED, like every other membership test on this surface. This was
-      // an exact `===` compare against RAW checklist keys while the loop above
-      // uses `_packedKeyHas`, so a decorated key ('Puffy Jacket U+1F9E5' packed
-      // vs 'Puffy Jacket' listed) failed to match: the rescue appended a
-      // DUPLICATE row, double-counted packedCount/totalCount, and printed a
-      // false "(1 with no recorded weight)" directly beneath a row that does
-      // show a weight. The rescue exists to prevent exactly this class of
-      // raw-key drift, so it must not reintroduce it (AGENTS.md 4.3 / 9.6).
-      var cKey = _normGearName(cnm);
-      if (!cKey) continue;
-      var has = false;
-      for (var ri = 0; ri < packedRows.length && !has; ri++) { if (_normGearName(packedRows[ri].name) === cKey) has = true; }
-      for (var wi = 0; wi < wornRows.length && !has; wi++) { if (_normGearName(wornRows[wi].name) === cKey) has = true; }
-      for (var ci = 0; ci < consRows.length && !has; ci++) { if (_normGearName(consRows[ci].name) === cKey) has = true; }
-      if (has) continue;
-      packedRows.push({ name: cnm, icon: '\u2753', wt: 0, tag: '', unresolved: true });
-      unresolved++;
-      // Only add to the counts when the LIST supplied them — otherwise these are
-      // exactly the names `progress` already counted.
-      if (!countsFromProgress) { packedCount++; totalCount++; }
-    }
-    if (unresolved) {
-      // The floor, stated where the numbers are: a total that silently covered
-      // rows it could not weigh is the lie this whole pass exists to remove.
+    // seam supplied the counts: if `progress` did, every ticked name is already
+    // counted and adding it again would print 15 / 30.
+    if (!countsFromProgress) {
+      for (var ck in packedKeys) {
+        if (!Object.prototype.hasOwnProperty.call(packedKeys, ck)) continue;
+        if (resolved && resolved[ck] === true) continue;
+        packedCount++;
+        totalCount++;
+      }
     }
 
-    var totalG = baseG + wornG + consG;
-
-    // Drift = closet items THIS TRIP'S RULES keep out of the pack list (a day
-    // trip drops Sleep gear, no companion drops Companion gear). The pack's
-    // item list is plan ∪ closet, so the category rules are the only way a
-    // closet item genuinely lands outside it — and the only drift this card
-    // can state truthfully.
-    var driftCount = 0;
-    var owned = _getOwnedClosetItems();
-    for (var d = 0; d < owned.length; d++) {
-      var oi = owned[d];
-      if (!oi) continue;
-      if (!(oi.name || oi.item || '')) continue;
-      if (!_isCategoryAllowed(_catOfItem(oi), o.draft || null)) driftCount++;
-    }
-
-    var pct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
     // Day-trip state is first class: nothing to carry, so there is no pack to
-    // complete and the card says so instead of showing 0%.
-    // …and only when there is NOTHING in the checklist. Gating on `baseG`
-    // alone let a day trip print "No pack needed for this day trip" — a dash,
-    // no fraction, no floor — directly above the very rows the user packed,
-    // whenever none of those rows could be weighed. The state is a claim about
-    // the LIST, so it has to be answered by the list's own count: a day trip
-    // with 15 packed rows has something to carry, and "0%" would be the lie
-    // the count was moved onto the checklist to prevent.
-    var noPackNeeded = !!o.isDayTrip && baseG === 0 && packedCount === 0;
-    // 'empty' = nothing in the checklist: there is no fraction to state, so the
-    // card says so instead of "0/0 packed".
-    var state = missing.length ? 'missing'
+    // complete and the card says so instead of stating an empty fraction.
+    // …and only when NOTHING is packed. Gating it on the carried weight alone
+    // let a day trip print "No pack needed for this day trip" directly above the
+    // very rows the user had packed, whenever none of them could be weighed. The
+    // state is a claim about the LIST, so the list's own count answers it: a day
+    // trip with anything packed has something to carry.
+    var noPackNeeded = !o.isOvernight && packedCount === 0;
+    // 'empty' = nothing in the checklist: no fraction to state, so the card says
+    // so instead of "0 / 0".
+    var state = missingCount ? 'missing'
       : noPackNeeded ? 'daytrip'
       : totalCount === 0 ? 'empty'
       : (packedCount >= totalCount) ? 'packed'
       : 'partial';
-    // Mockup: green → amber → red as completion drops. An EMPTY checklist is
-    // amber (something to do), never red — there is no failure to report.
-    var tone = (state === 'packed' || state === 'daytrip') ? 'ok'
-      : state === 'empty' ? 'warn'
-      : (pct >= 60 ? 'warn' : 'crit');
 
+    // Green when the list is complete or a day trip needs nothing, amber while
+    // there is still something to do — and NEVER red: this card reports a state,
+    // it does not grade the reader for a task they have not started.
     var badgeTxt, badgeCls;
     if (state === 'empty') {
       badgeTxt = tt(K + 'badgeEmpty', 'No items yet');
       badgeCls = '';
     } else if (state === 'missing') {
-      badgeTxt = fill(tt(K + 'badgeMissing', '&#9888;&#65039; {n} missing'), { n: missing.length });
+      badgeTxt = fill(tt(K + 'badgeMissing', '&#9888;&#65039; {n} missing'), { n: missingCount });
       badgeCls = 'warning';
     } else if (state === 'daytrip') {
       badgeTxt = tt(K + 'badgeDayTrip', 'Day trip');
@@ -1996,147 +1929,78 @@ function _tierWord(which) {
     }
 
     return {
-      state: state, tone: tone, pct: pct,
+      state: state,
       badgeTxt: badgeTxt, badgeCls: badgeCls,
       totalCount: totalCount, packedCount: packedCount,
-      baseG: baseG, wornG: wornG, consG: consG, totalG: totalG,
-      missing: missing, packedRows: packedRows, wornRows: wornRows, consRows: consRows,
-      driftCount: driftCount,
-      // How many packed rows the app has no weight for. The header states the
-      // total as a FLOOR rather than pretending it covered them.
-      unresolved: unresolved,
+      // The CHECKLIST's confirm state, handed down by the caller from
+      // `_readConfirmState().packedComplete` — the same flag the mini preview,
+      // the Edit Pack CTA and the Gear Weight card's
+      // `Confirm gear packed (x/y)` button read, so a card that claims
+      // "confirmed" can never disagree with the surface that asked.
+      confirmed: o.confirmed === true,
       t: tt, fill: fill
     };
   }
 
   // Markup for the model above. i18n labels are app-authored (dict + fallback),
-  // so they are NOT escaped — several carry HTML entities; every USER-controlled
-  // value (item names) is.
+  // so they are NOT escaped for HTML — several carry entities. The ONE value
+  // that lands in an ATTRIBUTE is escaped, because a text attribute is text and
+  // never markup (AGENTS 3.6): an unescaped `&` or `"` in a translated label
+  // would terminate the attribute and corrupt whatever follows it.
   function _buildGearPackSummaryV2Html(m) {
     var K = 'widget.gearpack.v2.';
     var tt = m.t, fill = m.fill;
     var html = '';
 
-    // ── Status pill ──
-    // No fraction to state = no number: the day-trip state and an empty
-    // checklist both read a dash rather than "0%".
-    var pctTxt = (m.state === 'daytrip' || m.state === 'empty') ? '\u2014' : m.pct + '%';
-    var line1, line2;
-    if (m.state === 'daytrip') {
-      line1 = '<b>' + tt(K + 'noPackNeeded', 'No pack needed') + '</b> ' + tt(K + 'forDayTrip', 'for this day trip');
-      line2 = fill(tt(K + 'wornConsLine', '{w} worn + consumables'), { w: _fmtWt(m.wornG + m.consG) });
-    } else if (m.state === 'empty') {
-      line1 = '<b>' + tt(K + 'itemsEmpty', 'No items in your checklist yet') + '</b>';
-      line2 = tt(K + 'itemsEmptyHint', 'Add gear in Edit Pack to start packing');
+    // ── 1. Is the pack confirmed, and how many items does it hold? ──
+    var empty = !m.totalCount;
+    var confirmed = m.confirmed === true;
+    var stateTxt, countTxt;
+    if (empty) {
+      stateTxt = tt(K + 'itemsEmpty', 'No items in your checklist yet');
+      countTxt = tt(K + 'itemsEmptyHint', 'Add gear in Edit Pack to start packing');
     } else {
-      line1 = '<b>' + fill(tt(K + 'itemsLine', '{packed} / {total} items'), { packed: m.packedCount, total: m.totalCount }) + '</b> ' +
-        tt(K + 'packedForTrip', 'packed for this trip');
-      line2 = m.state === 'missing'
-        ? '<span class="gp2-warn">' + fill(tt(K + 'missingLine', '{n} REQUIRED items still need to go in the bag'), { n: m.missing.length }) + '</span>'
-        : fill(tt(K + 'totalWeight', '{w} total pack weight'), { w: _fmtWt(m.totalG) }) +
-        // A total that covered rows it could not weigh is a FLOOR, and saying so
-        // is the difference between a number and a claim.
-        (m.unresolved
-          ? ' ' + fill(tt(K + 'totalFloor', '({n} with no recorded weight)'), { n: m.unresolved })
-          : '');
+      stateTxt = confirmed
+        ? tt(K + 'confirmYes', 'Gear pack confirmed')
+        : tt(K + 'confirmNo', 'Gear pack not confirmed');
+      countTxt = '<b>' + fill(tt(K + 'itemsLine', '{packed} / {total} items'), {
+        packed: m.packedCount, total: m.totalCount
+      }) + '</b> ' + tt(K + 'packedForTrip', 'packed for this trip');
     }
-    html += '<div class="gp2-status gp2-status--' + m.tone + '">' +
-      '<div class="gp2-pct gp2-pct--' + m.tone + '">' + pctTxt + '</div>' +
-      '<div class="gp2-status-meta">' + line1 + '<br>' + line2 + '</div>' +
-      '</div>';
+    html += '<div class="gp2-confirm gp2-confirm--' +
+        (empty ? 'empty' : (confirmed ? 'ok' : 'pending')) + '">' +
+      '<span class="gp2-confirm-ico" aria-hidden="true">' +
+        (empty ? '&#127890;' : (confirmed ? '&#9989;' : '&#9203;')) + '</span>' +
+      '<span class="gp2-confirm-txt">' +
+        '<span class="gp2-confirm-state">' + stateTxt + '</span>' +
+        '<span class="gp2-confirm-count">' + countTxt + '</span>' +
+      '</span>' +
+    '</div>';
 
-    // ── Weight by role ──
-    var tiles = m.state === 'daytrip'
-      ? [
-          { l: tt(K + 'tWorn', 'Worn'), v: _fmtWt(m.wornG), c: 'green' },
-          { l: tt(K + 'tConsum', 'Consum.'), v: _fmtWt(m.consG), c: 'purple' },
-          { l: tt(K + 'tTotal', 'Total'), v: _fmtWt(m.totalG), c: 'accent' },
-          { l: tt(K + 'tPack', 'Pack'), v: '\u2014', c: 'dim' }
-        ]
-      : [
-          { l: tt(K + 'tTotal', 'Total'), v: _fmtWt(m.totalG), c: 'accent' },
-          { l: tt(K + 'tBase', 'Base'), v: _fmtWt(m.baseG), c: 'green' },
-          { l: tt(K + 'tWorn', 'Worn'), v: _fmtWt(m.wornG), c: '' },
-          { l: tt(K + 'tConsum', 'Consum.'), v: _fmtWt(m.consG), c: 'purple' }
-        ];
-    html += '<div class="gp2-metrics">';
-    for (var ti = 0; ti < tiles.length; ti++) {
-      html += '<div class="gp2-tile">' +
-        '<span class="gp2-tile-lbl">' + tiles[ti].l + '</span>' +
-        '<span class="gp2-tile-val' + (tiles[ti].c ? ' ' + tiles[ti].c : '') + '">' + tiles[ti].v + '</span>' +
-        '</div>';
+    // ── 2. The five destinations, one button each ──
+    // `data-gp2-open` is the card's own vocabulary; the widget's ONE delegated
+    // dispatcher (`_handleCardShortcut`) resolves each value onto the seam that
+    // already owns that destination, so no surface gains a second
+    // implementation of "open the closet" or "open the map". Every one of them
+    // opens FULL SCREEN, which is why the row is a set of large buttons rather
+    // than a list of text links.
+    var shortcuts = [
+      { open: 'loadmap', ico: '&#127890;', k: 'scLoadMap', fb: 'Pack Load Map' },
+      { open: 'summary', ico: '&#128202;', k: 'scSummary', fb: 'Summary' },
+      { open: 'layering', ico: '&#129509;', k: 'scLayering', fb: 'Layering anatomy' },
+      { open: 'closet', ico: '&#128230;', k: 'scCloset', fb: 'Gear Closet' },
+      { open: 'optimizer', ico: '&#9881;&#65039;', k: 'scOptimizer', fb: 'Gear Optimizer' }
+    ];
+    html += '<div class="gp2-shortcuts" role="group" aria-label="' +
+      _esc(tt(K + 'shortcutsLabel', 'Gear pack shortcuts')) + '">';
+    for (var si = 0; si < shortcuts.length; si++) {
+      var sc = shortcuts[si];
+      html += '<button type="button" class="gp2-sc" data-gp2-open="' + sc.open + '">' +
+        '<span class="gp2-sc-ico" aria-hidden="true">' + sc.ico + '</span>' +
+        '<span class="gp2-sc-lbl">' + tt(K + sc.k, sc.fb) + '</span>' +
+      '</button>';
     }
     html += '</div>';
-
-    // ── Item list: REQUIRED-but-missing first, then what is actually packed ──
-    var tagOf = function (tag) {
-      // `must` is passed by the missing-rows branch below and was NOT handled
-      // here, so it fell through to `return ''` and every REQUIRED-but-missing
-      // row shipped an EMPTY red pill: a `<span class="gp2-tag must"></span>`
-      // styled as a badge by CSS, containing nothing. The tag existed; its
-      // label never did.
-      if (tag === 'must') return tt(K + 'tagMust', 'REQUIRED');
-      if (tag === 'recommended') return tt(K + 'tagRec', 'RECOMMENDED');
-      if (tag === 'optional') return tt(K + 'tagOpt', 'OPTIONAL');
-      if (tag === 'worn') return tt(K + 'tagWorn', 'WORN');
-      if (tag === 'cons') return tt(K + 'tagCons', 'CONS');
-      return '';
-    };
-    var section = function (label, list, missingRows) {
-      if (!list.length) return '';
-      var out = '<div class="gp2-sec-h' + (missingRows ? ' gp2-sec-h--missing' : '') + '">' + label + ' (' + list.length + ')</div>';
-      for (var ri = 0; ri < list.length; ri++) {
-        var r = list[ri];
-        out += '<div class="gp2-row' + (missingRows ? ' gp2-row--missing' : '') + '">' +
-          '<span class="ico" aria-hidden="true">' + r.icon + '</span>' +
-          '<span class="name">' + _esc(r.name) + '</span>' +
-          (missingRows
-            ? (r.must ? '<span class="gp2-tag must">' + tagOf('must') + '</span>' : '') +
-              '<span class="meta">' + tt(K + 'notPacked', 'NOT PACKED') + '</span>'
-            : (r.tag ? '<span class="gp2-tag ' + r.tag + '">' + tagOf(r.tag) + '</span>' : '') +
-              // A row the app has no record of prints a DASH, not "0 g": a zero
-              // is a measurement, and this is the absence of one.
-              '<span class="wt' + (r.unresolved ? ' wt--unknown' : '') + '">'
-              + (r.unresolved ? '\u2014' : _fmtWt(r.wt)) + '</span>') +
-          '</div>';
-      }
-      return out;
-    };
-    var rows = '' +
-      section(tt(K + 'secMissing', 'Missing \u2014 REQUIRED'), m.missing, true) +
-      section(tt(K + 'secPacked', 'Packed'), m.packedRows, false) +
-      section(tt(K + 'secWorn', 'Worn'), m.wornRows, false) +
-      section(tt(K + 'secCons', 'Consumables'), m.consRows, false);
-    if (!rows) rows = '<div class="gp2-empty">' + tt(K + 'empty', 'Nothing packed yet \u2014 open Edit Pack to start.') + '</div>';
-
-    // ── Drift ──
-    if (m.driftCount > 0) {
-      rows += '<div class="gp2-drift">' +
-        '<span class="ico" aria-hidden="true">&#9888;&#65039;</span>' +
-        '<span><b>' + fill(tt(K + 'drift', "{n} items from your Gear Closet are not in this trip's pack list."), { n: m.driftCount }) + '</b> ' +
-        tt(K + 'driftCta', 'Tap "Edit Pack" to review or add them.') + '</span>' +
-        '</div>';
-    }
-
-    html += '<div class="gp2-rows">' + rows + '</div>';
-
-    // ── Contextual action (mockup: Edit Pack / Add Missing Items / Add to
-    // Pack) — the pack-context ⚙️ shortcut is the Gear Optimizer entry, so
-    // this row carries only the pack-list action. ──
-    var primary, primaryCls;
-    if (m.state === 'missing') {
-      primary = tt(K + 'actAddMissing', '&#9999;&#65039; Add Missing Items');
-      primaryCls = 'gp2-btn-warn';
-    } else if (m.state === 'daytrip') {
-      primary = tt(K + 'actAdd', '&#9999;&#65039; Add to Pack');
-      primaryCls = 'gp2-btn-primary';
-    } else {
-      primary = tt(K + 'actEdit', '&#9999;&#65039; Edit Pack');
-      primaryCls = 'gp2-btn-primary';
-    }
-    html += '<div class="gp2-actions">' +
-      '<button type="button" class="gp2-btn ' + primaryCls + '" data-gp-action="edit-pack">' + primary + '</button>' +
-      '</div>';
 
     return html;
   }

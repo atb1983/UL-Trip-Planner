@@ -3190,9 +3190,20 @@ var LOAD_MAP_PRINT_CSS =
  * Pack is the view that draws the bag, and the Layering view is a sibling the
  * reader switches to.
  */
-function pageState() {
-  return { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
+function pageState(tab) {
+  return { zone: '', row: '', sort: 'zone', mode: 'both', tab: tab === 'layering' ? 'layering' : 'pack' };
 }
+
+/* WHICH VIEW this dialog was OPENED on — `pack` unless the caller asked for the
+ * Layering view. A module-scoped value for the same reason `_activeOverride`
+ * is: `_wire` builds its own page state (it is the tab's writer once the dialog
+ * is live), so an open-time choice has to survive into that build rather than
+ * being a local the first paint dropped. The Gear Pack card's shortcuts use it
+ * to open the map straight on the layering view (user request: a
+ * "Layering anatomy" shortcut beside Pack Load Map and Summary), which must NOT
+ * change what a plain open does — it is set from the caller's argument on every
+ * open, so the default is restored by not asking for the tab. */
+var _openTab = 'pack';
 
 /** One print card: a titled card with no collapse affordance and no persisted key. */
 function _printCard(title, inner) {
@@ -3293,8 +3304,9 @@ export function openGearLoadMap(over) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   try {
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
+    _openTab = (over && over.tab === 'layering') ? 'layering' : 'pack';
     var m = buildModel(_activeOverride);
-    var state = pageState();
+    var state = pageState(_openTab);
     injectGearLoadMapStyles();
     var title = m.packName
       ? _t('widget.gearPack.loadmap.titleWithPack', 'Pack Load Map — {pack}', { pack: m.packName })
@@ -3323,7 +3335,7 @@ function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel(_activeOverride);
-  var state = pageState();
+  var state = pageState(_openTab);
   /* The orbit ANGLE is UI state, not part of the model, and it deliberately
      survives every re-render: selecting an item re-renders the subtree, and an
      orbit that snapped back to its start on each tap would be unusable. */

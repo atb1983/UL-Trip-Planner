@@ -2833,10 +2833,21 @@ const run = async () => {
        fields — a third hand-written copy is a third thing that can open the map
        on a different view. Pinned as the single owner AND as what every caller
        reads. */
-    ok((SRC.match(/tab: 'pack'/g) || []).length === 1 && /function pageState\(\)/.test(SRC),
-      'the page state has ONE owner — the tab is an option, not a new default');
-    ok((SRC.match(/= pageState\(\)/g) || []).length >= 3,
+    ok((SRC.match(/function pageState\(/g) || []).length === 1
+      && /tab: tab === 'layering' \? 'layering' : 'pack'/.test(SRC),
+      'the page state has ONE owner, and the BAG is still its default view');
+    ok((SRC.match(/= pageState\(/g) || []).length >= 3,
       'and both entry points plus the PDF payload read that one owner');
+    /* The card's two shortcuts ask for a VIEW at open time (`{ tab: 'layering' }`)
+       and nothing else may reach for the tab: a second writer would be a second
+       answer to which view this dialog is on. The open-time choice has to reach
+       `_wire` too, because that is where every re-render rebuilds the state. */
+    ok(/var state = pageState\(_openTab\);/.test(SRC)
+      && (SRC.match(/var state = pageState\(_openTab\);/g) || []).length === 2,
+      'the open-time view reaches both the first paint and every re-render');
+    ok(/var _openTab = 'pack';/.test(SRC)
+      && /_openTab = \(over && over\.tab === 'layering'\) \? 'layering' : 'pack';/.test(SRC),
+      'and the module default is the bag, re-derived from the argument on EVERY open');
     ok(SRC.indexOf("from '/js/widgets/GearLoadMapLayering.mjs'") !== -1,
       'the view is its own module, not more lines in the god file');
     ok(SRC.indexOf('LAY_STEPS') === -1 && LAYERING_SRC.indexOf('export function layeringViewHtml') !== -1,
@@ -3240,6 +3251,54 @@ const run = async () => {
     ok(bridge.printPayload({ rows: [] }).empty === true, 'the bridge flags an empty projection too');
 
     console.log('  \u2713 the PDF payload: the map’s own markup and sheet, minus the interaction');
+  }
+
+  /* ── 13. which VIEW the dialog opens on ───────────────────────────────────
+     The Gear Pack card carries two shortcuts onto this dialog — `Pack Load Map`
+     and `Layering anatomy` (user request) — and they must land on two views of
+     the SAME dialog rather than on two renderers of it. The view is a parameter
+     of the OPEN, so it must not stick to the next plain open: a card that pushed
+     the previous reader's tab would open the bag for a reader who asked for the
+     bag and got someone else's layering view. */
+  {
+    const fixture = {
+      items: [
+        { name: 'Down Parka', category: 'Clothing', weight: 450, layer: 'insulation' },
+        { name: 'Rain Jacket', category: 'Clothing', weight: 300, layer: 'shell', isWorn: true }
+      ],
+      packed: { 'Down Parka': true, 'Rain Jacket': true }
+    };
+    const shown = [];
+    const wTab = makeWorld(Object.assign({}, fixture, {
+      window: { globalShowSharedModal: function (cfg) { shown.push(cfg); return { hidden: false }; } }
+    }));
+    ok(wTab.pageState('layering').tab === 'layering'
+      && wTab.pageState().tab === 'pack'
+      && wTab.pageState('something-else').tab === 'pack',
+      'the view is an argument of pageState, and the bag is its default');
+    ok(dictEn('widget.gearPack.loadmap.layeringTitle') && dictEn('widget.gearPack.loadmap.onBack'),
+      'the two view titles this block keys on are real dict entries');
+
+    wTab.window.GearLoadMap.open({ tab: 'layering' });
+    ok(shown.length === 1 && shown[0].fullscreen === true,
+      'the Layering shortcut opens the map FULL SCREEN');
+    const layBody = shown[0].bodyHtml;
+    ok(layBody.indexOf(dictEn('widget.gearPack.loadmap.layeringTitle')) !== -1
+      && layBody.indexOf(dictEn('widget.gearPack.loadmap.onBack')) === -1,
+      'and opens on the Worn-in-body view, not on the bag');
+    ok(layBody.indexOf('data-mode="outside"') === -1
+      && layBody.indexOf('data-mode="both"') === -1,
+      'with no Outside / Both / Inside switch — a view with no bag has no face to choose');
+
+    wTab.window.GearLoadMap.open();
+    ok(shown.length === 2
+      && shown[1].bodyHtml.indexOf(dictEn('widget.gearPack.loadmap.onBack')) !== -1,
+      'and the NEXT plain open is the bag again — the view is per open, not sticky');
+
+    wTab.window.GearLoadMap.open({ rows: [], pack: { name: 'Sim Pack' }, tab: 'layering' });
+    ok(shown.length === 3
+      && shown[2].bodyHtml.indexOf(dictEn('widget.gearPack.loadmap.layeringTitle')) !== -1,
+      "the view travels with an explicit population too (the Optimizer's projection)");
   }
 
   done('GearLoadMapWidget.tests.js');

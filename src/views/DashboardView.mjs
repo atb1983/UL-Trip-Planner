@@ -1543,34 +1543,86 @@ function _wireWidgetFullPanelClicks() {
  * @param {string} widgetName — the data-widget name (e.g. "Forecast", "Achievements")
  * @returns {boolean} — true if a panel was opened
  */
+/* The widgets whose "full view" is a DEDICATED INSPECTOR PANEL rather than a
+ * `<Name>Full` variant. Module scope, and ONE owner: both the opener (step 1 of
+ * `globalOpenWidgetFullPanel`) and the predicate above resolve through it, so
+ * the two cannot disagree about where a widget's full view lives — which is
+ * exactly how the expand button went missing on two of these.
+ *
+ * 'Forecast' is deliberately NOT mapped — clicking the Forecast widget opens the
+ * dedicated ForecastFull variant (step 2) instead of the generic weather panel.
+ */
+var PANEL_MAP = {
+  'Weather': 'weather',
+  'GearCloset': 'gear-closet',
+  'Map': 'map',
+  'DashboardMap': 'map',
+  'SavedRoutes': 'saved-routes',
+  'LunarPhase': 'lunar',
+  'Skyline': 'skytime',
+  'TripHistory': 'trip-history',
+  'LifetimeStats': 'stats',
+  'Achievements': 'achievements',
+  // The Celestial Outlook card's full view is CelestialOutlookPanel, registered
+  // as the `celestial` inspector panel (index-shell.html). It had no mapping, so
+  // the ⛶ resolved through neither step and the card never offered one.
+  'CelestialOutlook': 'celestial',
+};
+
 /**
  * Does this widget have a Full variant that opens in the right panel?
  *
  * THE PREDICATE `globalOpenWidgetFullPanel` already answers by side effect, so
  * asking it a question meant firing an open. This is the same resolution
- * REPEATED as a pure question, and it is deliberately scoped to steps 2 and 3
- * of that function — the two that look for a `<Widget>Full` variant:
+ * REPEATED as a pure question, over the SAME three steps that function resolves:
  *
+ *   1. a dedicated inspector panel named by `PANEL_MAP` and REGISTERED,
  *   2. WidgetRegistry has meta + a mountable widget named `<Name>Full`,
  *   3. a legacy `window.mount<Name>Full` function exists.
  *
- * Step 1 (`PANEL_MAP`) is EXCLUDED on purpose. Those widgets open a dedicated
- * inspector panel that is not their Full variant — Weather opens the weather
- * detail panel, SavedRoutes the routes library — and several already own a
- * rail entry that opens the same panel. Showing a "full view" button on them
- * would promise the Full widget and deliver something else.
+ * Step 1 was once excluded here — the reasoning being that those widgets open a
+ * panel which is not their `<Name>Full` variant, so the button would promise one
+ * thing and deliver another. That read the button's promise as "the Full widget"
+ * when it is "this widget's full view", and the panel IS that view: it is what
+ * the widget's own body click opens. The exclusion's one real job was to stop a
+ * button appearing for a view that cannot open, and asking whether the panel is
+ * REGISTERED does that job directly.
  *
  * The consumer is the widget header's expand button, which is rendered only
- * when this returns true, so a widget without a Full variant never gets a
- * dead affordance. Kept next to `globalOpenWidgetFullPanel` on purpose: the
- * two must agree about what "full" means, so they live in one file and the
- * exclusion above is the one place that says otherwise.
+ * when this returns true, so a widget with no resolvable full view never gets a
+ * dead affordance. Kept next to `globalOpenWidgetFullPanel` on purpose: the two
+ * must agree about what "full" means, so they live in one file and resolve
+ * through one `PANEL_MAP`.
  *
  * @param {string} widgetName
  * @returns {boolean}
  */
 function globalHasWidgetFullPanel(widgetName) {
   if (!widgetName || typeof window === 'undefined') return false;
+  /* Step 1 — a DEDICATED INSPECTOR PANEL is a full view too.
+
+     This used to be excluded, on the reasoning that those widgets "open a
+     dedicated inspector panel that is not their Full variant" and several
+     already own a rail entry that opens the same panel — so the expand button
+     would have promised the Full widget and delivered something else. The
+     second half of that sentence was the mistake: the button's promise is
+     "open this widget's full view", and the panel IS that view — it is what the
+     widget's own body click already opens, with the same title and the same
+     content. Withholding the button meant Trip History and Celestial Outlook
+     offered a way into their full view from the card BODY while the affordance
+     every other widget shows for the same action was missing (user report:
+     "Trip history widget is missing [⛶] … same with the Celestial outlook
+     widget").
+
+     The question asked here is whether the panel is REGISTERED, not whether the
+     map names it: a declared id whose panel module never mounted would be a
+     dead button, which is the failure the original exclusion was right to
+     avoid. */
+  var mappedPanel = PANEL_MAP[widgetName];
+  if (mappedPanel && window.globalRightInspector &&
+      typeof window.globalRightInspector.getPanel === 'function') {
+    try { if (window.globalRightInspector.getPanel(mappedPanel)) return true; } catch (_) { /* fall through */ }
+  }
   // Step 2 — registry Full variant.
   var fullName = widgetName + 'Full';
   try {
@@ -1607,22 +1659,6 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
   } catch (_) {}
 
   // ── Step 1: known dedicated inspector panels ────────────────
-  var PANEL_MAP = {
-    'Weather': 'weather',
-    // 'Forecast' intentionally NOT mapped — clicking the Forecast widget
-    // opens the dedicated ForecastFull variant (step 2 below) instead of
-    // the generic weather detail panel.
-    'GearCloset': 'gear-closet',
-    'Map': 'map',
-    'DashboardMap': 'map',
-    'SavedRoutes': 'saved-routes',
-    'LunarPhase': 'lunar',
-    'Skyline': 'skytime',
-    'TripHistory': 'trip-history',
-    'LifetimeStats': 'stats',
-    'Achievements': 'achievements',
-    'CelestialOutlook': 'celestial',
-  };
   var panelId = PANEL_MAP[widgetName];
   if (panelId && window.globalRightInspector &&
       typeof window.globalRightInspector.mountPanel === 'function') {
