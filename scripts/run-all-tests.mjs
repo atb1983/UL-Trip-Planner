@@ -50,7 +50,7 @@
  */
 
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const ROOTS = ['fixtures', 'js', 'scripts', 'server', 'src', 'Utils'];
@@ -81,6 +81,18 @@ const TREE_MUTATING = [
   'scripts/check-public-freshness.tests.js',
 ];
 
+/* Every discovered path is NORMALISED TO POSIX SEPARATORS, and that is a
+ * correctness fix rather than cosmetics. `TREE_MUTATING` is written with `/`
+ * (the repo's own convention, and the only separator on the CI runner), while
+ * `join()` yields `\` on Windows — so `files.includes('scripts/…')` was FALSE on
+ * a Windows checkout, the typo guard below fired, and `npm test` exited 1
+ * WITHOUT RUNNING A SINGLE TEST. A gate that reports failure by refusing to
+ * start is the worst of both worlds: red everywhere, and the real suites never
+ * ran to say why. Node accepts `/` in a path argument on Windows, so the
+ * normalised form is also what the spawns below can use unchanged. */
+function toPosix(p) {
+  return sep === '/' ? p : p.split(sep).join('/');
+}
 function collectTestFiles(dir, out) {
   let entries;
   try {
@@ -92,7 +104,7 @@ function collectTestFiles(dir, out) {
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) collectTestFiles(join(dir, entry.name), out);
     } else if (entry.isFile() && TEST_FILE.test(entry.name)) {
-      out.push(join(dir, entry.name));
+      out.push(toPosix(join(dir, entry.name)));
     }
   }
 }

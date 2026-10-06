@@ -121,7 +121,20 @@ const weatherGradesSrc = fs.readFileSync(path.join(WG_DIR, 'WeatherGrades.mjs'),
 // dialog the widget renders (the SAME dialog the Gear Optimizer shows on
 // cell hover; the production shell includes it in the module block).
 const GID_DIR = path.join(__dirname, '..', '..', 'components');
-const gidSrc = fs.readFileSync(path.join(GID_DIR, 'GearItemDetail.mjs'), 'utf8');
+/* NORMALISED, because ONE assertion below reads this source for its SHAPE: the
+   `css()` concatenation check is anchored on `' +\n  '`, i.e. on a line
+   terminator. The stored blobs are LF and a Windows checkout hands them back as
+   CRLF (no `.gitattributes`, `core.autocrlf=true`), so read raw that check
+   failed on Windows and passed in CI about the same bytes \u2014 a red gate that
+   says nothing about the code. Nothing here asserts about `\r`, so normalising
+   removes the platform's opinion without weakening the check: a missing `+`
+   still cannot match. The rest of this file's reads feed the sandbox rather
+   than a regex, which is why they are left raw — there is nothing to normalise
+   for. */
+function readSource(file) {
+  return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+}
+const gidSrc = readSource(path.join(GID_DIR, 'GearItemDetail.mjs'));
 // Canonical effort grade (src/services/EffortGrade.mjs) — the shared
 // HydrationScenario service grades the trip through `effortGrade(...)`, so the
 // module MUST be installed in the sandbox alongside it. Without it every

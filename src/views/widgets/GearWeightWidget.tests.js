@@ -1064,6 +1064,103 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
     ov._handlers.click({ target: ov });
   });
 
+  await tester.group('the Summary carries the DEAD WEIGHT, and only once a row has been marked (user request)', (t) => {
+    // User request: "include the dead weight in the summary … so add if the user
+    // has an item marked as USED or NOT USED".
+    //
+    // `td_gear_used_state` is the pack's ONE used/unused map (GearPackCore owns
+    // it), and the rule this group pins is the pack's own: an entry that is
+    // strictly `false` is dead weight, `true` is used, and NO entry means the
+    // reader has not decided — which is why the box is absent until something
+    // is flagged rather than printing `0 g` on every pack.
+    const openSummary = (used, items) => {
+      const storage = { td_gear_checklist: JSON.stringify({ Tent: true, Stove: true }) };
+      if (used) storage.td_gear_used_state = JSON.stringify(used);
+      const sb = buildSandbox({
+        lastApiResult: {
+          totalList: items || [
+            { name: 'Tent', category: 'Shelter', weight: 1200 },
+            { name: 'Stove', category: 'Cook', weight: 300 },
+          ],
+        },
+        storage: storage,
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const ov = {
+        _html: '', _handlers: {}, _parent: null,
+        className: '',
+        set innerHTML(v) { this._html = String(v); },
+        get innerHTML() { return this._html; },
+        setAttribute() {},
+        addEventListener(type, fn) { this._handlers[type] = fn; },
+        querySelector() { return null; },
+        focus() {},
+        get parentNode() { return this._parent; },
+        set parentNode(v) { this._parent = v; },
+      };
+      const bodyNode = {
+        _children: [],
+        appendChild(node) { this._children.push(node); node.parentNode = this; },
+        removeChild(node) { const i = this._children.indexOf(node); if (i !== -1) this._children.splice(i, 1); node.parentNode = null; },
+      };
+      sb.sandbox.document.createElement = function () { return ov; };
+      sb.sandbox.document.body = bodyNode;
+      sb.sandbox.window._gwOpenPackSummary(sb.sandbox._getGearItems(), { Tent: true, Stove: true });
+      return { html: ov.innerHTML, fmt: sb.sandbox._fmtWt, ov: ov };
+    };
+
+    const boxes = (html) => (html.match(/class="summary-metric-box/g) || []).length;
+
+    // (1) NOTHING MARKED → the ribbon is the four weight buckets it always was.
+    const unmarked = openSummary(null);
+    t.assert(boxes(unmarked.html) === 4 && unmarked.html.indexOf('Dead weight') === -1,
+      'an undecided pack shows no dead-weight box \u2014 four buckets, as before');
+    t.assert((unmarked.html.match(/role-unused/g) || []).length === 0,
+      'and no row wears the unused chip');
+
+    // (2) A ROW MARKED UNUSED → the box appears with the flagged weight, BEFORE
+    // the Total box (the print re-theme accents `:last-child`, which is Total's).
+    const oneUnused = openSummary({ Tent: false });
+    t.assert(boxes(oneUnused.html) === 5 && oneUnused.html.indexOf('Dead weight') !== -1,
+      'one flagged row brings the box in');
+    t.assert(oneUnused.html.indexOf('Dead weight') < oneUnused.html.indexOf('Total'),
+      'and it sits BEFORE Total, which owns the accent');
+    t.assert(oneUnused.html.indexOf(oneUnused.fmt(1200)) !== -1,
+      'the box states the weight of the unused row (' + oneUnused.fmt(1200) + ')');
+    t.assert((oneUnused.html.match(/role-unused/g) || []).length === 1
+      && oneUnused.html.indexOf('>Unused<') !== -1,
+      'and the ROW it counts says so, so the total is traceable to a line');
+    // Computed per ROW, not by a look-ahead over the whole list: the sections
+    // are ordered by category, so `Stove` can follow the chip's markup without
+    // being the row it belongs to.
+    const unusedRows = oneUnused.html.split('summary-item-row')
+      .filter((seg) => seg.indexOf('role-unused') !== -1);
+    t.assert(unusedRows.length === 1 && unusedRows[0].indexOf('Tent') !== -1,
+      'and the chip is on the FLAGGED row itself, not merely somewhere in the list');
+
+    // (3) EVERYTHING MARKED USED → the box stays (the reader HAS decided) and
+    // reports none, which is a result rather than a default.
+    const allUsed = openSummary({ Tent: true, Stove: true });
+    t.assert(boxes(allUsed.html) === 5 && allUsed.html.indexOf('Dead weight') !== -1,
+      'a marked-and-all-used pack keeps the box \u2014 the flags exist');
+    t.assert(allUsed.html.indexOf('>None<') !== -1,
+      'and it reports none, which is the honest answer');
+    t.assert((allUsed.html.match(/role-unused/g) || []).length === 0,
+      'with no unused row to mark');
+
+    // (4) THE NORMALISED LOOKUP. The map's key is whatever the row was called
+    // when it was toggled; the row asks its own normalised name, so a decorated
+    // key still finds its row instead of silently reporting 0 g.
+    const decorated = openSummary({ '\ud83c\udfD2\ufe0f Tent': false });
+    t.assert(boxes(decorated.html) === 5
+      && decorated.html.indexOf('Dead weight') !== -1
+      && decorated.html.indexOf(decorated.fmt(1200)) !== -1,
+      'a decorated key still flags its row (the lookup is normalised, not raw)');
+
+    oneUnused.ov._handlers.click({ target: oneUnused.ov });
+    allUsed.ov._handlers.click({ target: allUsed.ov });
+  });
+
   await tester.group('BPW crossing under 4.5 kg celebrates the hero number (mockup scaleCelebrate)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
