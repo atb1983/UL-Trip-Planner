@@ -1830,6 +1830,54 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       "both text badges keep 10px off the toggle beside them");
   });
 
+  // CONSUMABLES. Every consumable in this app arrives as a DERIVED row (Water
+  // Carry / Food Rations / Electrolyte Tabs) or a gap-fill recommendation, not as
+  // a closet item — and this pane's model was built from the closet-shaped list
+  // plus ghosts, so it contained none of them. The symptom was specific and
+  // damning: the pack's own universe counted them ("15 / 15 items packed"), the
+  // Consum. tile read 0 g, and the packed list had no food or water on it.
+  await tester.group('the packed list includes the DERIVED consumables the pack counts', (t) => {
+    t.assert(/import \{[^}]*gearPackPublishedExtraRows/.test(mjsSrc),
+      "the pane asks Core for the rows the pack widget published, rather than re-deriving them");
+    t.assert(/var published = gearPackPublishedExtraRows\(\) \|\| \[\]/.test(mjsSrc),
+      "…and unions them into its own list");
+    t.assert(/category: prow\.category \|\| 'Essentials'/.test(mjsSrc)
+      && /weight: prow\.weight \|\| 0/.test(mjsSrc),
+      "carrying the CATEGORY THEY WERE PAINTED UNDER and their published weight — a re-scan would file them elsewhere");
+    t.assert(/_seen\[ak\] = true/.test(mjsSrc) && /if \(!prow\.name \|\| !pk \|\| _seen\[pk\]\) continue;/.test(mjsSrc),
+      "deduped by normalized name, so a published row cannot double a closet row it shares a name with");
+
+    // Behaviour, through the real model: a published derived consumable reaches
+    // `.gp2-list`, and its grams land in the Consumable tile rather than In Bag.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Electrolyte Tabs x2': true }),
+        // ACTIVE: the v2 card (the one with the metric tiles) is the active
+        // trip's card; pre-deploy renders the read-only legacy summary.
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.lastApiResult = {
+      totalList: [{ name: 'Tent', category: 'Shelter', weight: 1800 }],
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // What the Gear Pack widget publishes when it renders its derived rows.
+    sb.sandbox._setRenderedExtraRows([{ name: 'Electrolyte Tabs x2', category: 'Cook & Hydration', weight: 10, weightType: 'consumable', layer: 'bottle' }]);
+    const slot = { _innerHTML: '', set innerHTML(v) { this._innerHTML = String(v); }, get innerHTML() { return this._innerHTML; },
+      querySelector() { return null; }, querySelectorAll() { return []; } };
+    sb.sandbox.window.mountActiveTripFull(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Electrolyte Tabs x2') !== -1,
+      'the derived consumable is a row in the packed list');
+    t.assert(/data-type="cons"/.test(html),
+      '…classified as a consumable, from the layer it was published with');
+    t.assert(/id="atf-g-cons">10 g</.test(html),
+      '…and its grams counted as Consumed, not as In Bag (got: '
+      + (html.match(/id="atf-g-cons">[^<]*/) || ['no consumable tile'])[0] + ')');
+    t.assert(/id="atf-g-cons">10 g</.test(html),
+      '…and its grams counted as Consumed, not as In Bag (DEBUG ' + html.replace(/<[^>]*>/g, '|').slice(0, 200) + ')');
+  });
+
   // The row is a CONTROL: it packs and unpacks, so it owes the keyboard and an
   // announced state — and it says what it just wrote.
   //

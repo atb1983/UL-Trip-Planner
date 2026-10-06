@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -260,6 +260,52 @@ function _getGearPackChecklist() {
        same helper), so a ghost row here is the same row there, category and
        weight included. */
     try { _mergeGhostRows(all); } catch (_) {}
+    /* …and the rows that live ONLY on the checklist.
+     *
+     * The HydrationScenario-derived rows (Water Carry / Food Rations /
+     * Electrolyte Tabs) and the NOT-IN-CLOSET gap-fill recommendations are rows
+     * the pack renders and the user ticks, but they have no closet twin — so a
+     * list built from the closet-shaped `all` above simply does not contain
+     * them. The pack's own universe counts them (`15 / 15 items packed`), which
+     * is how this pane could show a count above a list that was missing the
+     * rows it counted, and why every CONSUMABLE was missing while the Consum.
+     * tile read 0 g: food and hydration are exactly the layers that arrive as
+     * derived rows rather than closet items.
+     *
+     * `gearPackPublishedExtraRows` is the widget's OWN published facts (category
+     * painted, weight, layer) — not a re-scan of the hydration plan here, which
+     * is the second answer this file keeps avoiding. */
+    try {
+      var published = gearPackPublishedExtraRows() || [];
+      var _seen = {};
+      for (var ai = 0; ai < all.length; ai++) {
+        var an = all[ai] && (all[ai].name || all[ai].item || all[ai]._name);
+        var ak = _normGearName(an);   // this file's own normalizer, not a second copy
+        if (ak) _seen[ak] = true;
+      }
+      for (var pi = 0; pi < published.length; pi++) {
+        var prow = published[pi] || {};
+        var pk = _normGearName(prow.name);
+        if (!prow.name || !pk || _seen[pk]) continue;
+        _seen[pk] = true;
+        all.push({
+          name: prow.name,
+          item: prow.name,
+          category: prow.category || 'Essentials',
+          weight: prow.weight || 0,
+          // The row's OWN Counts-As (`consumable` for the derived hydration and
+          // food rows), not its layer: `_countsAs` reads `weightType`, and a
+          // layer alone would file a consumable's grams as In Bag.
+          weightType: prow.weightType || prow.layer || '',
+          subcategory: prow.sub || '',
+          // The row badges in THIS pane are read as the literals 'must' /
+          // 'auto' (see the render below), and a published recommendation
+          // carries no such literal — so it is not invented here. The row is
+          // listed; what it is called is the pack's business.
+          _must: prow.must === true
+        });
+      }
+    } catch (_) {}
     var worn = {};
     try { var rawW = window.localStorage.getItem('td_gear_worn_state'); if (rawW) worn = JSON.parse(rawW) || {}; } catch (_) {}
     // Packed state comes from the OWNER, not from a private re-read of

@@ -3276,6 +3276,33 @@ async function runTests() {
       'nothing flagged, nothing to say');
   });
 
+  // The published extra rows, AS ROWS: the facts a surface outside this widget
+  // needs to paint the rows the pack renders but the closet cannot describe.
+  await tester.group('gearPackPublishedExtraRows — the same published rows, with their facts', (t) => {
+    const harness = buildCore({ storage: { td_gear_checklist: JSON.stringify({ 'Electrolyte Tabs x2': true }) } });
+    harness.api._setRenderedExtraRows([
+      { name: 'Electrolyte Tabs x2', category: 'Cook & Hydration', weight: 10, weightType: 'consumable', layer: 'bottle', sub: 'Hydration' },
+      { name: 'Flat Tarp', category: 'Shelter', weight: 120, _must: true },
+      { name: 'Ghost Item', category: 'Other', weight: 0, layer: 'not-a-layer' },
+    ]);
+    const rows = harness.api.gearPackPublishedExtraRows();
+    t.assert(rows.length === 3,
+      'every published row is answerable as a row (' + rows.length + ')');
+    t.assert(rows[0].name === 'Electrolyte Tabs x2' && rows[0].weight === 10
+      && rows[0].category === 'Cook & Hydration',
+      'carrying the weight and the category it was PAINTED under — a re-scan would file it elsewhere');
+    t.assert(rows[0].weightType === 'consumable',
+      'and WHAT IT COUNTS AS, which is the fact that stops its grams being filed as In Bag');
+    t.assert(rows[0].layer === 'bottle' && rows[0].sub === 'Hydration',
+      'with its layer and sub, for the section it belongs under');
+    t.assert(rows[1]._must === true || rows[1].must === true,
+      'a published REQUIRED row keeps its must flag');
+    t.assert(rows[2].layer === '',
+      'a layer the taxonomy does not know is dropped rather than passed through as a bad key');
+    t.assert(harness.api.gearPackPublishedExtraRows().length === 3,
+      'and the reader is idempotent — a surface may call it on every paint');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
