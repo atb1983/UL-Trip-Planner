@@ -1810,7 +1810,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const wtRule = (mjsSrc.match(/\.atf-gear-wt \{[^}]*\}/) || [''])[0];
     t.assert(/padding-right:\s*10px/.test(wtRule),
       "the plain weight badge keeps off the row right edge (got: " + wtRule + ")");
-    t.assert(/pgiBadgeStyle = 'atf-gear-wt'/.test(mjsSrc),
+    t.assert(/pgiBadgeCls = 'atf-gear-wt'/.test(mjsSrc),
       "…and it is reached by class, so the padding cannot be lost behind an inline override");
   });
 
@@ -3933,15 +3933,33 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // reach) while rows 8-15 were simply not on screen. A long pack lost its
     // tail with nothing to scroll — and the tail is where the used/unused
     // controls live.
-    t.assert(/\.atf-gear-v2 \.gp2-list \{[^}]*overflow-y:auto/.test(mjsSrc),
-      'the packed list is the pane\'s scroll container');
+    // …and the fix is not a scroll: it is NO CAP. The pane (`.atf-body`, which
+    // already carries `overflow-y:auto`) is the one scroll owner; this card is
+    // as tall as its rows. A cap plus an inner `overflow-y:auto` is two scroll
+    // surfaces stacked inside a scroll the user is already holding, and the
+    // clipped tail is what the inner one was pretending to solve.
+    t.assert(!/\.atf-gear-v2 \{[^}]*max-height/.test(mjsSrc),
+      'the card has no height cap, so its height is its content\'s');
+    t.assert(!/\.atf-gear-v2 \{[^}]*overflow:hidden/.test(mjsSrc),
+      'and nothing clips it');
+    t.assert(/\.atf-gear-v2 \.gp2-list \{[^}]*display:flex/.test(mjsSrc)
+      && !/\.atf-gear-v2 \.gp2-list \{[^}]*overflow/.test(mjsSrc),
+      'the packed list does not scroll — the pane scrolls');
     t.assert(/\.atf-gear-v2 \.gp2-list > \* \{ flex:0 0 auto; \}/.test(mjsSrc),
       'and its groups keep their natural height — the shrink was what clipped the tail');
-    t.assert(/overscroll-behavior:contain/.test(mjsSrc),
-      'scrolling the list does not scroll the panel behind it');
-    // The pane still caps its own height, so the scroll has somewhere to happen.
-    t.assert(/\.atf-gear-v2 \{[^}]*max-height:420px/.test(mjsSrc),
-      'the pane keeps its height cap, which is what gives the list its scroll');
+    t.assert(/\.atf-body \{[^}]*overflow-y:auto/.test(mjsSrc),
+      'the ONE scroll owner is the pane body');
+    // The row badges are classes: the weight variant used to be emitted as
+    // `style="atf-gear-wt"` — a class name inside the style attribute, so it
+    // rendered unstyled and the padding rule never applied.
+    t.assert(!/pgiBadgeStyle/.test(mjsSrc) && /pgiBadgeCls/.test(mjsSrc),
+      'no row badge is an interpolated CSS string any more');
+    t.assert(!/<span style="\" \+ pgiBadge/.test(mjsSrc) && /<span class="' \+ pgiBadgeCls/.test(mjsSrc),
+      '…the weight variant included: the markup proves which one it is');
+    ['atf-gear-wt', 'atf-badge-req', 'atf-badge-auto', 'atf-badge-worn', 'atf-badge-cons'].forEach(function (cls) {
+      t.assert(new RegExp('\\.' + cls + ' \\{').test(mjsSrc),
+        cls + ' is a real rule in the stylesheet');
+    });
   });
 
   await tester.group('gear pane: a packed GHOST row is listed, so it can be marked used / unused', (t) => {

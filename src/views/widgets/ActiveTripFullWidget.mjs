@@ -682,12 +682,24 @@ function _injectActiveTripStyles() {
     // thing in a `space-between` row, so it has no neighbour holding it off the
     // border.
     '.atf-gear-wt { font-family:var(--font-mono,monospace); font-size:9.5px; color:#94a3b8; padding-right:10px; flex:0 0 auto; } ' +
+    // The other four row badges, as classes rather than four inline CSS strings
+    // (see the note at their call site).
+    '.atf-badge-req { background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px; } ' +
+    '.atf-badge-auto { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px; } ' +
+    '.atf-badge-worn { font-size:9px; color:#f59e0b; font-weight:700; flex:0 0 auto; } ' +
+    '.atf-badge-cons { font-size:9px; color:#a855f7; font-weight:700; flex:0 0 auto; } ' +
     '.atf-gear-name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
     // Touch floor: this is the only control the audit offers, and it is offered
     // on a phone one-handed while the pack is on.
     '@media (max-width:720px),(pointer:coarse){.atf-dw-toggle{min-height:44px;padding:6px 12px;}} ' +
     // Gear Pack v2 styles (active trip — status-first, max-height scroll, no optimize btn)
-    '.atf-gear-v2 { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow:hidden; }' +
+    // The card is as tall as its list, and the PANE scrolls (`.atf-body` already
+    // carries `overflow-y:auto`). It used to cap itself at 420px and clip: with a
+    // long pack the last rows simply were not on screen, and the inner list's own
+    // scrollbar was a second, competing scroll surface inside a scroll the user
+    // was already holding. One scroll owner, and the card's height is its
+    // content's.
+    '.atf-gear-v2 { display:flex; flex-direction:column; gap:10px; }' +
     '.atf-gear-v2 .gp2-status { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); background:rgba(16,185,129,0.08); }' +
     '.atf-gear-v2 .gp2-status.warn { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.25); }' +
     '.atf-gear-v2 .gp2-pct { font-size:22px; font-weight:800; color:#6ee7b7; line-height:1; }' +
@@ -727,15 +739,13 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-row .badge-cons { background:rgba(168,85,247,0.15); color:#d8b4fe; border:1px solid rgba(168,85,247,0.3); }' +
     // THE LIST SCROLLS; the GROUPS inside it do not shrink. `.gp2-list` is a
     // scroll container (`overflow-y:auto`) inside a height-capped flex column,
-    // and its children — the category groups, which clip their own corners with
-    // `overflow:hidden` — were default flex items, so they SHRANK to the space
-    // left over and clipped their rows instead of overflowing the list. Measured
-    // with 15 packed rows: the list reported scrollHeight == clientHeight (no
-    // scrollbar to reach) while rows 8-15 were simply not on screen, so a long
-    // pack lost its tail with nothing to scroll. `flex:0 0 auto` keeps every
-    // group at its natural height, which is what makes the list's scrollHeight
-    // exceed its box — the scroll the pane always claimed to have.
-    '.atf-gear-v2 .gp2-list { flex:1 1 auto; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:4px; overscroll-behavior:contain; }' +
+    // …and its children — the category groups, which clip their own corners with
+    // `overflow:hidden` — are `flex:0 0 auto`, so every group keeps its natural
+    // height instead of SHRINKING to the space left over and clipping its rows.
+    // That shrink was the original "15 packed rows, rows 8-15 not on screen"
+    // bug; with no max-height on the card there is nothing to shrink into, and
+    // the rule stays as the belt to that braces.
+    '.atf-gear-v2 .gp2-list { display:flex; flex-direction:column; gap:4px; }' +
     '.atf-gear-v2 .gp2-list > * { flex:0 0 auto; }' +
     '.atf-gear-v2 .gp2-actions { display:flex; gap:8px; flex-shrink:0; }' +
     '.atf-gear-v2 .gp2-btn { flex:1; padding:8px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer; border:1px solid; text-align:center; }' +
@@ -3243,16 +3253,22 @@ function mountActiveTripFull(slotEl, props) {
         '<div class="atf-gear-group-hd"><span>' + (groupCatIco ? groupCatIco + ' ' : '') + _esc(pgk) + ' (' + pgItems.length + ')</span></div>';
       for (var pgi2 = 0; pgi2 < pgItems.length; pgi2++) {
         var pgiItem = pgItems[pgi2];
-        var pgiBadgeTxt, pgiBadgeStyle;
-        if (pgiItem.badge === 'must') { pgiBadgeTxt = '⚠ REQUIRED'; pgiBadgeStyle = 'background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
-        else if (pgiItem.badge === 'auto') { pgiBadgeTxt = 'AUTO'; pgiBadgeStyle = 'background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
-        else if (pgiItem.type === 'worn') { pgiBadgeTxt = 'Worn'; pgiBadgeStyle = 'font-size:9px; color:#f59e0b; font-weight:700;'; }
-        else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeStyle = 'font-size:9px; color:#a855f7; font-weight:700;'; }
-        else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeStyle = 'atf-gear-wt'; }
+        // A CLASS, never an inline style string. The weight variant used to be
+        // `style="atf-gear-wt"` — the class name INSIDE the style attribute,
+        // which reads as no styling at all — because every variant here was one
+        // interpolated CSS string and the fifth was a class wearing the wrong
+        // clothes. All five live in the stylesheet now, where a printer, a dark
+        // mode and a re-skin can reach them.
+        var pgiBadgeTxt, pgiBadgeCls;
+        if (pgiItem.badge === 'must') { pgiBadgeTxt = '⚠ REQUIRED'; pgiBadgeCls = 'atf-badge-req'; }
+        else if (pgiItem.badge === 'auto') { pgiBadgeTxt = 'AUTO'; pgiBadgeCls = 'atf-badge-auto'; }
+        else if (pgiItem.type === 'worn') { pgiBadgeTxt = 'Worn'; pgiBadgeCls = 'atf-badge-worn'; }
+        else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeCls = 'atf-badge-cons'; }
+        else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeCls = 'atf-gear-wt'; }
         packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
           (pgiItem.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + pgiItem.visual + '</span>' : '') +
           '<div class="atf-gear-main"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
-          '<span style="' + pgiBadgeStyle + '">' + _esc(pgiBadgeTxt) + '</span>' +
+          '<span class="' + pgiBadgeCls + '">' + _esc(pgiBadgeTxt) + '</span>' +
         '</div>';
       }
       packedGroupsHtml += '</div>';
