@@ -15,6 +15,31 @@
 
 var _stylesInjected = false;
 
+/* THE open-row marker for a Gear Pack detail row — one class, one owner.
+ *
+ * A row is open when, and only when, it carries this class. The Dead Weight list
+ * used to carry a SECOND class (`dw-open`) for the same fact: the widget's
+ * popover function marked the row it opened with `popover-open` while this
+ * module marked the same row `dw-open` beside it, so one row's open state had two
+ * names and two writers — and every reader picked one (the highlight read
+ * `dw-open`, the reveal and the z-index isolation read `popover-open`), which is
+ * exactly how a row can highlight without opening or open without highlighting.
+ *
+ * The name is the WIDGET's, not this module's: GearPackWidget is where the
+ * single writer lives (`_openRowDetailPop` — it adds the class at one site and
+ * every close path in the pack removes it), its stylesheet is where the reveal
+ * and the `isolation:isolate` rule key on it, and `scripts/audit-hidden-display`
+ * reads it as the contract that out-specifies the `[hidden]` baseline. So this
+ * module ADOPTS that class instead of inventing a parallel one — the same rule
+ * GearPackCore follows with `LAYER_CLS_SUB`: a class the popover machinery owns
+ * is shared, never duplicated.
+ *
+ * CRITICAL: this literal must equal GearPackWidget's. A rename on either side
+ * does not throw — it silently leaves rows that open with no highlight, or
+ * highlight with no popover. `GearPackEditModal.tests.js` reads BOTH sources and
+ * compares them, so the pair fails the suite instead. */
+var GP_ROW_OPEN_CLS = 'popover-open';
+
 /* Dead-weight view state, deliberately NOT persisted.
  *
  * `deadWeightFilterUnused` is the "Show unused only" filter the tab's footer
@@ -225,10 +250,17 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dwc-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-dwc-btn[disabled],.gp-em-dwc-btn[aria-disabled="true"]{opacity:0.5;cursor:not-allowed;} ' +
 
-    '.gp-em-dw-row.dw-open{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
+    // The open-row rules are keyed on the ONE class the popover machinery owns
+    // (`GP_ROW_OPEN_CLS`). The Dead Weight rows are not `.gp-item`, so the
+    // widget's own `.gp-item.<open> .gp-detail-pop` reveal rule does not reach
+    // them — these three rules are the same contract stated for this row shape.
+    // The `[hidden]` companion must stay beside the reveal: the reveal is what
+    // makes a stale `hidden` shell reappear, and a hidden shell that stays
+    // hidden is how a row once toggled a class and painted nothing.
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + '{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
     '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:260px;max-width:min(260px,calc(100vw - 24px));z-index:1000;} ' +
-    '.gp-em-dw-row.dw-open .gp-detail-pop{display:block;} ' +
-    '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
     /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
@@ -794,12 +826,29 @@ function renderGearPackDeadWeight(mainEl, context) {
   // keyboard user arrowing along the rows cannot trigger a mark by accident.
   if (mainEl.querySelectorAll) {
     var rowsEl = mainEl.querySelectorAll('[data-gp-dw-row]') || [];
-    var closeAll = function (except) {
-      for (var ci = 0; ci < rowsEl.length; ci++) {
-        if (rowsEl[ci] === except) continue;
-        if (rowsEl[ci].classList) rowsEl[ci].classList.remove('dw-open');
-        if (rowsEl[ci].setAttribute) rowsEl[ci].setAttribute('aria-expanded', 'false');
+    // This module's OWN affordance, read back off the row instead of tracked
+    // beside it: `aria-expanded` is markup this module renders (see `rowOpen`),
+    // so syncing it is this module's job — and reading it from the one open-row
+    // class means the announcement cannot drift from what is painted. The CLASS
+    // is not this module's to write; see `flip`.
+    var syncRowOpenAria = function () {
+      for (var ai = 0; ai < rowsEl.length; ai++) {
+        if (!rowsEl[ai] || !rowsEl[ai].setAttribute) continue;
+        var isOpen = !!(rowsEl[ai].classList && rowsEl[ai].classList.contains(GP_ROW_OPEN_CLS));
+        rowsEl[ai].setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       }
+    };
+    // STANDALONE ONLY (see `flip`): the very transition the widget performs when
+    // it is mounted, stated on the same single class.
+    var setRowOpenLocal = function (row, open) {
+      if (!row) return;
+      // The shell ships `hidden`, and the class alone cannot reveal it — the
+      // reveal rule's `[hidden]` companion keeps a hidden shell hidden. So the
+      // attribute moves WITH the class, or the row toggles a name and paints
+      // nothing (the user report this list's tap was fixed for).
+      var pop = row.querySelector ? row.querySelector('.gp-detail-pop') : null;
+      if (pop) pop.hidden = !open;
+      if (row.classList) row.classList.toggle(GP_ROW_OPEN_CLS, open);
     };
     for (var ri = 0; ri < rowsEl.length; ri++) {
       (function (row) {
@@ -808,32 +857,36 @@ function renderGearPackDeadWeight(mainEl, context) {
           if (event && event.target && event.target.closest
             && event.target.closest('[data-gp-dw-toggle]')) return;
           if (event && event.stopPropagation) event.stopPropagation();
-          closeAll(row);
-          // The POPOVER itself is the host's: `onRowDetails` reveals the shared
-          // GearItemDetail shell, positions it against the box that clips it,
-          // lifts that box, and closes every other popover — the same function
-          // the checklist rows call. It answers whether this row's popover was
-          // already open, which is the only thing this module still needs to
-          // know, because `dw-open` is this list's own highlight.
+          // A row's OPEN STATE has ONE owner, and it is not this module.
+          // `onRowDetails` is the widget's own row-popover function
+          // (`_openRowDetailPop`): it reveals the shared GearItemDetail shell,
+          // marks the row with `GP_ROW_OPEN_CLS`, positions the shell against
+          // the box that actually clips it, lifts that box, and closes every
+          // other open row. So this handler delegates the whole transition and
+          // then READS the state back — it writes no row class and no shell,
+          // which is what makes the ownership single.
           //
-          // Without a host (this module renders standalone in its unit tests)
-          // the row still has to work, so the shell is revealed here — the row
-          // class alone was never enough: `.gp-detail-pop` ships `hidden`, and
-          // `.gp-em-dw-row.dw-open .gp-detail-pop[hidden]` keeps a hidden shell
-          // hidden, so tapping a row toggled a class and nothing appeared (user
-          // report: dead-weight rows should be tappable to show details).
-          var pop = row.querySelector ? row.querySelector('.gp-detail-pop') : null;
+          // It used to ADD `dw-open` beside the class the host had just
+          // written. One row then carried two names for one fact, written by
+          // two modules, with the highlight keyed on one and the reveal on the
+          // other — the shape where a row highlights without opening.
+          //
+          // Standalone (this module's unit tests mount it with no host; in the
+          // app `_renderEditModalDeadWeightForHost` always supplies one) there
+          // is no machinery to delegate to, so the module performs the SAME
+          // transition on the SAME class. One representation either way, and
+          // there is never a second class to keep in step.
           var host = typeof context.onRowDetails === 'function' ? context.onRowDetails : null;
           if (host) {
-            var wasOpen = host(row) === true;
-            if (row.classList) row.classList.toggle('dw-open', !wasOpen);
-            if (row.setAttribute) row.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
-            return;
+            host(row);
+          } else {
+            var willOpen = !(row.classList && row.classList.contains(GP_ROW_OPEN_CLS));
+            for (var ci = 0; ci < rowsEl.length; ci++) {
+              if (rowsEl[ci] !== row) setRowOpenLocal(rowsEl[ci], false);
+            }
+            setRowOpenLocal(row, willOpen);
           }
-          var open = !(row.classList && row.classList.contains('dw-open'));
-          if (pop) pop.hidden = !open;
-          if (row.classList) row.classList.toggle('dw-open', open);
-          if (row.setAttribute) row.setAttribute('aria-expanded', open ? 'true' : 'false');
+          syncRowOpenAria();
         };
         row.addEventListener('click', flip);
         // role="button" owes the keyboard the same affordance a mouse gets.
