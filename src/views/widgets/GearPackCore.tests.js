@@ -2803,6 +2803,18 @@ async function runTests() {
     });
     t.assert(a.api._catRank('NotACategory') === undefined,
       'a category the taxonomy does not rank has NO rank (the sort keeps it stable and last)');
+    // …and a LABEL form must resolve through the same canonisation the rest of
+    // the app applies. `_catRank` used to index the map with its RAW argument,
+    // so 'Cook' — which `_catKey`/`normalizeCategory` turns into
+    // 'Cook & Hydration' — came back `undefined` and sorted behind every ranked
+    // category, while `_catRank('Cook & Hydration')` returned 4 for the very
+    // same group. Both spellings must answer the same rank.
+    ['Cook', 'Hydration', 'Cookware'].forEach((alias) => {
+      t.assert(a.api._catRank(alias) === 4,
+        '_catRank("' + alias + '") ranks where its canonical key does (got ' + a.api._catRank(alias) + ', expected 4)');
+      t.assert(a.api._catRank(alias) === a.api._catRank('Cook & Hydration'),
+        'and "' + alias + '" can never sort apart from "Cook & Hydration"');
+    });
     // The companion card's bars and the list's groups are compared on this
     // order, so the sequence itself is pinned: Backpack first, then the
     // taxonomy's own.
