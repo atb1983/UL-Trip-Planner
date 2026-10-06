@@ -563,10 +563,55 @@ context.renderGearPackDeadWeight(deadweightMain, {
   onToggle(name) { toggled = name; },
 });
 if (typeof deadweightButton._fn === 'function') deadweightButton._fn({ stopPropagation() {} });
-assert(deadweightMain.innerHTML.indexOf('Dead weight: 450 g') !== -1
-  && deadweightMain.innerHTML.indexOf('1 item unused') !== -1
-  && deadweightMain.innerHTML.indexOf('Puffy &lt;Jacket&gt;') !== -1,
-  'renders escaped Dead Weight rows, total, and count in the modal module');
+assert(deadweightMain.innerHTML.indexOf('Puffy &lt;Jacket&gt;') !== -1,
+  'renders the Dead Weight rows escaped in the modal module');
+// The totals are the CARD's now (one statement of the figures, not three), so
+// the list asserts their ABSENCE — and the card asserts them.
+assert(deadweightMain.innerHTML.indexOf('gp-em-dw-sum') === -1
+  && deadweightMain.innerHTML.indexOf('Dead weight:') === -1,
+  'the list prints no totals of its own: they live in the companion card');
+const totalsCard = { innerHTML: '' };
+context.renderGearPackDeadWeightCompanion(totalsCard, {
+  viewModel() {
+    return {
+      items: [{ name: 'Puffy <Jacket>', category: 'Clothing', weight: 450 }],
+      packedKeys: { 'puffy <jacket>': true },
+      usedKeys: { 'puffy <jacket>': false },
+      live: true,
+    };
+  },
+  esc(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); },
+  fmtWt(value) { return value + ' g'; },
+  catIcon() { return 'C'; }, catOfItem(item) { return item.category; },
+  norm(value) { return String(value).toLowerCase(); },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  onTagCloset() { return { tagged: 0, notInCloset: 0 }; },
+});
+assert(totalsCard.innerHTML.indexOf('Dead weight: 450 g') !== -1
+  && totalsCard.innerHTML.indexOf('1 item unused') !== -1,
+  '…and the card states them, once, from the same summary the bars divide');
+// The "None / n marked, no recorded weight" RULE travelled with the numbers,
+// so it can no longer differ between two surfaces painting the same figures.
+const zeroWeightCard = { innerHTML: '' };
+context.renderGearPackDeadWeightCompanion(zeroWeightCard, {
+  viewModel() {
+    return {
+      items: [{ name: 'Bivy', category: 'Shelter', weight: 0 }],
+      packedKeys: { bivy: true },
+      usedKeys: { bivy: false },
+      live: true,
+    };
+  },
+  esc(value) { return String(value); },
+  fmtWt(value) { return value + ' g'; },
+  catIcon() { return 'S'; }, catOfItem(item) { return item.category; },
+  norm(value) { return String(value).toLowerCase(); },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  onTagCloset() { return { tagged: 0, notInCloset: 0 }; },
+});
+assert(zeroWeightCard.innerHTML.indexOf('1 marked, no recorded weight') !== -1
+  && zeroWeightCard.innerHTML.indexOf('Dead weight: None') === -1,
+  'a flagged item the seam weighs at 0 g reads "1 marked, no recorded weight", never "None" beside a count of 1');
 assert(toggled === 'Puffy <Jacket>' && deadweightButton._type === 'click',
   'Dead Weight toggles delegate the canonical mutation through the adapter');
 
@@ -629,7 +674,7 @@ assert(groupHtml.indexOf('gp-em-dw-group-name">Clothing<') !== -1
 // "how heavy is this pack" — the host stands the weight card down for this mode
 // (see `GearPackWidget._refreshEditModalCompanion`) and mounts this card
 // instead. Both halves are pinned here: the card's figures come from the SAME
-// computation as the list's headline, and its one action is handed the owner
+// computation as the figures the card prints, and its one action is handed over
 // rather than writing the closet itself.
 const dwSummaryCtx = {
   // A FUNCTION, which is the contract both renderers take (`viewModel()`), so
@@ -669,7 +714,7 @@ const dwcHtml = dwcHost.innerHTML;
 assert(dwcHtml.indexOf('Dead Weight Breakdown') !== -1 && dwcHtml.indexOf('data-gp-dwc-card') !== -1,
   'it is a .gc-card with its own head and key, like its siblings');
 assert(dwcHtml.indexOf('540 g') !== -1 && dwcHtml.indexOf('2 items unused') !== -1,
-  'its headline states the SAME figures the list does (450 + 90 = 540 g, two rows)');
+  'its totals state the SAME figures its own bars divide (450 + 90 = 540 g, two rows)');
 assert(dwcHtml.indexOf('Clothing') !== -1 && dwcHtml.indexOf('Essentials') !== -1
   && dwcHtml.indexOf('Shelter') === -1,
   'only categories that CARRY dead weight get a bar — a used-only category has nothing to show');
@@ -873,12 +918,11 @@ assert(allRows.indexOf('Down Parka') !== -1 && allRows.indexOf('Rain Shell') !==
   + (allRows.indexOf('Rain Shell') !== -1) + ')');
 assert(allRows.indexOf('data-gp-dw-sort') !== -1 && allRows.indexOf('Sort by weight') !== -1,
   'and offers the order control as a real button with a label');
-// The filter narrows the ROWS, not the FACTS: the headline and the group totals
-// still describe the whole pack, or the companion's bars (which always show the
-// whole pack) would contradict the card beside them the moment it was on.
-assert(allRows.indexOf('Dead weight: 540 g') !== -1 && allRows.indexOf('2 items unused') !== -1,
-  'the headline counts the WHOLE pack, filter or not (count row: '
-  + ((allRows.match(/gp-em-dw-count">([^<]*)</) || [])[1]) + ')');
+// The filter narrows the ROWS, not the FACTS: the card beside the list keeps
+// describing the whole pack, so filtering must not change what it says — the
+// group headers still count what they counted.
+assert(allRows.indexOf('gp-em-dw-sum') === -1 && allRows.indexOf('gp-em-dwc-sum') === -1,
+  'the list states no totals of its own — the card beside it does, and only it');
 const filteredCtx = Object.assign({}, dwSummaryCtx, { mode: 'deadweight', filterUnused: () => true });
 context.renderGearPackDeadWeight(dwListHost, filteredCtx);
 const filteredRows = dwListHost.innerHTML;
@@ -889,8 +933,8 @@ assert(filteredRows.indexOf('Down Parka') !== -1 && filteredRows.indexOf('Water 
   + (filteredRows.indexOf('Tent 2P') !== -1) + ')');
 assert(filteredRows.indexOf('Shelter') === -1,
   'and a group with nothing flagged states nothing at all rather than an empty header');
-assert(filteredRows.indexOf('Dead weight: 540 g') !== -1,
-  'the figures are unchanged while the rows are not');
+assert(filteredRows.indexOf('gp-em-dw-sum') === -1,
+  'and it still states none of them while the filter narrows the rows');
 // The footer owns the flag, the list asks — one flag, read through one seam. If
 // these were two copies the footer could read "show all" while the list showed
 // something else, which is the failure this pins.
