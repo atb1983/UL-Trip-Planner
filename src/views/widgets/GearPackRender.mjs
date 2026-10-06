@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -247,6 +247,20 @@ function _tierWord(which) {
       var cat = _catOfItem(it);
       if (!byCat[cat]) byCat[cat] = [];
       byCat[cat].push({ item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused });
+    }
+    /* The rows inside each category are ordered the way the CHECKLIST paints
+       them — by canonical subcategory, in the taxonomy's `subs` order. This
+       model used to keep the order the pack happened to be walked in, so the
+       summary listed a category's rows in closet order while the checklist one
+       tab over listed the same rows grouped by subcategory: two orders for one
+       bag (user report: the order of the categories and subcategories should be
+       the same). The rank is Core's, beside the bucketing it mirrors; the sort
+       is STABLE, so rows inside one subcategory keep the pack's own order. */
+    for (var ck in byCat) {
+      if (!Object.prototype.hasOwnProperty.call(byCat, ck)) continue;
+      byCat[ck].sort(function (a, b) {
+        return _checklistSubRank(a.item) - _checklistSubRank(b.item);
+      });
     }
     return {
       byCat: byCat, packedWt: packedWt, wornWt: wornWt, consWt: consWt, count: count,

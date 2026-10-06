@@ -3837,6 +3837,57 @@ function _scanTripTemps(dayArr, draft) {
   }
 
   // Resolve an item's category (Sleep→Shelter reclassification included).
+  /* A category's RANK, for sorting.
+   *
+   * `_catOrder()` answers with the whole MAP, so it has to be looked up with a
+   * key — `listOrder[key]`. Passed as if it were a lookup FUNCTION, every call
+   * returns the map object, `typeof` is not `'number'` for any of them, and a
+   * sort that ranks on it degrades to its alphabetical fallback: the Dead Weight
+   * list and its companion card listed the same pack as 'Cook & Hydration,
+   * Essentials, Shelter, Sleep' while the checklist and the Packed Items Summary
+   * listed it in the taxonomy's order (user report: the categories and
+   * subcategories should be in the same order everywhere). This is that lookup,
+   * built from the map and rebuilt if the taxonomy ever changes identity so a
+   * boot-time empty answer cannot be cached forever.
+   *
+   * Unknown categories rank LAST but keep their relative order (the caller's
+   * sort is stable), which is what the map's own consumers already do. */
+  var _catRankMap = null;
+  var _catRankTx = null;
+  function _catRank(cat) {
+    var tx = _tax();
+    if (!_catRankMap || _catRankTx !== tx) {
+      _catRankTx = tx;
+      _catRankMap = _catOrder();
+    }
+    if (!_catRankMap) return undefined;
+    var rank = _catRankMap[cat];
+    return typeof rank === 'number' && isFinite(rank) ? rank : undefined;
+  }
+
+  /* A row's position in the CHECKLIST's own subcategory sequence.
+   *
+   * The checklist paints its rows bucketed by canonical subcategory in the
+   * taxonomy's `subs` order (GearPackRender's `canonSubs`). A surface that lists
+   * the same rows FLAT — the Dead Weight tab, the Packed Items Summary — has to
+   * order them the same way, or one bag reads in two sequences depending on
+   * which tab you are standing in. The rule lives here, beside the bucketing it
+   * mirrors: the index of the row's canonical sub, and for a row that matches no
+   * canonical sub the end of the list (its own relative order is the caller's).
+   * 0 for a category with no canonical subs, so nothing is re-ordered there. */
+  function _checklistSubRank(row) {
+    var list = [];
+    try {
+      var tx = _tax();
+      list = (tx && typeof tx.subs === 'function') ? (tx.subs(_catKey(_catOfItem(row))) || []) : [];
+    } catch (_) { list = []; }
+    if (!list.length) return 0;
+    var sub = _rowSub(row, false, list);
+    if (!sub) return list.length;
+    var idx = list.indexOf(sub);
+    return idx === -1 ? list.length : idx;
+  }
+
   function _catOfItem(item) {
     if (!item) return 'Other';
     // The pack leads: it routes to its own main category BEFORE any canonical
@@ -5808,4 +5859,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization };
