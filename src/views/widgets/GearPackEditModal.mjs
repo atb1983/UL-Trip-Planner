@@ -627,14 +627,14 @@ function renderGearPackDeadWeight(mainEl, context) {
   }
   for (var rgi = 0; rgi < groups.length; rgi++) {
     var rg = groups[rgi];
-    // Heaviest unused first is the order that answers the question ("what do I
-    // regret carrying?"), and the flag travels with the row so a cleared item
-    // sorts to the bottom rather than jumping the queue.
-    rg.rowList.sort(function (a, b) {
-      if (a.unused !== b.unused) return a.unused ? -1 : 1;
-      if (sortByWeight && b.wt !== a.wt) return b.wt - a.wt;
-      return String(a.name).localeCompare(String(b.name));
-    });
+    // NO re-sort inside a group. The checklist builds its rows by walking its
+    // own item list in order and pushing each into its category bucket, so the
+    // order of a category's rows there IS the order of that category's rows
+    // here — and it is not alphabetical: an A–Z pass is what made this tab list
+    // "Ankle Socks, Down Parka" where the checklist lists "Down Parka, Ankle
+    // Socks", and a reader comparing the two tabs saw a different bag. The rows
+    // are collected in view-model order and left alone; grouping only decides
+    // WHICH groups, and in the owner's category order.
     for (var rli = 0; rli < rg.rowList.length; rli++) {
       if (filterUnused && !rg.rowList[rli].unused) continue;
       rg.rows += rg.rowList[rli].html;
@@ -654,8 +654,33 @@ function renderGearPackDeadWeight(mainEl, context) {
     if (oaN !== obN) return oaN - obN;
     return String(a.key).localeCompare(String(b.key));
   });
+  // BY WEIGHT: no groups at all.
+  //
+  // Weight does not respect categories — a 1800 g shelter beside a 90 g
+  // essential is the whole point of the order — so keeping the category sections
+  // around it printed the answer in the wrong sequence, twenty rows of headers
+  // and count badges between the reader and the two rows that matter. One flat
+  // list, heaviest first, in the same row markup (the popover, the toggle and
+  // the badges are per-row facts and do not change).
   var rows = '';
-  for (var gi = 0; gi < groups.length; gi++) {
+  if (sortByWeight) {
+    var flat = [];
+    for (var fgi = 0; fgi < groups.length; fgi++) flat = flat.concat(groups[fgi].rowList);
+    // The unused flag does NOT lead here: this order answers "what do I regret
+    // carrying?", and that is a question about weight. A cleared item simply
+    // stops being heavy, which is the honest consequence.
+    flat.sort(function (a, b) {
+      if (b.wt !== a.wt) return b.wt - a.wt;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    var flatRows = '';
+    for (var fi2 = 0; fi2 < flat.length; fi2++) {
+      if (filterUnused && !flat[fi2].unused) continue;
+      flatRows += flat[fi2].html;
+    }
+    if (flatRows) rows = '<div class="gp-em-dw-group-rows">' + flatRows + '</div>';
+  }
+  for (var gi = 0; gi < groups.length && !sortByWeight; gi++) {
     var grp = groups[gi];
     // With the filter on, a group whose rows are all used has nothing to show —
     // an empty "Clothing (4 items)" header over no rows is the filtered list
@@ -686,8 +711,9 @@ function renderGearPackDeadWeight(mainEl, context) {
   // scope note and the rows — one statement of the figures, not two drifting
   // ones, and the list's first line is a row the reader can act on.
   var html = '<div class="gp-em-dw"><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>'    // ORDER is a control, so it is a real button with a pressed state rather
-    // than a second sort nobody can reach. The GROUPS stay in the OWNER's
-    // category order either way — this only orders the rows inside each group.
+    // than a second sort nobody can reach. It switches LAYOUT, not just
+    // sequence: the checklist's own category order (grouped, rows as the
+    // checklist has them) or one flat list by weight (no groups at all).
     + '<button type="button" class="gp-em-dw-sort" data-gp-dw-sort aria-pressed="' + (sortByWeight ? 'true' : 'false') + '" title="'
       + esc(sortByWeight
         ? t('widget.gearpack.modal.deadweight.sortByCategory', 'Sort by category')
