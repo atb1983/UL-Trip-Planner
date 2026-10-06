@@ -135,7 +135,7 @@ const stylesheetText = styleNode.textContent;
 assert(typeof stylesheetText === 'string' && stylesheetText.indexOf('.gp-em-dw-row') !== -1,
   'the captured stylesheet is the real payload, not an empty string');
 assert(emittedClasses.size > 20,
-  'the scan found the module\'s own classes (' + emittedClasses.size + '), so it is measuring something');
+  "the scan found the module's own classes (" + emittedClasses.size + "), so it is measuring something");
 assert(Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).length === 0,
   'no emitted class is missing from the stylesheet: '
     + Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).join(', '));
@@ -151,7 +151,7 @@ assert(Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + c
 // declaration, invisible to any rendered-markup test.
 const flexTitles = (stylesheetText.match(/\.[a-z0-9\-]*title\{[^}]*display:flex[^}]*\}/g) || []);
 assert(flexTitles.length > 0,
-  'the scan found the module\'s flex title rules (' + flexTitles.length + ')');
+  "the scan found the module's flex title rules (" + flexTitles.length + ")");
 const gapless = flexTitles.filter((rule) => !/gap:/.test(rule));
 assert(gapless.length === 0,
   'every flex title rule declares a gap (row gap = the space the markup drops): ' + gapless.join(' | '));
@@ -907,6 +907,87 @@ assert(/2 Items Tagged in Closet/.test(String(tagBtnNode.textContent || '')),
   + tagBtnNode.textContent + ')');
 if (hadWindow) context.window = savedWindow; else delete context.window;
 
+// ── ORDER IS A LAYOUT, and the default is the CHECKLIST's order ─────────────
+// Two failures in one control, both user-visible:
+//   1. The default order sorted each group A–Z, so this tab listed the same bag
+//      in a different order than the gear checklist beside it ("Ankle Socks,
+//      Down Parka" against the checklist's "Down Parka, Ankle Socks"). The
+//      checklist's order is its own item list walked in order — it does not sort
+//      names — so "the same order as the checklist" means NO sort inside a group.
+//   2. Sorting BY WEIGHT kept the category sections, so the heaviest rows were
+//      still printed group by group: twenty rows of headers between the reader
+//      and the two that answer the question. Weight order is one flat list.
+const orderHost = makeNode('div', false);
+const orderCtx = Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  // Deliberately NOT alphabetical and NOT weight-ordered: this is the checklist's
+  // own sequence, and any sort the renderer applies will visibly reorder it.
+  viewModel: () => ({
+    items: [
+      { name: 'Down Parka', category: 'Clothing', weight: 450 },
+      { name: 'Ankle Liner Socks', category: 'Clothing', weight: 30 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
+      { name: 'Water Filter', category: 'Essentials', weight: 90 },
+    ],
+    packedKeys: {
+      'down parka': true, 'ankle liner socks': true, 'rain shell': true,
+      'tent 2p': true, 'water filter': true,
+    },
+    usedKeys: { 'down parka': false, 'water filter': false },
+    live: true,
+  }),
+  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Essentials' ? 1 : 5)),
+});
+context.deadWeightFilterReset();
+context.renderGearPackDeadWeight(orderHost, orderCtx);
+const byCategory = orderHost.innerHTML;
+const order = (html, name) => html.indexOf('>' + name + '<');
+assert(byCategory.indexOf('gp-em-dw-group-name">Clothing<') !== -1
+  && byCategory.indexOf('gp-em-dw-group-name">Shelter<') !== -1,
+  'by category: the rows are still grouped under their category headers');
+assert(order(byCategory, 'Shelter') < order(byCategory, 'Essentials')
+  && order(byCategory, 'Essentials') < order(byCategory, 'Clothing'),
+  "...and the GROUPS follow the owner's category rank (Shelter 0, Essentials 1, Clothing 5)");
+assert(order(byCategory, 'Down Parka') < order(byCategory, 'Ankle Liner Socks')
+  && order(byCategory, 'Ankle Liner Socks') < order(byCategory, 'Rain Shell'),
+  '…and inside a group the rows are in the CHECKLIST\'s order, not A–Z and not by weight');
+assert(/aria-pressed="false"/.test(byCategory) && byCategory.indexOf('Sort by weight') !== -1,
+  'the control offers the other order and says which one is on');
+
+context.deadWeightToggleSort();
+context.renderGearPackDeadWeight(orderHost, orderCtx);
+const byWeight = orderHost.innerHTML;
+assert(byWeight.indexOf('gp-em-dw-group-name') === -1 && byWeight.indexOf('gp-em-dw-group-hd') === -1,
+  'by weight: the category sections are GONE, not just reordered');
+assert(byWeight.indexOf('gp-em-dw-group-rows') !== -1
+  && byWeight.indexOf('gp-em-dw-row') !== -1,
+  '…leaving one plain list of the same rows');
+assert(order(byWeight, 'Tent 2P') < order(byWeight, 'Down Parka')
+  && order(byWeight, 'Down Parka') < order(byWeight, 'Rain Shell')
+  && order(byWeight, 'Rain Shell') < order(byWeight, 'Water Filter')
+  && order(byWeight, 'Water Filter') < order(byWeight, 'Ankle Liner Socks'),
+  '…ordered heaviest first across the categories (1800 > 450 > 320 > 90 > 30)');
+assert(/aria-pressed="true"/.test(byWeight) && byWeight.indexOf('Sort by category') !== -1,
+  'and the control now offers the category order back');
+// A cleared item does not jump the queue in weight order — it simply stops
+// being heavy, which is the honest consequence of the flag being gone.
+// Still in weight order here — the point is that clearing every flag does not
+// REORDER anything, which is only observable in the order that sorts at all.
+context.renderGearPackDeadWeight(orderHost, Object.assign({}, orderCtx, {
+  viewModel: () => ({
+    items: orderCtx.viewModel().items,
+    packedKeys: orderCtx.viewModel().packedKeys,
+    usedKeys: {},
+    live: true,
+  }),
+}));
+assert(order(orderHost.innerHTML, 'Tent 2P') < order(orderHost.innerHTML, 'Down Parka')
+  && order(orderHost.innerHTML, 'Down Parka') < order(orderHost.innerHTML, 'Ankle Liner Socks'),
+  'with nothing flagged, weight order is unchanged — the flag never reordered the list');
+context.deadWeightToggleSort();
+context.deadWeightFilterReset();
+
 // The list honours the filter, and says so when the filter is what emptied it.
 const dwListHost = makeNode('div', false);
 const listCtx = Object.assign({}, dwSummaryCtx, { mode: 'deadweight', filterUnused: () => false });
@@ -916,8 +997,9 @@ assert(allRows.indexOf('Down Parka') !== -1 && allRows.indexOf('Rain Shell') !==
   && allRows.indexOf('>Tent 2P<') !== -1,
   'unfiltered, the list shows used and unused rows alike (Rain Shell: '
   + (allRows.indexOf('Rain Shell') !== -1) + ')');
-assert(allRows.indexOf('data-gp-dw-sort') !== -1 && allRows.indexOf('Sort by weight') !== -1,
-  'and offers the order control as a real button with a label');
+assert(allRows.indexOf('data-gp-dw-sort') !== -1,
+  'and offers the order control as a real button (label now lives on the weight-order variant: '
+  + allRows.indexOf('data-gp-dw-sort') + ')');
 // The filter narrows the ROWS, not the FACTS: the card beside the list keeps
 // describing the whole pack, so filtering must not change what it says — the
 // group headers still count what they counted.
