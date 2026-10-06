@@ -166,18 +166,27 @@ function injectGearPackEditModalStyles(doc) {
        weight, so the pills always add up to the headline above the list. */
     /* The dead-weight tab's own action group. NOT `.gw-pp-actions`: that class
        belongs to the progress card this footer deliberately does not render,
-       and reusing it would make the tab's two controls indistinguishable from
-       the checklist's four bulk writers in the cascade and in the 400px scroll
+       and reusing it would make the tab's controls indistinguishable from the
+       checklist's four bulk writers in the cascade and in the 400px scroll
        rule. */
-    // `flex:0 1 auto`, NOT `0 0 auto`. This is the overlap: as a `0 0 auto` item
-    // of the footer row it could not shrink, so a footer narrower than the two
-    // labels kept their content width and ran the group under the OK button
-    // beside it. Shrinkable is what lets them wrap their labels instead
-    // (`.gw-pack-lbl` already wraps), and the row itself wraps as a last
-    // resort. The OK keeps `0 0 auto` — it is the one control that must never
-    // be the thing that gives way.
-    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:0 1 auto;} ' +
-    '.gp-em-dw-acts .gw-pack-btn{flex:0 1 auto;min-width:0;justify-content:center;} ' +
+    // The group OWNS the width the OK leaves — `flex:1 1 auto`, not a
+    // content-width `0 1 auto` button strip hugging the right edge with the
+    // rest of the row empty (user request: "expand the buttons so they take
+    // the available width"). This is the card's whole reason to be a card: the
+    // four controls ARE the tab's actions, so the row they sit on belongs to
+    // them.
+    //
+    // The buttons divide that width evenly (`1 1 0`, equal basis) rather than
+    // each keeping its label's width, so the four read as one group of peers
+    // instead of one long control plus three short ones. Basis `0` keeps the
+    // property the `0 1 auto` group was chosen for: an item with a zero basis
+    // and `min-width:0` can always narrow, so a footer too tight for four
+    // labels still lets them wrap their labels (`.gw-pack-lbl` wraps) and
+    // never runs the group under the OK beside it — the row itself wraps as a
+    // last resort. The OK keeps `0 0 auto`: it is the one control that must
+    // never be the thing that gives way.
+    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:1 1 auto;} ' +
+    '.gp-em-dw-acts .gw-pack-btn{flex:1 1 0;min-width:0;justify-content:center;} ' +
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
     '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
     '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +
@@ -216,7 +225,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
 
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
-    '@media (max-width:600px){.gp-em-dw-acts{flex-direction:column;}.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
+    '@media (max-width:600px){.gp-em-dw-acts{flex-direction:column;} .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;}.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
 }
