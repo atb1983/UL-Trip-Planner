@@ -1751,8 +1751,15 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   await tester.group('the gear metrics grid is 3 columns and counts used/unused', (t) => {
     const css = (mjsSrc.match(/\.atf-gear-v2 \.gp2-metrics \{[^}]*\}/) || [''])[0];
     t.assert(/display:\s*grid/.test(css), 'the metrics are a grid, not a flex strip');
-    t.assert(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/.test(css),
-      '…three across on desktop, so six tiles are two lines (got: ' + css + ')');
+    // AT MOST TWO ROWS. There are seven tiles, and seven cannot be two rows of
+    // three: 4 + 3 is the only split that honours it, so the desktop grid is
+    // four across (and holds eight, so the next tile cannot quietly make it
+    // three lines).
+    t.assert(/grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/.test(css),
+      '…four across on desktop, so seven tiles are two rows (got: ' + css + ')');
+    const tileCount = (mjsSrc.match(/gearTile\('/g) || []).length;
+    t.assert(tileCount === 7 && 7 <= 4 * 2,
+      'the grid holds every tile the card renders (' + tileCount + ' tiles, capacity 8)');
     t.assert(/@media \(max-width:420px\)\{\.atf-gear-v2 \.gp2-metrics\{grid-template-columns:repeat\(2/.test(mjsSrc),
       'and two across on a narrow phone, where a third would crowd "Consum."');
     t.assert(/function\s+gearTile|var gearTile = function/.test(mjsSrc),
