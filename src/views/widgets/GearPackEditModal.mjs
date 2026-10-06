@@ -123,6 +123,13 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    // The next-trip TIP is the one line here that asks for an ACTION, so it is
+    // toned like a hint (accent, left rule) rather than like the amber summary
+    // bar directly above it: two amber blocks in a row would read as the same
+    // statement twice, which is what happened while it had no rule at all and
+    // landed as bare body text between two styled boxes. Text only — the words
+    // ARE the instruction, so there is nothing for an icon to add.
+    '.gp-em-dw-tip{padding:9px 11px;border-radius:10px;border:1px solid rgba(6,182,212,0.28);border-left:3px solid rgba(6,182,212,0.55);background:rgba(6,182,212,0.07);color:var(--text-secondary,#cbd5e1);font-size:10.5px;font-weight:700;line-height:1.45;} ' +
     '.gp-em-dw-sort{margin:0 0 0 auto;padding:3px 8px;border-radius:6px;font:inherit;font-size:9.5px;font-weight:800;cursor:pointer;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);} ' +
     '.gp-em-dw-sort[aria-pressed="true"]{border-color:rgba(6,182,212,0.5);background:rgba(6,182,212,0.12);color:#67e8f9;} ' +
     '.gp-em-dw-sort:hover{filter:brightness(1.2);} ' +
