@@ -3939,6 +3939,22 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(/\.atf-gear-ico\.is-unused \{ opacity:0\.45; \}/.test(mjsSrc)
       && /\.atf-gear-ico img, \.atf-gear-ico \.atf-gear-thumb \{[^}]*width:18px/.test(mjsSrc),
       'the icon box is sized for both shapes the resolver returns — glyph and photo');
+    // …and it FITS ITS CONTENT: `flex:0 0 18px` is what keeps the glyph at its
+    // own width inside a `space-between` row.
+    t.assert(/\.atf-gear-ico \{[^}]*flex:0 0 18px/.test(mjsSrc),
+      'the icon is sized to its content, so it cannot stretch into the row');
+    // The NAME is addressed by its own class, not by `div > span` — the row is
+    // itself a div, so that selector matched the ICON first and put a glyph on
+    // a `flex:1` text rule (which is why the icon grew and the name never
+    // changed colour).
+    t.assert(/\.atf-gear-item-name \{[^}]*text-overflow:ellipsis/.test(mjsSrc),
+      'the name has its own class and ellipsises when it is long');
+    t.assert(/row\.querySelector\('\.atf-gear-item-name'\)/.test(inject),
+      'the injection reaches the name by that class, so it cannot land on the icon');
+    t.assert(!/querySelector\('div > span'\)/.test(mjsSrc),
+      'no `div > span` selector remains anywhere in this pane');
+    t.assert(!/className = 'atf-gear-name'/.test(mjsSrc) && !/span\.atf-gear-name/.test(mjsSrc),
+      '…and the old name class is not written onto anything');
   });
 
   await tester.group('gear pane: a long packed list SCROLLS rather than clipping its tail', (t) => {
