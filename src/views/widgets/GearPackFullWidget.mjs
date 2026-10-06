@@ -158,6 +158,13 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackC
   // the same renderer the composed trip summary pack uses. It consumes the
   // SAME canonical Gear Pack projection as the panel and base widget, never
   // a second plan/closet cascade that could export a different list.
+  //
+  // It also carries the Pack Load Map (user request 2026-10: "pack load map
+  // needs to be exportable to PDF … i.e. when we export the gear summary pdf"):
+  // the list says WHAT is packed and the map says WHERE it goes, so `loadMap:
+  // true` resolves the map's own payload (its renderer, its stylesheet) and adds
+  // it as a second page. `true` rather than a payload so this surface needs no
+  // import of the map module, and an empty pack adds no page at all.
   function _readPackGear() {
     var items = _getItems();
     return items.length ? items : [];
@@ -173,7 +180,7 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackC
         var gear = _readPackGear();
         var opened = false;
         if (typeof window !== 'undefined' && window.PrintExport && typeof window.PrintExport.openGearPdf === 'function') {
-          opened = window.PrintExport.openGearPdf(gear || []);
+          opened = window.PrintExport.openGearPdf(gear || [], { loadMap: true });
         }
         if (!opened && typeof window !== 'undefined' && typeof window.print === 'function') {
           try { window.print(); } catch (_) {}

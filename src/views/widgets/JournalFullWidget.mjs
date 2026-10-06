@@ -30,7 +30,9 @@
 // `td_gear_*` keys directly, which is the ownership violation
 // `audit:gear-storage-ownership` exists to catch — the checklist is keyed by the
 // item's OWN name while these helpers normalize, so a raw read reports a packed
-// item as unpacked.
+// item as unpacked. `_mergeGhostRows` is part of the same rule: the
+// packed-but-not-in-closet rows live in their own key, and a card that reads
+// only the closet drops them from a pack the user can see.
 import {
   _getPackedState as _gpGetPackedState,
   _getGearItems as _gpGetGearItems,
@@ -38,6 +40,7 @@ import {
   _normGearName as _gpNormGearName,
   gearRowWeight as _gpGearRowWeight,
   _getUsedState as _gpGetUsedState,
+  _mergeGhostRows as _gpMergeGhostRows,
 } from '/js/widgets/GearPackCore.mjs';
 
 var STORAGE_KEY = 'td_active_trip_journal';
@@ -1293,15 +1296,36 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
 
 function _jfBuildGearTab(trip, mp) {
   mp = mp || {};
+  // Every name in this card is compared through the pack's OWN normalizer, called
+  // through one guarded resolver: an ARCHIVE row needs the same key the live rows
+  // use (the used-state and the checklist are both keyed that way), and a host
+  // without the seam must lose the comparison, not the whole card.
+  function _normName(name) {
+    try { return _gpNormGearName(name) || ''; } catch (_) { return ''; }
+  }
   var list = mp.totalList || trip.totalList || null;
   var fromArchive = Array.isArray(list) && list.length > 0;
   if (!fromArchive) {
-    // THE ARCHIVE IS NOT THE ONLY RECORD OF WHAT WAS PACKED. `totalList` is a
-    // field of the mission PAYLOAD, and a trip whose record does not carry one
-    // printed "No gear list recorded for this trip" over a checklist the user
-    // had filled in (user: "this is not showing what we really pakced in the
-    // gear checklist"). For the CURRENT trip the pack's own state IS the record,
-    // so it is read through the canonical seams rather than invented here.
+    // THE ARCHIVE IS NOT THE ONLY RECORD OF WHAT WAS PACKED, and it is not the
+    // record this card should be reading either: `totalList` is a field of the
+    // mission PAYLOAD, and a trip whose record does not carry one printed "No
+    // gear list recorded for this trip" over a checklist the user had filled in
+    // (user: "this is not showing what we really pakced in the gear checklist").
+    //
+    // THE CHECKLIST IS THE ROW SET, not the intersection of it with the pack's
+    // item list. The previous read walked that list — the current plan ∪ the
+    // owned closet — and kept the rows whose name was ALSO ticked, so a checklist
+    // the item list did not resolve produced zero rows and the card reported "no
+    // gear list recorded" a second time, this time with the data in front of it
+    // (user: "it always shows this even if I did packed some items"). Every
+    // ticked name is now a row; the item list only ENRICHES it with the real
+    // category and weight, and a name it cannot resolve keeps its own spelling
+    // with the pack's own weight estimate.
+    //
+    // Ghost rows are merged first, because a recommendation the user packed
+    // straight from the pack has no closet twin: unmerged it arrives with no
+    // category and a placeholder weight, which is the blank the pack's own list
+    // already fixed by merging them.
     //
     // LABELLED as the live checklist, because this tab also serves FINISHED
     // trips: a historical trip's pack is whatever its record says, and silently
@@ -1311,86 +1335,103 @@ function _jfBuildGearTab(trip, mp) {
       var _livePacked = _gpGetPackedState() || {};
       var _liveKeys = _gpPackedKeySet(_livePacked);
       var _universe = _gpGetGearItems() || [];
+      try { _gpMergeGhostRows(_universe); } catch (_) { /* no ghost store → the plain list */ }
+      var _byKey = {};
+      for (var _ui0 = 0; _ui0 < _universe.length; _ui0++) {
+        var _u0 = _universe[_ui0] || {};
+        var _uk0 = _normName(_u0.name || _u0.item || '');
+        if (_uk0 && !Object.prototype.hasOwnProperty.call(_byKey, _uk0)) _byKey[_uk0] = _u0;
+      }
       var _rows = [];
-      for (var _li = 0; _li < _universe.length; _li++) {
-        var _it = _universe[_li] || {};
-        var _nm = _it.name || _it.item || '';
-        if (!_nm) continue;
-        var _key = _gpNormGearName(_nm);
-        if (!_key || _liveKeys[_key] !== true) continue;
-        _rows.push({ name: _nm, item: _it, weight: _gpGearRowWeight(_it), category: _it.category || '', subcategory: _it.subcategory || '' });
+      var _seenRow = {};
+      for (var _pk in _livePacked) {
+        if (!Object.prototype.hasOwnProperty.call(_livePacked, _pk)) continue;
+        // The pack's OWN normalized index decides membership (`_packedKeySet` is
+        // the seam that owns that comparison); the raw key is kept only as the
+        // row's own spelling for a name the item list cannot resolve.
+        var _pkn = _normName(_pk);
+        if (!_pkn || _liveKeys[_pkn] !== true || _seenRow[_pkn]) continue;
+        _seenRow[_pkn] = true;
+        var _match = Object.prototype.hasOwnProperty.call(_byKey, _pkn) ? _byKey[_pkn] : null;
+        var _rowName = (_match && (_match.name || _match.item)) || _pk;
+        var _rowItem = _match || { name: _rowName };
+        _rows.push({
+          name: _rowName,
+          item: _rowItem,
+          weight: _gpGearRowWeight(_rowItem),
+          category: (_match && _match.category) || '',
+          subcategory: (_match && _match.subcategory) || ''
+        });
       }
-      if (_rows.length) {
-        list = _rows;
-      }
+      if (_rows.length) list = _rows;
     } catch (_) { /* no pack state (historic trip, pre-boot) → the honest empty card */ }
   }
   if (!Array.isArray(list) || !list.length) {
-    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span></div>'
-      + '<div class="jfd-empty">No gear list recorded for this trip.</div></div>';
+    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">'
+      + _esc(_jfT('widget.journal.gear.title', '🎒 Gear Packed')) + '</span></div>'
+      + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.gear.empty', 'No gear list recorded for this trip.')) + '</div></div>';
   }
   var checklist = mp.checklist || trip.checklist || null;
+  // DEAD WEIGHT — what this trip carried and never used. Read from the used-state
+  // the pack's own toggle writes, NORMALIZED exactly as the pack's own Dead
+  // Weight tab reads it: the state is keyed by the normalized name, so
+  // `used['Down Parka']` is a miss and a flagged item reads as used. That raw read
+  // is the class of bug `audit:gear-storage-ownership` exists to prevent, and it
+  // is why the first version of this line found no dead weight at all. It is
+  // collected in the SAME pass that groups the rows, so the summary line and the
+  // per-row marks below cannot disagree.
+  var deadKeys = {};
+  try {
+    var _usedRaw = _gpGetUsedState() || {};
+    for (var _uk in _usedRaw) {
+      if (!Object.prototype.hasOwnProperty.call(_usedRaw, _uk)) continue;
+      var _unk = _normName(_uk);
+      if (_unk && _usedRaw[_uk] === false) deadKeys[_unk] = true;
+    }
+  } catch (_) { /* no used-state (historic trip) → the pack states only what it carried */ }
   var byCat = {};
   var totalWt = 0;
+  var deadNames = [];
+  var deadG = 0;
   for (var i = 0; i < list.length; i++) {
     var it = list[i] || {};
     var nm = it._name || it.name || ('Item ' + (i + 1));
-    var cat = it.category || 'Other';
+    var cat = it.category || _jfT('widget.gearpack.modal.deadweight.uncategorized', 'Other');
     var wt = _formatNumber(it.weight);
     if (wt != null) totalWt += wt;
+    var dk = _normName(nm);
+    var isDead = !!(dk && deadKeys[dk]);
+    if (isDead) {
+      deadNames.push(nm);
+      var dwt = wt != null ? wt : _formatNumber(_gpGearRowWeight(it));
+      if (dwt != null) deadG += dwt;
+    }
     if (!byCat[cat]) byCat[cat] = [];
-    byCat[cat].push({ name: nm, wt: wt });
+    byCat[cat].push({ name: nm, wt: wt, dead: isDead });
   }
   var cats = Object.keys(byCat);
-  var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span>'
-    + '<span class="jfd-chip">' + list.length + ' items' + (totalWt > 0 ? ' · ' + Math.round(totalWt) + ' g' : '') + '</span></div>';
-  //
-  // DEAD WEIGHT, on the card that already states the pack. The user marked items
-  // used/unused during the trip and the pack's own Dead Weight tab reports it, but
-  // the trip's own record of what it carried did not (user: "nor the deadweight").
-  // It is read from the pack's used-state — the same store the toggle writes — so
-  // the two surfaces cannot disagree, and it is shown ONLY when the state has
-  // something to say: an untouched audit is not a fact, it is an absence of one.
-  try {
-    // NORMALIZED, exactly as the pack's own Dead Weight tab reads it: the
-    // used-state is keyed by the normalized name, so `used['Down Parka']` is a
-    // miss and the item reads as used. That is the same class of bug
-    // `audit:gear-storage-ownership` exists to prevent — a raw read that reports
-    // a flagged item as unflagged — and it is why the first version of this line
-    // found no dead weight at all.
-    var _used = {};
-    var _usedRaw = _gpGetUsedState() || {};
-    for (var _uk in _usedRaw) {
-      if (Object.prototype.hasOwnProperty.call(_usedRaw, _uk)) {
-        var _nk = _gpNormGearName(_uk);
-        if (_nk) _used[_nk] = _usedRaw[_uk];
-      }
-    }
-    var _unusedNames = [];
-    var _deadG = 0;
-    for (var _ui = 0; _ui < list.length; _ui++) {
-      var _uItem = list[_ui] || {};
-      var _uName = _uItem._name || _uItem.name || _uItem.item || '';
-      if (!_uName) continue;
-      var _uKey = _gpNormGearName(_uName);
-      if (_uKey && Object.prototype.hasOwnProperty.call(_used, _uKey) && _used[_uKey] === false) {
-        _unusedNames.push(_uName);
-        var _uw = _formatNumber(_uItem.weight != null ? _uItem.weight : _gpGearRowWeight(_uItem));
-        if (_uw != null) _deadG += _uw;
-      }
-    }
-    if (_unusedNames.length) {
-      html += '<div class="jfd-gear-dw">'
-        + '<span class="jfd-gear-dw-ico" aria-hidden="true">⚖️</span>'
-        + '<span class="jfd-gear-dw-txt">Dead weight: ' + (_deadG > 0 ? Math.round(_deadG) + ' g' : '—') + '</span>'
-        + '<span class="jfd-gear-dw-names">' + _esc(_unusedNames.join(', ')) + '</span>'
-        + '</div>';
-    }
-  } catch (_) { /* no used-state (historic trip) → the pack states only what it carried */ }
+  var countTxt = _jfTF(
+    list.length === 1 ? 'widget.journal.gear.countOne' : 'widget.journal.gear.count',
+    list.length === 1 ? '{n} item' : '{n} items', { n: list.length });
+  var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">'
+    + _esc(_jfT('widget.journal.gear.title', '🎒 Gear Packed')) + '</span>'
+    + '<span class="jfd-chip">' + _esc(countTxt) + (totalWt > 0 ? ' · ' + Math.round(totalWt) + ' g' : '') + '</span></div>';
+  // The line is shown ONLY when the state has something to say: an untouched
+  // audit is not a fact, it is an absence of one. Every counted item is also
+  // marked in the list below, so the user sees WHICH row is dead rather than a
+  // number they have to reconcile themselves (user: "we need to include any dead
+  // weight unused elements in that section").
+  if (deadNames.length) {
+    html += '<div class="jfd-gear-dw">'
+      + '<span class="jfd-gear-dw-ico" aria-hidden="true">⚖️</span>'
+      + '<span class="jfd-gear-dw-txt">' + _esc(_jfTF('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadG > 0 ? Math.round(deadG) + ' g' : '—' })) + '</span>'
+      + '<span class="jfd-gear-dw-names">' + _esc(deadNames.join(', ')) + '</span>'
+      + '</div>';
+  }
   if (!fromArchive) {
     // Say where these rows came from. This tab serves finished trips too, and a
     // live checklist must never read as a past trip's record.
-    html += '<div class="jfd-gear-src">From the current gear checklist.</div>';
+    html += '<div class="jfd-gear-src">' + _esc(_jfT('widget.journal.gear.source', 'From the current gear checklist.')) + '</div>';
   }
   for (var c = 0; c < cats.length; c++) {
     var cn = cats[c];
@@ -1398,10 +1439,16 @@ function _jfBuildGearTab(trip, mp) {
     html += '<div class="jfd-gear-cat"><div class="jfd-gear-cat-head">' + _esc(cn) + '<span>' + items.length + '</span></div>';
     for (var j = 0; j < items.length; j++) {
       var packed = !checklist || checklist[items[j].name] !== false;
-      html += '<div class="jfd-gear-row">'
+      // A dead-weight row is MARKED in the list as well as counted above. The
+      // glyph is decorative and the word beside it is the label, so the state is
+      // never carried by colour alone.
+      html += '<div class="jfd-gear-row' + (items[j].dead ? ' jfd-gear-row--dw' : '') + '">'
         + '<span class="' + (packed ? 'jfd-gear-check' : 'jfd-gear-uncheck') + '">' + (packed ? '✓' : '⚠️') + '</span>'
         + '<span class="jfd-gear-name">' + _esc(items[j].name) + '</span>'
         + (items[j].wt != null ? '<span class="jfd-gear-wt">' + items[j].wt + ' g</span>' : '')
+        + (items[j].dead
+          ? '<span class="jfd-gear-dw-tag"><span aria-hidden="true">⚖️</span> ' + _esc(_jfT('widget.tripStats.deadWeight', 'Dead weight')) + '</span>'
+          : '')
         + '</div>';
     }
     html += '</div>';
@@ -1497,6 +1544,21 @@ function _jfT(key, fallback) {
     }
   } catch (_) { /* dict unavailable */ }
   return fallback;
+}
+
+/**
+ * `_jfT` with the repo's `{var}` substitution (the shape the pack edit modal's
+ * `tFormat` uses), so a localized line stays ONE string in the dictionary
+ * instead of a sentence assembled from fragments in a word order only English
+ * has.
+ */
+function _jfTF(key, fallback, vars) {
+  var out = _jfT(key, fallback);
+  var names = Object.keys(vars || {});
+  for (var i = 0; i < names.length; i++) {
+    out = out.split('{' + names[i] + '}').join(String(vars[names[i]]));
+  }
+  return out;
 }
 
 /**
@@ -2819,7 +2881,14 @@ function _jfExportTripPackPdf(state, trip) {
         var pitchShown = false;
         try { pitchShown = typeof window.atPitchGuideShown === 'function' && !!window.atPitchGuideShown(); } catch (_) {}
         var pitchPayload = _enabled('pitch') && pitchShown ? pitch : null;
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload });
+        /* …and WHERE that gear goes: the Pack Load Map follows the gear page's
+           OWN gate, because a map page beside a gear page the trip left out would
+           answer a question about a list this document does not contain. `true`
+           resolves the payload from the map's module at call time (the same
+           bridge the Gear Optimizer's summary prints through), and an empty pack
+           resolves to no page rather than to an empty bag. */
+        var loadMapPayload = gearPayload ? true : null;
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);

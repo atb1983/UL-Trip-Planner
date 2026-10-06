@@ -105,7 +105,7 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
   assert.match(html, /br-card--tripprep/);
   assert.match(html, /br-micro-radar/);
   assert.match(html, /2 of 3 gear packed/);
-  assert.match(html, /80% · 1 checks to review/);
+  assert.match(html, /80% · 1 check to review/, 'one outstanding check reads singular');
   assert.match(html, /3d left/);
 });
 
@@ -632,7 +632,7 @@ test('TripDialerCompanionCard: a `na` pillar is neither done nor pending, so it 
   assert.equal(result.pending, 1);
   assert.equal(result.pct, 75, '3 of 4 applicable pillars done');
   const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
-  assert.match(html, /75% · 1 checks to review/);
+  assert.match(html, /75% · 1 check to review/, 'one outstanding check reads singular');
 });
 // ── The pitch pillar is a CAMP question, and a day trip never camps ──
 // Same user report as the dialer card ("Campsite Pitch" offered on a quick
@@ -782,6 +782,50 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
   assert.match(html, /br-ot-pre/, 'pre-trip checks are demoted to one quiet line');
 });
 
+// User report: the demoted line read "1 pre-trip checks still open" — wrong
+// grammar AND no way to tell what was outstanding. The verdict now carries the
+// open pillars themselves, so the line names them.
+test('TripDialerCompanionCard: the on-trail line names the one open check', () => {
+  const w = onTrailWindow();
+  const env = {
+    ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(),
+    weatherNeedsReview: true, onTrail: true,
+  };
+  const verdict = withWindow(w, () => computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env));
+  assert.deepEqual(verdict.open.map((p) => p.key), ['weather'],
+    'the verdict names WHICH checks are open, in blocker priority order');
+
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', env,
+  }));
+  assert.match(html, /1 pre-trip check still open — Review the weather warnings/,
+    'the single open check is named, in the singular');
+  assert.doesNotMatch(html, /1 pre-trip checks/, 'the plural copy never ships for one check');
+});
+
+test('TripDialerCompanionCard: several open checks are listed, then counted', () => {
+  const w = onTrailWindow({ localStorage: mkLocalStorage({}) });
+  const env = {
+    ...FULL_ENV, emergencyContact: { name: '', phone: '' },
+    weatherData: w.__tdWeatherService.getWeatherData(),
+    weatherNeedsReview: true, onTrail: true,
+  };
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', env,
+  }));
+  assert.match(html, /2 pre-trip checks still open — Review the weather warnings · Set an emergency contact/,
+    'both open checks are named, in priority order');
+
+  // A third outstanding check: the quiet line names two and counts the rest
+  // (the card itself opens the Trip Dialer, which owns the readiness list).
+  const htmlThree = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: { packed: 0, total: 2 }, phase: 'active',
+    env: { ...env, gearNeedsConfirm: false },
+  }));
+  assert.match(htmlThree, /3 pre-trip checks still open — Review the weather warnings · 0 of 2 gear packed · \+1 more/,
+    'a third open check is counted, not dumped into the one quiet line');
+});
+
 test('TripDialerCompanionCard: the destructive start-date blocker cannot appear on trail', () => {
   const w = onTrailWindow();
   const verdict = withWindow(w, () => computeCompanionReadiness(
@@ -873,4 +917,120 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
   }));
   const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
   assert.equal(leftCell, '5 L left', 'a recorded consumption turns the plan into what is left');
+});
+
+// ── Sun windows ────────────────────────────────────────────────────────
+// User request: "if we are detecting that it is almost sunrise… we could
+// mention when, the temp etc. something useful about it like best way to
+// depart… do something similar when detecting that sunset is close."
+//
+// Both windows state the same three facts — when the event is, what the
+// temperatures are, and what to do about it — because the two are the same
+// kind of statement at each end of the day. The sunrise one carries the
+// opportunity (the cool hours, spent before the day's own high arrives); the
+// sunset one rides the daylight row, which already owns the deadline.
+//
+// `params.now` pins the clock: these are the only time-relative rows on the
+// card, so asserting them must not depend on when the suite happens to run.
+function sunWindowHtml(over, nowIso, envOver) {
+  const w = onTrailWindow(over);
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', now: nowIso,
+    env: { ...FULL_ENV, onTrail: true, ...(envOver || {}) },
+  }));
+  return { html, w };
+}
+
+// Sunrise 06:14, sunset 20:40 — the fixed day every case below is rendered on.
+const SUN_DAY = { TripTimeAdvisor: { sunTimesFor: () => ({ sunrise: 6 * 60 + 14, sunset: 20 * 60 + 40 }) } };
+
+// 05:32 — 42 min before sunrise.
+const BEFORE_RISE = '2026-09-18T05:32:00';
+
+const caseWeather = (over) => ({
+  current: { temp: 6, wind: 4, ...(over.current || {}) },
+  days: [Object.assign({ actualHigh: 24, actualLow: 3 }, over.day || {})],
+});
+
+test('TripDialerCompanionCard: a close sunrise states when, the temps and the window', () => {
+  const { html } = sunWindowHtml(SUN_DAY, BEFORE_RISE, { weatherData: caseWeather({}) });
+
+  assert.match(html, /br-ot-sunrise/,
+    'the sunrise window is its own row — the daylight row still answers the deadline');
+  assert.match(html, /Sunrise 06:14 — in 42m/,
+    'it states WHEN the sun comes up and how far off it is, in the user\'s clock');
+  assert.match(html, /6° now, 24° high/,
+    'and the temperatures the window is about: the reading now, the day\'s own high');
+  assert.match(html, /best window to move is first light/,
+    'with what to do about it — the departure advice, stated as the window it belongs to');
+  assert.doesNotMatch(html, /stop and make camp/,
+    'a sunrise is not a camp alarm');
+  assert.match(html, /Sunset 20:40 — 15h 8m of light left/,
+    'the daylight row keeps its own countdown beside it');
+});
+
+test('TripDialerCompanionCard: a hot day turns the sunrise line into an order to move', () => {
+  // 31 °C is past the app's heat threshold (28), where the per-day plan gives
+  // the day a heat buffer and says "start early": the cool hours have to be
+  // SPENT, not merely noted.
+  const { html } = sunWindowHtml(SUN_DAY, BEFORE_RISE, { weatherData: caseWeather({ day: { actualHigh: 31 } }) });
+  assert.match(html, /6° now, 31° high/, 'the day\'s own high is what makes the window matter');
+  assert.match(html, /move now — the heat builds from here/,
+    'the advice switches on the heat threshold, not on a second opinion');
+  assert.doesNotMatch(html, /best window to move is first light/);
+});
+
+test('TripDialerCompanionCard: the sunrise window closes once the sun is up', () => {
+  // 07:10 — the 06:14 sunrise is 56 min BEHIND. "Sunrise is near" is stale news
+  // then, and the daylight row already owns the rest of the day.
+  const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T07:10:00', { weatherData: caseWeather({}) });
+  assert.doesNotMatch(html, /br-ot-sunrise/, 'no sunrise row after the sun is up');
+  assert.doesNotMatch(html, /best window to move/);
+  assert.match(html, /Sunset 20:40/, 'the daylight row is untouched by the sunrise window');
+});
+
+test('TripDialerCompanionCard: a close sunset adds the temps and the action to the daylight row', () => {
+  // 19:45 — 55 min of light left (the daylight row's amber band).
+  const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T19:45:00', { weatherData: caseWeather({}) });
+  assert.match(html,
+    /Sunset 20:40 — 55m of light left · 6° now, 3° overnight · be at camp before dark — headlamp ready after sunset/,
+    'the deadline arrives with the temperatures and the decision attached');
+  assert.match(html, /class="br-ot-sun"/, 'it is still the daylight row (no sunrise row this late)');
+  assert.doesNotMatch(html, /br-ot-sunrise/);
+});
+
+test('TripDialerCompanionCard: inside the last 45 minutes the sunset row says what to do NOW', () => {
+  // 20:10 — 30 min of light: past the point where "headlamp ready" is the
+  // useful instruction, which is the row's own crit threshold (<45).
+  const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T20:10:00', { weatherData: caseWeather({}) });
+  assert.match(html, /br-ot-sun crit/, 'the crit tone is unchanged');
+  assert.match(html, /Sunset 20:40 — 30m of light left · 6° now, 3° overnight · stop and make camp now/,
+    'inside the last 45 minutes the row states the action');
+});
+
+test('TripDialerCompanionCard: mid-day is neither window — the card adds nothing', () => {
+  const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T13:00:00', { weatherData: caseWeather({}) });
+  assert.doesNotMatch(html, /br-ot-sunrise/, 'no sunrise row at 13:00');
+  assert.doesNotMatch(html, /overnight|before dark|first light/, 'and no sun-window copy anywhere');
+  assert.match(html, /Sunset 20:40 — 7h 40m of light left/, 'the daylight countdown stays');
+});
+
+test('TripDialerCompanionCard: an unknown temperature omits the clause rather than printing "—°"', () => {
+  // The payload has no day block (pre-forecast boot): the window is still the
+  // card's news, but the temperatures are not known and are not invented.
+  const { html } = sunWindowHtml(SUN_DAY, BEFORE_RISE, { weatherData: { current: { temp: 6 } } });
+  assert.match(html, /Sunrise 06:14 — in 42m · best window to move is first light/,
+    'the window renders without the temperature clause');
+  assert.doesNotMatch(html, /° now,/);
+
+  // Neither number alone is enough — a window is never "6° now, —° high".
+  const { html: noNow } = sunWindowHtml(SUN_DAY, BEFORE_RISE, { weatherData: { days: [{ actualHigh: 24 }] } });
+  assert.match(noNow, /Sunrise 06:14 — in 42m · best window to move is first light/);
+  assert.doesNotMatch(noNow, /° now,/);
+});
+
+test('TripDialerCompanionCard: with no solar seam at all there is no sun window', () => {
+  const { html } = sunWindowHtml({ TripTimeAdvisor: undefined }, BEFORE_RISE, { weatherData: caseWeather({}) });
+  assert.doesNotMatch(html, /br-ot-sunrise/, 'no calculator ⇒ no window (never a guessed sunrise)');
+  assert.doesNotMatch(html, /br-ot-sun/, 'and no daylight row either');
 });

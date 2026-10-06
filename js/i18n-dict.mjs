@@ -1466,8 +1466,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.srcDeclared': 'chosen on the item',
     'widget.gearPack.loadmap.srcLayer': 'derived from its layer',
     'widget.gearPack.loadmap.srcDefault': 'a guess \u2014 no rule matched',
-    'widget.gearPack.loadmap.attachCap': 'On the outside',
-    'widget.gearPack.loadmap.attachSub': 'The four zones that hang off the body. Tap one to filter.',
     'widget.gearPack.loadmap.attEmpty': 'Nothing packed in this zone.',
     'widget.gearPack.loadmap.attManual': 'Nothing here \u2014 set a Pack zone on an item to use this pocket.',
     'widget.gearPack.loadmap.ofThe': 'of the',
@@ -2624,9 +2622,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.openMapFailed': 'Map unavailable right now — try again in a moment.',
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
-    'widget.activeTrip.tab.gearChecklist': 'Gear checklist',
     'widget.activeTrip.status.nextStop': 'Next Stop',
     'widget.activeTrip.tab.route': 'Route & Stops',
+    'widget.activeTrip.tab.gearChecklist': 'Gear checklist',
     'widget.activeTrip.tabs.all': 'All',
     'widget.activeTrip.route.stopsOne': '{n} stop',
     'widget.activeTrip.route.stopsMany': '{n} stops',
@@ -7994,8 +7992,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.srcDeclared': 'elegida en el objeto',
     'widget.gearPack.loadmap.srcLayer': 'derivada de su capa',
     'widget.gearPack.loadmap.srcDefault': 'una suposición \u2014 sin regla',
-    'widget.gearPack.loadmap.attachCap': 'Por fuera',
-    'widget.gearPack.loadmap.attachSub': 'Las cuatro zonas que cuelgan del cuerpo. Toca una para filtrar.',
     'widget.gearPack.loadmap.attEmpty': 'Nada preparado en esta zona.',
     'widget.gearPack.loadmap.attManual': 'Aquí no hay nada \u2014 define una Zona de mochila en un artículo para usar este bolsillo.',
     'widget.gearPack.loadmap.ofThe': 'de la',
@@ -8994,11 +8990,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elapsed': 'transcurrido',
     'widget.activeTrip.status.openMap': 'Abrir mapa completo',
     'widget.activeTrip.status.openMapFailed': 'El mapa no está disponible ahora mismo — inténtalo de nuevo en un momento.',
-    'widget.activeTrip.tab.gearChecklist': 'Lista de equipo',
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Próxima parada',
     'widget.activeTrip.tab.route': 'Ruta y paradas',
+    'widget.activeTrip.tab.gearChecklist': 'Lista de equipo',
     'widget.activeTrip.tabs.all': 'Todas',
     'widget.activeTrip.route.stopsOne': '{n} parada',
     'widget.activeTrip.route.stopsMany': '{n} paradas',

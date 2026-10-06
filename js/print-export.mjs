@@ -644,10 +644,16 @@
     if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
+    /* A plugin page may bring its OWN sheet (the Pack Load Map does — its page is
+       the map's markup, styled by the map's stylesheet), so the section carries
+       an optional `css` that is appended to the document's. */
+    var sectionCss = '';
     if (Array.isArray(pluginSections)) {
       for (var ps = 0; ps < pluginSections.length; ps++) {
         var sec = pluginSections[ps];
         if (!sec || !sec.html) continue;
+        var secSheet = _safeSheet(sec.css);
+        if (secSheet) sectionCss += '\n' + secSheet;
         sections += '<div class="section plugin-page" style="page-break-before:always;">' +
           (sec.title ? '<div class="section-head"><h2>' + _esc(sec.title) + '</h2></div>' : '') +
           sec.html +
@@ -660,7 +666,7 @@
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
       '<title>' + title + '</title>',
-      '<style>' + _buildStyles() + '</style>',
+      '<style>' + _buildStyles() + sectionCss + '</style>',
       '<\/head><body>',
       '<div class="report">',
       '<div class="notice no-print">📸 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
@@ -903,6 +909,111 @@
     }).join('') + '</table>';
   }
 
+  // ── Pack Load Map page (user request 2026-10) ────────────────────────
+  //
+  // The map's printable form. The map's OWN module renders it
+  // (`GearLoadMapWidget.mjs` → `loadMapPrintPayload`) because it owns both the
+  // renderer and the stylesheet, and this module — which owns every print
+  // document in the app — wraps that payload in a page. ONE method, so the map's
+  // own Export control, the gear-pack PDF and the composed trip pack cannot
+  // produce three different map pages (the reason the per-plugin pages below
+  // exist at all).
+  //
+  // TRUST BOUNDARY: `payload.html` and `payload.css` are the APP'S OWN markup and
+  // stylesheet — built by that module, with every user-controlled value already
+  // escaped at its own output boundary. They are inserted as markup/style on
+  // purpose: escaping them would print the tags. Everything metadata-shaped (the
+  // title) is escaped HERE.
+  //
+  // A sheet is never inserted when it contains `</style`: that would end the
+  // element early and spill the rest of the CSS into the page as visible text.
+  // The sheets are ours, so this can only fire on a bug — and it fails safe by
+  // dropping the sheet rather than by injecting it.
+  function _safeSheet(css) {
+    return (typeof css === 'string' && !/<\/style/i.test(css)) ? css : '';
+  }
+
+  /** The map's payload, taken from the map's own bridge. This is how a CLASSIC
+   *  inlined caller (the Packed Items Summary's Print / PDF, which cannot import
+   *  the ESM widget) reaches the same payload the ESM callers pass in. */
+  function _bridgeLoadMapPayload() {
+    try {
+      var g = (typeof window !== 'undefined') ? window.GearLoadMap : null;
+      if (g && typeof g.printPayload === 'function') return g.printPayload();
+    } catch (_) {}
+    return null;
+  }
+
+  /**
+   * Resolve a caller's `loadMap` argument into a payload, or null.
+   *   · a payload object  ({ title, css, html }) — what ESM callers pass;
+   *   · `true` — take it from the map's bridge (classic callers, and any caller
+   *     that would rather not import the widget);
+   *   · anything else, an EMPTY map, or a missing map module — null, so the
+   *     caller adds no page. A map of nothing is not an export.
+   */
+  function _resolveLoadMap(arg) {
+    var p = null;
+    if (arg && typeof arg === 'object' && typeof arg.html === 'string') p = arg;
+    else if (arg === true) p = _bridgeLoadMapPayload();
+    if (!p || !p.html || p.empty) return null;
+    return p;
+  }
+
+  /** The map page as ONE block, ready to embed in any report document.
+   *  `breakBefore` is the CALLER's decision: the composed trip pack already
+   *  breaks before every plugin page, and a second break inside it would print
+   *  a blank sheet. */
+  function _loadMapSectionHtml(payload, breakBefore) {
+    return '<div class="loadmap-page' + (breakBefore ? ' loadmap-break' : '') + '">' + payload.html + '</div>';
+  }
+
+  /**
+   * Build the standalone printable Pack Load Map document from the map's own
+   * payload. Returns '' when there is nothing to map.
+   */
+  function buildLoadMapPageHtml(payload) {
+    var p = _resolveLoadMap(payload);
+    if (!p) return '';
+    var title = p.title ? String(p.title) : _gt('print.loadmap.title', 'Pack Load Map');
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + _esc(title) + '</title>',
+      '<style>' + _buildStyles() + '\n' + _safeSheet(p.css) + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">🎒 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">🎒 ' + _esc(_gt('print.loadmap.badge', 'Pack Load Map')) + '</div>' +
+        '<div class="meta">' + _esc(_gt('print.loadmap.sub', 'WHERE EACH ITEM GOES')) + '</div>' +
+        '<h1>' + _esc(title) + '</h1></div>',
+      _loadMapSectionHtml(p, false),
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(_gt('print.loadmap.footer', 'Pack Load Map Export')) + '</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  /**
+   * Open the print dialog for the Pack Load Map (browser Save-as-PDF).
+   * `payload` is the map's own `loadMapPrintPayload(...)`, or `true` to take it
+   * from the map's bridge. Returns false when there is nothing to print or the
+   * print host is unavailable.
+   */
+  function openLoadMapPdf(payload) {
+    var p = _resolveLoadMap(payload);
+    if (!p) return false;
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var html = buildLoadMapPageHtml(p);
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) { _writeAndPrint(w, html); return true; }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openLoadMapPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   /**
    * Build the standalone printable FULL-journal HTML document from a
    * display-ready payload: { tripName, sub, days: [{ title, meta, rows,
@@ -1127,32 +1238,39 @@
 
   // Standalone gear-pack PDF (user request 2026-09): the gear pack widget's
   // own export, built by the SAME _gearPageBody renderer the trip pack uses.
-  function buildGearPageHtml(gear) {
+  //
+  // `opts.loadMap` (user request 2026-10) appends the Pack Load Map as its own
+  // page — the gear summary answers what is in the bag, and the map answers WHERE
+  // it goes, which is the second half of the same question. Accepts a payload or
+  // `true` for "take it from the map's bridge" (see `_resolveLoadMap`).
+  function buildGearPageHtml(gear, opts) {
     var body = _gearPageBody(gear);
+    var map = _resolveLoadMap(opts && opts.loadMap);
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
       '<title>Gear Pack</title>',
-      '<style>' + _buildStyles() + '</style>',
+      '<style>' + _buildStyles() + (map ? '\n' + _safeSheet(map.css) : '') + '</style>',
       '<\/head><body>',
       '<div class="report">',
       '<div class="notice no-print">🎒 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero"><div class="hero-activity">🎒 Gear Pack</div><div class="meta">GEAR CHECKLIST</div><h1>Gear Pack</h1></div>',
       body || '<p>No gear packed to export yet.</p>',
+      map ? _loadMapSectionHtml(map, true) : '',
       '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Gear Pack Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
 
-  function openGearPdf(gear) {
+  function openGearPdf(gear, opts) {
     try {
       if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
       var w = null;
       try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
       if (w) {
-        _writeAndPrint(w, buildGearPageHtml(gear));
+        _writeAndPrint(w, buildGearPageHtml(gear, opts));
         return true;
       }
-      return _printInHiddenIframe(buildGearPageHtml(gear));
+      return _printInHiddenIframe(buildGearPageHtml(gear, opts));
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openGearPdf failed:', e && e.message); } catch (_) {}
       return false;
@@ -1198,8 +1316,10 @@
    * the summary stats page followed by ONE page per plugin that was used
    * during the trip (journal / gear pack / pitch). Each page reuses the
    * SAME renderer as that plugin's standalone export, so every plugin keeps
-   * a single source of truth for its PDF. pack = { journal?, gear?, pitch? }.
-   * Returns true when a print window/iframe opened.
+   * a single source of truth for its PDF. pack = { journal?, gear?, pitch?,
+   * loadMap? } — `loadMap` is the Pack Load Map payload (or `true` to take it
+   * from the map's bridge), and it becomes a page of its own. Returns true when
+   * a print window/iframe opened.
    */
   function openTripPackPdf(mission, pack) {
     pack = pack || {};
@@ -1218,6 +1338,20 @@
       if (gearBody) pluginSections.push({ title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
       var pitchBody = _pitchPageBody(pack.pitch);
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
+      /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
+         are the same question and the map is the half a table cannot answer. Its
+         own sheet travels with the section (see `buildReportHtml`), so the page
+         is laid out by the map's stylesheet rather than by an approximation. */
+      if (pack.loadMap) {
+        var mapPayload = _resolveLoadMap(pack.loadMap);
+        if (mapPayload) {
+          pluginSections.push({
+            title: _gt('print.loadmap.title', 'Pack Load Map'),
+            html: _loadMapSectionHtml(mapPayload, false),
+            css: mapPayload.css
+          });
+        }
+      }
       return openTripReport(mission, pluginSections);
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}
@@ -1232,6 +1366,8 @@
     buildJournalHtml: buildJournalHtml,
     buildGearPageHtml: buildGearPageHtml,
     openGearPdf: openGearPdf,
+    buildLoadMapPageHtml: buildLoadMapPageHtml,
+    openLoadMapPdf: openLoadMapPdf,
     buildPitchPageHtml: buildPitchPageHtml,
     openPitchPdf: openPitchPdf,
     openTripPackPdf: openTripPackPdf

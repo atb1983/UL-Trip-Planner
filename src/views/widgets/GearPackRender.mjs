@@ -87,6 +87,22 @@ function _recBadge(reason) {
  * @param {object} g — the merged row (`_ghost`, `_must`, `_badge`).
  * @returns {{html: string, cls: string}}
  */
+/**
+ * The derived hydration row's badge — ONE builder for the checklist row and the
+ * summary row, because the two print the same fact about the same row.
+ *
+ * It NAMES the plan the amounts come from instead of saying AUTO (user: "rename
+ * the badge from auto to Hydration / nutrition"): the word AUTO described the
+ * MECHANISM, and this row's reader wants to know which side card is speaking for
+ * it. The tooltip still states that the amounts are plan-calculated and the row
+ * itself is packed by the user.
+ */
+function _hydrationBadgeHtml() {
+  return '<span class="gp-badge gp-badge-auto" title="' +
+    _esc(_tR('widget.gearpack.badge.hydrationTip', 'Calculated from your Hydration & Nutrition plan — amounts follow the side card; tick the row to pack it')) +
+    '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
+}
+
 function _packedRowBadges(g) {
   var row = g || {};
   // The ghost reason is resolved ONLY for a ghost row. The first version resolved
@@ -114,6 +130,12 @@ function _packedRowBadges(g) {
       html: (tiered ? _recBadge(ghostReason) : '') + notInCloset,
       cls: ' gp-item-missing'
     };
+  }
+  // A derived row wears its own badge here too, so the summary NAMES the rows the
+  // plan calculated instead of listing them bare. Exclusive, exactly as in the
+  // checklist row render: these rows never fall through to the tier chain.
+  if (row._derivedHydration) {
+    return { html: _hydrationBadgeHtml(), cls: '' };
   }
   // Both engine tiers land on the same badge. An untiered row (the user's own
   // gear, no engine verdict) still gets no badge: this removes a severity, it
@@ -352,74 +374,40 @@ function _tierWord(which) {
     return lines.join('\n');
   }
 
-  // Wire the shared summary's Copy action inside `root`. Bound by delegated
+  // Wire the shared summary's Export action inside `root`. Bound by delegated
   // click on the modal itself, so a surface that re-renders its markup (or
-  // teleports the overlay to <body>) never needs re-binding. `getText` supplies
-  // the copy payload; when omitted the text is read back from the rendered
-  // modal, which keeps the clipboard equal to the view.
+  // teleports the overlay to <body>) never needs re-binding. `gear` supplies the
+  // rows to export: the caller passes the SAME list it handed
+  // `_buildPackSummaryModalHtml`, so the document cannot describe a pack the
+  // modal didn't.
   function _wirePackSummaryActions(root, opts) {
     if (!root || typeof root.addEventListener !== 'function') return;
     opts = opts || {};
     root.addEventListener('click', function (e) {
       var t = e && e.target;
       if (!t || typeof t.closest !== 'function') return;
-      if (t.closest('[data-gp-summary-copy]')) {
-        if (typeof e.preventDefault === 'function') e.preventDefault();
-        // The DOM read-back fallback needs the modal, and only this branch does.
-        var modal = typeof root.querySelector === 'function' ? root.querySelector('.pack-summary-modal') : null;
-        var text = typeof opts.getText === 'function' ? opts.getText() : _summaryModalText(modal);
-        if (!text) return;
-        var done = function () {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_tR('widget.gearpack.toastChecklistCopied', '📋 Checklist copied to clipboard!'));
-          }
-        };
-        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          try {
-            var pr = navigator.clipboard.writeText(text);
-            if (pr && typeof pr.then === 'function') pr.then(done, function () {});
-            else done();
-            return;
-          } catch (_) {}
+      if (!t.closest('[data-gp-summary-pdf]')) return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      var gear = typeof opts.gear === 'function' ? opts.gear() : opts.gear;
+      if (!Array.isArray(gear)) gear = [];
+      // The DOCUMENT is PrintExport's (`buildGearPageHtml`/`openGearPdf`) — the
+      // same renderer the gear pack panel's export and the composed trip pack use —
+      // reached through its bridge so this module imports neither the builder nor
+      // the Load Map. `loadMap: true` asks the map for its own payload (its
+      // renderer, its stylesheet) and an empty pack adds no page at all.
+      var opened = false;
+      try {
+        if (typeof window !== 'undefined' && window.PrintExport && typeof window.PrintExport.openGearPdf === 'function') {
+          opened = window.PrintExport.openGearPdf(gear, { loadMap: true });
         }
-        // execCommand fallback for non-secure contexts / older engines.
-        try {
-          var ta = window.document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          window.document.body.appendChild(ta);
-          ta.select();
-          window.document.execCommand('copy');
-          window.document.body.removeChild(ta);
-          done();
-        } catch (_) {}
+      } catch (_) { /* an export that cannot open must not take the modal down with it */ }
+      if (!opened && typeof window !== 'undefined' && typeof window.print === 'function') {
+        try { window.print(); } catch (_) {}
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast(_tR('widget.gearpack.pdfHint', '🖨️ Use the print dialog to save as PDF.'), 'info'); } catch (_) {}
       }
     });
-  }
-
-  // Text of an already-rendered shared modal, for callers that don't hold the
-  // model. Reads the visible rows so the clipboard matches the view.
-  function _summaryModalText(modal) {
-    if (!modal || typeof modal.querySelectorAll !== 'function') return '';
-    var head = modal.querySelector('.summary-modal-title > span');
-    var lines = ['--- ' + ((head && head.textContent) || 'PACK LIST').replace(/^\uD83C\uDF92\s*/, '') + ' ---'];
-    var secs = modal.querySelectorAll('.summary-cat-section');
-    for (var s = 0; s < secs.length; s++) {
-      var h = secs[s].querySelector('.summary-cat-head');
-      lines.push('');
-      lines.push('[' + String((h && h.textContent) || '').trim() + ']');
-      var rows = secs[s].querySelectorAll('.summary-item-row');
-      for (var r = 0; r < rows.length; r++) {
-        var name = rows[r].querySelector('.gp-c-name, .sum-item-left span');
-        var role = rows[r].querySelector('.sum-role-badge');
-        var wt = rows[r].querySelector('.gp-c-wt');
-        lines.push('[x] ' + String((name && name.textContent) || '').trim() +
-          (role ? ' (' + String(role.textContent).trim() + (wt ? ', ' + String(wt.textContent).trim() : '') + ')' : ''));
-      }
-    }
-    return lines.join('\n');
   }
 
   // Canonical packed-items modal body. The Gear Checklist and Gear Weight
@@ -450,21 +438,22 @@ function _tierWord(which) {
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
       '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
       metrics + '<div class="summary-modal-body">' + body + '</div>' +
-      // Footer actions. Copy Checklist is NOT optional chrome here — a pack
-      // summary you cannot take off the device is half a feature, and this modal
-      // is the one a user opens mid-trail to read what they are carrying (user
-      // report: the Active Trip summary offered only "Done"). It acts on the SAME
-      // model this modal rendered, so the copied text can never state something
-      // the view didn't.
+      // Footer actions. An export is NOT optional chrome here — a pack summary you
+      // cannot take off the device is half a feature, and this modal is the one a
+      // user opens mid-trail to read what they are carrying (user report: the
+      // Active Trip summary offered only "Done").
       //
-      // Print / PDF was here too and is GONE on user request: the standalone
-      // document it built re-themed the dark modal for paper, and a placeholder
-      // (ghost) row was the half that never survived the trip — the export is
-      // not offered rather than offered wrong. The Gear Optimizer's own
-      // simulator summary keeps its separate Print / PDF, which renders from its
-      // own rows; the checklist/weight modal has no print path left to mislead.
+      // EXPORT PDF REPLACES the Copy Checklist control (user request), and it is
+      // not the withdrawn print path returning: that one re-themed THIS dark modal
+      // for paper and lost the placeholder rows on the way. The document is
+      // PrintExport's own, rendered from the rows the caller handed this modal — so
+      // the page states the pack the user is looking at, ghosts included, on paper
+      // that was never the modal. It carries the Pack Load Map as a second page:
+      // the list says WHAT is packed and the map says WHERE it goes. The Gear
+      // Optimizer's own simulator summary keeps its separate Print / PDF, which
+      // renders from its own rows.
       '<div class="summary-modal-footer"><div style="display:flex; gap:8px;">' +
-        '<button type="button" class="gop-mcp-btn" data-gp-summary-copy style="max-width:140px;">📋 ' + _tR('widget.gearpack.copyChecklist', 'Copy Checklist') + '</button>' +
+        '<button type="button" class="gop-mcp-btn" data-gp-summary-pdf style="max-width:140px;" aria-label="' + _esc(_tR('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) + '">📄 ' + _tR('widget.gearpack.exportPdf', 'Export PDF') + '</button>' +
       '</div>' +
       '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" ' + closeAttr + ' style="max-width:100px;">' + _tR('widget.gearpack.done', 'Done') + '</button></div></div>';
   }
@@ -1330,7 +1319,7 @@ function _tierWord(which) {
         var badgeHtml = '';
         var tierCls = '';
         if (g._derivedHydration) {
-          badgeHtml = '<span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan \u2014 amounts follow the side card; tick the row to pack it">AUTO</span>';
+          badgeHtml = _hydrationBadgeHtml();
           tierCls = ' gp-item-auto';
         }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the

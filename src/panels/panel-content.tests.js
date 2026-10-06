@@ -1095,7 +1095,7 @@ async function runTests() {
         'no contact → blocker is the emergency contact');
       // A partial score is never labelled "Ready" (user report: 60% Ready with
       // a serious hazard still to acknowledge) — it states what is outstanding.
-      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 checks to review') !== -1,
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 check to review') !== -1,
         'no contact → readiness caps at 80% and names the one outstanding pillar (identical to the widget)');
     }
 
@@ -1153,7 +1153,7 @@ async function runTests() {
       }));
       win.atHazardsNeedAcknowledgement = () => true;
       const html = win.BriefingPanel.getContent({});
-      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 checks to review') !== -1,
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% · 1 check to review') !== -1,
         'hazards unacknowledged → readiness caps at 80% and names the outstanding review (identical to the widget)');
       t.assert(html.indexOf('Review serious hazards') !== -1,
         'hazards unacknowledged → blocker names the pending hazard review');
@@ -1281,7 +1281,7 @@ async function runTests() {
     //     pending hazard review (identical to the widget's weather pillar).
     win.atHazardsNeedAcknowledgement = () => true;
     win.dispatchEvent('at:confirm-state-changed');
-    t.assert(slot.innerHTML.indexOf('80% · 1 checks to review') !== -1
+    t.assert(slot.innerHTML.indexOf('80% · 1 check to review') !== -1
       && slot.innerHTML.indexOf('100% Ready') === -1,
       'confirm-state event: readiness caps at 80% and never says Ready (weather pillar not green)');
     t.assert(slot.innerHTML.indexOf('Review serious hazards') !== -1,
@@ -15863,6 +15863,42 @@ async function runTests() {
         'and exports no optional-column stretch the matrix never showed');
       t.assert(printDocument.indexOf('Rapha') !== -1 && printDocument.indexOf('summary-item-brand') !== -1,
         'Print/PDF keeps item brands in the export');
+
+      // The Pack Load Map page (user request 2026-10: the map "needs to be
+      // exportable to PDF … when we export the gear summary pdf"). The section
+      // comes from the map's OWN module through the `window.GearLoadMap` bridge —
+      // this panel is an inlined include and cannot import the widget — and the
+      // payload is requested with the SIMULATOR population, so the printed map
+      // describes the pack the summary beside it describes.
+      t.assert(printDocument.indexOf('glm-plate') === -1,
+        'no map page when the map module is not loaded — the summary still prints');
+      const mapRequests = [];
+      win.GearLoadMap = {
+        printPayload(over) {
+          mapRequests.push(over);
+          return { title: 'Pack Load Map', css: '.glm-plate{background:#0b1220;}', html: '<section class="glm-plate">MAP-PAGE</section>', empty: false };
+        },
+      };
+      printDocument = '';
+      win.GearOptimizerPanel.printPackSummary();
+      t.assert(printDocument.indexOf('MAP-PAGE') !== -1,
+        'the summary document now carries the Pack Load Map page');
+      t.assert(printDocument.indexOf('.glm-plate{background:#0b1220;}') !== -1
+        && printDocument.indexOf('</style>') !== -1,
+        'with the map’s own sheet inside the document’s <style>');
+      t.assert(printDocument.indexOf('loadmap-page loadmap-break') !== -1,
+        'and the map starts on its own sheet, after the summary');
+      t.assert(mapRequests.length === 1 && mapRequests[0]
+        && Array.isArray(mapRequests[0].rows),
+        'the map is handed an EXPLICIT population (the simulator’s), not asked to read the checklist');
+
+      // A bridge that returns nothing (or an empty projection) adds no page.
+      win.GearLoadMap = { printPayload: () => ({ title: 'x', css: '', html: '<i>x</i>', empty: true }) };
+      printDocument = '';
+      win.GearOptimizerPanel.printPackSummary();
+      t.assert(printDocument.indexOf('loadmap-page') === -1 && printDocument.indexOf('Rapha') !== -1,
+        'an empty map adds no page and never displaces the summary');
+      delete win.GearLoadMap;
     }
 
     // 3c. The modal body is the FLEX SCROLL REGION: the shared shell is

@@ -37,6 +37,10 @@ function loadPrintExport(overrides) {
   if (overrides.open) win.open = overrides.open;
   if (overrides.alert) win.alert = overrides.alert;
   if (overrides.globalT) win.globalT = overrides.globalT;
+  /* The map's own bridge (`window.GearLoadMap`, attached by the widget module).
+     `loadMap: true` resolves a payload through it, so a test of that path needs
+     to stand the bridge up the way the widget does. */
+  if (overrides.gearLoadMap) win.GearLoadMap = overrides.gearLoadMap;
   vm.createContext(sb);
   vm.runInContext(src, sb);
   return win.PrintExport;
@@ -435,6 +439,120 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
   PEW3.openTripPackPdf(liveMission, {});
   assert(t, written.indexOf('Gear Pack') === -1 && written.indexOf('Campsite Pitch Guide') === -1,
     'no plugin sections when no plugin data is provided');
+});
+
+// ── The Pack Load Map page: one payload, three documents (2026-10) ────────
+group('buildLoadMapPageHtml / openLoadMapPdf: the map as a shareable page', (t) => {
+  /* The PAYLOAD is the map module's own (`GearLoadMapWidget.loadMapPrintPayload`
+     — its markup, its stylesheet). This suite owns the DOCUMENT side: that the
+     payload is embedded as markup + style rather than escaped, that an empty map
+     adds no page anywhere, and that a sheet can never close the <style> element
+     it is written into. */
+  const payload = {
+    title: 'Pack Load Map — GG Mariposa <60>',
+    css: '.glm-plate{background:#0b1220;} .glm-print .glmpack-hud{display:none;}',
+    html: '<section class="glm-plate"><p>Sleeping Quilt</p></section>',
+    empty: false,
+  };
+
+  const page = PE.buildLoadMapPageHtml(payload);
+  assert(t, page.indexOf('<!DOCTYPE html>') === 0 && page.indexOf(payload.html) > -1,
+    'the standalone document carries the map as MARKUP');
+  assert(t, page.indexOf('.glm-plate{background:#0b1220;}') > -1, 'and the map’s OWN sheet');
+  assert(t, page.indexOf('&lt;section') === -1, 'the map markup is never escaped into the page as text');
+  assert(t, page.indexOf('&lt;60&gt;') > -1,
+    'while the TITLE — which is a string, not markup — is escaped');
+  assert(t, /<style>[\s\S]*\.glm-plate\{background:#0b1220;\}[\s\S]*<\/style>/.test(page),
+    'the map’s sheet lands inside <style>, where a sheet belongs — not in the body');
+  assert(t, page.indexOf('@page') > -1, 'and the document keeps the report’s own page setup');
+
+  // An empty map is not an export, anywhere.
+  const emptyPayload = Object.assign({}, payload, { empty: true });
+  assert(t, PE.buildLoadMapPageHtml(emptyPayload) === '', 'an EMPTY map builds no document');
+  assert(t, PE.buildLoadMapPageHtml(null) === '' && PE.buildLoadMapPageHtml(undefined) === '',
+    'and neither does a missing one');
+  const { open, fakeWin } = makeOpenStub();
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  assert(t, PEW.openLoadMapPdf(emptyPayload) === false, 'openLoadMapPdf refuses an empty map');
+
+  // A sheet that would end the <style> element is dropped, never injected.
+  const hostile = PE.buildLoadMapPageHtml(Object.assign({}, payload, { css: 'a{}</style><script>bad()<\/script>' }));
+  assert(t, hostile.indexOf('<script>bad') === -1, 'a `</style` inside a sheet cannot close the element');
+  assert(t, hostile.indexOf('<p>Sleeping Quilt</p>') > -1, 'and the map itself still renders');
+
+  // The print trigger.
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  let written = '';
+  fw2.document.write = (s) => { written = s; };
+  const PEW2 = loadPrintExport({ units: UnitsMetric, open: open2 });
+  assert(t, PEW2.openLoadMapPdf(payload) === true, 'openLoadMapPdf opens the print window');
+  assert(t, written.indexOf(payload.html) > -1, 'and writes the map document into it');
+  if (fw2.cb) { fw2.cb(); fw2.cb(); }
+  assert(t, fw2.printed === true, 'then fires the print dialog');
+
+  // `true` = take the payload from the map's bridge (the classic callers' route).
+  const bridgeWin = { printPayload: () => payload };
+  const PEB = loadPrintExport({ units: UnitsMetric, gearLoadMap: bridgeWin });
+  assert(t, PEB.buildLoadMapPageHtml(true).indexOf(payload.html) > -1,
+    '`true` resolves the payload from window.GearLoadMap');
+  const PEB0 = loadPrintExport({ units: UnitsMetric });
+  assert(t, PEB0.buildLoadMapPageHtml(true) === '' && PEB0.openLoadMapPdf(true) === false,
+    'a missing map module (or a bridge that throws) is not an error');
+  const PEBThrow = loadPrintExport({ units: UnitsMetric, gearLoadMap: { printPayload: () => { throw new Error('nope'); } } });
+  assert(t, PEBThrow.openLoadMapPdf(true) === false, 'a throwing bridge is caught too');
+
+  assert(t, typeof PE.buildLoadMapPageHtml === 'function' && typeof PE.openLoadMapPdf === 'function',
+    'both are exposed on window.PrintExport');
+});
+
+group('the gear summary PDF and the composed trip pack both carry the map', (t) => {
+  const payload = {
+    title: 'Pack Load Map',
+    css: '.glm-plate{background:#0b1220;}',
+    html: '<section class="glm-plate"><p>Sleeping Quilt</p></section>',
+    empty: false,
+  };
+  const gear = [{ name: 'Tent', category: 'sleep', weight: 1200 }];
+
+  // 1. The gear summary's own document.
+  const withMap = PE.buildGearPageHtml(gear, { loadMap: payload });
+  assert(t, withMap.indexOf('Tent') > -1 && withMap.indexOf(payload.html) > -1,
+    'the gear summary page gains the load-map page');
+  assert(t, withMap.indexOf('Tent') < withMap.indexOf(payload.html),
+    'the list of what is packed comes first, the map of where it goes after it');
+  assert(t, withMap.indexOf('.glm-plate{background:#0b1220;}') > -1, 'with the map’s own sheet');
+  assert(t, /loadmap-break/.test(withMap), 'and the map starts on its own sheet');
+  const withoutMap = PE.buildGearPageHtml(gear);
+  assert(t, withoutMap.indexOf('glm-plate') === -1,
+    'a caller that does not ask for the map gets exactly the page it always got');
+  assert(t, PE.buildGearPageHtml(gear, { loadMap: { html: 'x', empty: true } }).indexOf('glm-plate') === -1,
+    'an empty map adds no page to the gear summary either');
+
+  // 2. The composed trip pack.
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  PEW.openTripPackPdf(liveMission, { gear: gear, loadMap: payload });
+  assert(t, written.indexOf(payload.html) > -1, 'the composed trip pack carries the map page');
+  assert(t, written.indexOf('.glm-plate{background:#0b1220;}') > -1,
+    'with its sheet merged into the document’s <style> — a section cannot bring CSS by itself');
+  const mapAt = written.indexOf('loadmap-page');
+  const before = written.slice(Math.max(0, mapAt - 140), mapAt);
+  assert(t, mapAt > -1 && before.indexOf('plugin-page') > -1,
+    'the map page IS a plugin page (one break before it, like every other plugin page)');
+  assert(t, before.indexOf('Pack Load Map') > -1, 'and the section is titled as the page it holds');
+  assert(t, written.indexOf('loadmap-break') === -1,
+    'and no SECOND break inside it — that would print a blank sheet');
+
+  // 3. A pack with no map is unchanged.
+  const { open: o2, fakeWin: fw2 } = makeOpenStub();
+  let plain = '';
+  fw2.document.write = (s) => { plain = s; };
+  const PEW2 = loadPrintExport({ units: UnitsMetric, open: o2 });
+  PEW2.openTripPackPdf(liveMission, { gear: gear });
+  assert(t, plain.indexOf('glm-plate') === -1 && plain.indexOf('Gear Pack') > -1,
+    'no map page when the pack asks for none');
 });
 
 // ── Two renderers, one conversion; and a key is not a translation ────────

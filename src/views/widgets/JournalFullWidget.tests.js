@@ -65,9 +65,14 @@ const IMPORT_STUBS = {
   _gpGetPackedState: function () { return {}; },
   _gpGetGearItems: function () { return []; },
   _gpPackedKeySet: function () { return {}; },
-  _gpNormGearName: function (n) { return String(n == null ? '' : n).toLowerCase().trim(); },
+  // The REAL normalizer's shape — lowercase, non-alphanumerics dropped. A stub
+  // that only lowercases answers `puffy jacket 🧥` and `Puffy Jacket` with two
+  // different keys, so a card that compares names would pass here and miss the
+  // item in the app.
+  _gpNormGearName: function (n) { return String(n == null ? '' : n).toLowerCase().replace(/[^a-z0-9]/g, ''); },
   _gpGearRowWeight: function () { return 0; },
   _gpGetUsedState: function () { return {}; },
+  _gpMergeGhostRows: function () {},
 };
 
 /** Every local name the source imports — the ALIAS wherever one is declared. */
@@ -192,9 +197,15 @@ async function runTests() {
     // journal-only export (_jfExportJournalPdf) as the journal plugin's own.
     t.assert(/function _jfExportTripPackPdf/.test(mjsSrc) && /_jfPackMission/.test(mjsSrc),
       'summary export builds a composed trip-pack (mission + journal + gear + pitch)');
+    // …and the Pack Load Map page (user request 2026-10): `loadMap` follows the
+    // GEAR page's own gate, because a map of "where the gear goes" beside a gear
+    // page the trip left out would answer for a list the document does not
+    // contain. `true` resolves the payload from the map's own module.
     t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
-      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload })') !== -1,
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload })') !== -1,
       'composed export passes gated journal + gear + pitch to the shared pack renderer');
+    t.assert(mjsSrc.indexOf('var loadMapPayload = gearPayload ? true : null;') !== -1,
+      'and the load-map page is gated on the gear page it belongs to');
     t.assert(mjsSrc.indexOf('_jfExportJournalPdf(state, trip)') !== -1 && mjsSrc.indexOf('openJournalPdf') !== -1,
       'journal-only export retained as the journal plugin\'s own PDF path');
 
@@ -229,18 +240,53 @@ async function runTests() {
       { name: 'Ridgeline', category: 'Shelter ⛺', weight: 900 },
       { name: 'Down Parka', category: 'Clothing 🧥', weight: 450 },
     ];
+    // The pack's OWN normalized index, as `_packedKeySet` builds it: only the
+    // rows that are `true`, keyed by the normalized name.
+    const packedKeys = (map) => {
+      const set = {};
+      Object.keys(map || {}).forEach((k) => {
+        if (map[k] !== true) return;
+        const n = String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (n) set[n] = true;
+      });
+      return set;
+    };
 
-    // 1. The archive wins when it has a record — a finished trip's pack is what
-    //    its record says.
+    // 1. Neither a record nor a checklist — the honest empty card.
     const archived = gearStubs({
       _gpGetGearItems: function () { return []; },
       _gpGetPackedState: function () { return {}; },
     });
-    // 2. With no record, the pack's OWN state answers, through its seams.
+    // 2. With no record, the pack's OWN state answers, through its seams, and the
+    //    item list enriches the rows with their real category and weight.
     const live = gearStubs({
       _gpGetGearItems: function () { return items; },
       _gpGetPackedState: function () { return { 'kestrel 28': true, ridgeline: true, 'down parka': true }; },
-      _gpPackedKeySet: function () { return { 'kestrel 28': true, ridgeline: true, 'down parka': true }; },
+      _gpPackedKeySet: function (map) { return packedKeys(map); },
+      _gpGearRowWeight: function (it) { return Number(it && it.weight) || 0; },
+      _gpGetUsedState: function () { return { 'down parka': false }; },
+    });
+    // 3. THE REPORTED CASE (user: "it always shows this even if I did packed some
+    //    items"): the checklist is filled and the item list is EMPTY — no plan,
+    //    nothing in the closet — which is the shape the card's old intersection
+    //    read threw away. One row is a GHOST, which only the pack's own merge can
+    //    name (it has no closet twin), and one is flagged unused.
+    const liveNoUniverse = gearStubs({
+      _gpGetGearItems: function () { return []; },
+      _gpGetPackedState: function () { return { 'Kestrel 28': true, 'Trail Butter 🥜': true }; },
+      _gpPackedKeySet: function (map) { return packedKeys(map); },
+      _gpMergeGhostRows: function (list) {
+        list.push({ name: 'Trail Butter 🥜', category: 'Food 🍫', weight: 130 });
+      },
+      _gpGearRowWeight: function (it) { return Number(it && it.weight) || 0; },
+      _gpGetUsedState: function () { return { 'kestrel 28': false, 'trail butter': true }; },
+    });
+    // 4. A finished trip WITH a record: the record is the pack, and today's
+    //    checklist must never be substituted for it.
+    const archivedRecord = gearStubs({
+      _gpGetGearItems: function () { return items; },
+      _gpGetPackedState: function () { return { 'Live Only Item': true }; },
+      _gpPackedKeySet: function (map) { return packedKeys(map); },
       _gpGearRowWeight: function (it) { return Number(it && it.weight) || 0; },
       _gpGetUsedState: function () { return { 'down parka': false }; },
     });
@@ -252,8 +298,17 @@ async function runTests() {
       '…and weights its rows through gearRowWeight, the same estimator the pack and the weight card use');
     t.assert(/Dead weight/.test(src) && /_gpGetUsedState\(\)/.test(src),
       'the card states the dead weight, read from the used-state the toggle writes');
+    t.assert(/_gpMergeGhostRows\(/.test(src),
+      '…after merging the ghost rows, so a recommendation packed from the pack keeps its category and weight');
     t.assert(/jfd-gear-src/.test(src),
       '…and says the rows came from the current checklist, because this tab also serves finished trips');
+    // The row set is the CHECKLIST, not its intersection with the pack's item
+    // list. This is the shape the user's bug lived in: a walk over the universe
+    // that kept only ticked names, so an unresolved universe deleted every row.
+    t.assert(/for \(var _pk in _livePacked\)/.test(src),
+      'the row set is built by walking the pack\'s own packed map');
+    t.assert(!/for \(var _li = 0; _li < _universe\.length/.test(src),
+      '…and not by walking the item list and filtering on `_liveKeys` (the intersection that erased a filled checklist)');
     // The empty state is a class now, not an inline `style` attribute that no
     // stylesheet can restyle and no locale can translate.
     t.assert(!/style="font-size:11px;color:var\(--text-tertiary/.test(src),
@@ -265,7 +320,18 @@ async function runTests() {
     // shape alone is the weak kind of assertion: disabling either new branch
     // (`if (false)`) leaves every string in the file in place and a shape-only
     // suite green. These two assertions read the OUTPUT.
-    const renderGearTab = (stubs) => {
+    // Reads ONE row out of the rendered list — naming what a row carries is the
+    // claim these assertions make, and a regex over the whole document cannot
+    // tell two adjacent rows apart.
+    const rowFor = (html, name) => {
+      const rows = html.split('<div class="jfd-gear-row');
+      const cell = '<span class="jfd-gear-name">' + name + '</span>';
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].indexOf(cell) !== -1) return rows[i];
+      }
+      return '';
+    };
+    const renderGearTab = (stubs, props) => {
       const sb = buildSandbox({ localStorage: { plugin_journal: 'true' } });
       // BOTH places, and the reason is worth stating: the module reads these as
       // BARE identifiers (`_gpGetPackedState()`), which a vm context resolves on
@@ -279,7 +345,7 @@ async function runTests() {
       const slot = buildMockSlot();
       // `tab: 'gear'` + a trip record = the historical Gear Packed tab, and it is
       // plugin-gated (`_gearOn`), which defaults on.
-      sb.window.mountJournalFull(slot, { trip: { id: 't1', origin: 'Sierra' }, tab: 'gear' });
+      sb.window.mountJournalFull(slot, props || { trip: { id: 't1', origin: 'Sierra' }, tab: 'gear' });
       return slot._innerHTML || '';
     };
 
@@ -291,14 +357,54 @@ async function runTests() {
       '…and no longer claims the trip recorded no gear list');
     t.assert(/Down Parka/.test(liveHtml) && /Dead weight/.test(liveHtml),
       '…including the item the user marked unused, under the dead-weight line');
+    t.assert(/Backpack/.test(liveHtml) && /1100 g/.test(liveHtml),
+      '…with the category and weight the item list resolves for the row');
+    t.assert(/jfd-gear-dw-tag/.test(rowFor(liveHtml, 'Down Parka')),
+      '…and the unused row itself carries the dead-weight mark');
     t.assert(/jfd-gear-src/.test(liveHtml),
       '…and says the rows came from the current checklist rather than the trip record');
+
+    // (a2) The reported case: a filled checklist the item list cannot resolve at
+    //      all, plus a ghost. Every packed name is a row; the unresolved one keeps
+    //      its own spelling, and the ghost takes the category the pack merged in.
+    const noUniverseHtml = renderGearTab(liveNoUniverse);
+    t.assert(!/No gear list recorded/.test(noUniverseHtml),
+      'a filled checklist with an empty item list no longer reports "no gear list recorded"');
+    t.assert(/Kestrel 28/.test(noUniverseHtml) && /Trail Butter/.test(noUniverseHtml),
+      '…both the closet name and the ghost-packed row are listed');
+    t.assert(/2 items/.test(noUniverseHtml),
+      '…and the chip counts the checklist, not the item list');
+    t.assert(/Food/.test(noUniverseHtml),
+      '…with the ghost\'s own category from the pack\'s merge');
+    t.assert(/jfd-gear-dw-tag/.test(rowFor(noUniverseHtml, 'Kestrel 28')),
+      'the item flagged unused is marked IN the list, not only counted above it');
+    t.assert(!/jfd-gear-dw-tag/.test(rowFor(noUniverseHtml, 'Trail Butter')),
+      '…and the item the user marked USED is not marked as dead weight');
+    t.assert(/jfd-gear-dw-names">[^<]*Kestrel 28/.test(noUniverseHtml),
+      '…and the dead-weight line names it');
+    t.assert(!/jfd-gear-dw-names">[^<]*Trail Butter/.test(noUniverseHtml),
+      '…while the used item stays out of that line');
 
     // (b) A record wins over the live checklist — a finished trip's pack is what
     //     its record says, and today's checklist must never overwrite history.
     const archivedHtml = renderGearTab(archived);
     t.assert(/No gear list recorded/.test(archivedHtml),
       'with neither a record nor a checklist the card still says so honestly');
+
+    const recordHtml = renderGearTab(archivedRecord, {
+      trip: {
+        id: 't9',
+        totalList: [{ name: 'Recorded Tent', category: 'Shelter', weight: 1400 }],
+        missionParams: { totalList: [{ name: 'Recorded Tent', category: 'Shelter', weight: 1400 }] },
+      },
+      tab: 'gear',
+    });
+    t.assert(/Recorded Tent/.test(recordHtml),
+      'a trip whose record carries a gear list lists THAT list');
+    t.assert(!/Live Only Item/.test(recordHtml),
+      '…and never today\'s checklist over a finished trip\'s record');
+    t.assert(!/jfd-gear-src/.test(recordHtml),
+      '…without claiming the rows came from the live checklist');
   });
 
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {

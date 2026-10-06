@@ -464,6 +464,24 @@
   border-color: rgba(239, 68, 68, 0.45);
   color: var(--critical, #ef4444);
 }
+/* Sunrise window: the cool-hours OPPORTUNITY, not a deadline — so it takes the
+   card's own accent (dawn gold → indigo) instead of the daylight warning
+   amber, and it reads as the positive counterpart of .br-ot-sun rather than a
+   second alarm. Same geometry as the daylight row on purpose: the two are the
+   same kind of statement, one at each end of the day. */
+.br-ot-sunrise {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 9px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.11), rgba(129, 140, 248, 0.10));
+  border: 1px solid rgba(129, 140, 248, 0.30);
+  color: var(--text-primary, #f8fafc);
+}
 /* A trail cell is a CONTROL (it opens a panel), so it takes the cell's own
    button reset rather than the global one, plus a visible hover/focus ring. */
 .br-tp-cell--action {

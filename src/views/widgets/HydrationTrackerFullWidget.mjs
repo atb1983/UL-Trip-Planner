@@ -163,16 +163,27 @@
     }
   }
 
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var out = fallback || key;
     try {
       var dict = typeof window !== 'undefined' && window.i18nDict;
       var entry = dict && dict[key];
       if (entry && typeof entry === 'object') {
         var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
-        return entry[locale] || entry.en || fallback || key;
+        out = entry[locale] || entry.en || fallback || key;
       }
     } catch (_) {}
-    return fallback || key;
+    // {placeholder} slots are plain text in window.i18nDict, so the values a
+    // call passes in `vars` are what fills them: the pack-conflict line names
+    // the plan's row, and ignoring `vars` shipped the literal token instead.
+    if (vars && typeof out === 'string') {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          out = out.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return out;
   }
 
   // Persisted collapse state for the scenario controls on the dashboard.

@@ -95,8 +95,16 @@ function dictEn(key) {
 function makeWorld(opts = {}) {
   const items = opts.items || [];
   const packed = opts.packed || {};
+  /* A REAL `window`, because the module has one in the browser and registers its
+     `window.GearLoadMap` bridge on it. A sandbox without one is a world the
+     widget cannot be asked about its bridge in — the registration block is
+     guarded by `typeof window !== 'undefined'`, so it silently never runs and a
+     test of the bridge would instead be a test of the guard. `opts.window` lets
+     a world bring its own (a caller's `PrintExport`, say). */
+  const win = opts.window || {};
   const sb = {
     console,
+    window: win,
     Math, JSON, Object, Array, String, Number, Boolean, isFinite, parseFloat, parseInt, RegExp, Error,
     setTimeout, clearTimeout,
     _esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
@@ -617,8 +625,14 @@ const run = async () => {
        print three different words for one zone. The sandbox's `resolveText` is
        the interpolation stand-in, so the fallback it returns is the zone id. */
     ['lid', 'belt', 'side', 'outside'].forEach((z) => {
-      ok(html.indexOf('class="glmpack-att-head" data-zone="' + z + '"') !== -1, 'the ' + z + ' attachment zone is named even when empty');
-      ok(html.indexOf('<span class="glmpack-att-lbl">' + z + '</span>') !== -1, 'the ' + z + ' attachment zone carries a visible label');
+      /* The head is ONE button carrying both vocabularies (the zone-control list's
+         class and the pill's), so the check accepts either order rather than a
+         literal attribute prefix — the same reason the zone-key assertion below
+         is a regex. */
+      ok(new RegExp('<button type="button" class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="' + z + '"').test(html),
+        'the ' + z + ' attachment zone is named even when empty');
+      ok(new RegExp('class="[^"]*glmpack-att-lbl[^"]*"[^>]*>' + z + '<').test(html),
+        'the ' + z + ' attachment zone carries a visible label');
     });
 
     /* TWO KINDS OF EMPTY \u2014 the fix for the user report. Lid, Belt and Outside
@@ -1111,6 +1125,27 @@ const run = async () => {
     /* the HUD: three named angles, a zoom row with a LEVEL, and a reset. */
     ok(['front', 'angled', 'side'].every((v) => html.indexOf('data-view="' + v + '"') !== -1),
       'Front / Angled / Side are real buttons, not a free-form drag only');
+    /* THE RESTING VIEW IS THE THREE-QUARTER ONE, and that is a fix, not a
+       preference: a head-on silhouette of a pack is FLAT whatever volume the
+       markup draws behind it, because at yaw 0 the loft planes are edge-on and
+       the rim lighting collapses onto the outline \u2014 so the depth the scene
+       builds stayed invisible until the reader happened to drag (user report:
+       "the backpack is no longer 3D \u2014 it looks 2D, but the user can rotate
+       it"). Three places have to agree about the angle, so all three are
+       pinned here. */
+    ok(/var DEFAULT_VIEW = 'angled';/.test(SRC),
+      'the resting view is named ONCE at module scope, and it is the angled one');
+    ok(/var VIEWS = \{[^\n]*angled: \{ rx: -?[0-9]/.test(SRC),
+      'and it names a view `VIEWS` really declares \u2014 a typo would start the orbit at NaN');
+    ok(/var orbit = \{ yaw: VIEWS\[DEFAULT_VIEW\]\.ry, pitch: VIEWS\[DEFAULT_VIEW\]\.rx, zoom: 1 \};/.test(SRC),
+      'the orbit STARTS from it, rather than from a literal front');
+    ok(/function resetView\(\) \{\n    setViewAngle\(DEFAULT_VIEW\);/.test(SRC),
+      'and Reset lands on the same angle the map opens at \u2014 not a second, quieter default');
+    const pressedView = (h) => (h.match(/data-view="([a-z]+)" aria-pressed="true"/) || [])[1];
+    ok(pressedView(html) === 'angled',
+      'and the markup painted before `_wire` corrects it lights that SAME button');
+    ok(pressedView(html) !== '' && pressedView(html) !== undefined,
+      'exactly one view is painted pressed \u2014 the literal is a comparison, not a hardcoded string');
     ok(/data-zoom-level[^>]*>100%</.test(html) && /data-orbit-reset/.test(html), 'the zoom LEVEL and a reset are both present');
     /* the zoom limits are a STATE, and a control that cannot act is disabled
        rather than hidden \u2014 the level is printed on the same row. */
@@ -1177,16 +1212,18 @@ const run = async () => {
     ok(/@property --glm-zoom\{syntax:"<number>";inherits:true;/.test(SRC)
       && /@property --glm-face-dir\{syntax:"<angle>";inherits:true;/.test(SRC),
       'and the two the figures and the item walls DO read are registered as inheriting');
-    /* `inherits:false` is only safe while EVERY reader is also WRITTEN. There are
-       exactly TWO readers now: the rig's own transform, and `.glmpack-figures`,
-       which turns with it (user report: the figures were static). A reader that
-       was not written would silently get the initial value 0 \u2014 which is exactly
-       how a CSS-only fix for the figures would have been a no-op, because a
-       SIBLING cannot inherit the rig's non-inheriting property. Pinned as a
-       COUNT, and the corresponding `els.figures` write is pinned below. */
-    ok((SRC.match(/var\(--glm-rx/g) || []).length === 2
-      && (SRC.match(/var\(--glm-ry/g) || []).length === 2,
-      'exactly two readers of the non-inheriting angle properties \u2014 the two applyOrbit writes');
+    /* `inherits:false` is only safe while EVERY reader is also WRITTEN. There is
+       exactly ONE reader now: the rig's own transform. The second one was
+       `.glmpack-figures`, which turned with the rig because it was the rig's
+       SIBLING in the scene — a body in the worn-in-body view is not, so that
+       reader AND its write went away together (a reader that is not written
+       silently takes the initial value 0, which is how a body in a panel starts
+       spinning). Pinned as a COUNT so a third reader cannot appear unnoticed. */
+    ok((SRC.match(/var\(--glm-rx/g) || []).length === 1
+      && (SRC.match(/var\(--glm-ry/g) || []).length === 1,
+      'exactly one reader of the non-inheriting angle properties \u2014 the rig itself');
+    ok(!/els\.figures/.test(SRC),
+      'and no orbit write survives for a body that is no longer in the scene');
     /* The properties that genuinely must inherit are written ONLY ON CHANGE
        instead, so a drag frame cannot re-invalidate the widget to say nothing
        changed \u2014 zoom is constant through a drag, and the light flips once. */
@@ -1297,38 +1334,44 @@ const run = async () => {
         '`' + mode + '`: and the bag list does not list the bag as zone contents');
     });
 
-    /* (c) THE FIGURE is drawn in EVERY mode, including `Inside`: it is the one
-       statement on this scene that is true whichever side of the pack you are
-       looking at — and the confusion it removes ("why is the clothing missing?")
-       is exactly a reader looking INTO the bag and finding no clothes there. */
+    /* (c) THE BODY IS NOT IN THE PACK VIEW. It was — a worn figure and a
+       companion figure hung beside the bag in every mode — and it is now the
+       WORN-IN-BODY VIEW's subject instead (user request: "we got the backpack 3d
+       and the worn in body and companion figure remove the last 2, as we already
+       have them in the layering tab"). The pack view is the BAG; the badge on
+       the other tab is what tells the pack view's reader that a body exists.
+
+       BOTH HALVES ARE PINNED, because either one alone is passable by accident:
+       a view that dropped the figure entirely would satisfy "not in the pack
+       view", and a view that kept the figure in the pack would satisfy "drawn
+       somewhere". */
     ['outside', 'both', 'inside'].forEach((mode) => {
       const h = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode });
-      ok(h.indexOf('class="glmpack-figures"') !== -1, 'the figure is drawn in `' + mode + '` too');
-      const chips = (h.match(/class="glmpack-bodychip[^"]*"/g) || []).length;
-      ok(chips === m.wornCount, '`' + mode + '`: every worn item is a chip on the body (' + chips + ' of ' + m.wornCount + ')');
+      ok(h.indexOf('class="glmpack-figures"') === -1,
+        '`' + mode + '`: the pack view draws no body — the bag is its one subject');
+      ok(h.indexOf('class="glmpack-bodychip') === -1,
+        '`' + mode + '`: and no worn chip either, so nothing on a person is drawn on the bag');
+      const lh = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode, tab: 'layering' });
+      ok(lh.indexOf('class="glmpack-figures"') !== -1,
+        'and `' + mode + '` makes no difference to the worn-in-body view — it draws the body');
+      const chips = (lh.match(/class="glmpack-bodychip(?![^\"]*glm-lay-chip)[^\"]*"/g) || []).length;
+      ok(chips === m.wornCount,
+        '`' + mode + '`: every worn item is a chip on the body (' + chips + ' of ' + m.wornCount + ')');
     });
-    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    /* The scene no longer pays a height for a drawing it does not contain. */
+    ok(!/--glm-figne:/.test(SRC), 'the scene no longer carries a `--glm-figne` it has nothing to fill');
+    ok(!/function figuresNeed/.test(SRC), 'and the estimate that fed it is gone with it');
+    ok(!/out \+= figuresHtml\(m, state\)/.test(SRC),
+      'the scene does not call the figures renderer at all');
+    ok(/figuresHtml: figuresHtml\(m, state\)/.test(SRC),
+      'the worn-in-body view is handed them instead, so there is still ONE renderer');
 
-    /* STRUCTURE, at string level: the figure is a SIBLING of the rig, not a
-       child. Walk the divs opened between the rig's own `<div` and the
-       figure's and check the depth is back to ZERO — a body drawn INSIDE the rig
-       would swing away from the wearer as the pack turned, which is a lie about
-       where it is. This cannot be asserted on a screenshot, and it is the whole
-       meaning of the placement. */
-    const rigOpen = html.indexOf('<div class="glmpack-rig"');
-    /* Start AFTER the rig's own opening tag: counting from the `<` would make the
-       rig itself the first unclosed div and the check would fail on a correct
-       tree, which is a floor that cannot tell "inside" from "the tag I began
-       at". */
-    const rigBodyAt = html.indexOf('>', rigOpen) + 1;
-    const figAt = html.indexOf('class="glmpack-figures"');
-    const between = html.slice(rigBodyAt, figAt);
-    const depth = (between.match(/<div/g) || []).length - (between.match(/<\/div>/g) || []).length;
-    ok(rigOpen !== -1 && figAt > rigOpen && depth === 0,
-      'the figures layer is a SIBLING of the rig, not a child (div depth at the figure: ' + depth + ')');
-    ok(/class="glmpack-stage"[\s\S]*class="glmpack-rig"/.test(html),
-      'and the rig it is a sibling of is still inside the stage');
-    ok(/out \+= figuresHtml\(m, state\);/.test(SRC), 'and the scene calls it, so the figure is part of the scene and not a second card');
+    /* ANCHOR THE BLOCK ON THE WORN-IN-BODY VIEW, because every assertion below —
+       the chip contract, the pill, the region order — is about the FIGURE, and
+       the figure lives there now. */
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
+    ok(/class="glm-lay-fig">[\s\S]*class="glmpack-figures"/.test(html),
+      'the body is drawn inside the worn-in-body view\u2019s own figure column');
     /* A HUMAN is actually drawn, and it is drawn as a real silhouette rather
        than a placeholder: the request was "maybe we could use a human", so an
        empty figure box would be the request unanswered. The path is a real
@@ -1459,42 +1502,37 @@ const run = async () => {
        every contents height and stage width instead of drifting into the middle
        of the scene, and its width is built from `--glm-figw` / `--glm-chipw` so
        the layer and the parts inside it cannot describe different figures. */
-    ok(/\.glmpack-figures\{[^}]*left:calc\(46% \+ var\(--glm-bw,240px\) \/ 2 \+ 10px\)/.test(SRC),
-      'the figures layer is anchored to the pack\u2019s own right edge, from the ONE bag width');
-    ok(/\.glmpack-figures\{[^}]*--glm-figw:56px[^}]*--glm-chipw:46px/.test(SRC)
-      && /\.glmpack-figsil\{[^}]*width:var\(--glm-figw\)/.test(SRC)
-      && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw\)/.test(SRC),
-      'and its parts are sized from the SAME two variables the layer declares');
-    /* THE ZOOM is published on the STAGE, because TWO things scale with it. On
-       the rig alone the figure stayed at 100% while the pack grew \u2014 the body
-       drifting off the pack it is standing beside. */
+    /* IT IS A FLOW COLUMN NOW, and the assertion is that every rule that made
+       it a STAGE OVERLAY went away with the move. A leftover
+       `position:absolute`/anchor/rotate would be inert at best and, at worst,
+       would pull the body out of the panel's grid cell and back over a pack it
+       no longer shares a scene with. */
+    ok(/\.glmpack-figures\{[^}]*display:flex;flex-direction:column/.test(SRC),
+      'the figures block is a FLOW column, not an absolutely-anchored stage overlay');
+    ok(!/\.glmpack-figures\{[^}]*position:absolute/.test(SRC)
+      && !/\.glmpack-figures\{[^}]*var\(--glm-bw/.test(SRC)
+      && !/\.glmpack-figures\{[^}]*transform:/.test(SRC),
+      'and no anchor, no bag-width reference and no transform survive on it');
+    /* THE WIDTH BUDGET MOVED TO THE CONTAINER, and this is the subtle half: a
+       custom property DECLARED on this element would beat the value
+       `.glm-lay-fig` sets on its ancestor, silently rendering a 56px figure in
+       an 84px column. So the layer declares none and the defaults live at the
+       points of use. */
+    ok(!/\.glmpack-figures\{[^}]*--glm-figw/.test(SRC),
+      'the layer declares no width budget of its own — it would beat the panel\u2019s');
+    ok(/\.glm-lay-fig\{[^}]*--glm-figw:84px/.test(SRC),
+      'the worn-in-body view\u2019s column sets it instead');
+    ok(/\.glmpack-figsil\{[^}]*width:var\(--glm-figw,56px\)/.test(SRC)
+      && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw,46px\)/.test(SRC),
+      'and the parts read it with a fallback, so the two graphisms cannot drift apart');
+    /* THE ZOOM still rides the STAGE, and now serves ONE thing: the pack. The
+       figures used to read it too (`scale(var(--glm-zoom,1))`), which is why it
+       was published on the stage rather than the rig. */
     ok(/stage: root\.querySelector\('\.glmpack-stage'\)/.test(SRC)
       && /els\.stage\.style\.setProperty\('--glm-zoom'/.test(SRC),
-      'the ZOOM is published on the STAGE, so the figure scales with the pack');
-    ok(/\.glmpack-figures\{[^}]*transform:scale\(var\(--glm-zoom,1\)\)/.test(SRC), 'and the figure reads it');
-    ok(/\.glmpack-figures\{[^}]*transform-origin:0 50%/.test(SRC),
-      'growing AWAY from the pack on its anchor edge rather than through it');
-    /* AND THE FIGURES TURN WITH THE PACK. They are the rig's SIBLING, so they
-       inherited the zoom but stood frozen at every angle \u2014 the bag turned and
-       the body did not (user report: "the human and dog figures are static and
-       cannot rotate or zoom as the backpack").
-
-       THREE assertions, because any one alone is green over a frozen figure: the
-       CSS must read the rig's rotation vars, the pivot must be the PACK's axis
-       (not the layer's edge, which would swing the body across the bag), and
-       `applyOrbit` must WRITE the angle onto the figure layer \u2014 those vars are
-       registered `inherits:false`, so the rig's own per-frame write never
-       reaches a sibling and a CSS-only fix would have been a no-op. */
-    ok(/\.glmpack-figures\{[^}]*rotateX\(calc\(var\(--glm-rx,0\) \* 1deg\)\)rotateY\(calc\(var\(--glm-ry,0\) \* 1deg\)\)/.test(SRC),
-      'the figures layer carries the SAME rotateX/rotateY the rig does');
-    ok(/\.glmpack-figures\{[^}]*translateX\(calc\(-1 \* \(var\(--glm-bw,240px\) \/ 2 \+ 10px\)\)\)/.test(SRC)
-      && /\.glmpack-figures\{[^}]*translateX\(calc\(var\(--glm-bw,240px\) \/ 2 \+ 10px\)\)/.test(SRC),
-      'orbiting about the PACK\u2019s axis, not the layer\u2019s edge \u2014 the same `10px` gap `left` uses');
-    ok(/figures: root\.querySelector\('\.glmpack-figures'\)/.test(SRC),
-      'the scene memo resolves the figures layer, so the angle can be written to it');
-    ok(/if \(els\.figures\) \{\s*els\.figures\.style\.setProperty\('--glm-rx'/.test(SRC)
-      && /if \(els\.figures\) \{\s*els\.figures\.style\.setProperty\('--glm-rx'[\s\S]{0,200}?setProperty\('--glm-ry'/.test(SRC),
-      'and the orbit writes BOTH angles onto it \u2014 `inherits:false` means the rig\u2019s write cannot reach a sibling');
+      'the ZOOM is published on the STAGE, where the rig reads it by inheritance');
+    ok(!/\.glmpack-figures\{[^}]*--glm-zoom/.test(SRC),
+      'and the figures no longer read it — a panel body does not scale with an orbit');
     /* Where there is no room for a body beside the pack, the figure is REMOVED
        rather than clipped: half a person, or a chip over the pack, is a worse
        answer than none \u2014 and the worn group in the list still carries the
@@ -1507,16 +1545,22 @@ const run = async () => {
        column) and was clipping a 476px ring. A viewport query cannot see that,
        so the assertion pins the CONTAINER query and the `container-type` that
        makes it mean anything. */
+    /* THE CONTAINER QUERY IS GONE, and its absence is the assertion. It hid the
+       body below a 460px STAGE because the body had to fit a gutter BESIDE the
+       bag; a body in a grid column has no gutter to fall out of, and the panel's
+       own `@media (max-width:900px)` stack is what answers a narrow card. A
+       leftover rule would be a no-op matching nothing, so it is pinned as
+       ABSENT rather than left as dead CSS. */
+    ok(!/@container/.test(SRC),
+      'no CONTAINER query hides the body: it is a grid column now, not a gutter');
     ok(/\.glmpack-stage\{container-type:inline-size;\}/.test(SRC),
-      'the stage is a size container, so the figure can ask how wide the STAGE is');
-    ok(/@container \(max-width:460px\)\{\.glmpack-figures\{display:none;\}\}/.test(SRC),
-      'and the figure is removed by a CONTAINER query \u2014 a viewport query cannot see the column that took the width');
-    /* THE DOG IS PAID FOR IN HEIGHT, NOT IN WIDTH, and that is the assertion:
-       it is stacked UNDER the person, so the layer stays one figure wide and
-       there is no width at which it has to be hidden. What it needs instead is a
-       taller SCENE, and the stage grows by the same number the CSS reads. */
-    ok(/--glm-figne:/.test(SRC) && /figuresNeed\(m\)/.test(SRC),
-      'the STAGE is told how tall the figures need to be rather than folding them away');
+      'the stage stays a size container for the HUD-band arithmetic it still owns');
+    /* THE DOG IS PAID FOR IN HEIGHT, NOT IN WIDTH: it is stacked UNDER the
+       person, so the column stays one figure wide and there is no width at which
+       it has to be hidden. What it needs is HEIGHT, and the PANEL pays for it
+       now — the scene no longer carries the figures' height at all. */
+    ok(!/--glm-figne:/.test(SRC) && !/figuresNeed\(m\)/.test(SRC),
+      'the scene no longer carries the figures\u2019 height \u2014 the panel they live in does');
     /* THE DOG GETS A LANDSCAPE BOX OF ITS OWN. This is the pin for "the
        companion is usually a dog. so do not make it like a small human": the
        report was not a bad drawing, it was a bad BOX \u2014 a dog stretched into the
@@ -1662,8 +1706,44 @@ const run = async () => {
        asserted to interpolate the constant rather than restate a path. */
     ok(/out \+= '<div class="glmpack-face glmpack-f-back">[^;]*' \+ PACK_SIL \+/.test(SRC),
       'the spine plane draws the SAME `PACK_SIL` outline as the front, by reference');
-    ok((SRC.match(/\+ PACK_SIL \+/g) || []).length === 2,
-      'and exactly two planes draw it: the pack and its spine');
+    ok((SRC.match(/\+ PACK_SIL \+/g) || []).length >= 3,
+      'and every layer that draws it interpolates the constant \u2014 the pack, its spine and the loft');
+    /* ── THE BAG'S WALL ──────────────────────────────────────────────────────
+       User report: "the backpack is not longer in 3d, it looks like in 2d but the
+       user can rotate". Two parallel planes are a drawing that rotates; the wall
+       between them is what makes the object a solid. The LOFT repeats the SAME
+       silhouette through the depth — the shape the bag already has, so it is not
+       the box this file deleted (six flat sides around a taper). */
+    ok(/var LOFT_STEPS = [1-9][0-9]*;/.test(SRC) && SRC.indexOf('function packLoftHtml(') !== -1,
+      'the bag is drawn as a LOFT of its own silhouette, not as two planes');
+    ok(/var LOFT_SVG = '[^']*' \+\s*'<path d="' \+ PACK_SIL \+/.test(SRC),
+      'and every loft plane interpolates the ONE silhouette constant');
+    const lw = makeWorld({
+      items: [{ name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' }],
+      packed: { 'Tent 2P': true }
+    });
+    const lm = lw.buildModel();
+    const lstate = { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
+    const loftHtml = lw.bodyHtml(lm, lstate);
+    const loftPlanes = (loftHtml.match(/class="glmpack-loft-f"/g) || []).length;
+    ok(loftPlanes >= 5,
+      'the scene emits the wall as several planes through the depth (' + loftPlanes + ')');
+    /* THE RANGE ANSWERS WHAT IS ON SCREEN. `Outside` draws the pack alone, so the
+       wall runs its whole depth; `Both`/`Inside` draw the LOAD, which sits around
+       ITEM_Z, so the wall must stop BEHIND it — a plane nearer the viewer than the
+       gear is a wall in front of the gear. */
+    ok(new RegExp('var nearZ = \\(mode === \'outside\'\\) \\? \\(PACK_D / 2\\) : \\(ITEM_Z').test(SRC),
+      'the wall spans the whole depth in `Outside` and stops behind the load in `Both`');
+    const loftZ = (h) => (h.match(/glmpack-loft-f" style="transform:translateZ\((-?[0-9.]+)px\)/g) || [])
+      .map((s) => parseFloat(/translateZ\((-?[0-9.]+)px/.exec(s)[1]));
+    const outZ = loftZ(lw.bodyHtml(lm, Object.assign({}, lstate, { mode: 'outside' })));
+    const bothZ = loftZ(loftHtml);
+    ok(outZ.length && Math.max(...outZ) > 0,
+      'in `Outside` the wall reaches the front plane (' + Math.max(...outZ) + 'px)');
+    ok(bothZ.length && Math.max(...bothZ) <= -28,
+      'in `Both` no wall plane is nearer the viewer than the load (' + Math.max(...bothZ) + 'px)');
+    ok(/\[data-mode="both"\] \.glmpack-shellart\{transform:translateZ\(calc\(var\(--glm-pd[^)]*\) \/ -2 \+ 1px\)\)/.test(SRC),
+      'and the shell still moves to the back plane there, so the cutaway is unchanged');
 
     /* (b) THE PACK IN `Both`. Its depth is the mode's decision, so the assertion
        is about the TRANSFORM and about the pack never being switched off. */
@@ -1732,7 +1812,11 @@ const run = async () => {
     const packed = {}; items.forEach((i) => { packed[i.name] = true; });
     const w = makeWorld({ items, packed, dict: true, pet: true });
     const m = w.buildModel();
-    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    /* THE FIGURES ARE THE WORN-IN-BODY VIEW'S, so this block reads THAT view.
+       Every assertion below \u2014 the region order, the spoken region, the pill,
+       the dog's geometry \u2014 is about the FIGURE, and the figure has exactly
+       one home now. */
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(m.wornCount === 6, 'the fixture carries six worn rows (' + m.wornCount + ')');
     ok(m.hasPet === true, 'PRECONDITION: a pet is on this trip, so the dog MAY be drawn');
 
@@ -1822,33 +1906,41 @@ const run = async () => {
        a dog on a trip the user was taking alone. */
     const noDog = makeWorld({ items: items.filter((i) => i.layer !== 'dog'), packed, dict: true, pet: true });
     const ndm = noDog.buildModel();
-    const ndh = noDog.bodyHtml(ndm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const ndh = noDog.bodyHtml(ndm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(ndm.wornCount === 6 && ndh.indexOf('data-figure="companion"') === -1,
       'a pet coming but no dog gear packed → no dog drawn');
     const noPet = makeWorld({ items, packed, dict: true });
     const npm = noPet.buildModel();
-    const nph = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const nph = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(npm.hasPet === false, 'PRECONDITION: this world has no pet on the trip');
     ok(nph.indexOf('data-figure="companion"') === -1,
       'dog gear packed but NO pet on the trip → no dog drawn (the reported fix)');
     ok(nph.indexOf('class="glmpack-figures"') !== -1, 'and the person is still drawn');
-    ok(nph.indexOf('data-figure="companion"') === -1
-      && /class="glmpack-item[^"]*"[^>]*data-row="Dog Harness"/.test(nph),
+    /* THE ROW IS NOT GATED, ONLY THE FIGURE \u2014 and the row lives in the PACK
+       view (the item blocks) and the aside column, so this reads THAT view. */
+    const npp = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(npp.indexOf('data-figure="companion"') === -1
+      && /class="glmpack-item[^"]*"[^>]*data-row="Dog Harness"/.test(npp),
       'the dog gear is still drawn in its zone \u2014 only the FIGURE is gated, not the row');
     ok(ndh.indexOf('class="glmpack-figures"') !== -1, 'but the person is still there');
-    /* THE SCENE GROWS FOR THE DOG AND ONLY FOR THE DOG. Measured on the built
-       scene before this: the dog sat 47px below the stage's bottom edge and
-       under the zoom controls, because the band is the stage minus its two HUD
-       strips and that band held exactly one body. */
-    const figNeed = (h) => Number((/--glm-figne:(\d+)px/.exec(h) || [])[1] || 0);
-    ok(figNeed(html) > figNeed(ndh) && figNeed(ndh) >= 250,
-      'a kit with companion gear makes the SCENE taller than the same kit without it (' + figNeed(html) + ' vs ' + figNeed(ndh) + ')');
-    ok(figNeed(ndh) >= 291,
-      'and the number is the figures\u2019 own need — the pill plus the derived figure height (' + figNeed(ndh) + ')');
+    /* THE PANEL PAYS FOR THE FIGURES, NOT THE SCENE — and this block is the
+       pin for that. There used to be a shared number here (the `--glm-figne` the
+       stage published) that both the SCENE's height and the figure's own block
+       were derived from, plus `figuresNeed` to compute it; the whole mechanism
+       is gone, because a body in a grid column is sized by the column it is in.
+       What survives to assert is that the FIGURE BLOCK follows the companion
+       gate and nothing else, and that a body with nothing on it draws no
+       column at all. */
+    const figCount = (h) => (h.match(/class="glmpack-figure"/g) || []).length;
+    ok(figCount(html) === 2 && figCount(ndh) === 1 && figCount(nph) === 1,
+      'exactly the companion follows the companion gate (' + figCount(html) + ' figures with a pet and gear for it, '
+        + figCount(ndh) + ' with no gear packed, ' + figCount(nph) + ' with no pet)');
     const emptyW = makeWorld({ items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }], packed: { 'Kestrel 48': true }, dict: true });
     const em = emptyW.buildModel();
-    ok(figNeed(emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both' })) === 0,
-      'and a pack with nothing worn and nothing packed for asks for NO extra scene at all');
+    ok(emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' }).indexOf('class="glmpack-figures"') === -1,
+      'and a pack with nothing worn and nothing packed for draws NO figure column at all');
+    ok(!/--glm-figne:/.test(SRC) && !/function figuresNeed/.test(SRC),
+      'with the scene height it used to drive gone, not left inert \u2014 no declaration, no estimate');
     const dogH = Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
     /* THE AGE-OLD TRAP, PINNED: the block is `max(drawing floor, chips need)`,
        and BOTH the scene height and the figure height come from that ONE number.
@@ -1860,16 +1952,14 @@ const run = async () => {
        in the stage's height budget \u2014 which is how a figure ends up drawn taller
        than the scene that is supposed to hold it. A fixture whose chips drive the
        block past the floor is the only one where the two can disagree. */
-    /* THE SCENE IS TOLD THE FIGURE'S OWN NUMBER, and the assertion is an EQUALITY
-       rather than a `>=`: the two kits here differ ONLY by the companion rows
-       (the dog gear is packed, not worn, so the person's figure is identical), so
-       the difference between their needs is exactly the companion block plus its
-       caption and note. `figuresNeed` and `figureHtml` both call `dogBlockH`;
-       a scene that kept its own 68px estimate while the figure drew a 91px block
-       is precisely how a figure ends up taller than the scene holding it. */
-    ok(figNeed(html) - figNeed(ndh) === 6 + 15 + dogH + 16,
-      'and the difference is EXACTLY the dog block plus its caption and note (' +
-      (figNeed(html) - figNeed(ndh)) + ' vs ' + (6 + 15 + dogH + 16) + ')');
+    /* ONE BLOCK, ONE NUMBER \u2014 and that is what the move has to preserve. The
+       dog's block is `max(drawing floor, chips need)`, and `figureHtml` is its
+       ONE caller now that nothing outside the figure needs to know the height
+       (the stage used to, which is why `figuresNeed` existed and why the two
+       had to be kept equal by a test). Read off the SAME fixture two ways: the
+       block in the markup, and the block the chips' own arithmetic implies. */
+    ok(dogH === Math.max(68, 2 * 44 + 3),
+      'the dog\u2019s block is still max(drawing floor, chips need), from one expression (' + dogH + ')');
     /* ONE SET OF CHIPS, ONE NUMBER: a fixture whose chips need the same height
        must produce the same dog block whether or not the person is drawn. */
     const dogOnly = makeWorld({
@@ -1878,11 +1968,11 @@ const run = async () => {
       packed: { 'Kestrel 48': true, 'Dog Harness': true }, dict: true, pet: true
     });
     const dom = dogOnly.buildModel();
-    const doh = dogOnly.bodyHtml(dom, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const doh = dogOnly.bodyHtml(dom, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(doh) || [])[1] || 0) === 68,
       'and with ONE companion chip it is the drawing\u2019s floor (68px), because 44 < 68');
-    ok(figNeed(doh) === 68 + 15 + 16 + 6,
-      'the scene then asks for exactly that block plus its caption and note (' + figNeed(doh) + ')');
+    ok(doh.indexOf('data-figure="human"') === -1 && doh.indexOf('class="glmpack-figcomp"') !== -1,
+      'and with nothing worn the column holds the companion alone \u2014 no empty person is drawn');
 
     /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR, and the PACKED row is the
        half that proves it: the key is the LAYER the engine derived, so a
@@ -1897,12 +1987,13 @@ const run = async () => {
       packed: { 'Kestrel 48': true, 'Dogwood Storm Jacket': true, 'Dogwood Trekking Poles': true }, dict: true, pet: true
     });
     const ffm = falseFriend.buildModel();
-    const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(ffm.rows.some((r) => r.name === 'Dogwood Trekking Poles'),
       'the false friend really is a PACKED row the companion scan will see');
     ok(ffh.indexOf('data-figure="companion"') === -1,
       'a row whose NAME contains "dog" does not put it on the dog figure');
-    ok(/class="glmpack-chip[^"]*"[^>]*data-row="Dogwood Trekking Poles"[^>]*data-zone="side"/.test(ffh),
+    const ffp = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
+    ok(/class="glmpack-chip[^"]*"[^>]*data-row="Dogwood Trekking Poles"[^>]*data-zone="side"/.test(ffp),
       'it is an ordinary bag chip, drawn in its own zone beside the pack');
     ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'and the worn jacket is a worn chip on the person');
 
@@ -2430,20 +2521,21 @@ const run = async () => {
   // height and `placeBand` positions every item in exactly those coordinates, so
   // capping the box would put items outside the bag - the regression the
   // `bandLayout` comment above documents.
-  /* THE SCENE IS THE LARGER OF ITS TWO HALVES — the bag's height and the
-     figures' — and `max()` is what says so: a SUM would grow the box by the bag
-     every time a shirt is worn. Both the height and the CAP carry `--glm-figne`,
-     because growing for the figures and then clipping them at a ceiling that
-     never heard about them is the bug this exists to avoid. */
-  ok(/height:max\(calc\(var\(--glm-bh,300px\) \+ 190px\),calc\(var\(--glm-figne,0px\) \+ var\(--glm-hudband,116px\)\)\)/.test(SRC),
-    'the scene is as tall as the LARGER of the bag and the figures, not their sum');
-  ok(/max-height:min\(70vh,max\(620px,var\(--glm-figne,0px\) \+ var\(--glm-hudband,116px\) \+ 8px\)\)/.test(SRC),
+  /* THE SCENE IS THE BAG'S HEIGHT, and only the bag's. The `max()` that used to
+     weigh the bag against the figures is gone with the figures: a scene with one
+     half left does not arbitrate between two, and a `max()` against a constant 0
+     would just be a longer way of writing the bag's own height. The CAP follows
+     the same expression, because a scene that grew and was then clipped at a
+     ceiling describing something else is the bug that pairing existed to avoid. */
+  ok(/height:calc\(var\(--glm-bh,300px\) \+ 190px\);/.test(SRC),
+    'the scene is exactly as tall as the bag, with nothing left to weigh it against');
+  ok(/max-height:min\(70vh,max\(620px,calc\(var\(--glm-bh,300px\) \+ 198px\)\)\)/.test(SRC),
     'and the cap is carried along, so the scene is still bounded by the VIEWPORT rather than growing without end');
   ok(!/\.glmpack-rig\{[^}]*max-height/.test(SRC),
     'the cap is on the stage, never on the rig whose height IS the bag height');
   ok(/\.glmpack-stage\{--glm-hudband:116px/.test(SRC)
-    && /\.glmpack-figures\{[^}]*top:calc\(var\(--glm-hudband,116px\) \/ 2\)/.test(SRC),
-    'and the HUD band is ONE number, read by the stage that must clear it and the figures that live inside it');
+    && /\.glmpack-stage\{[^}]*height:calc\(var\(--glm-bh,300px\) \+ 190px\)/.test(SRC),
+    'and the HUD band stays ONE number on the stage that has to clear it, so the two cannot disagree');
   ok(/overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
     'a capped scene scrolls instead of clipping, and does not chain-scroll the dialog');
   ok(/touch-action:pan-y/.test(SRC) && !/\.glmpack-stage\{[^}]*touch-action:none/.test(SRC),
@@ -2571,8 +2663,8 @@ const run = async () => {
       'the pack tab reads pressed while the pack is shown');
     ok(/data-view-tab="layering"[^>]*aria-pressed="true"/.test(layHtml),
       'and the layering tab reads pressed while the layers are shown');
-    ok(layHtml.indexOf('>' + T('viewLayering') + '</button>') !== -1,
-      'the tab is a real button whose label is the visible word');
+    ok(layHtml.indexOf(T('viewLayering') + '<b class="glm-viewtab-n">') !== -1,
+      'the tab is a real button whose label is the visible word, with its badge inside the same control');
     ok(layHtml.indexOf('aria-label="' + T('viewTabs') + '"') !== -1,
       'and the pair sits in a named group, so the switch is announced');
 
@@ -2664,7 +2756,7 @@ const run = async () => {
        wrapper and its own accessible name, so it is still two switches. */
     ok(/modeRowHtml\(state\)/.test(SRC), 'the "What to show" mode row is built from its own helper, so it can sit beside the tab row');
     ok(/'<div class="glm-switchrow">' \+/.test(SRC)
-      && /viewTabsHtml\(state\)/.test(SRC)
+      && /viewTabsHtml\(state, \{ pack: m\.count, worn: m\.wornCount \}\)/.test(SRC)
       && /modeRowHtml\(state\)/.test(SRC),
       'one strip holds the view tabs and the mode row');
     ok(/<span class="glm-mode-sep" aria-hidden="true"><\/span>/.test(SRC),
@@ -2703,14 +2795,21 @@ const run = async () => {
       'the divider is a 1px rule in the card\'s own line colour');
     ok(/@media \(max-width:480px\)\{\.glm-switchrow\{flex-direction:column;align-items:flex-start;gap:6px;\}\.glm-mode-sep\{display:none;\}\}/.test(SRC),
       'on a phone the two groups stack and the divider goes with them - no stray vertical rule between two lines');
-    ok((SRC.match(/tab: 'pack'/g) || []).length === 2,
-      'both entry points open on the pack view — the tab is an option, not a new default');
+    /* ONE OWNER of the page state (tab, mode, filter, sort). It used to be
+       written out at each entry point, and the PDF payload needs the same four
+       fields — a third hand-written copy is a third thing that can open the map
+       on a different view. Pinned as the single owner AND as what every caller
+       reads. */
+    ok((SRC.match(/tab: 'pack'/g) || []).length === 1 && /function pageState\(\)/.test(SRC),
+      'the page state has ONE owner — the tab is an option, not a new default');
+    ok((SRC.match(/= pageState\(\)/g) || []).length >= 3,
+      'and both entry points plus the PDF payload read that one owner');
     ok(SRC.indexOf("from '/js/widgets/GearLoadMapLayering.mjs'") !== -1,
       'the view is its own module, not more lines in the god file');
     ok(SRC.indexOf('LAY_STEPS') === -1 && LAYERING_SRC.indexOf('export function layeringViewHtml') !== -1,
       'and the step table lives there, with the view');
-    ok(/figureHtml\(m\.worn, 'human', state\)/.test(SRC),
-      'the widget hands the view the WORN body figure it already renders — not a second drawing');
+    ok(/figuresHtml: figuresHtml\(m, state\)/.test(SRC),
+      'the widget hands the view the FIGURES BLOCK it already renders \u2014 not a second drawing');
     /* THE CASCADE. A layering chip wears BOTH classes, and `.glmpack-bodychip`
        ships LATER in the one stylesheet — so an unscoped override is dead and
        every chip takes a whole row. Pinned rather than trusted: the failure is
@@ -2726,7 +2825,8 @@ const run = async () => {
 
     const esAt = DICT_TEXT.indexOf("'widget.gearPack.loadmap.title': 'Mapa de carga'");
     const esBlock = esAt === -1 ? '' : DICT_TEXT.slice(esAt);
-    const keys = ['viewTabs', 'viewPack', 'viewLayering', 'layeringTitle', 'layNote', 'layEmpty',
+    const keys = ['viewTabs', 'viewPack', 'viewPackAria', 'viewLayering', 'viewWornAria',
+      'layeringTitle', 'layNote', 'layEmpty',
       'layBase', 'layBaseSub', 'layMid', 'layMidSub', 'layShell', 'layShellSub',
       'layExt', 'layExtSub', 'layLow', 'layLowSub', 'layWornGroup', 'layBagGroup', 'layNone'];
     const noEs = keys.filter(k => esBlock.indexOf("'widget.gearPack.loadmap." + k + "':") === -1);
@@ -2736,7 +2836,387 @@ const run = async () => {
     console.log('  \u2713 the Layering tab: the dressing order, worn and carried apart, on the map\u2019s own rows');
   }
 
+  /* ── 21. what the two views SAY they hold, and the bag's own zones ───────
+     Five things the tabs and the figure had to be told about the pack:
+       · the badge on each tab is the count of what that tab will DRAW;
+       · the second tab is NAMED for what it draws ("Worn in body");
+       · the companion is drawn in that view when a pet is coming;
+       · the four ATTACHMENT zones are drawn on the bag, not only listed
+         beside it; and
+       · which of them is empty, and why.
+     All five are read off the REAL model and the REAL dictionary, so a badge
+     that counts something the view does not draw fails here. */
+  {
+    const items = [
+      { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
+      { name: 'Down Parka', category: 'Clothing', weight: 450, layer: 'insulation' },
+      { name: 'Rain Shell', category: 'Clothing', weight: 300, layer: 'shell', isWorn: true },
+      { name: 'Beanie', category: 'Clothing', weight: 80, layer: 'active', isWorn: true },
+      { name: 'Groundsheet', category: 'Sleep', weight: 120, layer: 'ground' },
+      { name: 'Map', category: 'Essentials', weight: 90, layer: 'nav', packZone: 'lid' },
+      { name: 'Snacks', category: 'Cook', weight: 260, layer: 'food', packZone: 'belt' },
+      { name: 'Bottle', category: 'Essentials', weight: 600, layer: 'bottle', packZone: 'side' },
+      { name: 'Wet Tarp', category: 'Sleep', weight: 400, layer: 'tarp', packZone: 'outside' },
+      { name: 'Dog Harness', category: 'Companion', weight: 210, layer: 'dog', packZone: 'base' }
+    ];
+    const packed = {}; items.forEach((i) => { packed[i.name] = true; });
+    const w = makeWorld({ items, packed, dict: true, pet: true });
+    const m = w.buildModel();
+    const base = { zone: '', row: '', sort: 'zone', mode: 'outside' };
+    const packHtml = w.bodyHtml(m, Object.assign({}, base, { tab: 'pack' }));
+    const layHtml = w.bodyHtml(m, Object.assign({}, base, { tab: 'layering' }));
+    const T = k => dictEn('widget.gearPack.loadmap.' + k);
+
+    /* ── the BADGES ────────────────────────────────────────────────────────
+       The whole point of a badge is that it is the number the view draws, so
+       the fixture has both halves and they must NOT be the same number: the bag
+       and the body are different sets. */
+    const badgeOf = (html, tab) => {
+      const re = new RegExp('data-view-tab="' + tab + '"[^>]*>([^<]*)<b class="glm-viewtab-n">(\\d+)</b>');
+      const hit = re.exec(html) || [];
+      return { label: hit[1] || '', n: Number(hit[2] || -1) };
+    };
+    ok(m.count !== m.wornCount && m.count > 0 && m.wornCount > 0,
+      'PRECONDITION: the bag and the body really are different sets (' + m.count + ' vs ' + m.wornCount + ')');
+    ok(badgeOf(packHtml, 'pack').n === m.count,
+      'the pack badge is the number of elements the pack view draws (' + badgeOf(packHtml, 'pack').n + ' of ' + m.count + ')');
+    ok(badgeOf(packHtml, 'layering').n === m.wornCount,
+      'and the worn-in-body badge is its own count, not the bag\u2019s (' + badgeOf(packHtml, 'layering').n + ' of ' + m.wornCount + ')');
+    ok(badgeOf(layHtml, 'pack').n === m.count && badgeOf(layHtml, 'layering').n === m.wornCount,
+      'and both badges read the SAME numbers whichever view is open');
+    ok((packHtml.match(/class="glm-viewtab-n"/g) || []).length === 2,
+      'one badge per tab, no third');
+
+    /* ── the NAME ─────────────────────────────────────────────────────────
+       The user asked for the word, so the word is read out of the REAL
+       dictionary rather than a copy typed here \u2014 a copy is a second thing
+       to drift. */
+    ok(T('viewLayering') === 'Worn in body', 'the second tab is named for what it draws ("' + T('viewLayering') + '")');
+    ok(badgeOf(packHtml, 'layering').label === T('viewLayering'),
+      'and the rendered label is that word, not a stale literal');
+    ok(T('viewPack') === 'Pack', 'and the first tab keeps its name ("' + T('viewPack') + '")');
+    /* AND THE SOURCE FALLBACK SPELLS THE SAME WORDS. The rendered label above is
+       read through the DICTIONARY (the fixture's `resolveText` consults it), so a
+       stale fallback literal in the module would be invisible to it \u2014 and the
+       fallback is exactly what a MISSING key prints in the app. Pinned for both
+       tabs and both `*Aria` keys, from the module's own source. */
+    const fallbackOf = (k) => {
+      /* No closing paren in the pattern: the two `*Aria` keys pass a `vars`
+         object between the literal and the `)`, and a pattern that demanded the
+         paren would report them as MISSING rather than as wrong. */
+      const m = new RegExp("loadmap\\." + k + "',\\s*'((?:[^'\\\\]|\\\\.)*)'").exec(LAYERING_SRC);
+      return m ? m[1].replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : null;
+    };
+    ['viewPack', 'viewPackAria', 'viewLayering', 'viewWornAria'].forEach((k) => {
+      const fb = fallbackOf(k);
+      ok(fb !== null && fb === T(k),
+        'the `' + k + '` fallback in the module is the dictionary\u2019s own word, so a missing key cannot print a stale label ("' + fb + '" vs "' + T(k) + '")');
+    });
+    ok(fallbackOf('viewLayering') !== 'Layering',
+      'and specifically NOT the word the tab used to carry');
+    ok(/viewWornAria|viewPackAria/.test(LAYERING_SRC) && /\{n\}/.test(T('viewWornAria')),
+      'the two spoken names interpolate the count rather than printing a literal brace (' + T('viewWornAria') + ')');
+
+    /* ── the SPOKEN name ──────────────────────────────────────────────────
+       An `aria-label` REPLACES the button's content, so a bare "12" would
+       announce a number with nothing behind it. Both the word and the count
+       have to be in the sentence, which is why the two `*Aria` keys exist. */
+    const ariaOf = (html, tab) => (new RegExp('data-view-tab="' + tab + '"[^>]*aria-label="([^"]*)"').exec(html) || [])[1] || '';
+    ok(ariaOf(packHtml, 'pack').indexOf(T('viewPack')) === 0 && ariaOf(packHtml, 'pack').indexOf(String(m.count)) !== -1,
+      'the pack tab\u2019s spoken name carries BOTH its word and its number (' + ariaOf(packHtml, 'pack') + ')');
+    ok(ariaOf(packHtml, 'layering').indexOf(T('viewLayering')) === 0 && ariaOf(packHtml, 'layering').indexOf(String(m.wornCount)) !== -1,
+      'and so does the worn-in-body tab\u2019s (' + ariaOf(packHtml, 'layering') + ')');
+
+    /* ── the COMPANION, in the view about the body ───────────────────────
+       It was drawn beside the PACK; the request moved it here. Both halves are
+       pinned: gone from the bag, present in the body view. */
+    ok(packHtml.indexOf('data-figure="companion"') === -1,
+      'the pack view draws no companion \u2014 the bag is its one subject');
+    ok(layHtml.indexOf('data-figure="companion"') !== -1
+      && layHtml.indexOf('data-figure="human"') !== -1,
+      'and the worn-in-body view draws BOTH the person and the companion');
+    ok(/class="glmpack-figcap">' .* /.test('') || /class="glmpack-figcap"/.test(layHtml),
+      'with the companion still captioned, so it cannot read as a second person');
+
+    /* ── the FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS ────────
+       User request: "so if we have items added to the belt, I want to see them
+       in the 3d backpack representation … remove the aside". The zones used to
+       live in a column BESIDE the stage — the pills on the bag and the chips in
+       the column — so a belt pocket's contents sat 480px from the belt. Each
+       anchor now carries BOTH its pill and its own items, hung in that zone's
+       direction; the column and its copy are gone. */
+    ok(packHtml.indexOf('glmpack-attach') === -1 && packHtml.indexOf('glmpack-attlist') === -1,
+      'there is no attachment COLUMN any more: the zones are on the bag');
+    ok(packHtml.indexOf('On the outside') === -1 && packHtml.indexOf('Tap one to filter') === -1,
+      'and neither is its copy, which described a sidebar that no longer exists');
+    const figAt = packHtml.indexOf('class="glmpack-attfig');
+    const bandsAt = packHtml.indexOf('class="glmpack-bands');
+    ok(figAt !== -1 && bandsAt !== -1 && figAt < bandsAt,
+      'the zones are emitted INSIDE the rig (they orbit with the bag), before the load');
+    /* THE PLANE IS IN FRONT OF THE LOAD, which is why they can be shown in every
+       mode at once: a lid pocket, a hip-belt pocket and a side pocket are on the
+       OUTSIDE of the bag, so they are nearer the viewer than the gear. Riding the
+       shell's plane (as the keys did) put them behind the contents in `Both` —
+       measured, the lid key sat under the parka's box — and hiding them there was
+       the workaround this replaces. */
+    ok(/\.glmpack-attfig\{position:absolute;inset:0;pointer-events:none;' \+[\s\S]{0,90}?translateZ\(calc\(var\(--glm-pd,118px\) \/ 2 \+ 2px\)\);?\}/.test(SRC),
+      'their layer rides a plane in FRONT of the loose front panel, so no chip can cover them');
+    ok(!/\.glmpack\[data-mode="both"\][^{]*\.glmpack-attfig\{[^}]*display:none/.test(SRC),
+      'and `Both` no longer has to hide them');
+    const zkey = (zone) => new RegExp('class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="' + zone + '"').exec(packHtml) || [];
+    ['lid', 'belt', 'side', 'outside'].forEach((z) => {
+      ok(zkey(z).length > 0, 'the `' + z + '` zone is drawn on the bag (' + z + ')');
+    });
+    /* The BUTTON, not its parts: each head also carries `-d`, `-l` and `-s` child
+       spans, and a bare `glmpack-att-head` counts four elements per pill. */
+    const keyCount = (html) => (html.match(/<button type="button" class="[^"]*glmpack-att-head/g) || []).length;
+    ok(keyCount(packHtml) === 5,
+      'five anchors for four zones \u2014 a side pocket is on BOTH sides (' + keyCount(packHtml) + ')');
+    ok((packHtml.match(/<button type="button" class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="side"/g) || []).length === 2,
+      'and `side` is the one drawn twice, because one edge would claim a side');
+    /* ── THE ITEMS ARE AT THE PART, which is the whole request. Each cluster is
+       sliced by its OWN `data-att` and the chips inside it must be that zone's
+       rows — the assertion the column could not make (it was a list somewhere
+       else) and the one a wrong anchor would fail. */
+    const clusterOf = (h, z, half) => {
+      /* `data-att` appears once per anchor: the FIRST is the zone's left/only
+         anchor, the second (side only) is the right pocket's. */
+      const all = [];
+      let from = 0;
+      for (;;) {
+        const at = h.indexOf('data-att="' + z + '"', from);
+        if (at === -1) break;
+        const rest = h.slice(at);
+        const next = rest.indexOf('data-att="', 10);
+        all.push(next === -1 ? rest : rest.slice(0, next));
+        from = at + 10;
+      }
+      return half === undefined ? (all[0] || '') : (all[half] || '');
+    };
+    const chipNames = (slice) => (slice.match(/class="[^"]*glmpack-chip[^"]*"[^>]*data-row="([^"]*)"/g) || [])
+      .map((s) => /data-row="([^"]*)"/.exec(s)[1]);
+    /* The rendered name is ESCAPED (`_esc`), which is what a `data-row` attribute
+       carries — so the expected set is escaped the same way rather than compared
+       against the raw fixture strings. */
+    const escAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const zoneRows = (z) => m.byZone[z].rows.map((r) => escAttr(r.name)).sort();
+    ['lid', 'belt', 'outside'].forEach((z) => {
+      const slice = clusterOf(packHtml, z);
+      ok(chipNames(slice).slice().sort().join('|') === zoneRows(z).join('|'),
+        'the ' + z + " zone's OWN items are drawn in its cluster, on the bag (" + chipNames(slice).length + ' chips)');
+      ok(new RegExp('data-att="' + z + '" data-edge="(up|down|left|right)"').test(slice),
+        'and its cluster states which way it hangs, so the direction is data and not a hand-placed block');
+    });
+    /* The two side anchors SPLIT the zone — a bottle is in EITHER pocket — so the
+       union of the two must be the zone's rows, with nothing drawn twice. */
+    const sideL = chipNames(clusterOf(packHtml, 'side', 0));
+    const sideR = chipNames(clusterOf(packHtml, 'side', 1));
+    ok(sideL.concat(sideR).sort().join('|') === zoneRows('side').join('|'),
+      'the two side pockets carry the side rows BETWEEN them (' + sideL.length + ' + ' + sideR.length + ')');
+    ok(sideL.every((n) => sideR.indexOf(n) === -1),
+      'and no side item is drawn in both pockets');
+    /* THE NUMBER IS THAT ANCHOR'S OWN LOAD, from the same bucket and formatter the
+       column used: a pocket states what is in IT, so the two add up to the zone
+       instead of both claiming all of it. */
+    const headSum = (z, half) => {
+      const head = new RegExp('data-zone="' + z + '"[^>]*>[\\s\\S]{0,220}?glmpack-att-sum[^"]*">([^<]*)<').exec(clusterOf(packHtml, z, half)) || [];
+      return head[1] || '';
+    };
+    ['lid', 'belt', 'outside'].forEach((z) => {
+      ok(headSum(z) === fmtStub(m.byZone[z].g) + ' \u00b7 ' + m.byZone[z].n,
+        'the `' + z + '` head prints that zone\'s own weight and count (' + headSum(z) + ')');
+    });
+    ok(headSum('side', 0) === fmtStub(m.byZone.side.rows[0].weightG) + ' \u00b7 1'
+      && headSum('side', 1) === '\u2014',
+      'each side pocket states ITS half, and the empty one says so without a note');
+    ok(clusterOf(packHtml, 'side', 1).indexOf('glmpack-att-note') === -1,
+      'a half-empty side pocket prints no "nothing here" note \u2014 the other pocket contradicts it');
+    /* EMPTY IS STATED, NOT BLANK, and WHY it is empty is the same distinction as
+       before: `belt` cannot be derived from a layer, so telling the reader
+       "nothing packed" would blame them for a zone the app never fills. The note
+       now rides the part itself. */
+    const bare = makeWorld({ items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }], packed: { 'Kestrel 48': true }, dict: true });
+    const bm = bare.buildModel();
+    const bh = bare.bodyHtml(bm, Object.assign({}, base, { tab: 'pack' }));
+    ok((bh.match(/glmpack-att-sum[^"]*">\u2014</g) || []).length === 5,
+      'with nothing in them every anchor states the em dash rather than a bare 0 g (' + (bh.match(/glmpack-att-sum[^"]*">\u2014</g) || []).length + ')');
+    const keyTitle = (html, z) => (new RegExp('data-zone="' + z + '"[^>]*title="([^"]*)"').exec(html) || [])[1] || '';
+    ok(keyTitle(bh, 'belt').indexOf(T('attManual')) !== -1,
+      'and the belt says it is a MANUAL pocket, because no layer can land there (' + keyTitle(bh, 'belt') + ')');
+    ok(keyTitle(bh, 'lid').indexOf(T('attEmpty')) !== -1,
+      'while the lid \u2014 which the taxonomy CAN fill \u2014 says there is simply nothing in it');
+    ok(/<p class="glmpack-att-note">/.test(bh) && (bh.match(/glmpack-att-note/g) || []).length <= 4,
+      'and the empty note is printed at the part, once per empty zone');
+    /* A head is a real toggle, addressed by the SAME `data-zone` the filter
+       already understands, and it is in the ONE control list \u2014 so a tap on it
+       narrows the bag instead of doing nothing, and `aria-pressed` follows. */
+    ok(/data-zone="lid"[^>]*aria-pressed="false"/.test(packHtml),
+      'a zone head is a real pressed control, not a label');
+    ok(/THE_ZONE_CONTROLS/.test(SRC)
+      && /var THE_ZONE_CONTROLS = [^;]*glmpack-att-head\[data-zone\]/.test(SRC),
+      'and it is in the ONE zone-control list, so it filters AND announces');
+    ok((SRC.match(/THE_ZONE_CONTROLS/g) || []).length === 3,
+      'which is used by both readers and declared once');
+    /* `Inside` hides the whole outside \u2014 the shell, the wall and the zones with
+       their items \u2014 through the one `only-outside` rule the dialog already had. */
+    const insideHtml = w.bodyHtml(m, Object.assign({}, base, { mode: 'inside', tab: 'pack' }));
+    ok(/class="glmpack-attfig only-outside" data-part="outside"/.test(insideHtml),
+      'the zones are `only-outside`, so `Inside` hides them with no extra rule');
+    ok(/\.glmpack\[data-mode="inside"\] \.only-outside\{display:none;\}/.test(SRC),
+      'and that rule is the ONE owner of "inside means the outside is not drawn"');
+    ok(!/\.glmpack-attfig\{[^}]*position:absolute;left:/.test(SRC)
+      && !/\.glmpack-attfig\{[^}]*pointer-events:auto/.test(SRC),
+      'the layer itself takes no pointer events, so the space between two clusters cannot swallow a drag');
+    const bothHtml = w.bodyHtml(m, Object.assign({}, base, { mode: 'both', tab: 'pack' }));
+    ok(keyCount(bothHtml) === 5 && keyCount(insideHtml) === 5,
+      'the anchors are EMITTED in every mode \u2014 visibility is the mode\'s decision, not the markup\'s');
+    ok(chipNames(clusterOf(bothHtml, 'belt')).length === chipNames(clusterOf(packHtml, 'belt')).length,
+      'and their items are drawn in `Both` too, where the old column was the only place they existed');
+
+    console.log('  \u2713 the tabs and the bag: two counts, one name, and the four attachment zones on the figure');
+  }
+
+  /* ── 22. the PDF payload: the map, minus the interaction ──────────────────
+     What the printable page must BE, and what it must not be. The renderer
+     claim the module's header protects is on trial here too: the payload is
+     built from the dialog's own markup and its own stylesheet, so a printed box
+     cannot sit anywhere other than where the screen draws it. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Down Parka', category: 'Clothing', weight: 450, layer: 'insulation' },
+        { name: 'Rain Jacket', category: 'Clothing', weight: 300, layer: 'shell', isWorn: true },
+        { name: 'Food 3 days', category: 'Cook', weight: 2300, layer: 'food', isConsumable: true },
+        { name: 'Sleeping Bag', category: 'Sleep', weight: 780, layer: 'bag' },
+        { name: 'Backpack', category: 'Backpack', weight: 900, layer: 'carry', isBackpack: true }
+      ],
+      packed: { 'Down Parka': true, 'Rain Jacket': true, 'Food 3 days': true, 'Sleeping Bag': true, Backpack: true }
+    });
+    const payload = w.loadMapPrintPayload();
+    ok(payload && typeof payload === 'object' && typeof payload.html === 'string'
+      && typeof payload.css === 'string' && typeof payload.title === 'string'
+      && typeof payload.empty === 'boolean',
+      'the payload is { title, css, html, empty } — one shape for every caller');
+    ok(payload.empty === false, 'a pack with rows is exportable');
+
+    /* BOTH ROOTS. `.glm` is the palette and the text colour; `.glm-print` is the
+       subtraction below. A payload with only the second printed the map's light
+       text in the HOST document's colour — measured on the served app: dark text
+       on the dark plate. */
+    ok((payload.html.match(/class="glm glm-print"/g) || []).length === 2,
+      'each plate carries BOTH roots the dialog uses (palette + print subtraction)');
+    ok((payload.html.match(/class="glm-plate"/g) || []).length === 2,
+      'and is a plate of its own: the dark map on the document‘s light sheet');
+    /* The renderer that computed the boxes is the DIALOG's — `packSceneHtml`
+       writes every item's position, size and depth as inline style, so the
+       printed page inherits the layout rather than re-deriving it. */
+    ok(/style="left:[\d.]+(px|%);top:[\d.]+(px|%);/.test(payload.html)
+      && payload.html.indexOf('glmpack-item') !== -1,
+      'the bag is the SAME renderer: items keep the inline geometry the scene computed');
+    ok(payload.html.indexOf('glmpack-att-head') !== -1,
+      'and the four attachment zones are on the page, not only in the dialog');
+
+    /* THE INTERACTION IS THE ONLY THING REMOVED. */
+    ok(payload.css.indexOf('.glm-print .glmpack-hud') !== -1
+      && payload.css.indexOf('.glm-print .glmpack-hint') !== -1
+      && payload.css.indexOf('.glm-print .glm-switchrow') !== -1
+      && payload.css.indexOf('.glm-print .glm-export') !== -1,
+      'the print sheet hides every control: the orbit HUD, the hint, the view switch, the export button');
+    ok(/\.glm-print \.glm-list\{max-height:none;overflow:visible;\}/.test(payload.css),
+      'the item list is not a scroller on paper');
+    ok(/\.glm-print \.glmpack-stage\{max-height:none;overflow:visible;height:calc\(var\(--glm-bh,300px\) \+ 190px\);\}/.test(payload.css),
+      'and neither is the stage: the 70vh viewport cap does not apply to a sheet, and the band the attachment clusters grow into is still paid for');
+    ok(/\.glm-plate \+ \.glm-plate\{break-before:page/.test(payload.css),
+      'the second view starts its own sheet');
+    ok(payload.css.indexOf('print-color-adjust:exact') !== -1,
+      'and the plate keeps its colours (the background is content, not decoration)');
+    /* One sheet, not a summary of one: the payload must BE the dialog's CSS, or
+       the printed map is laid out by rules the dialog does not have. */
+    ok(payload.css.indexOf('.glmpack-stage{--glm-hudband:116px;') !== -1
+      && payload.css.indexOf('.glm-switchrow{display:flex;') !== -1,
+      'the dialog’s whole stylesheet travels with the payload');
+    ok(payload.css.indexOf('</style') === -1, 'and it can never close the element it is written into');
+
+    /* NO SECOND OWNER OF A PERSISTED KEY. The dialog's cards carry
+       `data-card-key` (expand/collapse state); the printed cards have no toggle,
+       so reusing a key there would be a key written by a surface that can never
+       read it. */
+    ok(payload.html.indexOf('td_glm_') === -1 && payload.html.indexOf('data-card-key') === -1,
+      'the printed cards own no persisted key — there is nothing to collapse on paper');
+    ok(payload.html.indexOf('br-card-toggle') === -1 && payload.html.indexOf('glm-card-head') !== -1,
+      'each card keeps its title and drops the collapse affordance');
+
+    /* THE EMPTY STATE IS NOT AN EXPORT. */
+    const emptyW = makeWorld({ items: [], packed: {} });
+    const emptyPayload = emptyW.loadMapPrintPayload();
+    ok(emptyPayload.empty === true && emptyPayload.html.length > 0,
+      'an empty map is flagged `empty` rather than silently printing a blank bag');
+    ok(emptyW.exportGearLoadMapPdf() === false,
+      'and the export is declined before a print window is ever opened');
+    /* …and the CONTROL says so, in the dialog: a map of nothing is not offered
+       as an export rather than being offered and producing a blank page. */
+    const emptyBody = emptyW.bodyHtml(emptyW.buildModel(), emptyW.pageState());
+    ok(/data-glm-export-pdf="1" disabled/.test(emptyBody),
+      'the dialog’s export control is disabled on an empty pack');
+    ok(/data-glm-export-pdf="1" aria-label="[^"]+"/.test(payload.html)
+      && !/data-glm-export-pdf="1" disabled/.test(payload.html),
+      'and enabled, with an accessible name, as soon as there is something to map');
+
+    /* The export is a CALL, not a copy: the document assembly belongs to
+       PrintExport, and the button must not grow a second one. The host arrives
+       as the WORLD's own `window` rather than being assigned onto it after load,
+       so the fixture is the browser the module actually boots in. */
+    const fixture = {
+      items: [
+        { name: 'Down Parka', category: 'Clothing', weight: 450, layer: 'insulation' },
+        { name: 'Sleeping Bag', category: 'Sleep', weight: 780, layer: 'bag' }
+      ],
+      packed: { 'Down Parka': true, 'Sleeping Bag': true }
+    };
+    const captured = {};
+    const wHost = makeWorld(Object.assign({}, fixture, {
+      window: { PrintExport: { openLoadMapPdf: function (p) { captured.payload = p; return true; } } }
+    }));
+    ok(wHost.exportGearLoadMapPdf() === true && captured.payload
+      && captured.payload.html.indexOf('glmpack-item') !== -1,
+      'the export hands the payload to PrintExport.openLoadMapPdf — one document builder, app-wide');
+    /* A blocked popup or an unloaded print host must not throw at a control: the
+       button reports a false boolean and the dialog stays open either way. */
+    const wNoHost = makeWorld(fixture);
+    ok(wNoHost.exportGearLoadMapPdf() === false,
+      'and fails soft when the print host is missing, rather than throwing at a control');
+    const wThrowHost = makeWorld(Object.assign({}, fixture, {
+      window: { PrintExport: { openLoadMapPdf: function () { throw new Error('popup blocked'); } } }
+    }));
+    ok(wThrowHost.exportGearLoadMapPdf() === false, 'a throwing print host is caught too');
+
+    /* THE BRIDGE. The Packed Items Summary prints through `window.GearLoadMap`
+       (an inlined include cannot import this module), so both halves of the
+       payload must be reachable from there — and they take the population the
+       caller shows, exactly as `open` does. */
+    const bridge = w.window.GearLoadMap;
+    ok(bridge && typeof bridge.printPayload === 'function' && typeof bridge.exportPdf === 'function',
+      'the bridge exposes printPayload + exportPdf beside open');
+    const simPayload = bridge.printPayload({
+      rows: [{ name: 'Sim Quilt', cat: 'Sleep', layer: 'sleep', weightG: 700 }],
+      pack: { name: 'Sim Pack' }
+    });
+    ok(simPayload && simPayload.html.indexOf('Sim Quilt') !== -1 && /Sim Pack/.test(simPayload.title),
+      'and a caller’s own projection prints as THAT pack, not as the ticked checklist');
+    ok(bridge.printPayload({ rows: [] }).empty === true, 'the bridge flags an empty projection too');
+
+    console.log('  \u2713 the PDF payload: the map’s own markup and sheet, minus the interaction');
+  }
+
   done('GearLoadMapWidget.tests.js');
 };
+
+/** The test-side mirror of the widget's `fmtKg`, so a key's figure is compared
+ *  against the SAME formatting the aside column uses. Kept next to its one
+ *  caller rather than exported from the widget: the widget's formatter is a
+ *  private helper and exporting it to be asserted on would be a wider seam than
+ *  the claim needs. */
+function fmtStub(g) { return g >= 1000 ? (g / 1000).toFixed(1) + ' kg' : Math.round(g) + ' g'; }
 
 run().catch(err => { console.error(err); process.exit(1); });

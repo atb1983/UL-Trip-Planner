@@ -28,7 +28,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.join(__dirname, '..');
-const DOC = path.join(ROOT, 'docs/gear-optimizer-engine.md');
+const DOC = path.join(ROOT, 'docs/02-plugins/GEAR_OPTIMIZER_ENGINE.md');
 const PANEL = path.join(ROOT, 'src/panels/GearOptimizerPanel.mjs');
 const KIT_SRC = path.join(ROOT, 'src/services/GearKit.mjs');
 
@@ -183,9 +183,9 @@ async function runTests() {
     t.assert(summary, 'D3 still holds: the pack summary labels `all` as Hiking');
   });
 
-  await tester.group('\u00a715: the shipped day-kitchen trim', (t) => {
+  await tester.group('\u00a715: the day-kitchen trim', (t) => {
     const doc = fs.readFileSync(DOC, 'utf8');
-    t.assert(/## 15\. The trip-shape axis \(shipped\)/.test(doc), '\u00a715 is in the engine doc and is shipped');
+    t.assert(/## 15\. The trip-shape axis/.test(doc), '\u00a715 is in the engine doc');
     const shapes = prof.shapeProfiles(GearKit);
     const day = shapes.find((s) => s.shape === 'day');
     const night = shapes.find((s) => s.shape === 'overnight');

@@ -35,6 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
 // ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
 
@@ -3585,6 +3586,153 @@ async function runTests() {
     sb.window.globalIsPluginEnabled = function () { return true; };
     t.assert(sb.window.buildDeployedTabs(true).some(function (tab) { return tab.id === 'journal'; }),
       'buildDeployedTabs keeps journal when the plugin is enabled');
+  });
+
+  // ─── 24a.3. Deployed rail: the Gear Pack tab states packed / still-to-pack ──
+  // User request: "if active trip we need a badge to know how many items are
+  // packed and how many still don't". The compact counter pill is a fixed
+  // 14px in a 56px column, so it carries the OUTSTANDING count; the labels-mode
+  // status pill carries the word + the packed/total pair. Both derive from the
+  // ONE count pair the owner seam publishes, through a pure mapper.
+  await tester.group('deployed rail: Gear Pack badge = still unpacked, pill = word + packed/total pair (EN + ES)', async (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const railHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+
+    // Static pins: the mapping lives in ONE pure function, the badge is written
+    // through the shared updateBadge seam (0 hides it), and the badge carries
+    // the pending-work amber.
+    t.assert(/function _deployedGearPackRailState\(counts\)/.test(railMountsSrc),
+      'the counts → copy mapping is one pure function (_deployedGearPackRailState)');
+    t.assert(/updateBadge\('gear-checklist'/.test(railMountsSrc),
+      'the Gear Pack badge is written through the shared updateBadge seam (0 hides it)');
+    t.assert(/'gear-checklist': 'rail-badge--amber'/.test(railMountsSrc),
+      'the Gear Pack tab badge wears the amber pending-work tone');
+    t.assert(/#shell\.sidebar-labels #shell-rail \.rail-pack-status \{[^}]*order: 3 !important/.test(railHtmlSrc),
+      'labels mode docks the status pill at the row right (no order → order 0, left of the icon)');
+
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis._deployedGearPackRailState = _deployedGearPackRailState;\n',
+      sb
+    );
+    const state = (packed, total) => sb._deployedGearPackRailState({ packed, total });
+
+    let s = state(18, 19);
+    t.assert(s.badge === 1,
+      'partial pack: badge counts what is LEFT to pack (18/19 → 1), got ' + s.badge);
+    t.assert(s.pillText === 'Partial \u00b7 18/19',
+      'partial pack: pill states the word + the pair, got "' + s.pillText + '"');
+    t.assert(s.tone === 'rail-pack-status--partial', 'partial pack: amber partial tone');
+    t.assert(s.ariaLabel === 'Gear Pack \u2014 Partial (18/19)',
+      'partial pack: the tab name carries both numbers, got "' + s.ariaLabel + '"');
+
+    s = state(19, 19);
+    t.assert(s.badge === 0 && s.pillText === 'Packed \u00b7 19/19' && s.tone === 'rail-pack-status--complete',
+      'complete pack: nothing outstanding (badge 0 → hidden), pill Packed + pair, green tone');
+
+    s = state(0, 19);
+    t.assert(s.badge === 19 && s.pillText === 'Not packed \u00b7 0/19' && s.tone === 'rail-pack-status--empty',
+      'nothing packed yet: badge 19, pill Not packed + pair');
+
+    s = state(0, 0);
+    t.assert(s.badge === 0 && s.pillText === 'Not packed' && s.ariaLabel === 'Gear Pack \u2014 Not packed',
+      'empty checklist states its status alone — never a vacant "(0/0)" in the pill or the tab name');
+
+    s = state(undefined, undefined);
+    t.assert(s.badge === 0 && s.pillText === 'Not packed',
+      'missing counts degrade to the empty state (no NaN in the rail copy)');
+    s = state(21, 19);
+    t.assert(s.badge === 0 && s.pillText === 'Packed \u00b7 19/19',
+      'an over-count is clamped (no negative badge, no "21/19")');
+
+    // Spanish: wire the REAL canonical catalog through a globalT shim — the
+    // shell's translator is a locale-first lookup over js/i18n-dict.mjs.
+    const dict = (await import(pathToFileURL(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs')).href)).default;
+    t.assert(dict.en['sidebar.gearStatus.packed'] === 'Packed' && dict.es['sidebar.gearStatus.packed'] === 'Empaquetado'
+      && dict.en['sidebar.gearStatus.partial'] === 'Partial' && dict.es['sidebar.gearStatus.partial'] === 'Parcial'
+      && dict.en['sidebar.gearStatus.notPacked'] === 'Not packed' && dict.es['sidebar.gearStatus.notPacked'] === 'Sin empacar',
+      'js/i18n-dict.mjs carries all three pack-state words in EN + ES');
+    sb.window.globalT = function (key) {
+      const locale = sb.window.localStorage.getItem('td_locale') === 'es' ? 'es' : 'en';
+      return (dict[locale] && dict[locale][key]) || (dict.en && dict.en[key]) || null;
+    };
+    sb.window.localStorage.setItem('td_locale', 'es');
+    s = state(18, 19);
+    t.assert(s.pillText === 'Parcial \u00b7 18/19' && s.ariaLabel === 'Mochila de Equipo \u2014 Parcial (18/19)',
+      'Spanish locale: the word is translated, the pair is not (got "' + s.pillText + '")');
+    t.assert(state(19, 19).pillText === 'Empaquetado \u00b7 19/19' && state(0, 19).pillText === 'Sin empacar \u00b7 0/19',
+      'Spanish locale: complete + not-packed words resolve from the dict');
+    sb.window.localStorage.setItem('td_locale', 'en');
+    t.assert(state(18, 19).pillText === 'Partial \u00b7 18/19',
+      'English locale: back to the EN words through the same resolver');
+  });
+
+  // ─── 24a.4. Deployed rail: those numbers actually reach the DOM ─────────────
+  // A focused document double (only the two elements the refresh owns) proves
+  // the wiring — badge text/visibility, pill text + tone class, tab name — and
+  // that the pack's OWNER seam (gearPackChecklistProgress) outranks the raw
+  // td_gear_checklist fallback.
+  await tester.group('deployed rail: the pack numbers reach the badge, the pill and the tab name', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+
+    const badge = { textContent: '0', style: { display: 'none' } };
+    const classes = new Set();
+    const attrs = {};
+    const button = { setAttribute: (k, v) => { attrs[k] = v; } };
+    const status = {
+      textContent: '',
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+        contains: (c) => classes.has(c),
+      },
+      closest: () => button,
+    };
+    const doc = Object.assign(buildMockDocument(), {
+      querySelector(sel) {
+        if (sel === '.rail-badge[data-badge-for="gear-checklist"]') return badge;
+        if (sel === '[data-pack-status-for="gear-checklist"]') return status;
+        return null;
+      },
+    });
+
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.refreshDeployedToolStatuses = refreshDeployedToolStatuses;\n',
+      sb
+    );
+
+    // The raw checklist disagrees with the owner seam on purpose: the seam wins.
+    sb.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ a: true, b: false, c: false, d: false, e: false }));
+    sb.window.gearPackChecklistProgress = function () { return { packed: 18, total: 19 }; };
+    sb.refreshDeployedToolStatuses();
+    t.assert(badge.textContent === '1' && badge.style.display === '',
+      'partial pack: the badge shows the 1 outstanding item and is visible');
+    t.assert(status.textContent === 'Partial \u00b7 18/19',
+      'partial pack: the pill carries the word + pair, got "' + status.textContent + '"');
+    t.assert(classes.has('rail-pack-status--partial') && !classes.has('rail-pack-status--empty'),
+      'partial pack: the partial tone is applied and stale tones are cleared');
+    t.assert(attrs['aria-label'] === 'Gear Pack \u2014 Partial (18/19)',
+      'partial pack: the tab name is rewritten with the pair, got "' + attrs['aria-label'] + '"');
+
+    sb.window.gearPackChecklistProgress = function () { return { packed: 19, total: 19 }; };
+    sb.refreshDeployedToolStatuses();
+    t.assert(badge.style.display === 'none',
+      'complete pack: the badge hides again (nothing outstanding)');
+    t.assert(status.textContent === 'Packed \u00b7 19/19' && classes.has('rail-pack-status--complete'),
+      'complete pack: the pill states Packed + pair in the green tone');
+
+    // No pack module yet (pre-boot): the raw checklist is the fallback input.
+    delete sb.window.gearPackChecklistProgress;
+    sb.refreshDeployedToolStatuses();
+    t.assert(badge.textContent === '4' && badge.style.display === '',
+      'pre-boot fallback: the badge counts the raw checklist (1 packed of 5 → 4 left)');
+    t.assert(status.textContent === 'Partial \u00b7 1/5',
+      'pre-boot fallback: the pill states the raw checklist pair, got "' + status.textContent + '"');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────

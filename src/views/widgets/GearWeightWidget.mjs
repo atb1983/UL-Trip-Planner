@@ -297,10 +297,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       });
       document.body.appendChild(ov);
       _gwSummaryOv = ov;
-      // The shared Copy Checklist action — the SAME wiring the Gear Pack
-      // checklist uses, so this surface is not a second design for the same
-      // dialog.
-      _wirePackSummaryActions(ov, { title: 'Packed Items Summary' });
+      // The shared Export PDF action — the SAME wiring the Gear Pack checklist
+      // uses, so this surface is not a second design for the same dialog. It takes
+      // the rows the overlay was rendered from (`stamped`, ghosts merged in above),
+      // not a re-read of the pack.
+      _wirePackSummaryActions(ov, { title: 'Packed Items Summary', gear: stamped });
       // The Category Distribution rides in this overlay's own body now — the
       // last section of the list, built by the same builder that wrote the rows
       // it summarises, so there is nothing to mount and nothing to keep in step.
