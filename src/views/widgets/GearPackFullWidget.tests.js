@@ -246,6 +246,20 @@ async function runTests() {
       'the badge states exactly the seam pair (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
   });
 
+  await tester.group('export: the gear summary PDF asks for the Pack Load Map', (t) => {
+    // User request 2026-10: the load map "needs to be exportable to PDF … i.e.
+    // when we export the gear summary pdf". The list answers WHAT is packed and
+    // the map answers WHERE it goes, so both go in the one document.
+    //
+    // `loadMap: true` rather than a payload: this surface then needs no import
+    // of the map module, and `PrintExport` resolves it from the map's own bridge
+    // at call time. An empty pack resolves to no page at all.
+    t.assert(/openGearPdf\(gear \|\| \[\], \{ loadMap: true \}\)/.test(mjsSrc),
+      'the export passes loadMap: true to the shared PrintExport gear page');
+    t.assert(mjsSrc.indexOf('loadMapPrintPayload') === -1 && !/openGearPdf\([^,)]*\);/.test(mjsSrc),
+      'and assembles nothing itself — neither the page nor the payload');
+  });
+
   return tester.report();
 }
 

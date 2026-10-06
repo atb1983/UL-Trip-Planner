@@ -894,6 +894,30 @@ function renderGearPackEditFooter(footEl, context) {
     Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
     return value;
   };
+  // THE DISABLED AFFORDANCE is declared HERE, above the dead-weight branch, so
+  // both footers share one: a control that cannot act greys out and says why,
+  // whether it is in the checklist footer or the report pair this tab now
+  // offers. Declared below instead would be visible to the branch but not
+  // initialised — `var` hoists the name, not the value — and the title would
+  // have rendered as the word "undefined".
+  var emptyHint = t('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
+  var disabledAttrs = function (disabled) {
+    return disabled
+      ? ' disabled aria-disabled="true" title="' + esc(emptyHint) + '"'
+      : '';
+  };
+  // ONE `bind` for BOTH footers, declared above the dead-weight early return:
+  // the two report controls (Summary / Pack Load Map) render in each tab under
+  // the same `data-gw-*` names, so they must also wire through the same helper
+  // — a per-tab copy of this listener is how the tabs would drift apart.
+  function bind(selector, handler) {
+    var button = footEl.querySelector(selector);
+    if (!button || !button.addEventListener) return;
+    button.addEventListener('click', function (event) {
+      if (event && event.stopPropagation) event.stopPropagation();
+      try { handler(); } catch (_) {}
+    });
+  }
   // ── The DEAD WEIGHT tab is not the checklist, so it does not caption it. ──
   // `progress`, the bar and Pack All / Unpack All / Summary all describe the
   // checklist, and in this tab the list on screen is the deadweight review
@@ -901,7 +925,14 @@ function renderGearPackEditFooter(footEl, context) {
   // and its three bulk actions packed/unpacked rows the user was not looking at
   // (user report: with Dead weight selected, the footer "should be hidden").
   //
-  // So the tab owns its own footer: ONE control. The green confirm CTA stays,
+  // So the tab owns its own footer: THREE controls about THIS tab, plus the two
+  // REPORTS the checklist footer offers (user request: Summary and Pack Load Map
+  // "need to be shown when we are in the Dead weight mode as well"). The reports
+  // belong here for the same reason the CTA does — this tab is where the dead
+  // weight IS, and making a reader switch tabs to see the pack's totals or the
+  // bag's layout is a detour around a dialog that answers both. They are
+  // READ-ONLY, so nothing about them contradicts the list: neither packs, marks
+  // or claims a count. The green confirm CTA stays,
   // because it is a statement about the PACK (already confirmed / not yet), not
   // about the list in the tab — and it is the only way out of a state the user
   // can see. It is relabelled to a plain acknowledgement because its counts
@@ -918,17 +949,22 @@ function renderGearPackEditFooter(footEl, context) {
     // `.gw-confirm-btn { color:#fff }`, which is the same reasoning the whole
     // UL_ICONS set is built on (see src/utils/UiKit.html).
     var dwIco = (context.icon || function () { return ''; })('svgCheck', 'gp-em-dw-state-ico');
-    // THREE controls, each one about THIS tab. The bare OK it replaced could
-    // only leave; a review you cannot narrow or clear is a report, and the one
-    // job of this tab is deciding what you did not need.
+    // FIVE controls: the three about THIS tab, and the two read-only reports
+    // the checklist footer also offers. The green CTA is the sixth. The bare OK
+    // this footer started with could only leave; a review you cannot narrow or
+    // clear is a report, and the one job of this tab is deciding what you did
+    // not need.
     //   Show unused only — narrows the list to what is actually flagged, so the
     //     decision is made against those rows instead of the whole pack.
     //   Mark all as used — clears every flag in one press. The WRITE is the
     //     host's (`context.onMarkAllUsed` → the used-state owner), because this
     //     module does not touch that map.
-    //   OK — the same acknowledgement, unchanged.
+    //   Summary / Pack Load Map — the same two report controls the checklist
+    //     footer has, under the same `data-gw-*` names, so the host's handlers
+    //     and their contracts are ONE seam rather than a per-tab copy.
+    //   OK — the acknowledgement, unchanged.
     // (`footIco` is declared further down this function, past this early
-    // return, so the two glyphs are wrapped by hand here — the same wrapper
+    // return, so the glyphs here are wrapped by hand — the same wrapper
     // class, for the same reason: the glyph is decoration beside a real label.)
     var dwFilterOn = deadWeightFilterUnused === true;
     var dwFilterLbl = dwFilterOn
@@ -943,6 +979,10 @@ function renderGearPackEditFooter(footEl, context) {
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
           ' title="' + esc(dwMarkAllLbl) + '">' +
           '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
+        '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">📊</span><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.summary', 'Summary')) + '</span></button>' +
+        '<button type="button" class="gw-pack-btn" data-gw-load-map="1"' + disabledAttrs(loadMapDisabled) + (loadMapDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes')) + '"') + '>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">🎒</span><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.loadMap', 'Pack Load Map')) + '</span></button>' +
       '</div>' +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
@@ -1003,6 +1043,17 @@ function renderGearPackEditFooter(footEl, context) {
         }
       });
     }
+    // The reports wire through the SAME `bind` and selectors the checklist
+    // footer uses, so the host's `onSummary`/`onLoadMap` are ONE contract across
+    // tabs rather than a per-tab copy. Read-only by contract: neither calls
+    // `refresh()`, so opening a dialog repaints nothing underneath it — the
+    // same rule the checklist footer's two report bindings follow.
+    bind('[data-gw-summary]', function () {
+      if (typeof context.onSummary === 'function') context.onSummary();
+    });
+    bind('[data-gw-load-map]', function () {
+      if (typeof context.onLoadMap === 'function') context.onLoadMap();
+    });
     return true;
   }
   // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
@@ -1037,12 +1088,6 @@ function renderGearPackEditFooter(footEl, context) {
     : (visibleNames.length > 0
       ? esc(tFormat('widget.gearpack.modal.progressEmptyList', 'Nothing packed yet \u2014 {n} items listed', { n: visibleNames.length }))
       : esc(t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet'))));
-  var emptyHint = t('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
-  var disabledAttrs = function (disabled) {
-    return disabled
-      ? ' disabled aria-disabled="true" title="' + esc(emptyHint) + '"'
-      : '';
-  };
   var confirmState = typeof context.confirmState === 'function'
     ? (context.confirmState() || {})
     : (context.confirmState || {});
@@ -1086,14 +1131,6 @@ function renderGearPackEditFooter(footEl, context) {
     '</div>' +
   '</div>';
   if (!footEl.querySelector) return true;
-  function bind(selector, handler) {
-    var button = footEl.querySelector(selector);
-    if (!button || !button.addEventListener) return;
-    button.addEventListener('click', function (event) {
-      if (event && event.stopPropagation) event.stopPropagation();
-      try { handler(); } catch (_) {}
-    });
-  }
   function refresh() {
     if (typeof context.refresh === 'function') {
       try { context.refresh(); } catch (_) {}

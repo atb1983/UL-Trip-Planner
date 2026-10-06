@@ -771,7 +771,7 @@ async function runTests() {
     t.assert(uV.blocker && uV.blocker.key === 'weather',
       'the blocker is the weather pillar (got: ' + (uV.blocker && uV.blocker.key) + ')');
     const uHtml = pillHtml(unreviewed);
-    t.assert(uHtml.indexOf('80% · 1 checks to review') !== -1,
+    t.assert(uHtml.indexOf('80% · 1 check to review') !== -1,
       'the fallback pill states the outstanding count');
     t.assert(uHtml.indexOf('% Ready') === -1,
       'a partial score is never labelled Ready in the fallback either');
@@ -865,7 +865,7 @@ async function runTests() {
     t.assert(oV.total === 4, 'the disabled pitch pillar leaves the denominator (got ' + oV.total + ')');
     t.assert(oV.pct === 75 && oV.pending === 1, '3 of 4 applicable pillars done, 1 to review');
     const oHtml = vm.runInContext('_brTripDialerCompanionHtml(' + DRAFT + ')', offSb);
-    t.assert(oHtml.indexOf('75% · 1 checks to review') !== -1, 'the pill count follows the applicable pillars');
+    t.assert(oHtml.indexOf('75% · 1 check to review') !== -1, 'the pill count follows the applicable pillars');
     t.assert(oHtml.indexOf('>Pitch<') === -1, 'and the disabled pillar is not drawn as a radar dot');
     // 7. A DAY trip drops the pitch pillar from BOTH halves, for the same
     //    reason the disabled plugin does in case 6 — and unlike a disabled

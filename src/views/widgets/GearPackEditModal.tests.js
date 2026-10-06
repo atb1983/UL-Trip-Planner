@@ -468,6 +468,8 @@ assert(/19 of 67 Packed/.test(unrenderedFooter.innerHTML),
 const dwFooter = makeFooterNode(['Tent', 'Stove', 'Quilt']);
 let dwConfirmed = 0;
 let dwPacked = 0;
+let dwSummaryOpened = 0;
+let dwMapOpened = 0;
 context.renderGearPackEditFooter(dwFooter, {
   mode: 'deadweight',
   progress() { return { packed: 20, total: 68, pct: 29 }; },
@@ -484,15 +486,23 @@ context.renderGearPackEditFooter(dwFooter, {
   icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
   onPackAll() { dwPacked++; },
   onUnpackAll() { dwPacked++; },
-  onSummary() {},
+  onSummary() { dwSummaryOpened++; },
+  onLoadMap() { dwMapOpened++; },
   onConfirm() { dwConfirmed++; },
   refresh() {},
 });
 const dwHtml = dwFooter.innerHTML;
 assert(dwHtml.indexOf('gw-pp-track') === -1 && dwHtml.indexOf('gw-pp-col') === -1
-  && dwHtml.indexOf('data-gw-pack-all') === -1 && dwHtml.indexOf('data-gw-unpack-all') === -1
-  && dwHtml.indexOf('data-gw-summary') === -1,
-  'the deadweight tab hides the progress card and all three bulk actions');
+  && dwHtml.indexOf('data-gw-pack-all') === -1 && dwHtml.indexOf('data-gw-unpack-all') === -1,
+  'the deadweight tab hides the progress card and the checklist\'s bulk writers');
+// …but the two READ-ONLY reports the checklist footer offers belong here too
+// (user request: Summary and Pack Load Map must show "when we are in the Dead
+// weight mode as well"). This tab is where the dead weight IS, so sending the
+// reader to another tab to read the pack's totals or see its layout is a
+// detour around dialogs that already answer it — and neither report writes,
+// so neither can contradict the list beneath it.
+assert(dwHtml.indexOf('data-gw-summary') !== -1 && dwHtml.indexOf('data-gw-load-map') !== -1,
+  'the deadweight tab offers the two read-only reports — Summary and Pack Load Map');
 assert(dwHtml.indexOf('Packed (') === -1 && dwHtml.indexOf('20 of 68') === -1
   && dwHtml.indexOf('Confirm gear packed') === -1,
   'the deadweight tab states no pack fraction — the numbers it hid are the ones it no longer claims');
@@ -501,6 +511,13 @@ assert(/data-gw-confirm/.test(dwHtml) && /gw-confirm-btn dialed/.test(dwHtml) &&
 dwFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
 assert(dwConfirmed === 1 && dwPacked === 0,
   'the OK is the same confirm control and never packs anything on the way');
+// Present AND live: a report button rendered without its handler is the same
+// defect one step removed. Both press from THIS tab, delegate to the host, and
+// neither packs nor confirms on the way — read-only is the contract.
+dwFooter.querySelector('[data-gw-summary]').fn({ stopPropagation() {} });
+dwFooter.querySelector('[data-gw-load-map]').fn({ stopPropagation() {} });
+assert(dwSummaryOpened === 1 && dwMapOpened === 1 && dwPacked === 0 && dwConfirmed === 1,
+  'both reports delegate to the host from the deadweight footer and write nothing');
 // An empty pack still takes the empty-state branch, exactly as the full
 // footer's confirm does — the tab changed the LABEL, not the action.
 const dwEmptyFooter = makeFooterNode([]);
@@ -761,7 +778,8 @@ assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;
 const phoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
 assert(/\.gp-em-foot \.gw-confirm-btn\{width:100%;\}/.test(phoneBlock),
   '…except on a phone, where the full-width target is the right answer');
-// The footer: three controls, each about THIS tab, and every write handed over.
+// The footer: three controls about THIS tab, the two read-only reports, and
+// every write handed over.
 const dwFootHost = makeFooterNode(['Rain Shell']);
 let markedAll = 0;
 const listChanges = [];
@@ -781,8 +799,10 @@ assert(dwFootHtml2.indexOf('data-gp-dw-filter') !== -1
   && dwFootHtml2.indexOf('data-gw-confirm') !== -1,
   'the dead-weight footer offers the filter, the bulk clear and the acknowledgement');
 assert(dwFootHtml2.indexOf('data-gw-pack-all') === -1 && dwFootHtml2.indexOf('data-gw-unpack-all') === -1
-  && dwFootHtml2.indexOf('data-gw-summary') === -1 && dwFootHtml2.indexOf('gw-pp-track') === -1,
-  '…and still none of the checklist\'s bulk writers');
+  && dwFootHtml2.indexOf('gw-pp-track') === -1
+  && dwFootHtml2.indexOf('data-gw-summary') !== -1
+  && dwFootHtml2.indexOf('data-gw-load-map') !== -1,
+  '…and none of the checklist\'s bulk writers — but the two read-only reports they sat beside');
 // The row wrapper is still `.gw-progress-card` — it is the footer's LAYOUT row
 // (the checklist's progress card and this tab's three controls share one flex
 // row), and it carries no track and no caption here.
@@ -795,6 +815,13 @@ assert(listChanges.length === 2 && listChanges[0] === 'markAllUsed' && listChang
   && dwFootHost.innerHTML.indexOf('Show all items') !== -1,
   'BOTH controls ask the host for one repaint, saying which one it was, and the filter relabels itself from its own state (got '
   + JSON.stringify(listChanges) + ')');
+// The reports are read-only HERE too, in a fixture whose context hands over
+// no report handlers at all: an unbound press must be a no-op, never a crash,
+// and never a repaint — opening a dialog is not an edit.
+dwFootHost.querySelector('[data-gw-summary]').fn({ stopPropagation() {} });
+dwFootHost.querySelector('[data-gw-load-map]').fn({ stopPropagation() {} });
+assert(listChanges.length === 2,
+  'pressing a report never asks the host for a repaint — read-only in both directions');
 // The summary tab is READ-ONLY, so it must not inherit this tab's writers: a
 // bulk clear sitting under a report that cannot be acted on is a button that
 // changes the world from a screen that says "here is what happened".

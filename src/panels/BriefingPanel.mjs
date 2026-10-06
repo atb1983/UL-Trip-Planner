@@ -658,7 +658,11 @@ function _brTripDialerCompanionHtml(draft) {
   if (phase === 'wrap') { pill = _brT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
   else if (phase === 'active') { pill = _brT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
   else if (verdict.pending > 0) {
-    pill = _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
+    // Singular rule shared with the canonical card (TripDialerCompanionCard):
+    // one outstanding check must not read "1 checks to review".
+    pill = verdict.pending === 1
+      ? _brT('dashboard.widget.tripDialerCompanion.pillToReviewOne', '{pct}% · 1 check to review', { pct: verdict.pct })
+      : _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
   else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }

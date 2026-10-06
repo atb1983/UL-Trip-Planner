@@ -5272,6 +5272,27 @@
   // the PDF contain the same complete projection as the summary body.
   function _packSummaryPrintDocumentHtml() {
     var overlay = _renderPackSummaryModal().replace(' id="pack-summary-modal" hidden>', ' id="pack-summary-modal">');
+    /* THE PACK LOAD MAP, appended as its own pages (user request 2026-10: the
+       map "needs to be exportable to PDF … i.e. … when we export the gear summary
+       pdf"). The payload comes from the map's OWN module through the
+       `window.GearLoadMap` bridge — this panel is an inlined include, so that
+       bridge is the only way back to the widget — and the payload is handed the
+       SAME `_simLoadMapPopulation()` the Load Map button passes, so the printed
+       map and the dialog describe one pack rather than two projections.
+
+       Resolved at CALL time like the button's own bridge read: a module script
+       has no defined order against an inlined include. Resolved defensively, too:
+       no bridge, no payload, or nothing projected all leave the summary document
+       exactly as it was. */
+    var lm = null;
+    try {
+      var lmBridge = (typeof window !== 'undefined' && window.GearLoadMap) || null;
+      if (lmBridge && typeof lmBridge.printPayload === 'function') lm = lmBridge.printPayload(_simLoadMapPopulation());
+    } catch (_) { lm = null; }
+    /* The map page's sheet is the map's own; a `</style` in it would end the
+       style element early, so it is dropped rather than injected. */
+    var lmCss = (lm && typeof lm.css === 'string' && lm.css.indexOf('</style') === -1) ? lm.css : '';
+    var lmHtml = (lm && lm.empty !== true && typeof lm.html === 'string') ? lm.html : '';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<title>Simulated Trip Pack Summary</title>' +
       '<style>' +
@@ -5303,7 +5324,12 @@
       '.summary-item-name{color:#172033!important;font-weight:800!important;font-size:11.5px!important}.summary-item-meta{color:#526274!important;font-size:9.5px!important}.summary-item-brand{color:#087f8c!important;font-weight:800!important}' +
       '.summary-item-row>div:last-child{color:#172033!important}.sum-role-badge{font-size:8px!important}.sum-not-closet{color:#7c3aed!important;background:#f3e8ff!important;border-color:#c4b5fd!important}' +
       '.summary-modal-footer{display:none!important}' +
-      '</style></head><body>' + overlay + '</body></html>';
+      lmCss +
+      /* The map breaks to its own page and brings its own break between its two
+         views (`.glm-plate + .glm-plate`), so the summary stays one sheet. */
+      '</style></head><body>' + overlay +
+      (lmHtml ? '<div class="loadmap-page loadmap-break">' + lmHtml + '</div>' : '') +
+      '</body></html>';
   }
 
   // The print action itself, callable from anywhere. Prefer a standalone

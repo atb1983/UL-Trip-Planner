@@ -34,12 +34,23 @@
  * a chip's own sentence names which of the two it is (`layerChipTitle`), so
  * nothing here can read as "worn" when it is not.
  *
- * THREE THINGS ARE PASSED IN rather than reached for, because the widget is
+ * IT ALSO OWNS THE TWO FIGURES NOW, and that is a deliberate move rather than a
+ * reuse. Both used to be drawn in the PACK view, beside the bag: the person
+ * wearing the kit and the companion (user request: "we got the backpack 3d and
+ * the worn in body and companion figure remove the last 2, as we already have
+ * them in the layering tab"). The pack view is the BAG — one subject, one
+ * renderer — and the body belongs to the view that is about the body, which is
+ * this one. They arrive as ONE block (`figuresHtml`) rather than as pieces,
+ * because their height, their captions and the worn pill are one drawing.
+ *
+ * FOUR THINGS ARE PASSED IN rather than reached for, because the widget is
  * their one owner and a second copy here would be a second answer:
- *   · `figHtml`   — the body figure, drawn by the widget's own renderer from the
- *                   WORN rows only (a carried spare is not ON a body);
- *   · `fmtKg`     — the dialog's weight formatter;
- *   · `zoneLabel` — the dialog's translated zone name.
+ *   · `figuresHtml` — the drawn WORN body plus the companion block, from the
+ *                     widget's own renderer (a carried spare is not ON a body,
+ *                     which is why the companion's kit is not on the person);
+ *   · `fmtKg`       — the dialog's weight formatter;
+ *   · `zoneLabel`   — the dialog's translated zone name;
+ *   · `counts`      — the two tab badges' numbers (see `viewTabsHtml`).
  */
 
 import { _esc } from '/js/widgets/GearPackCore.mjs';
@@ -136,10 +147,12 @@ function layStepHtml(step, ord, wornHtml, bagHtml, wornN, bagN) {
  * The whole Layering view: the person wearing what is worn, and the dressing
  * order beside it.
  *
- * `opts` carries the widget's own three seams (see the header): `{ figHtml,
+ * `opts` carries the widget's own seams (see the header): `{ figuresHtml,
  * fmtKg, zoneLabel }`. A missing `fmtKg`/`zoneLabel` is a wiring mistake rather
  * than a state, so they are required — a fail-soft stub here would print a wrong
- * weight or a raw zone id and look deliberate.
+ * weight or a raw zone id and look deliberate. `figuresHtml` is OPTIONAL on
+ * purpose: an empty pack really does draw no body, and that is a state rather
+ * than a wiring mistake.
  */
 export function layeringViewHtml(m, state, opts) {
   var o = opts || {};
@@ -171,7 +184,7 @@ export function layeringViewHtml(m, state, opts) {
   for (var s2 = 0; s2 < LAY_STEPS.length; s2++) {
     steps += layStepHtml(LAY_STEPS[s2], s2 + 1, wornHtmlArr[s2], bagHtmlArr[s2], wornNArr[s2], bagNArr[s2]);
   }
-  var fig = o.figHtml || '';
+  var fig = o.figuresHtml || '';
   var note = clothing
     ? _t('widget.gearPack.loadmap.layNote', 'Dress in this order \u2014 each layer goes over the one before it.')
     : _t('widget.gearPack.loadmap.layEmpty',
@@ -185,21 +198,55 @@ export function layeringViewHtml(m, state, opts) {
     '</div></div>';
 }
 
-/** One view tab (Pack \u21c4 Layering). A PRESSED BUTTON GROUP, not `role="tab"`:
- *  a tablist owes the reader `aria-controls`, a matching `role="tabpanel"` and
- *  arrow-key traversal to be a real tab widget, and the dialog's other two
- *  switches (`What to show`, the sort row) are already pressed group buttons.
- *  One pattern, honestly implemented, beats a half-announced second one. */
-function viewTabBtn(id, current, label) {
+/** One view tab. A PRESSED BUTTON GROUP, not `role="tab"`: a tablist owes the
+ *  reader `aria-controls`, a matching `role="tabpanel"` and arrow-key traversal
+ *  to be a real tab widget, and the dialog's other two switches (`What to show`,
+ *  the sort row) are already pressed group buttons. One pattern, honestly
+ *  implemented, beats a half-announced second one.
+ *
+ *  THE BADGE IS THE COUNT OF WHAT THE TAB WILL DRAW (user request: "we need
+ *  badge counter in the tabs so we know how many carry (Pack) or worn in body
+ *  (layering) elements will be shown"). It is the number the two views already
+ *  work from — the bag's own row count and the worn bucket's — so the badge
+ *  cannot disagree with the thing it counts. It is a `<b>` inside the button
+ *  rather than a separate element, so it is part of the control's own hit area
+ *  and its accessible name; `ariaText` restates the label WITH the number,
+ *  because an `aria-label` replaces the button's content and a bare "12" is not
+ *  a number anyone can act on.
+ */
+function viewTabBtn(id, current, label, n, ariaText) {
   return '<button type="button" class="glm-mode glm-viewtab' + (id === current ? ' is-on' : '') + '"' +
-    ' data-view-tab="' + id + '" aria-pressed="' + (id === current) + '">' + _esc(label) + '</button>';
+    ' data-view-tab="' + id + '" aria-pressed="' + (id === current) + '"' +
+    ' aria-label="' + _esc(ariaText) + '">' + _esc(label) +
+    '<b class="glm-viewtab-n">' + _esc(String(n)) + '</b></button>';
 }
-export function viewTabsHtml(state) {
+/**
+ * The two view tabs, each with the number of elements it will show.
+ *
+ * `counts` is `{ pack, worn }`: the bag's rows and the worn bucket's. Both are
+ * the dialog's own model numbers (see `buildModel`), passed in rather than
+ * recounted from `m` here, so the two views cannot end up counting different
+ * things.
+ *
+ * THE LABEL IS "Worn in body" AND THE ID IS STILL `layering`, on purpose. The
+ * user asked for the word ("rename the layering tab to 'worn in body'") and the
+ * view IS the body — the person and what is on them. The ID is the view's
+ * identity rather than a label: it is what `state.tab`, the delegated click and
+ * a reader's saved panel state already carry, so renaming it would be a
+ * migration for a word. The badge on this tab counts the WORN rows, the same
+ * number the figures' own pill prints.
+ */
+export function viewTabsHtml(state, counts) {
   var cur = state.tab === 'layering' ? 'layering' : 'pack';
+  var c = counts || {};
+  var packN = Number(c.pack) || 0;
+  var wornN = Number(c.worn) || 0;
   return '<div class="glm-modes glm-viewtabs" role="group" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.viewTabs', 'What this map shows')) + '">' +
-    viewTabBtn('pack', cur, _t('widget.gearPack.loadmap.viewPack', 'Pack')) +
-    viewTabBtn('layering', cur, _t('widget.gearPack.loadmap.viewLayering', 'Layering')) +
+    viewTabBtn('pack', cur, _t('widget.gearPack.loadmap.viewPack', 'Pack'), packN,
+      _t('widget.gearPack.loadmap.viewPackAria', 'Pack \u2014 {n} items carried', { n: packN })) +
+    viewTabBtn('layering', cur, _t('widget.gearPack.loadmap.viewLayering', 'Worn in body'), wornN,
+      _t('widget.gearPack.loadmap.viewWornAria', 'Worn in body \u2014 {n} items on you', { n: wornN })) +
     '</div>';
 }
 

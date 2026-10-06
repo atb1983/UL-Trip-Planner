@@ -13962,17 +13962,30 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // 7. The DEAD WEIGHT tab's footer is a DIFFERENT footer, and it is the one
     //    a live trip opens on. It showed the checklist footer — bar, Pack All,
-    //    Unpack All, Summary and a CTA badged "20 of 68 Packed" — underneath a
-    //    list of dead-weight reviews that was not the checklist, so its three
-    //    bulk actions packed rows nobody was looking at (user report: with Dead
-    //    weight selected the footer "should be hidden"). It keeps ONE control:
-    //    the green confirm CTA, relabelled, since its counts were the same
-    //    contradiction one element smaller.
+    //    Unpack All and a CTA badged "20 of 68 Packed" — underneath a list of
+    //    dead-weight reviews that was not the checklist, so its bulk actions
+    //    packed rows nobody was looking at (user report: with Dead weight
+    //    selected the footer "should be hidden"). What remains is the controls
+    //    about THIS tab plus the green confirm CTA, relabelled — and, per user
+    //    request, the two READ-ONLY reports the checklist footer offers: this
+    //    is the tab where the dead weight IS, so hiding the pack's totals and
+    //    layout behind a tab switch is a detour around dialogs that already
+    //    answer it.
     const dwFoot = dwLive.footHtml;
     t.assert(dwFoot.indexOf('gw-pp-track') === -1 && dwFoot.indexOf('gw-pp-col') === -1
-      && dwFoot.indexOf('data-gw-pack-all') === -1 && dwFoot.indexOf('data-gw-unpack-all') === -1
-      && dwFoot.indexOf('data-gw-summary') === -1,
-      'the dead-weight tab hides the progress card and all three bulk actions');
+      && dwFoot.indexOf('data-gw-pack-all') === -1 && dwFoot.indexOf('data-gw-unpack-all') === -1,
+      'the dead-weight tab hides the progress card and the checklist\'s bulk writers');
+    t.assert(dwFoot.indexOf('data-gw-summary') !== -1 && dwFoot.indexOf('data-gw-load-map') !== -1,
+      '…but offers the two read-only reports — Summary and Pack Load Map — here as well');
+    // The dw-acts row draws FOUR emoji glyphs (filter, mark-all, summary,
+    // load-map); the CTA's checkmark is inline SVG behind `.gw-confirm-ico`, so
+    // it is outside this pattern by design. Unique, because the checklist
+    // footer's "told apart BY the glyph" rule holds for this row too.
+    const dwGlyphs = (dwFoot.match(/<span class="gp-em-foot-ico"[^>]*>([^<]+)<\/span>/g) || [])
+      .map((s) => (s.match(/>([^<]+)<\/span>/) || [])[1]);
+    t.assert(dwGlyphs.length === 4 && new Set(dwGlyphs).size === 4,
+      'the four buttons beside the CTA each draw a glyph and no two share one (got: '
+        + dwGlyphs.join(' ') + ')');
     t.assert(dwFoot.indexOf('Packed (') === -1 && dwFoot.indexOf('Confirm gear packed') === -1
       && dwFoot.indexOf('Gear Confirmed') === -1,
       'and states no pack fraction at all — the numbers it hid are the ones it no longer claims');

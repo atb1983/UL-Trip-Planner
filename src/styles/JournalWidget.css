@@ -3052,6 +3052,26 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   white-space: nowrap;
 }
 
+/* The mark on a row this trip never used. The row keeps its own tick (it WAS
+   packed) and adds the dead-weight word, so the list and the summary line above
+   it state the same fact about the same row. */
+.jfd-gear-row--dw {
+  background: rgba(148, 163, 184, 0.10);
+  border-radius: 6px;
+  padding: 3px 6px;
+  margin: 0 -6px;
+}
+
+.jfd-gear-dw-tag {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+
 
 
 /* ── Full-panel (Edit Journal modal main) surface ──────────────────────

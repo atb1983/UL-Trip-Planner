@@ -91,10 +91,15 @@ export function computeCompanionReadiness(draft, gear, env) {
     { key: 'sos', icon: '📡', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
   ];
 
-  var done = 0, pending = 0, blocker = null;
+  var done = 0, pending = 0, blocker = null, open = [];
   for (var i = 0; i < pillars.length; i++) {
     if (pillars[i].na) continue;
-    if (pillars[i].done) done++; else pending++;
+    // The on-trail card demotes readiness to ONE quiet line, and a bare count
+    // there told the user that something was outstanding without ever saying
+    // what (user report). The same pass that counts them collects their
+    // labels, in blocker-priority order, so that line can NAME them from the
+    // one place the count, the dots and the blocker already come from.
+    if (pillars[i].done) done++; else { pending++; open.push(pillars[i]); }
   }
   var pct = (done + pending) === 0 ? 0 : Math.round((done / (done + pending)) * 100);
   for (var b = 0; b < pillars.length && !blocker; b++) {
@@ -125,6 +130,11 @@ export function computeCompanionReadiness(draft, gear, env) {
     // to stop over-claiming (see below); the radar cannot: a `na` pillar is
     // neither done nor pending, so counting them would over-state the work.
     pending: pending,
+    // The applicable pillars that are still outstanding, in priority order,
+    // each carrying its own key/icon/label. The demoted on-trail line names
+    // the checks from THIS list, so the names, the count and the blocker can
+    // never disagree about what is open.
+    open: open,
     total: done + pending,
     // Whether the pitch pillar counted at all. The radar is DERIVED from this
     // verdict, so the dot set has to be able to ask it here rather than
@@ -299,12 +309,34 @@ function _trailProgress(draft) {
   } catch (_) { return null; }
 }
 
-// Daylight where the user IS, not at the trip's origin: sunset at the current
-// waypoint for today, through the ONE solar calculator (TripTimeAdvisor), with
-// the shell's own `_computeSunTimes` as the fallback it was written to have.
-// Polar day/night return null sunrise/sunset — those are answered as "no
-// sunset to miss", never as a wrapped 00:00.
-function _trailDaylight(draft, progress) {
+// ── The on-trail clock ──────────────────────────────────────────────────
+// ONE clock read for the whole on-trail card, and it is injectable:
+// `params.now` (a Date, an ISO string or ms) pins the hour the card renders
+// at, which is the only way the time-RELATIVE rows — the daylight deadline and
+// the two sun windows — can be asserted at a stated hour instead of whenever
+// the suite happens to run. A host that passes nothing gets the live clock,
+// exactly as before.
+function _trailNowMs(params) {
+  try {
+    var raw = (params && params.now != null) ? params.now : null;
+    var ms = (raw == null) ? Date.now() : new Date(raw).getTime();
+    return isFinite(ms) ? ms : Date.now();
+  } catch (_) { return Date.now(); }
+}
+
+function _trailNowMins(nowMs) {
+  var d = new Date(nowMs);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+// Daylight where the user IS, not at the trip's origin: the sun times at the
+// current waypoint for today, through the ONE solar calculator
+// (TripTimeAdvisor), with the shell's own `_computeSunTimes` as the fallback it
+// was written to have. BOTH ends of the day come back, because the card states
+// two windows: sunset (how much light is left) and sunrise (the cool hours
+// before the sun is up). Polar day/night return null sunrise/sunset — those are
+// answered as "no sunset to miss", never as a wrapped 00:00.
+function _trailDaylight(draft, progress, nowMs) {
   try {
     if (typeof window === 'undefined') return null;
     var lat = null, lon = null;
@@ -315,21 +347,96 @@ function _trailDaylight(draft, progress) {
       lat = Number(w.lat); lon = Number(w.lon);
     }
     if (!isFinite(lat) || !isFinite(lon)) return null;
+    var now = new Date(nowMs);
+    if (isNaN(now.getTime())) now = new Date();
+    var nowMins = now.getHours() * 60 + now.getMinutes();
     var times = null;
     if (window.TripTimeAdvisor && typeof window.TripTimeAdvisor.sunTimesFor === 'function') {
-      times = window.TripTimeAdvisor.sunTimesFor(lat, lon, new Date());
+      times = window.TripTimeAdvisor.sunTimesFor(lat, lon, now);
     } else if (typeof window._computeSunTimes === 'function') {
-      times = window._computeSunTimes(lat, lon, new Date());
+      times = window._computeSunTimes(lat, lon, now);
     }
     if (!times || typeof times !== 'object') return null;
-    if (times.polarDay || times.polarNight) return { polar: true, sunsetMins: null, leftMins: null };
+    if (times.polarDay || times.polarNight) {
+      return { polar: true, nowMins: nowMins, sunriseMins: null, sunsetMins: null, leftMins: null };
+    }
+    var sunriseMins = (typeof times.sunrise === 'number' && isFinite(times.sunrise)) ? times.sunrise : null;
     var sunsetMins = (typeof times.sunset === 'number' && isFinite(times.sunset)) ? times.sunset : null;
-    if (sunsetMins == null) return null;
-    var now = new Date();
-    var nowMins = now.getHours() * 60 + now.getMinutes();
-    var left = sunsetMins - nowMins;
-    return { polar: false, sunsetMins: sunsetMins, leftMins: left };
+    if (sunsetMins == null && sunriseMins == null) return null;
+    var left = (sunsetMins == null) ? null : sunsetMins - nowMins;
+    return { polar: false, nowMins: nowMins, sunriseMins: sunriseMins, sunsetMins: sunsetMins, leftMins: left };
   } catch (_) { return null; }
+}
+
+// The day's own temperature extremes — the canonical read every range surface
+// uses (WeatherService.tests.js + the Forecast/AT widgets): the day's real
+// extremes first, then its peak/cold blocks. Null rather than a guess.
+function _trailDayRange(wData) {
+  try {
+    var d0 = (wData && Array.isArray(wData.days)) ? wData.days[0] : null;
+    if (!d0) return { high: null, low: null };
+    var high = (typeof d0.actualHigh === 'number' && isFinite(d0.actualHigh)) ? d0.actualHigh
+      : ((d0.peak && typeof d0.peak.temp === 'number' && isFinite(d0.peak.temp)) ? d0.peak.temp : null);
+    var low = (typeof d0.actualLow === 'number' && isFinite(d0.actualLow)) ? d0.actualLow
+      : ((d0.cold && typeof d0.cold.temp === 'number' && isFinite(d0.cold.temp)) ? d0.cold.temp : null);
+    return { high: high, low: low };
+  } catch (_) { return { high: null, low: null }; }
+}
+
+// How close a sun event has to be to be worth a line: inside the last hour and
+// a half. This is a WINDOW, not the daylight row's urgency tone — the tones
+// below (warn <120, crit <45) colour a deadline; this decides whether the sun
+// event is the card's news at all.
+var TRAIL_SUN_NEAR_MIN = 90;
+// The app's heat threshold (js/trip-day-plan.mjs HOT_C / TripTimeAdvisor's heat
+// buffer): at or above it, a day is one where the cool hours have to be spent
+// deliberately.
+var TRAIL_SUN_HEAT_C = 28;
+
+// Is a sun event close? Sunrise only counts while the sun is still DOWN — once
+// it is up, "sunrise is near" is stale news and the daylight row owns the rest
+// of the day. Sunset counts for the window before it sets.
+//
+// Returns the event plus the temperatures it is about (now, and the day's own
+// extreme on the side of the clock the event moves toward), or null when no
+// event is near — in which case the card says nothing rather than something
+// vague.
+function _trailSunEvent(daylight, wData, nowMins) {
+  if (!daylight || daylight.polar || nowMins == null) return null;
+  var range = _trailDayRange(wData);
+  var cur = (wData && wData.current && typeof wData.current.temp === 'number' && isFinite(wData.current.temp))
+    ? Math.round(wData.current.temp) : null;
+  var toRise = (daylight.sunriseMins == null) ? null : daylight.sunriseMins - nowMins;
+  if (toRise != null && toRise > 0 && toRise <= TRAIL_SUN_NEAR_MIN) {
+    return {
+      kind: 'sunrise', mins: daylight.sunriseMins, leftMins: toRise,
+      temp: cur, extreme: range.high,
+      hot: (range.high != null && range.high >= TRAIL_SUN_HEAT_C)
+    };
+  }
+  if (daylight.leftMins != null && daylight.leftMins > 0 && daylight.leftMins <= TRAIL_SUN_NEAR_MIN) {
+    return {
+      kind: 'sunset', mins: daylight.sunsetMins, leftMins: daylight.leftMins,
+      temp: cur, extreme: range.low
+    };
+  }
+  return null;
+}
+
+// The temperatures a sun window is ABOUT: the reading now, and the day's own
+// extreme that makes the window matter — the day's HIGH at sunrise (the heat to
+// spend the cool hours on) and tonight's LOW at sunset (the cold coming).
+// Omitted as a whole when either number is unknown: a window is never printed
+// as "—° now, —° high".
+function _trailTempTail(ev, which) {
+  if (!ev || ev.temp == null || ev.extreme == null) return '';
+  var now = Math.round(ev.temp);
+  var then = Math.round(ev.extreme);
+  var isLow = which === 'low';
+  var txt = isLow
+    ? _tdccT('dashboard.widget.tripDialerCompanion.trailTempNowLow', '{now}° now, {low}° overnight', { now: now, low: then })
+    : _tdccT('dashboard.widget.tripDialerCompanion.trailTempNowHigh', '{now}° now, {high}° high', { now: now, high: then });
+  return ' \u00b7 ' + txt;
 }
 
 // Water for the trip, from the hydration planner that owns the number
@@ -385,10 +492,11 @@ function _trailClock(mins) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
 }
 
-// Time on trail, from the mission stamp that says the trip started. The
-// confirm state is asked first (it is the AT view's own record); the stored
-// stamp is the fallback the phase ladder already trusts.
-function _trailElapsed() {
+// Time on trail, from the mission stamp that says the trip started and the
+// card's own clock (`nowMs`). The confirm state is asked first (it is the AT
+// view's own record); the stored stamp is the fallback the phase ladder already
+// trusts.
+function _trailElapsed(nowMs) {
   var ms = 0;
   try {
     if (typeof window === 'undefined') return null;
@@ -402,7 +510,7 @@ function _trailElapsed() {
     }
   } catch (_) {}
   if (!(ms > 0) || isNaN(ms)) return null;
-  var mins = Math.floor((Date.now() - ms) / 60000);
+  var mins = Math.floor((nowMs - ms) / 60000);
   if (mins < 0) return null;
   return mins;
 }
@@ -433,10 +541,17 @@ function _renderOnTrailCard(params, phase) {
   var sosSaved = !!(contact.name || contact.phone);
   var wData = env.weatherData || null;
   var cur = (wData && wData.current) ? wData.current : null;
+  // ONE clock for every time-relative row on this card (the sun window, the
+  // daylight deadline, the elapsed line), so they cannot disagree about what
+  // time it is. `params.now` pins it; hosts pass nothing.
+  var nowMs = _trailNowMs(params);
+  var nowMins = _trailNowMins(nowMs);
   var progress = _trailProgress(draft);
-  var daylight = _trailDaylight(draft, progress);
+  var daylight = _trailDaylight(draft, progress, nowMs);
   var water = _trailWater(draft);
-  var elapsed = _trailElapsed();
+  var elapsed = _trailElapsed(nowMs);
+  // The sun event that is CLOSE, if any — the sunrise window before the sun is
+  // up, or the last stretch of light before it sets (see _trailSunEvent).
 
   var headSub = _tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live', {});
   if (elapsed != null) {
@@ -471,17 +586,48 @@ function _renderOnTrailCard(params, phase) {
     }
   }
 
-  // Daylight — the one deadline on trail that cannot be renegotiated.
+  var sunEvent = _trailSunEvent(daylight, wData, nowMins);
+
+  // Daylight — the one deadline on trail that cannot be renegotiated. When the
+  // sun is CLOSE to setting the row also states what the light is going to cost
+  // (the temperatures now / overnight) and what to do about it, so "50 min of
+  // light left" arrives with the decision attached instead of only the number.
   var daylightHtml = '';
   if (daylight && !daylight.polar && daylight.sunsetMins != null) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
+    var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
+      time: _trailClock(daylight.sunsetMins), left: leftTxt
+    });
+    if (sunEvent && sunEvent.kind === 'sunset') {
+      sunsetTxt += _trailTempTail(sunEvent, 'low') + ' \u00b7 ' + (tone === 'crit'
+        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'stop and make camp now')
+        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'be at camp before dark — headlamp ready after sunset'));
+    }
     daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
       + '<span aria-hidden="true">🌇</span> '
-      + '<span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
-          time: _trailClock(daylight.sunsetMins), left: leftTxt
-        })) + '</span></div>';
+      + '<span>' + _tdccEsc(sunsetTxt) + '</span></div>';
+  }
+
+  // Sunrise — the cool-hours WINDOW, stated while the sun is still down and
+  // rises within the next 90 min (user request: "if we are detecting that it is
+  // almost sunrise… mention when, the temp etc. something useful about it like
+  // best way to depart"). Same three facts as the sunset row: when it happens,
+  // what the temperatures are, and what to do with it. It is an OPPORTUNITY,
+  // not a deadline, which is why it takes the card's own accent instead of the
+  // daylight warning tone.
+  var sunriseHtml = '';
+  if (sunEvent && sunEvent.kind === 'sunrise') {
+    var riseAdvice = sunEvent.hot
+      ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseHeat', 'move now — the heat builds from here')
+      : _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseCool', 'best window to move is first light');
+    var sunriseTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunrise', 'Sunrise {time} — in {left}', {
+      time: _trailClock(sunEvent.mins), left: _trailDuration(sunEvent.leftMins)
+    }) + _trailTempTail(sunEvent, 'high') + ' \u00b7 ' + riseAdvice;
+    sunriseHtml = '<div class="br-ot-sunrise">'
+      + '<span aria-hidden="true">🌅</span> '
+      + '<span>' + _tdccEsc(sunriseTxt) + '</span></div>';
   }
 
   // The one pre-trip fact that is still news on trail. On trail a missing
@@ -530,8 +676,39 @@ function _renderOnTrailCard(params, phase) {
 
   // Pre-trip readiness, demoted: still true, still counted, no longer the
   // headline and no longer able to block a trip that is already running.
+  //
+  // It also NAMES what is open, in the singular when there is one. A bare
+  // "1 pre-trip checks still open" was the whole of the user's information:
+  // something is outstanding, with no way to tell what — and the grammar made
+  // the one case it did report read wrong. The names ride in from the
+  // verdict's own `open` list (same pillars as the count); a verdict supplied
+  // by a host that predates that list still carries its `blocker`, which IS
+  // the first open pillar, so a single outstanding check is still named.
   var preLine = '';
-  if (verdict.pending > 0) {
+  var openChecks = (verdict && Array.isArray(verdict.open) && verdict.open.length) ? verdict.open
+    : ((verdict && verdict.pending === 1 && verdict.blocker) ? [verdict.blocker] : []);
+  if (openChecks.length === 1) {
+    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenNamedOne',
+      '1 pre-trip check still open — {label}', { label: openChecks[0].label })) + '</div>';
+  } else if (openChecks.length > 1) {
+    // Two names, then a count of the rest: this line is the demoted summary,
+    // not the readiness list (the card itself opens the Trip Dialer, which
+    // owns that list).
+    var openNames = [];
+    for (var oi = 0; oi < openChecks.length && oi < 2; oi++) openNames.push(openChecks[oi].label);
+    var openExtra = openChecks.length - openNames.length;
+    var openList = openNames.join(' · ');
+    if (openExtra > 0) {
+      openList += ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenMore', '+{n} more', { n: openExtra });
+    }
+    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenNamed',
+      '{n} pre-trip checks still open — {list}', { n: openChecks.length, list: openList })) + '</div>';
+  } else if (verdict.pending === 1) {
+    // No names available (a host-supplied verdict with neither `open` nor a
+    // `blocker`): still never "1 checks".
+    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenOne',
+      '1 pre-trip check still open')) + '</div>';
+  } else if (verdict.pending > 1) {
     preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpen', '{n} pre-trip checks still open', { n: verdict.pending })) + '</div>';
   } else if (verdict.total > 0) {
     preLine = '<div class="br-ot-pre ok">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOk', 'Pre-trip checks confirmed {done}/{total}', {
@@ -547,6 +724,7 @@ function _renderOnTrailCard(params, phase) {
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   progressHtml
+    +   sunriseHtml
     +   daylightHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">' + cells + '</div>'
@@ -554,6 +732,13 @@ function _renderOnTrailCard(params, phase) {
     + '</div>';
 }
 
+// Renders one card. `params` is what collectCompanionParams() returns, plus two
+// host-supplied extras:
+//   phase  'prep' | 'active' | 'wrap' (defaults to the draft-derived phase)
+//   now    the clock the ON-TRAIL card renders at (Date | ISO | ms). Optional:
+//          omitted, the card reads the live clock. Tests pin it so the
+//          time-relative rows (sunrise window, daylight deadline) are asserted
+//          at a stated hour rather than at whatever hour the suite runs.
 export function renderCompanionCardHtml(params) {
   var draft = params.draft;
   if (!draft) return '';
@@ -588,7 +773,11 @@ export function renderCompanionCardHtml(params) {
     // The number is untouched and the outstanding count is the same set the
     // radar dots and the blocker line are drawn from, so the pill, the dots
     // and the blocker can no longer tell three different stories.
-    pill = _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
+    // Same singular rule as the demoted on-trail line: one outstanding check
+    // read as "1 checks to review".
+    pill = verdict.pending === 1
+      ? _tdccT('dashboard.widget.tripDialerCompanion.pillToReviewOne', '{pct}% · 1 check to review', { pct: verdict.pct })
+      : _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
   else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }

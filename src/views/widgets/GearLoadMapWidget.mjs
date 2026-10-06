@@ -33,8 +33,13 @@
  *
  * The scene draws all SEVEN zones: the three body bands inside the bag (each
  * NAMED with its own weight and share, and drawn even when empty) plus the four
- * attachment zones in a column beside it, worn on the outside so they do not
- * orbit. Nothing in the bag is invisible here.
+ * attachment zones, which are drawn ON THE PARTS THEY NAME, WITH THEIR ITEMS
+ * (`attachFigureHtml`): a pill on the lid, the pockets and the hip belt states
+ * that part's load and filters to it, and the zone's own chips hang off it in the
+ * direction that part faces. The bag's WALL is drawn as a loft of its own
+ * silhouette (`packLoftHtml`), so turning it shows a solid rather than two flat
+ * cards. Nothing carried is invisible here, and nothing carried is reported
+ * somewhere else.
  *
  * Two rules the old 2D figure could not state, and the scene now enforces:
  *  · PACKING SHAPE, not shelves of boxes. `assignPackShape` (the zone module's
@@ -71,12 +76,12 @@ import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
-/* The Pack / Layering tab's own view. A sibling module (AGENTS.md §4.2: a pure
-   renderer is what leaves a god file next, after state/data), so this dialog
-   keeps the shell, the stylesheet and the WIRING while the view's markup lives
-   where it can be read on its own. It reaches the dialog's three seams by
-   argument, not by import: `figureHtml`, `fmtKg` and `zoneLabel` have exactly
-   one owner and this file is it. */
+/* The Pack / Worn-in-body tab's own view. A sibling module (AGENTS.md §4.2: a
+   pure renderer is what leaves a god file next, after state/data), so this
+   dialog keeps the shell, the stylesheet and the WIRING while the view's markup
+   lives where it can be read on its own. It reaches the dialog's seams by
+   argument, not by import: `figuresHtml` (the body AND the companion), `fmtKg`
+   and `zoneLabel` have exactly one owner and this file is it. */
 import { layeringViewHtml, viewTabsHtml } from '/js/widgets/GearLoadMapLayering.mjs';
 
 var MODAL_ID = 'gear-load-map';
@@ -879,6 +884,29 @@ var PACK_SIL = 'M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,2
  * rather than clipping or growing without bound. The anti-clipping rule stays
  * structural: there is no fixed box the bag has to fit inside.
  */
+/** The zone controls: the distribution tabs, the seg buttons, the aside heads,
+ *  and the four keys drawn ON the bag. One list, two readers (the click
+ *  delegation and the `aria-pressed` pass). */
+var THE_ZONE_CONTROLS = '.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone], .glmpack-zkey[data-zone]';
+
+/** THE VIEW THE MAP OPENS ON, and the angle `Reset view` returns to. Named at
+ *  module scope because THREE places have to agree about it: the HUD's own
+ *  markup (which paints a pressed button before `_wire` can correct it), the
+ *  orbit's starting angle, and the reset.
+ *
+ *  It is `angled`, NOT `front`, and that is the fix for a real report: "the
+ *  backpack is no longer 3D \u2014 it looks 2D, but the user can rotate it". A
+ *  head-on silhouette of a pack IS flat, however much volume the markup draws
+ *  behind it: at yaw 0 the loft planes are edge-on and the lit and dark rim edges
+ *  collapse onto the outline, so the depth this scene builds stayed invisible
+ *  until the reader happened to drag. Opening at a three-quarter angle puts the
+ *  volume on the FIRST paint; `front` stays one tap away for the reader who wants
+ *  the flat diagram (and its full-size tap cells \u2014 see `hitPxFor`).
+ *
+ *  Not persisted: every new open starts from this same angle, because it is the
+ *  scene's resting pose rather than a preference. */
+var DEFAULT_VIEW = 'angled';
+
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
      properties, so the layout maths and the CSS geometry cannot describe
@@ -900,10 +928,7 @@ function packSceneHtml(m, state) {
     /* The cinched front plane, pushed into the CSS so the band's front face and
        the far-face offset below cannot describe a different depth than the JS
        constant. */
-    'px;--glm-cinch-z:' + CINCH_Z +
-    /* The scene height the figures need — 0 when there is no figure at all, so
-       a pack with nothing worn is exactly the height it always was. */
-    'px;--glm-figne:' + figuresNeed(m) + 'px">';
+    'px;--glm-cinch-z:' + CINCH_Z + 'px">';
   /* The rig is `pointer-events: none` (see the stylesheet): an item can sit
      BEHIND the rig's own plane once it turns, and a plain div is hit-testable
      across its whole box, so the rig would otherwise swallow those clicks. */
@@ -956,8 +981,33 @@ function packSceneHtml(m, state) {
      stretch to the pack's box distorts the radii with the box, which is what
      keeps the taper proportional at every contents height. */
   out += '<div class="glmpack-shellart"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    /* THE SKIN IS SHADED, and that is half of what makes the bag read as a SOLID
+       at rest. A flat 3.5% wash inside a wireframe is a DRAWING of a bag: it has
+       an outline and no surface, so no amount of `translateZ` behind it can make
+       the object it belongs to look lit (user report: "the backpack is no longer
+       in 3d, it looks like 2d but the user can rotate"). The gradient runs
+       light-at-the-top to dark-at-the-base, the way a pack under the sky does,
+       and it is the SAME path the spine draws — one silhouette, two lit faces.
+       `userSpaceOnUse` would pin the ramp to the viewBox; the default
+       objectBoundingBox ramp follows the stretched box, which is what keeps the
+       shading proportional at every contents height. */
+    + '<defs><linearGradient id="glm-skin" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0" stop-color="rgba(255,255,255,0.13)"/>'
+    + '<stop offset="0.42" stop-color="rgba(255,255,255,0.055)"/>'
+    + '<stop offset="0.78" stop-color="rgba(3,7,18,0.28)"/>'
+    + '<stop offset="1" stop-color="rgba(3,7,18,0.46)"/>'
+    + '</linearGradient></defs>'
     + '<path d="' + PACK_SIL + '" '
-    + 'fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.30)" stroke-width="2"/>'
+    + 'fill="url(#glm-skin)" stroke="rgba(255,255,255,0.34)" stroke-width="2"/>'
+    /* THE NEAR EDGE, lit. A solid's silhouette is brightest where its surface
+       turns toward the viewer, and with one flat wash the taper reads as a
+       stencil cut from paper. This is the same path again, clipped to the left
+       half by the gradient, so the highlight cannot escape the silhouette. */
+    + '<path d="' + PACK_SIL + '" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>'
+    + '<path d="M50,26 C36,64 30,110 30,152 C30,198 38,248 48,278" fill="none" '
+    + 'stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-linecap="round"/>'
+    + '<path d="M190,26 C204,64 210,110 210,152 C210,198 202,248 192,278" fill="none" '
+    + 'stroke="rgba(0,0,0,0.30)" stroke-width="3" stroke-linecap="round"/>'
     + '<path d="M32,50 Q120,66 208,50" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="2.4"/>'
     + '<path d="M33,58 Q120,74 207,58" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2"/>'
     + '<path d="M104,13 Q120,0 136,13" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.4" stroke-linecap="round"/>'
@@ -975,7 +1025,39 @@ function packSceneHtml(m, state) {
     + '<rect x="42" y="112" width="13" height="16" rx="3"/><rect x="185" y="112" width="13" height="16" rx="3"/>'
     + '<rect x="42" y="198" width="13" height="16" rx="3"/><rect x="185" y="198" width="13" height="16" rx="3"/></g>'
     + '<rect x="196" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
+    /* ITS MIRROR. The scene drew ONE side pocket, on the right, which reads as a
+       pack with a pocket on one side rather than a `side` zone — and the ZONE is
+       both sides (a bottle goes in either). Drawn from the same rect reflected
+       about x=120, so the two cannot describe different pockets. */
+    + '<rect x="20" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
+    /* THE HIP BELT. The pack had no belt drawn at all, so the `belt` zone — the
+       one the aside column already lists — had no place on the figure. A band
+       across the base with two buckles, tinted with the zone's own colour and
+       mirrored like the pockets above. */
+    + '<g>'
+    + '<path d="M44,270 Q120,286 196,270" fill="none" stroke="rgba(196,181,253,0.55)" stroke-width="7" stroke-linecap="round"/>'
+    + '<path d="M44,270 Q120,286 196,270" fill="none" stroke="rgba(196,181,253,0.22)" stroke-width="13" stroke-linecap="round"/>'
+    + '<g fill="rgba(196,181,253,0.55)"><rect x="105" y="272" width="30" height="13" rx="4" /></g></g>'
+    /* THE OUTSIDE LASH POINTS: the daisy chain a strap threads through. Four
+       loops down the front panel, in the `outside` zone's own colour. */
+    + '<g fill="none" stroke="rgba(100,116,139,0.75)" stroke-width="2.2" stroke-linecap="round">'
+    + '<path d="M74,132 h13"/><path d="M74,158 h13"/><path d="M74,184 h13"/><path d="M74,210 h13"/></g>'
     + '</svg></div>';
+  /* THE BAG'S OWN VOLUME. Two planes through the depth made a drawing that
+     rotates: the silhouette and the spine are parallel, so turning the pack
+     separated two flat cards and showed nothing of the bag between them.
+     A LOFT — the same silhouette repeated at decreasing depth — is its side
+     wall, drawn from the shape the bag already has, so the object the loft
+     describes is the tapered pack rather than a box around one (the crate report
+     the faces were deleted for). It rides `.glmpack-shell`, not the shellart
+     plane, so it spans the DEPTH instead of moving with the mode. */
+  out += packLoftHtml(state);
+  /* THE FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS (see
+     `attachFigureHtml`). They ride their OWN plane in front of everything — a
+     lid pocket, a hip-belt pocket and a side pocket are on the OUTSIDE of the
+     bag, so they are nearer the viewer than the load in every mode, and a zone
+     drawn at the shell's plane would be half behind a parka in `Both`. */
+  out += attachFigureHtml(m, state);
   /* The spine panel \u2014 the face the pack is against, plus the shoulder straps,
      which live here because a shoulder strap is on the BACK of a pack. It is at
      `-pd/2` in every mode, so it is behind the items in `Both` and cannot cross a
@@ -1108,21 +1190,20 @@ function packSceneHtml(m, state) {
   out += guides + bandsOut;
   out += '</div>';
 
-  /* THE FIGURES. A child of the STAGE and not of the rig \u2014 see `figuresHtml`
-     for why that placement is the meaning, not a layout detail. */
-  out += figuresHtml(m, state);
-
   /* The HUD lives in SCREEN space, so it never rotates with the pack. The pack
      occupies the middle of the stage, so the controls live at its EDGES \u2014 and
      the keyboard hint takes the corner the readout vacated, because a reader who
      cannot drag needs to be told the arrows work. */
   out += '<p class="glmpack-hint">' +
     _esc(_t('widget.gearPack.loadmap.orbitHint', 'Drag to orbit \u00b7 arrows to rotate \u00b7 +/\u2212 to zoom')) + '</p>';
+  /* The pressed button is `DEFAULT_VIEW`'s, not a literal: this markup is on
+     screen before `_wire` runs, so a literal here would show the reader one view
+     lit while the pack is drawn at another. */
   out += '<div class="glmpack-hud glmpack-hud-top"><div class="glmpack-seg" role="group" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.viewAngle', 'View angle')) + '">' +
-    '<button type="button" data-view="front" aria-pressed="true">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
-    '<button type="button" data-view="angled" aria-pressed="false">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
-    '<button type="button" data-view="side" aria-pressed="false">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
+    '<button type="button" data-view="front" aria-pressed="' + (DEFAULT_VIEW === 'front') + '">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
+    '<button type="button" data-view="angled" aria-pressed="' + (DEFAULT_VIEW === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
+    '<button type="button" data-view="side" aria-pressed="' + (DEFAULT_VIEW === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
     '</div></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
   out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
@@ -1137,58 +1218,13 @@ function packSceneHtml(m, state) {
   out += '</div></div>';
   out += '</div>';
 
-  /* The attachment zones hang OFF the body, in a fixed column BESIDE it rather
-     than inside the rig: they are worn on the outside, so they must not orbit
-     with the bag, and "Inside" hides the whole column. A side pocket is
-     edge-on in a head-on view, so drawing those items on the pack would either
-     hide them or need a fake position. Every one of the four is NAMED even when
-     empty, so a zone a reader has nothing in is still a zone they know exists. */
-  out += '<aside class="glmpack-attach only-outside" data-part="outside">';
-  out += '<p class="glmpack-att-cap">' + _esc(_t('widget.gearPack.loadmap.attachCap', 'On the outside')) + '</p>';
-  out += '<p class="glmpack-att-sub">' + _esc(_t('widget.gearPack.loadmap.attachSub', 'The four zones that hang off the body. Tap one to filter.')) + '</p>';
-  out += '<div class="glmpack-attlist">';
-  var derivable = derivableZones();
-  ATTACH_ZONES.forEach(function (z) {
-    var bucket = m.byZone[z] || { g: 0, n: 0, rows: [] };
-    var col = COLORS[z];
-    var kg = bucket.g;
-    var pct = m.totalG ? Math.round(kg / m.totalG * 100) : 0;
-    var on = state.zone === z;
-    out += '<div class="glmpack-att" data-att="' + z + '">';
-    out += '<button type="button" class="glmpack-att-head" data-zone="' + z + '" aria-pressed="' + on + '">' +
-      '<span class="glmpack-att-sw" style="background:' + col + ';color:' + col + '"></span>' +
-      '<span class="glmpack-att-lbl">' + _esc(zoneLabel(z)) + '</span>' +
-      '<span class="glmpack-att-sum">' + (bucket.n ? _esc(fmtKg(kg) + ' \u00b7 ' + pct + '%') : '\u2014') + '</span>' +
-      '</button>';
-    if (!bucket.n) {
-      /* TWO KINDS OF EMPTY. `belt` is not reachable from the item's type at all,
-         so "Nothing packed in this zone." told the user their pack was missing
-         something the app would never put there either way (user report: "we
-         don't seem to pack anything to the belt, lid, outside"). A zone the
-         taxonomy cannot reach says so, and says what to do about it — in the
-         edit dialog's own words for the field (`Pack zone`). */
-      out += '<p class="glmpack-att-note">' + _esc(derivable[z]
-        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
-        : _t('widget.gearPack.loadmap.attManual',
-          'Nothing here — set a Pack zone on an item to use this pocket.')) + '</p>';
-    } else {
-      out += '<div class="glmpack-att-grid">';
-      bucket.rows.slice().sort(function (a, c) {
-        return (c.weightG - a.weightG) || String(a.name).localeCompare(String(c.name));
-      }).forEach(function (r) {
-        var isOn = state.row === r.name ? '1' : '';
-        var w = r.known ? fmtKg(r.weightG) : '0 g';
-        out += '<button type="button" class="glmpack-chip' + (isOn ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
-          '" data-zone="' + z + '" data-zeroweight="' + (r.known ? 0 : 1) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" ' +
-          'title="' + _esc(chipTitle(r.name, w, z)) + '" ' +
-          'aria-label="' + _esc(chipAria(r.name, r.known, w, z)) + '">' +
-          '<span class="g">' + _esc(r.name) + '<span class="gw">' + _esc(w) + '</span></span></button>';
-      });
-      out += '</div>';
-    }
-    out += '</div>';
-  });
-  out += '</div></aside>';
+  /* THE FOUR ATTACHMENT ZONES ARE DRAWN ON THE BAG NOW — with their items.
+     There was an aside column beside the stage that listed them (user request:
+     "so if we have items added to the belt, I want to see them in the 3d
+     backpack representation"): a side pocket is not a column, and a belt pocket
+     full of snacks sat 480px away from the belt it belongs to. The zones are
+     `attachFigureHtml`'s now, drawn on the parts they name, on a plane in front
+     of the load — see that builder for the anchor table and the depth rule. */
 
   out += '<p class="sr-only" role="status" aria-live="polite" data-orbit-status></p>';
   /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
@@ -1292,11 +1328,13 @@ function subHtml(m) {
   }
   out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
   out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
-  /* What you are WEARING is NOT restated here any more. The count and the
-     total are the figure's own pill, drawn beside the pack next to the person
-     wearing them, and the worn group in the list states them again — a third
-     copy in the sub-header was the one statement of the three that could not be
-     read against the thing it was counting. */
+  /* What you are WEARING is NOT restated here any more. It is stated twice in
+     its own places — the worn-in-body tab's BADGE, which is the count of what
+     that view will draw, and the figures' own pill above the person — and a
+     third copy in the sub-header was the one statement of the three that could
+     not be read against the thing it was counting. (The pill moved with the
+     figures into the worn-in-body view; the badge is what carries the number on
+     the pack view now.) */
   /* State C is the COMMON case: both pack fields are optional, so a pack added
      without them is an ordinary row. The verdict is withheld, not invented. */
   if (m.comfortG != null) {
@@ -1337,6 +1375,18 @@ function subHtml(m) {
     out += '<span><b>' + _esc(fmtKg(reachG)) + '</b> ' +
       _esc(_t('widget.gearPack.loadmap.reachable', 'within reach while walking')) + '</span>';
   }
+  /* THE PDF CONTROL, in the same strip as the facts the printed page states, and
+     DISABLED on an empty pack rather than hidden: a map of nothing is not an
+     export, and a control that appears only sometimes is one a reader has to
+     hunt for. `data-glm-export-pdf` is the wiring hook (`_wire` delegates it on
+     the dialog root, so it survives every re-render of this strip). */
+  var exportable = (m.count > 0 || m.wornCount > 0);
+  out += '<button type="button" class="glm-export" data-glm-export-pdf="1"' +
+    (exportable ? '' : ' disabled') +
+    ' aria-label="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
+      'Export the pack load map as a PDF')) + '" title="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
+      'Export the pack load map as a PDF')) + '">' +
+    _esc(_t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button>';
   return out + '</div>';
 }
 
@@ -1506,47 +1556,206 @@ var FIG_MIN_H = 250, FIG_MAX_H = 460;
    scene without bound; the column scrolls past it. */
 var FIG_DOG_DRAW_H = 68, FIG_DOG_CHIPS_MAX = 150;
 /** How tall the companion block is: the chips it has to show, floored by the
- *  height its landscape drawing needs. Shared by `figuresNeed` and `figureHtml`
- *  \u2014 one number, so the scene and the figure cannot disagree. */
+ *  height its landscape drawing needs. `figureHtml` is its one caller, so the
+ *  block and the drawing cannot disagree. */
 function dogBlockH(groups) {
   return Math.max(FIG_DOG_DRAW_H, Math.min(chipsNeed(groups), FIG_DOG_CHIPS_MAX));
 }
-/* THE CHROME AROUND THE FIGURES, in the same numbers the stylesheet renders: the
-   worn pill, the companion caption, and the companion's note. They are counted
-   here because the SCENE'S HEIGHT IS DERIVED FROM THE FIGURES (below) and a
-   figure that needs 430px beside a 35px pill is not a 430px scene. */
-var FIG_PILL_H = 35, FIG_COMP_CAP_H = 15, FIG_COMP_NOTE_H = 16, FIG_GAP = 6;
 
-/** HOW TALL THE FIGURES LAYER NEEDS TO BE — 0 when there is nothing to draw.
+/* ── THE FOUR ATTACHMENT ZONES, ON THE BAG ──────────────────────────────────
+   The aside column LISTS lid / belt / side / outside; these draw the same four
+   zones ANCHORED to the place on the pack they name (user request: "in the pack
+   tab we have a side card with the lid, belt side elements but also in the
+   backpack figure we still need to show the lid, belt, and side and outside
+   elements represented in the 3d figure").
+
+   THEY ARE THE ZONE, NOT AN ITEM. A side pocket is edge-on in a head-on view,
+   and this scene's placement contract already refuses to invent a coordinate for
+   a row that is not in a band — so each key names its zone, prints the SAME
+   number the aside column prints for it (kg · count, or an em dash when empty),
+   and taps through to the same `data-zone` filter. No item is drawn at a made-up
+   position, and nothing here states a weight or a place the model did not.
+
+   THE ANCHORS ARE THE ZONE'S OWN PLACE on a pack, expressed as a percentage of
+   the shell box so they track `--glm-bw`/`--glm-bh` at every contents height:
+   the lid band at the top, the hip belt at the base, a pocket either side, and
+   the front panel's lash points for `outside` (which the profile draws as the
+   daisy chain above). Two keys carry `side` because a side pocket is on both
+   sides and one chip on one edge would be a claim about which.
+
+   INTERACTION: `pointer-events:auto` is explicit because `.glmpack-rig` is
+   `pointer-events:none` and the value INHERITS; the hit area is expanded past the
+   painted pill by `::after` (see the stylesheet) so the target is 44px without a
+   44px pill sitting on the bag. The aside column's 44px zone heads remain the
+   primary control — this is the figure saying WHERE, not a second way to say
+   WHAT. */
+/* THE ANCHORS ARE MEASURED, not chosen. A key is wider than the pocket it
+   names — a label plus a kg is ~100px against a 240px bag — so the two that
+   straddle the pack's EDGES have to be inboard enough that the stage's
+   `overflow-x:hidden` cannot cut them, and the stage is not always the 482px the
+   760px modal leaves it: it is `0.54 * stageW - 138` to the right of the pack's
+   axis. `side` was 5%/95% and the LEFT key clipped 8px at a 342px stage (the
+   narrowest one this card is still a two-column layout at); 8%/92% holds it
+   inside down to ~330px and still straddles the silhouette, which is where a
+   side pocket is. The pair is mirrored about 50%, so the two cannot disagree
+   about which edge they are on. */
+/* AND THE TOPS ARE THE PARTS' OWN, in the same 0-300 units the profile draws
+   them in (the shell is stretched to the bag's height, so the fractions hold at
+   every contents height): the lid seam is at y50 (17%), the lash loops run
+   y132-210, the side pockets y146-238, the hip belt y270-285. Each key sits ON
+   its part rather than near it, because a key that points at the wrong place is
+   worse than no key \u2014 and the four are 21 points apart at the closest, which is
+   well clear of the 44px target. */
+/* `edge` is the direction the zone's items HANG off its part — up from the lid,
+   down from the hip belt, out of a pocket — and it is the only thing that
+   differs between the four anchors' layouts. `half` splits a zone whose part is
+   drawn TWICE (the two side pockets, one zone): rows alternate between the two
+   anchors by weight rank, so the heaviest bottle is drawn in the left pocket and
+   the next in the right rather than all of them claiming one edge. */
+var ATTACH_KEYS = [
+  { zone: 'lid', edge: 'up', left: 50, top: 11 },
+  { zone: 'outside', edge: 'left', left: 17, top: 30 },
+  { zone: 'side', edge: 'left', left: 8, top: 56, half: 0 },
+  { zone: 'side', edge: 'right', left: 92, top: 56, half: 1 },
+  { zone: 'belt', edge: 'down', left: 50, top: 92 }
+];
+
+/**
+ * THE FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS.
  *
- *  AND THE SCENE GROWS TO HOLD IT, which is this file's oldest rule applied to
- *  the newest surface: the bag's bands are sized from their contents rather than
- *  clipping, and the figures are sized from theirs for the same reason. Measured
- *  on the built scene: nine worn chips need 434px, the band beside a 300px pack
- *  is 376px, and six of the nine sat below the stage — with the boots off the
- *  bottom and no affordance saying so. A scrollable chip column is not a fix for
- *  "where are my clothes": the point of the figure is that the whole kit is
- *  legible at a glance.
+ * The zones had two homes: a column BESIDE the stage (`.glmpack-attach`, the
+ * chips with names and grams) and these keys drawn on the bag. Both were there
+ * for a reason — the column was the primary 44px control, the keys said WHERE —
+ * but the split put a belt pocket's contents 480px from the belt (user request:
+ * "so if we have items added to the belt, I want to see them in the 3d backpack
+ * representation"), and a figure whose parts are labelled somewhere else is a
+ * diagram with a legend, not a picture of a packed bag.
  *
- *  The number is published into the STAGE's own custom property and the
- *  stylesheet does the arithmetic against `--glm-hudband`, so the JS constants
- *  and the CSS geometry cannot describe different scenes. It is an ESTIMATE of
- *  the text chrome (a 35px pill, a 15px caption, a 16px note) and deliberately a
- *  generous one: `max-height:100%` plus the scrollable chip column remain as the
- *  safety net for the case where a real font outgrows it, so an over-estimate
- *  costs a few pixels of scene and an under-estimate cannot clip. */
-function figuresNeed(m) {
-  var companions = companionRows(m);
-  if (!m.wornCount && !companions.length) return 0;
-  var need = 0;
-  if (m.wornCount) {
-    need += FIG_PILL_H + FIG_GAP +
-      figureHeight(figureGroups(m.worn), FIG_MIN_H, FIG_MAX_H);
+ * So each anchor now carries BOTH: the pill (the zone's name, its load and its
+ * filter — the same control it was) and the zone's own item chips, hung in that
+ * zone's `edge` direction. Every chip is the SAME button the column drew — same
+ * class, same `data-row`, same name/zone/weight accessible name — so selecting a
+ * chip, scrolling it in the list and printing it are unchanged; only the place
+ * is.
+ *
+ * THE PLANE IS IN FRONT OF THE LOAD, and that is a physical claim rather than a
+ * z-index convenience: a lid pocket, a hip-belt pocket and a side pocket are on
+ * the OUTSIDE of the bag, so they are nearer the viewer than the contents in
+ * every mode. Riding the shell plane (as the keys did) put them behind a parka in
+ * `Both` — measured, the lid key sat under the shell chip — which is why they
+ * were hidden in that mode and why the column existed at all. On their own plane
+ * they can be shown in `Both` without covering anything, and `Inside` still
+ * hides them with the rest of the outside (`only-outside`, one rule, one owner).
+ */
+function attachFigureHtml(m, state) {
+  var derivable = derivableZones();
+  var out = '<div class="glmpack-attfig only-outside" data-part="outside">';
+  ATTACH_KEYS.forEach(function (a) {
+    var z = a.zone;
+    var bucket = (m.byZone && m.byZone[z]) || { g: 0, n: 0, rows: [] };
+    var col = COLORS[z];
+    var on = !!(state && state.zone === z);
+    /* Heaviest first, which is the order the list and the distribution card read
+       in — ONE order for one set of rows, whichever surface draws them. */
+    var ranked = bucket.rows.slice().sort(function (r1, r2) {
+      return (r2.weightG - r1.weightG) || String(r1.name).localeCompare(String(r2.name));
+    });
+    var mine = (a.half === undefined)
+      ? ranked
+      : ranked.filter(function (r, i) { return (i % 2) === a.half; });
+    var g = 0, n = 0;
+    mine.forEach(function (r) { g += r.weightG; n += 1; });
+    /* The number is the ASIDE COLUMN'S OWN figure (weight · count), computed from
+       this anchor's rows: a side pocket states what is in THAT pocket, so the two
+       pockets add up to the zone instead of both claiming all of it. */
+    var sum = n ? (fmtKg(g) + ' \u00b7 ' + n) : '\u2014';
+    var names = ranked.map(function (r) { return r.name; }).join(', ');
+    var why = bucket.n ? names
+      : (derivable[z]
+        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
+        : _t('widget.gearPack.loadmap.attManual', 'Nothing here \u2014 set a Pack zone on an item to use this pocket.'));
+    /* BOTH are plain text: a text attribute is TEXT, never markup, so the names
+       and the numbers are joined here rather than escaped into a fragment. */
+    var title = zoneLabel(z) + ' \u00b7 ' + sum + ' \u00b7 ' + why;
+    out += '<div class="glmpack-attfig-cl" data-att="' + z + '" data-edge="' +
+      (a.half === 1 ? 'right' : a.edge) + '" ' +
+      'style="left:' + a.left + '%;top:' + a.top + '%;--glm-zc:' + col + '">';
+    out += '<button type="button" class="glmpack-att-head glmpack-zkey' + (on ? ' is-on' : '') + '"' +
+      ' data-zone="' + z + '" data-att-key="1" aria-pressed="' + on + '"' +
+      ' title="' + _esc(title) + '"' +
+      ' aria-label="' + _esc(title) + '">' +
+      '<span class="glmpack-zkey-d" aria-hidden="true"></span>' +
+      '<span class="glmpack-att-lbl glmpack-zkey-l">' + _esc(zoneLabel(z)) + '</span>' +
+      '<span class="glmpack-att-sum glmpack-zkey-s">' + _esc(sum) + '</span></button>';
+    if (mine.length) {
+      out += '<div class="glmpack-att-grid">';
+      mine.forEach(function (r) {
+        var isOn = state && state.row === r.name ? '1' : '';
+        var w = r.known ? fmtKg(r.weightG) : '0 g';
+        out += '<button type="button" class="glmpack-chip' + (isOn ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
+          '" data-zone="' + z + '" data-zeroweight="' + (r.known ? 0 : 1) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" ' +
+          'title="' + _esc(chipTitle(r.name, w, z)) + '" ' +
+          'aria-label="' + _esc(chipAria(r.name, r.known, w, z)) + '">' +
+          '<span class="g">' + _esc(r.name) + '<span class="gw">' + _esc(w) + '</span></span></button>';
+      });
+      out += '</div>';
+    } else if (!bucket.n && a.half !== 1) {
+      /* TWO KINDS OF EMPTY, and one place to say it. `belt` is not reachable from
+         an item's type at all, so "Nothing packed in this zone." told the user
+         their pack was missing something the app would never put there either way
+         (user report: "we don't seem to pack anything to the belt, lid, outside").
+         The note rides the zone's FIRST anchor only — a half-empty side pocket
+         would otherwise print an emptiness the other pocket contradicts. */
+      out += '<p class="glmpack-att-note">' + _esc(derivable[z]
+        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
+        : _t('widget.gearPack.loadmap.attManual',
+          'Nothing here \u2014 set a Pack zone on an item to use this pocket.')) + '</p>';
+    }
+    out += '</div>';
+  });
+  return out + '</div>';
+}
+
+/* ── THE BAG'S WALL ─────────────────────────────────────────────────────────
+   A pack is a solid, and the scene drew it as two parallel planes: the
+   silhouette on one and the same silhouette plus the shoulder straps on the
+   other. Turning it separated two flat cards, so the answer to "how deep is
+   this bag" was a parallax nobody could read and the object looked like a
+   drawing that rotates (user report: "the backpack is not longer in 3d, it looks
+   like in 2d but the user can rotate").
+
+   The LOFT is the fix, and it is the shape the bag already has: the same
+   silhouette repeated at decreasing depth, so the wall between the planes is
+   drawn FROM the taper rather than from a box around it — the crate this file
+   deleted was six flat sides around a tapered silhouette, and what a solid needs
+   is its own contour at every depth.
+
+   The RANGE answers what is on screen. `Outside` draws the pack and nothing else,
+   so the wall runs the whole depth. `Both` and `Inside` draw the LOAD, which sits
+   around `ITEM_Z`, so the loft stops two pixels behind it and the near half is
+   simply not drawn — the same cutaway the shell already makes by moving to the
+   back plane, and the same rule the band captions follow (a mark in front of the
+   gear covers the gear).
+
+   The planes DIM with depth instead of sharing one stroke: six identical
+   outlines would read as a cage, and the whole point is that the far ones are
+   further away. */
+var LOFT_STEPS = 5;
+var LOFT_SVG = '<svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+  '<path d="' + PACK_SIL + '" fill="rgba(255,255,255,0.022)" stroke="rgba(255,255,255,0.55)" stroke-width="1.5"/>' +
+  '<path d="M32,50 Q120,66 208,50" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="1.3"/></svg>';
+function packLoftHtml(state) {
+  var mode = (state && state.mode) || 'both';
+  var nearZ = (mode === 'outside') ? (PACK_D / 2) : (ITEM_Z - 2);
+  var farZ = -PACK_D / 2;
+  var out = '<div class="glmpack-loft only-outside" data-part="outside" aria-hidden="true">';
+  for (var i = 0; i <= LOFT_STEPS; i++) {
+    var t = i / LOFT_STEPS;
+    var z = nearZ + ((farZ - nearZ) * t);
+    out += '<div class="glmpack-loft-f" style="transform:translateZ(' + z.toFixed(1) +
+      'px);opacity:' + (0.34 - (0.26 * t)).toFixed(3) + '">' + LOFT_SVG + '</div>';
   }
-  if (companions.length) {
-    need += FIG_GAP + FIG_COMP_CAP_H + dogBlockH(figureGroups(companions)) + FIG_COMP_NOTE_H;
-  }
-  return need;
+  return out + '</div>';
 }
 
 /** The worn rows bucketed by the body part they sit on, in `BODY_REGIONS` order
@@ -1647,17 +1856,35 @@ function companionRows(m) {
   });
 }
 
+/** THE BODY, as ONE block: the worn pill, the person wearing the kit, and the
+ *  companion's own figure when a pet is on the trip.
+ *
+ *  IT IS THE WORN-IN-BODY VIEW'S SUBJECT, drawn here because this file owns the
+ *  figure renderer (`figureHtml`) and the model that gates the companion
+ *  (`companionRows`). It used to sit in the PACK view beside the bag; the pack
+ *  view is now the bag alone — one subject, one renderer — and the body belongs
+ *  to the view about the body (user request: "we got the backpack 3d and the worn
+ *  in body and companion figure remove the last 2, as we already have them in the
+ *  layering tab ... in the layering tab we need to draw the companion if
+ *  applicable as well").
+ *
+ *  IT IS ALSO WHY THE BAG'S HEIGHT NO LONGER PAYS FOR IT. `--glm-figne` and the
+ *  `figuresNeed` estimate that fed it are gone: the scene is sized by the BAG
+ *  (which is the file's oldest rule) and this block is sized by the panel it now
+ *  lives in, where `.glm-lay-fig` owns the width budget and the chip column
+ *  scrolls.
+ *
+ *  EMPTY IS A STATE, not a hole: no worn rows and no companion returns '', and
+ *  the Layering view draws no figure column at all. */
 function figuresHtml(m, state) {
   var companions = companionRows(m);
   if (!m.wornCount && !companions.length) return '';
   var out = '<div class="glmpack-figures">';
   if (m.wornCount) {
-    /* THE WORN PILL. It used to ride the dialog's sub-header, far from the
-       figure it describes; it now sits immediately beside the pack, above the
-       person whose clothes it counts. Its values are OUTSIDE the translated
-       fragments, because a translated node is rewritten to textContent and
-       anything interpolated inside one is destroyed by the first language
-       switch. */
+    /* THE WORN PILL. It sits above the person whose clothes it counts. Its
+       values are OUTSIDE the translated fragments, because a translated node is
+       rewritten to textContent and anything interpolated inside one is destroyed
+       by the first language switch. */
     out += '<p class="glmpack-figpill">' +
       '<span class="glmpack-figpill-cap">' + _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) + '</span>' +
       '<span class="glmpack-figpill-val"><b>' + _esc(fmtKg(m.wornG)) + '</b><i>' + m.wornCount + '</i></span></p>';
@@ -1933,10 +2160,12 @@ function bodyHtml(m, state) {
      `m.cogZone`) that `subHtml` quotes. Skipping it to save the markup would
      leave the header quoting the previous render's centre, or nothing at all.
 
-     THE FIGURE IS PASSED IN, and only the WORN rows go into it: a carried spare
-     is not ON a body, and drawing it on one is the exact claim the view's
-     Worn / In-the-bag groups exist to avoid. `figureHtml` already returns ''
-     for an empty list, so the guard here is for the reader, not for the markup. */
+     THE FIGURES ARE PASSED IN, and only the WORN rows go on the person: a
+     carried spare is not ON a body, and drawing it on one is the exact claim the
+     view's Worn / In-the-bag groups exist to avoid. The companion is drawn too,
+     because its kit IS carried and would otherwise be invisible here — that is
+     what `figuresHtml` separates. It returns '' for an empty pack, so the guard
+     here is for the reader, not for the markup. */
   var layering = state.tab === 'layering';
   /* ONE control strip. The view switch (Pack / Layering) and the scene mode
      (Outside / Both / Inside) answer two questions about the SAME card, so they
@@ -1947,8 +2176,11 @@ function bodyHtml(m, state) {
      divider is an ELEMENT between the groups, not a `gap` on either of them: a
      gap belongs to the flex container it is declared on, so it would land
      BETWEEN TWO CHIPS of one group rather than between the groups. */
+  /* The badge numbers are the MODEL's own: the bag's rows and the worn
+     bucket's, the same two numbers the sub-header, the pill and the list
+     already print — so a badge cannot count something the view does not draw. */
   var switchRow = '<div class="glm-switchrow">' +
-    viewTabsHtml(state) +
+    viewTabsHtml(state, { pack: m.count, worn: m.wornCount }) +
     '<span class="glm-mode-sep" aria-hidden="true"></span>' +
     modeRowHtml(state) +
     '</div>';
@@ -1967,7 +2199,7 @@ function bodyHtml(m, state) {
             : _t('widget.gearPack.loadmap.onBack', 'On your back'),
           switchRow + (layering
             ? layeringViewHtml(m, state, {
-                figHtml: m.wornCount ? figureHtml(m.worn, 'human', state) : '',
+                figuresHtml: figuresHtml(m, state),
                 fmtKg: fmtKg, zoneLabel: zoneLabel
               })
             : packView)) +
@@ -2009,22 +2241,26 @@ function card(key, title, inner) {
     '<div class="glm-card-body">' + inner + '</div></section>';
 }
 
-export { buildModel, bodyHtml, MODAL_ID, injectGearLoadMapStyles };
+export { buildModel, bodyHtml, MODAL_ID, injectGearLoadMapStyles, loadMapStylesCss, loadMapPrintPayload, exportGearLoadMapPdf };
 
 /**
- * The dialog's own stylesheet, injected once, following the
- * `injectGearPackEditModalStyles` precedent. Scoped entirely to `.glm*`
- * classes — no bare element selector, because every partial in this app lands in
- * one global cascade (AGENTS.md §5.1).
+ * The dialog's own stylesheet, as TEXT — the ONE copy of it, scoped entirely to
+ * `.glm*` classes (no bare element selector, because every partial in this app
+ * lands in one global cascade, AGENTS.md §5.1).
+ *
+ * It is a FUNCTION rather than the body of the injector below because the PDF
+ * payload needs the same sheet in a DIFFERENT document (the print window), and a
+ * second copy of this much CSS is a second thing to drift: the printed map would
+ * then be laid out by rules the dialog no longer has — the same "one owner per
+ * thing that must not disagree" the module's own header states for the bag
+ * renderer (AGENTS.md §4.3).
+ *
+ * `return (` on its own line, not a bare `return` + newline: that would ASI into
+ * `return;` and silently make the whole sheet `undefined`.
  */
-var _stylesInjected = false;
-function injectGearLoadMapStyles(doc) {
-  doc = doc || (typeof document !== 'undefined' ? document : null);
-  if (_stylesInjected || !doc || !doc.head || !doc.createElement) return false;
-  _stylesInjected = true;
-  var style = doc.createElement('style');
-  style.id = 'glm-styles';
-  style.textContent =
+function loadMapStylesCss() {
+  return (
+    /* ── THE PROPERTIES THAT MOVE EVERY FRAME ARE REGISTERED, and that is a
     /* ── THE PROPERTIES THAT MOVE EVERY FRAME ARE REGISTERED, and that is a
        PERFORMANCE contract, not decoration.
 
@@ -2097,11 +2333,8 @@ function injectGearLoadMapStyles(doc) {
     /* ── THE ONE VIEW. CSS 3D, scoped to .glmpack* — no bare element selector,
        because every partial lands in one global cascade (AGENTS.md §5.1). The
        stage carries the perspective; the rig is the transformed child. */
-    '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +
-    /* ONE owner for the strip the HUD reserves at the top and the bottom of the
-       stage. Both the stage's own height (which must clear it by `--glm-figne`)
-       and the figures' band read this one number, so the scene cannot grow by a
-       band it does not have. */
+    '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +      /* ONE owner for the strip the HUD reserves at the top and the bottom of
+       the stage. */
     '.glmpack-stage{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;' +
       /* The scene is capped, not clipped: a full pack scrolls inside it rather
          than growing the widget without bound or losing its top. The CAP is on
@@ -2113,15 +2346,14 @@ function injectGearLoadMapStyles(doc) {
          pans, which would make a touch-scrolled scene impossible. Vertical touch
          now scrolls, horizontal drag still orbits, and tilt stays on the mouse
          drag and the arrow keys. */
-      /* THE HEIGHT IS THE LARGER OF TWO NEEDS, and that is the whole fix: the
-         bag's (`--glm-bh + 190`) and the FIGURES' (`--glm-figne + the HUD
-         band`). `max()` rather than a sum, because a scene is not a stack — it
-         has to be big enough for whichever of its two halves is bigger, and
-         adding them would grow the box by the bag every time a shirt is worn.
-         The CAP carries the figures too, or the scene would grow and then be
-         clipped at a ceiling that never heard about them. */
-      'height:max(calc(var(--glm-bh,300px) + 190px),calc(var(--glm-figne,0px) + var(--glm-hudband,116px)));' +
-      'max-height:min(70vh,max(620px,var(--glm-figne,0px) + var(--glm-hudband,116px) + 8px));' +
+      /* THE HEIGHT IS THE BAG'S, and that is now the ONLY need it has: the
+         figures moved to the worn-in-body view, so the scene no longer pays a
+         height for a drawing it does not contain (`--glm-figne` and the
+         `figuresNeed` estimate behind it are gone). The `max()` that used to
+         weigh the two halves was a fix for a scene that held both; with one
+         half left, a `max()` against a constant 0 is just the bag's own height. */
+      'height:calc(var(--glm-bh,300px) + 190px);' +
+      'max-height:min(70vh,max(620px,calc(var(--glm-bh,300px) + 198px)));' +
       'border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
       'overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;' +
       'background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
@@ -2185,9 +2417,97 @@ function injectGearLoadMapStyles(doc) {
     '.glmpack[data-mode="outside"] .glmpack-shellart{transform:translateZ(calc(var(--glm-pd,118px) / 2 + 1px));} ' +
     '.glmpack[data-mode="both"] .glmpack-shellart{transform:translateZ(calc(var(--glm-pd,118px) / -2 + 1px));} ' +
     '.glmpack-shellart svg{display:block;width:100%;height:100%;} ' +
+    /* ── THE BAG'S WALL, as a LOFT (see `packLoftHtml`). Each plane carries the
+       same silhouette; the layer spans the depth, so it is NOT inside
+       `.glmpack-shellart` (that plane MOVES with the mode, and a wall that moves
+       with the mode is a wall that leaves the bag). `preserve-3d` comes from
+       `.glmpack-shell`, which already owns it for the shell and the bands. */
+    '.glmpack-loft{position:absolute;inset:0;} ' +
+    '.glmpack-loft-f{position:absolute;inset:0;} ' +
+    '.glmpack-loft-f svg{display:block;width:100%;height:100%;} ' +
+    /* ── THE FOUR ATTACHMENT ZONES ON THE BAG, WITH THEIR ITEMS
+       HTML, not SVG: the drawing is stretched by `preserveAspectRatio="none"`,
+       which would distort every label, and these are CONTROLS.
+
+       THE PLANE IS IN FRONT OF THE LOAD (`+PACK_D/2`, past the loose front panel
+       the slack is drawn on) because the parts are: a lid pocket, a hip-belt
+       pocket and a side pocket hang on the outside of the bag, so in `Both` they
+       read over the gear the way the real flap does. That is also what lets them
+       be shown in EVERY mode — the keys were hidden in `Both` because they rode
+       the shell's back plane, where a parka chip sat over the lid label.
+
+       `pointer-events:auto` is explicit: `.glmpack-rig` sets `none` and the value
+       INHERITS, so without it the zones would be decoration. The LAYER is
+       `pointer-events:none` so the space between two clusters cannot swallow a
+       drag that is meant to orbit the pack. */
+    '.glmpack-attfig{position:absolute;inset:0;pointer-events:none;' +
+      'transform:translateZ(calc(var(--glm-pd,118px) / 2 + 2px));} ' +
+    /* THE CLUSTER IS ANCHORED BY ITS HEAD. The wrapper is placed at the part's
+       own percentage and the transform moves it so the HEAD lands there and the
+       CHIPS grow away from the bag — which is the only difference between the
+       four edges, so the direction lives in one property per edge rather than in
+       four hand-placed blocks. DOM order is head-then-chips for every edge; the
+       direction is CSS. */
+    /* `width:max-content` IS LOAD-BEARING. An absolutely positioned box shrinks to
+       fit the space left of it in its containing block — the BAG, 240px — so
+       `left:50%` left 120px of room, the chips wrapped one per row, and a
+       five-item lid became a five-tall column that ran off the top of the stage
+       (measured: 2 of 5 lid chips visible, the rest above the scroll origin).
+       Sized to its content, the cluster lays its items out in a row and the
+       per-edge `max-width` cap decides where it wraps instead. */
+    '.glmpack-attfig-cl{position:absolute;display:flex;align-items:center;gap:5px;width:max-content;} ' +
+    '.glmpack-attfig-cl[data-edge="up"]{flex-direction:column-reverse;transform:translate(-50%,-100%);} ' +
+    '.glmpack-attfig-cl[data-edge="down"]{flex-direction:column;transform:translate(-50%,0);} ' +
+    '.glmpack-attfig-cl[data-edge="left"]{flex-direction:row-reverse;transform:translate(-100%,-50%);} ' +
+    '.glmpack-attfig-cl[data-edge="right"]{flex-direction:row;transform:translate(0,-50%);} ' +
+    /* THE PILL IS SMALL AND THE TARGET IS NOT. A 44px-tall control drawn on a
+       240px-wide bag would cover the very thing it labels, so the painted head
+       stays compact and `::after` expands the hit box to 44px — the same
+       "painted size vs target size" split the item boxes make with `--glm-hit`.
+       The expansion is VERTICAL ONLY: these anchors are a few points apart, and a
+       horizontal one would let two neighbouring pills fight over a tap. */
+    '.glmpack-zkey{position:relative;display:inline-flex;align-items:center;gap:4px;pointer-events:auto;' +
+      'font:inherit;font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;' +
+      'color:#f8fafc;background:rgba(10,14,24,0.90);border:1px solid var(--glm-zc,#64748b);' +
+      'border-radius:999px;padding:3px 7px;white-space:nowrap;cursor:pointer;line-height:1;} ' +
+    /* 18px painted + 2 \u00d7 13px = a 44px target, and no wider. */
+    '.glmpack-zkey::after{content:"";position:absolute;left:-5px;right:-5px;top:-13px;bottom:-13px;} ' +
+    /* THE ZONE'S ITEMS, hung off its pill in the edge's direction. The chips are
+       the SAME control the aside column drew (same class, same `data-row`), at
+       the size the figure can carry: 68 \u00d7 44 painted, which is also the 44px
+       touch floor — the one control in this dialog that is both a picture of the
+       item and its tap target. */
+    '.glmpack-attfig .glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;} ' +
+    /* THE CAP IS PER EDGE, and it is the bag's width that sets it rather than the
+       viewport: a stack that grows out of the TOP or the BOTTOM of the bag has the
+       stage's width to use (a roll-top lid is five or six pockets wide), while one
+       that grows out of a SIDE would run over the neighbouring cluster on the same
+       edge — so the side caps stay near the pocket's own width. Measured headroom
+       above the bag at rest is ~72px, which is one 44px chip row plus its pill. */
+    '.glmpack-attfig-cl[data-edge="up"] .glmpack-att-grid,' +
+    '.glmpack-attfig-cl[data-edge="down"] .glmpack-att-grid{max-width:min(440px,calc(var(--glm-bw,240px) + 200px));} ' +
+    '.glmpack-attfig-cl[data-edge="left"] .glmpack-att-grid,' +
+    '.glmpack-attfig-cl[data-edge="right"] .glmpack-att-grid{max-width:150px;} ' +
+    '.glmpack-attfig .glmpack-chip{flex:0 0 auto;width:68px;min-height:44px;} ' +
+    /* The empty sentence, where the empty part is: capped so it reads as a note
+       beside its pill rather than as a paragraph across the bag. */
+    '.glmpack-attfig .glmpack-att-note{margin:0;max-width:104px;font-size:9px;line-height:1.3;' +
+      'color:var(--glm-mute,#94a3b8);text-transform:none;letter-spacing:0;font-weight:500;} ' +
+    /* The pill's own parts. Two classes on the head (`.glmpack-att-head` for the
+       zone-control list, `.glmpack-zkey` for the look) and one class on each of
+       its three children, so a reader querying either vocabulary finds it. */
+    '.glmpack-att-head{align-items:center;} ' +
+    '.glmpack-zkey-d{width:7px;height:7px;border-radius:50%;flex:none;background:var(--glm-zc,#64748b);' +
+      'box-shadow:0 0 6px var(--glm-zc,#64748b);} ' +
+    '.glmpack-zkey-s{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:0;' +
+      'text-transform:none;color:var(--glm-zc,#94a3b8);} ' +
+    '.glmpack-zkey:hover{filter:brightness(1.35);} ' +
+    '.glmpack-zkey:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-zkey[aria-pressed="true"]{background:rgba(6,182,212,0.35);border-color:#7dd3fc;color:#e0f2fe;} ' +
     /* What you are looking at, orthogonal to HOW you turned it. `only-outside` is
-       the pack itself plus the attachment column (those items are worn on the
-       outside); `only-inside` is what is in the bag. */
+       the pack itself — its wall, its parts and the four attachment zones with
+       their items (those are worn on the outside too); `only-inside` is what is in
+       the bag. */
     '.glmpack[data-mode="inside"] .only-outside{display:none;} ' +
     '.glmpack[data-mode="outside"] .only-inside{display:none;} ' +
     /* The guides are a BACKDROP: `translateZ` BEHIND the back face is what buys
@@ -2428,30 +2748,12 @@ function injectGearLoadMapStyles(doc) {
       'background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 10px;' +
       'pointer-events:none;} ' +
     /* the attachment column: worn on the OUTSIDE, so it does not orbit. */
-    '.glmpack-attach{flex:0 0 176px;display:flex;flex-direction:column;gap:6px;min-width:0;' +
-      'border:1px solid var(--glm-line);border-radius:12px;background:rgba(255,255,255,0.02);' +
-      'padding:8px;overflow:auto;} ' +
-    '.glmpack-att-cap{margin:0;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;' +
-      'font-weight:700;color:var(--glm-mute,#94a3b8);} ' +
-    '.glmpack-att-sub{margin:0 0 2px;font-size:11px;line-height:1.4;color:var(--glm-mute,#94a3b8);} ' +
-    '.glmpack-attlist{display:flex;flex-direction:column;gap:6px;} ' +
-    '.glmpack-att{border-top:1px solid var(--glm-line);padding-top:4px;transition:opacity .12s;} ' +
-    '.glmpack-att:first-child{border-top:0;} ' +
-    '.glmpack-att-head{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;' +
-      'font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;' +
-      'color:var(--glm-dim,#cbd5e1);background:none;border:0;border-radius:8px;padding:0 4px;' +
-      'text-align:left;cursor:pointer;transition:background .1s,color .1s;} ' +
-    '.glmpack-att-head:hover{background:rgba(255,255,255,0.07);color:var(--glm-fg,#f8fafc);} ' +
-    '.glmpack-att-head:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-att-head[aria-pressed="true"]{background:rgba(6,182,212,0.14);color:#7dd3fc;} ' +
-    '.glmpack-att-sw{width:9px;height:9px;border-radius:3px;flex:none;box-shadow:0 0 6px currentColor;} ' +
-    '.glmpack-att-sum{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;' +
-      'color:var(--glm-fg,#f8fafc);} ' +
-    '.glmpack-att-note{margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
-    '.glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 2px 2px;} ' +
-    '.glmpack-chip{flex:1 1 calc(50% - 2px);width:calc(50% - 2px);min-height:44px;display:flex;' +
+    /* The chip is the attachment figure's own control now (see `.glmpack-attfig`
+       above): the class is unchanged so the selection, the list scroll and the
+       printed page keep working, and the SIZE lives with the figure's rules. */
+    '.glmpack-chip{display:flex;' +
       'flex-direction:column;align-items:center;justify-content:center;padding:2px 3px;overflow:hidden;' +
-      'font:inherit;font-size:6.5px;line-height:1.15;text-align:center;color:#f8fafc;' +
+      'font:inherit;font-size:6.5px;line-height:1.15;text-align:center;color:#f8fafc;pointer-events:auto;' +
       'background:rgba(255,255,255,0.05);border:1px solid currentColor;border-radius:6px;cursor:pointer;} ' +
     '.glmpack-chip .g{max-width:100%;overflow-wrap:anywhere;} ' +
     '.glmpack-chip .gw{display:block;opacity:.75;font-variant-numeric:tabular-nums;} ' +
@@ -2470,7 +2772,7 @@ function injectGearLoadMapStyles(doc) {
     '.glm-mode:focus-visible,.glm-tab:focus-visible,.glm-sort button:focus-visible,.glm-row:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     '.glm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;} ' +
     '.glm-tab{display:inline-flex;align-items:center;gap:5px;} ' +
-    /* ── THE PACK / LAYERING TABS, and the Layering view's stack. The markup is
+    /* ── THE PACK / WORN-IN-BODY TABS, and that view's stack. The markup is
        GearLoadMapLayering.mjs's; the stylesheet stays here, because this file
        injects the dialog's ONE stylesheet (the same split GearPackRender's
        markup and GearPackWidget's CSS have).
@@ -2481,6 +2783,15 @@ function injectGearLoadMapStyles(doc) {
        what they switch by a touch more room than the mode row had, because the
        view identity changes rather than a part of one scene. */
     '.glm-viewtabs{margin-bottom:12px;} ' +
+    /* The badge: the number of elements the tab will show. It is a `<b>` INSIDE
+       the button, so it is part of the control's own hit area and of its
+       accessible name, and it is tinted rather than coloured so it reads as a
+       count and not as a second label. `tabular-nums` keeps the two badges from
+       shifting the row by a pixel as a count changes. */
+    '.glm-viewtab-n{margin-left:6px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:800;' +
+      'font-variant-numeric:tabular-nums;letter-spacing:0;background:rgba(255,255,255,0.12);' +
+      'color:#e2e8f0;line-height:16px;min-width:18px;text-align:center;} ' +
+    '.glm-viewtab.is-on .glm-viewtab-n{background:rgba(56,189,248,0.30);color:#f0f9ff;} ' +
     /* The strip that puts the view switch and the scene mode on ONE row. The
        two `.glm-modes` rows keep their own margins as free-standing rows and
        drop them HERE, where the strip owns the space below both; `flex-wrap` is
@@ -2498,7 +2809,7 @@ function injectGearLoadMapStyles(doc) {
        stand outside the stage, whose `--glm-hudband`-driven box is orbit chrome
        rather than part of the drawing.
 
-       On the Layering tab the card has room to spare (no pack scene, no gutter
+       On the worn-in-body tab the card has room to spare (no pack scene, no gutter
        column), so the repeat re-draws the same human ON THE BODY at a larger
        scale here than the pack tab's 56px. The column grows; the chip column
        grows with it by the SAME 6px gap that packs the chips on the body; and
@@ -2600,6 +2911,17 @@ function injectGearLoadMapStyles(doc) {
       'background:rgba(255,255,255,0.07);border:1px solid var(--glm-line);border-radius:6px;' +
       'min-height:22px;padding:0 6px;cursor:pointer;} ' +
     '.glm-hint-act:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    /* The PDF control, pushed to the far end of the facts strip by
+       `margin-left:auto` rather than by a spacer element: the strip is a flex row
+       of STATEMENTS and this is the only control in it, so the auto margin is the
+       one rule that survives a translated string changing the row's length. The
+       touch floor is the same 44px every other control in this dialog gets. */
+    '.glm-export{margin-left:auto;font:inherit;font-size:12px;font-weight:700;color:#e0f2fe;' +
+      'background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);border-radius:999px;' +
+      'min-height:30px;padding:0 12px;cursor:pointer;} ' +
+    '.glm-export:hover{filter:brightness(1.2);} ' +
+    '.glm-export:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glm-export[disabled]{opacity:.45;cursor:default;filter:none;} ' +
     '.glm-aim,.glm-cog-why{color:var(--glm-mute,#94a3b8);} ' +
     '.glm-cog-kg{color:var(--glm-mute,#94a3b8);} ' +
     '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
@@ -2621,59 +2943,29 @@ function injectGearLoadMapStyles(doc) {
       'border-radius:50%;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.4);color:#7dd3fc;' +
       'font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;} ' +
     '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
-    /* ── THE FIGURES: what you are wearing, ON a body beside the pack.
-       It is a child of the STAGE, so it sits by the pack without orbiting with
-       it — the bag turns, the body does not. It is anchored to the pack's OWN
-       box (`46% + --glm-bw / 2 + gap`), so it hugs the pack at every contents
-       height and every stage width rather than drifting; and it carries the
-       rig's ZOOM, with its origin on the anchor edge so zooming the pack grows
-       the body away from it instead of through it.
+    /* ── THE FIGURES: what you are wearing, ON a body — and it is the WORN-IN-BODY
+       VIEW's column now, not a layer beside the pack.
 
-       THE WIDTH IS BUILT FROM ONE PAIR OF VARIABLES, `--glm-figw` (the
-       silhouette) and `--glm-chipw` (the chip column), plus `--glm-fgap` for
-       the leader gap — so the layer's width and the parts inside it cannot
-       drift apart. The chips column is the flexible half: a long name wraps
-       inside the chip instead of the figure widening past the stage.
+       It used to be a child of the STAGE, anchored to the pack's own box
+       (`46% + --glm-bw / 2 + gap`), carrying the rig's ZOOM and its rotation so
+       the body stayed in step with an orbit it shared the scene with. All of
+       that is GONE with the move: the pack view draws the bag alone (user
+       request: "we got the backpack 3d and the worn in body and companion
+       figure remove the last 2, as we already have them in the layering tab"),
+       and a body that orbits a bag it no longer shares a scene with is a
+       dangling write. Each rule below therefore describes a FLOW column, and
+       nothing here is left behind to match a scene it is not in.
 
-       THE BINDING EDGE IS THE STAGE'S RIGHT one now, and that is the reason the
-       figures hang on the RIGHT of the pack rather than the left. The pack's
-       axis is `left:46%`, so the gutter right of it is `0.54 * stageW - bw/2`
-       and the gutter left of it is `0.46 * stageW - bw/2` — measured at the
-       458px stage a 1440px viewport leaves, that is 127px against 91px. The
-       BODY RING this replaces needed a rail on BOTH sides, so it was bound by
-       the narrow side and had to be removed below 450px of stage; a figure needs
-       one gutter of ~90px, which the wide side holds down to ~410px.
-
-       The HUD owns the top-right and the bottom-right corners, so the layer is
-       BOUND TO THE MIDDLE BAND — `top`/`bottom` clear of both strips — rather
-       than centred on the pack and left to collide with the view buttons. */
-    '.glmpack-figures{--glm-inset:8px;--glm-rgap:6px;--glm-fgap:6px;--glm-figw:56px;--glm-chipw:46px;' +
-      'position:absolute;left:calc(46% + var(--glm-bw,240px) / 2 + 10px);right:var(--glm-inset);' +
-      'top:calc(var(--glm-hudband,116px) / 2);bottom:calc(var(--glm-hudband,116px) / 2);' +
-      'display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;' +
-      'overflow:hidden;pointer-events:none;' +
-      /* THE FIGURES TURN WITH THE PACK. A drag rotates the rig; the figures are
-         its SIBLING (pinned by the depth test in the suite), so they inherited
-         the ZOOM but sat frozen at every angle \u2014 the body stayed exactly where
-         it was while the bag turned beside it (user report: "the human and dog
-         figures are static and cannot rotate or zoom as the backpack").
-
-         The SAME rotateX/rotateY now apply, around the PACK'S OWN AXIS rather
-         than the layer's edge: `translateX(-d) \u2026 rotate \u2026 translateX(d)` moves
-         the pivot to `x = -(bw/2 + 10px)`, which is the pack's centre in this
-         layer's coordinates \u2014 the `10px` is the very gap `left` uses above, so
-         the pivot and the anchor cannot drift apart. Rotating about the layer's
-         own origin would swing the body ACROSS the bag instead of orbiting it.
-
-         `--glm-rx`/`--glm-ry` are registered `inherits:false` (that registration
-         is what keeps the per-frame rig write off the subtree), so a sibling
-         cannot inherit them \u2014 `applyOrbit` writes them here too. */
-      'transform:scale(var(--glm-zoom,1))' +
-      'translateX(calc(-1 * (var(--glm-bw,240px) / 2 + 10px)))' +
-      'rotateX(calc(var(--glm-rx,0) * 1deg))rotateY(calc(var(--glm-ry,0) * 1deg))' +
-      'translateX(calc(var(--glm-bw,240px) / 2 + 10px));' +
-      'transform-origin:0 50%;} ' +
-    '.glmpack-figures>*{pointer-events:auto;} ' +
+       THE WIDTH BUDGET IS NOT DECLARED HERE, and that is the one trap worth
+       naming: a custom property beats the value an ANCESTOR sets, so declaring
+       `--glm-figw` on this element would override `.glm-lay-fig`'s wider
+       budget and silently render a 56px figure in an 84px column. The
+       fallbacks live at the points of use instead (`--glm-figw,56px`). */
+    '.glmpack-figures{--glm-rgap:6px;--glm-fgap:6px;' +
+      'display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;overflow:hidden;} ' +
+    /* The pill sits FIRST, so the count travels with the thing it counts. It
+       WRAPS rather than holding one line: a nowrap pill would be wider than the
+       narrowest column and push itself out of the panel. */
     /* The pill sits FIRST, at the layer's LEFT edge — i.e. hard against the
        pack — so the count travels with the thing it counts. It WRAPS rather
        than holding one line: at the narrowest stage the figure still draws, a
@@ -2707,14 +2999,14 @@ function injectGearLoadMapStyles(doc) {
        the other end of the line", and dog gear is carried IN THE BAG. The gap
        survives as padding, so the chips still clear the dog. */
     '.glmpack-figure[data-figure="companion"] .glmpack-figchips{justify-content:flex-start;} ' +
-    '.glmpack-figsil{flex:0 0 var(--glm-figw);width:var(--glm-figw);height:100%;} ' +
+    '.glmpack-figsil{flex:0 0 var(--glm-figw,56px);width:var(--glm-figw,56px);height:100%;} ' +
     /* `padding-left` is the leader gap: the silhouette is drawn FIRST (so it is
        on the LEFT, against the pack) and the chips sit to its right, so a chip's
        leader runs BACK toward the body — `right:100%`, not `left:100%`. The
        chips scroll vertically, and setting ONE overflow side makes the other
        compute to `auto` too, so the leader is kept inside the padding box and
        cannot be clipped away. */
-    '.glmpack-figchips{flex:0 0 var(--glm-chipw);width:var(--glm-chipw);padding-left:var(--glm-fgap);' +
+    '.glmpack-figchips{flex:0 0 var(--glm-chipw,46px);width:var(--glm-chipw,46px);padding-left:var(--glm-fgap);' +
       'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;} ' +
     '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;} ' +
     '.glmpack-bodychip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;' +
@@ -2756,37 +3048,218 @@ function injectGearLoadMapStyles(doc) {
        because a viewport media query cannot see the column that took the width.
        `container-type:inline-size` on the stage asks the right question. */
     '.glmpack-stage{container-type:inline-size;} ' +
-    /* 460px is where the figure stops fitting. Its width is the silhouette plus
-       the chip column plus the leader gap — `56 + 46 + 6 = 108` — and the gutter
-       it sits in is `stageW - (46% + 120 + 10) - 8`, i.e. `0.54 * stageW - 138`:
-       `0.54 * 460 - 138 = 110`, and at 440 it is 100, so the layer goes rather
-       than clipping the chips it was built for.
-
-       THE DOG DOES NOT HAVE ITS OWN THRESHOLD, and that is deliberate. It sits
-       under the person in the same column, and its BOX is `flex:1 1 auto` \u2014 so
-       it can give up width down to nothing rather than being hidden at an
-       arbitrary width, and it stays landscape at every width it is drawn at
-       because the box is whatever is LEFT of the layer once the 46px chip column
-       is taken. What it costs instead is HEIGHT, and that is paid by
-       `--glm-figne` growing the STAGE (see `packSceneHtml` and `dogBlockH`),
-       which is the same bargain the worn figure makes. */
-    '@container (max-width:460px){.glmpack-figures{display:none;}} ' +
+    /* THE FIGURES ARE NO LONGER A CONTAINER QUERY, and the rule that hid them
+       below a 460px STAGE is deleted rather than retargeted. It existed because
+       the body had to fit a gutter BESIDE the bag: 56 + 46 + 6 = 108px against
+       `0.54 * stageW - 138`. The body is a grid COLUMN in the worn-in-body view
+       now, with the whole card's width and a `@media (max-width:900px)` stack
+       below it, so there is no gutter to fall out of and nothing left for a
+       stage-width query to answer. */
     /* Below ~900px the two columns stop being two columns. */
     '@media (max-width:900px){.glm-body{grid-template-columns:minmax(0,1fr);}} ' +
     /* Below this the scene and the attachment column stack rather than squeeze
        the bag into a column too narrow to read a label in. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-attach{flex:1 1 100%;}.glmpack-stage{height:max(calc(var(--glm-bh,300px) + 210px),calc(var(--glm-figne,0px) + var(--glm-hudband,116px)));}} ' +
+    /* NARROW: the clusters hang off the bag's own edges, and on a phone the stage
+       is only a little wider than the bag, so a chip shortens and a cluster wraps
+       tighter rather than pushing the figure off its own box. The extra stage
+       height is for the two stacks that grow out of the bag's top and bottom. */
+    '@media (max-width:720px),(pointer:coarse){.glmpack-attfig .glmpack-chip{width:56px;font-size:6px;}' +
+      '.glmpack-attfig .glmpack-att-note{max-width:84px;}' +
+      '.glmpack-stage{height:calc(var(--glm-bh,300px) + 210px);}} ' +
     /* Below this the figure can no longer hold a 44px hit box per chip, so the
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
     /* The touch-target floor for every control this card owns. */
-    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row{min-height:44px;}} ' +
+    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row,.glm-export{min-height:44px;}} ' +
     /* Motion is decoration here, so it goes when the reader asks for none. */
     '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
     /* The touch floor for every control the orbit view owns. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-seg button,.glmpack-reset,.glmpack-chip,.glmpack-att-head{min-height:44px;min-width:44px;}}';
+    '@media (max-width:720px),(pointer:coarse){.glmpack-seg button,.glmpack-reset,.glmpack-chip{min-height:44px;min-width:44px;}}'
+  );
+}
+
+/**
+ * Inject that sheet into a document, once, following the
+ * `injectGearPackEditModalStyles` precedent. Returns true only for the call
+ * that injected it.
+ */
+var _stylesInjected = false;
+function injectGearLoadMapStyles(doc) {
+  doc = doc || (typeof document !== 'undefined' ? document : null);
+  if (_stylesInjected || !doc || !doc.head || !doc.createElement) return false;
+  _stylesInjected = true;
+  var style = doc.createElement('style');
+  style.id = 'glm-styles';
+  style.textContent = loadMapStylesCss();
   doc.head.appendChild(style);
   return true;
+}
+
+/* ── PACK LOAD MAP → PDF ─────────────────────────────────────────────────────
+   The map is a PICTURE, so its printable form is the map itself rather than a
+   table of its numbers: the markup comes from this module's own renderers
+   (`packSceneHtml` already computes every box's position, size and depth in JS
+   and writes them as inline style), and `loadMapStylesCss` above is the sheet the
+   dialog lays out with. So there is no second renderer of the bag — the
+   invariant this file's header protects — and the printed page cannot disagree
+   with the screen about where an item sits.
+
+   WHAT IT REMOVES IS THE INTERACTION, and only that. `.glm-print` drops the
+   view/mode switch, the orbit HUD, the keyboard hint and the "tap one to filter"
+   line (they are controls, and printing a control prints an affordance that does
+   nothing on paper), takes the item list out of its 44vh scroller, and lifts the
+   stage's `70vh` cap. Everything else — the facts strip, the bag, the bars, the
+   rows, the guidance — is the dialog's own markup.
+
+   THE PLATE KEEPS THE APP'S OWN COLOURS, which is a decision with a precedent
+   behind it: the Gear Pack summary's removed print path re-themed its dark modal
+   for paper and was withdrawn for it ("re-themed the dark modal for paper"). So
+   the palette is pinned ONCE on `.glm-plate` — the tokens `.glm` reads get their
+   dark-theme values, so the printed map cannot inherit a light host document's
+   text colour and disappear — and `print-color-adjust:exact` says the background
+   is content rather than decoration the engine may drop.
+
+   ONE SHEET PER VIEW (Pack, then Layering), because that is what the dialog's
+   own tab switch shows: the two plates are printed with a break between them,
+   and every card is kept whole, so a long pack breaks BETWEEN cards rather than
+   through one. */
+var LOAD_MAP_PRINT_CSS =
+  /* Controls are not content. */
+  '.glm-print .glmpack-hud,.glm-print .glmpack-hint,.glm-print .glm-switchrow,' +
+  '.glm-print .glm-export{display:none;} ' +
+  /* ONE column: the dialog's two-column grid is a viewport decision, not a fact
+     about the pack. */
+  '.glm-print .glm-body{display:block;padding:0;} ' +
+  '.glm-print .glm-col{display:block;} ' +
+  '.glm-print .glm-col.is-full{grid-column:auto;} ' +
+  '.glm-print .glm-card{margin-bottom:12px;break-inside:avoid;page-break-inside:avoid;} ' +
+  /* Nothing scrolls on paper, and the stage is no longer capped by the viewport. */
+  '.glm-print .glm-list{max-height:none;overflow:visible;} ' +
+  /* The stage is the bag's height PLUS the strip the orbit HUD reserves at the
+     top and the bottom (`--glm-hudband`). The HUD is hidden on paper, so paying
+     for both bands prints ~116px of dead plate under the bag; this is the same
+     formula minus one band, which keeps the bag centred without it. */
+  /* …and the strip is the SAME 190px the dialog pays, because the attachment
+     clusters grow out of the bag's top and bottom: printing them into a shorter
+     box cut the lid pocket off the top of the figure. Only the HUD itself is
+     gone on paper. */
+  '.glm-print .glmpack-stage{max-height:none;overflow:visible;' +
+    'height:calc(var(--glm-bh,300px) + 190px);} ' +
+  /* The plate: the app's palette, stated here so no host document can re-tint it. */
+  '.glm-plate{--glm-fg:#f8fafc;--glm-dim:#cbd5e1;--glm-mute:#94a3b8;--glm-line:rgba(255,255,255,0.10);' +
+    '--accent:#38bdf8;--warning:#fbbf24;' +
+    /* The tokens `.glm` READS are pinned here, on the plate, because `.glm`
+       resolves them with `var(--text-primary,#f8fafc)` — a host document that
+       DEFINES a light theme's `--text-primary` would otherwise tint this dark
+       plate's text dark. On the plate the map is always the app's dark map. */
+    '--text-primary:#f8fafc;--text-secondary:#cbd5e1;--text-tertiary:#94a3b8;' +
+    'background:#0b1220;border-radius:14px;padding:14px 18px 20px;margin:0 0 16px;' +
+    '-webkit-print-color-adjust:exact;print-color-adjust:exact;} ' +
+  '.glm-plate + .glm-plate{break-before:page;page-break-before:always;} ' +
+  /* The caller's page break, opt-in: the composed trip pack already breaks before
+     every plugin page, and a second break inside it prints a blank sheet. */
+  '.loadmap-break{break-before:page;page-break-before:always;} ' +
+  '.glm-plate-cap{margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.09em;' +
+    'text-transform:uppercase;color:#7dd3fc;} ' +
+  '.glm-plate .glm-sub{background:transparent;} ' +
+  /* One card, print-shaped: no `data-card-key` and no collapse toggle, because
+     the expand/collapse state belongs to the live dialog and a printed card
+     cannot be collapsed. Keys are deliberately NOT reused — a key written here
+     would be a second (unreadable) owner of a persisted value. */
+  '.glm-print-card .glm-card-head{padding:0 0 8px;} ' +
+  '.glm-print-card .glm-card-body{padding:0;} ';
+
+/**
+ * The page state the map opens on, in ONE place. It used to be written out at
+ * each entry point (`openGearLoadMap` and `_wire`), and the print payload needs
+ * the same four fields — three hand-written copies is three things that can open
+ * the map on a different view. The TAB is a default here rather than a new one:
+ * Pack is the view that draws the bag, and the Layering view is a sibling the
+ * reader switches to.
+ */
+function pageState() {
+  return { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
+}
+
+/** One print card: a titled card with no collapse affordance and no persisted key. */
+function _printCard(title, inner) {
+  return '<section class="glm-card glm-print-card">' +
+    '<div class="glm-card-head"><span class="glm-card-title">' + _esc(title) + '</span></div>' +
+    '<div class="glm-card-body">' + inner + '</div></section>';
+}
+
+/** The printable body of the map: two plates, built from the dialog's own
+ *  renderers. `m` is already built by the caller (see `loadMapPrintPayload`). */
+function loadMapPrintBodyHtml(m) {
+  var state = pageState();
+  /* The scene is built FIRST, and for the same reason `bodyHtml` does it: the
+     facts strip quotes the load centre the scene MEASURES (`packSceneHtml`
+     publishes `m.cog` / `m.cogZone`), so a strip built first would print the
+     previous render's centre or none at all. `mode:'both'` is the ONE mode that
+     draws the shell AND the load, which is the question this map answers. */
+  var scene = packSceneHtml(m, state);
+  /* `glm glm-print`: BOTH roots the dialog uses. `.glm` is the palette and the
+     text colour (`color:var(--glm-fg)`), so leaving it out printed the map's
+     light text in whatever colour the host document set — dark on dark — and
+     `.glm-print` is the print subtraction below. */
+  var packPlate = '<section class="glm-plate">' +
+    '<p class="glm-plate-cap">' + _esc(_t('widget.gearPack.loadmap.onBack', 'On your back')) + '</p>' +
+    '<div class="glm glm-print">' + subHtml(m) + emptyStateHtml(m) +
+      _printCard(_t('widget.gearPack.loadmap.onBack', 'On your back'), scene) +
+      _printCard(_t('widget.gearPack.loadmap.inside', 'Inside the bag'), listHtml(m, state) + checksHtml(m)) +
+    '</div></section>';
+  var bodyPlate = '<section class="glm-plate">' +
+    '<p class="glm-plate-cap">' + _esc(_t('widget.gearPack.loadmap.layeringTitle', 'Layering order')) + '</p>' +
+    '<div class="glm glm-print">' +
+      _printCard(_t('widget.gearPack.loadmap.layeringTitle', 'Layering order'),
+        layeringViewHtml(m, state, { figuresHtml: figuresHtml(m, state), fmtKg: fmtKg, zoneLabel: zoneLabel })) +
+      _printCard(_t('widget.gearPack.loadmap.distribution', 'Load distribution'), distributionHtml(m, state)) +
+      _printCard(_t('widget.gearPack.loadmap.rules', 'How hikers pack it'), guidanceHtml()) +
+    '</div></section>';
+  return packPlate + bodyPlate;
+}
+
+/**
+ * The shareable PDF payload for the Pack Load Map — ONE method, callable from
+ * anywhere (the dialog's own Export control, the print-export document builders,
+ * and `window.GearLoadMap.printPayload` for the classic inlined surfaces that
+ * cannot import this module).
+ *
+ * Shape: `{ title, css, html, empty }`. `css` is the dialog's whole stylesheet
+ * plus the print subtraction, so a caller embeds BOTH halves or the page prints
+ * unstyled; `html` is the two plates; `empty` lets a caller decline to add a page
+ * for a map with nothing on it. `over` is the SAME explicit population
+ * `openGearLoadMap` takes (the Gear Optimizer's projection), so a printed
+ * simulator pack and the dialog describe the same bag.
+ */
+function loadMapPrintPayload(over) {
+  var m = buildModel(over);
+  return {
+    title: m.packName
+      ? _t('widget.gearPack.loadmap.titleWithPack', 'Pack Load Map — {pack}', { pack: m.packName })
+      : _t('widget.gearPack.loadmap.title', 'Pack Load Map'),
+    css: loadMapStylesCss() + '\n' + LOAD_MAP_PRINT_CSS,
+    html: loadMapPrintBodyHtml(m),
+    /* A map with nothing in it is not an export: the caller skips the page
+       rather than printing an empty bag. */
+    empty: !(m.count > 0 || m.wornCount > 0)
+  };
+}
+
+/**
+ * Open the print dialog for the Pack Load Map (browser Save-as-PDF). The
+ * DOCUMENT ASSEMBLY is `PrintExport`'s — it owns every print document in this
+ * app — and this function is just the call the dialog's own control makes, so
+ * the button and the summary modal's Print / PDF cannot build different pages.
+ * Returns false when the export is skipped or the print host is unavailable.
+ */
+function exportGearLoadMapPdf(over) {
+  try {
+    var payload = loadMapPrintPayload(over);
+    if (!payload || payload.empty) return false;
+    if (typeof window === 'undefined' || !window.PrintExport || typeof window.PrintExport.openLoadMapPdf !== 'function') return false;
+    return window.PrintExport.openLoadMapPdf(payload) === true;
+  } catch (_) { return false; }
 }
 
 /**
@@ -2808,7 +3281,7 @@ export function openGearLoadMap(over) {
   try {
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
     var m = buildModel(_activeOverride);
-    var state = { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
+    var state = pageState();
     injectGearLoadMapStyles();
     var title = m.packName
       ? _t('widget.gearPack.loadmap.titleWithPack', 'Pack Load Map — {pack}', { pack: m.packName })
@@ -2837,21 +3310,20 @@ function _wire() {
   var root = document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel(_activeOverride);
-  var state = { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'pack' };
+  var state = pageState();
   /* The orbit ANGLE is UI state, not part of the model, and it deliberately
      survives every re-render: selecting an item re-renders the subtree, and an
      orbit that snapped back to its start on each tap would be unusable. */
-  /* HEAD-ON at rest, and that is deliberate: the first thing drawn IS the flat
-     diagram, and the perspective compensation (`hitPxFor`) makes every tap cell
-     render its full 44px only while the rig is unrotated. Turning it is a
-     rotation of this one object, not a switch to a second renderer. */
+  /* The resting angle, and which button starts lit: `DEFAULT_VIEW`, at module
+     scope. Turning is a rotation of this one object, not a switch to a second
+     renderer. */
   var VIEWS = { front: { rx: 0, ry: 0 }, angled: { rx: -16, ry: -36 }, side: { rx: 0, ry: -78 } };
   var ZOOM_MIN = 0.6, ZOOM_MAX = 2.4;
   /* What a DOUBLE-TAP jumps to. 1.8 is inside the button range (each press is
      0.15) so the level readout stays a believable number, and far enough in to
      be worth a gesture without losing the pack's edges off the stage. */
   var ZOOM_TAP = 1.8;
-  var orbit = { yaw: VIEWS.front.ry, pitch: VIEWS.front.rx, zoom: 1 };
+  var orbit = { yaw: VIEWS[DEFAULT_VIEW].ry, pitch: VIEWS[DEFAULT_VIEW].rx, zoom: 1 };
   /* `requestAnimationFrame` where it exists, a macrotask where it does not (the
      headless harness has none), so coalescing is never the reason something
      silently stops updating. */
@@ -2903,7 +3375,7 @@ function _wire() {
       if (!state.zone || b.dataset.zoneRow === state.zone) b.classList.remove('is-out');
       else b.classList.add('is-out');
     });
-    root.querySelectorAll('.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone]').forEach(function (b) {
+    root.querySelectorAll(THE_ZONE_CONTROLS).forEach(function (b) {
       b.setAttribute('aria-pressed', String(!!state.zone && b.dataset.zone === state.zone));
     });
     /* THE TWO THINGS `render()` WAS ACTUALLY CALLED FOR on a zone tap, now done
@@ -2973,11 +3445,6 @@ function _wire() {
     if (orbitEls && orbitEls.rig && orbitEls.rig.isConnected) return orbitEls;
     orbitEls = {
       rig: root.querySelector('.glmpack-rig'),
-      /* The figures layer turns with the rig and needs its OWN rotation write —
-         see `.glmpack-figures`. It rides the same memo, and the memo's rig
-         `isConnected` guard invalidates both together because a re-render
-         replaces the whole scene. */
-      figures: root.querySelector('.glmpack-figures'),
       stage: root.querySelector('.glmpack-stage'),
       level: root.querySelector('[data-zoom-level]'),
       status: root.querySelector('[data-orbit-status]'),
@@ -3004,20 +3471,17 @@ function _wire() {
        stylesheet is animating. */
     rig.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
     rig.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
-    /* AND THE FIGURES, which are the rig's SIBLING: `--glm-rx`/`--glm-ry` are
-       registered `inherits:false` precisely so the per-frame rig write does not
-       sweep the subtree, so a sibling sees the initial value and would stand
-       still while the bag turned beside it. Two writes on two small subtrees.
-       No `zoom` here — that one IS `inherits:true` and is published on the STAGE
-       (see below), which already reaches the figures. */
-    if (els.figures) {
-      els.figures.style.setProperty('--glm-rx', orbit.pitch.toFixed(1));
-      els.figures.style.setProperty('--glm-ry', orbit.yaw.toFixed(1));
-    }
-    /* The ZOOM is published on the STAGE, not on the rig, because TWO things
-       scale with it: the pack and the body figures around it — on the rig alone
-       the figures stayed at 100% while the pack grew. The rig reads it by
-       inheritance: its own transform already uses `var(--glm-zoom,1)`.
+    /* NO FIGURE WRITE HERE ANY MORE. The body used to be the rig's SIBLING in
+       this scene and needed its own `--glm-rx`/`--glm-ry` because those two are
+       registered `inherits:false` — a sibling could not read the rig's per-frame
+       write. It is a column in the worn-in-body view now (a different card, a
+       different view, no orbit), so the write would have rotated a figure that
+       is not in the scene. Removed with the figure rather than left to match
+       nothing: a stale write is how a body in a panel starts spinning.
+
+       The ZOOM stays on the STAGE, and now serves ONE thing: the pack. Its own
+       transform reads `var(--glm-zoom,1)` by inheritance.
+
        WRITTEN ONLY WHEN IT CHANGES. Zoom is CONSTANT through a drag, and it is
        inherited by the whole widget, so the old unconditional write
        re-invalidated that subtree once per frame to say nothing had changed. The
@@ -3092,8 +3556,8 @@ function _wire() {
     }
   }
   function resetView() {
-    setViewAngle('front');
-    setOrbit({ yaw: VIEWS.front.ry, pitch: VIEWS.front.rx, zoom: 1 });
+    setViewAngle(DEFAULT_VIEW);
+    setOrbit({ yaw: VIEWS[DEFAULT_VIEW].ry, pitch: VIEWS[DEFAULT_VIEW].rx, zoom: 1 });
   }
   /** The readout: what is under the pointer, or the selected item, or the default
    *  invitation. It NAMES where the zone came from \u2014 declared on the item,
@@ -3293,16 +3757,26 @@ function _wire() {
   }
 
   root.addEventListener('click', function (ev) {
+    /* The PDF control FIRST, and by its own attribute rather than by class: it is
+       the one control in the facts strip, which is REBUILT on every render, so a
+       per-element listener would be lost the first time anything is selected.
+       `_activeOverride` travels with the call for the same reason it does in
+       `_wire` — a projected pack must not print as the ticked checklist. */
+    var exp = ev.target.closest ? ev.target.closest('[data-glm-export-pdf]') : null;
+    if (exp) { if (!exp.disabled) exportGearLoadMapPdf(_activeOverride); return; }
     /* A pack item and an attachment chip are the same selection, so they both go
        through `selectRow` — one selection across the scene and the list. */      var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-bodychip') : null;
     if (chip) { selectRow(chip.dataset.row); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
     if (row) { selectRow(row.dataset.row); return; }
     /* A zone click FILTERS. A row click only selects — they are two actions.
-       Restricted to the tab and the distribution segment: every pack item and
-       aside ALSO carries `data-zone`, and a bare `[data-zone]` selector would
-       turn a tap on an item's own padding into a filter. */
-    var z = ev.target.closest ? ev.target.closest('.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone]') : null;
+       Restricted to the zone CONTROL classes: every pack item, every zone key on
+       the bag and every aside chip ALSO carries `data-zone`, and a bare
+       `[data-zone]` selector would turn a tap on an item's own padding into a
+       filter. The three classes live in ONE constant because the same list has to
+       appear in the click delegation AND in the `aria-pressed` pass — two copies
+       is how a new control ends up filterable but never announced as pressed. */
+    var z = ev.target.closest ? ev.target.closest(THE_ZONE_CONTROLS) : null;
     if (z) { selectZone(z.dataset.zone); return; }
     /* `.glm-mode[data-mode]`, NOT a bare `[data-mode]`: `applyMode` stamps
        `data-mode` on the `.glm` WRAPPER, which is an ancestor of every control in
@@ -3352,7 +3826,15 @@ function _wire() {
    against an inlined include, which is exactly what `npm run audit:include-order`
    measures. `open()` injects the dialog's own stylesheet before opening, so a
    caller has one call to make rather than two to remember, and it reports the
-   same boolean `openGearLoadMap` does rather than throwing at a control. */
+   same boolean `openGearLoadMap` does rather than throwing at a control.
+
+   `printPayload` / `exportPdf` are here for the same reason `open` is: the
+   Packed Items Summary's Print / PDF is a GAS-style inlined include, so this
+   bridge is the only way back to this module — its document carries the
+   load-map page from here instead of from a second copy of the map's renderer.
+   (No line of this file's prose may BEGIN with the word "import": the include
+   pipeline strips a line that looks like one, and the test harnesses' `stripEsm`
+   eats everything up to the next `;` with it.) */
 if (typeof window !== 'undefined') {
   window.GearLoadMap = Object.freeze({
     /* `over` is passed straight through: a caller with its own population hands
@@ -3362,6 +3844,17 @@ if (typeof window !== 'undefined') {
     open: function (over) {
       try { injectGearLoadMapStyles(); return openGearLoadMap(over); } catch (_) { return false; }
     },
-    injectStyles: injectGearLoadMapStyles
+    injectStyles: injectGearLoadMapStyles,
+    /* The PDF seams, beside `open` because they take the SAME population
+       argument: a caller that shows the map from its own projection (the Gear
+       Optimizer's simulator) prints THAT pack, not the ticked checklist. Both
+       fail soft — a missing payload or a blocked popup returns rather than
+       throwing at a control. */
+    printPayload: function (over) {
+      try { return loadMapPrintPayload(over); } catch (_) { return null; }
+    },
+    exportPdf: function (over) {
+      try { return exportGearLoadMapPdf(over); } catch (_) { return false; }
+    }
   });
 }

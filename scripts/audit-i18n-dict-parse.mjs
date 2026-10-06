@@ -192,7 +192,24 @@ export const EXPECTED = Object.freeze({
      // 815K cap was tripped by ~0.6K. Same reasoning as every prior raise: the
      // bound exists to catch a runaway insertion or an accidental dict reset, not
      // to cap localization. Headroom kept at ~4.4K.
-       charcountMax:   820_000, // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
+     // (was) 820_000, raised 820K → 825K (2026-10): the deployed rail's Gear
+     // Pack pack-state words (sidebar.gearStatus.packed / partial / notPacked,
+     // 3 keys x 2 locales, replacing strings that were hardcoded English in
+     // RailMounts.mjs) measured 820,314 at the raise — the previous cap was
+     // tripped by ~0.3K, and the 4.4K headroom left by the Pack Load Map pass
+     // had already been consumed by copy landed since. Same reasoning as every
+     // prior raise: the bound exists to catch a runaway insertion or an
+     // accidental dict reset, not to cap localization. Headroom kept at ~4.7K.
+     // (was) 825_000, raised 825K → 830K (2026-10): the Trip Details → Gear
+     // Packed card's own copy (widget.journal.gear.title / empty / count /
+     // countOne / source, 5 keys x 2 locales, replacing strings that were
+     // hardcoded English in JournalFullWidget.mjs) measured 824,968 at the raise,
+     // so the 825K cap was cleared by 32 characters — not headroom. Same
+     // reasoning as every prior raise: the bound exists to catch a runaway
+     // insertion or an accidental dict reset, not to cap localization. Headroom
+     // kept at ~5K.
+       charcountMax:   830_000, // raised 825K → 830K (2026-10, Journal Gear Packed card copy
+     // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the
      // raise, so the 790K cap was tripped by ~6.5K. Same reasoning as every prior
      // raise: the bound exists to catch a runaway insertion or an accidental dict

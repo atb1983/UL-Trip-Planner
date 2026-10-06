@@ -751,6 +751,11 @@ function globalMountRail(container) {
     var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'trip-history'];
     var _BADGE_TONE_BY_TAB = {
       gear: 'rail-badge--green',
+      // The deployed Gear Pack tab's badge counts what is STILL TO PACK, so it
+      // takes the same amber the pack-status pill uses for "not done yet"
+      // (nothing is outstanding once the checklist is complete — the badge
+      // hides at 0 and the tile/status pill states the green state).
+      'gear-checklist': 'rail-badge--amber',
       'gear-optimizer': 'rail-badge--amber',
       'saved-routes': 'rail-badge--purple',
       favourites: 'rail-badge--purple',
@@ -1687,33 +1692,71 @@ function _readGearPackRailStatus() {
   return { packed: fallbackPacked, total: keys.length };
 }
 
+/**
+ * The rail's statement of the trip's checklist progress, derived from the ONE
+ * count pair (`packed`/`total`) the owner seam publishes. Pure by design so the
+ * counts → copy mapping is assertable on its own.
+ *
+ *   badge    — items STILL UNPACKED. This is the only number the compact rail
+ *              can carry: its counter pill is a fixed 14px in a 56px column
+ *              (see `.rail-badge` in Rail.html), so the pair "18/19" does not
+ *              fit and would be sliced by the rail's own overflow clip. 0 when
+ *              everything is packed, which hides the badge (completion is
+ *              stated by the pill's "Packed" + the green tile).
+ *   pillText — the word PLUS the packed/total pair, for the labels-mode pill
+ *              where a wide row can hold both answers ("Partial · 18/19").
+ *              A checklist with no rows states its status alone, never a
+ *              vacant "0/0".
+ *   ariaLabel— the tab's accessible name, same pair rule.
+ *   tone     — the existing `.rail-pack-status--*` colour class.
+ *
+ * Both the words and the pair are readable without colour, and the pair is
+ * locale-neutral (digits + a slash), so no interpolated copy is needed.
+ * @param {{packed?: number, total?: number}} counts
+ * @returns {{badge: number, tone: string, pillText: string, ariaLabel: string}}
+ */
+function _deployedGearPackRailState(counts) {
+  var packed = Math.max(0, Number(counts && counts.packed) || 0);
+  var total = Math.max(0, Number(counts && counts.total) || 0);
+  var tone;
+  var word;
+  if (total > 0 && packed >= total) {
+    tone = 'rail-pack-status--complete';
+    word = _railT('sidebar.gearStatus.packed', 'Packed');
+  } else if (total > 0 && packed > 0) {
+    tone = 'rail-pack-status--partial';
+    word = _railT('sidebar.gearStatus.partial', 'Partial');
+  } else {
+    tone = 'rail-pack-status--empty';
+    word = _railT('sidebar.gearStatus.notPacked', 'Not packed');
+  }
+  var pair = total > 0 ? Math.min(packed, total) + '/' + total : '';
+  return {
+    badge: Math.max(0, total - packed),
+    tone: tone,
+    pillText: pair ? word + ' \u00b7 ' + pair : word,
+    ariaLabel: _railT('sidebar.tab.gear-checklist', 'Gear Pack') + ' \u2014 ' + word
+      + (pair ? ' (' + pair + ')' : ''),
+  };
+}
+
 function refreshDeployedToolStatuses() {
   if (typeof document === 'undefined') return;
+  var counts = _readGearPackRailStatus();
+  var railState = _deployedGearPackRailState(counts);
+  // The badge carries what is LEFT TO PACK (user request: "if active trip we
+  // need a badge to know how many items are packed and how many still don't").
+  // updateBadge owns the DOM write + the 0-hides rule + the anti-flicker
+  // guard, exactly as it does for every other counter. Only the deployed rail
+  // renders a gear-checklist badge, so this is inherently active-trip-only.
+  updateBadge('gear-checklist', railState.badge);
   var status = document.querySelector('[data-pack-status-for="gear-checklist"]');
   if (!status) return;
-  var counts = _readGearPackRailStatus();
-  var button = status.closest ? status.closest('.rail-tab') : null;
   status.classList.remove('rail-pack-status--empty', 'rail-pack-status--partial', 'rail-pack-status--complete');
-  if (counts.total <= 0) {
-    status.textContent = 'Not packed';
-    status.classList.add('rail-pack-status--empty');
-  } else if (counts.packed >= counts.total) {
-    status.textContent = 'Packed';
-    status.classList.add('rail-pack-status--complete');
-  } else if (counts.packed > 0) {
-    status.textContent = 'Partial';
-    status.classList.add('rail-pack-status--partial');
-  } else {
-    status.textContent = 'Not packed';
-    status.classList.add('rail-pack-status--empty');
-  }
-  if (button) {
-    var stateText = status.textContent;
-    // The pair is stated only when the checklist HAS one — an empty checklist
-    // states its own status without a vacant "(0/0)".
-    button.setAttribute('aria-label', 'Gear Pack — ' + stateText +
-      (counts.total > 0 ? ' (' + counts.packed + '/' + counts.total + ')' : ''));
-  }
+  status.textContent = railState.pillText;
+  status.classList.add(railState.tone);
+  var button = status.closest ? status.closest('.rail-tab') : null;
+  if (button) button.setAttribute('aria-label', railState.ariaLabel);
 }
 
 function refreshAllBadges() {

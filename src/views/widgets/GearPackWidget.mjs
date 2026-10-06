@@ -2669,6 +2669,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // used-state map or the closet, so each action is handed the owner that
       // does. The filter is the exception — it is view state the footer keeps
       // itself, and only the LIST re-render travels back this way.
+      // The tab's footer ALSO renders the two read-only reports under the
+      // checklist footer's `data-gw-summary` / `data-gw-load-map` names (user
+      // request: shown in Dead weight mode as well), so `onSummary` and
+      // `onLoadMap` above serve BOTH footers — one seam, not a per-tab copy.
       onMarkAllUsed: function () {
         var n = _clearEditModalDeadWeightFlags();
         // One repaint for both halves: the list loses its flags and the

@@ -520,6 +520,12 @@ function assert(condition, message) {
     'AUTO states the exception and offers the resolve button for the stale row');
   assert(staleLs.html.indexOf(waterRow) !== -1,
     'and it names the row the plan actually wants');
+  // User report (same defect as the Active Trip conditions note): the copy
+  // NAMES a value, so the call's vars must be interpolated — the literal
+  // '{new}' token must never ship to the user.
+  assert(staleLs.html.indexOf('the plan now says ' + waterRow) !== -1 &&
+    staleLs.html.indexOf('{new}') === -1,
+    'the AUTO conflict line fills its {new} placeholder with the plan row name');
   assert(/data-htfp-pack-mode[^>]*aria-pressed="true"/.test(staleLs.html),
     'and the chip still reads AUTO — the user\'s choice persisted');
   const staleChecklist = JSON.parse(staleLs.store['td_gear_checklist']);
