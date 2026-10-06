@@ -1607,17 +1607,22 @@ function _atfCondRefreshHtml(draft) {
  * cached readings and the API-key setup too, which is exactly what the empty
  * state above needs. So it ships in BOTH heads.
  *
- * Glyph: `UL_ICONS.svgForecast` — the registry's detail-view mark, documented
- * for precisely this position ("a chart reads as 'the whole forecast' next to
- * ↻ refresh and a ▾ collapse chevron"). Deliberately NOT the card title's
- * cloud again: two identical marks in one row read as decoration, not as two
- * different controls.
+ * Glyph: `📈` — a chart reads as "the whole forecast" next to ↻ refresh and a
+ * ▾ collapse chevron, and it is deliberately NOT the card title's cloud again:
+ * two identical marks in one row read as decoration, not as two different
+ * controls. An emoji rather than the registry's `svgForecast`, because every
+ * other mark in this card head is one (the title chip is ⛅).
  */
 function _atfCondOpenForecastHtml() {
   var lbl = _t('widget.activeTrip.conditions.openForecast', 'Open full forecast');
+  // `📈` rather than the registry's `svgForecast`: the card's other marks are
+  // emoji (the title chip is ⛅), and a stroke icon in the same 22px row read as
+  // a different language. U+1F4C8 has no text presentation, so it renders in
+  // full colour with no variation selector to forget — and it is the same mark
+  // the stroke icon drew: a rising line over a baseline with an arrow.
   return '<button type="button" class="atf-cond-open" data-atf-cond-open="1"'
     + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">'
-    + _atfIcon('svgForecast', '📈') + '</span></button>';
+    + '📈</span></button>';
 }
 
 /**
