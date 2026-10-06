@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -670,7 +670,18 @@ function _injectActiveTripStyles() {
     '.atf-gear-ico { width:18px; height:18px; flex:0 0 18px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; line-height:1; }' +
     '.atf-gear-ico img, .atf-gear-ico .atf-gear-thumb { width:18px; height:18px; object-fit:cover; border-radius:5px; border:1px solid rgba(255,255,255,0.12); }' +
     '.atf-gear-ico.is-unused { opacity:0.45; }' +
-    '.atf-gear-main { flex:1 1 auto; min-width:0; }' +
+    // The name cluster. `justify-content: flex-start` is stated here rather than
+    // left to the default, because the ROW is `space-between`: an unstated
+    // cluster inherits the free space and the name drifts away from the
+    // checkbox it belongs to. The layout the markup used to carry as an inline
+    // style lives here, where the rest of the row's box model does.
+    '.atf-gear-main { flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:flex-start; gap:8px; } ' +
+    // A long name ellipsises rather than pushing its badge off the row.
+    '.atf-gear-main > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+    // The plain weight badge. It keeps its own right padding: it is the LAST
+    // thing in a `space-between` row, so it has no neighbour holding it off the
+    // border.
+    '.atf-gear-wt { font-family:var(--font-mono,monospace); font-size:9.5px; color:#94a3b8; padding-right:10px; flex:0 0 auto; } ' +
     '.atf-gear-name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
     // Touch floor: this is the only control the audit offers, and it is offered
     // on a phone one-handed while the pack is on.
@@ -3165,8 +3176,13 @@ function mountActiveTripFull(slotEl, props) {
       var gItems = gear.groups[gk] || [];
       var gWt = 0;
       for (var gii = 0; gii < gItems.length; gii++) if (gItems[gii].packed) gWt += gItems[gii].wt;
+      // Same owner as the packed list below (GearPackCore's `_catIcon`): a
+      // header that claims "Clothing" while wearing a backpack contradicted the
+      // rows underneath it, which draw each item's real visual.
+      var allCatIco = '';
+      try { allCatIco = _catIcon(gk) || ''; } catch (_) { allCatIco = ''; }
       gearGroupsHtml += '<div class="atf-gear-group">' +
-        '<div class="atf-gear-group-hd"><span>🎒 ' + _esc(gk) + '</span><span style="color:#64748b; font-size:10px;">' + _fmtWt(gWt) + ' packed</span></div>';
+        '<div class="atf-gear-group-hd"><span>' + (allCatIco ? allCatIco + ' ' : '') + _esc(gk) + '</span><span style="color:#64748b; font-size:10px;">' + _fmtWt(gWt) + ' packed</span></div>';
       for (var gij = 0; gij < gItems.length; gij++) {
         var gi = gItems[gij];
         var badgeTxt, badgeStyle;
@@ -3177,7 +3193,7 @@ function mountActiveTripFull(slotEl, props) {
         else { badgeTxt = _fmtWt(gi.wt); badgeStyle = 'font-family:monospace; font-size:10px; color:#94a3b8;'; }
         gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '" data-name="' + _esc(gi.name) + '">' +
           (gi.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + gi.visual + '</span>' : '') +
-          '<div class="atf-gear-main" style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
+          '<div class="atf-gear-main"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
           '<span style="' + badgeStyle + '">' + _esc(badgeTxt) + '</span>' +
           '</div>';
       }
@@ -3210,8 +3226,15 @@ function mountActiveTripFull(slotEl, props) {
     for (var pgi = 0; pgi < packedGroupKeys.length; pgi++) {
       var pgk = packedGroupKeys[pgi];
       var pgItems = gear.groups[pgk].filter(function (it) { return it.packed; });
+      // The GROUP'S OWN category icon, not a generic 🎒 on every header. It read
+      // "bag" about six different things — and this pane already draws each
+      // row's real `_itemVisual`, so a header claiming "Clothing" while wearing a
+      // backpack contradicted the list underneath it. Same owner as the Gear
+      // Pack card's category headers: GearPackCore's `_catIcon`.
+      var groupCatIco = '';
+      try { groupCatIco = _catIcon(pgk) || ''; } catch (_) { groupCatIco = ''; }
       packedGroupsHtml += '<div class="atf-gear-group">' +
-        '<div class="atf-gear-group-hd"><span>🎒 ' + _esc(pgk) + ' (' + pgItems.length + ')</span></div>';
+        '<div class="atf-gear-group-hd"><span>' + (groupCatIco ? groupCatIco + ' ' : '') + _esc(pgk) + ' (' + pgItems.length + ')</span></div>';
       for (var pgi2 = 0; pgi2 < pgItems.length; pgi2++) {
         var pgiItem = pgItems[pgi2];
         var pgiBadgeTxt, pgiBadgeStyle;
@@ -3219,10 +3242,10 @@ function mountActiveTripFull(slotEl, props) {
         else if (pgiItem.badge === 'auto') { pgiBadgeTxt = 'AUTO'; pgiBadgeStyle = 'background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
         else if (pgiItem.type === 'worn') { pgiBadgeTxt = 'Worn'; pgiBadgeStyle = 'font-size:9px; color:#f59e0b; font-weight:700;'; }
         else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeStyle = 'font-size:9px; color:#a855f7; font-weight:700;'; }
-        else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeStyle = 'font-family:monospace; font-size:9.5px; color:#94a3b8;'; }
+        else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeStyle = 'atf-gear-wt'; }
         packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
           (pgiItem.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + pgiItem.visual + '</span>' : '') +
-          '<div class="atf-gear-main" style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
+          '<div class="atf-gear-main"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
           '<span style="' + pgiBadgeStyle + '">' + _esc(pgiBadgeTxt) + '</span>' +
         '</div>';
       }
