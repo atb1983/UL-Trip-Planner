@@ -1760,7 +1760,11 @@ function _tierWord(which) {
     mini = mini || {};
     return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
         '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
-        '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' +
+        /* NO badge when there is no text for it. The v2 card passes none: its
+           status is stated ONCE, in the confirmation block below, and a header
+           badge repeating the same count beside it is the duplication that block
+           replaced (user request). The v1 card still passes its own badge. */
+        (metaTxt ? '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' : '') +
         '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
       '</div>' +
       // Mini version (data-widget-state="mini") — the collapsed reading, shown
@@ -1818,23 +1822,8 @@ function _tierWord(which) {
       }
       return s;
     };
-    var K = 'widget.gearpack.v2.';
-
     var allItems = o.allItems || [];
     var packed = o.packed || {};
-
-    // Required-but-unpacked rows the caller already detected (the manual
-    // strategy hands back none, which is how a manual list never claims a
-    // recommendation it did not make). Only the header badge's count survives
-    // the simplification, so this is a COUNT, not a row list.
-    var srcMissing = o.missingItems || [];
-    var missingCount = 0;
-    for (var mi = 0; mi < srcMissing.length; mi++) {
-      var mm = srcMissing[mi];
-      if (!mm) continue;
-      if (!(mm._name || mm.name || mm.item || '')) continue;
-      missingCount++;
-    }
 
     // ── How many items, and how many of them are packed ─────────────────────
     // The count describes the TRIP'S PACK LIST — that is the list the reader
@@ -1891,46 +1880,15 @@ function _tierWord(which) {
       }
     }
 
-    // Day-trip state is first class: nothing to carry, so there is no pack to
-    // complete and the card says so instead of stating an empty fraction.
-    // …and only when NOTHING is packed. Gating it on the carried weight alone
-    // let a day trip print "No pack needed for this day trip" directly above the
-    // very rows the user had packed, whenever none of them could be weighed. The
-    // state is a claim about the LIST, so the list's own count answers it: a day
-    // trip with anything packed has something to carry.
-    var noPackNeeded = !o.isOvernight && packedCount === 0;
-    // 'empty' = nothing in the checklist: no fraction to state, so the card says
-    // so instead of "0 / 0".
-    var state = missingCount ? 'missing'
-      : noPackNeeded ? 'daytrip'
-      : totalCount === 0 ? 'empty'
-      : (packedCount >= totalCount) ? 'packed'
-      : 'partial';
-
-    // Green when the list is complete or a day trip needs nothing, amber while
-    // there is still something to do — and NEVER red: this card reports a state,
-    // it does not grade the reader for a task they have not started.
-    var badgeTxt, badgeCls;
-    if (state === 'empty') {
-      badgeTxt = tt(K + 'badgeEmpty', 'No items yet');
-      badgeCls = '';
-    } else if (state === 'missing') {
-      badgeTxt = fill(tt(K + 'badgeMissing', '&#9888;&#65039; {n} missing'), { n: missingCount });
-      badgeCls = 'warning';
-    } else if (state === 'daytrip') {
-      badgeTxt = tt(K + 'badgeDayTrip', 'Day trip');
-      badgeCls = 'success';
-    } else if (state === 'packed') {
-      badgeTxt = tt(K + 'badgePacked', '&#10003; Packed');
-      badgeCls = 'success';
-    } else {
-      badgeTxt = fill(tt(K + 'badgePartial', '{packed}/{total} packed'), { packed: packedCount, total: totalCount });
-      badgeCls = '';
-    }
-
+    // NO badge and no state label. The header used to carry a second statement
+    // of this pack's status ("⚠️ 5 missing", "✓ Packed", "Day trip") beside the
+    // confirmation block that already answers it — and a badge that can
+    // disagree with the block under it is exactly the duplication the
+    // simplification removed (user request: "we only want to know if the user
+    // has confirmed the gear pack, how many items, and a short cut to…"). What
+    // is left is the pair the confirmation block states, so the count below is
+    // the ONLY thing this model reports about the pack's contents.
     return {
-      state: state,
-      badgeTxt: badgeTxt, badgeCls: badgeCls,
       totalCount: totalCount, packedCount: packedCount,
       // The CHECKLIST's confirm state, handed down by the caller from
       // `_readConfirmState().packedComplete` — the same flag the mini preview,

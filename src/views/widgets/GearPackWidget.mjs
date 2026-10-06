@@ -1618,9 +1618,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var cardCls = 'at-card widget gp-card gp-summary-card';
     if (_gpSummaryV2(slotEl, props)) {
       var v2m = buildGearPackSummaryV2Model({
-        allItems: drawItems, packed: packed, wornState: wornState,
-        missingItems: missingItems || [], draft: draft, progress: progress,
-        isOvernight: _isOvernightTrip(draft),
+        allItems: drawItems, packed: packed, progress: progress,
         // The card's first question is "is the gear pack confirmed" (user
         // request), and the answer is the CHECKLIST's confirm state — the same
         // `packedComplete` the mini preview, the edit modal's CTA and the
@@ -1629,8 +1627,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         confirmed: !!(confirmState && confirmState.packedComplete === true),
         t: _tGp
       });
-      metaTxt = v2m.badgeTxt;
-      metaCls = v2m.badgeCls ? ' ' + v2m.badgeCls : '';
+      // NO header badge on this card: its status is stated once, in the
+      // confirmation block the model's counts feed (user request). An empty
+      // `metaTxt` is what makes `_gpSummaryFrame` omit the span.
+      metaTxt = '';
+      metaCls = '';
       bodyHtml = '<div class="gp2">' + _buildGearPackSummaryV2Html(v2m) + '</div>';
       cardCls += ' gp-summary-card--v2';
     } else {
