@@ -788,7 +788,20 @@ const badgeRows = badgeHost.innerHTML;
 assert(badgeRows.indexOf('gp-badge-missing') !== -1,
   'a packed placeholder row carries the owner\'s purple NOT-IN-CLOSET badge');
 assert(badgeRows.indexOf('gp-em-dw-name">Water Filter</span><span class="gp-badge') !== -1,
-  'the badge sits beside the item NAME, where the reader is already looking');
+  'the badge sits directly beside the item NAME, where the reader is already looking');
+// …and it stays THERE, on the left. The name used to carry `flex:1`, so it
+// absorbed the whole leftover width and every badge was pushed to the far side
+// of the row, reading as a column of its own rather than as a property of the
+// item. What grows is now the CLUSTER; the name shrinks inside it first.
+assert(/\.gp-em-dw-label\{flex:1;min-width:0;display:flex;align-items:center;gap:6px;\}/.test(stylesheetText),
+  'the name and its badges share one growing, left-aligned cluster');
+assert(/\.gp-em-dw-name\{flex:0 1 auto;/.test(stylesheetText),
+  '…and the name inside it shrinks before the badge does, ellipsis and all');
+// Stated HERE rather than inherited: `.gp-badge { flex-shrink:0 }` ships in the
+// detail popover's stylesheet, and a row that depends on another module's CSS
+// for its own layout is a row that loses its badge the day that module moves.
+assert(/\.gp-em-dw-label>\.gp-badge\{flex:0 0 auto;\}/.test(stylesheetText),
+  'the badge never shrinks out of existence, however narrow the row gets');
 context.renderGearPackDeadWeight(badgeHost, Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
 assert(badgeHost.innerHTML.indexOf('gp-badge-missing') === -1,
   '…and an owned row carries no NOT-IN-CLOSET badge (an empty owner verdict prints nothing, not a gap)');
