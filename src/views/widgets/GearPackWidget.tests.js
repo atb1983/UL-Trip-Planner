@@ -6795,17 +6795,21 @@ async function runTests() {
       'an owned Tent still reads Carry \u2014 the heuristic adds a default, it does not wear the pack (got "' + pillCls('Tent') + '")');
 
     // The inferred type is the TYPE the summary counts, so the same row is
-    // attributed to WORN weight, not carried weight \u2014 the pill and the
-    // weight split cannot disagree.
-    const m = sb.sandbox.buildGearPackSummaryV2Model({ allItems: CLOTH, packed: {
+    // attributed to WORN weight, not carried weight — the pill and the weight
+    // split cannot disagree.
+    //
+    // Asserted on the PACKED ITEMS SUMMARY's own model, which is the surface
+    // that still renders the split: the trip status card states a confirmation
+    // and a count now, and no weight at all.
+    const sm = sb.sandbox._packSummaryModel(CLOTH, {
       'Rain Shell': true, 'Ankle Liner Socks': true, 'Tent': true, 'Freeze-Dried Meal': true,
-    } });
-    t.assert(m.wornG === 360,
-      'the summary counts the two owned garments (320 + 40) as WORN weight (got ' + m.wornG + ' g)');
-    t.assert(m.consG === 240,
-      'and the meal as CONSUMED weight (got ' + m.consG + ' g)');
-    t.assert(m.baseG === 1800,
-      'leaving only the Tent in the carried bucket (got ' + m.baseG + ' g)');
+    });
+    t.assert(sm.wornWt === 360,
+      'the summary counts the two owned garments (320 + 40) as WORN weight (got ' + sm.wornWt + ' g)');
+    t.assert(sm.consWt === 240,
+      'and the meal as CONSUMED weight (got ' + sm.consWt + ' g)');
+    t.assert(sm.packedWt === 1800,
+      'leaving only the Tent in the carried bucket (got ' + sm.packedWt + ' g)');
 
     // An explicit stored Carry still wins, so a reader can always say otherwise.
     const sb2 = buildSandbox({ gear: CLOTH, storage: {
@@ -12932,15 +12936,18 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const v2 = atSlot._innerHTML;
     t.assert(v2.indexOf('gp-summary-card--v2') !== -1,
       'the AT slot still renders the v2 summary card');
-    t.assert(v2.indexOf('Water Carry 1.0L') !== -1 && v2.indexOf('Electrolyte Tabs x2') !== -1,
-      'the packed DERIVED rows are listed by the summary card');
-    // …as ROWS of the pack: the row markup carries the name span, its role tag
-    // and the weight that row added to the tiles, so neither name above can be
-    // dangling text in a heading.
-    t.assert(/gp2-sec-h">Consumables[\s\S]{0,40}?gp2-row"><span class="ico"[^>]*>[\s\S]{0,40}?<span class="name">Water Carry 1\.0L<\/span>[\s\S]{0,120}?<span class="wt">1\.00 kg<\/span>/.test(v2),
-      '…as rows of the pack, with their own role and weight, not dangling text');
-    t.assert(/gp2-row"><span class="ico"[^>]*>[\s\S]{0,40}?<span class="name">Electrolyte Tabs x2<\/span>[\s\S]{0,120}?<span class="wt">10 g<\/span>/.test(v2),
-      '…and the small derived row is weighed too, not summarised as 0 g');
+    t.assert(v2.indexOf('No items in your checklist yet') === -1,
+      'the card does not read empty over a checklist that holds rows');
+    // The count's denominator is the trip's OWN list (the plan rows), so the
+    // assertion is on the packed two, not on a hard-coded total that the plan
+    // catalogue is free to grow.
+    t.assert(/<b>2 \/ \d+ items<\/b>/.test(v2),
+      'the packed DERIVED rows are COUNTED by the summary card (got '
+        + ((v2.match(/<b>[^<]*<\/b>/) || ['<none>'])[0]) + ')');
+    // The card paints no rows now — the Summary shortcut's dialog is where a
+    // reader sees them by name and weight (asserted in (a2) below).
+    t.assert(v2.indexOf('gp2-row') === -1,
+      '…and it is a status card, not a second renderer of the list');
 
     // (a2) The Packed Items Summary — the modal behind the checklist footer's
     //      export action, and the surface the user means by "the summary". It
@@ -14271,26 +14278,33 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     t.assert(v2.indexOf('gp-summary-card--v2') !== -1,
       '#slot-gearpack-at renders the v2 status card');
-    t.assert(v2.indexOf('gp2-status--ok') !== -1 && v2.indexOf('gp2-pct--ok">100%') !== -1,
-      'fully packed → ok status pill at 100%');
+    t.assert(v2.indexOf('gp2-confirm--ok') !== -1
+      && v2.indexOf('Gear pack confirmed') !== -1,
+      'a fully packed, confirmed checklist renders the ok confirmation block');
+    t.assert(v2.indexOf('<b>7 / 7 items</b>') !== -1,
+      'and states the pack list\'s own count (7 / 7 items)');
     t.assert(v2.indexOf('w-meta success') !== -1 && v2.indexOf('Packed</span>') !== -1,
       'header badge uses the canonical .w-meta.success modifier');
-    t.assert(v2.indexOf('gp2-metrics') !== -1 && (v2.match(/gp2-tile"/g) || []).length === 4,
-      'weight-by-role row renders exactly four tiles');
+    t.assert(v2.indexOf('gp2-metrics') === -1 && v2.indexOf('gp2-tile') === -1,
+      'the weight-by-role tiles are gone — the Summary owns the weights');
     t.assert(v2.indexOf('gp-summary-metrics') === -1 && v2.indexOf('gp-summary-cats') === -1,
       'v2 drops the v1 metric tiles + category chips');
     t.assert(v2.indexOf('widget-mini-preview gearpack-mini') !== -1 && v2.indexOf('class="w-h"') !== -1,
       'shared header + mini preview survive (registry mini contract)');
-    t.assert(v2.indexOf('gp2-actions') !== -1
-      && (v2.match(/data-gp-action="edit-pack"/g) || []).length === 2,
-      'v2 carries the Edit Pack escape in BOTH the header and the action row');
+    t.assert((v2.match(/data-gp2-open="/g) || []).length === 5,
+      'exactly five shortcuts, no more and no fewer');
+    t.assert(v2.indexOf('data-gp2-open="loadmap"') !== -1
+      && v2.indexOf('data-gp2-open="summary"') !== -1
+      && v2.indexOf('data-gp2-open="layering"') !== -1
+      && v2.indexOf('data-gp2-open="closet"') !== -1
+      && v2.indexOf('data-gp2-open="optimizer"') !== -1,
+      'the five destinations are the map, the summary, the layering view, the closet and the optimizer');
+    t.assert((v2.match(/data-gp-action="edit-pack"/g) || []).length === 1,
+      'Edit Pack stays in the header only — the body ships no second action row');
     t.assert(!!wired['[data-gp-action="edit-pack"]'],
       'summary wires the Edit Pack action directly (no delegation)');
-    // Optimize retired from the summary row (user request): the pack-context
-    // ⚙️ shortcut icon is the one Gear Optimizer entry on this card.
-    t.assert(v2.indexOf('data-gp-action="open-gear-optimizer"') === -1
-      && v2.indexOf('gp2-btn-ghost') === -1,
-      'summary action row ships the pack-list action only (no Optimize control)');
+    t.assert(v2.indexOf('Add Missing Items') === -1 && v2.indexOf('gp2-btn') === -1,
+      'no contextual action row — the shortcuts replaced it');
     t.assert(v2.indexOf('Missing — REQUIRED') === -1 && v2.indexOf('NOT PACKED') === -1,
       'state A shows no Missing section');
 
@@ -14320,8 +14334,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'v2 header badge states the checklist pair (got 1/2 packed expected; 7 closet rows present)');
     t.assert(v2Pair.indexOf('1 / 7 items') === -1,
       'v2 never states the closet row count as the pair');
-    t.assert(v2Pair.indexOf('1 / 2 items') !== -1 && v2Pair.indexOf('gp2-pct--crit">50%') !== -1,
-      'v2 status pill states the same pair (1 / 2 items at 50%)');
+    t.assert(v2Pair.indexOf('1 / 2 items') !== -1,
+      'v2 states the checklist pair as its count (1 / 2 items)');
+    t.assert(v2Pair.indexOf('gp2-pct') === -1,
+      'and shows no completion percentage — the card reports state, not a score');
 
     // ── State A3: an EMPTY checklist states its own copy, never "0/0" ──
     const sbEmptyV2 = buildSandbox({
@@ -14349,9 +14365,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(v2Empty.indexOf('No items in your checklist yet') !== -1
       && v2Empty.indexOf('Add gear in Edit Pack to start packing') !== -1,
       'the empty v2 status pill says what is missing and how to fix it');
-    t.assert(v2Empty.indexOf('No items yet</span>') !== -1
-      && v2Empty.indexOf('gp2-pct--warn">\u2014') !== -1,
-      'the empty v2 pill shows a dash (amber, not red) instead of 0%');
+    t.assert(v2Empty.indexOf('gp2-confirm--empty') !== -1
+      && v2Empty.indexOf('gp2-pct') === -1,
+      'the empty v2 card takes the neutral confirmation block, never a 0%');
 
     // ── Gate: the AT slot is the condition, NOT the deploy phase ──
     // The AT mounts its canvas widgets before globalDeployMission() writes
@@ -14375,7 +14391,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     preSlot.id = 'slot-gearpack-at';
     sbPre.sandbox.window.mountGearPackWidget(preSlot, {});
     t.assert(preSlot._innerHTML.indexOf('gp-summary-card--v2') !== -1
-      && preSlot._innerHTML.indexOf('gp2-status') !== -1,
+      && preSlot._innerHTML.indexOf('gp2-confirm') !== -1,
       'pre-deploy AT slot renders the v2 card (phase is not the gate)');
     t.assert(preSlot._innerHTML.indexOf('gp-summary-metrics') === -1
       && preSlot._innerHTML.indexOf('gp-summary-cats') === -1,
@@ -14437,17 +14453,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     missSlot.id = 'slot-gearpack-at';
     sbMiss.sandbox.window.mountGearPackWidget(missSlot, {});
     const missHtml = missSlot._innerHTML;
-    t.assert(missHtml.indexOf('gp2-status--crit') !== -1,
-      'missing REQUIRED items with nothing packed → critical pill');
+    t.assert(missHtml.indexOf('gp2-confirm') !== -1,
+      'missing REQUIRED items with nothing packed still states the pack status');
     t.assert(missHtml.indexOf('missing') !== -1 && /w-meta warning/.test(missHtml),
       'header badge switches to the warning modifier');
-    t.assert(missHtml.indexOf('Missing — REQUIRED') !== -1,
-      'Missing section renders');
-    t.assert(missHtml.indexOf('NOT PACKED') !== -1,
-      'missing rows are stamped NOT PACKED');
-    t.assert(missHtml.indexOf('Add Missing Items') !== -1,
-      'primary action becomes Add Missing Items');
-    t.assert(missHtml.indexOf('gp2-drift') === -1,
+    t.assert(missHtml.indexOf('Missing — REQUIRED') === -1 && missHtml.indexOf('NOT PACKED') === -1,
+      'the missing rows are NOT re-listed here — the Summary shortcut owns that list');
+    t.assert(missHtml.indexOf('Add Missing Items') === -1,
+      'and no second Add-Missing-Items action sits beside the header\'s Edit Pack');
+    t.assert(missHtml.indexOf('items from your Gear Closet are not in this trip') === -1,
       'no drift row when nothing is excluded by trip rules');
 
     // ── State C: day trip with nothing to carry → "No pack needed" ──
@@ -14464,14 +14478,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     daySlot.id = 'slot-gearpack-at';
     sbDay.sandbox.window.mountGearPackWidget(daySlot, {});
     const dayHtml = daySlot._innerHTML;
-    t.assert(dayHtml.indexOf('No pack needed') !== -1,
-      'day trip with nothing packed says "No pack needed"');
-    t.assert(dayHtml.indexOf('gp2-pct--ok">\u2014') !== -1,
-      'day-trip pill shows an em dash instead of a completion %');
-    t.assert(dayHtml.indexOf('Add to Pack') !== -1,
-      'day-trip primary action becomes Add to Pack');
-    t.assert(dayHtml.indexOf('Pack</span>') !== -1 || dayHtml.indexOf('gp2-tile') !== -1,
-      'day-trip tiles still render');
+    t.assert(dayHtml.indexOf('Day trip') !== -1,
+      'a day trip with nothing packed reads "Day trip" in the header');
+    t.assert(dayHtml.indexOf('0 / 0 items') === -1 && dayHtml.indexOf('gp2-tile') === -1,
+      'and states no vacant count and no weight tiles');
+    t.assert(dayHtml.indexOf('Add to Pack') === -1,
+      'the contextual action row is gone with the rows it acted on');
 
     // ── Drift: closet items this trip's OWN rules exclude ──
     const sbDrift = buildSandbox({
@@ -14489,19 +14501,152 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const driftSlot = buildMockSlot();
     driftSlot.id = 'slot-gearpack-at';
     sbDrift.sandbox.window.mountGearPackWidget(driftSlot, {});
-    t.assert(driftSlot._innerHTML.indexOf('gp2-drift') !== -1,
-      'closet item excluded by the day-trip rule surfaces the drift row');
-    t.assert(driftSlot._innerHTML.indexOf('items from your Gear Closet are not in this trip') !== -1,
-      'drift row states the mockup copy with its count');
+    t.assert(driftSlot._innerHTML.indexOf('not in this trip') === -1,
+      'the closet-drift sentence went with the row list (the Edit Pack drift diff owns it)');
+    t.assert(driftSlot._innerHTML.indexOf('gp2-confirm') !== -1,
+      'and the day-trip card still renders its status block');
+  });
+
+  await tester.group('Gear Pack v2: each shortcut opens its own surface, full screen', (t) => {
+    // User request: "a short cut to the pack load map, the summary, the
+    // layouring anatomy, also to the gear closet and to the gear optimizer, all
+    // of those panels should open un full screen".
+    //
+    // Driven through the CARD's own delegated listener, because that is the
+    // seam that decides whether the buttons work at all: this card is rendered
+    // by `_mountGearPackSummary`, which RETURNS before the interactive mount
+    // binds `handleCardClick`, so a dispatcher reachable only from there would
+    // have been five buttons that silently did nothing.
+    //
+    // The two dialog destinations stop at the CALL, deliberately: what the Load
+    // Map does with `{ tab: 'layering' }` is GearLoadMapWidget.tests.js's claim,
+    // and the Summary dialog's own contents are asserted further down this file.
+    // This group owns "which seam did the card ask, with which options".
+    const mountShortcutCard = () => {
+      const sb = buildSandbox({
+        gear: [],
+        noLastApiResult: true,
+        storage: {
+          'td_gear_pack_strategy': 'recommended',
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 4, tempHigh: 14, nights: 1, tripType: 'overnight' }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+          'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+        },
+      });
+      // The widget's ESM import of the Load Map is stripped here, so these two
+      // names ARE the cross-module seam and stubbing them is the assertion:
+      // what did the card ask for, and with which tab?
+      const mapCalls = [];
+      sb.sandbox.openGearLoadMap = function (over) { mapCalls.push(over); return true; };
+      sb.sandbox.injectGearLoadMapStyles = function () { return true; };
+      const mounts = [];
+      sb.sandbox.window.globalRightInspector = {
+        mountPanel: function (id, props, opts) { mounts.push({ id: id, opts: opts }); return true; },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      slot.id = 'slot-gearpack-at';
+      // The Summary dialog is a child of the card until it is teleported, and
+      // this sandbox has no `document.body` — so this stand-in is handed back
+      // for the ONE selector `_findSummaryOverlay` asks. It RECORDS listeners
+      // rather than ignoring them, because the dismiss path is bound here (on
+      // the node) rather than on the card, and a fake that swallowed
+      // `addEventListener` would make an unclosable dialog look tested.
+      // It cannot stand in for the MARKUP, which is why the group asserts the
+      // rendered card contains the dialog: before that assertion existed, a card
+      // that never emitted an overlay still passed every press below.
+      const overlay = {
+        hidden: true,
+        _cls: {},
+        _handlers: {},
+        parentNode: null,
+        classList: {
+          add: function (c) { overlay._cls[c] = true; },
+          contains: function (c) { return overlay._cls[c] === true; },
+          remove: function (c) { delete overlay._cls[c]; },
+        },
+        setAttribute: function (n) { if (n === 'hidden') overlay.hidden = true; },
+        removeAttribute: function () { overlay.hidden = false; },
+        addEventListener: function (type, fn) {
+          (overlay._handlers[type] = overlay._handlers[type] || []).push(fn);
+        },
+        _fire: function (type, ev) {
+          (overlay._handlers[type] || []).forEach(function (fn) { fn(ev); });
+        },
+      };
+      // Installed BEFORE the mount, because the mount is what binds to the
+      // rendered dialog — the real DOM has the node in place at that moment, and
+      // a stub added afterwards would test a card that never saw its own markup.
+      slot._els = { '.gp-summary-overlay': overlay };
+      sb.sandbox.window.mountGearPackWidget(slot, {});
+      const press = (which) => {
+        const node = {
+          getAttribute: function () { return which; },
+          closest: function (sel) { return sel === '[data-gp2-open]' ? node : null; },
+        };
+        slot._card.fire('click', { target: node, stopPropagation: function () {} });
+      };
+      return { slot: slot, mounts: mounts, mapCalls: mapCalls, overlay: overlay, press: press };
+    };
+
+    const m = mountShortcutCard();
+    t.assert(m.slot._innerHTML.indexOf('data-gp2-open="closet"') !== -1,
+      'the card renders the shortcuts this group drives');
+    // The shortcut has something REAL to open. The stand-in above answers for
+    // `.gp-summary-overlay` whatever the card rendered, so it can mask a missing
+    // dialog but never prove one exists; the CARD's own markup is the evidence.
+    t.assert(m.slot._innerHTML.indexOf('class="gop-pack-summary-overlay gp-summary-overlay"') !== -1
+      && m.slot._innerHTML.indexOf('data-gp-summary-close') !== -1,
+      'the card renders the Packed Items Summary dialog its Summary shortcut opens');
+    t.assert(m.slot._innerHTML.indexOf('gop-pack-summary-overlay') > m.slot._innerHTML.indexOf('data-gp2-open="optimizer"'),
+      'and the dialog is part of the SAME card body the shortcuts are drawn in');
+
+    m.press('closet');
+    t.assert(m.mounts.length === 1 && m.mounts[0].id === 'gear-closet'
+      && m.mounts[0].opts && m.mounts[0].opts.fullscreen === true,
+      'the Gear Closet shortcut mounts that panel FULL SCREEN');
+    m.press('optimizer');
+    t.assert(m.mounts.length === 2 && m.mounts[1].id === 'gear-optimizer'
+      && m.mounts[1].opts && m.mounts[1].opts.fullscreen === true,
+      'the Gear Optimizer shortcut mounts its panel FULL SCREEN too');
+
+    m.press('loadmap');
+    t.assert(m.mapCalls.length === 1 && m.mapCalls[0] === undefined,
+      'the Pack Load Map shortcut opens the map dialog with no tab override (the bag)');
+    m.press('layering');
+    t.assert(m.mapCalls.length === 2 && m.mapCalls[1] && m.mapCalls[1].tab === 'layering',
+      'and the Layering anatomy shortcut opens the SAME dialog on the Worn-in-body view');
+
+    m.press('summary');
+    t.assert(m.overlay.hidden === false && m.overlay.classList.contains('gp-summary-overlay--modal'),
+      'the Summary shortcut opens the Packed Items Summary as the viewport modal');
+    // …and the SAME dialog can be closed. The dismiss listener is bound on the
+    // OVERLAY, not on the card: `_openSummaryModal` teleports this node into
+    // <body>, so a card-bound listener stops seeing the ✕ at the exact moment
+    // the dialog opens — which is how a close button ends up doing nothing.
+    t.assert(m.overlay._handlers.click && m.overlay._handlers.click.length > 0,
+      'the summary dialog carries its own dismiss listener');
+    const closeNode = {
+      closest: function (sel) { return sel === '[data-gp-summary-close]' ? closeNode : null; },
+    };
+    m.overlay._fire('click', { target: closeNode });
+    t.assert(m.overlay.hidden === true && !m.overlay.classList.contains('gp-summary-overlay--modal'),
+      'and the ✕ closes it, rather than leaving the dialog stuck open');
+
+    // An unknown value is a no-op, not a crash: the markup is the only writer of
+    // these values, so a stale one must not take the card down.
+    m.press('nope');
+    t.assert(m.mounts.length === 2 && m.mapCalls.length === 2,
+      'an unrecognised shortcut value does nothing at all');
   });
 
   await tester.group('Gear Pack v2: build contract (scroll cap, mini hide, a11y, module seam)', (t) => {
     // The card must not grow unbounded — the item list is the ONE scrollable
     // region (user request: cap the widget height so long packs scroll).
-    t.assert(/\.gp2-rows \{[^}]*max-height:[^}]*overflow-y:auto/.test(mjsSrc),
-      '.gp2-rows caps its height and scrolls');
-    t.assert(/min\(46vh,340px\)/.test(mjsSrc),
-      'scroll cap is viewport-relative with a hard ceiling');
+    t.assert(/\.gp2-shortcuts \{[^}]*grid-template-columns/.test(mjsSrc),
+      'the five shortcuts lay out as a grid that fits the slot width');
+    t.assert(mjsSrc.indexOf('.gp2-rows') === -1 && mjsSrc.indexOf('max-height:min(46vh,340px)') === -1,
+      'the scrollable row list is gone, along with the cap it needed');
     // Collapsing the widget must hide the v2 body like the v1 body.
     t.assert(/\[data-widget-state="mini"\] \.gp2,/.test(mjsSrc),
       'mini state hides the .gp2 body alongside the v1 blocks');
@@ -14511,16 +14656,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // `.atf-gear-v2`). No rule may open on a bare .gp2-* selector.
     t.assert(!/(?:^|[';{}]\s*)\.gp2-[a-z]/m.test(mjsSrc),
       'no v2 rule opens on a bare .gp2-* selector (every rule is card-scoped)');
-    t.assert(/\.gp-summary-card--v2 \.gp2 {/.test(mjsSrc)
-      && /\.gp-summary-card--v2 \.gp2-status {/.test(mjsSrc)
-      && /\.gp-summary-card--v2 \.gp2-row {/.test(mjsSrc)
-      && /\.gp-summary-card--v2 \.gp2-btn {/.test(mjsSrc),
-      'the v2 card is the scoping ancestor for the body, pill, rows and actions');
+    t.assert(/\.gp-summary-card--v2 \.gp2 \{/.test(mjsSrc)
+      && /\.gp-summary-card--v2 \.gp2-confirm \{/.test(mjsSrc)
+      && /\.gp-summary-card--v2 \.gp2-sc \{/.test(mjsSrc),
+      'the v2 card is the scoping ancestor of the body, the confirmation block and the shortcuts');
     // Accessibility baseline: touch target, focus ring, reduced motion.
-    t.assert(/\.gp2-btn \{[^}]*min-height:44px/.test(mjsSrc),
-      'action buttons keep the 44px touch floor');
-    t.assert(/\.gp2-btn:focus-visible/.test(mjsSrc),
-      'action buttons expose a visible focus ring');
+    t.assert(/\.gp2-sc \{[^}]*min-height:44px/.test(mjsSrc),
+      'shortcut buttons keep the 44px touch floor');
+    t.assert(/\.gp2-sc:focus-visible/.test(mjsSrc),
+      'shortcut buttons expose a visible focus ring');
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc),
       'button transitions honour prefers-reduced-motion');
     // Decomposition seam: the builders are pure and live in GearPackRender.
@@ -14549,9 +14693,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     }());
     // i18n: every new user-facing string is keyed EN+ES (AGENTS §5.5).
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'itemsLine', 'missingLine', 'noPackNeeded',
-      'secMissing', 'secPacked', 'secWorn', 'secCons', 'notPacked', 'drift', 'driftCta',
-      'actEdit', 'actAddMissing', 'actAdd', 'empty'].forEach(function (k) {
+    ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'badgePartial', 'confirmYes', 'confirmNo',
+      'itemsLine', 'packedForTrip', 'shortcutsLabel', 'scLoadMap', 'scSummary', 'scLayering',
+      'scCloset', 'scOptimizer', 'itemsEmpty', 'itemsEmptyHint'].forEach(function (k) {
       const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
       t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
     });
@@ -14585,13 +14729,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       t.assert(m.packedCount === 3 && m.totalCount === 4,
         'the fraction counts the pack list, not the 68-item closet (got '
           + m.packedCount + '/' + m.totalCount + ')');
-      t.assert(m.pct === 75, 'and the percentage follows those rows (got ' + m.pct + '%)');
+      t.assert(m.confirmed === false && m.state === 'partial',
+        'and the state follows those rows (got ' + m.state + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
       t.assert(html.indexOf('20 / 68') === -1 && html.indexOf('68') === -1,
         'the card never states the closet total (got: '
           + (html.match(/<b>[^<]*<\/b>/) || [''])[0] + ')');
-      t.assert(/3 \/ 4/.test(html) && /75%/.test(html),
-        'it states its own rows instead: 3 / 4 at 75%');
+      t.assert(/3 \/ 4/.test(html),
+        'it states its own count instead: 3 / 4 items');
       // The universe is still the fallback when the card has no list to
       // describe, so an empty or not-yet-mounted card cannot claim "0 / 0".
       const empty = sb.sandbox.buildGearPackSummaryV2Model({
@@ -14993,59 +15138,47 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         packed: orphanPacked,            // 15 ticked names
         progress: { packed: 15, total: 15, pct: 100 },
       });
-      t.assert(m.packedRows.length === 15,
-        'every packed name the pack list could not resolve still paints a row (got '
-          + m.packedRows.length + ' of 15)');
-      t.assert(m.unresolved === 15 && m.packedRows.every((r) => r.unresolved === true),
-        'and each is flagged unresolved, which is what makes its weight a dash');
+      // THE REPORT, in the form the simplified card can still make it. The card
+      // paints no rows now, so the half of the fix it keeps is the COUNT: a
+      // ticked name the pack list cannot resolve is still counted, which is
+      // what stops the confirmation block from claiming 0 items over a
+      // checklist that holds 15.
       t.assert(m.totalCount === 15 && m.packedCount === 15,
-        'the counts are NOT double-counted by the sweep - the progress fallback already held them (got '
+        'every ticked name the pack list could not resolve is still COUNTED (got '
           + m.packedCount + '/' + m.totalCount + ')');
-      t.assert(m.state === 'packed' && m.pct === 100,
-        'the state is still "packed", because the user did pack it');
-
+      t.assert(m.state === 'packed',
+        'so the state is "packed", because the user did pack it');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(html.indexOf('gp2-empty') === -1,
+      t.assert(html.indexOf('15 / 15 items') !== -1,
+        'and the card states that count beside its confirmation');
+      t.assert(html.indexOf('No items packed yet') === -1 && html.indexOf('gp2-empty') === -1,
         'THE REPORT: the "No items packed yet" empty state is gone');
-      t.assert((html.match(/wt--unknown/g) || []).length === 15,
-        'all 15 rows print a dash, never a fabricated "0 g" (got '
-          + (html.match(/wt--unknown/g) || []).length + ')');
-      t.assert((html.match(/class="wt wt--unknown">\u2014<\/span>/g) || []).length === 15,
-        'the dash IS the rendered weight, not just a class');
-      t.assert(/with no recorded weight/.test(html),
-        'the header states the total as a FLOOR: "0 g total pack weight (15 with no recorded weight)"');
-      t.assert(html.indexOf('15 / 15') !== -1 && html.indexOf('100%') !== -1,
-        'the count and the percentage are unchanged - the fix adds the rows, it does not argue with the fraction');
+      t.assert((html.match(/gp2-row/g) || []).length === 0,
+        'the card paints no rows at all now — the Summary shortcut owns that list');
     }());
 
     // ── The healthy path must be untouched ──
-    // The same sweep, against a closet that DOES carry the weights: not one
-    // dash, not one floor sentence, and the total is the real sum. This is the
-    // anti-no-op floor - a sweep that fires on every row would still satisfy
-    // every assertion above.
+    // The same sweep against a closet that DOES hold every ticked name: the
+    // count is the same 15 / 15 and the sweep adds nothing. This is the
+    // anti-no-op floor — a sweep that fired on every ticked name would still
+    // satisfy every assertion above.
     (function () {
       const sb = buildSandbox();
       const items = ORPHANS.map((n, i) => ({ _name: n, category: 'Clothing', weight: 100 + i * 10 }));
       const m = sb.sandbox.buildGearPackSummaryV2Model({
         allItems: items, packed: orphanPacked, progress: { packed: 15, total: 15, pct: 100 },
       });
-      // Rows now split by Counts-As (worn garments/consumables out of the
-      // carried bucket), so "all 15 painted" is the UNION of the three lists —
-      // the point here is that the sweep adds no PHANTOM row.
-      t.assert(m.unresolved === 0 &&
-        (m.packedRows.length + m.wornRows.length + m.consRows.length) === 15,
-        'a fully resolved pack adds no phantom rows (got '
-          + (m.packedRows.length + m.wornRows.length + m.consRows.length) + ' of 15)');
-      t.assert(m.totalG === items.reduce((s, it) => s + it.weight, 0),
-        'and its total is the real sum (got ' + m.totalG + ')');
+      t.assert(m.totalCount === 15 && m.packedCount === 15,
+        'a fully resolved pack counts exactly its own list — no phantom row (got '
+          + m.packedCount + '/' + m.totalCount + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(html.indexOf('wt--unknown') === -1 && html.indexOf('with no recorded weight') === -1,
-        'no dash and no floor sentence appear on the healthy path');
+      t.assert(html.indexOf('15 / 15 items') !== -1,
+        'and states the same count from the LIST rather than the progress fallback');
     }());
 
     // ── The MIXED case, which is what a real closet looks like ──
-    // One owned item resolved, one orphan. The floor sentence must carry the
-    // ONE unresolved row, and the real weight must survive beside it.
+    // One owned item resolved, one orphan: the sweep must add exactly the one
+    // ticked name the list could not answer for, and nothing else.
     (function () {
       const sb = buildSandbox();
       const m = sb.sandbox.buildGearPackSummaryV2Model({
@@ -15053,41 +15186,32 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         packed: { Tent: true, Quilt: true },
         progress: { packed: 2, total: 2, pct: 100 },
       });
-      t.assert(m.packedRows.length === 2 && m.unresolved === 1,
-        'the resolved row and the orphan row share one list');
-      t.assert(m.baseG === 1200 && m.totalCount === 2 && m.packedCount === 2,
-        'the one known weight is kept and the counts stay 2 / 2 (got ' + m.baseG + ' g, '
+      t.assert(m.totalCount === 2 && m.packedCount === 2,
+        'the one resolved tick plus the one orphan are the whole count (got '
           + m.packedCount + '/' + m.totalCount + ')');
-      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(/\(1 with no recorded weight\)/.test(html),
-        'the floor counts ONLY the rows it could not weigh (got: '
-          + (/with no recorded weight\)/.exec(html) || ['<none>'])[0] + ')');
     }());
 
     // ── Why it runs AFTER the progress fallback (a structural pin) ──
     // Reordering the sweep above the fallback would print 15 / 30, which is a
     // number no assertion above can produce, so it is pinned on the ORDER.
     const iFallback = renderSrc.indexOf('countsFromProgress = true');
-    const iSweep = renderSrc.indexOf('var unresolved = 0;')
+    const iSweep = renderSrc.indexOf('if (!countsFromProgress) {')
     t.assert(iFallback !== -1 && iSweep !== -1 && iFallback < iSweep,
-      'the sweep runs AFTER the progress fallback - reordering it double-counts to 15 / 30');
-    t.assert(/if \(!countsFromProgress\) \{ packedCount\+\+; totalCount\+\+; \}/.test(renderSrc),
+      'the sweep runs AFTER the progress fallback — reordering it double-counts to 15 / 30');
+    t.assert(/if \(!countsFromProgress\) \{[\s\S]{0,400}?packedCount\+\+;/.test(renderSrc),
       'and it only touches the counts when the LIST, not the fallback, supplied them');
   });
 
-  await tester.group('Gear Pack v2: "No pack needed for this day trip" cannot sit above 15 packed rows', (t) => {
-    // Found while measuring the fix above, in a real browser: the orphan case
-    // on a DAY TRIP still lied, one level up. `noPackNeeded` was gated on
-    // `baseG === 0` alone, so a day trip whose packed rows could not be weighed
-    // took the day-trip branch and printed "No pack needed for this day trip"
-    // — a dash instead of a fraction, no floor sentence — DIRECTLY ABOVE the
-    // very rows the user had packed. The rows and the header were describing
-    // two different trips.
+  await tester.group('Gear Pack v2: the day-trip state is answered by the count', (t) => {
+    // The day-trip state is a CLAIM about the list, so the list's own count has
+    // to answer it. A day trip with anything packed has something to carry, and
+    // it must state that count rather than the day-trip badge — the rule that
+    // came from "No pack needed for this day trip" sitting above 15 packed rows
+    // (user report from the Active Trip gear tab).
     //
-    // The day-trip state is a CLAIM about the list, so it has to be answered by
-    // the list's own count. A day trip with anything packed has something to
-    // carry, and "0%" would be the same lie the count was moved onto the
-    // checklist to prevent.
+    // The simplification leaves ONE place for the state to live (the header
+    // badge), and the body always states the count, so the two have no branch
+    // left to disagree in. These two cases pin both halves.
     (function () {
       const sb = buildSandbox();
       const m = sb.sandbox.buildGearPackSummaryV2Model({
@@ -15097,14 +15221,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         isDayTrip: true,
       });
       t.assert(m.state !== 'daytrip',
-        'a day trip with packed rows is NOT in the day-trip state (got ' + m.state + ')');
-      t.assert(m.pct === 100,
-        'it states its real completion instead of a dash (got ' + m.pct + ')');
+        'a day trip with packed rows is not in the empty day-trip state (got ' + m.state + ')');
+      t.assert(m.totalCount === 2 && m.packedCount === 2,
+        'it states its real count instead of a dash (got ' + m.packedCount + '/' + m.totalCount + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(html.indexOf('No pack needed') === -1,
-        'and the card never claims "No pack needed" beside those rows');
-      t.assert(/with no recorded weight/.test(html),
-        'the floor sentence survives the day-trip branch too');
+      t.assert(html.indexOf('2 / 2 items') !== -1,
+        'and the card never hides those rows behind a "No pack needed" claim');
     }());
 
     // The state itself is untouched where it is TRUE: a day trip with nothing
@@ -15114,11 +15236,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       const m = sb.sandbox.buildGearPackSummaryV2Model({
         allItems: [], packed: {}, progress: { packed: 0, total: 0, pct: 0 }, isDayTrip: true,
       });
-      t.assert(m.state === 'daytrip' && m.tone === 'ok',
-        'a day trip with an empty checklist still reads "No pack needed"');
+      t.assert(m.state === 'daytrip',
+        'a day trip with an empty checklist still reads the day-trip state');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(html.indexOf('No pack needed') !== -1 && /gp2-pct--ok">\u2014/.test(html),
-        'with the em dash pill the existing test already pinned');
+      t.assert(html.indexOf('No items in your checklist yet') !== -1
+        && html.indexOf('gp2-confirm--empty') !== -1,
+        'and its body states the empty checklist rather than a vacant count');
     }());
   });
 

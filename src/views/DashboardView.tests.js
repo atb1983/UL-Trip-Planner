@@ -2881,12 +2881,21 @@ async function runTests() {
       }
       throw new Error('unbalanced braces in ' + name);
     };
+    // The predicate resolves through the module-scope PANEL_MAP, so the map
+    // travels with it into the sandbox; a widget name with no map entry must
+    // not throw.
+    const mapStart = mjsSrc.indexOf('var PANEL_MAP = {');
+    const mapEnd = mjsSrc.indexOf('\n};', mapStart);
+    t.assert(mapStart !== -1 && mapEnd > mapStart,
+      'PANEL_MAP is declared at module scope (one owner for both callers)');
+    const panelMapSrc = mjsSrc.slice(mapStart, mapEnd + 3);
     const hasFnSrc = extract(mjsSrc, 'globalHasWidgetFullPanel');
 
     const runWith = (win) => {
       const ctx = { window: win };
       vm.createContext(ctx);
-      vm.runInContext(hasFnSrc + '\nglobalThis.__has = globalHasWidgetFullPanel;', ctx);
+      vm.runInContext(panelMapSrc + '\n' + hasFnSrc
+        + '\nglobalThis.__has = globalHasWidgetFullPanel;', ctx);
       return ctx.__has;
     };
     const makeRegistry = (names) => ({
@@ -2914,11 +2923,29 @@ async function runTests() {
     t.assert(legacy('PitchGuide') === true,
       'step 3: a legacy mount<Name>Full function means the button renders');
 
-    // Step 1 is EXCLUDED: PANEL_MAP widgets open a dedicated panel that is
-    // not their Full variant.
-    const mapWidget = runWith({ WidgetRegistry: makeRegistry([]) });
-    t.assert(mapWidget('Weather') === false,
-      'step 1 PANEL_MAP widgets are excluded (their panel is not the Full variant)');
+    // Step 1 — a DEDICATED INSPECTOR PANEL is this widget's full view, so the
+    // button belongs on it too. The question is whether the panel is
+    // REGISTERED: a declared id whose module never mounted would be a dead
+    // button, which is the failure the old exclusion was right to avoid.
+    const withPanel = (registered) => runWith({
+      WidgetRegistry: makeRegistry([]),
+      globalRightInspector: { getPanel: (id) => (id === registered ? {} : null) },
+    });
+    t.assert(withPanel('trip-history')('TripHistory') === true,
+      'step 1: a PANEL_MAP widget whose inspector panel IS registered gets the button');
+    t.assert(withPanel('celestial')('CelestialOutlook') === true,
+      "step 1: and so does the Celestial Outlook card (its panel is 'celestial')");
+    t.assert(withPanel('something-else')('TripHistory') === false,
+      'a PANEL_MAP widget whose panel is NOT registered gets no dead button');
+    t.assert(withPanel('trip-history')('Weather') === false,
+      "a mapped widget still needs ITS OWN panel to be the registered one");
+
+    // PANEL_MAP is one owner at module scope, so the opener and this predicate
+    // cannot drift apart — which is exactly how two cards lost their button.
+    t.assert(/CelestialOutlook'\s*:\s*'celestial'/.test(panelMapSrc),
+      "PANEL_MAP names the Celestial Outlook card's own panel");
+    t.assert(panelMapSrc.indexOf("'Forecast'") === -1,
+      'Forecast stays unmapped, so its click opens the ForecastFull variant (step 2)');
 
     // Defensive inputs.
     const empty = runWith({});

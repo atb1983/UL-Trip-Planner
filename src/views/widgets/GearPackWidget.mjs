@@ -1558,7 +1558,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return !!(slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at');
   }
 
-  function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems) {
+  function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems, summaryRows, currentStrategy) {
     // The tiles and the v2 status card total the pack, so they read the rows the
     // LIST drew — not `_getGearItems()` alone, which left the gap-fill and
     // derived rows out of every number on this card (user: "auto elements arent
@@ -1620,7 +1620,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var v2m = buildGearPackSummaryV2Model({
         allItems: drawItems, packed: packed, wornState: wornState,
         missingItems: missingItems || [], draft: draft, progress: progress,
-        isDayTrip: !_isOvernightTrip(draft), t: _tGp
+        isOvernight: _isOvernightTrip(draft),
+        // The card's first question is "is the gear pack confirmed" (user
+        // request), and the answer is the CHECKLIST's confirm state — the same
+        // `packedComplete` the mini preview, the edit modal's CTA and the
+        // `Confirm gear packed (x/y)` button all read, so the card cannot
+        // state a different confirmation from any of them.
+        confirmed: !!(confirmState && confirmState.packedComplete === true),
+        t: _tGp
       });
       metaTxt = v2m.badgeTxt;
       metaCls = v2m.badgeCls ? ' ' + v2m.badgeCls : '';
@@ -1655,6 +1662,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         recommendedMissing: (missingItems || []).length
       }) +
       bodyHtml +
+      /* The Packed Items Summary dialog, built by the SAME seam the interactive
+         card uses. It has to exist on THIS card too: the `Summary` shortcut opens
+         through `_openSummaryModal`, which resolves the dialog by looking for it
+         inside the slot — with no overlay here, the shortcut found nothing to
+         open and did nothing. */
+      _gpSummaryOverlayHtml(summaryRows, packed, currentStrategy) +
     '</div>';
 
     // User request: the read-only summary is a compact card designed for a
@@ -1672,6 +1685,35 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     } catch (_) {}
 
     slotEl.innerHTML = html;
+
+    /* The v2 card's five shortcuts are delegated on the CARD, because this mount
+       RETURNS before `mountGearPackWidget` reaches the
+       `card.addEventListener('click', handleCardClick)` that delegates the
+       interactive card's actions — a shortcut left to that handler would never
+       fire on the surface that renders it. ONE listener resolving
+       `[data-gp2-open]`, not five bound buttons that the next re-render drops. */
+    var gp2Card = slotEl.querySelector ? slotEl.querySelector('.at-card') : null;
+    if (gp2Card && typeof gp2Card.addEventListener === 'function' && !gp2Card.__gp2Shortcuts) {
+      gp2Card.__gp2Shortcuts = true;
+      gp2Card.addEventListener('click', function (e) {
+        var t = e && e.target;
+        var sc = (t && t.closest) ? t.closest('[data-gp2-open]') : null;
+        if (!sc) return;
+        if (e.stopPropagation) e.stopPropagation();
+        _handleCardShortcut(sc, slotEl);
+      });
+    }
+
+    /* The summary dialog's own listeners. Bound on the OVERLAY NODE, not on the
+       card: `_openSummaryModal` teleports it to <body>, so a listener on the card
+       would stop seeing the close button the moment the dialog opened. */
+    try {
+      var gp2SumOv = _findSummaryOverlay(slotEl);
+      if (gp2SumOv) {
+        _wirePackSummaryActions(gp2SumOv, { title: 'Packed Items Summary', gear: summaryRows });
+        _bindSummaryOverlayDismiss(slotEl, gp2SumOv);
+      }
+    } catch (_) {}
 
     var editBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="edit-pack"]') : [];
     for (var eb = 0; eb < editBtns.length; eb++) {
@@ -2731,6 +2773,131 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return _gearPackEditModalController.close(closeOptions);
   }
 
+  /* The Pack Summary as a TRUE VIEWPORT MODAL — teleported to <body> so the
+     `.at-card` containing block cannot clip it, restored on close (see the
+     `[data-gp-summary-close]` branch in `handleCardClick`).
+
+     Module scope, not nested in the interactive mount: THREE controls open it
+     — the 🎒 button in the progress row, the `Summary` shortcut on the
+     simplified card, and the v2 card's own delegated listener — and all of them
+     must land on the SAME dialog. A second copy of this teleport dance would be
+     a second place the modal's home is remembered, and the close path would
+     then restore the wrong one depending on which button opened it. */
+  /* The Packed Items Summary's markup — ONE builder for the TWO cards that
+     offer it.
+
+     The interactive checklist card and the read-only v2 summary card both have a
+     way into this dialog (the 🎒 progress button and the `Summary` shortcut), so
+     both must carry it. Emitting it from one seam is what stops the two from
+     drifting: the v2 card used to render NO overlay at all, which is why its
+     `Summary` shortcut resolved to nothing and did nothing. */
+  function _gpSummaryOverlayHtml(rows, packed, strategy) {
+    var strat = strategy || 'manual';
+    return '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
+      _buildPackSummaryModalHtml(rows, packed, {
+        title: 'Packed Items Summary',
+        closeAttr: 'data-gp-summary-close',
+        strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
+          .replace('{mode}', _tGp('widget.gearpack.strategy' + strat.charAt(0).toUpperCase() + strat.slice(1), strat)),
+      }) +
+    '</div>';
+  }
+
+  /* Close it: hide, drop the modal variant, and hand the node back to the card it
+     was teleported out of. ONE closer, called by both cards. */
+  function _closeSummaryModal(slotEl) {
+    var sumOv = _findSummaryOverlay(slotEl);
+    if (!sumOv) return false;
+    sumOv.setAttribute('hidden', '');
+    try { if (sumOv.classList) sumOv.classList.remove('gp-summary-overlay--modal'); } catch (_) {}
+    if (_gpSummaryOvHome && sumOv.parentNode !== _gpSummaryOvHome) {
+      try { _gpSummaryOvHome.appendChild(sumOv); } catch (_) {}
+    }
+    return true;
+  }
+
+  /* The dialog's dismiss listeners live ON THE DIALOG. `_openSummaryModal`
+     teleports it to <body> so the `.at-card` containing block cannot clip it, and
+     a listener bound to the card stops seeing the ✕ the moment that happens —
+     which is why the close button did nothing once the dialog was open. The node
+     travels with its own listeners, so binding here works in both positions. */
+  function _bindSummaryOverlayDismiss(slotEl, overlay) {
+    var ov = overlay || _findSummaryOverlay(slotEl);
+    if (!ov || typeof ov.addEventListener !== 'function' || ov.__gpSummaryDismiss) return;
+    ov.__gpSummaryDismiss = true;
+    ov.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (!t) return;
+      var isClose = (typeof t.closest === 'function' && t.closest('[data-gp-summary-close]'));
+      var isBackdrop = (t === ov) || !!(t.classList && t.classList.contains('gp-summary-overlay'));
+      if (!isClose && !isBackdrop) return;
+      _closeSummaryModal(slotEl);
+    });
+  }
+
+  function _openSummaryModal(slotEl) {
+    var sumOv = _findSummaryOverlay(slotEl);
+    if (!sumOv) return false;
+    _gpSummaryOvHome = sumOv.parentNode || null;
+    try { if (sumOv.classList) sumOv.classList.add('gp-summary-overlay--modal'); } catch (_) {}
+    if (typeof document !== 'undefined' && document.body && sumOv.parentNode !== document.body) {
+      try { document.body.appendChild(sumOv); } catch (_) {}
+    }
+    sumOv.removeAttribute('hidden');
+    // No dock to fill: the Category Distribution is the last section of this
+    // overlay's own body, built with it.
+    return true;
+  }
+
+  /* The simplified card's five shortcuts, in ONE dispatcher.
+
+     `data-gp2-open` is the card's own vocabulary; each value delegates to the
+     seam that already owns that destination, so no surface gains a second
+     implementation of "open the closet" or "open the map":
+
+       loadmap   → the Load Map's own dialog (its `openGearLoadMap` bridge),
+       layering  → the SAME dialog, opened on its Worn-in-body view (user
+                   request: a "Layering anatomy" shortcut beside the map's),
+       summary   → this card's Packed Items Summary, as a viewport modal,
+       closet    → the Gear Closet inspector panel, FULL SCREEN,
+       optimizer → the Gear Optimizer inspector panel, FULL SCREEN.
+
+     Every destination is a full screen: the panels via the inspector's
+     `{ fullscreen: true }` option — the same option GearClosetPanel and
+     GearOptimizerPanel already pass each other — and the two dialogs, which are
+     full-screen overlays by construction (user request: "all of those panels
+     should open in full screen").
+
+     `slotEl` is the card the shortcut was pressed on, and only the `summary`
+     branch needs it: the overlay is a CHILD of that slot until it is teleported.
+     Module scope because `_mountGearPackSummary` renders this card and returns
+     before the interactive mount binds `handleCardClick`, so the dispatcher
+     cannot live in that closure. */
+  function _handleCardShortcut(target, slotEl) {
+    var which = (target && target.getAttribute) ? (target.getAttribute('data-gp2-open') || '') : '';
+    if (!which) return false;
+    var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    var mountFull = function (panelId) {
+      if (!insp || typeof insp.mountPanel !== 'function') return false;
+      try { return insp.mountPanel(panelId, {}, { fullscreen: true }) !== false; } catch (_) { return false; }
+    };
+    if (which === 'loadmap' || which === 'layering') {
+      var opened = false;
+      try {
+        if (typeof injectGearLoadMapStyles === 'function') injectGearLoadMapStyles();
+        opened = openGearLoadMap(which === 'layering' ? { tab: 'layering' } : undefined) === true;
+      } catch (_) { opened = false; }
+      return opened;
+    }
+    if (which === 'summary') return _openSummaryModal(slotEl);
+    if (which === 'closet') {
+      if (mountFull('gear-closet')) return true;
+      return mountFull('gear');
+    }
+    if (which === 'optimizer') return mountFull('gear-optimizer');
+    return false;
+  }
+
   function _openEditPackModal(slotEl, props, opener) {
     return _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener });
   }
@@ -3727,7 +3894,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       isDashboardSlot || isSecondarySlot ||
       (showConfirm === true && confirmState.packedComplete === true && !props.forceEdit);
     if (isSummary) {
-      _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems);
+      _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems, _summaryRows, currentStrategy);
       return;
     }
 
@@ -4065,14 +4232,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // including item photos, category sections, and the active strategy.
       // Teleports to <body> while open (true viewport modal, same as the
       // swap dialog — the .at-card backdrop-filter is a containing block).
-      '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
-        _buildPackSummaryModalHtml(_summaryRows, packed, {
-          title: 'Packed Items Summary',
-          closeAttr: 'data-gp-summary-close',
-          strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
-            .replace('{mode}', _tGp('widget.gearpack.strategy' + currentStrategy.charAt(0).toUpperCase() + currentStrategy.slice(1), currentStrategy)),
-        }) +
-      '</div>' +
+      _gpSummaryOverlayHtml(_summaryRows, packed, currentStrategy) +
       // Review pack vs. closet (user review: drift checker runs passively —
       // this footer action shows the SAME diff — weight changes, ghosts now
       // in the closet, lighter alternatives — in ONE place instead of 3
@@ -4101,7 +4261,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     // document states the pack the user is looking at.
     try {
       var gpSumOv = _findSummaryOverlay(slotEl);
-      if (gpSumOv) _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary', gear: _summaryRows });
+      if (gpSumOv) {
+        _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary', gear: _summaryRows });
+        _bindSummaryOverlayDismiss(slotEl, gpSumOv);
+      }
     } catch (_) {}
     _gpRestoreFocusKey(slotEl, _gpFocusKey);
     _syncUsedControls(slotEl, packed, confirmState);
@@ -4180,6 +4343,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         }
       } catch (_) {}
     }
+
 
     function handleCardClick(e) {
       // Used/unused audit toggle — only packed rows in a live trip can
@@ -4270,33 +4434,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         return;
       }
 
-      // Pack Summary open (the 🎒 button in the progress row). True viewport
-      // modal: teleport to <body> so the .at-card containing block can't
-      // clip it (same pattern as the swap dialog), restore on close.
+      // Pack Summary open (the 🎒 button in the progress row, and the card's
+      // `Summary` shortcut — both through the one opener above).
       if (e.target.closest('[data-gp-summary]')) {
-        var sumOv = _findSummaryOverlay(slotEl);
-        if (sumOv) {
-          _gpSummaryOvHome = sumOv.parentNode || null;
-          try { if (sumOv.classList) sumOv.classList.add('gp-summary-overlay--modal'); } catch (_) {}
-          if (typeof document !== 'undefined' && document.body && sumOv.parentNode !== document.body) {
-            try { document.body.appendChild(sumOv); } catch (_) {}
-          }
-          sumOv.removeAttribute('hidden');
-          // No dock to fill: the Category Distribution is the last section of
-          // this overlay's own body, built with it.
-        }
+        _openSummaryModal(slotEl);
         return;
       }
       // Pack Summary close (✕ button or backdrop click)
       if (e.target.closest('[data-gp-summary-close]') || (e.target.classList && e.target.classList.contains('gp-summary-overlay'))) {
-        var sumOv2 = _findSummaryOverlay(slotEl);
-        if (sumOv2) {
-          sumOv2.setAttribute('hidden', '');
-          try { if (sumOv2.classList) sumOv2.classList.remove('gp-summary-overlay--modal'); } catch (_) {}
-          if (_gpSummaryOvHome && sumOv2.parentNode !== _gpSummaryOvHome) {
-            try { _gpSummaryOvHome.appendChild(sumOv2); } catch (_) {}
-          }
-        }
+        _closeSummaryModal(slotEl);
         return;
       }
 
@@ -6468,74 +6614,41 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // a 2-across grid — the card sits in a normal 1-column slot, so a
       // 2-col inner grid was cramped.
       '.gp-summary-metrics { display:grid; grid-template-columns:1fr; gap:6px; } ' +
-      // ── Gear Pack v2 (trip-specific status card) ────────────────────────
-      // Trip-specific status card, live AT gear slot only. .gp-summary-card
-      // already owns the card padding + outer gap, so .gp2 only stacks.
+      // ── Gear Pack v2 (confirmation + shortcut card) ─────────────────────
+      // The card states the checklist's CONFIRMATION, its item count and five
+      // full-screen shortcuts — nothing else. `.gp-summary-card` already owns
+      // the card padding + outer gap, so `.gp2` only stacks.
       //
       // SCOPED to the v2 card on purpose: every rule lands in ONE global
       // cascade (this style is injected into document.head and shared by all
-      // surfaces), and the AT panel's own gear-v2 card already renders
-      // .gp2-* markup scoped under `.atf-gear-v2`. Unscoped rules here would
-      // silently leak into it — borrowed properties the panel never asked
-      // for (its `.gp2-btn` gained `min-height:44px`/`white-space:nowrap
-      // from this block, its `.gp2-tile-val` gained overflow/ellipsis and the
-      // display font) — while the panel's `.atf-gear-v2 …` rules would keep
-      // winning wherever both declare, which is exactly the cascade drift
-      // AGENTS §5.1 forbids. One ancestor each, no cross-talk either way.
+      // surfaces), and the AT panel's own gear card already renders .gp2-*
+      // markup scoped under `.atf-gear-v2`. Unscoped rules here would silently
+      // leak into it — borrowed properties the panel never asked for — while
+      // the panel's `.atf-gear-v2 …` rules would keep winning wherever both
+      // declare, which is exactly the cascade drift AGENTS §5.1 forbids. One
+      // ancestor each, no cross-talk either way.
       '.gp-summary-card--v2 .gp2 { display:flex; flex-direction:column; gap:10px; min-width:0; } ' +
-      // Status pill — green → amber → red as completion drops.
-      '.gp-summary-card--v2 .gp2-status { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid; background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.2); } ' +
-      '.gp-summary-card--v2 .gp2-status--warn { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.25); } ' +
-      '.gp-summary-card--v2 .gp2-status--crit { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.25); } ' +
-      '.gp-summary-card--v2 .gp2-pct { font-family:var(--font-display,Sora,sans-serif); font-size:22px; font-weight:800; line-height:1; color:var(--accent-green,#10b981); flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-pct--warn { color:#fbbf24; } ' +
-      '.gp-summary-card--v2 .gp2-pct--crit { color:#fca5a5; } ' +
-      '.gp-summary-card--v2 .gp2-status-meta { font-size:10.5px; line-height:1.35; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
-      '.gp-summary-card--v2 .gp2-status-meta b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
-      '.gp-summary-card--v2 .gp2-status-meta .gp2-warn { color:#fbbf24; font-weight:700; } ' +
-      // Weight by role — 4 tiles across, collapsing to 2-up on narrow slots.
-      '.gp-summary-card--v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } ' +
-      '.gp-summary-card--v2 .gp2-tile { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; min-width:0; } ' +
-      '.gp-summary-card--v2 .gp2-tile-lbl { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); } ' +
-      '.gp-summary-card--v2 .gp2-tile-val { font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gp-summary-card--v2 .gp2-tile-val.accent { color:var(--accent,#06b6d4); } ' +
-      '.gp-summary-card--v2 .gp2-tile-val.green { color:var(--accent-green,#10b981); } ' +
-      '.gp-summary-card--v2 .gp2-tile-val.purple { color:var(--accent-purple,#a855f7); } ' +
-      '.gp-summary-card--v2 .gp2-tile-val.dim { color:var(--text-tertiary,#64748b); } ' +
-      '@media (max-width:420px) { .gp-summary-card--v2 .gp2-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } } ' +
-      // Item list — the ONE scrollable region, so a 67-item pack cannot grow
-      // the card unbounded (the header, pill, tiles and actions stay put).
-      '.gp-summary-card--v2 .gp2-rows { display:flex; flex-direction:column; gap:6px; min-width:0; max-height:min(46vh,340px); overflow-y:auto; overscroll-behavior:contain; padding-right:2px; } ' +
-      '.gp-summary-card--v2 .gp2-rows::-webkit-scrollbar { width:8px; } ' +
-      '.gp-summary-card--v2 .gp2-rows::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.14); border-radius:99px; } ' +
-      '.gp-summary-card--v2 .gp2-sec-h { margin:10px 0 0; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-tertiary,#64748b); } ' +
-      '.gp-summary-card--v2 .gp2-rows > .gp2-sec-h:first-child { margin-top:0; } ' +
-      '.gp-summary-card--v2 .gp2-sec-h--missing { color:#fca5a5; } ' +
-      '.gp-summary-card--v2 .gp2-row { display:flex; align-items:center; gap:8px; padding:6px 8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.05); border-radius:6px; font-size:11.5px; min-width:0; } ' +
-      '.gp-summary-card--v2 .gp2-row--missing { border-color:rgba(239,68,68,0.15); background:rgba(239,68,68,0.04); } ' +
-      '.gp-summary-card--v2 .gp2-row .ico { font-size:13px; width:18px; text-align:center; flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-row .name { flex:1; min-width:0; color:var(--text-primary,#f8fafc); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gp-summary-card--v2 .gp2-row .wt { font-family:var(--font-display,Sora,sans-serif); font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-row .meta { font-size:10px; font-weight:700; color:var(--critical,#ef4444); white-space:nowrap; flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-tag { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; padding:1px 6px; border-radius:999px; border:1px solid transparent; white-space:nowrap; flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-tag.must { background:rgba(239,68,68,0.15); color:#fca5a5; border-color:rgba(239,68,68,0.3); } ' +
-      '.gp-summary-card--v2 .gp2-tag.auto { background:rgba(59,130,246,0.15); color:#93c5fd; border-color:rgba(59,130,246,0.3); } ' +
-      '.gp-summary-card--v2 .gp2-tag.worn { background:rgba(16,185,129,0.15); color:#6ee7b7; border-color:rgba(16,185,129,0.3); } ' +
-      '.gp-summary-card--v2 .gp2-tag.cons { background:rgba(168,85,247,0.15); color:#d8b4fe; border-color:rgba(168,85,247,0.3); } ' +
-      '.gp-summary-card--v2 .gp2-drift { display:flex; align-items:flex-start; gap:8px; margin-top:4px; padding:8px 10px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); border-radius:8px; font-size:10.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-summary-card--v2 .gp2-drift .ico { font-size:13px; flex:0 0 auto; } ' +
-      '.gp-summary-card--v2 .gp2-drift b { color:var(--text-primary,#f8fafc); } ' +
-      '.gp-summary-card--v2 .gp2-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:14px; } ' +
-      // Actions — 44px min-height keeps the touch floor. width:auto is the
-      // grid child, not a reset (the legacy button rules are #setup-view).
-      '.gp-summary-card--v2 .gp2-actions { display:flex; gap:8px; } ' +
-      '.gp-summary-card--v2 .gp2-btn { flex:1 1 0; min-width:0; min-height:44px; padding:9px 10px; border:1px solid; border-radius:8px; background:transparent; color:inherit; font-family:inherit; font-size:11px; font-weight:800; line-height:1.2; text-align:center; white-space:nowrap; cursor:pointer; transition:background 0.15s, border-color 0.15s; } ' +
-      '.gp-summary-card--v2 .gp2-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gp-summary-card--v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; } ' +
-      '.gp-summary-card--v2 .gp2-btn-primary:hover { background:rgba(6,182,212,0.26); } ' +
-      '.gp-summary-card--v2 .gp2-btn-warn { background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.45); color:#fbbf24; } ' +
-      '.gp-summary-card--v2 .gp2-btn-warn:hover { background:rgba(245,158,11,0.3); } ' +
-      '@media (prefers-reduced-motion:reduce) { .gp-summary-card--v2 .gp2-btn { transition:none; } } ' +
+      // Confirmation block — green once the checklist is confirmed, amber while
+      // it is not, neutral when there is nothing to confirm yet.
+      '.gp-summary-card--v2 .gp2-confirm { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid rgba(16,185,129,0.2); background:rgba(16,185,129,0.08); min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-confirm--pending { border-color:rgba(245,158,11,0.25); background:rgba(245,158,11,0.08); } ' +
+      '.gp-summary-card--v2 .gp2-confirm--empty { border-color:rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); } ' +
+      '.gp-summary-card--v2 .gp2-confirm-ico { font-size:18px; line-height:1; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-confirm-txt { display:flex; flex-direction:column; gap:2px; min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-confirm-state { font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-summary-card--v2 .gp2-confirm-count { font-size:10.5px; line-height:1.35; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-summary-card--v2 .gp2-confirm-count b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
+      // The five shortcuts. `auto-fit` keeps three across in a wide slot and
+      // two in a normal one, so the row never needs a horizontal scroll; the
+      // 112px floor is what makes the label wrap rather than the tap target
+      // shrink.
+      '.gp-summary-card--v2 .gp2-shortcuts { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-sc { display:flex; align-items:center; gap:8px; min-height:44px; padding:9px 10px; border:1px solid rgba(255,255,255,0.12); border-radius:8px; background:rgba(255,255,255,0.05); color:inherit; font-family:inherit; font-size:11px; font-weight:700; line-height:1.2; text-align:left; cursor:pointer; transition:background 0.15s, border-color 0.15s; } ' +
+      '.gp-summary-card--v2 .gp2-sc:hover { background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.2); } ' +
+      '.gp-summary-card--v2 .gp2-sc:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-summary-card--v2 .gp2-sc-ico { font-size:14px; line-height:1; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-sc-lbl { min-width:0; } ' +
+      '@media (prefers-reduced-motion:reduce) { .gp-summary-card--v2 .gp2-sc { transition:none; } } ' +
       '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 12px; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:10px; } ' +
       '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +
       '.gp-st-value { font-size:13px; font-weight:800; margin-top:2px; } ' +
