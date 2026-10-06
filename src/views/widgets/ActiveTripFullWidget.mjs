@@ -3291,7 +3291,12 @@ function mountActiveTripFull(slotEl, props) {
         else if (pgiItem.type === 'worn') { pgiBadgeTxt = 'Worn'; pgiBadgeCls = 'atf-badge-worn'; }
         else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeCls = 'atf-badge-cons'; }
         else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeCls = 'atf-gear-wt'; }
-        packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
+        // A control, not a div: it packs and unpacks on activation, so it owes
+        // the keyboard Enter/Space and an announced pressed state. It carried
+        // `cursor:pointer` and nothing else, which is a mouse-only affordance
+        // on the one row in this pane that writes.
+        packedGroupsHtml += '<div class="atf-gear-item" role="button" tabindex="0" aria-pressed="' + (pgiItem.packed ? 'true' : 'false') + '"'
+          + ' data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
           (pgiItem.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + pgiItem.visual + '</span>' : '') +
           '<div class="atf-gear-main"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span class="atf-gear-item-name">' + _esc(pgiItem.name) + '</span></div>' +
           '<span class="' + pgiBadgeCls + '">' + _esc(pgiBadgeTxt) + '</span>' +
@@ -4267,12 +4272,42 @@ function mountActiveTripFull(slotEl, props) {
   }
 
   gearItems.forEach(function (row) {
-    row.addEventListener('click', function () {
+    var toggleRow = function (event) {
+      if (event && event.target && event.target.closest) {
+        // The used/unused toggle lives INSIDE this row and stops propagation, but
+        // the guard is stated here too: a control that packs must not fire
+        // because a different control inside it was pressed.
+        if (event.target.closest('[data-atf-dw-toggle]')) return;
+      }
       var chk = row.querySelector('.atf-gear-chk');
       if (!chk) return;
       var nowChecked = !chk.classList.contains('checked');
       setRowChecked(row, nowChecked, true);
+      if (row.setAttribute) row.setAttribute('aria-pressed', nowChecked ? 'true' : 'false');
       updateGearMath();
+      // SAY what happened. The row wrote the checklist and every tile on this
+      // card re-rendered, which is exactly the moment a silent write reads as a
+      // broken one: the reader cannot tell a row that toggled from a row whose
+      // neighbour toggled. The message names the ITEM, because "Packed" alone
+      // on a list of nineteen rows is an answer without a subject.
+      var itemName = gearRowName(row);
+      try {
+        if (typeof window.globalShowToast === 'function' && itemName) {
+          window.globalShowToast(
+            (nowChecked ? '\u{1F392} ' : '\u{1F4CB} ') + _t('widget.activeTrip.gear.packedToast', 'Packed') + ' · ' + itemName,
+            nowChecked
+              ? _t('widget.activeTrip.gear.packedHint', 'It counts toward this trip\u2019s base weight.')
+              : _t('widget.activeTrip.gear.unpackedHint', 'It is out of the bag, and off this trip\u2019s weight.'));
+        }
+      } catch (_) { /* a toast must never cost the write that already landed */ }
+    };
+    row.addEventListener('click', toggleRow);
+    // `role="button"` owes the keyboard the same affordance a mouse gets.
+    row.addEventListener('keydown', function (event) {
+      if (!event) return;
+      if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+      if (event.preventDefault) event.preventDefault();
+      toggleRow(event);
     });
   });
 
