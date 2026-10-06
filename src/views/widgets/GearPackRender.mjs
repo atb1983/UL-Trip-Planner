@@ -581,7 +581,13 @@ function _tierWord(which) {
             (it.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
             '<span class="gid-wt">' + wtStr + '</span>' +
           '</div>' +
-          '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>',
+          // OWNED rows only, for the same reason as the pack-row popover: a
+          // ghost IS a packed NOT-IN-CLOSET placeholder, so a row that says NOT
+          // IN CLOSET would have contradicted itself one tap later — "NOT IN
+          // CLOSET" on the row and "In your closet" inside its own details.
+          // Quick-add rows keep the badge: their subject is a closet candidate
+          // by construction.
+          (it._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
         fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
         actionsHtml:
           (hasCollision
@@ -2062,4 +2068,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
+export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };

@@ -511,13 +511,24 @@ function renderGearPackDeadWeight(mainEl, context) {
     // rather than a div with a click handler, so Enter/Space work and the
     // toggle state is announced.
     var detail = typeof context.detailHtml === 'function' ? context.detailHtml(item) : '';
+    // The row's OWN badges, from the owner that decides them for the checklist
+    // rows and the Packed Items Summary. A packed placeholder is dead weight the
+    // reader has never even bought, so this tab is where the NOT-IN-CLOSET fact
+    // matters most — but it is still the owner's call, not a second rule here.
+    var badges = '';
+    if (typeof context.rowBadges === 'function') {
+      try {
+        var badgeModel = context.rowBadges(item) || {};
+        if (badgeModel && typeof badgeModel.html === 'string' && badgeModel.html) badges = badgeModel.html;
+      } catch (_) {}
+    }
     var rowOpen = '<div class="gp-em-dw-row" role="button" tabindex="0" aria-expanded="false"'
       + ' data-gp-dw-row="' + esc(name) + '"'
       + ' aria-label="' + esc(tFormat('widget.gearpack.modal.deadweight.rowAria', 'Show details for {name}', { name: name })) + '"'
       + '>' + detail;
     var rowHtml = rowOpen
       + '<span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span>'
-      + '<span class="gp-em-dw-name">' + esc(name) + '</span>'
+      + '<span class="gp-em-dw-name">' + esc(name) + '</span>' + badges
       + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
     var catKey = catOfItem(item) || '';
     var g = groupBy[catKey];

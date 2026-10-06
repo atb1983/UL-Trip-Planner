@@ -630,7 +630,7 @@ const dwSummaryCtx = {
     items: [
       { name: 'Down Parka', category: 'Clothing', weight: 450 },
       { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-      { name: 'Water Filter', category: 'Essentials', weight: 90 },
+      { name: 'Water Filter', category: 'Essentials', weight: 90, _ghost: true },
       { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
     ],
     packedKeys: { 'down parka': true, 'rain shell': true, 'water filter': true, 'tent 2p': true },
@@ -755,6 +755,34 @@ assert(summaryFootHost.innerHTML.indexOf('data-gp-dw-mark-all') === -1
 // …and it is view state, not a stored preference.
 assert(!/td_gp_dw_filter/.test(fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8')),
   'the filter is NOT a new td_* key — a persisted filter would outlive the review');
+
+// A row carries the badges its OWNER gives it — including the purple
+// NOT-IN-CLOSET one a packed placeholder earns — because the dead-weight review
+// is where that fact matters most (weight the reader has never even bought). The
+// module asks; it never decides.
+const badgeCtx = Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  rowBadges(item) {
+    return item && item._ghost
+      ? { html: '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico"></span> NOT IN CLOSET</span>', cls: ' gp-item-missing' }
+      : { html: '', cls: '' };
+  },
+});
+const badgeHost = makeNode('div', false);
+context.renderGearPackDeadWeight(badgeHost, badgeCtx);
+const badgeRows = badgeHost.innerHTML;
+assert(badgeRows.indexOf('gp-badge-missing') !== -1,
+  'a packed placeholder row carries the owner\'s purple NOT-IN-CLOSET badge');
+assert(badgeRows.indexOf('gp-em-dw-name">Water Filter</span><span class="gp-badge') !== -1,
+  'the badge sits beside the item NAME, where the reader is already looking');
+context.renderGearPackDeadWeight(badgeHost, Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
+assert(badgeHost.innerHTML.indexOf('gp-badge-missing') === -1,
+  '…and an owned row carries no NOT-IN-CLOSET badge (an empty owner verdict prints nothing, not a gap)');
+// No seam, no badge — and no crash. A caller that has no badge rule must still be
+// able to render this list.
+context.renderGearPackDeadWeight(badgeHost, Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
+assert(badgeHost.innerHTML.indexOf('Down Parka') !== -1 && badgeHost.innerHTML.indexOf('gp-badge') === -1,
+  'a context without the badge rule renders the same list, unbadged and unbroken');
 
 // The list honours the filter, and says so when the filter is what emptied it.
 const dwListHost = makeNode('div', false);
