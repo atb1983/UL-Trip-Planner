@@ -686,8 +686,14 @@ function _injectActiveTripStyles() {
     // (see the note at their call site).
     '.atf-badge-req { background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px; } ' +
     '.atf-badge-auto { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px; } ' +
-    '.atf-badge-worn { font-size:9px; color:#f59e0b; font-weight:700; flex:0 0 auto; } ' +
-    '.atf-badge-cons { font-size:9px; color:#a855f7; font-weight:700; flex:0 0 auto; } ' +
+    // The two TEXT badges (Worn / Consumable) sit between the name and the
+    // used-unused toggle, and had no gap of their own — the row's `space-between`
+    // put the toggle flush against the word, so "Worn" and the control that
+    // changes it read as one label. Same 10px the weight badge keeps on the far
+    // side, so the row has one rhythm rather than three.
+    '.atf-badge-worn, .atf-badge-cons { font-size:9px; font-weight:700; flex:0 0 auto; padding-right:10px; } ' +
+    '.atf-badge-worn { color:#f59e0b; } ' +
+    '.atf-badge-cons { color:#a855f7; } ' +
     // The item NAME. `.atf-gear-name` used to be this rule and was applied to
     // the ICON by a `div > span` selector (see the injection note), which is how
     // a glyph ended up sitting on a `flex:1` text rule.

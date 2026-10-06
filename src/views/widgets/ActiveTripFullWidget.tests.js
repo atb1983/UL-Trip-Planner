@@ -1823,6 +1823,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       "the plain weight badge keeps off the row right edge (got: " + wtRule + ")");
     t.assert(/pgiBadgeCls = 'atf-gear-wt'/.test(mjsSrc),
       "…and it is reached by class, so the padding cannot be lost behind an inline override");
+    // The Worn / Consumable badges sit between the name and the used-unused
+    // toggle, so `space-between` put the toggle flush against the word and the
+    // badge read as part of the control's own label.
+    t.assert(/\.atf-badge-worn, \.atf-badge-cons \{[^}]*padding-right:10px/.test(mjsSrc),
+      "both text badges keep 10px off the toggle beside them");
   });
 
   await tester.group("the gear card's Open Gear Pack route is one owner (seam -> adapter -> honest no-op)", (t) => {
