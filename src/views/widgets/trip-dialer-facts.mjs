@@ -296,9 +296,28 @@ export const DASHBOARD_ADVISOR_RULES = {
       _win().globalOpenWidgetFullPanel && _win().globalOpenWidgetFullPanel('GearCloset');
     },
     // The card's SECONDARY button. It used to route to the same branch as the
-    // primary, so "⬆️ Import" opened the closet instead of the importer.
+    // primary, so "⬆️ Import" opened the closet instead of the importer. The
+    // reroute then called `globalOpenImportDialog`, which is defined NOWHERE
+    // as a global — the only function of that name is a method on
+    // `window.globalBucketActions` (the favourites list's CSV/JSON import) —
+    // so the guard was false and the button silently did nothing. The real
+    // importer is the same three-seam chain the Gear Closet's own
+    // "📥 Import Data" button (.gc-ov-import in GearClosetPanel) uses: the
+    // onboarding import dialog with expectedType 'gear', then the post-parse
+    // confirmation modal, then the file-picker trigger (which itself re-opens
+    // the onboarding dialog). No onComplete: the closet passes its private
+    // list refresher, while this surface has no closet list to refresh, so
+    // the dialog's own default (reload after a successful import) applies.
     open2: function () {
-      _win().globalOpenImportDialog && _win().globalOpenImportDialog();
+      var w = _win();
+      var importOpts = { expectedType: 'gear' };
+      if (typeof w.globalOpenOnboardingImportDialog === 'function') {
+        w.globalOpenOnboardingImportDialog(importOpts);
+      } else if (typeof w.globalShowImportDialog === 'function') {
+        w.globalShowImportDialog();
+      } else if (typeof w.globalClickSelectFile === 'function') {
+        w.globalClickSelectFile();
+      }
     },
   },
   favourites_empty: {
