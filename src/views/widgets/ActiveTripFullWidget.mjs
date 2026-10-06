@@ -762,17 +762,18 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-pct.warn { color:#fbbf24; }' +
     '.atf-gear-v2 .gp2-status-meta { font-size:10.5px; color:#94a3b8; line-height:1.35; }' +
     '.atf-gear-v2 .gp2-status-meta b { color:#f8fafc; font-weight:700; }' +
-    // FOUR across, so the block is never more than TWO ROWS: there are seven
-    // tiles (Total / Base / Worn / Consum. / Used / Unused / Dead Wt) and seven
-    // tiles cannot be two rows of three — 4 + 3 is the only split that honours
-    // "at most two rows" while keeping every figure. The grid holds eight, so a
-    // future tile cannot quietly push the block to three lines either.
+    // EVEN ROWS, whatever the tile count. The columns are set by the render
+    // (`--gp2-cols`, = `ceil(tiles / 2)`), so six tiles are 3 + 3 rather than
+    // 4 + 2 with two empty cells beside the last pair, and seven (the Dead
+    // Weight tile is conditional, so both counts happen in normal use) are
+    // 4 + 3 — the most even split either way. A fixed column count cannot be
+    // even at both six and seven.
     //
     // Two columns at phone width: four across a 320px card is ~70px per tile,
     // which is below the width an 8.5px uppercase label like "Consum." can be
-    // read at. Phones get four rows instead of two — a taller block beats
-    // unreadable tiles.
-    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }' +
+    // read at. Phones get more rows instead — a taller block beats unreadable
+    // tiles.
+    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(var(--gp2-cols, 3), minmax(0, 1fr)); gap:6px; }' +
     '@media (max-width:420px){.atf-gear-v2 .gp2-metrics{grid-template-columns:repeat(2, minmax(0, 1fr));}}' +
     '.atf-gear-v2 .gp2-tile { background:rgba(8,14,28,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:1px; }' +
     '.atf-gear-v2 .gp2-tile-lbl { font-size:8.5px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }' +
@@ -3359,6 +3360,20 @@ function mountActiveTripFull(slotEl, props) {
    * (`green` / `red` / …), never an inline colour — same rule as the audit hero
    * above, and for the same reason: the number and its panel must not disagree
    * about what they are saying. */
+  /* How many columns the metrics grid should use, from how many tiles it has.
+   *
+   * `ceil(n / 2)` is the most even TWO-row split there is: six tiles → 3 + 3,
+   * seven → 4 + 3, eight → 4 + 4. A fixed column count cannot be even at both
+   * six and seven, and the Dead Weight tile is conditional, so both happen in
+   * normal use. Clamped to 2..4 so a future tile cannot squeeze the labels
+   * below a readable width, and floored at 2 so a two-tile card is not one
+   * enormous row. */
+  var _gp2MetricCols = function (tilesHtml) {
+    var n = (String(tilesHtml || '').match(/class="gp2-tile"/g) || []).length;
+    if (n < 1) return 2;
+    return Math.max(2, Math.min(4, Math.ceil(n / 2)));
+  };
+
   var gearTile = function (id, label, value, tone) {
     return '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(label) + '</div>'
       + '<div class="gp2-tile-val ' + (tone || '') + '" id="' + id + '">' + _esc(value) + '</div></div>';
@@ -3423,27 +3438,33 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' +
       '</div>';
 
+  /* The metric tiles, as a VALUE rather than part of the markup string — so the
+     grid can state the split they need instead of the CSS guessing. Six tiles
+     are 3 + 3 (even); the same six in a fixed 4-wide grid are 4 + 2 with two
+     empty cells beside the last pair. */
+  var activeMetricTiles =
+      gearTile('atf-g-tot', _t('widget.activeTrip.gear.tileTotal', 'Total'), _fmtWt(gearTotalWt), 'accent') +
+      gearTile('atf-g-base', _t('widget.activeTrip.gear.tileBase', 'Base'), _fmtWt(gear.baseG), 'green') +
+      gearTile('atf-g-worn', _t('widget.activeTrip.gear.tileWorn', 'Worn'), _fmtWt(gear.wornG), '') +
+      gearTile('atf-g-cons', _t('widget.activeTrip.gear.tileConsum', 'Consum.'), _fmtWt(gear.consG), 'purple') +
+      // USED / UNUSED: the two halves of the audit, as COUNTS. The Dead Weight
+      // tile answers the same question in grams ("how much did I regret
+      // carrying"), and it only appears once something is flagged — so a reader
+      // with nothing flagged had no way to see that the review was clean.
+      // "0 unused" is that answer, and it is not the grams restated: three
+      // unused socks and one unused tent are both "480 g".
+      //
+      // Counted from the SAME canonical map the grams come from, and "used" is
+      // what is left after the flagged rows: an item nobody flagged is not a
+      // claim that it was used, but it is not dead weight either.
+      gearTile('atf-g-used', _t('widget.activeTrip.gear.tileUsed', 'Used'), String(gear.packedCount - activeDeadCount), 'green') +
+      gearTile('atf-g-unused', _t('widget.activeTrip.gear.tileUnused', 'Unused'), String(activeDeadCount), activeDeadCount > 0 ? 'red' : '') +
+      (activeDeadG > 0 ? gearTile('atf-g-dead', _t('widget.activeTrip.gear.tileDead', 'Dead Wt'), _fmtWt(activeDeadG), 'red') : '');
+
   var activeGearPaneHtml =
     '<div class="atf-gear-v2">' +
       (packComplete ? dwBlock + packStatusQuiet : packStatusBlock + dwBlock) +
-      '<div class="gp2-metrics">' +
-        gearTile('atf-g-tot', _t('widget.activeTrip.gear.tileTotal', 'Total'), _fmtWt(gearTotalWt), 'accent') +
-        gearTile('atf-g-base', _t('widget.activeTrip.gear.tileBase', 'Base'), _fmtWt(gear.baseG), 'green') +
-        gearTile('atf-g-worn', _t('widget.activeTrip.gear.tileWorn', 'Worn'), _fmtWt(gear.wornG), '') +
-        gearTile('atf-g-cons', _t('widget.activeTrip.gear.tileConsum', 'Consum.'), _fmtWt(gear.consG), 'purple') +
-        // USED / UNUSED: the two halves of the audit, as COUNTS. The Dead
-        // Weight tile below answers the same question in grams ("how much did I
-        // regret carrying"), and it only appears once something is flagged —
-        // so a reader with nothing flagged had no way to see that the review
-        // was clean. "0 unused" is that answer, and it is not the same number
-        // as the grams: 3 unused socks and 1 unused tent are both "480 g".
-        //
-        // Counted from the SAME canonical map the grams come from, and "used"
-        // is what is left after the flagged rows: an item nobody flagged is not
-        // a claim that it was used, but it is not dead weight either.
-        gearTile('atf-g-used', _t('widget.activeTrip.gear.tileUsed', 'Used'), String(gear.packedCount - activeDeadCount), 'green') +
-        gearTile('atf-g-unused', _t('widget.activeTrip.gear.tileUnused', 'Unused'), String(activeDeadCount), activeDeadCount > 0 ? 'red' : '') +
-        (activeDeadG > 0 ? gearTile('atf-g-dead', _t('widget.activeTrip.gear.tileDead', 'Dead Wt'), _fmtWt(activeDeadG), 'red') : '') +
+      '<div class="gp2-metrics" style="--gp2-cols:' + _gp2MetricCols(activeMetricTiles) + '">' + activeMetricTiles +
       '</div>' +
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
