@@ -269,10 +269,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     'and the briefing variant picks between two emoji, not an icon and an emoji');
   tester.assert(!/atf-chip[^']*' \+ _atfIcon\(/.test(src),
     'no card-title chip reaches the UL_ICON registry any more');
-  // The CONTROL icons stay: a refresh arrow and a trend line are drawn marks,
-  // not pictographs, and both still fail soft to a glyph.
-  tester.assert(/_atfIcon\('svgRefresh', '↻'\)/.test(src) && /_atfIcon\('svgForecast', '📈'\)/.test(src),
-    'the refresh and forecast controls keep their stroke icons (with their glyph fallbacks)');
+  // The refresh control keeps its stroke arrow: ↻ is a ROTATION mark, drawn
+  // with an arc, and the emoji is a poor stand-in for "reload this reading".
+  tester.assert(/_atfIcon\('svgRefresh', '↻'\)/.test(src),
+    'the refresh control keeps its stroke icon (with its glyph fallback)');
+  // The forecast button is the other half of that pair, and it goes the other
+  // way: 📈 is a pictograph the platform already draws better than a 22px
+  // stroke trend line, and every other mark in this card head is an emoji.
+  tester.assert(/📈<\/span><\/button>/.test(src),
+    'the "Open full forecast" button prints 📈 directly');
+  tester.assert(!/_atfIcon\('svgForecast'/.test(src),
+    'and no longer reaches the registry for it');
 });
     t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPackChecklist\(\)/.test(mjsSrc)
       && /_getRoute\(\)/.test(mjsSrc),
@@ -4171,8 +4178,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     // User request: a SECOND head control that opens the Weather full widget.
     const openSeam = strip(src.slice(src.indexOf('function _atfCondOpenForecastHtml'), src.indexOf('function _atfConditionsCardHtml')));
-    t.assert(/_atfIcon\('svgForecast'/.test(openSeam),
-      'the open-forecast button wears the registry\'s forecast mark, distinct from the card\'s cloud chip');
+    // The forecast button's mark is the 📈 EMOJI, not the registry's
+    // svgForecast: every other mark in this card head is one (the title chip is
+    // ⛅), and U+1F4C8 has no text presentation, so it needs no variation
+    // selector. Still a different mark from the title's cloud — two identical
+    // marks in one row read as decoration, not as two controls.
+    t.assert(/\u{1F4C8}|\uD83D\uDCC8|📈/.test(openSeam),
+      'the open-forecast button prints the 📈 emoji directly');
+    t.assert(/_atfIcon\('svgForecast'/.test(openSeam) === false,
+      'and does not reach the registry for it any more');
+    t.assert(openSeam.indexOf('\u26C5') === -1,
+      'the two head controls stay visually distinct (no cloud reused as the forecast mark)');
     t.assert(/_atfCondRefreshAvailable\(draft\)/.test(openSeam) === false,
       'opening the panel is always meaningful — it is NOT gated on the can-we-fetch predicate');
     t.assert(/globalOpenWidgetFullPanel\('Forecast'\)/.test(openSeam),
