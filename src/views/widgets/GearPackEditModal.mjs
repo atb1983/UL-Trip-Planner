@@ -76,7 +76,11 @@ function injectGearPackEditModalStyles(doc) {
     // so it needs a size and an INHERITED colour. It was an emoji (U+2714
     // U+FE0F), which the platform's colour font draws in its own palette and
     // no CSS `color` can reach.
-    '.gp-em-foot .gw-confirm-ico .gp-em-dw-state-ico{font-size:15px;color:currentColor;display:inline-flex;align-items:center;justify-content:center;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
+    // `margin-right:0` because `.gw-confirm-btn` is a flex row with its own 8px
+    // gap: the `.gp-em-dw-state-ico` margin belongs to the toggle button (4px
+    // gap) and both applied here, so the OK's checkmark sat 12px off its label
+    // while every other CTA's sat 8px off.
+    '.gp-em-foot .gw-confirm-ico .gp-em-dw-state-ico{font-size:15px;margin-right:0;color:currentColor;display:inline-flex;align-items:center;justify-content:center;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
     '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
@@ -126,7 +130,10 @@ function injectGearPackEditModalStyles(doc) {
     // saying it will do. `width:auto` with a `0 0 auto` wrap is the content
     // width; the ≤600px rule below still goes full-width, where a full-width
     // touch target is the right answer on a phone.
-    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
+    // …and `flex-wrap`, because a row of three buttons on a phone is three
+    // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
+    // is honest, an overlap is not.
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
@@ -163,11 +170,15 @@ function injectGearPackEditModalStyles(doc) {
        and reusing it would make the tab's two controls indistinguishable from
        the checklist's four bulk writers in the cascade and in the 400px scroll
        rule. */
-    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:0 0 auto;} ' +
-    // Content-width, like the OK beside them: "Show unused only" and "Mark all
-    // as used" are two short labels, and splitting the leftover space between
-    // them made each one a different width for a different label.
-    '.gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;min-width:0;justify-content:center;} ' +
+    // `flex:0 1 auto`, NOT `0 0 auto`. This is the overlap: as a `0 0 auto` item
+    // of the footer row it could not shrink, so a footer narrower than the two
+    // labels kept their content width and ran the group under the OK button
+    // beside it. Shrinkable is what lets them wrap their labels instead
+    // (`.gw-pack-lbl` already wraps), and the row itself wraps as a last
+    // resort. The OK keeps `0 0 auto` — it is the one control that must never
+    // be the thing that gives way.
+    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:0 1 auto;} ' +
+    '.gp-em-dw-acts .gw-pack-btn{flex:0 1 auto;min-width:0;justify-content:center;} ' +
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
     '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
     '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +

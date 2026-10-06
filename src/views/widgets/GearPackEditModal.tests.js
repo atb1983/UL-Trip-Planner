@@ -693,8 +693,13 @@ assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
   && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
   && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
   'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
-assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 0 auto;/.test(stylesheetText),
-  'and the two actions beside it are content-width too, so all three read as one row');
+assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 1 auto;/.test(stylesheetText)
+  && /\.gp-em-dw-acts\{[^}]*flex:0 1 auto;/.test(stylesheetText),
+  'and the two actions beside it are content-width BUT shrinkable — a `0 0 auto` item cannot narrow, so a narrow footer ran the group under the OK');
+assert(/\.gp-em-foot--ack\{[^}]*flex-wrap:wrap;/.test(stylesheetText),
+  '…and the row wraps rather than overlapping when even that is not enough');
+assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;/.test(stylesheetText),
+  'the OK\'s checkmark takes the button\'s own gap, not the toggle\'s 4px margin on top of it');
 // On a phone the SAME `width:auto` is overridden back to full width by the
 // ≤600px block, which comes later at equal specificity — a full-width target is
 // the right answer at 320px. The order is load-bearing, so it is pinned: the
