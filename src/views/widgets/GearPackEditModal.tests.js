@@ -784,9 +784,28 @@ assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
   && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
   && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
   'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
-assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 1 auto;/.test(stylesheetText)
-  && /\.gp-em-dw-acts\{[^}]*flex:0 1 auto;/.test(stylesheetText),
-  'and the two actions beside it are content-width BUT shrinkable — a `0 0 auto` item cannot narrow, so a narrow footer ran the group under the OK');
+// THE ACTIONS FILL THE ROW.
+//
+// The group takes every pixel the OK does not (`flex:1 1 auto`) and the four
+// controls SPLIT it evenly (`1 1 0`) — user request: "expand the buttons so they
+// take the available width". Asserted on the stylesheet for the same reason as
+// the OK above: a rendered-markup test cannot see a button strip leaving two
+// thirds of the card empty, and that is exactly the defect.
+//
+// Equal BASIS (`0`), not `auto`: with `auto` each button keeps its own label's
+// width and "Summary" would stay narrower than "Mark all as used", so the four
+// would not read as peers. Basis `0` + `min-width:0` is also what keeps them
+// shrinkable — a `0 0 auto` item cannot narrow, so a narrow footer ran the group
+// under the OK.
+assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:1 1 0;/.test(stylesheetText)
+  && /\.gp-em-dw-acts\{[^}]*flex:1 1 auto;/.test(stylesheetText),
+  'the dead-weight actions fill the width the OK leaves and split it evenly between them');
+// …and on a phone the group is a COLUMN, where `flex-basis:0` would hand each
+// button's height to the container's auto height. The override back to `0 0 auto`
+// is pinned so that stacking can never collapse the four targets.
+const dwPhoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
+assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 0 auto;\}/.test(dwPhoneBlock),
+  'and stacked on a phone each button returns to its content height instead of a zero basis');
 assert(/\.gp-em-foot--ack\{[^}]*flex-wrap:wrap;/.test(stylesheetText),
   '…and the row wraps rather than overlapping when even that is not enough');
 assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;/.test(stylesheetText),
