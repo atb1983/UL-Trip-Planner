@@ -1777,6 +1777,36 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   // button's: shell seam first, then the inspector adapter, and a click that
   // changed nothing when neither answers — rather than each control growing its
   // own route.
+  // The packed list's three layout facts, each of which was an inline style or a
+  // hardcoded glyph:
+  //   1. the name cluster is justified LEFT — the row is `space-between`, and an
+  //      unstated cluster inherits the free space and drifts off its checkbox;
+  //   2. each group header wears ITS OWN category icon, not a backpack on all;
+  //   3. the plain weight badge keeps off the row's right edge.
+  // Source-level on purpose: none of the three is visible to a mock DOM.
+  await tester.group("the packed list justifies left, names its category, pads its weight", (t) => {
+    t.assert(/import \{[^}]*_catIcon[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      "the group icon comes from GearPackCore, the ONE category-icon owner");
+    t.assert(/_catIcon\(pgk\)/.test(mjsSrc) && /groupCatIco \? groupCatIco \+ ' ' : ''/.test(mjsSrc),
+      "each group header wears its own category icon");
+    t.assert(!/atf-gear-group-hd"><span>🎒 /.test(mjsSrc),
+      "no generic backpack glyph is left on every header — it read bag about six different things");
+    const mainRule = (mjsSrc.match(/\.atf-gear-main \{[^}]*\}/) || [''])[0];
+    t.assert(/justify-content:\s*flex-start/.test(mainRule),
+      "the name cluster is justified left (got: " + mainRule + ")");
+    t.assert(/display:\s*flex/.test(mainRule) && /align-items:\s*center/.test(mainRule),
+      "…and the layout the inline style used to carry now lives in the rule");
+    t.assert(!/class="atf-gear-main" style=/.test(mjsSrc),
+      "no row carries that layout as an inline style any more");
+    t.assert(/\.atf-gear-main > span \{[^}]*text-overflow:\s*ellipsis/.test(mjsSrc),
+      "a long name ellipsises instead of pushing its badge off the row");
+    const wtRule = (mjsSrc.match(/\.atf-gear-wt \{[^}]*\}/) || [''])[0];
+    t.assert(/padding-right:\s*10px/.test(wtRule),
+      "the plain weight badge keeps off the row right edge (got: " + wtRule + ")");
+    t.assert(/pgiBadgeStyle = 'atf-gear-wt'/.test(mjsSrc),
+      "…and it is reached by class, so the padding cannot be lost behind an inline override");
+  });
+
   await tester.group("the gear card's Open Gear Pack route is one owner (seam -> adapter -> honest no-op)", (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
     const owner = (src.match(/function _atfOpenGearPackPanel\(\)[\s\S]*?\n\}/) || [''])[0];
