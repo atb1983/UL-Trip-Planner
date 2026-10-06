@@ -3722,6 +3722,19 @@ function atWireDeprecatedBanner(canvas) {
     } catch (_) { /* defensive — never break nav on shellMode absence */ }
   }
   function goFinishTrip() {
+    // The SAME flow the "FINISH TRIP & VIEW WRAP" CTA runs (`atCompleteTrip`):
+    // the finish preview, then `globalFinishMission`, then the summary panel and
+    // the debrief step.
+    //
+    // It used to call `globalFinishMission()` directly, which was a lesser
+    // thing than the dialog promises in its own words — "archive it and VIEW
+    // YOUR SUMMARY" — because nothing moved the user to the summary afterwards:
+    // the trip was finished on the screen they were already looking at. One
+    // finish path, so the banner cannot offer a finish the CTA would not.
+    try {
+      atCompleteTrip(canvas);
+      return;
+    } catch (_) { /* fall through to the direct call below */ }
     try {
       if (typeof window.globalFinishMission === 'function') {
         window.globalFinishMission();
@@ -3739,6 +3752,12 @@ function atWireDeprecatedBanner(canvas) {
           confirmLabel: 'Finish Trip',
           cancelLabel: 'Continue on Trail',
           variant: 'warning',
+          // `atShowConfirmDialog` returns TRUE the moment it SHOWS and the caller
+          // returns on that promise — so the dialog has to be handed the action.
+          // Without this callback it closed and did nothing: "Finish Trip" was
+          // a button reporting a decision it never carried out, in front of a
+          // trip whose window had already passed.
+          onConfirm: goFinishTrip,
         })) {
           return;
         }

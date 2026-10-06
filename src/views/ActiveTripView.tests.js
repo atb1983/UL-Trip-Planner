@@ -14281,6 +14281,44 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   sb.window.atWireDeprecatedBanner(finishCanvas);
   tester.assert(finishCalls.length === 1,
     'overdue banner click calls globalFinishMission');
+
+  // ── With the shared confirm dialog PRESENT, "Finish Trip" must actually
+  // finish the trip. It did not: `atShowConfirmDialog` returns TRUE the moment
+  // it SHOWS and the caller returns on that promise, and the dialog was opened
+  // with no `onConfirm` — so pressing the button closed the dialog and did
+  // nothing at all, in front of a trip whose window had already passed.
+  //
+  // The stub confirms ITSELF, so the whole chain runs: banner → dialog →
+  // `goFinishTrip` → `atCompleteTrip` (the same flow the FINISH TRIP & VIEW WRAP
+  // CTA runs) → its own confirmation → `globalFinishMission`.
+  const dialogCalls = [];
+  const chain = [];
+  sb.window.globalShowConfirmDialogV2 = function (opts) {
+    dialogCalls.push(opts);
+    // Every dialog this chain opens is auto-confirmed: what is under test is
+    // that the banner's dialog CARRIES the action, not that the user presses it.
+    if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+    return true;
+  };
+  sb.window.globalFinishMission = function () { chain.push('finish'); };
+  sb.window.globalShowPanel = function (p2) { chain.push('panel:' + p2); };
+  sb.window.globalHandleDebriefStep = function () { chain.push('debrief'); };
+  finishCalls.length = 0;
+  sb.window.atWireDeprecatedBanner(finishCanvas);
+  const bannerDialog = dialogCalls.filter(function (o) {
+    return o && String(o.title || '').indexOf('Trip planned end has passed') !== -1;
+  });
+  tester.assert(bannerDialog.length === 1,
+    'the overdue banner opens the shared confirm dialog (got ' + dialogCalls.length + ' dialog(s))');
+  tester.assert(bannerDialog[0] && typeof bannerDialog[0].onConfirm === 'function',
+    '…and that dialog carries an onConfirm — a dialog that returns true on SHOW must be handed the action to run (got '
+    + dialogCalls.length + ' dialog(s), titles: '
+    + JSON.stringify(dialogCalls.map(function (o) { return o && o.title; })) + ')');
+  tester.assert(chain.indexOf('finish') !== -1,
+    'pressing Finish Trip actually finishes the mission (chain: ' + chain.join(' → ') + ')');
+  tester.assert(chain.indexOf('panel:summary') !== -1 && chain.indexOf('debrief') !== -1,
+    '…through the SAME path the FINISH TRIP CTA runs — the trip ends on the summary, which is what the dialog promises in its own words');
+  delete sb.window.globalShowConfirmDialogV2;
 });
 
 // ─── Group 41-E: stale-trip update scenario (end-to-end contract) ──────
