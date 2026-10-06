@@ -79,6 +79,7 @@ function seedActivityFor(level) {
 // ─── vm.runInContext orchestrator load ────────────────────────────────────────
 
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 // Build a per-test sandbox. The orchestrator will run in this context
@@ -1213,6 +1214,36 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   tester.assert(hostT.innerHTML.indexOf('br-card-toggle') !== -1 &&
     hostT.innerHTML.indexOf('aria-expanded="true"') !== -1 && hostT.innerHTML.indexOf('▾') !== -1,
     'notes head carries the canonical expanded ▾ toggle');
+  // The "open the full notes" button wears the CANONICAL Notes mark — the same
+  // character the Notes widget header prints (`BaseWidget.header('📝', …)` /
+  // `.w-emoji`) — and it is sized on the same token (`.w-emoji` is
+  // `var(--widget-font-md)`), so the mark does not read as a smaller, different
+  // icon in one of its two homes.
+  //
+  // Compared against the WIDGET's own literal rather than a copy of it: two
+  // hand-kept spellings of one identity is how the briefing ends up with a
+  // different Notes mark than the widget.
+  const notesWidgetSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'NotesWidget.mjs'), 'utf8');
+  const briefingSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+  const widgetHeaderEmoji = /BaseWidget\.header\('([^']+)'/.exec(notesWidgetSrc);
+  tester.assert(widgetHeaderEmoji && widgetHeaderEmoji[1] === '\u{1F4DD}',
+    'the Notes widget header still prints 📝 (the identity this button follows)');
+  // The button's glyph sits at the end of a concatenated markup string, so the
+  // assertion reads the tail of that literal rather than trying to walk the
+  // markup across the `+` seams.
+  // The `u` flag is LOAD-BEARING: without it `\u{1F4DD}` is an identity escape
+  // (a run of the letter `u`), and the assertion silently matches nothing.
+  tester.assert(/'">\u{1F4DD}<\/button>'/u.test(briefingSrc),
+    'the briefing notes button prints the SAME character as the widget header');
+  const briefingCss = fs.readFileSync(path.join(__dirname, 'ActiveTripView.html'), 'utf8');
+  const openBtnRule = (briefingCss.match(/\.at-brief-notes-open \{[^}]*\}/) || [''])[0];
+  tester.assert(/font-size: var\(--widget-font-md/.test(openBtnRule),
+    "...at the widget header's own emoji size token, not a hardcoded px (got: "
+      + (openBtnRule.match(/font-size:[^;]*/) || ['none'])[0] + ')');
+  const widgetCss = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+  tester.assert(/\.widget \.w-h \.w-emoji \{[^}]*font-size: var\(--widget-font-md/.test(widgetCss),
+    'and the token it borrows is the one the widget header actually uses');
+
   tester.assert(hostT.innerHTML.indexOf('at-brief-notes-toggle') === -1,
     '…and no longer ships the private second collapse pattern');
   tester.assert(hostT.innerHTML.indexOf('at-brief-notes-body') !== -1,
