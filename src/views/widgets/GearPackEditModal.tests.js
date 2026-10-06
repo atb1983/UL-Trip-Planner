@@ -98,6 +98,39 @@ assert(context.injectGearPackEditModalStyles(styleDoc) === true
   && styleNode.textContent.indexOf('.gp-em-dw-row') !== -1,
   'injects the modal stylesheet, including Dead Weight layout rules');
 
+// Every class this module EMITS must have a RULE in the stylesheet it injects.
+//
+// `.gp-em-dw-tip` shipped for months as a literal `class="gp-em-dw-tip"` with no
+// rule anywhere: it rendered as bare body text wedged between two styled boxes,
+// reading like a broken string rather than a tip. Nothing caught it because
+// every test asserted on MARKUP — "the tip is there" passed while the tip was
+// invisible as a component.
+//
+// The instrument has to be the pair (class in markup, selector in CSS), because
+// that is the defect: one without the other. Scope is the literal `class="…"`
+// attributes, which is where a hand-written class lands; classes composed by
+// string concatenation are covered by the assertions that read their rendered
+// output.
+const modalSrc = fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8');
+const emittedClasses = new Set();
+(modalSrc.match(/class="([a-z0-9 \-]+)"/g) || []).forEach((attr) => {
+  attr.slice(7, -1).split(' ').forEach((cls) => {
+    if (/^gp-em-/.test(cls)) emittedClasses.add(cls);
+  });
+});
+// The CSS captured by the injection above. Read from THAT node rather than
+// injecting again: the injector memoizes, so a second call returns false and
+// appends nothing — which would leave this scan comparing every class against
+// an empty string and passing for the wrong reason.
+const stylesheetText = styleNode.textContent;
+assert(typeof stylesheetText === 'string' && stylesheetText.indexOf('.gp-em-dw-row') !== -1,
+  'the captured stylesheet is the real payload, not an empty string');
+assert(emittedClasses.size > 20,
+  'the scan found the module\'s own classes (' + emittedClasses.size + '), so it is measuring something');
+assert(Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).length === 0,
+  'no emitted class is missing from the stylesheet: '
+    + Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).join(', '));
+
 // `rowNames` may be plain strings (an OWNED row, `data-gp-item`) or
 // `{ name, missing: true }` (a "not in closet" recommendation row, which
 // carries `data-gp-missing` instead). Both are list rows and both are packable
