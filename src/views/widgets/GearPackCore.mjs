@@ -3861,7 +3861,16 @@ function _scanTripTemps(dayArr, draft) {
       _catRankMap = _catOrder();
     }
     if (!_catRankMap) return undefined;
-    var rank = _catRankMap[cat];
+    // The map is keyed by CANONICAL category (`_catOrder()` walks the taxonomy
+    // ORDER), and every other consumer of it in this module writes
+    // `map[_catKey(cat)]` so a label form still resolves. This lookup indexed
+    // the RAW argument instead, which answered `undefined` for 'Cook' — the
+    // spelling `normalizeCategory` turns into 'Cook & Hydration' at rank 4 —
+    // while `map[_catKey('Cook')]` answered 4. A whole category silently
+    // ranked LAST, and only the caller's tiebreak decided where it went. No
+    // caller passes a label form today, which is exactly why it must not be
+    // left able to: go through `_catKey` like everyone else.
+    var rank = _catRankMap[_catKey(cat)];
     return typeof rank === 'number' && isFinite(rank) ? rank : undefined;
   }
 
