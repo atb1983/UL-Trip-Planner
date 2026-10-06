@@ -1740,6 +1740,39 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       + JSON.stringify(cl) + ')');
   });
 
+  // The metrics grid: THREE columns (so six tiles read as two clean lines rather
+  // than one long strip), plus the two halves of the audit as COUNTS.
+  //
+  // The Dead Weight tile answers the audit in GRAMS and only appears once
+  // something is flagged, so a reader with nothing flagged had no way to see
+  // that the review was clean — and "3 unused socks" and "1 unused tent" are
+  // both "480 g". The counts come from the same canonical map, and "used" is
+  // what is left after the flagged rows.
+  await tester.group('the gear metrics grid is 3 columns and counts used/unused', (t) => {
+    const css = (mjsSrc.match(/\.atf-gear-v2 \.gp2-metrics \{[^}]*\}/) || [''])[0];
+    t.assert(/display:\s*grid/.test(css), 'the metrics are a grid, not a flex strip');
+    t.assert(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/.test(css),
+      '…three across on desktop, so six tiles are two lines (got: ' + css + ')');
+    t.assert(/@media \(max-width:420px\)\{\.atf-gear-v2 \.gp2-metrics\{grid-template-columns:repeat\(2/.test(mjsSrc),
+      'and two across on a narrow phone, where a third would crowd "Consum."');
+    t.assert(/function\s+gearTile|var gearTile = function/.test(mjsSrc),
+      'every tile is built by ONE helper, so the grid cannot hold six hand-copied rows');
+    t.assert(/gearTile\('atf-g-used', _t\('widget\.activeTrip\.gear\.tileUsed'/.test(mjsSrc)
+      && /gearTile\('atf-g-unused', _t\('widget\.activeTrip\.gear\.tileUnused'/.test(mjsSrc),
+      'Used and Unused are tiles in that grid, not a line of text under it');
+    t.assert(/gear\.packedCount - activeDeadCount/.test(mjsSrc),
+      '"used" is what is left after the flagged rows — counted from the same canonical map as the grams');
+    // Both halves of the updater: the NUMBERS and the tone. Asserting only the
+    // class toggle would pass on a tile whose text was left stale — which is the
+    // half that lies.
+    const liveCounts = (mjsSrc.match(/var usedCountEl = [\s\S]*?var dwValEl = /) || [''])[0];
+    t.assert(/usedCountEl\.textContent = String\(Math\.max\(0, gear\.packedCount - dCount\)\)/.test(liveCounts)
+      && /unusedCountEl\.textContent = String\(dCount\)/.test(liveCounts)
+      && /unusedCountEl\.classList\.toggle\('red'/.test(liveCounts),
+      "and both counts are re-derived on every flag flip — numbers AND tone — so they cannot answer yesterday's question (got: "
+        + liveCounts.replace(/\s+/g, ' ').slice(0, 120) + ')')
+  });
+
   // The route the secondary action takes is ONE owner's, mirroring the Forecast
   // button's: shell seam first, then the inspector adapter, and a click that
   // changed nothing when neither answers — rather than each control growing its
