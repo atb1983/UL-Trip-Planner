@@ -37,7 +37,7 @@ function _tierWord(which) {
 }
 
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
-import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -4172,12 +4172,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             try { document.body.appendChild(sumOv); } catch (_) {}
           }
           sumOv.removeAttribute('hidden');
-          // The Category Distribution card's dock is filled HERE, not when this
-          // overlay's markup is built: the markup is rebuilt on every checklist
-          // paint, so the dock a build-time mount wrote into is gone by the next
-          // tick anyway — and mounting into a hidden node on every pack tick
-          // pays the card's no-rebuild contract for a surface nobody is on.
-          _mountSummaryCategoryCard(sumOv);
+          // No dock to fill: the Category Distribution is the last section of
+          // this overlay's own body, built with it.
         }
         return;
       }
@@ -4185,9 +4181,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (e.target.closest('[data-gp-summary-close]') || (e.target.classList && e.target.classList.contains('gp-summary-overlay'))) {
         var sumOv2 = _findSummaryOverlay(slotEl);
         if (sumOv2) {
-          // Unmount while the node is still connected, so the dock's teardown
-          // runs against the element the card was mounted into.
-          _unmountSummaryCategoryCard(sumOv2);
           sumOv2.setAttribute('hidden', '');
           try { if (sumOv2.classList) sumOv2.classList.remove('gp-summary-overlay--modal'); } catch (_) {}
           if (_gpSummaryOvHome && sumOv2.parentNode !== _gpSummaryOvHome) {

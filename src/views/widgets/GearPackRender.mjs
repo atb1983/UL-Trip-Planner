@@ -241,7 +241,60 @@ function _tierWord(which) {
       }
       html += '</div></div>';
     }
-    return html;
+    return html + _packSummaryDistributionHtml(model, cats);
+  }
+
+  /* The CATEGORY DISTRIBUTION, as one more section of the list it summarises.
+   *
+   * It was a separate widget in its own dock beside the scroll body: its own
+   * card, its own head, its own collapse switch, its own model read. Four costs,
+   * all of them paid twice: the card and the sections it sat next to described
+   * the same pack, the dock was a sibling of the body so the distribution could
+   * not be part of the thing it distributes, and the card's percentages came
+   * from `gearRowWeight` while the sections above them came from
+   * `gearRowWeight` TOO — two computations of one figure that could only ever
+   * agree by luck.
+   *
+   * Now: the same `model.byCat` the sections above were built from, so the
+   * percentages are arithmetic over the numbers already on screen. Same
+   * `.summary-cat-section` chrome as everything else in the body, at the bottom,
+   * where a summary of a list belongs.
+   */
+  function _packSummaryDistributionHtml(model, cats) {
+    var totalWt = (model.packedWt || 0) + (model.wornWt || 0) + (model.consWt || 0);
+    if (!totalWt || !cats || !cats.length) return '';
+    var segs = '';
+    var rows = '';
+    var shown = 0;
+    for (var i = 0; i < cats.length; i++) {
+      var ck = cats[i];
+      var list = (model.byCat && model.byCat[ck]) || [];
+      if (!list.length) continue;
+      var catWt = 0;
+      for (var r = 0; r < list.length; r++) catWt += Number(list[r].wt) || 0;
+      if (catWt <= 0) continue;
+      var pct = Math.round((catWt / totalWt) * 100);
+      var color = _catColor(ck);
+      shown += list.length;
+      segs += '<span class="summary-dist-seg" style="width:' + pct + '%;background:' + _esc(color) + ';"></span>';
+      rows += '<div class="summary-dist-row" data-gp-dist-cat="' + _esc(ck) + '">' +
+        '<span class="summary-dist-name"><span class="summary-dist-dot" style="background:' + _esc(color) + ';"></span>'
+        + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span>' +
+        '<span class="summary-dist-count">' + list.length + '</span>' +
+        '<span class="summary-dist-wt">' + _esc(_fmtWt(catWt)) + '</span>' +
+        '<span class="summary-dist-pct">' + pct + '%</span>' +
+        '</div>';
+    }
+    if (!rows) return '';
+    return '<div class="summary-cat-section summary-cat-dist">' +
+      '<div class="summary-cat-head">' +
+        '<span>&#128202; ' + _esc(_tR('widget.gearPack.summary.distributionTitle', 'Category Distribution')) + '</span>' +
+        '<span class="summary-dist-total">' + shown + ' ' + _esc(_tR('panel.gearOptimizer.items', 'items')) + '</span>' +
+      '</div>' +
+      '<div class="summary-cat-items">' +
+        '<div class="summary-dist-bar" aria-hidden="true">' + segs + '</div>' +
+        rows +
+      '</div></div>';
   }
 
   // i18n lookup for the shared summary chrome (inline flat-key dict, EN/ES —
@@ -387,28 +440,16 @@ function _tierWord(which) {
       '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
     var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>';
-    // The Category Distribution card's host. This dock is the card's ONLY home:
-    // the Gear Checklist used to mount it into the modal's side column, and that
-    // slot now belongs to the pack advice card. Present only when there is a pack
-    // to distribute — the `summary-empty` branch above already speaks for an
-    // empty checklist, and two empty states in one dialog is one too many.
-    //
-    // Mounted on OPEN by `_mountSummaryCategoryCard`, never here: the Gear
-    // Checklist rebuilds this whole overlay's markup on every checklist paint, so
-    // a build-time mount would re-mount the card into a fresh hidden node on
-    // every pack tick and pay the no-rebuild contract for a surface nobody is
-    // looking at. The optimizer's simulator summary is NOT this builder — it
-    // renders its own `.pack-summary-modal` — so it has no dock and no card.
-    //
-    // It is a SIBLING of the scroll body, not a child of it: the dock sits
-    // immediately ABOVE the footer, so the distribution stays in view while the
-    // item sections scroll past it. Inside the body it rode the scroll and only
-    // appeared at the top of the list, above the sections it summarises.
-    var catHost = model.count ? '<div data-gp-summary-category></div>' : '';
+    // The distribution is the LAST section of the body (see
+    // `_packSummaryDistributionHtml`), so there is no dock here any more: it used
+    // to be a sibling of the scroll body, a separately-mounted widget in its own
+    // card — which meant it sat ABOVE the footer, outside the list it
+    // distributed, and re-derived the percentages the sections beside it had
+    // already computed.
     return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
       '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
-      metrics + '<div class="summary-modal-body">' + body + '</div>' + catHost +
+      metrics + '<div class="summary-modal-body">' + body + '</div>' +
       // Footer actions. Copy Checklist is NOT optional chrome here — a pack
       // summary you cannot take off the device is half a feature, and this modal
       // is the one a user opens mid-trail to read what they are carrying (user
@@ -428,33 +469,14 @@ function _tierWord(which) {
       '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" ' + closeAttr + ' style="max-width:100px;">' + _tR('widget.gearpack.done', 'Done') + '</button></div></div>';
   }
 
-  // ── The Category Distribution card's mount seam ─────────────────────────
-  // ONE pair for every host of the shared summary, so the distribution cannot
-  // end up mounted by one host and missing from another. Both live hosts (the
-  // Gear Checklist's own overlay and the weight card's) call these at open/close;
-  // the card itself is the same `.gc-card` GearCategoryWidget has always
-  // rendered, with its own empty state, so neither helper invents copy.
-  // Idempotent by construction: the widget's own "same model + a live card →
-  // return" path backs the `.gc-card` guard below, which is what keeps a
-  // re-open (or a second wiring pass) from stacking two cards in one dock.
-  function _mountSummaryCategoryCard(root) {
-    if (!root || typeof root.querySelector !== 'function') return false;
-    var host = null;
-    try { host = root.querySelector('[data-gp-summary-category]'); } catch (_) { return false; }
-    if (!host) return false;
-    try { if (host.querySelector && host.querySelector('.gc-card')) return true; } catch (_) {}
-    if (typeof window === 'undefined' || typeof window.mountGearCategoryWidget !== 'function') return false;
-    try { window.mountGearCategoryWidget(host); return true; } catch (_) { return false; }
-  }
-
-  function _unmountSummaryCategoryCard(root) {
-    if (!root || typeof root.querySelector !== 'function') return false;
-    var host = null;
-    try { host = root.querySelector('[data-gp-summary-category]'); } catch (_) { return false; }
-    if (!host) return false;
-    if (typeof window === 'undefined' || typeof window.unmountGearCategoryWidget !== 'function') return false;
-    try { window.unmountGearCategoryWidget(host); return true; } catch (_) { return false; }
-  }
+  // ── The Category Distribution ────────────────────────────────────────────
+  // It is a SECTION of the summary now (`_packSummaryDistributionHtml`, above):
+  // part of the scroll body, in the same chrome as the sections it summarises,
+  // built from the same model. There is no dock to mount a widget into and no
+  // mount seam to keep idempotent, because there is nothing second about it any
+  // more — which is also why `_mountSummaryCategoryCard` /
+  // `_unmountSummaryCategoryCard` are gone rather than left for a caller that
+  // no longer exists.
 
   // Legacy body export retained for callers that only need the shared body;
   // checklist and weight surfaces use _buildPackSummaryModalHtml above.
@@ -2068,4 +2090,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _mountSummaryCategoryCard, _unmountSummaryCategoryCard, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
+export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
