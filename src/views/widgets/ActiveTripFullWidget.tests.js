@@ -93,6 +93,11 @@ const gearPackCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'
 // loads the real module — not a hand-written stand-in — so these tests
 // exercise the shared collapse logic itself.
 const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
+// The canonical flat catalog (js/i18n-dict.mjs). The conditions-note group
+// wires it into the sandbox so the SHIPPED copy's {placeholders} are under
+// test — asserting the inline English fallback alone would miss a
+// dictionary-side edit that drops the token.
+const i18nDictSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + a card with addEventListener/fire. */
 function buildMockSlot() {
@@ -250,6 +255,25 @@ async function runTests() {
         t.assert(mjsSrc.indexOf(dummy) === -1,
           'dummy data removed from source: ' + dummy);
       });
+
+// The weather card's TITLE CHIP is an emoji, like every other chip on this
+// surface (🧭 Trip Status, 🟢 Go/No-Go, 📓 Quick Log, 📋 Recap). It was the
+// only chip drawn as a stroke icon, so one column mixed two languages — and a
+// card mark is decoration beside a real title, so the emoji costs nothing
+// functionally and reads as the app's own voice.
+tester.group('the conditions card title chip is an emoji, not a stroke icon', function () {
+  const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
+  tester.assert(/atf-chip" aria-hidden="true">⛅<\/span>/.test(src),
+    'the conditions card chip prints U+26C5 directly');
+  tester.assert(/var headIco = recap \? '📋' : '⛅'/.test(src),
+    'and the briefing variant picks between two emoji, not an icon and an emoji');
+  tester.assert(!/atf-chip[^']*' \+ _atfIcon\(/.test(src),
+    'no card-title chip reaches the UL_ICON registry any more');
+  // The CONTROL icons stay: a refresh arrow and a trend line are drawn marks,
+  // not pictographs, and both still fail soft to a glyph.
+  tester.assert(/_atfIcon\('svgRefresh', '↻'\)/.test(src) && /_atfIcon\('svgForecast', '📈'\)/.test(src),
+    'the refresh and forecast controls keep their stroke icons (with their glyph fallbacks)');
+});
     t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPackChecklist\(\)/.test(mjsSrc)
       && /_getRoute\(\)/.test(mjsSrc),
       'real-data helpers wired (weather / gear / route)');
@@ -732,6 +756,82 @@ async function runTests() {
     const seamHtml = slot._innerHTML;
     t.assert(seamHtml.indexOf('val cold">37°C') !== -1 && seamHtml.indexOf('val cold">35°C') !== -1,
       'window.forecastTempGrade seam drives the grade when present');
+  });
+
+  // User report: the conditions note read "Trip planned end passed {ago}" — the
+  // elapsed time the note exists to state was never rendered. The widget's _t
+  // resolved the dictionary string but DROPPED the call's vars, and
+  // window.globalT is a lookup only (js/i18n-dict.mjs does no interpolation), so
+  // every {placeholder} in these notes shipped as raw text.
+  await tester.group('conditions notes fill their {placeholders} (overdue + forecast horizon)', (t) => {
+    const dayMs = 86400000;
+    const now = new Date();
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    // Five forecast days (today..+4) and a trip starting on day 6 — no forecast
+    // day matches the trip start, which is the out-of-window branch both notes
+    // live in.
+    const wData = {
+      current: { temp: 14, condition: 'Clear', rain: 0, wind: 12 },
+      days: [0, 1, 2, 3, 4].map(function (i) {
+        return { dt: Math.floor((dayStart + i * dayMs) / 1000), actualHigh: 18, actualLow: 8 };
+      }),
+    };
+    const draft = {
+      name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+      durationDays: 2, distance: 24,
+      startDate: new Date(dayStart + 6 * dayMs).toISOString(),
+    };
+    function noteHtmlFor(overdue) {
+      const sb = buildSandbox({ storage: { td_shell_designer_draft: JSON.stringify(draft) } });
+      sb.sandbox.window.__tdWeatherService = { getWeatherData: function () { return wData; } };
+      sb.sandbox.window.atDeriveTripOverdue = overdue;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+
+    // Overdue trip: the note names HOW LONG AGO the planned window ended (the
+    // canonical atDeriveTripOverdue label, injected here so the widget's own
+    // copy is what's under test).
+    const overdueHtml = noteHtmlFor(function () { return { minsPast: 135, label: '2h 15m' }; });
+    t.assert(overdueHtml.indexOf('Trip planned end passed 2h 15m') !== -1,
+      'overdue note states the elapsed time');
+    t.assert(overdueHtml.indexOf('{ago}') === -1,
+      'overdue note ships no literal {ago} placeholder');
+
+    // Not overdue (no AT seam): the generic note names the forecast's OWN day
+    // count instead of leaving {n} in the sentence.
+    const horizonHtml = noteHtmlFor(null);
+    t.assert(horizonHtml.indexOf('beyond the 5-day forecast') !== -1,
+      'horizon note states the forecast day count');
+    t.assert(horizonHtml.indexOf('{n}') === -1,
+      'horizon note ships no literal {n} placeholder');
+
+    // The CATALOG copy must carry the placeholder too — not just the inline
+    // English fallback — so wire the real js/i18n-dict.mjs and the shell's
+    // globalT → _sharedPanel.t chain the way index-shell does. A dictionary
+    // edit that drops {ago} fails here instead of silently shipping again.
+    const dictSb = buildSandbox({ storage: { td_shell_designer_draft: JSON.stringify(draft) } });
+    dictSb.sandbox.window.__tdWeatherService = { getWeatherData: function () { return wData; } };
+    dictSb.sandbox.window.atDeriveTripOverdue = function () { return { minsPast: 135, label: '2h 15m' }; };
+    vm.runInContext(i18nDictSrc
+      .replace(/^\s*export\s+default\s+TD_ATTR_BRIDGE_DICT;\s*$/m, 'globalThis.__TD_DICT = TD_ATTR_BRIDGE_DICT;'),
+      dictSb.sandbox);
+    dictSb.sandbox.window.globalT = function (key) {
+      const entry = dictSb.sandbox.__TD_DICT.en[key];
+      return (typeof entry === 'string' && entry) ? entry : key;
+    };
+    dictSb.sandbox.window._sharedPanel = { t: function (key, fallback) {
+      const v = dictSb.sandbox.window.globalT(key);
+      return (v && v !== key) ? v : (fallback || key);
+    } };
+    vm.runInContext(stripEsm(mjsSrc), dictSb.sandbox);
+    const dictSlot = buildMockSlot();
+    dictSb.sandbox.window.mountActiveTripFull(dictSlot, { state: 'active' });
+    t.assert(dictSlot._innerHTML.indexOf('Trip planned end passed 2h 15m') !== -1
+      && dictSlot._innerHTML.indexOf('{ago}') === -1,
+      'the catalog copy itself fills {ago} through globalT → _sharedPanel.t');
   });
 
   // User request: the widget shows real trip-summary info — pre-deploy it
@@ -4058,12 +4158,35 @@ async function runTests() {
     t.assert(head.indexOf('br-card-toggle') !== -1,
       'and it is a SIBLING of the collapse toggle, not nested inside it');
 
-    t.assert(/<span aria-hidden="true">\u26C5<\/span>/.test(src) || src.indexOf('\u26C5') !== -1,
-      'the glyph is sun-behind-cloud U+26C5 — the weather family U+1F321-U+1F32C is text-default and banned in a button');
+    // User request: "the refresh button needs to look like a refresh icon".
+    // The cloud it wore said WEATHER in a control that re-FETCHES, and
+    // duplicated the card title's own cloud chip two spans to its left.
+    const refreshSeam = strip(src.slice(src.indexOf('function _atfCondRefreshHtml'), src.indexOf('function _atfCondOpenForecastHtml')));
+    t.assert(/_atfIcon\('svgRefresh'/.test(refreshSeam),
+      'the glyph is the registry\'s REFRESH mark (UL_ICONS.svgRefresh) — the same one the designer\'s env head wears');
+    t.assert(refreshSeam.indexOf('\u26C5') === -1,
+      'and no cloud stands in for the action any more (the refresh seam is weather-free)');
     t.assert(/widget\.forecastFull\.refresh/.test(src),
       'label + title reuse the existing bilingual key (no hardcoded English)');
 
-    const wire = strip(src.slice(src.indexOf('function _wireAtfCondRefresh'), src.indexOf('function _wireAtfCardToggles')));
+    // User request: a SECOND head control that opens the Weather full widget.
+    const openSeam = strip(src.slice(src.indexOf('function _atfCondOpenForecastHtml'), src.indexOf('function _atfConditionsCardHtml')));
+    t.assert(/_atfIcon\('svgForecast'/.test(openSeam),
+      'the open-forecast button wears the registry\'s forecast mark, distinct from the card\'s cloud chip');
+    t.assert(/_atfCondRefreshAvailable\(draft\)/.test(openSeam) === false,
+      'opening the panel is always meaningful — it is NOT gated on the can-we-fetch predicate');
+    t.assert(/globalOpenWidgetFullPanel\('Forecast'\)/.test(openSeam),
+      'the click opens the Forecast full widget through the shell seam');
+    t.assert(/globalRightInspector/.test(openSeam) && /mountForecastFull/.test(openSeam),
+      'with the inspector adapter as the fallback (the shape ForecastWidget\'s own card tap uses)');
+    t.assert(/_atfCondOpenForecastHtml\(\)/.test(src.slice(src.indexOf('class="atf-cond-head-right"'), src.indexOf('class="atf-cond-head-right"') + 900)),
+      'and the control sits in the same head row, beside the refresh + collapse controls');
+    t.assert(/widget\.activeTrip\.conditions\.openForecast/.test(src),
+      'its label is a dictionary key, never hardcoded English');
+
+    const wire = strip(src.slice(src.indexOf('function _wireAtfCondHeadTools'), src.indexOf('function _wireAtfCardToggles')));
+    t.assert(/data-atf-cond-open/.test(wire) && /_atfOpenForecastPanel\(\)/.test(wire),
+      'the head wiring pass covers the open-forecast button too (ONE pass, no control left deaf)');
     t.assert(/tdFetchRealForecast\(null,\s*st,\s*true\)/.test(wire),
       'the click calls the SHARED fetch with forceRefresh=true');
     t.assert(!/tdFetchRealForecast\(null,\s*st\s*\)/.test(wire),
@@ -4076,19 +4199,105 @@ async function runTests() {
     // Wired on mount AND after the late-weather re-render, which replaces the
     // slot's innerHTML — a fresh button with no listener is how the day pills and
     // both collapse controls already bit us.
-    t.assert((src.match(/_wireAtfCondRefresh\(/g) || []).length >= 3,
+    t.assert((src.match(/_wireAtfCondHeadTools\(/g) || []).length >= 3,
       'wired on mount, from the toggle pass, and after the late-weather re-render');
 
     // Every new user-facing string must exist in BOTH locales.
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     for (const k of ['widget.activeTrip.conditions.refreshed',
       'widget.activeTrip.conditions.refreshFailed',
-      'widget.activeTrip.conditions.refreshUnavailable']) {
+      'widget.activeTrip.conditions.refreshUnavailable',
+      'widget.activeTrip.conditions.openForecast']) {
       const en = dict.indexOf("'" + k + "': '");
       const es = dict.indexOf("'" + k + "': '", en + 1);
       t.assert(en !== -1, k + ' has an entry');
       t.assert(es !== -1, k + ' has a SECOND entry (the es block)');
     }
+  });
+
+  // User request: the head's new forecast button must actually OPEN the
+  // Forecast full widget — a control that names a destination and does nothing
+  // is the defect class this file already guards for the refresh. Driven through
+  // the real wiring pass, with the button registered on the slot mock the same
+  // way the status card's Open-full-map test drives its delegated control.
+  await tester.group('Conditions head: the forecast button opens the Forecast full widget', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        td_shell_designer_draft: JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 2,
+          startDate: new Date(Date.now() + 86400000).toISOString(),
+        }),
+      },
+    });
+    const opens = [];
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opens.push(name); return true; };
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: 12, condition: 'Clear', rain: 0, wind: 9 }, days: [] };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    const btn = {
+      _handlers: {},
+      addEventListener: function (type, fn) { this._handlers[type] = fn; },
+      fire: function (type) {
+        if (this._handlers[type]) this._handlers[type]({ stopPropagation: function () {}, preventDefault: function () {} });
+      },
+    };
+    slot._all['[data-atf-cond-open]'] = [btn];
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+
+    t.assert(slot._innerHTML.indexOf('data-atf-cond-open="1"') !== -1,
+      'the Conditions head ships the open-forecast button');
+    t.assert(slot._innerHTML.indexOf('Open full forecast') !== -1,
+      'and it carries its accessible name + tooltip');
+    btn.fire('click');
+    t.assert(opens.length === 1 && opens[0] === 'Forecast',
+      'one click opens the Forecast full widget through the shell seam (got: ' + JSON.stringify(opens) + ')');
+
+    // The FALLBACK is product code too: a shell that never published
+    // `globalOpenWidgetFullPanel` must still get the panel, through the same
+    // right-inspector adapter ForecastWidget's own card tap registers.
+    const fb = buildSandbox({
+      storage: {
+        td_shell_designer_draft: JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 2,
+          startDate: new Date(Date.now() + 86400000).toISOString(),
+        }),
+      },
+    });
+    const mounted = [];
+    const panels = {};
+    fb.sandbox.window.globalRightInspector = {
+      getPanel: function (id) { return panels[id] || null; },
+      registerPanel: function (id, panel) { panels[id] = panel; },
+      mountPanel: function (id) { mounted.push(id); },
+    };
+    let forecastMounts = 0;
+    fb.sandbox.window.mountForecastFull = function () { forecastMounts += 1; };
+    fb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 12, condition: 'Clear', rain: 0, wind: 9 }, days: [] }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), fb.sandbox);
+    const fbSlot = buildMockSlot();
+    const fbBtn = {
+      _handlers: {},
+      addEventListener: function (type, fn) { this._handlers[type] = fn; },
+      fire: function (type) {
+        if (this._handlers[type]) this._handlers[type]({ stopPropagation: function () {}, preventDefault: function () {} });
+      },
+    };
+    fbSlot._all['[data-atf-cond-open]'] = [fbBtn];
+    fb.sandbox.window.mountActiveTripFull(fbSlot, { state: 'active' });
+    fbBtn.fire('click');
+    t.assert(mounted.length === 1 && mounted[0] === 'ForecastFull',
+      'without the shell seam the click mounts ForecastFull in the right inspector (got: ' + JSON.stringify(mounted) + ')');
+    t.assert(typeof panels.ForecastFull === 'object' && typeof panels.ForecastFull.mount === 'function',
+      'and it registers the inspector adapter once (mount delegates to mountForecastFull)');
+    panels.ForecastFull.mount({});
+    t.assert(forecastMounts === 1, 'the registered adapter mounts the real Forecast full widget');
   });
 
   // A payload that never arrived is a STATE. Both AT conditions renderers used

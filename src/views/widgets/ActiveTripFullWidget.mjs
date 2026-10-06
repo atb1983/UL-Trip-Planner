@@ -67,12 +67,22 @@ function _fmtElev(v) {
 
 // i18n (established in-shell pattern — window._sharedPanel.t wraps
 // window.globalT against TD_ATTR_BRIDGE_DICT; falls back to the English
-// fallback string when the helper isn't wired).
+// fallback string when the helper isn't wired). `vars` fills the dictionary's
+// {placeholder} slots: window.globalT is a LOOKUP only (js/i18n-dict.mjs), so
+// a note that names a value (the overdue duration, the forecast horizon)
+// MUST interpolate here or it ships the literal token.
 var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
-var _t = function _t(key, fallback) {
-  if (typeof _S.t === 'function') return _S.t(key, fallback || key);
-  return fallback || key;
-}
+var _t = function _t(key, fallback, vars) {
+  var s = (typeof _S.t === 'function') ? _S.t(key, fallback || key) : (fallback || key);
+  if (vars && typeof s === 'string') {
+    for (var vk in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+        s = s.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+  }
+  return s;
+};
 
 function _getDraft() {
   try {
@@ -861,14 +871,16 @@ function _injectActiveTripStyles() {
     '.atf-cond-empty { padding:10px 12px; text-align:center; }' +
     '.atf-cond-empty-msg { font-size:11px; color:var(--text-secondary, #94a3b8); }' +
     '.atf-cond-empty-hint { margin-top:4px; font-size:10px; color:var(--text-tertiary, #64748b); }' +
-    // The Conditions head's ↻. Sized and spaced like the head's other controls
-    // (`br-card-toggle` is a 22×22 chevron in the same row), and it is a sibling
-    // of the day label — not a child of it — so clicking it cannot be read as a
-    // click on the day.
+    // The Conditions head's two tools — ↻ refresh and the forecast chart that
+    // opens the full Forecast widget. One box style, so they read as a pair of
+    // actions rather than two unrelated marks: sized and spaced like the head's
+    // other controls (`br-card-toggle` is a 22×22 chevron in the same row), and
+    // siblings of the day label — not children of it — so a click on one cannot
+    // be read as a click on the day.
     '.atf-cond-head-right { display:inline-flex; align-items:center; gap:6px; }' +
-    '.atf-cond-refresh { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; min-height:22px; padding:0; border-radius:7px; border:1px solid rgba(255, 255, 255, 0.1); background:rgba(255, 255, 255, 0.03); color:var(--text-secondary, #94a3b8); font-family:inherit; font-size:12px; line-height:1; cursor:pointer; }' +
-    '.atf-cond-refresh:hover { background:rgba(255, 255, 255, 0.08); color:#fff; }' +
-    '.atf-cond-refresh:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '.atf-cond-refresh, .atf-cond-open { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; min-height:22px; padding:0; border-radius:7px; border:1px solid rgba(255, 255, 255, 0.1); background:rgba(255, 255, 255, 0.03); color:var(--text-secondary, #94a3b8); font-family:inherit; font-size:12px; line-height:1; cursor:pointer; }' +
+    '.atf-cond-refresh:hover, .atf-cond-open:hover { background:rgba(255, 255, 255, 0.08); color:#fff; }' +
+    '.atf-cond-refresh:focus-visible, .atf-cond-open:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
     // In-flight: the control reports the outcome rather than sitting inert. The
     // glyph holds its box (no reflow) and only spins.
     '.atf-cond-refresh[data-busy="1"] { cursor:progress; opacity:.7; }' +
@@ -1566,8 +1578,74 @@ function _atfCondRefreshHtml(draft) {
      on every future reader of `lbl`. `audit:attr-escaping` reads it the same way
      — it credits the escape it can SEE at the attribute and nothing else. */
   var lbl = _t('widget.forecastFull.refresh', 'Refresh forecast');
+  /* The glyph is the registry's REFRESH mark (`UL_ICONS.svgRefresh`), not the
+     cloud (user request: "the refresh button needs to look like a refresh
+     icon"). The cloud said WEATHER in a control that re-FETCHES, so the one
+     affordance in the head that acts on the payload wore the glyph of the
+     subject instead of the action — and it duplicated the card title's own
+     cloud chip two spans to its left. `svgRefresh` is what the designer's env
+     head wears for the same action, so the two refresh controls now agree.
+     The span stays (the busy state spins it): `[data-busy="1"] > span`.
+     Fallback is ↻ U+21BB — a symbol-block glyph, not a pictograph, so a
+     missing registry costs the button its shape, never a boxed hex code. */
   return '<button type="button" class="atf-cond-refresh" data-atf-cond-refresh="1"'
-    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">⛅</span></button>';
+    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">'
+    + _atfIcon('svgRefresh', '↻') + '</span></button>';
+}
+
+/**
+ * The head's SECOND tool: open the Forecast full widget in the right panel
+ * (user request). The card states the conditions; this is how you go deeper
+ * than the card — the same two-step route the Forecast widget's own card tap
+ * and the active-trip hero's weather chip use: `globalOpenWidgetFullPanel`
+ * first (the shell's registry, which resolves the ForecastFull variant), then
+ * the inspector adapter for a shell that never published that seam.
+ *
+ * NOT gated on `_atfCondRefreshAvailable`: that predicate answers "is there an
+ * internet forecast to FETCH", and a refresh that cannot fetch is a control
+ * that lies. Opening the panel is always meaningful — it carries the demo /
+ * cached readings and the API-key setup too, which is exactly what the empty
+ * state above needs. So it ships in BOTH heads.
+ *
+ * Glyph: `UL_ICONS.svgForecast` — the registry's detail-view mark, documented
+ * for precisely this position ("a chart reads as 'the whole forecast' next to
+ * ↻ refresh and a ▾ collapse chevron"). Deliberately NOT the card title's
+ * cloud again: two identical marks in one row read as decoration, not as two
+ * different controls.
+ */
+function _atfCondOpenForecastHtml() {
+  var lbl = _t('widget.activeTrip.conditions.openForecast', 'Open full forecast');
+  return '<button type="button" class="atf-cond-open" data-atf-cond-open="1"'
+    + ' aria-label="' + _esc(lbl) + '" title="' + _esc(lbl) + '"><span aria-hidden="true">'
+    + _atfIcon('svgForecast', '📈') + '</span></button>';
+}
+
+/**
+ * Open the Forecast full widget (the target `_atfCondOpenForecastHtml`'s button
+ * promises). ONE owner for the route: the widget's two panes and both card
+ * render passes call this, and it delegates to the shell seam rather than
+ * mounting anything of its own — if neither seam answers, the click reports
+ * nothing rather than pretending a panel opened.
+ */
+function _atfOpenForecastPanel() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { if (window.globalOpenWidgetFullPanel('Forecast')) return true; } catch (_) { /* fall through */ }
+    }
+    var insp = window.globalRightInspector;
+    if (insp && typeof insp.mountPanel === 'function' && typeof window.mountForecastFull === 'function') {
+      if (typeof insp.getPanel !== 'function' || !insp.getPanel('ForecastFull')) {
+        insp.registerPanel('ForecastFull', {
+          mount: function (slot, props) { window.mountForecastFull(slot, props || {}); },
+          unmount: function (slot) { if (typeof window.unmountForecastFull === 'function') window.unmountForecastFull(slot); }
+        });
+      }
+      insp.mountPanel('ForecastFull');
+      return true;
+    }
+  } catch (_) { /* pre-boot / a shell without the seam: the click is a no-op */ }
+  return false;
 }
 
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
@@ -1600,10 +1678,11 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
         + '</div>';
       return '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
         + '<div class="atf-card-head">'
-        + '<span class="atf-card-title"><span class="atf-chip" aria-hidden="true">' + _atfIcon('svgCloudSun', '⛅') + '</span> '
+        + '<span class="atf-card-title"><span class="atf-chip" aria-hidden="true">⛅</span> '
         + _esc(_t('widget.activeTrip.conditions.title', 'Conditions')) + '</span>'
         + '<span class="atf-cond-head-right">'
         + _atfCondRefreshHtml(draft)
+        + _atfCondOpenForecastHtml()
         + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="'
         + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="'
         + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
@@ -1738,11 +1817,14 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     if (live) { titleKey = 'widget.activeTrip.conditions.liveTitle'; titleFb = 'Live Conditions'; }
     else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
     else { titleKey = 'widget.activeTrip.conditions.title'; titleFb = 'Conditions'; }
-    // The clipboard branch keeps its plain 📋: U+1F4CB is outside the
-    // text-default weather family this change is about, and the registry has no
-    // clipboard glyph to migrate it to — asking for 'svgClipboard' would have
-    // silently returned the fallback forever, which reads like it worked.
-    var headIco = recap ? '📋' : _atfIcon('svgCloudSun', '⛅');
+    // Both branches are EMOJI, and both are deliberate: the siblings on this
+    // surface already are (🧭 Trip Status, 🟢 Go/No-Go, 📓 Quick Log, 📋
+    // Recap), so a weather chip drawn as a stroke icon read as a different
+    // language in the same column. `⛅` is U+26C5 SUN BEHIND CLOUD — the same
+    // mark the registry glyph draws (sun rays behind a cloud), and it needs no
+    // variation selector, so it renders from the platform colour font with no
+    // selector to forget.
+    var headIco = recap ? '📋' : '⛅';
     // The per-day pills belong to THIS card (user request): they narrow the
     // readings below them, so rendering them as a sibling row above the card
     // read like they filtered the whole tab. Rendered from the same canonical
@@ -1758,6 +1840,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
         + '<span class="atf-cond-head-right">'
           + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
           + _atfCondRefreshHtml(draft)
+          + _atfCondOpenForecastHtml()
           + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
         + '</span>'
       + '</div>'
@@ -2188,8 +2271,14 @@ function _wireAtfCondDetail(slotEl) {
 }
 
 /**
- * Wire the Conditions card head's ↻ — refetch this trip's forecast from the
- * internet.
+ * Wire the Conditions card head's two tools: ↻ (refetch this trip's forecast
+ * from the internet) and the forecast chart (open the Forecast full widget in
+ * the right panel).
+ *
+ * ONE wiring pass for the head, not one per control: both buttons are re-drawn
+ * by the same re-renders, so a second function would need the same three call
+ * sites kept in step — and the next control added to this head would need a
+ * fourth. The refresh half:
  *
  * It calls the SHARED fetch (`tdFetchRealForecast`) with forceRefresh=true, which
  * is the whole point: that seam throttles a repeat fetch for the same place
@@ -2206,10 +2295,28 @@ function _wireAtfCondDetail(slotEl) {
  * `window.__tdForecastError` on a fetch that produced nothing and clears it when
  * an answer lands, so the busy state is released on every path and a failure
  * says so — this card has no error strip of its own to carry it.
+ *
+ * The open-forecast half has no state to report: it either opens the panel
+ * (the shell seam answers) or does nothing, and it deliberately says nothing —
+ * a toast for a panel that failed to open would be a second, worse copy of a
+ * failure the user can see for themselves.
  */
-function _wireAtfCondRefresh(slotEl) {
+function _wireAtfCondHeadTools(slotEl) {
   try {
     if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var openBtns = slotEl.querySelectorAll('[data-atf-cond-open]') || [];
+    for (var o = 0; o < openBtns.length; o++) {
+      (function (btn) {
+        if (!btn || typeof btn.addEventListener !== 'function') return;
+        btn.addEventListener('click', function (ev) {
+          // Nested inside a clickable card, like the refresh control: without
+          // this the panel opens AND the card's own activation fires.
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          _atfOpenForecastPanel();
+        });
+      })(openBtns[o]);
+    }
     var btns = slotEl.querySelectorAll('[data-atf-cond-refresh]') || [];
     for (var i = 0; i < btns.length; i++) {
       (function (btn) {
@@ -2273,9 +2380,10 @@ function _wireAtfCardToggles(slotEl) {
   // ...and the Conditions card's own inner detail disclosure, which the card
   // control above leaves alone (a different level, its own key).
   _wireAtfCondDetail(slotEl);
-  // ...and the head's forecast refresh, wired alongside them for the same reason
-  // (every re-render hands us a fresh set of buttons).
-  _wireAtfCondRefresh(slotEl);
+  // ...and the head's tools (↻ refresh + open the full forecast), wired
+  // alongside them for the same reason (every re-render hands us a fresh set of
+  // buttons).
+  _wireAtfCondHeadTools(slotEl);
   // The Quick Log card takes the same toggle (user request). Its own key, so a
   // user who keeps the moments open and dismisses the summary cards gets back
   // exactly what they set, per card.
@@ -4596,9 +4704,10 @@ function mountActiveTripFull(slotEl, props) {
           // no card class and a button with no listener, so a user who had
           // collapsed the detail would watch the re-render hand it back open.
           _wireAtfCondDetail(condSlot);
-          // The head's ↻ rides along, or a late fill leaves a button with no
-          // listener — same reason as the card toggle and the day pills above.
-          _wireAtfCondRefresh(condSlot);
+          // The head's tools (↻ refresh + open the full forecast) ride along,
+          // or a late fill leaves a button with no listener — same reason as the
+          // card toggle and the day pills above.
+          _wireAtfCondHeadTools(condSlot);
           // ...and its day pills: the row is drawn INSIDE that card, so the
           // same re-render left the All / D1 / D2 buttons deaf (user report).
           _wireAtfDayPills(slotEl, props);
