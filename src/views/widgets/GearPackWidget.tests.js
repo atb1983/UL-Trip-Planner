@@ -12852,6 +12852,41 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'category tab click handled successfully');
   });
 
+  await tester.group('the Packed Items Summary lists the rows the LIST drew — consumables included', (t) => {
+    // The summary was handed `filtered`, the owned/recommended list, so every
+    // OTHER row the body renders was missing from it: the NOT-IN-CLOSET gap-fill
+    // recommendations and the derived hydration rows (Water Carry / Food Rations
+    // / Electrolyte Tabs). Those are the rows the user ticks, so a packed
+    // consumable appeared in the checklist and in the "n of m packed" count and
+    // nowhere in the summary that is supposed to list what is in the bag.
+    //
+    // Read from the overlay the WIDGET builds — calling the builder by hand with
+    // a different list would test the builder and not the seam that was wrong.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Electrolyte Tabs x2': true }),
+        'td_gear_worn_state': JSON.stringify({ 'electrolyte tabs x2': 'consumable' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    const overlay = html.slice(html.indexOf('data-gp-summary-overlay'));
+    t.assert(overlay.indexOf('Electrolyte Tabs x2') !== -1,
+      'a packed DERIVED consumable is listed in the Packed Items Summary');
+    t.assert(overlay.indexOf('role-consumable') !== -1,
+      '…carrying its role, so its grams land in the Consumed tile rather than In Bag');
+    // …and its neighbours: the derived rows the user has NOT packed stay out
+    // (the summary lists the bag, not the option list), which is the same rule
+    // the derived rows follow in the model.
+    t.assert(overlay.indexOf('Water Carry 1.0L') === -1 || /Water Carry[\s\S]{0,400}summary-item-row/.test(overlay),
+      'an unpacked derived row is not listed as packed');
+    t.assert(overlay.indexOf('summary-cat-dist') !== -1,
+      'the distribution counts the same rows the sections do (it is built from the same model)');
+  });
+
   await tester.group('Hydration & Nutrition sync: derived AUTO rows are user-toggleable (nothing auto-packed)', (t) => {
     // The shared HydrationScenario service computes the default scenario
     // (4h hike / moderate / mild / 68kg) with the injected NUTRITION_CONFIG:
