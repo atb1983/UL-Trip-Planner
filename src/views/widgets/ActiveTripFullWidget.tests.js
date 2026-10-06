@@ -4726,6 +4726,125 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'and the shared .atf-card rule keeps its own padding');
   });
 
+  await tester.group('gear checklist tab: the Gear Pack card, MOUNTED into the pane (not copied)', async (t) => {
+    // The ask: a "Gear checklist" tab carrying the Gear Pack card's own UI and
+    // functionality. The pane is a HOST that mounts the widget, so the tab and
+    // the dashboard slot are one renderer over one set of seams.
+    const sb = buildSandbox({});
+    const mounts = [];
+    sb.sandbox.window.mountGearPackWidget = function (host, props) {
+      mounts.push({ host: host, props: props });
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    // Tab wiring reads the tab strip and the pane by id; both are registered per
+    // selector by this mock, and the pane/host are what the click resolves.
+    function mkTab(name) {
+      const cls = new Set(name === 'briefing' ? ['atf-tab', 'active'] : ['atf-tab']);
+      return {
+        _cls: cls,
+        classList: {
+          add(c) { cls.add(c); },
+          remove(c) { cls.delete(c); },
+          contains(c) { return cls.has(c); },
+        },
+        addEventListener(type, fn) { if (type === 'click') this._onClick = fn; },
+        getAttribute(a) { return a === 'data-atf-tab' ? name : null; },
+        click() { if (this._onClick) this._onClick({}); },
+      };
+    }
+    function mkPane() {
+      const cls = new Set();
+      return {
+        _cls: cls,
+        classList: { add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); } },
+      };
+    }
+    const tabs = ['briefing', 'gear', 'gearcheck', 'route'].map(mkTab);
+    const panes = { briefing: mkPane(), gear: mkPane(), gearcheck: mkPane(), route: mkPane() };
+    slot._all['.atf-tab'] = tabs;
+    slot._all['.atf-tab-pane'] = Object.keys(panes).map((k) => panes[k]);
+    Object.keys(panes).forEach((k) => { slot._els['#atf-pane-' + k] = panes[k]; });
+    const host = { _tag: 'gear-check-host' };
+    slot._els['[data-atf-gear-check]'] = host;
+
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('data-atf-tab="gearcheck"') !== -1,
+      'the Gear checklist tab is in the strip');
+    t.assert(html.indexOf('id="atf-pane-gearcheck"') !== -1
+      && html.indexOf('data-atf-gear-check="1"') !== -1,
+      'the pane hosts the card');
+    // i18n (AGENTS §5.5): the label is a keyed string, both locales.
+    t.assert(mjsSrc.indexOf("_t('widget.activeTrip.tab.gearChecklist'") !== -1,
+      'the tab label resolves through the dict (no hardcoded English)');
+    t.assert((i18nDictSrc.match(/'widget\.activeTrip\.tab\.gearChecklist':/g) || []).length === 2,
+      'i18n key widget.activeTrip.tab.gearChecklist present in BOTH locales');
+    // The pane owns no copy of the pack's model — the whole card comes from the
+    // widget. A hand-rolled checklist here would be a second projection that
+    // can describe a different pack than the slot's card.
+    t.assert(html.indexOf('gp2-row') === -1 && html.indexOf('gp2-metrics') === -1,
+      'the pane renders no gear rows or tiles of its own');
+
+    // Lazy: a tab nobody opened must not cost the pack's whole projection.
+    t.assert(mounts.length === 0,
+      'the card is NOT mounted for a panel that opened on another tab');
+    // Opening the tab mounts it into the pane's host.
+    tabs.find((x) => x.getAttribute('data-atf-tab') === 'gearcheck').click();
+    t.assert(mounts.length === 1 && mounts[0].host === host,
+      'activating the tab mounts the gear card into its host');
+    t.assert(panes.gearcheck.classList.contains('active'),
+      'the pane becomes the visible one');
+    t.assert(mounts[0].props.summaryV2 === true,
+      'asked for the trip-specific v2 card (summaryV2), so the tab shows the status/metrics/rows card');
+    t.assert(mounts[0].props.compact === true && mounts[0].props.showConfirm === false,
+      'compact for a panel column, and no second Confirm CTA beside the stepper');
+    // The panel owns NONE of the card's CSS: the widget injects its stylesheet
+    // once at module load (id-guarded). The panel DOES style `.gp2-*` classes,
+    // but every one of those rules hangs off `.atf-gear-v2` — this card's own
+    // wrapper. An UNSCOPED `.gp2-` rule here would repaint the mounted card in
+    // this pane only, which is exactly the drift the mount avoids.
+    // Only CSS DECLARATIONS count, so the strings that merely read the class
+    // (a `closest('.gp2-dw')` lookup) are not mistaken for rules.
+    const gp2Css = (mjsSrc.match(/'[^']*\.gp2-[^']*\{[^']*'/g) || []).filter((r) => !/atf-gear-v2/.test(r));
+    t.assert(mjsSrc.indexOf('gp-widget-styles') === -1 && gp2Css.length === 0,
+      'every .gp2- CSS rule in the panel is scoped to .atf-gear-v2, so the mounted card keeps the widget\'s own look (unscoped: '
+        + JSON.stringify(gp2Css.slice(0, 3)) + ')');
+    // The panel's own three decisions about the mounted card are all scoped to
+    // the host: un-scoped they would restyle the dashboard slot's card or this
+    // panel's gear card.
+    t.assert(/\.atf-gear-check-host > \.widget \{[^}]*padding:0/.test(mjsSrc)
+      && /\.atf-gear-check-host \.gearpack-mini \{ display:none; \}/.test(mjsSrc),
+      'the pane neutralises the nested card chrome and drops the collapsed-state mini preview, both scoped to the host');
+
+    // No widget loader (bundle not ready): the pane is empty rather than broken.
+    const sbNo = buildSandbox({});
+    delete sbNo.sandbox.window.mountGearPackWidget;
+    vm.runInContext(stripEsm(mjsSrc), sbNo.sandbox);
+    const slotNo = buildMockSlot();
+    slotNo._all['.atf-tab'] = tabs.map((x) => mkTab('gearcheck'));
+    const paneNo = mkPane(); paneNo.classList.add('active');
+    slotNo._els['#atf-pane-gearcheck'] = paneNo;
+    slotNo._els['[data-atf-gear-check]'] = { _tag: 'host-no-loader' };
+    // No widget loader (bundle not ready): the mount degrades quietly instead
+    // of throwing out of a tab click, and the host survives for a later mount.
+    sbNo.sandbox.window.mountActiveTripFull(slotNo, {});
+    t.assert(slotNo._innerHTML.indexOf('data-atf-gear-check="1"') !== -1,
+      'a panel with no gear widget loader still mounts and keeps the pane host');
+
+    // Plugin gate: the checklist is the gear plugin's surface, so it follows the
+    // same gate as the gear tab (no plugin, no tab — never an empty tab).
+    const sbOff = buildSandbox({ storage: { plugin_gearManager: 'false' } });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
+    t.assert(slotOff._innerHTML.indexOf('data-atf-tab="gearcheck"') === -1
+      && slotOff._innerHTML.indexOf('id="atf-pane-gearcheck"') === -1,
+      'gear plugin OFF: no Gear checklist tab and no pane');
+  });
+
   return tester.report();
 }
 

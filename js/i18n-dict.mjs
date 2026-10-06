@@ -2624,6 +2624,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.openMapFailed': 'Map unavailable right now — try again in a moment.',
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
+    'widget.activeTrip.tab.gearChecklist': 'Gear checklist',
     'widget.activeTrip.status.nextStop': 'Next Stop',
     'widget.activeTrip.tab.route': 'Route & Stops',
     'widget.activeTrip.tabs.all': 'All',
@@ -8993,6 +8994,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elapsed': 'transcurrido',
     'widget.activeTrip.status.openMap': 'Abrir mapa completo',
     'widget.activeTrip.status.openMapFailed': 'El mapa no está disponible ahora mismo — inténtalo de nuevo en un momento.',
+    'widget.activeTrip.tab.gearChecklist': 'Lista de equipo',
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Próxima parada',

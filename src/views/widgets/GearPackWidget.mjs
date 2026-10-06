@@ -1496,16 +1496,79 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // dashboard version of the widget"). It also contradicted the mockup's own
   // headline state — "REQUIRED items still need to go in the bag" is advice
   // for BEFORE leaving, and the day-trip/missing states are planning states.
-  function _gpSummaryV2(slotEl) {
+  // ── THE ROWS THE CHECKLIST BODY DREW ────────────────────────────────────
+  // The plan/closet list PLUS the rows the mount PUBLISHED while rendering it:
+  // the NOT-IN-CLOSET gap-fill recommendations and the HydrationScenario-derived
+  // rows (Water Carry / Food Rations / Electrolyte Tabs). Those two families are
+  // rows of the pack — they render, they are tickable, and the "n of m packed"
+  // pair counts them — but they live in neither `lastApiResult.totalList` nor the
+  // closet, so every surface that iterated `_getGearItems()` described a smaller
+  // pack than the list above it (user: "auto elements arent showing in the summary
+  // or dead weight").
+  //
+  // The NAMES go to GearPackCore for the counters (`_setRenderedExtraRows`); these
+  // keep the row OBJECTS, because the surfaces that LIST or WEIGH them need the
+  // category, taxonomy and weight the counters never ask for. It is module-scoped
+  // on purpose: the dead-weight audit and the summary card are mounted from other
+  // entry points long after the list that described them. Deduped on the
+  // NORMALIZED name, so an extra already in the base list is never listed twice.
+  var _gpDrawnExtraRows = [];
+  function _publishDrawnExtras(rows) {
+    _gpDrawnExtraRows = (rows || []).slice();
+    _setRenderedExtraRows(_gpDrawnExtraRows);
+  }
+  function _gpDrawRows(base) {
+    var out = Array.isArray(base) ? base.slice() : [];
+    var seen = {};
+    for (var i = 0; i < out.length; i++) {
+      var it = out[i] || {};
+      var k = _normGearName(it.name || it.item || it._name || '');
+      if (k) seen[k] = true;
+    }
+    for (var e = 0; e < _gpDrawnExtraRows.length; e++) {
+      var row = _gpDrawnExtraRows[e];
+      if (!row) continue;
+      var n = (typeof row === 'string') ? row : (row.name || row.item || row._name || '');
+      if (typeof n !== 'string' || !n) continue;
+      var rk = _normGearName(n);
+      if (!rk || seen[rk]) continue;
+      seen[rk] = true;
+      out.push(row);
+    }
+    return out;
+  }
+
+  /* Which hosts get the trip-specific v2 card.
+   *
+   * The AT gear SLOT by id, or any host that asks for it with
+   * `props.summaryV2` — which is how the Active Trip FULL widget's "Gear
+   * checklist" tab gets this exact card inside its own pane. The tab cannot use
+   * the slot id: that element already exists on the Active Trip view, and two
+   * elements sharing an id would bind this widget to whichever came first.
+   *
+   * The alternative — rebuilding the v2 model in the panel — would be a SECOND
+   * copy of the pack's strategy projection (the draw list, the gap-fill scan, the
+   * one-per-layer picks), and every one of those copies is a surface that can
+   * describe a different pack. This host mounts the widget instead, so the card
+   * in the tab and the card in the slot are the same renderer reading the same
+   * seams.
+   */
+  function _gpSummaryV2(slotEl, props) {
+    if (props && props.summaryV2 === true) return true;
     return !!(slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at');
   }
 
   function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems) {
+    // The tiles and the v2 status card total the pack, so they read the rows the
+    // LIST drew — not `_getGearItems()` alone, which left the gap-fill and
+    // derived rows out of every number on this card (user: "auto elements arent
+    // showing in the summary").
+    var drawItems = _gpDrawRows(allItems);
     var baseG = 0, wornG = 0, consG = 0, totalG = 0;
     var totalCount = 0, packedCount = 0;
     var wornState = _getWornState();
-    for (var i = 0; i < (allItems || []).length; i++) {
-      var it = allItems[i];
+    for (var i = 0; i < drawItems.length; i++) {
+      var it = drawItems[i];
       if (!it) continue;
       // THE weight seam. This site used the raw read, which ignores the user's
       // typed override AND the engine estimate — so a weightless owned row
@@ -1553,9 +1616,9 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     // other surface keeps the v1 metric tiles + category chips.
     var metaTxt, metaCls, bodyHtml;
     var cardCls = 'at-card widget gp-card gp-summary-card';
-    if (_gpSummaryV2(slotEl)) {
+    if (_gpSummaryV2(slotEl, props)) {
       var v2m = buildGearPackSummaryV2Model({
-        allItems: allItems, packed: packed, wornState: wornState,
+        allItems: drawItems, packed: packed, wornState: wornState,
         missingItems: missingItems || [], draft: draft, progress: progress,
         isDayTrip: !_isOvernightTrip(draft), t: _tGp
       });
@@ -2211,7 +2274,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     for (var uk in used) {
       if (Object.prototype.hasOwnProperty.call(used, uk)) usedKeys[_normGearName(uk)] = used[uk];
     }
-    var list = (_getGearItems() || []).slice();
+    // The audit is about what the trip CARRIED, so it reads the SAME rows the
+    // checklist body drew (`_gpDrawRows`) rather than the plan/closet union: a
+    // derived hydration row is part of the pack, and it used to be missing from
+    // this tab entirely (user: "auto elements arent showing in ... dead weight").
+    var list = _gpDrawRows(_getGearItems());
     var ghostRows = _getGhostPacked() || {};
     var listed = {};
     for (var li = 0; li < list.length; li++) {
@@ -3480,7 +3547,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // nothing instead of from the layer the row was painted with.
       if (mRowName) _renderedExtra.push(mItem);
     }
-    _setRenderedExtraRows(_renderedExtra);
+    _publishDrawnExtras(_renderedExtra);
 
     // ALWAYS render the canonical main categories (GearTaxonomy ORDER) even
     // when empty (user request: "always show all the main categories, no
@@ -3555,7 +3622,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         if (!hdup) _renderedExtra.push(hr);
       }
     } catch (_) { /* scenario math is best-effort — the pack renders without it */ }
-    _setRenderedExtraRows(_renderedExtra);
+    _publishDrawnExtras(_renderedExtra);
 
     var mustCount = 0, autoCount = 0;
     for (var bi = 0; bi < filtered.length; bi++) {
@@ -4021,14 +4088,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var _gpFocusKey = _gpCaptureFocusKey(slotEl);
 
     slotEl.innerHTML = html;
-    // The pack summary's Copy Checklist action (shared builder,
+    // The pack summary's Export PDF action (shared builder,
     // `GearPackRender._wirePackSummaryActions`). Bound on the OVERLAY itself,
     // not the card: the overlay is teleported to <body> when it opens, and a
     // listener on the node travels with it, so the action keeps working in
-    // modal position without a second binding.
+    // modal position without a second binding. The rows are handed over with the
+    // binding — the same list the modal above was built from — so the exported
+    // document states the pack the user is looking at.
     try {
       var gpSumOv = _findSummaryOverlay(slotEl);
-      if (gpSumOv) _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary' });
+      if (gpSumOv) _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary', gear: _summaryRows });
     } catch (_) {}
     _gpRestoreFocusKey(slotEl, _gpFocusKey);
     _syncUsedControls(slotEl, packed, confirmState);

@@ -12887,6 +12887,89 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the distribution counts the same rows the sections do (it is built from the same model)');
   });
 
+  await tester.group('Derived hydration rows reach the summary card AND the dead-weight audit', (t) => {
+    // User: "auto elements arent showing in the summary or dead weight".
+    //
+    // The derived rows (Water Carry / Food Rations / Electrolyte Tabs) are
+    // published by the mount as the rows the checklist body DREW. These two
+    // surfaces read that ONE collection now; they used to read
+    // `_getGearItems()` — the plan ∪ the closet, which holds none of them — so a
+    // derived row the user had packed (and then flagged unused) was missing from
+    // the summary's totals and from the audit that exists to name it.
+    const livePack = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true }),
+      'td_gear_used_state': JSON.stringify({ 'water carry 1.0l': false }),
+    };
+
+    // (a) The Active Trip summary card. No plan and an empty closet, so the
+    //     derived rows ARE this pack — the exact shape that rendered an empty
+    //     summary over a filled checklist.
+    //
+    //     This card states a row's ROLE as its section header + its tag
+    //     (Packed / Worn / Consumables), not with the plan badge, so what it
+    //     has to show is the row itself and the weight it contributed.
+    const sb = buildSandbox({ gear: [], noLastApiResult: true, storage: livePack });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const atSlot = buildMockSlot();
+    atSlot.id = 'slot-gearpack-at';
+    sb.sandbox.window.mountGearPackWidget(atSlot, {});
+    const v2 = atSlot._innerHTML;
+    t.assert(v2.indexOf('gp-summary-card--v2') !== -1,
+      'the AT slot still renders the v2 summary card');
+    t.assert(v2.indexOf('Water Carry 1.0L') !== -1 && v2.indexOf('Electrolyte Tabs x2') !== -1,
+      'the packed DERIVED rows are listed by the summary card');
+    // …as ROWS of the pack: the row markup carries the name span, its role tag
+    // and the weight that row added to the tiles, so neither name above can be
+    // dangling text in a heading.
+    t.assert(/gp2-sec-h">Consumables[\s\S]{0,40}?gp2-row"><span class="ico"[^>]*>[\s\S]{0,40}?<span class="name">Water Carry 1\.0L<\/span>[\s\S]{0,120}?<span class="wt">1\.00 kg<\/span>/.test(v2),
+      '…as rows of the pack, with their own role and weight, not dangling text');
+    t.assert(/gp2-row"><span class="ico"[^>]*>[\s\S]{0,40}?<span class="name">Electrolyte Tabs x2<\/span>[\s\S]{0,120}?<span class="wt">10 g<\/span>/.test(v2),
+      '…and the small derived row is weighed too, not summarised as 0 g');
+
+    // (a2) The Packed Items Summary — the modal behind the checklist footer's
+    //      export action, and the surface the user means by "the summary". It
+    //      is the ONE that paints the plan badge (see `_packedRowBadges`), so
+    //      the rename is asserted here: the summary names the plan the amounts
+    //      came from instead of saying AUTO.
+    const sumSb = buildSandbox({ gear: [], noLastApiResult: true, storage: {
+      'td_gear_pack_strategy': livePack['td_gear_pack_strategy'],
+      'td_shell_designer_draft': livePack['td_shell_designer_draft'],
+      'td_gear_checklist': livePack['td_gear_checklist'],
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sumSb.sandbox);
+    const sumSlot = buildMockSlot();
+    sumSb.sandbox.window.mountGearPackWidget(sumSlot);
+    const sumHtml = sumSlot._innerHTML;
+    const overlay = sumHtml.slice(sumHtml.indexOf('data-gp-summary-overlay'));
+    t.assert(overlay.indexOf('Water Carry 1.0L') !== -1 && overlay.indexOf('Electrolyte Tabs x2') !== -1,
+      'the Packed Items Summary lists the packed derived rows');
+    t.assert(overlay.indexOf('Hydration / Nutrition') !== -1,
+      '…wearing the renamed plan badge');
+    t.assert(overlay.indexOf('>AUTO<') === -1,
+      '…with the old AUTO wording gone from the summary');
+
+    // (b) The dead-weight audit, mounted from the same live pack. It opens on
+    //     Dead Weight because the trip is active.
+    const dwSb = buildSandbox({ gear: [], noLastApiResult: true, storage: livePack });
+    const dwMd = buildModalDoc();
+    dwSb.sandbox.document = dwMd.document;
+    vm.runInContext(stripEsm(mjsSrc), dwSb.sandbox);
+    const dwSlot = buildMockSlot();
+    dwSb.sandbox.window.mountGearPackWidget(dwSlot, { showConfirm: true });
+    dwSb.sandbox.window.gearPackOpenEditModal(dwSlot, { showConfirm: true });
+    const dwOv = dwMd.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const dwMain = dwOv ? dwOv.querySelector('[data-gp-em-main]') : null;
+    const dwHtml = String((dwMain && dwMain._innerHTML) || '');
+    t.assert(!!dwMain, 'the edit modal mounted its main canvas');
+    t.assert(dwHtml.indexOf('data-gp-dw-row="Water Carry 1.0L"') !== -1,
+      'the dead-weight audit LISTS the derived row the user flagged unused');
+    t.assert(dwHtml.indexOf('Hydration / Nutrition') !== -1,
+      '…carrying the plan badge, so the reader can tell where that row came from');
+  });
+
   await tester.group('Hydration & Nutrition sync: derived AUTO rows are user-toggleable (nothing auto-packed)', (t) => {
     // The shared HydrationScenario service computes the default scenario
     // (4h hike / moderate / mild / 68kg) with the injected NUTRITION_CONFIG:
@@ -12937,10 +13020,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(secToChips.indexOf('</div></div></div></div><div class="gp-item') === -1,
       'no derived row falls out of its section into flatRows (same indentation)');
 
-    // AUTO badge — each derived row carries it twice (row badge + the
-    // detail-popover badge), so 3 rows × 2 = 6.
-    t.assert((html.match(/gp-badge-auto[^>]*>AUTO<\/span>/g) || []).length === 6,
-      'all three derived rows carry the cyan AUTO badge (row + detail popover)');
+    // The plan badge — each derived row carries it twice (row badge + the
+    // detail-popover badge), so 3 rows × 2 = 6. It NAMES the plan the amounts
+    // come from instead of saying AUTO (user: "rename the badge from auto to
+    // Hydration / nutrition").
+    t.assert((html.match(/gp-badge-auto[^>]*>Hydration \/ Nutrition<\/span>/g) || []).length === 6,
+      'all three derived rows carry the cyan "Hydration / Nutrition" badge (row + detail popover)');
+    t.assert(html.indexOf('>AUTO<') === -1,
+      'the old AUTO wording is gone from the pack rows');
     t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 3,
       'derived rows are marked data-gp-derived-hydration for hover highlight');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
@@ -14418,9 +14505,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // The gate is the SLOT alone, and it must not re-add the deploy phase:
     // the AT mounts this card before globalDeployMission() writes
     // tripState:'active', so requiring the phase left the card unreachable.
-    t.assert(/function _gpSummaryV2\(slotEl\)/.test(mjsSrc)
+    t.assert(/function _gpSummaryV2\(slotEl, props\)/.test(mjsSrc)
       && /slotEl\.id === 'slot-gearpack-at'/.test(mjsSrc),
       'the v2 gate is the AT gear slot');
+    // …or any host that asks for it, which is how the Active Trip FULL widget's
+    // "Gear checklist" tab gets this card in its pane. It cannot borrow the slot
+    // id: that element already exists on the Active Trip view.
+    t.assert(/props\.summaryV2 === true/.test(mjsSrc)
+      && /_gpSummaryV2\(slotEl, props\)/.test(mjsSrc),
+      'a host may opt in with props.summaryV2, so the tab can mount this card without a duplicate id');
     (function () {
       const g0 = mjsSrc.indexOf('function _gpSummaryV2(');
       const g1 = mjsSrc.indexOf('\n  }', g0);
@@ -14510,18 +14603,18 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the mounted widget can resolve a decorated checklist key for a future toggle');
   });
 
-  await tester.group('Pack summary: Copy Checklist is in the shared footer, and Print / PDF is gone', (t) => {
+  await tester.group('Pack summary: Export PDF is the shared footer action (Copy Checklist replaced)', (t) => {
     // The shared builder owns the footer actions, so the Active Trip checklist
     // summary, the Gear Weight summary and (through the same builder) every
     // other caller get them from ONE place (user report: the Active Trip
     // summary offered only "Done" — no way to take the pack list off-device).
     //
-    // Print / PDF was the second action and is REMOVED on user request: the
-    // standalone document it opened re-themed the dark modal for paper, and a
-    // placeholder (ghost) row was the half that never survived the trip. The
-    // control, its delegated branch and the document builder all went together —
-    // a print path nothing can reach is a second, untested projection of the
-    // pack list, which is the exact thing the shared builder exists to prevent.
+    // EXPORT PDF now stands where Copy Checklist stood (user request: "replace
+    // this for export PDF"). It is NOT the earlier print path returning: that one
+    // re-themed the dark modal for paper and lost the placeholder rows. The
+    // document is the canonical `PrintExport.openGearPdf`, rendered from the rows
+    // the modal was built with, and `loadMap: true` adds the Pack Load Map as a
+    // second page — one off-device action, one document owner.
     const sb = buildSandbox();
     const items = [
       { _name: 'Trail Sandals', name: 'Trail Sandals', category: 'Footwear', weight: 420, weightType: 'carry' },
@@ -14530,88 +14623,87 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const packed = { 'Trail Sandals': true, 'Puffy Jacket': true };
     const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
 
-    t.assert(html.indexOf('data-gp-summary-copy') !== -1,
-      'the shared summary footer carries a Copy Checklist control');
-    t.assert(html.indexOf('data-gp-summary-print') === -1 && html.indexOf('Print / PDF') === -1,
-      'and carries NO Print / PDF control (removed on user request)');
+    t.assert(html.indexOf('data-gp-summary-pdf') !== -1 && html.indexOf('Export PDF') !== -1,
+      'the shared summary footer carries an Export PDF control');
+    t.assert(html.indexOf('data-gp-summary-copy') === -1 && html.indexOf('Copy Checklist') === -1,
+      'and carries NO Copy Checklist control (replaced on user request)');
+    t.assert(/aria-label="Export this pack list as a PDF"/.test(html),
+      'the control carries an accessible name, not just its glyph');
     t.assert(/<div class="summary-modal-footer"><div style="display:flex; gap:8px;">/.test(html),
       'the actions sit in the footer\'s left action group, not after Done');
     t.assert(html.indexOf('gop-mcp-btn--primary') !== -1 && html.indexOf('>Done</button>') !== -1,
       'Done is still the primary footer action');
-    // The whole print path went with the control: no dead builder, no dead
-    // export, and no delegated branch a stale markup elsewhere could still hit.
+    // The dead copy path went with its control: no orphaned text projection and
+    // no delegated branch a stale markup elsewhere could still hit.
     const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
-    t.assert(!/data-gp-summary-print/.test(renderSrc)
-      && !/_printPackSummaryModal|_packSummaryPrintDocumentHtml/.test(renderSrc),
-      'the print wiring, the print document builder and their exports are gone with the button');
+    t.assert(!/data-gp-summary-copy/.test(renderSrc) && !/_summaryModalText/.test(renderSrc),
+      'the copy wiring and its DOM text projection are gone with the button');
+    t.assert(!/_printPackSummaryModal|_packSummaryPrintDocumentHtml/.test(renderSrc),
+      'the withdrawn per-modal print document builder is still absent');
+    t.assert(/window\.PrintExport\.openGearPdf\(gear, \{ loadMap: true \}\)/.test(renderSrc),
+      'the export is the canonical document builder, asked for the Pack Load Map page');
     // The Gear Optimizer's simulator summary keeps ITS OWN print path — a
     // separate surface with its own rows, not this modal.
     const gopSrc0 = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
     t.assert(/data-gop-print-summary/.test(gopSrc0) && /function _printPackSummary\s*\(/.test(gopSrc0),
       'the optimizer\'s separate Print / PDF is untouched');
 
-    // The copy text is projected from the SAME model the modal renders, so the
-    // clipboard can never state something the visible summary doesn't.
-    const text = sb.sandbox._packSummaryText(sb.sandbox._packSummaryModel(items, packed), 'Packed Items Summary');
-    t.assert(text.indexOf('Trail Sandals') !== -1 && text.indexOf('Puffy Jacket') !== -1,
-      'the copy payload names every packed item');
-    t.assert(text.indexOf('730') !== -1, 'the copy payload states the same total the modal shows');
-
     // Wiring: a click on the control acts, and it does NOT close the dialog (it
     // is a sibling of the close attribute, not a carrier of it).
     const bound = [];
-    const fakeModal = {
-      outerHTML: html,
-      hasAttribute: () => false,
-      removeAttribute() {}, setAttribute() {},
-      querySelector: () => ({ textContent: '\uD83C\uDF92 Packed Items Summary' }),
-      querySelectorAll: () => [],
-    };
     const fakeRoot = {
       addEventListener(type, fn) { bound.push([type, fn]); },
-      querySelector: () => fakeModal,
     };
-    sb.sandbox._wirePackSummaryActions(fakeRoot, { title: 'Packed Items Summary' });
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = (m) => toasts.push(m);
+    // The export bridge is stubbed at the boundary the module actually calls, so
+    // the assertion is about WHICH document this control opens and from WHICH
+    // rows — the two things a wrong implementation gets wrong.
+    const calls = [];
+    sb.sandbox.window.PrintExport = {
+      openGearPdf: (gear, opts) => { calls.push({ gear: gear, opts: opts }); return true; },
+    };
+    sb.sandbox._wirePackSummaryActions(fakeRoot, { title: 'Packed Items Summary', gear: items });
     t.assert(bound.length === 1 && bound[0][0] === 'click',
       'the action is bound by ONE delegated click listener on the overlay');
 
-    // The caller's model projection is the copy payload, so the clipboard text
-    // is the model the modal rendered — not a re-scrape that could disagree.
-    let copied = null;
-    const toasts = [];
-    sb.sandbox.navigator = { clipboard: { writeText: (v) => { copied = v; return Promise.resolve(); } } };
-    sb.sandbox.window.globalShowToast = (m) => toasts.push(m);
-    sb.sandbox._wirePackSummaryActions(fakeRoot, {
-      title: 'Packed Items Summary',
-      getText: () => text,
-    });
-    const handler2 = bound[bound.length - 1][1];
-    handler2({ target: { closest: (sel) => (sel === '[data-gp-summary-copy]' ? {} : null) }, preventDefault() {} });
-    t.assert(copied !== null && copied.indexOf('Trail Sandals') !== -1 && copied.indexOf('730') !== -1,
-      'clicking Copy writes the model projection (items + total) to the clipboard');
-    // A click on anything else must do nothing at all — the removed print
-    // branch used to sit on this same listener.
-    let printedAfter = 0;
-    sb.sandbox.window.print = () => { printedAfter++; };
-    handler2({ target: { closest: () => null }, preventDefault() {} });
-    t.assert(printedAfter === 0 && toasts.length === 0,
-      'an unrelated click in the modal prints nothing and copies nothing');
-    return Promise.resolve().then(function () {
-      t.assert(toasts.length === 1 && toasts[0].indexOf('copied') !== -1,
-        'a successful copy confirms with a toast');
-      // The action may not double as a close — the dialog stays open.
-      t.assert(html.indexOf('data-gp-summary-copy') < html.indexOf('gop-mcp-btn--primary'),
-        'Copy is a sibling of Done, not a carrier of its close attribute');
-      // The widget must actually bind the shared actions, or the buttons render
-      // and do nothing.
-      t.assert(/import \{[^}]*_wirePackSummaryActions[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
-        'the widget imports the shared actions wiring');
-      t.assert(/_wirePackSummaryActions\(gpSumOv/.test(mjsSrc),
-        'the widget binds the actions on the summary overlay (which teleports to <body>)');
-      const gwSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
-      t.assert(/_wirePackSummaryActions\(ov/.test(gwSrc),
-        'the gear-weight summary binds the same shared actions');
-    });
+    const handler = bound[0][1];
+    const onExport = (sel) => handler({ target: { closest: (s) => (s === sel ? {} : null) }, preventDefault() {} });
+    onExport('[data-gp-summary-pdf]');
+    t.assert(calls.length === 1, 'clicking Export PDF opens ONE document');
+    t.assert(calls.length === 1 && calls[0].gear === items,
+      '…built from the rows the modal was rendered from, not a second pack read');
+    t.assert(calls.length === 1 && calls[0].opts && calls[0].opts.loadMap === true,
+      '…and it asks for the Pack Load Map as the second page');
+    t.assert(toasts.length === 1 && toasts[0].indexOf('print dialog') !== -1,
+      'the export says how to save it as a PDF');
+
+    // A click on anything else must do nothing at all — a stale selector in the
+    // modal must never open a print window.
+    let printed = 0;
+    sb.sandbox.window.print = () => { printed++; };
+    handler({ target: { closest: () => null }, preventDefault() {} });
+    t.assert(printed === 0 && calls.length === 1 && toasts.length === 1,
+      'an unrelated click in the modal exports nothing');
+
+    // No bridge (an older shell, or the module not loaded) → the browser's own
+    // print path, so the control is never a dead end.
+    delete sb.sandbox.window.PrintExport;
+    onExport('[data-gp-summary-pdf]');
+    t.assert(printed === 1, 'without the export bridge the control falls back to window.print()');
+
+    // The action may not double as a close — the dialog stays open.
+    t.assert(html.indexOf('data-gp-summary-pdf') < html.indexOf('gop-mcp-btn--primary'),
+      'Export is a sibling of Done, not a carrier of its close attribute');
+
+    // Both callers must hand their rows over, or the export renders no pack.
+    t.assert(/import \{[^}]*_wirePackSummaryActions[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'the widget imports the shared actions wiring');
+    t.assert(/_wirePackSummaryActions\(gpSumOv, \{ title: 'Packed Items Summary', gear: _summaryRows \}\)/.test(mjsSrc),
+      'the widget binds the actions with the rows its modal rendered');
+    const gwSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
+    t.assert(/_wirePackSummaryActions\(ov, \{ title: 'Packed Items Summary', gear: stamped \}\)/.test(gwSrc),
+      'the gear-weight summary binds the same shared actions with its own rows');
   });
 
   await tester.group('every summary row names its item through the shared class vocabulary', (t) => {

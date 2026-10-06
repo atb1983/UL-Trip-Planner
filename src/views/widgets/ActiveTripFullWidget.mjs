@@ -823,6 +823,20 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; }' +
     '.atf-gear-v2 .gp2-btn-ghost { background:transparent; border-color:rgba(255,255,255,0.1); color:#94a3b8; }' +
     '.atf-gear-v2 .gp2-empty { font-size:10.5px; color:#64748b; text-align:center; padding:10px; }' +
+    // ── Gear checklist tab: the mounted card inside a pane ────────────────
+    // Three panel-side decisions, all scoped to the tab's host so nothing here
+    // can reach the dashboard slot's card or this panel's own gear card.
+    // 1. The pane IS the card surface (`.atf-card` supplies padding + border),
+    //    so the nested widget's own chrome would double it up.
+    '.atf-gear-check-host > .widget { padding:0; border:none; background:none; box-shadow:none; }' +
+    // 2. The card states its own reading ("19/19 packed" in the status block, in
+    //    the header meta and in the tiles). The mini preview is the COLLAPSED
+    //    card's one-line summary — in a pane nothing collapses, so it would be
+    //    a fourth statement of the same number.
+    '.atf-gear-check-host .gearpack-mini { display:none; }' +
+    // 3. The pane is one column of a scrolling body; the card keeps its own
+    //    internal flow instead of claiming a second scroll owner.
+    '.atf-gear-check-host > .widget { min-width:0; }' +
     // The Dead Weight hero. Once the pack is full this is what the pane is
     // ABOUT, so its weight is a hero number and the audit copy sits under it,
     // rather than a caption wedged between the status block and the tiles.
@@ -3648,6 +3662,11 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
+        // The GEAR CHECKLIST tab: the Gear Pack card itself, mounted into a pane
+        // of this panel. Same plugin gate as the gear tab — the checklist is the
+        // gear plugin's own surface, and a tab whose plugin is off must not
+        // appear at all (the same rule the stepper and the rail follow).
+        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gearcheck">✅ ' + _esc(_t('widget.activeTrip.tab.gearChecklist', 'Gear checklist')) + '</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>' : '') +
       '</div>' +
 
@@ -3845,6 +3864,16 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' +
 
         // TAB 3: ROUTE ACTIVE LEG COMPANION (progress + next waypoint + check-in)
+        // TAB 3: THE GEAR CHECKLIST — the Gear Pack card, mounted (not copied).
+        // The pane is a HOST: it owns no rows, no model and no copy of the
+        // strategy projection, because a second copy of those is a surface that
+        // can describe a different pack than the card in the slot.
+        // Gated with the tab: an unreachable pane is dead markup carrying a
+        // unique id and a mount hook for a surface no control can open.
+        (tabGearOn ? '<div class="atf-tab-pane" id="atf-pane-gearcheck">' +
+          '<div class="atf-gear-check-host" data-atf-gear-check="1"></div>' +
+        '</div>' : '') +
+
         '<div class="atf-tab-pane" id="atf-pane-route">' +
           (state === 'active' ? (
             // A trip with NO placed point has nothing to progress through: it
@@ -4046,8 +4075,41 @@ function mountActiveTripFull(slotEl, props) {
       var target = tab.getAttribute('data-atf-tab');
       var pane = slotEl.querySelector('#atf-pane-' + target);
       if (pane) pane.classList.add('active');
+      // The checklist pane mounts ITS widget on first activation, not at render:
+      // the gear card is a full widget with its own model, and painting one
+      // behind a tab nobody opened costs the pack's whole projection for a
+      // surface that is not on screen. Mounting again later is cheap and keeps
+      // the card in step with the pack after a mutation elsewhere.
+      if (target === 'gearcheck') _mountAtfGearChecklist(slotEl);
     });
   });
+
+  /* Mount the Gear Pack card into the checklist tab's host.
+   *
+   * The card is the widget's own render (`props.summaryV2` asks for the
+   * trip-specific v2 card), so this tab and the dashboard slot are the same code
+   * reading the same seams. `props.compact` because the pane is a column of a
+   * panel, not a dashboard tile; no confirm CTA, because this panel has its own
+   * stepper for that and two of them on one screen is one too many.
+   *
+   * Returns what the mount said, so a caller (and a test) can tell "no widget
+   * loaded yet" from "mounted" — a silent no-op here would look exactly like an
+   * empty tab. */
+  function _mountAtfGearChecklist(root) {
+    try {
+      var host = root && root.querySelector ? root.querySelector('[data-atf-gear-check]') : null;
+      if (!host) return false;
+      if (typeof window === 'undefined' || typeof window.mountGearPackWidget !== 'function') return false;
+      window.mountGearPackWidget(host, { summaryV2: true, compact: true, showConfirm: false });
+      return true;
+    } catch (_) { return false; }
+  }
+  // Mount it when the pane is ALREADY the active one (a panel opened straight to
+  // this tab, or a re-render that kept the tab), so the pane is never empty.
+  try {
+    var activeGearCheck = slotEl.querySelector('#atf-pane-gearcheck.active');
+    if (activeGearCheck) _mountAtfGearChecklist(slotEl);
+  } catch (_) {}
 
   // Jump tab link
   var jumpTab = slotEl.querySelector('[data-jump-tab]');
