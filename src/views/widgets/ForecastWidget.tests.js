@@ -2392,6 +2392,38 @@ async function runTests() {
       're-mounts bind the tap listener exactly once (no stacked full-panel opens)');
   });
 
+  // The header's trailing cluster packs RIGHT, in one piece, with the
+  // full-screen button immediately left of the (...).
+  //
+  // It did not, because the row had THREE owners of `margin-left:auto` at once:
+  // the hazard chip (this widget), the expand button and the trigger
+  // (WidgetActionMenu), plus a Forecast-only trigger override on top. Auto
+  // margins SPLIT free space instead of sharing it, so the mode switcher and the
+  // expand button floated mid-header with a gap before the (...).
+  //
+  // Source-level, deliberately: the defect is a declaration, and a mock DOM
+  // cannot lay out flexbox.
+  await tester.group('the header packs its controls right, expand left of the (…)', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+    const widgetsCss = fs.readFileSync(path.join(__dirname, '..', '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+    const titleRule = (widgetsCss.match(/\.widget \.w-h \.w-title \{[^}]*\}/) || [''])[0];
+    t.assert(/flex:\s*1 1 auto/.test(titleRule) && /min-width:\s*0/.test(titleRule),
+      'the TITLE is the header spacer, so no auto margin can split the free space');
+    // The Forecast override used to hand the trigger its own auto margin — a
+    // third owner. It now states the pair's fixed gap, like every other header.
+    const override = (src.match(/\[data-widget="Forecast"\][^{]*\.wam-trigger\{[^}]*\}/) || [''])[0];
+    t.assert(/margin-left:2px/.test(override) && !/margin-left:\s*auto/.test(override),
+      'the Forecast override no longer right-justifies the trigger (got: ' + override + ')');
+    // DOM order is what makes "expand left of (...)" true once the space is
+    // gone, so it is asserted rather than assumed.
+    const actionsHtml = /actionsHtml:\s*'([^']*)'/.exec(src);
+    t.assert(actionsHtml && actionsHtml[1].indexOf('fc-mode-switcher') !== -1,
+      'the segmented control renders inside .widget-actions (the mode group)');
+    t.assert(/\.widget \.w-h \.wam-expand\s*\+\s*\.wam-trigger\{margin-left:2px\}/.test(
+      fs.readFileSync(path.join(__dirname, 'WidgetActionMenu.mjs'), 'utf8')),
+      'the shared rule keeps the expand/⋯ pair joined with a fixed gap');
+  });
+
   await tester.group('unmount clears demo state and listeners', (t) => {
     const context = buildSandbox({});
     vm.runInContext(stripEsm(source), context.sandbox);
