@@ -1830,6 +1830,38 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       "both text badges keep 10px off the toggle beside them");
   });
 
+  // The row is a CONTROL: it packs and unpacks, so it owes the keyboard and an
+  // announced state — and it says what it just wrote.
+  //
+  // The silent write is the part that reads as broken: the row toggled, every
+  // tile on the card re-rendered, and nothing on screen said which row had
+  // changed. On a list of nineteen rows that is indistinguishable from a row
+  // that did not respond.
+  await tester.group('a packed-list row packs/unpacks from click or keyboard, and says so', (t) => {
+    t.assert(/class="atf-gear-item" role="button" tabindex="0" aria-pressed="/.test(mjsSrc),
+      'the row declares itself a button with an announced pressed state');
+    const wire = (mjsSrc.match(/var toggleRow = function[\s\S]*?\n {4}\}\);/) || [''])[0];
+    t.assert(/addEventListener\('click', toggleRow\)/.test(mjsSrc),
+      'a click toggles it');
+    t.assert(/event\.key !== 'Enter' && event\.key !== ' '/.test(wire) && /toggleRow\(event\)/.test(wire),
+      '…and Enter/Space does exactly the same (role="button" owes the keyboard that)');
+    t.assert(/row\.setAttribute\('aria-pressed'/.test(wire),
+      'the pressed state follows the write, so the next activation announces the right action');
+    t.assert(/event\.target\.closest\('\[data-atf-dw-toggle\]'\)/.test(wire),
+      'the used/unused control inside the row is excluded — packing must not fire because that one was pressed');
+    // Both halves of the announcement: the CALL, and the guard that decides
+    // whether it happens at all. Asserting only `globalShowToast(` would pass on
+    // code that never reaches it.
+    t.assert(/if \(typeof window\.globalShowToast === 'function' && itemName\)/.test(wire)
+      && /window\.globalShowToast\(/.test(wire)
+      && /itemName/.test(wire),
+      'the write is announced, naming the ITEM (a bare "Packed" on nineteen rows has no subject)');
+    t.assert(/packedHint/.test(wire) && /unpackedHint/.test(wire),
+      '…and the two directions say different things: what packing and unpacking each did to the weight');
+    t.assert(/try \{[\s\S]*globalShowToast[\s\S]*\} catch \(_\) \{[^}]*never cost the write/.test(wire),
+      'a toast that throws must not cost the write that already landed');
+  });
+
   await tester.group("the gear card's Open Gear Pack route is one owner (seam -> adapter -> honest no-op)", (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
     const owner = (src.match(/function _atfOpenGearPackPanel\([^)]*\)[\s\S]*?\n\}/) || [''])[0];
