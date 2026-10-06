@@ -171,7 +171,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
     '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
     '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +
-    '.gp-em-dwc-title{display:flex;align-items:center;font-size:11.5px;font-weight:800;color:#fff;} ' +
+    // `gap`, not the space in the markup: this is a FLEX container, and a
+    // whitespace-only text node between two flex items is dropped, not
+    // rendered — so "⚖️ Dead Weight Breakdown" arrived as "⚖️Dead Weight
+    // Breakdown". The modal's own title and every other icon+label row in this
+    // stylesheet space them with a gap for the same reason.
+    '.gp-em-dwc-title{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:#fff;} ' +
     '.gp-em-dwc-body{display:flex;flex-direction:column;gap:9px;padding:11px 12px;} ' +
     '.gp-em-dwc-bars{display:flex;flex-direction:column;gap:6px;} ' +
     '.gp-em-dwc-row{display:flex;align-items:center;gap:7px;font-size:10.5px;} ' +

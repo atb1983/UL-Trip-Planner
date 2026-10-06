@@ -131,6 +131,24 @@ assert(Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + c
   'no emitted class is missing from the stylesheet: '
     + Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).join(', '));
 
+// A flex row that pairs an ICON with a TEXT NODE must declare a `gap`.
+//
+// The companion's title shipped as `<span class="gp-em-ico">⚖️</span> Dead Weight
+// Breakdown` with no gap and it rendered glued: whitespace-only text between two
+// flex items is dropped, not collapsed, so the space in the markup buys nothing.
+// `margin-right` on the icon would have fixed this one row and left the next one
+// broken, so the assertion is on the RULE SHAPE — every flex `-title` here has
+// to carry a gap — and it is a source assertion because the defect IS a missing
+// declaration, invisible to any rendered-markup test.
+const flexTitles = (stylesheetText.match(/\.[a-z0-9\-]*title\{[^}]*display:flex[^}]*\}/g) || []);
+assert(flexTitles.length > 0,
+  'the scan found the module\'s flex title rules (' + flexTitles.length + ')');
+const gapless = flexTitles.filter((rule) => !/gap:/.test(rule));
+assert(gapless.length === 0,
+  'every flex title rule declares a gap (row gap = the space the markup drops): ' + gapless.join(' | '));
+assert(/\.gp-em-dwc-title\{[^}]*gap:6px;/.test(stylesheetText),
+  'the dead-weight companion\'s own title spaces its icon from its label');
+
 // `rowNames` may be plain strings (an OWNED row, `data-gp-item`) or
 // `{ name, missing: true }` (a "not in closet" recommendation row, which
 // carries `data-gp-missing` instead). Both are list rows and both are packable
