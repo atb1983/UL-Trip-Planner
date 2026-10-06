@@ -1621,12 +1621,23 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // The secondary action OPENS the Gear Pack. It used to Reset — clear every
     // packed row — from a 24px ghost button sitting one press from Pack All, on
     // the card whose job is to SHOW what is packed.
+    // It routes through the ACTIVE TRIP's gear router — the one behind the rail
+    // tab, the stepper chip and Edit Pack, and the thing that opens
+    // `gearPackOpenEditModal`. `globalOpenWidgetFullPanel('GearPack')` is the
+    // FALLBACK, so both are recorded and the order is asserted: the checklist
+    // first, because that is what the button is named after.
+    const routed = [];
     const opened = [];
+    sb.sandbox.window.atRoutePanelToSideInspector = function (panel, opts) { routed.push([panel, opts]); return true; };
     sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened.push(name); return true; };
     els['#atf-open-gear-pack'].fire('click');
     const cl2 = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(opened.length === 1 && opened[0] === 'GearPack',
-      'the secondary action opens the Gear Pack full widget through the shell seam');
+    t.assert(routed.length === 1 && routed[0][0] === 'gear-checklist',
+      'the secondary action routes to the Active Trip gear checklist surface');
+    t.assert(routed[0][1] && routed[0][1].opener === els['#atf-open-gear-pack'],
+      '…handing itself over as the opener, so the modal restores focus to this button');
+    t.assert(opened.length === 0,
+      '…and does NOT fall through to the widget seam when the router answered');
     t.assert(cl2['Tent'] === true && cl2['Puffy Jacket'] === true,
       'and it writes NOTHING — a card that shows the pack no longer clears it (got '
       + JSON.stringify(cl2) + ')');
@@ -1816,10 +1827,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
   await tester.group("the gear card's Open Gear Pack route is one owner (seam -> adapter -> honest no-op)", (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
-    const owner = (src.match(/function _atfOpenGearPackPanel\(\)[\s\S]*?\n\}/) || [''])[0];
+    const owner = (src.match(/function _atfOpenGearPackPanel\([^)]*\)[\s\S]*?\n\}/) || [''])[0];
     t.assert(owner.length > 0, 'the route has a named owner');
+    // The promise is the CHECKLIST, so the route is the Active Trip's own gear
+    // router — the one behind the rail tab, the stepper chip and Edit Pack, and
+    // the thing that opens `gearPackOpenEditModal`. Reaching for the widget
+    // registry instead opened the gear pack SURFACE, which is a different
+    // surface from the one the button is named after.
+    t.assert(/atRoutePanelToSideInspector\('gear-checklist'/.test(owner),
+      'it routes through the Active Trip gear router, which opens the gear CHECKLIST modal');
     t.assert(/globalOpenWidgetFullPanel\('GearPack'\)/.test(owner),
-      'it goes through the shell seam with the widget name the registry knows');
+      'and keeps the widget seam as the fallback for a shell with no Active Trip router');
     t.assert(/globalRightInspector[\s\S]*?mountPanel\('GearPackFull'\)/.test(owner),
       'and falls back to the inspector adapter for a shell that never published the seam');
     t.assert(/mountGearPackFull/.test(owner) && /unmountGearPackFull/.test(owner),
@@ -1827,7 +1845,9 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(/return false;/.test(owner),
       '…and it returns false when neither answers, so the click reports nothing rather than pretending');
     const btnWiring = (src.match(/openPackBtn\.addEventListener[\s\S]*?\n {2}\}/) || [''])[0];
-    t.assert(/_atfOpenGearPackPanel\(\)/.test(btnWiring) && !/td_gear_checklist|_persistGearUpdateThroughCore/.test(btnWiring),
+    t.assert(/_atfOpenGearPackPanel\(openPackBtn\)/.test(btnWiring),
+      'the button hands ITSELF over as the opener, so the modal restores focus here');
+    t.assert(!/td_gear_checklist|_persistGearUpdateThroughCore/.test(btnWiring),
       'the button only calls the owner — no checklist write on a control that now navigates');
   });
 
