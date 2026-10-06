@@ -1766,11 +1766,23 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // three: 4 + 3 is the only split that honours it, so the desktop grid is
     // four across (and holds eight, so the next tile cannot quietly make it
     // three lines).
-    t.assert(/grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/.test(css),
-      '…four across on desktop, so seven tiles are two rows (got: ' + css + ')');
-    const tileCount = (mjsSrc.match(/gearTile\('/g) || []).length;
-    t.assert(tileCount === 7 && 7 <= 4 * 2,
-      'the grid holds every tile the card renders (' + tileCount + ' tiles, capacity 8)');
+    // EVEN rows, and the count decides them: `ceil(tiles / 2)`. Six tiles are
+    // 3 + 3 rather than 4 + 2 with two empty cells beside the last pair; seven
+    // (Dead Weight is conditional) are 4 + 3. A fixed column count cannot be
+    // even at both, and both counts happen in normal use.
+    t.assert(/repeat\(var\(--gp2-cols, 3\), minmax\(0, 1fr\)/.test(css),
+      '…the column count comes from the render, not from the stylesheet (got: ' + css + ')');
+    const colsFn = (mjsSrc.match(/var _gp2MetricCols = function[\s\S]*?\n {2}\};/) || [''])[0];
+    t.assert(/Math\.ceil\(n \/ 2\)/.test(colsFn) && /Math\.max\(2, Math\.min\(4,/.test(colsFn),
+      'the split is ceil(tiles/2), clamped to 2..4 so a future tile cannot squeeze the labels');
+    t.assert(/--gp2-cols:' \+ _gp2MetricCols\(activeMetricTiles\)/.test(mjsSrc),
+      '…and the render states it from the tiles it actually built');
+    // The arithmetic itself, on the counts this card produces.
+    [[6, 3], [7, 4], [8, 4], [2, 2]].forEach(function (pair) {
+      const n = pair[0];
+      t.assert(Math.max(2, Math.min(4, Math.ceil(n / 2))) === pair[1],
+        n + ' tiles split ' + pair[1] + ' + ' + (n - pair[1]));
+    });
     t.assert(/@media \(max-width:420px\)\{\.atf-gear-v2 \.gp2-metrics\{grid-template-columns:repeat\(2/.test(mjsSrc),
       'and two across on a narrow phone, where a third would crowd "Consum."');
     t.assert(/function\s+gearTile|var gearTile = function/.test(mjsSrc),
