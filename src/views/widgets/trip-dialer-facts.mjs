@@ -201,6 +201,16 @@ export function openTripDesigner() {
   }
 }
 
+// Resume the most recent saved draft in the Trip Designer (mirrors the
+// dashboard hero "Resume Draft" dropdown action).
+export function openResumeDraft() {
+  if (typeof window === 'undefined') return;
+  try { window.__tdResumePending = true; } catch (_) { /* non-fatal */ }
+  if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+    window.globalShellMode.set('designing');
+  }
+}
+
 // The Celestial Outlook FULL view is the single sky surface for the retired
 // dedicated panel, so every route into it escalates: the inspector's fullscreen
 // mount, then the condensed panel marked fullscreen, then the widget full panel.
@@ -254,7 +264,7 @@ function _win() {
 export const DASHBOARD_ADVISOR_RULES = {
   draft_in_progress: {
     tag: 'TRIP DRAFT', heading: 'Trip Draft in Progress',
-    open: function () { openTripDesigner(); },
+    open: function () { openResumeDraft(); },
   },
   all_set_ready: {
     tag: 'ALL SET', heading: 'Ready for Your Next Trip',
