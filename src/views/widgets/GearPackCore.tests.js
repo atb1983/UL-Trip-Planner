@@ -3180,8 +3180,12 @@ async function runTests() {
   await tester.group('gearTagLowUtilization — the shared closet tagger', (t) => {
     const CLOSET = [{ name: 'Down Parka', tags: ['rain'] }, { name: 'Headlamp', tags: [] }];
 
-    function closetHarness(closet, used) {
-      const harness = buildCore({ storage: { td_gear_closet: JSON.stringify(closet) } });
+    // `packed` seeds the LIVE checklist — the same key the checkboxes write, so
+    // the "is this row in the pack?" filter the skip count uses is the real one.
+    function closetHarness(closet, used, packed) {
+      const storage = { td_gear_closet: JSON.stringify(closet) };
+      if (packed) storage.td_gear_checklist = JSON.stringify(packed);
+      const harness = buildCore({ storage });
       // On `window`, not on the sandbox global: the store is reached through
       // `window.gearClosetStore`, which in the real app is the module's own
       // sanctioned bridge (gearClosetStore.mjs) and in here is this stub.
@@ -3216,7 +3220,7 @@ async function runTests() {
     const flagged = { downparka: false };
 
     const h = closetHarness(closet(), flagged);
-    t.assert(h.api.gearTagLowUtilization() === 1,
+    t.assert(h.api.gearTagLowUtilization().tagged === 1,
       'tags only the item this trip flagged unused');
     t.assert(h.sandbox.window.gearClosetStore.writes === 1
       && h.sandbox.window.gearClosetStore.last[0].tags.indexOf('low-utilization') !== -1,
@@ -3225,19 +3229,20 @@ async function runTests() {
       'an item nobody flagged is left alone');
 
     const again = closetHarness(closet(), flagged);
-    t.assert(again.api.gearTagLowUtilization() === 1 && again.api.gearTagLowUtilization() === 0,
+    t.assert(again.api.gearTagLowUtilization().tagged === 1
+      && again.api.gearTagLowUtilization().tagged === 0,
       'a second press reports 0 rather than writing the same tag twice');
 
     const legacy = closetHarness([{ name: 'Quilt', tags: ['low trail utilization'] }], { quilt: false });
-    t.assert(legacy.api.gearTagLowUtilization() === 0,
+    t.assert(legacy.api.gearTagLowUtilization().tagged === 0,
       'the older "low trail utilization" spelling already counts as tagged — no duplicate tag');
 
     const decorated = closetHarness([{ name: 'Down Parka 🧥', tags: [] }], flagged);
-    t.assert(decorated.api.gearTagLowUtilization() === 1,
+    t.assert(decorated.api.gearTagLowUtilization().tagged === 1,
       'the flag matches through the normalized name, so a decorated closet row matches the plain flag');
 
     const later = closetHarness(closet(), { headlamp: false });
-    t.assert(later.api.gearTagLowUtilization() === 1
+    t.assert(later.api.gearTagLowUtilization().tagged === 1
       && later.sandbox.window.gearClosetStore.last[0].tags.length === 1,
       'the one flagged item is tagged even when it is not the first row');
 
@@ -3246,8 +3251,29 @@ async function runTests() {
     // would be worse than one that reports nothing.
     const storeless = buildCore({ storage: { td_gear_closet: JSON.stringify(closet()) } });
     storeless.api._setUsedState(flagged);
-    t.assert(storeless.api.gearTagLowUtilization() === 0,
-      'with no closet store loaded it reports 0 and writes nothing');
+    t.assert(storeless.api.gearTagLowUtilization().tagged === 0,
+      'with no closet store loaded it reports 0 tagged and writes nothing');
+
+    // ── It also says what it could NOT do ────────────────────────────────────
+    // A packed PLACEHOLDER (nothing in the closet behind it) cannot carry a
+    // closet tag, so a caller told only "3 tagged" is not told that three of the
+    // user's own flags went unmentioned — which is the toast that shipped.
+    const withGhost = closetHarness(closet(), { downparka: false, stovepot: false },
+      { 'Down Parka': true, 'Stove + Pot': true });
+    const ghostResult = withGhost.api.gearTagLowUtilization();
+    t.assert(ghostResult.tagged === 1 && ghostResult.notInCloset === 1,
+      'a flagged placeholder is counted as untaggable, not dropped in silence (got '
+      + JSON.stringify(ghostResult) + ')');
+
+    const packedOnly = closetHarness(closet(), { downparka: false, stovepot: false, 'old trip item': false },
+      { 'Down Parka': true, 'Stove + Pot': true });
+    t.assert(packedOnly.api.gearTagLowUtilization().notInCloset === 1,
+      'a flag left over from a PREVIOUS trip is not reported as skipped work (the pack is the filter)');
+
+    const untaggedPack = closetHarness(closet(), {}, { 'Down Parka': true });
+    const nothing = untaggedPack.api.gearTagLowUtilization();
+    t.assert(nothing.tagged === 0 && nothing.notInCloset === 0,
+      'nothing flagged, nothing to say');
   });
 
   const ok = tester.report();

@@ -317,6 +317,31 @@ function deadWeightSummary(vm, context) {
   };
 }
 
+/* The toast body for "tag the closet", in ONE place.
+ *
+ * Two callers print it (this card and the trip summary's card) and it says two
+ * things, because the action does two things' worth of reporting: how many rows
+ * were tagged, and how many flagged rows could NOT be. The second number is the
+ * one that used to be invisible — a packed placeholder has no closet row to tag,
+ * so a toast reading "3 items tagged" answered a question nobody asked while
+ * three of the user's own flags went unmentioned.
+ *
+ * `t`/`tFormat` are passed in because this module has no imports by design; the
+ * trip summary's card resolves the same two keys through its own bridge, so the
+ * SENTENCE is shared even though the lookups are not.
+ */
+function closetTagToastBody(t, tFormat, res) {
+  var tagged = Number(res && res.tagged) || 0;
+  var skipped = Number(res && res.notInCloset) || 0;
+  var body = tFormat('widget.tripStats.closetUpdatedBody',
+    '{n} items tagged with "low-utilization" for future trip planning.', { n: tagged });
+  if (skipped > 0) {
+    body += ' ' + tFormat('widget.tripStats.closetTagSkipped',
+      '{n} flagged item(s) are not in your closet and were skipped — add them there to track them.', { n: skipped });
+  }
+  return body;
+}
+
 /* ── The dead-weight COMPANION card ────────────────────────────────────────
  *
  * The side column's answer to "what does this tab want me to look at". In the
@@ -426,15 +451,20 @@ function renderGearPackDeadWeightCompanion(sideEl, context) {
   if (tagBtn && tagBtn.addEventListener && typeof ctx.onTagCloset === 'function') {
     tagBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      var n = 0;
-      try { n = Number(ctx.onTagCloset()) || 0; } catch (_) { n = 0; }
+      var res = { tagged: 0, notInCloset: 0 };
+      try {
+        var raw = ctx.onTagCloset() || {};
+        res.tagged = Number(raw.tagged) || 0;
+        res.notInCloset = Number(raw.notInCloset) || 0;
+      } catch (_) {}
+      var n = res.tagged;
       tagBtn.textContent = '✓ ' + esc(n > 0
         ? tFormat('widget.tripStats.taggedCount', '{n} Items Tagged in Closet', { n: n })
         : t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
         try {
           window.globalShowToast('🏷️ ' + t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
-            t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.', { n: n }));
+            closetTagToastBody(t, tFormat, res));
         } catch (_) {}
       }
     });
@@ -1395,4 +1425,4 @@ function createGearPackEditModalController(adapter) {
   };
 }
 
-export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter };
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter };

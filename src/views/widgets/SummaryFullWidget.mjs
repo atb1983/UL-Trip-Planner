@@ -49,6 +49,12 @@ function _sfwTripKm(rec, fallback) {
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
   import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow, gearTagLowUtilization } from '/js/widgets/GearPackCore.mjs';
+  // The toast body is ONE sentence shared with the Edit Pack modal's
+  // dead-weight companion: two callers print it, and a copy would let them
+  // drift into saying different things about the same press. The helper takes
+  // the lookup functions as arguments (that module has no imports by design),
+  // so the words live in one file while each caller keeps its own bridge.
+  import { closetTagToastBody } from '/js/widgets/GearPackEditModal.mjs';
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -1123,7 +1129,8 @@ function _sfwTripKm(rec, fallback) {
         // "tag everything unused in the closet" is how they end up reading
         // different collections (store vs cache) or disagreeing about what
         // "already tagged" means. One owner, two callers.
-        var flaggedCount = gearTagLowUtilization();
+        var tagResult = gearTagLowUtilization() || { tagged: 0, notInCloset: 0 };
+        var flaggedCount = Number(tagResult.tagged) || 0;
         tagBtn.textContent = '✓ ' + (flaggedCount > 0
           ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)
           : _t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
@@ -1133,7 +1140,14 @@ function _sfwTripKm(rec, fallback) {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(
             '🏷️ ' + _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
-            _t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.').replace('{n}', flaggedCount || 0));
+            closetTagToastBody(_t, function (key, fallback, vars) {
+              // The modal's `tFormat` shape, over this card's own bridge.
+              var value = _t(key, fallback);
+              Object.keys(vars || {}).forEach(function (name) {
+                value = value.split('{' + name + '}').join(String(vars[name]));
+              });
+              return value;
+            }, tagResult));
         }
       } catch (_) {}
     });

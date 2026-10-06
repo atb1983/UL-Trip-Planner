@@ -31,6 +31,15 @@ function makeNode(tag, withChildren) {
       if (selector === '[data-gp-em-main]') return this.main;
       if (selector === '[data-gp-em-close]') return this.close;
       if (selector === '.gp-em-foot') return this.foot;
+      // The dead-weight COMPANION's own controls, so the card's action can be
+      // driven for real. A selector the harness cannot answer is a control the
+      // suite cannot press — which is how a toast body shipped with a literal
+      // "{n}" in it: nothing here could ever have clicked the button.
+      if (selector === '[data-gp-dwc-tag-closet]') {
+        if (String(this.innerHTML || '').indexOf('data-gp-dwc-tag-closet') === -1) return null;
+        if (!this._dwcTag) this._dwcTag = makeNode('button', false);
+        return this._dwcTag;
+      }
       return null;
     },
     querySelectorAll() { return this.tabs || []; },
@@ -788,6 +797,57 @@ assert(badgeHost.innerHTML.indexOf('gp-badge-missing') === -1,
 context.renderGearPackDeadWeight(badgeHost, Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
 assert(badgeHost.innerHTML.indexOf('Down Parka') !== -1 && badgeHost.innerHTML.indexOf('gp-badge') === -1,
   'a context without the badge rule renders the same list, unbadged and unbroken');
+
+// ── The tagging toast says BOTH numbers ───────────────────────────────────────
+// It shipped printing a literal "{n}", because the call passed the variables as
+// a THIRD argument to the LOOKUP helper — so every user saw the placeholder
+// where the count should be. And it had no way to mention the rows it could not
+// tag: a packed placeholder has no closet row, so "3 items tagged" answered a
+// question nobody asked while the user's own skipped flags went unmentioned.
+const toastT = (k, fb) => fb;
+const toastTFormat = (k, fb, vars) => String(fb).replace(/\{(\w+)\}/g, (m, n) => String(vars[n]));
+const plainToast = context.closetTagToastBody(toastT, toastTFormat, { tagged: 3, notInCloset: 0 });
+assert(plainToast.indexOf('{n}') === -1 && plainToast.indexOf('3 items tagged') !== -1,
+  'the toast states the number it actually tagged — no unresolved placeholder (got: ' + plainToast + ')');
+const mixedToast = context.closetTagToastBody(toastT, toastTFormat, { tagged: 3, notInCloset: 2 });
+assert(mixedToast.indexOf('{n}') === -1 && mixedToast.indexOf('3 items tagged') !== -1,
+  '…even when there is something to report as well');
+assert(mixedToast.indexOf('2') !== -1 && /not in your closet/.test(mixedToast)
+  && /skipped/.test(mixedToast),
+  'and it NAMES the rows it could not tag, and why: ' + mixedToast);
+assert(/add them there/.test(mixedToast),
+  '…with the way out, because "skipped" alone is a dead end for the reader');
+assert(context.closetTagToastBody(toastT, toastTFormat, { tagged: 0, notInCloset: 4 }).indexOf('skipped') !== -1,
+  'a press that tagged NOTHING still reports the four it skipped — the interesting number, not a bare 0');
+assert(context.closetTagToastBody(toastT, toastTFormat, { tagged: 2, notInCloset: 0 }).indexOf('skipped') === -1,
+  'and the skip clause appears ONLY when there is something to skip (no "0 skipped" noise)');
+// The button reads the RESULT object, not a bare count.
+const tagHost = makeNode('div', false);
+const taggedClicks = [];
+// The module reaches the toast through `window`, and the harness runs it with
+// no window — so one is installed for this case and removed after, rather than
+// leaving a global behind for the next case to trip over.
+const hadWindow = Object.prototype.hasOwnProperty.call(context, 'window');
+const savedWindow = context.window;
+context.window = {
+  globalShowToast: function (title, body) { taggedClicks.push({ title: title, body: body }); },
+};
+context.renderGearPackDeadWeightCompanion(tagHost, Object.assign({}, dwSummaryCtx, {
+  onTagCloset() { return { tagged: 2, notInCloset: 1 }; },
+}));
+const tagBtnNode = tagHost.querySelector('[data-gp-dwc-tag-closet]');
+((tagBtnNode._events || {}).click || [])[0]({ stopPropagation() {} });
+assert(taggedClicks.length === 1 && taggedClicks[0].body.indexOf('{n}') === -1
+  && taggedClicks[0].body.indexOf('skipped') !== -1,
+  "the card's own press toasts the same two numbers (got: "
+  + (taggedClicks[0] ? taggedClicks[0].body : 'no toast') + ')');
+// `textContent`, not `innerHTML`: the press rewrites the label as TEXT (the
+// right boundary for a label), so reading innerHTML here would assert on markup
+// the button never had.
+assert(/2 Items Tagged in Closet/.test(String(tagBtnNode.textContent || '')),
+  'and the button label carries the count, formatted (label: '
+  + tagBtnNode.textContent + ')');
+if (hadWindow) context.window = savedWindow; else delete context.window;
 
 // The list honours the filter, and says so when the filter is what emptied it.
 const dwListHost = makeNode('div', false);

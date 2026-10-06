@@ -2287,8 +2287,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       refresh: repaint,
       toggleButtonHtml: cardToggleButtonHtml,
       wireToggle: wireCardToggle,
+      // The RESULT OBJECT, not a count: the card's toast has to be able to say
+      // how many flagged rows could not be tagged because they are packed
+      // placeholders with nothing in the closet. A bare number here is what
+      // made that unreportable.
       onTagCloset: function () {
-        try { return gearTagLowUtilization(); } catch (_) { return 0; }
+        try {
+          return gearTagLowUtilization() || { tagged: 0, notInCloset: 0 };
+        } catch (_) { return { tagged: 0, notInCloset: 0 }; }
       }
     };
   }
