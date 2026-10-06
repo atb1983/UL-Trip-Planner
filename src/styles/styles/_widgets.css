@@ -132,6 +132,25 @@
     letter-spacing: 1px;
     text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
+    /* THE SPACER. Every header ended up with its own `margin-left: auto` on
+       whichever trailing element happened to be visible — the meta badge in
+       _widgets.css, the hazard chip in ForecastWidget, the expand button and
+       the trigger in WidgetActionMenu, plus a Forecast-only override that gave
+       the trigger a THIRD one. Two auto margins split the free space instead
+       of sharing it, so the middle of the row (the mode switcher and the
+       full-screen button) floated mid-header with a gap before the (...), which
+       is the layout the user reported.
+
+       The title absorbing the free space removes the whole class of bug: with
+       no free space left, every trailing `auto` resolves to 0 and the cluster
+       packs flush right in DOM order — badge, segmented control, full-screen,
+       then the (...). `min-width: 0` + ellipsis so a long title shrinks instead
+       of pushing the controls off the row. */
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Badge — mirrors .ov-badge: pill with background */

@@ -239,9 +239,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // 12) is owned by the one rule in src/styles/styles/_widgets.css. This card
     // used to tighten its own padding to `10px 14px` in mini, which is 2px
     // more row room than its neighbours had — the offset the user reported.
-    // ⋯ trigger right-justify: margin-left:auto pushes the trigger to the
-    // far-right edge of the header, past the badge and mode-switcher actions.
-    + '[data-widget="Forecast"] .widget .w-h .wam-trigger{margin-left:auto}'
+    // The ⋯ trigger's right-justify is GONE from here on purpose. It was a third
+    // owner of `margin-left:auto` in one header (the hazard chip owned one, the
+    // expand button another), and three auto margins SPLIT the free space
+    // instead of pushing everything right — so the mode switcher and the
+    // full-screen button floated in the middle with a gap before the (...). The
+    // title is the spacer now (`.widget .w-h .w-title { flex:1 1 auto }`), which
+    // leaves no free space for any of them to divide.
+    + '[data-widget="Forecast"] .widget .w-h .wam-trigger{margin-left:2px}'
     + '@media (prefers-reduced-motion:reduce){.fc-hero-ico,.fc-hero-ico:hover,.fc-day-emoji,.fc-day-emoji:hover{animation:none!important}.fc-day-card{transition:none!important}.fc-hero,.fc-day-rain{transition:none!important}}';
 
   function _esc(s) {
