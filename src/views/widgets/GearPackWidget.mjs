@@ -3594,6 +3594,43 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (Object.prototype.hasOwnProperty.call(_rowCounts, rcK)) _totalRows += _rowCounts[rcK];
     }
 
+    // The rows the LIST DREW, for the surfaces that must not describe a
+    // different collection than the body above them.
+    //
+    // The Packed Items Summary was handed `filtered` — the owned/recommended
+    // list — so every OTHER row the body renders was missing from it: the
+    // NOT-IN-CLOSET gap-fill recommendations and the HydrationScenario-derived
+    // rows (Water Carry / Food Rations / Electrolyte Tabs). Those are exactly
+    // the rows the user ticks, so a packed consumable appeared in the checklist
+    // and in the "n of m packed" count and nowhere in the summary that is
+    // supposed to list what is in the bag. Same denominator rule as the filter
+    // tabs just above, one collection, three sources.
+    var _summaryRows = filtered.slice();
+    var _summarySeen = {};
+    for (var sr0 = 0; sr0 < _summaryRows.length; sr0++) {
+      var sr0n = _summaryRows[sr0] && (_summaryRows[sr0]._name || _summaryRows[sr0].name || _summaryRows[sr0].item);
+      var sr0k = _normGearName(sr0n);
+      if (sr0k) _summarySeen[sr0k] = true;
+    }
+    for (var sr = 0; sr < missingItems.length; sr++) {
+      var sRow = missingItems[sr];
+      if (!sRow) continue;
+      var sName = sRow._name || sRow.name || sRow.item;
+      var sKey = _normGearName(sName);
+      if (!sName || !sKey || _summarySeen[sKey]) continue;
+      _summarySeen[sKey] = true;
+      _summaryRows.push(sRow);
+    }
+    for (var srx = 0; srx < _renderedExtra.length; srx++) {
+      var sX = _renderedExtra[srx];
+      if (!sX) continue;
+      var sXn = sX._name || sX.name || sX.item;
+      var sXk = _normGearName(sXn);
+      if (!sXn || !sXk || _summarySeen[sXk]) continue;
+      _summarySeen[sXk] = true;
+      _summaryRows.push(sX);
+    }
+
     var confirmState = _readConfirmState();
     // Read-only summary once packing is confirmed in the Active Trip
     // context (user request: the 3rd step shows Gear Pack as a summary), and
@@ -3958,7 +3995,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // Teleports to <body> while open (true viewport modal, same as the
       // swap dialog — the .at-card backdrop-filter is a containing block).
       '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
-        _buildPackSummaryModalHtml(filtered, packed, {
+        _buildPackSummaryModalHtml(_summaryRows, packed, {
           title: 'Packed Items Summary',
           closeAttr: 'data-gp-summary-close',
           strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
