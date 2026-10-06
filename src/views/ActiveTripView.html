@@ -7742,7 +7742,12 @@
     background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
     color: var(--accent, #06b6d4);
-    font-size: 14px;
+    /* The widget header's own emoji size (`--widget-font-md`, what
+       `.widget .w-h .w-emoji` wears), not a hardcoded 14px: this button and the
+       Notes widget header are the same mark, and a mark that is 1px smaller in
+       one place is the first thing that reads as "that is a different icon". */
+    font-size: var(--widget-font-md, 15px);
+    line-height: 1;
     width: 24px;
     height: 24px;
     min-width: 24px;

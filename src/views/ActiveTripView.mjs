@@ -3875,6 +3875,11 @@ function _atBriefingT(key, fallback) {
       + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
       + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
       + '<span class="at-brief-notes-count">' + notes.length + '</span>'
+      // 📝 is the canonical Notes mark — the same character the Notes widget
+      // header prints (`NotesWidget` → `BaseWidget.header('📝', …)` and its
+      // `.w-emoji` head), written out here rather than pulled from a constant
+      // because this view has no dependency on the widget module. The test pins
+      // the two spellings together so they cannot drift.
       + '<button type="button" class="at-brief-notes-open" aria-label="' + escapeHtml(openNotesAria) + '" title="' + escapeHtml(openNotesAria) + '">📝</button>'
       + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + escapeHtml(toggleAria) + '" title="' + escapeHtml(toggleAria) + '">▾</button>'
       + '</div>'
