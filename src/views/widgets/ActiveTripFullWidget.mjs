@@ -694,11 +694,17 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-pct.warn { color:#fbbf24; }' +
     '.atf-gear-v2 .gp2-status-meta { font-size:10.5px; color:#94a3b8; line-height:1.35; }' +
     '.atf-gear-v2 .gp2-status-meta b { color:#f8fafc; font-weight:700; }' +
-    // THREE columns, so the tiles read as a block instead of one long strip:
-    // five tiles across a card left every label short of its own width and made
-    // the row the widest thing on the pane. Two columns at phone width, where a
-    // third would put a 4-character label ("Cons.") against its own edge.
-    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }' +
+    // FOUR across, so the block is never more than TWO ROWS: there are seven
+    // tiles (Total / Base / Worn / Consum. / Used / Unused / Dead Wt) and seven
+    // tiles cannot be two rows of three — 4 + 3 is the only split that honours
+    // "at most two rows" while keeping every figure. The grid holds eight, so a
+    // future tile cannot quietly push the block to three lines either.
+    //
+    // Two columns at phone width: four across a 320px card is ~70px per tile,
+    // which is below the width an 8.5px uppercase label like "Consum." can be
+    // read at. Phones get four rows instead of two — a taller block beats
+    // unreadable tiles.
+    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }' +
     '@media (max-width:420px){.atf-gear-v2 .gp2-metrics{grid-template-columns:repeat(2, minmax(0, 1fr));}}' +
     '.atf-gear-v2 .gp2-tile { background:rgba(8,14,28,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:1px; }' +
     '.atf-gear-v2 .gp2-tile-lbl { font-size:8.5px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }' +
