@@ -10835,6 +10835,37 @@ function atDeadWeightSnapshot() {
 }
 
 /**
+ * The wrap-up audit's ITEM LIST — the read half of `atDeadWeightSnapshot`.
+ *
+ * The wrap hub's Gear card asks "is anything left to review?", and this is how
+ * it answers (`atHydrateWrapHub`). It used to call this name WITHOUT ONE
+ * DEFINITION anywhere in the tree, so `typeof atGetDeadWeightAuditItems ===
+ * 'function'` was false on every render, `dwCount` stayed 0, and the card took
+ * its `dwCount === 0` branch every time: "✓ Audited", READY in the wrap-up
+ * progress bar, and a "Verified ✓" pill — on a trip whose gear pane had just
+ * read "480 g (1 unused)" (user report: the Active Trip's cards must agree with
+ * the dead weight they link to).
+ *
+ * It answers from the snapshot rather than re-deriving the rule here. That is
+ * not just tidiness: the finish path captures this snapshot BEFORE the teardown
+ * and re-persists it to `td_active_trip_dead_weight_audit` AFTER it
+ * (`globalFinishMission`), because `atClearActiveTripState` removes the checklist
+ * AND the used-state map (`AT_ACTIVE_TRIP_KEYS`) — and it nulls the in-memory
+ * result through `ApiResults.clear()`. So on the wrap screen, which is the
+ * screen this card exists for, the persisted copy is the only surviving record
+ * (the pack keys are deliberately cleared so the next trip starts unpacked).
+ * `atDeadWeightSnapshot` already prefers that copy once the live result is gone,
+ * which is exactly the state the wrap hub renders in. A second derivation here
+ * would find nothing packed and report the trip as clean.
+ */
+function atGetDeadWeightAuditItems() {
+  try {
+    var snap = atDeadWeightSnapshot();
+    return (snap && Array.isArray(snap.items)) ? snap.items : [];
+  } catch (_) { return []; }
+}
+
+/**
  * A weather condition → its glyph. ONE owner: the hero reading and the
  * Conditions card's 4-day tiles both name a condition, and a second private
  * map is how the same "Clouds" came to mean two different icons on one

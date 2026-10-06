@@ -15748,6 +15748,93 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 tasks done',
     'achievements off → Milestones dropped from the total; done counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
+  // ── The Gear & Audit card reads the DEAD WEIGHT, not a dead function ─────
+  // It used to call `atGetDeadWeightAuditItems()`, which is defined NOWHERE in
+  // the tree — so `typeof … === 'function'` was always false, `dwCount` stayed
+  // 0, and the card took its `dwCount === 0` branch on every single trip:
+  // "✓ Audited", READY in the wrap-up progress bar and a "Verified ✓" pill,
+  // beside a gear pane reading "480 g (1 unused)" for the same trip. The card
+  // now answers from `atDeadWeightSnapshot`, which is the record the finish path
+  // persists precisely because the teardown clears the checklist and the
+  // used-state map — so the wrap screen is the one place this fact survives.
+  function makeWrapCanvas(hub, sink) {
+    return {
+      querySelector: function (sel) {
+        if (sel === '#at-wrap-hub') return hub;
+        if (sel === '#at-rm-stepper') return { style: {}, hidden: false, setAttribute: function () {}, removeAttribute: function () {} };
+        if (sel === '#at-hero-footer') return { style: {} };
+        if (sel === '#at-ov-score') return { classList: { add: function () {} } };
+        const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+        if (m) return { set textContent(v) { sink[m[1]] = v; } };
+        return null;
+      },
+    };
+  }
+  function makeCompleteSandbox() {
+    const win = makeDefaultSandboxWindow();
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.atClearActiveTripState();
+    sb.window.localStorage.removeItem('td_shell_designer_draft');
+    sb.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+    return sb;
+  }
+
+  // One flagged item on the trail (450 g, as the snapshot records it).
+  const dwSb = makeCompleteSandbox();
+  dwSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
+    JSON.stringify({ items: ['Puffy Jacket'], deadWeight: 0.45 }));
+  const dwCards = mkWrapCards();
+  const dwBinds = {};
+  dwSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(dwCards), dwBinds));
+  tester.assertEq(dwCards.badgeGear.textContent, '⚠️ 1 ' + 'Unused',
+    'an unreviewed trip with flagged gear says how many (got "' + dwCards.badgeGear.textContent + '")');
+  tester.assertEq(dwCards.badgeGear.className, 'at-wrap-card-badge amber',
+    'and the badge is the amber attention tone, not the emerald done tone');
+  tester.assertEq(dwCards.gear.className, 'at-wrap-card status-attention',
+    'and the CARD is not "done" — the audit is outstanding (got "' + dwCards.gear.className + '")');
+  tester.assertEq(dwBinds['at-wrap-gear-weight'], '1 unused items',
+    'the card pill states the outstanding count (got "' + dwBinds['at-wrap-gear-weight'] + '")');
+  // The progress bar counted this card as READY while dwCount was pinned at 0 —
+  // which is why the defect hid behind a full-looking checklist. Only Export is
+  // done here (no journal entry, no milestones earned).
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '1 / 4 tasks done',
+    'an outstanding gear audit is NOT counted as ready (got "' + dwBinds['at-wrap-progress-text'] + '")');
+
+  // Tapping the card IS the review (the hub's own wiring sets this flag), and
+  // from then on the card reports the audit as done while the count stays
+  // stated — reviewed, not erased.
+  dwSb.window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
+  dwSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(dwCards), dwBinds));
+  tester.assertEq(dwCards.badgeGear.textContent, '✓ Audited',
+    'a reviewed audit reads Audited even with flagged rows (got "' + dwCards.badgeGear.textContent + '")');
+  tester.assertEq(dwCards.badgeGear.className, 'at-wrap-card-badge emerald',
+    'and only then takes the emerald tone');
+  tester.assertEq(dwCards.gear.className, 'at-wrap-card status-done',
+    'and the card is done once it has been reviewed');
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 4 tasks done',
+    'reviewing the audit hands its progress slot back (got "' + dwBinds['at-wrap-progress-text'] + '")');
+
+  // A genuinely clean trail still reads Audited with no review and no flags —
+  // the fix must not make every trip look outstanding.
+  const cleanSb = makeCompleteSandbox();
+  cleanSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
+    JSON.stringify({ items: [], deadWeight: 0 }));
+  const cleanCards = mkWrapCards();
+  const cleanBinds = {};
+  cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));
+  tester.assertEq(cleanCards.badgeGear.textContent, '✓ Audited',
+    'a clean trail is Audited without the user having reviewed anything (got "' + cleanCards.badgeGear.textContent + '")');
+  tester.assertEq(cleanBinds['at-wrap-gear-weight'], 'Verified ✓',
+    'and the pill says verified (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
+
+  // The name the card calls has to EXIST, and that is the whole defect: a
+  // `typeof x === 'function'` guard is a promise that x is somewhere, and this
+  // one was nowhere. Pinned at the source so a rename cannot resurrect it.
+  const atDwSource = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/function atGetDeadWeightAuditItems\s*\(/.test(atDwSource),
+    'the wrap hub\'s dead-weight reader is defined, not just called');
+
   // Share & Export card (user request 2026-09): tapping the card now opens
   // a small export MENU (PDF Report / GPX Track / Social Card) instead of
   // going straight to PDF. The PDF item routes to the SAME print-isolated
