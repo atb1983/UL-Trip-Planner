@@ -688,7 +688,11 @@ function _injectActiveTripStyles() {
     '.atf-badge-auto { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px; } ' +
     '.atf-badge-worn { font-size:9px; color:#f59e0b; font-weight:700; flex:0 0 auto; } ' +
     '.atf-badge-cons { font-size:9px; color:#a855f7; font-weight:700; flex:0 0 auto; } ' +
-    '.atf-gear-name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
+    // The item NAME. `.atf-gear-name` used to be this rule and was applied to
+    // the ICON by a `div > span` selector (see the injection note), which is how
+    // a glyph ended up sitting on a `flex:1` text rule.
+    '.atf-gear-item-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f8fafc; font-weight:600; } ' +
+    '.atf-gear-item-name.is-unused { color:#fda4af; } ' +
     // Touch floor: this is the only control the audit offers, and it is offered
     // on a phone one-handed while the pack is on.
     '@media (max-width:720px),(pointer:coarse){.atf-dw-toggle{min-height:44px;padding:6px 12px;}} ' +
@@ -3225,7 +3229,7 @@ function mountActiveTripFull(slotEl, props) {
         else { badgeTxt = _fmtWt(gi.wt); badgeStyle = 'font-family:monospace; font-size:10px; color:#94a3b8;'; }
         gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '" data-name="' + _esc(gi.name) + '">' +
           (gi.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + gi.visual + '</span>' : '') +
-          '<div class="atf-gear-main"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
+          '<div class="atf-gear-main"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span class="atf-gear-item-name">' + _esc(gi.name) + '</span></div>' +
           '<span style="' + badgeStyle + '">' + _esc(badgeTxt) + '</span>' +
           '</div>';
       }
@@ -3283,7 +3287,7 @@ function mountActiveTripFull(slotEl, props) {
         else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeCls = 'atf-gear-wt'; }
         packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
           (pgiItem.visual ? '<span class="atf-gear-ico" aria-hidden="true">' + pgiItem.visual + '</span>' : '') +
-          '<div class="atf-gear-main"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
+          '<div class="atf-gear-main"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span class="atf-gear-item-name">' + _esc(pgiItem.name) + '</span></div>' +
           '<span class="' + pgiBadgeCls + '">' + _esc(pgiBadgeTxt) + '</span>' +
         '</div>';
       }
@@ -4321,12 +4325,15 @@ function mountActiveTripFull(slotEl, props) {
       if (icon && icon.classList && typeof icon.classList.toggle === 'function') {
         icon.classList.toggle('is-unused', unusedNow);
       }
-      var nameWrap = row.querySelector('div');
-      if (nameWrap) nameWrap.className = 'atf-gear-main';
-      var nameSpan = row.querySelector('div > span');
-      if (nameSpan) {
-        nameSpan.className = 'atf-gear-name';
-        if (unusedNow) nameSpan.style.color = '#fda4af';
+      // The NAME span, by its own class. This used to reach for `div > span` —
+      // and the ROW ITSELF is a div, so that selector matched the item's ICON
+      // first, renamed it `atf-gear-name` (a `flex:1` rule meant for text) and
+      // tinted it red. So the glyph stretched to fill the row's free space
+      // instead of fitting its own, and the name it was meant to mark never
+      // changed colour at all. Tone is a class, like the icon's.
+      var nameSpan = row.querySelector('.atf-gear-item-name');
+      if (nameSpan && nameSpan.classList && typeof nameSpan.classList.toggle === 'function') {
+        nameSpan.classList.toggle('is-unused', unusedNow);
       }
       var btn = document.createElement ? document.createElement('button') : null;
       if (btn) {
@@ -4389,8 +4396,10 @@ function mountActiveTripFull(slotEl, props) {
 
         var rowItem = btn.closest ? btn.closest('.atf-gear-item') : null;
         if (rowItem) {
-          var nameSpan = rowItem.querySelector('span.atf-gear-name');
-          if (nameSpan) nameSpan.style.color = isNowUnused ? '#fda4af' : '';
+          var nameSpan = rowItem.querySelector('.atf-gear-item-name');
+          if (nameSpan && nameSpan.classList && typeof nameSpan.classList.toggle === 'function') {
+            nameSpan.classList.toggle('is-unused', isNowUnused);
+          }
           // The icon is the ITEM's (photo or its own glyph); marking it dead
           // dims it rather than replacing it with a warning sign, because a row
           // that stops being a parka the moment you did not need it is a row
