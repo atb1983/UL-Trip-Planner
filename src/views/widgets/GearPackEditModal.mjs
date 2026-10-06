@@ -69,9 +69,9 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
     '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
     '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
-    '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-total-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
+    '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
     '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
-    '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-total-ico{font-size:14px;margin-right:5px;color:#fbbf24;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} ' +
+    '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} ' +
     // The dead-weight OK CTA draws its checkmark with `stroke="currentColor"`,
     // so it needs a size and an INHERITED colour. It was an emoji (U+2714
     // U+FE0F), which the platform's colour font draws in its own palette and
@@ -134,8 +134,7 @@ function injectGearPackEditModalStyles(doc) {
     // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
     // is honest, an overlap is not.
     '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
-    '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
-    '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
     // toned like a hint (accent, left rule) rather than like the amber summary
@@ -193,6 +192,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dwc-row{display:flex;align-items:center;gap:7px;font-size:10.5px;} ' +
     '.gp-em-dwc-ico{font-size:12px;width:15px;flex:0 0 15px;text-align:center;} ' +
     '.gp-em-dwc-name{flex:1;min-width:0;color:#cbd5e1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} ' +
+    // The one place the totals are stated. Amber, like the dead-weight family,
+    // and it sits directly under the card's head so the number and the bars it
+    // divides read as one block.
+    '.gp-em-dwc-sum{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;} ' +
+    '.gp-em-dwc-total{font-size:12.5px;font-weight:850;color:#fbbf24;} ' +
+    '.gp-em-dwc-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dwc-bar{width:52px;height:6px;flex:0 0 52px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;} ' +
     '.gp-em-dwc-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#ef4444);} ' +
     '.gp-em-dwc-wt{font-family:var(--font-mono,monospace);font-size:10px;font-weight:700;color:#fca5a5;white-space:nowrap;} ' +
@@ -306,11 +311,30 @@ function deadWeightSummary(vm, context) {
     if (!wg.unused) continue;
     if (!worstCategory || wg.deadG > worstCategory.deadG) worstCategory = wg;
   }
+  // `totalText` is the "how do I say the total" RULE, and it belongs with the
+  // numbers: the list used to own it as a local string, which is why the copy
+  // could differ between the two surfaces painting the same figures. "None" is
+  // only true when NOTHING is flagged — three items the seam weighs at 0 g are
+  // flagged, and reading "Dead weight: None · 3 items unused" states the
+  // opposite of what is on screen.
+  var t = ctx.t || function (_key, fallback) { return fallback; };
+  var tFormat = ctx.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var fmtWt = ctx.fmtWt || function (value) { return String(value || 0) + ' g'; };
+  var totalText = unusedCount === 0
+    ? t('widget.gearpack.modal.deadweight.none', 'None')
+    : (deadG > 0
+      ? fmtWt(deadG)
+      : tFormat('widget.gearpack.modal.deadweight.noWeight', '{n} marked, no recorded weight', { n: unusedCount }));
   return {
     deadG: deadG,
     unusedCount: unusedCount,
     packTotalG: packTotalG,
     pct: packTotalG > 0 && deadG > 0 ? Math.round((deadG / packTotalG) * 100) : 0,
+    totalText: totalText,
     groups: groups,
     worst: worst,
     worstCategory: worstCategory
@@ -371,14 +395,11 @@ function renderGearPackDeadWeightCompanion(sideEl, context) {
   var live = vm.live === true;
   var sum = deadWeightSummary(vm, ctx);
 
-  var head = '<div class="gp-em-dw-sum"><span class="gp-em-dw-total">' +
-    icon('svgScale', 'gp-em-dw-total-ico') +
-    esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: fmtWt(sum.deadG) })) +
-    '</span><span class="gp-em-dw-count">' +
-    esc(tFormat(sum.unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany',
-      sum.unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: sum.unusedCount })) +
-    (sum.pct ? esc(tFormat('widget.gearpack.modal.deadweight.pct', ' ({pct}% of pack)', { pct: sum.pct })) : '') +
-    '</span></div>';
+  // The head is the TITLE and the collapse switch, nothing else. This card used
+  // to print the totals here as well as above its own bars — and the list above
+  // the canvas printed them a third time, which is three copies of one sentence
+  // in two panels.
+  var head = '';
 
   var bars = '';
   for (var gi = 0; gi < sum.groups.length; gi++) {
@@ -392,10 +413,26 @@ function renderGearPackDeadWeightCompanion(sideEl, context) {
       '<span class="gp-em-dwc-pct">' + esc(g.pct + '%') + '</span>' +
       '</div>';
   }
-  var body = bars
+  // The TOTALS live here now, not above the list. They used to be the list's
+  // header, which meant the tab stated the same two numbers twice — once in the
+  // canvas and once in the card — and the copy had drifted into saying them
+  // differently (the header carried a scale icon and an amber band; the card
+  // had bars and a verdict). One place says them: the card that answers this
+  // tab's question. The keys are the SAME ones the header used, so both
+  // locales were already carrying this sentence.
+  var totalLine = '<div class="gp-em-dwc-sum">' +
+    '<span class="gp-em-dwc-total">' + esc(tFormat('widget.gearpack.modal.deadweight.total',
+      'Dead weight: {wt}', { wt: sum.totalText })) + '</span>' +
+    '<span class="gp-em-dwc-count">' + esc(tFormat(
+      sum.unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany',
+      sum.unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: sum.unusedCount })) +
+    (sum.pct ? esc(tFormat('widget.gearpack.modal.deadweight.pct', ' ({pct}% of pack)', { pct: sum.pct })) : '') +
+    '</span></div>';
+
+  var body = totalLine + (bars
     ? '<div class="gp-em-dwc-bars">' + bars + '</div>'
     : '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.companionNone',
-      'Nothing unused — every packed item earned its weight.')) + '</div>';
+      'Nothing unused — every packed item earned its weight.')) + '</div>');
 
   // The insight names the HEAVIEST rows, because "these 3 items saved 180 g" is
   // only actionable when it says which three.
@@ -639,35 +676,16 @@ function renderGearPackDeadWeight(mainEl, context) {
       + '<div class="gp-em-dw-group-rows">' + grp.rows + '</div>'
       + '</section>';
   }
-  // The headline must not contradict the count beside it. It printed "None"
-  // whenever `deadG === 0`, so marking three items the seam weighs at 0 g
-  // rendered "Dead weight: None - 3 items unused" - the DEFAULT case, not an
-  // edge case. "None" is only true when NOTHING is marked unused.
-  var deadTotalText = unusedCount === 0
-    ? t('widget.gearpack.modal.deadweight.none', 'None')
-    : (deadG > 0
-      ? fmtWt(deadG)
-      : t('widget.gearpack.modal.deadweight.noWeight', '{n} marked, no recorded weight', { n: unusedCount }));
-  // Percentage context: show dead weight as % of total pack weight when known.
-  var packTotalWt = 0;
-  try {
-    if (typeof context.packTotalWeight === 'function') {
-      packTotalWt = Number(context.packTotalWeight()) || 0;
-    } else if (context.packTotalWeight) {
-      packTotalWt = Number(context.packTotalWeight) || 0;
-    }
-  } catch (_) {}
-  var deadPctText = '';
-  if (packTotalWt > 0 && deadG > 0) {
-    var deadPct = Math.round((deadG / packTotalWt) * 100);
-    deadPctText = esc(tFormat('widget.gearpack.modal.deadweight.pct', ' ({pct}% of pack)', { pct: deadPct }));
-  }
   // Next-trip tip: when items are unused, suggest dropping them next time.
   var nextTripTip = '';
   if (unusedCount > 0 && deadG > 0) {
     nextTripTip = '<div class="gp-em-dw-tip">' + esc(tFormat('widget.gearpack.modal.deadweight.nextTripTip', 'These {n} items saved {wt}. Consider leaving them behind for similar conditions.', { n: unusedCount, wt: fmtWt(deadG) })) + '</div>';
   }
-  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadTotalText })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + deadPctText + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>'    // ORDER is a control, so it is a real button with a pressed state rather
+  // NO header bar. The totals and the percentage are the CARD's now (see
+  // `renderGearPackDeadWeightCompanion`), so the canvas opens straight onto the
+  // scope note and the rows — one statement of the figures, not two drifting
+  // ones, and the list's first line is a row the reader can act on.
+  var html = '<div class="gp-em-dw"><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>'    // ORDER is a control, so it is a real button with a pressed state rather
     // than a second sort nobody can reach. The GROUPS stay in the OWNER's
     // category order either way — this only orders the rows inside each group.
     + '<button type="button" class="gp-em-dw-sort" data-gp-dw-sort aria-pressed="' + (sortByWeight ? 'true' : 'false') + '" title="'

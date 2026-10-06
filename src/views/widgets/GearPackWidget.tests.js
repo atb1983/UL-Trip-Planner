@@ -3324,7 +3324,16 @@ async function runTests() {
       'started: Summary is still disabled');
     t.assert(live.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'started: the modal opens on the dead-weight audit');
-    t.assert(live.mainEl._innerHTML.indexOf('Dead weight:') !== -1, 'dead-weight total renders');
+    // The total is the CARD's (one statement of the figures, not two): the dock
+    // beside the list, which is mounted for this tab because this tab is the one
+    // it answers.
+    // Read the DOCK, not the host's own markup: the dock is a child element the
+    // card renders into, and the host's innerHTML is only the header.
+    const liveDock = live.ov.querySelector('[data-gp-em-dwc]');
+    t.assert(live.mainEl._innerHTML.indexOf('Dead weight:') === -1
+      && liveDock && liveDock._innerHTML.indexOf('data-gp-dwc-card') !== -1
+      && liveDock._innerHTML.indexOf('Dead weight:') !== -1,
+      'dead-weight total renders — in the companion card, not twice');
     t.assert(live.mainEl._innerHTML.indexOf('Puffy Jacket') !== -1, 'packed item listed in the dead-weight audit');
     t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
       && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
@@ -13630,8 +13639,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(ov._innerHTML.indexOf('Vista de la mochila') !== -1
       && ov._innerHTML.indexOf('Editar mochila') !== -1,
       'segmented-control labels resolve in Spanish');
-    t.assert(main._innerHTML.indexOf('Peso muerto:') !== -1,
-      'dead-weight content resolves in Spanish');
+    const esDock = ov.querySelector('[data-gp-em-dwc]');
+    t.assert(main._innerHTML.indexOf('Peso muerto:') === -1
+      && esDock && esDock._innerHTML.indexOf('Peso muerto:') !== -1,
+      'dead-weight content resolves in Spanish (in the card, where the totals live)');
   });
 
   await tester.group('Edit Pack modal: chrome icons are inline SVG — except the FOOTER, which the user asked to be emoji', (t) => {
@@ -13793,8 +13804,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    trip opens on this tab, so it is the active setup's panel.
     const dwLive = setup({ active: true });
     const dw = String(dwLive.mainEl.innerHTML);
-    t.assert(dw.indexOf('gp-em-dw-total-ico') !== -1 && dw.indexOf('gp-em-dw-state-ico') !== -1,
-      'the dead-weight total and each used/unused state draw a shared icon');
+    t.assert(dw.indexOf('gp-em-dw-state-ico') !== -1,
+      'each used/unused state draws a shared UL_ICON (the total\'s scale icon left with the header bar it lived in)');
     t.assert(!/['"]\s*[✓✔✗✘❌✅]/u.test(dw) && dw.indexOf('Unused') !== -1 && dw.indexOf('Used') !== -1,
       'the used/unused state reads as a word, not a ✓/✗ glyph');
 
