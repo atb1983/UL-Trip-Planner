@@ -1032,6 +1032,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.pitch': 'Pitch Guide',
     'sidebar.tab.map': 'Map',
     'sidebar.tab.summary': 'Summary',
+    // Gear Pack pack-state words for the deployed rail's status pill + the
+    // tab's accessible name (RailMounts._deployedGearPackRailState). The pill
+    // appends the locale-neutral packed/total pair itself, so no interpolated
+    // key is needed.
+    'sidebar.gearStatus.packed': 'Packed',
+    'sidebar.gearStatus.partial': 'Partial',
+    'sidebar.gearStatus.notPacked': 'Not packed',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
     // Sidebar chrome strings (rail ⋯ tooltip, section headings, list labels,
     // overview sub-line). Routed through _railT in RailMounts.mjs and the
@@ -1335,11 +1342,21 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.resetView': 'Reset view',
     'widget.gearPack.loadmap.sizeCaveat': 'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.',
     'widget.gearPack.loadmap.slackNote': 'Inside, each band is drawn cinched onto the load: its front face sits just ahead of the gear, and the dotted panel at the loose front of the bag is the depth the compression straps close. The space between them is fabric under tension, not room left over.',
-    // The Pack / Layering tabs and the Layering view (the Gear Optimizer's
-    // Layering Anatomy reproduced in the Load Map).
+    // The Pack / Worn in body tabs and the worn-in-body view (the Gear
+    // Optimizer's Layering Anatomy reproduced in the Load Map). The second tab
+    // was called "Layering"; it is named for what it draws now. The two `*Aria`
+    // keys restate each label WITH its badge count, because an `aria-label`
+    // replaces the button's content and a bare number names nothing.
+    // The PDF export (the map's own control, and the same payload the Packed
+    // Items Summary's Print / PDF embeds). The aria key restates the action for
+    // the icon-less button, which is why it is a sentence rather than a label.
+    'widget.gearPack.loadmap.exportPdf': 'Export PDF',
+    'widget.gearPack.loadmap.exportPdfAria': 'Export the pack load map as a PDF',
     'widget.gearPack.loadmap.viewTabs': 'What this map shows',
     'widget.gearPack.loadmap.viewPack': 'Pack',
-    'widget.gearPack.loadmap.viewLayering': 'Layering',
+    'widget.gearPack.loadmap.viewPackAria': 'Pack \u2014 {n} items carried',
+    'widget.gearPack.loadmap.viewLayering': 'Worn in body',
+    'widget.gearPack.loadmap.viewWornAria': 'Worn in body \u2014 {n} items on you',
     'widget.gearPack.loadmap.layeringTitle': 'Layering order',
     'widget.gearPack.loadmap.layNote': 'Dress in this order \u2014 each layer goes over the one before it.',
     'widget.gearPack.loadmap.layEmpty': 'No clothing packed or worn yet \u2014 pack a base layer, a mid layer or a shell and this shows the order they go on.',
@@ -1514,6 +1531,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // says WHAT collapses rather than a generic "this card".
     'widget.gearPack.badge.recommended': 'Recommended',
     'widget.gearPack.badge.recGhost': 'Packed as a placeholder. Add it to the closet to make it real.',
+    // The derived hydration row's badge. It NAMES the plan the amounts come from
+    // (it used to say AUTO, which named the mechanism): one builder prints it on
+    // the checklist row and on the summary row.
+    'widget.gearpack.badge.hydration': 'Hydration / Nutrition',
+    'widget.gearpack.badge.hydrationTip': 'Calculated from your Hydration & Nutrition plan — amounts follow the side card; tick the row to pack it',
     'widget.gearPack.advisory.toggleAria': 'Collapse or expand the backpack advisory',
     'widget.gearPack.advisory.toggleTitle': 'Collapse/Expand',
     // The Base Pack Weight advice, moved here from the Weight Breakdown
@@ -1626,10 +1648,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.windShell': 'Wind Protection · {wind} of wind on the route',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
-    'widget.gearpack.copyChecklist': 'Copy Checklist',
+    // EXPORT PDF replaced the Copy Checklist control on user request: one
+    // off-device action, and the document is the canonical PrintExport gear page
+    // (with the Pack Load Map as its second page).
+    'widget.gearpack.exportPdf': 'Export PDF',
+    'widget.gearpack.exportPdfAria': 'Export this pack list as a PDF',
+    'widget.gearpack.pdfHint': '🖨️ Use the print dialog to save as PDF.',
     'widget.gearPack.summary.distributionTitle': 'Category Distribution',
     'widget.gearpack.done': 'Done',
-    'widget.gearpack.toastChecklistCopied': '📋 Checklist copied to clipboard!',
     // Gear Pack v2 — trip-specific status card, live AT gear slot only.
     // {n}/{packed}/{total}/{w} interpolate at render.
     'widget.gearpack.v2.badgePacked': '&#10003; Packed',
@@ -2623,6 +2649,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // Trip Details summary footer: hands the trip being read to the Trip
     // Designer, pre-seeded from it (replaces the duplicate Copy CTA).
     'widget.journal.planSimilar': 'Plan similar trip',
+    // Trip Details → Gear Packed card: the card's own copy, including the line
+    // that says when its rows came from the live checklist. The counts carry
+    // `{n}` (filled by the caller through the shared `{var}` substitution).
+    'widget.journal.gear.title': '🎒 Gear Packed',
+    'widget.journal.gear.empty': 'No gear list recorded for this trip.',
+    'widget.journal.gear.count': '{n} items',
+    'widget.journal.gear.countOne': '{n} item',
+    'widget.journal.gear.source': 'From the current gear checklist.',
     'widget.gearPack.strategyDeltaSave': 'You save {wt} — pack now weighs {total}.',
     'widget.gearPack.strategyDeltaAdd': 'You add {wt} — pack now weighs {total}.',
     'widget.gearPack.strategyDeltaSame': 'No weight change — pack now weighs {total}.',
@@ -2676,6 +2710,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // strip) and the row that collapses it. Same ▾/▸ control as the card
     // toggle, but a different subject, so it carries its own label.
     'widget.activeTrip.conditions.detail': 'Conditions detail',
+    'widget.activeTrip.conditions.openForecast': 'Open full forecast',
     'widget.activeTrip.conditions.detailAria': 'Collapse or expand the conditions detail',
     'widget.activeTrip.conditions.review': '⚠️ Review serious hazards',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
@@ -2714,6 +2749,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.gear.wrapDead': '{count} marked unused ({wt})',
     'widget.activeTrip.gear.wrapClean': 'no items marked unused on trail',
     'widget.activeTrip.gear.openSummary': 'Open Trip Summary',
+    'widget.activeTrip.gear.openPack': 'Open Gear Pack',
     'widget.activeTrip.tab.packReport': '🎒 Pack Report',
     'widget.gearWeightFull.overTarget': 'Over UL target',
     'widget.gearWeightFull.underTarget': 'Under UL target',
@@ -4921,6 +4957,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.pack.journal': 'Journal',
     'print.pack.gear': 'Gear Pack',
     'print.pack.pitch': 'Campsite Pitch Guide',
+    // The Pack Load Map's own PDF page (user request 2026-10). `title` is the
+    // page's heading AND the composed pack's section heading; `badge`/`sub` are
+    // the hero chip pair, `footer` the closing line.
+    'print.loadmap.title': 'Pack Load Map',
+    'print.loadmap.badge': 'Pack Load Map',
+    'print.loadmap.sub': 'WHERE EACH ITEM GOES',
+    'print.loadmap.footer': 'Pack Load Map Export',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Download map',
     'panel.savedRoutes.cacheTitle': 'Download this route\'s map area for offline use',
@@ -5235,6 +5278,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.live': ' · Live',
     'dashboard.widget.tripDialerCompanion.pillReady': '{pct}% Ready',
     'dashboard.widget.tripDialerCompanion.pillToReview': '{pct}% · {n} checks to review',
+    'dashboard.widget.tripDialerCompanion.pillToReviewOne': '{pct}% · 1 check to review',
     'dashboard.widget.tripDialerCompanion.pillOnTrail': '🟢 On Trail',
     'dashboard.widget.tripDialerCompanion.pillCompleted': 'Completed',
     'dashboard.widget.tripDialerCompanion.radarAria': '{n}-pillar readiness summary',
@@ -5276,6 +5320,19 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} percent of the route covered',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Next',
     'dashboard.widget.tripDialerCompanion.trailSunset': 'Sunset {time} — {left} of light left',
+    // Sun windows (user request): while the sun is still down and rises within
+    // the next 90 min the card states the sunrise + the temperatures + what to
+    // do with the cool hours; the same three facts ride the sunset row once the
+    // light is nearly gone. The temperatures are two clauses because the day's
+    // own extreme is the HIGH at sunrise (the heat to beat) and the LOW at
+    // sunset (the cold coming).
+    'dashboard.widget.tripDialerCompanion.trailSunrise': 'Sunrise {time} — in {left}',
+    'dashboard.widget.tripDialerCompanion.trailSunriseCool': 'best window to move is first light',
+    'dashboard.widget.tripDialerCompanion.trailSunriseHeat': 'move now — the heat builds from here',
+    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'stop and make camp now',
+    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'be at camp before dark — headlamp ready after sunset',
+    'dashboard.widget.tripDialerCompanion.trailTempNowHigh': '{now}° now, {high}° high',
+    'dashboard.widget.tripDialerCompanion.trailTempNowLow': '{now}° now, {low}° overnight',
     'dashboard.widget.tripDialerCompanion.cellNow': 'Now',
     'dashboard.widget.tripDialerCompanion.cellWater': 'Water',
     'dashboard.widget.tripDialerCompanion.trailWaterPlanned': '{l} L planned',
@@ -5286,6 +5343,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailPreOk': 'Pre-trip checks confirmed {done}/{total}',
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Open {label}',
     'dashboard.widget.tripDialerCompanion.trailPreOpen': '{n} pre-trip checks still open',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenOne': '1 pre-trip check still open',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenNamedOne': '1 pre-trip check still open — {label}',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenNamed': '{n} pre-trip checks still open — {list}',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenMore': '+{n} more',
     'dashboard.widget.tripDialerCompanion.crewPets': '{n} pets',
     'designer.action.create': 'CREATE TRIP',
     'designer.action.createAndPrep': '🚀 CREATE TRIP & START PREP',
@@ -7441,6 +7502,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.pitch': 'Guía de Campamento',
     'sidebar.tab.map': 'Mapa',
     'sidebar.tab.summary': 'Resumen',
+    // Gear Pack pack-state words (see the EN block).
+    'sidebar.gearStatus.packed': 'Empaquetado',
+    'sidebar.gearStatus.partial': 'Parcial',
+    'sidebar.gearStatus.notPacked': 'Sin empacar',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
     // Cadenas de la interfaz de la barra lateral (tooltip del ⋯, encabezados
     // de sección, etiquetas de lista, sublínea de resumen). Enrutadas por
@@ -7801,11 +7866,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.resetView': 'Restablecer vista',
     'widget.gearPack.loadmap.sizeCaveat': 'El tama\u00f1o de la caja es proporcional a la ra\u00edz c\u00fabica del peso, as\u00ed que se lee como volumen \u2014 una se\u00f1al relativa, no un volumen medido. Una capa que se adapta se dibuja a todo lo ancho, porque esa es la forma que toma un edred\u00f3n suelto.',
     'widget.gearPack.loadmap.slackNote': 'En el interior, cada banda se dibuja ce\u00f1ida sobre la carga: su cara frontal queda justo delante del equipo, y el panel punteado del frente suelto de la mochila es la profundidad que cierran las cinchas de compresi\u00f3n. El espacio entre ambos es tejido en tensi\u00f3n, no sitio sobrante.',
-    // Las pestanas Mochila / Capas y la vista de capas (la Anatomía de capas
-    // del optimizador, reproducida en el mapa de carga).
+    // Las pestanas Mochila / Puesto en el cuerpo y la vista de capas (la
+    // Anatomía de capas del optimizador, reproducida en el mapa de carga).
+    // La exportación a PDF (el control del propio mapa y la misma carga útil que
+    // incrusta el PDF del resumen de objetos empacados).
+    'widget.gearPack.loadmap.exportPdf': 'Exportar PDF',
+    'widget.gearPack.loadmap.exportPdfAria': 'Exportar el mapa de carga de la mochila a PDF',
     'widget.gearPack.loadmap.viewTabs': 'Qué muestra este mapa',
     'widget.gearPack.loadmap.viewPack': 'Mochila',
-    'widget.gearPack.loadmap.viewLayering': 'Capas',
+    'widget.gearPack.loadmap.viewPackAria': 'Mochila \u2014 {n} objetos que llevas',
+    'widget.gearPack.loadmap.viewLayering': 'Puesto en el cuerpo',
+    'widget.gearPack.loadmap.viewWornAria': 'Puesto en el cuerpo \u2014 {n} objetos encima',
     'widget.gearPack.loadmap.layeringTitle': 'Orden de capas',
     'widget.gearPack.loadmap.layNote': 'Vístete en este orden — cada capa va encima de la anterior.',
     'widget.gearPack.loadmap.layEmpty': 'Todavía no hay ropa en la mochila ni puesta — guarda una capa base, una capa media o una chaqueta y aquí se muestra el orden en que se ponen.',
@@ -7974,6 +8045,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.companionLocked': 'El etiquetado del armario se desbloquea al iniciar el viaje.',
     'widget.gearPack.badge.recommended': 'Recomendado',
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
+    'widget.gearpack.badge.hydration': 'Hidratación / Nutrición',
+    'widget.gearpack.badge.hydrationTip': 'Calculado con tu plan de Hidratación y Nutrición — las cantidades siguen la tarjeta lateral; marca la fila para empacar el artículo',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',
     'widget.gearPack.advisory.toggleTitle': 'Contraer/Expandir',
     'widget.gearPack.advisory.selectToCalculate': 'Selecciona artículos en la lista para calcular tu peso base frente al objetivo de 4,5 kg.',
@@ -8064,10 +8137,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategyUltralight': 'Ultraligero',
     'widget.gearpack.overnightStatic': 'Precaución nocturna · Una capa de abrigo para la noche fresca',
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
-    'widget.gearpack.copyChecklist': 'Copiar lista de verificación',
+    'widget.gearpack.exportPdf': 'Exportar PDF',
+    'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',
+    'widget.gearpack.pdfHint': '🖨️ Usa el diálogo de impresión para guardar como PDF.',
     'widget.gearPack.summary.distributionTitle': 'Distribución por categoría',
     'widget.gearpack.done': 'Listo',
-    'widget.gearpack.toastChecklistCopied': '📋 ¡Lista de verificación copiada al portapapeles!',
     'widget.title.weatherSnapshot': 'Resumen del Tiempo',
     'widget.title.forecast': 'Pronóstico',
     'widget.title.forecastFull': 'Detalle del Pronóstico',
@@ -8931,6 +9005,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.quickLog.ringOpen': 'Abrir el diario',
     'widget.activeTrip.quickLog.momentsGroup': 'Momentos',
     'widget.journal.planSimilar': 'Planificar viaje similar',
+    'widget.journal.gear.title': '🎒 Equipo empacado',
+    'widget.journal.gear.empty': 'No hay lista de equipo registrada para este viaje.',
+    'widget.journal.gear.count': '{n} objetos',
+    'widget.journal.gear.countOne': '{n} objeto',
+    'widget.journal.gear.source': 'Desde la lista de equipo actual.',
     'widget.gearPack.strategyDeltaSave': 'Ahorras {wt} — el equipo ahora pesa {total}.',
     'widget.gearPack.strategyDeltaAdd': 'Añades {wt} — el equipo ahora pesa {total}.',
     'widget.gearPack.strategyDeltaSame': 'Sin cambios de peso — el equipo ahora pesa {total}.',
@@ -8984,6 +9063,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // strip) and the row that collapses it. Same ▾/▸ control as the card
     // toggle, but a different subject, so it carries its own label.
     'widget.activeTrip.conditions.detail': 'Detalle de condiciones',
+    'widget.activeTrip.conditions.openForecast': 'Abrir pronóstico completo',
     'widget.activeTrip.conditions.detailAria': 'Contraer o ampliar el detalle de condiciones',
     'widget.activeTrip.conditions.review': '⚠️ Revisar peligros graves',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
@@ -9020,6 +9100,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.gear.wrapDead': '{count} marcados sin usar ({wt})',
     'widget.activeTrip.gear.wrapClean': 'ningún artículo marcado sin usar en ruta',
     'widget.activeTrip.gear.openSummary': 'Abrir resumen del viaje',
+    'widget.activeTrip.gear.openPack': 'Abrir mochila de equipo',
     'widget.activeTrip.tab.packReport': '🎒 Informe de equipaje',
     'widget.gearWeightFull.overTarget': 'Por encima del objetivo UL',
     'widget.gearWeightFull.underTarget': 'Por debajo del objetivo UL',
@@ -11104,6 +11185,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.pack.journal': 'Diario',
     'print.pack.gear': 'Equipamiento',
     'print.pack.pitch': 'Guía de zonas de acampada',
+    // Página PDF del mapa de carga (petición del usuario 2026-10).
+    'print.loadmap.title': 'Mapa de carga',
+    'print.loadmap.badge': 'Mapa de carga',
+    'print.loadmap.sub': 'DÓNDE VA CADA COSA',
+    'print.loadmap.footer': 'Exportación del mapa de carga',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Descargar mapa',
     'panel.savedRoutes.cacheTitle': 'Descarga el área del mapa de esta ruta para usarla sin conexión',
@@ -11324,6 +11410,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.live': ' · En Vivo',
     'dashboard.widget.tripDialerCompanion.pillReady': '{pct}% Listo',
     'dashboard.widget.tripDialerCompanion.pillToReview': '{pct}% · {n} comprobaciones por revisar',
+    'dashboard.widget.tripDialerCompanion.pillToReviewOne': '{pct}% · 1 comprobación por revisar',
     'dashboard.widget.tripDialerCompanion.pillOnTrail': '🟢 En Ruta',
     'dashboard.widget.tripDialerCompanion.pillCompleted': 'Completado',
     'dashboard.widget.tripDialerCompanion.radarAria': 'Resumen de preparación de {n} pilares',
@@ -11366,6 +11453,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} por ciento de la ruta cubierta',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Siguiente',
     'dashboard.widget.tripDialerCompanion.trailSunset': 'Puesta {time} — {left} de luz',
+    // Ventanas solares (ver el bloque EN).
+    'dashboard.widget.tripDialerCompanion.trailSunrise': 'Amanecer {time} — en {left}',
+    'dashboard.widget.tripDialerCompanion.trailSunriseCool': 'la mejor ventana para avanzar es la primera luz',
+    'dashboard.widget.tripDialerCompanion.trailSunriseHeat': 'avanza ahora: el calor empieza a subir',
+    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'para y monta el campamento ya',
+    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'llega al campamento antes de que anochezca: frontal listo tras la puesta',
+    'dashboard.widget.tripDialerCompanion.trailTempNowHigh': '{now}° ahora, {high}° de máxima',
+    'dashboard.widget.tripDialerCompanion.trailTempNowLow': '{now}° ahora, {low}° de noche',
     'dashboard.widget.tripDialerCompanion.cellNow': 'Ahora',
     'dashboard.widget.tripDialerCompanion.cellWater': 'Agua',
     'dashboard.widget.tripDialerCompanion.trailWaterPlanned': '{l} L planificados',
@@ -11375,6 +11470,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailSosBlocker': 'Sin contacto de emergencia: nadie tiene un número',
     'dashboard.widget.tripDialerCompanion.trailPreOk': 'Comprobaciones previas {done}/{total}',
     'dashboard.widget.tripDialerCompanion.trailPreOpen': '{n} comprobaciones previas pendientes',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenOne': '1 comprobación previa pendiente',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenNamedOne': '1 comprobación previa pendiente — {label}',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenNamed': '{n} comprobaciones previas pendientes — {list}',
+    'dashboard.widget.tripDialerCompanion.trailPreOpenMore': '+{n} más',
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Abrir {label}',
     'designer.action.create': 'CREAR VIAJE',
     'designer.action.createAndPrep': '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN',

@@ -1598,7 +1598,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
         fire(t) { if (handlers[t]) handlers[t](); },
       };
     }
-    const els = { '#atf-pack-all': makeBtn(), '#atf-reset-pack': makeBtn() };
+    const els = { '#atf-pack-all': makeBtn(), '#atf-open-gear-pack': makeBtn() };
     const slot = {
       _innerHTML: '',
       _els: els,
@@ -1618,11 +1618,20 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const cs = JSON.parse(sb.storage['td_active_trip_confirm_state']);
     t.assert(cs.packedComplete === false, 'pack mutation invalidates packedComplete (re-confirm required)');
 
-    // Reset → all unchecked + persisted false.
-    els['#atf-reset-pack'].fire('click');
+    // The secondary action OPENS the Gear Pack. It used to Reset — clear every
+    // packed row — from a 24px ghost button sitting one press from Pack All, on
+    // the card whose job is to SHOW what is packed.
+    const opened = [];
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened.push(name); return true; };
+    els['#atf-open-gear-pack'].fire('click');
     const cl2 = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(cl2['Tent'] === false && cl2['Puffy Jacket'] === false, 'Reset persists every item as unpacked');
-    t.assert(!rows[0]._chk.classList.contains('checked'), 'Reset clears the UI check states');
+    t.assert(opened.length === 1 && opened[0] === 'GearPack',
+      'the secondary action opens the Gear Pack full widget through the shell seam');
+    t.assert(cl2['Tent'] === true && cl2['Puffy Jacket'] === true,
+      'and it writes NOTHING — a card that shows the pack no longer clears it (got '
+      + JSON.stringify(cl2) + ')');
+    t.assert(rows[0]._chk.classList.contains('checked'),
+      'the row check states survive the press');
 
     // Pack All → all checked + persisted true.
     els['#atf-pack-all'].fire('click');
@@ -1676,7 +1685,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const rows = buildRows();
-      const els = { '#atf-pack-all': makeBtn(), '#atf-reset-pack': makeBtn() };
+      const els = { '#atf-pack-all': makeBtn(), '#atf-open-gear-pack': makeBtn() };
       const slot = {
         _innerHTML: '',
         _els: els,
@@ -1720,10 +1729,36 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     cl = JSON.parse(h.sb.storage['td_gear_checklist']);
     t.assert(cl['Puffy Jacket'] === true && cl.Tent === true,
       'Pack All sets every row to packed, including one already packed (got: ' + JSON.stringify(cl) + ')');
-    h.els['#atf-reset-pack'].fire('click');
+    // …and the OTHER bulk button is not a bulk button any more: it opens the
+    // Gear Pack. Asserted here because this group is about "the bulk buttons
+    // STATE a value" — the survivor must still not invert the map.
+    h.sb.sandbox.window.globalOpenWidgetFullPanel = function () { return true; };
+    h.els['#atf-open-gear-pack'].fire('click');
     cl = JSON.parse(h.sb.storage['td_gear_checklist']);
-    t.assert(cl['Puffy Jacket'] === false && cl.Tent === false,
-      'Reset sets every row to unpacked, including one already unpacked (got: ' + JSON.stringify(cl) + ')');
+    t.assert(cl['Puffy Jacket'] === true && cl.Tent === true,
+      'the Open Gear Pack action leaves every row exactly as Pack All left it (got: '
+      + JSON.stringify(cl) + ')');
+  });
+
+  // The route the secondary action takes is ONE owner's, mirroring the Forecast
+  // button's: shell seam first, then the inspector adapter, and a click that
+  // changed nothing when neither answers — rather than each control growing its
+  // own route.
+  await tester.group("the gear card's Open Gear Pack route is one owner (seam -> adapter -> honest no-op)", (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
+    const owner = (src.match(/function _atfOpenGearPackPanel\(\)[\s\S]*?\n\}/) || [''])[0];
+    t.assert(owner.length > 0, 'the route has a named owner');
+    t.assert(/globalOpenWidgetFullPanel\('GearPack'\)/.test(owner),
+      'it goes through the shell seam with the widget name the registry knows');
+    t.assert(/globalRightInspector[\s\S]*?mountPanel\('GearPackFull'\)/.test(owner),
+      'and falls back to the inspector adapter for a shell that never published the seam');
+    t.assert(/mountGearPackFull/.test(owner) && /unmountGearPackFull/.test(owner),
+      'registering the adapter panel carries both halves, so its teardown cannot outlive it');
+    t.assert(/return false;/.test(owner),
+      '…and it returns false when neither answers, so the click reports nothing rather than pretending');
+    const btnWiring = (src.match(/openPackBtn\.addEventListener[\s\S]*?\n {2}\}/) || [''])[0];
+    t.assert(/_atfOpenGearPackPanel\(\)/.test(btnWiring) && !/td_gear_checklist|_persistGearUpdateThroughCore/.test(btnWiring),
+      'the button only calls the owner — no checklist write on a control that now navigates');
   });
 
   await tester.group('route tab: a check-in writes the CANONICAL waypoint id in the route bucket', (t) => {
@@ -2094,8 +2129,15 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(html.indexOf('gp2-actions') !== -1, 'gear tab renders action buttons');
     t.assert(html.indexOf('atf-pack-all') === -1,
       'Pack All is gone at 100% — there is nothing left to pack');
-    t.assert(html.indexOf('atf-reset-pack') !== -1,
-      'Reset remains so a mis-tick can still be corrected');
+    // The correction path is no longer a destructive button here: the card's
+    // action row now says where the pack is edited, and a mis-tick is corrected
+    // THERE (Gear Pack's Unpack All, or this card's Edit Pack modal).
+    t.assert(html.indexOf('atf-open-gear-pack') !== -1,
+      'the action row offers "Open Gear Pack" instead of a Reset that wiped the pack');
+    t.assert(html.indexOf('atf-reset-pack') === -1,
+      'no Reset control remains in this card\'s action row');
+    t.assert(/id="atf-open-gear-pack">🎒 /.test(html),
+      'and it wears the backpack emoji its widget carries');
     // The READ half of the seam: the pane's dead weight is the canonical
     // `td_gear_used_state` map (one Puffy Jacket marked unused = 450 g), not a
     // private copy that could disagree with the Gear Pack's own audit.
