@@ -2960,6 +2960,71 @@ async function runTests() {
       'an empty publish returns the count to the list\u2019s own closet rows (got ' + remount.gearPackChecklistProgress().total + ')');
   });
 
+  // Pack All registered a GHOST for every name it wrote, with no derived-row
+  // check — so the three plan-derived rows (Water Carry / Food Rations /
+  // Electrolyte Tabs) came back from ONE press rendered TWICE: the derived
+  // AUTO row plus a purple NOT-IN-CLOSET placeholder for the same name (user
+  // report: the paste after "Pack All" showed both, the ghost with the wrong
+  // layer and sub). A derived row is re-derived from HydrationScenario on
+  // every render — only its TICK is user-owned — so the checklist entry the
+  // mutation writes is all it needs; a ghost is a second rendering of a row
+  // the list already draws, and `_mergeGhostRows`'s twin check can never see
+  // it because the derived rows join the list AFTER the merge runs. The
+  // stored half of the same defect (ghosts an older build already wrote) is
+  // repaired when the derived rows are published — that is the moment Core
+  // learns which published rows are derived.
+  await tester.group('packAll never ghosts a plan-derived row (no duplicate derived rows)', (t) => {
+    const DERIVED = [
+      { name: 'Water Carry 1.0L', _derivedHydration: true, weightType: 'consumable', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration' },
+      { name: 'Electrolyte Tabs x2', _derivedHydration: true, weightType: 'consumable', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration' },
+      { name: 'Food Rations 0.28kg', _derivedHydration: true, weightType: 'consumable', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Food' },
+    ];
+    const built = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200 }]),
+        'td_gear_packed_missing': JSON.stringify({}),
+      },
+    });
+    const api = built.api;
+    api._setRenderedExtraRows(DERIVED.map(function (r) { return Object.assign({}, r); }));
+
+    // (a) The Edit Pack footer's path: names discovered from the visible rows.
+    const named = api.gearPackChecklistMutation('packAll', { names: ['Water Carry 1.0L'] });
+    t.assert(named.checklist['Water Carry 1.0L'] === true,
+      'a derived row packed by Pack All is an ordinary checklist write');
+    t.assert(!named.ghosts['Water Carry 1.0L'],
+      '…but it registers NO ghost placeholder (the ghost is what rendered it twice)');
+    t.assert(JSON.parse(built.storage['td_gear_packed_missing'] || '{}')['Water Carry 1.0L'] === undefined,
+      '…and nothing contradictory is persisted');
+
+    // (b) The advice card / weight card path: no names — the universe's own
+    //     'rendered' rows are packed, and used to be ghosted unconditionally.
+    const bulk = api.gearPackChecklistMutation('packAll');
+    t.assert(bulk.checklist['Food Rations 0.28kg'] === true && bulk.checklist['Electrolyte Tabs x2'] === true,
+      'the no-names Pack All packs the derived rows too');
+    const ghosts = JSON.parse(built.storage['td_gear_packed_missing'] || '{}');
+    t.assert(Object.keys(ghosts).length === 0,
+      'neither path ghosts any derived row (got ' + JSON.stringify(Object.keys(ghosts)) + ')');
+    t.assert(api.gearPackChecklistProgress().packed === api.gearPackChecklistProgress().total,
+      'the progress count still reads the derived rows as packed — the ghost was never what counted them');
+
+    // (c) READ REPAIR: ghosts an OLDER build already stored for derived names.
+    const stale = buildCore({
+      storage: {
+        'td_gear_packed_missing': JSON.stringify({
+          'Water Carry 1.0L': { cat: 'Cook & Hydration', wt: 700 },
+          'Bivy Sack': { cat: 'Shelter', wt: 500 },
+        }),
+      },
+    });
+    stale.api._setRenderedExtraRows(DERIVED);
+    const repaired = JSON.parse(stale.storage['td_gear_packed_missing'] || '{}');
+    t.assert(repaired['Water Carry 1.0L'] === undefined,
+      'publishing the derived rows prunes the stale ghost an older build stored for one');
+    t.assert(repaired['Bivy Sack'] !== undefined,
+      'an unrelated placeholder is left alone (only derived names are invalidated)');
+  });
+
   await tester.group('cross-surface parity: every recommendation row is an ENGINE plan entry (band × weather × shape × mode)', (t) => {
     // The Gear Optimizer renders `strategyPlan(...).categories[cat].suggestions`
     // (its matrix cells, kit cards and compact rows all read that one call)

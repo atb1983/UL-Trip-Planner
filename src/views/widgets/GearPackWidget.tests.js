@@ -3658,6 +3658,82 @@ async function runTests() {
         + Object.keys(cleared).length + ' left)');
   });
 
+  // The reported duplication: one press of Pack All rendered each of the three
+  // plan-derived rows (Water Carry / Electrolyte Tabs / Food Rations) TWICE —
+  // the derived AUTO row AND a purple NOT-IN-CLOSET ghost for the same name,
+  // the ghost with the wrong layer ('Accessory · Detail') and flat outside the
+  // sub-sections. `packAll` ghosted every visible name with no derived check,
+  // and `_mergeGhostRows`'s twin check runs against the list BEFORE the derived
+  // rows join it, so it could never catch the twin. The derived row is the one
+  // that must survive: it is re-derived from the plan, with the right sub and
+  // badge; the ghost was never what counted it as packed.
+  await tester.group('Pack All never ghosts the derived hydration rows (no duplicate rows)', (t) => {
+    const DERIVED = ['Water Carry 1.0L', 'Electrolyte Tabs x2', 'Food Rations 0.28kg'];
+    const countIn = (html, name) => String(html).split('data-gp-item="' + name + '"').length - 1;
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 900 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ]),
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    for (const n of DERIVED) {
+      t.assert(countIn(slot._innerHTML, n) === 1,
+        'precondition: ' + n + ' renders exactly once before Pack All (got ' + countIn(slot._innerHTML, n) + ')');
+    }
+
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    const foot = ov.querySelector('.gp-em-foot');
+    for (const n of DERIVED) {
+      t.assert(countIn(mainEl._innerHTML, n) >= 1,
+        'precondition: the modal lists the derived row ' + n + ' — its Pack All targets what is on screen');
+    }
+
+    foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
+
+    const packed = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const ghostKeys = Object.keys(ghosts);
+    for (const n of DERIVED) {
+      t.assert(packed[n] === true,
+        'Pack All still packs the derived row ' + n + ' (its tick is the user\u2019s choice)');
+      t.assert(!ghostKeys.some((k) => norm(k) === norm(n)),
+        '…with NO ghost registered for ' + n + ' — a ghost is what rendered it twice (got '
+          + JSON.stringify(ghostKeys) + ')');
+    }
+
+    // A second mount over the SAME storage — what a reload does — must show
+    // each derived row exactly once, with no NOT-IN-CLOSET twin.
+    const sb2 = buildSandbox({ storage: sb.storage });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2, {});
+    const after = slot2._innerHTML;
+    for (const n of DERIVED) {
+      t.assert(countIn(after, n) === 1,
+        n + ' renders exactly once after Pack All (got ' + countIn(after, n) + ')');
+    }
+    // The twin would be a second row WITHOUT the derived marker — assert on
+    // the row's own class so an unrelated missing row elsewhere cannot mask it.
+    const twinRe = /<div class="gp-item gp-item-missing[^"]*" data-gp-item="(Water Carry 1\.0L|Electrolyte Tabs x2|Food Rations 0\.28kg)"/g;
+    t.assert(!(twinRe.test(after)),
+      'no NOT-IN-CLOSET ghost row stands in for a derived row after Pack All');
+  });
+
   // The footer is a SIBLING of the modal body, and the modal's repaint listener
   // is bound to `[data-gp-em-main]` only — so Pack All / Unpack All were the only
   // pack mutations in the app that published NO repaint at all. The user packed
