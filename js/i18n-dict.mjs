@@ -6307,6 +6307,12 @@ const TD_ATTR_BRIDGE_DICT = {
     // capsule's detail line is hover-revealed (compact by default), so the
     // button's aria-label carries the full reading.
     'at.hero.wx.hi': 'high {n}°',
+    // Briefing 2x2 cell grid (user request): Now / Water / SOS / Pre-trip checks
+    'at.briefing.grid.aria': 'Trip briefing',
+    'at.briefing.now': 'Now',
+    'at.briefing.water': 'Water',
+    'at.briefing.sos': 'SOS',
+    'at.briefing.checks': 'Pre-trip checks',
     'at.hero.wx.lo': 'low {n}°',
     'at.hero.moon.aria': 'Moon phase',
     'at.hero.tools.aria': 'Trip tools',
@@ -12227,6 +12233,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hero.more.label': 'Opciones del viaje',
     'at.hero.wx.aria': 'Abrir el informe meteorológico',
     'at.hero.wx.now': 'Ahora',
+    // Briefing 2x2 cell grid (user request): Now / Water / SOS / Pre-trip checks
+    'at.briefing.grid.aria': 'Informe del viaje',
+    'at.briefing.now': 'Ahora',
+    'at.briefing.water': 'Agua',
+    'at.briefing.sos': 'SOS',
+    'at.briefing.checks': 'Verificación previa',
     'at.hero.wx.hi': 'máx {n}°',
     'at.hero.wx.lo': 'mín {n}°',
     'at.hero.moon.aria': 'Fase lunar',
