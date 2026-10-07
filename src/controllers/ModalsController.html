@@ -2713,6 +2713,12 @@
     '}',
     '.gconfirm-extra:hover { background: rgba(239, 68, 68, 0.24); color: #fff; }',
     '.gconfirm-extra:active { transform: scale(0.97); }',
+    // Positive variant. The extra action is not always a DISCARD: a caller may
+    // offer a constructive alternative, and advertising it in the destructive
+    // red would say "dangerous" about the safe path. Opt in with
+    // `extraTone: 'positive'`.
+    '.gconfirm-extra--positive { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }',
+    '.gconfirm-extra--positive:hover { background: rgba(16, 185, 129, 0.24); color: #fff; }',
     '.gconfirm-confirm {',
     '  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));',
     '  color: #fff;',
@@ -2720,7 +2726,18 @@
     '}',
     '.gconfirm-confirm:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px var(--gconfirm-shadow, rgba(231, 76, 60, 0.55)); }',
     '.gconfirm-confirm:active { transform: scale(0.97); }',
-    '.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible, .gconfirm-extra:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }'
+    '.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible, .gconfirm-extra:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }',
+    // Three actions fit one row only when the viewport can give each button
+    // ~230px: the widest label in use ("Confirm Pack & Continue") measures
+    // 201px at 13px/800, plus 28px padding and the 1px border. Under that the
+    // third label wraps to two or three stacked lines while its neighbours
+    // wrap to one, which reads as broken — so the row becomes full-width
+    // stacked buttons instead. Scoped with :has() so the two-button dialogs
+    // keep their side-by-side row at every width.
+    '@media (max-width: 760px) {',
+    '  .gconfirm-actions:has(> .gconfirm-extra) { flex-direction: column; }',
+    '  .gconfirm-actions:has(> .gconfirm-extra) > button { width: 100%; flex: 0 0 auto; }',
+    '}'
   ].join("\n");
   /**
    * Phase 130 PR-N2: ensureGconfirmStyles (lazy CSS injector).
@@ -2799,7 +2816,12 @@
           items: null, doc: null, onOpen: null,
           // Optional third action (three-way dialogs, e.g. Save/Discard/Cancel):
           // rendered between Cancel and Confirm when extraLabel is set.
-          extraLabel: null, onExtra: null
+          // The extra button defaults to the DESTRUCTIVE red it was built for
+          // ("Discard & import"); `extraTone: 'positive'` repaints the same
+          // button in the success palette for a CONSTRUCTIVE alternative (e.g.
+          // "Confirm Pack & Continue"), so a safe third path is not advertised
+          // in the danger colour.
+          extraLabel: null, onExtra: null, extraTone: null
         }, titleOrOpts);
       } else {
         opts = {
@@ -2929,7 +2951,7 @@
         itemsHtml +
         '<div class="gconfirm-actions">' +
           '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>' +
-          (o.extraLabel ? '<button type="button" class="gconfirm-extra" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>' : '') +
+          (o.extraLabel ? '<button type="button" class="gconfirm-extra' + (o.extraTone === 'positive' ? ' gconfirm-extra--positive' : '') + '" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>' : '') +
           '<button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
         '</div>';
       overlay.appendChild(card);

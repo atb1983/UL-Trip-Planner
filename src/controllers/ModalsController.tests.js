@@ -257,6 +257,31 @@ function clickEvent(target) {
     'min-height:0 so the list can actually shrink inside the clamped flex card');
   assert(/\.gconfirm-card--rich \.gconfirm-actions \{ margin-top: 0;/.test(cssBlock),
     'flex columns do not collapse margins — the collapsed gap is restated, not doubled');
+  // The extra button's two tones. The default MUST stay destructive (every
+  // existing three-way caller — MapPanel's "Discard & import" — relies on it),
+  // and the opt-in positive tone must exist so a CONSTRUCTIVE third path is
+  // never advertised in danger red.
+  assert(/\.gconfirm-extra \{[\s\S]*?rgba\(239, 68, 68, 0\.12\)/.test(cssBlock),
+    'the default extra tone is unchanged (destructive red)');
+  assert(/\.gconfirm-extra--positive \{/.test(cssBlock),
+    'the positive extra tone has its own rule');
+  assert(/\.gconfirm-extra--positive \{[\s\S]*?rgba\(16, 185, 129/.test(cssBlock),
+    '…painted in the success palette, not the danger one');
+  // Three actions only share one row while every label fits on a single line.
+  // The longest label in use ("Confirm Pack & Continue") is 201px at 13px/800,
+  // so it needs ~231px per button — below ~797px of viewport the row wraps to
+  // 2–3 stacked lines. Narrow widths stack the buttons instead, and the stack
+  // is :has()-scoped so the two-button dialogs keep their existing row.
+  const STACK_MQ = "'@media (max-width: 760px) {'";
+  const mqAt = cssBlock.indexOf(STACK_MQ);
+  assert(mqAt !== -1, 'three-action rows have a narrow-width media query');
+  const stackMq = cssBlock.slice(mqAt, cssBlock.indexOf("'}'", mqAt) + 3);
+  assert(/'  \.gconfirm-actions:has\(> \.gconfirm-extra\) \{ flex-direction: column; \}',/.test(stackMq),
+    '…that stacks a row which actually has the extra button');
+  assert(/'  \.gconfirm-actions:has\(> \.gconfirm-extra\) > button \{ width: 100%; flex: 0 0 auto; \}',/.test(stackMq),
+    '…as full-width buttons, so no label has to wrap to three lines');
+  assert(!/'  \.gconfirm-actions \{/.test(stackMq),
+    '…and never restacks a two-button dialog (every existing confirm is unchanged)');
 }
 
 // ── 1b. messageHtml — opt-in rich message renders unescaped; plain
@@ -430,6 +455,43 @@ function clickEvent(target) {
   doc.activeElement = extra3;
   doc.dispatch('keydown', keyEvent('Enter', { target: extra3 }));
   assert(extraFired === 3, 'Enter on the extra button fires onExtra');
+}
+
+// ── 5b-2. Extra button TONE (positive vs the default destructive) ──
+// A constructive third path ("Confirm Pack & Continue") must not be painted in
+// the danger colour, which is what the default extra button uses.
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Positive', message: 'M',
+    confirmLabel: 'Start anyway', cancelLabel: 'Cancel',
+    extraLabel: 'Confirm Pack & Continue', extraTone: 'positive',
+  });
+  flushRaf();
+  // The class is read from the MARKUP: the button is built inside the card's
+  // innerHTML string, so the DOM mock only carries it there (a parsed button
+  // exposes `_label`, not a className — see 5b).
+  const posCard = doc.getElementById('gconfirm-overlay').children[0];
+  const posTag = /<button[^>]*id="gconfirm-extra-btn"[^>]*>/.exec(posCard.innerHTML);
+  assert(posTag !== null, 'extra button still materializes when extraTone is set');
+  assert(posTag[0].indexOf('gconfirm-extra--positive') !== -1,
+    'extraTone:positive adds the positive class (got "' + posTag[0] + '")');
+  assert(/class="[^"]*\bgconfirm-extra\b/.test(posTag[0]),
+    '…and keeps the base class, so behaviour/layout are unchanged');
+
+  // Default: omitting the tone keeps the destructive button untouched.
+  const { doc: doc2, win: win2, flushRaf: flush2 } = makeHarness();
+  win2.globalShowConfirmDialogV2({
+    title: 'Default', message: 'M', extraLabel: 'Discard & import', cancelLabel: 'Cancel',
+  });
+  flush2();
+  const defCard = doc2.getElementById('gconfirm-overlay').children[0];
+  const defTag = /<button[^>]*id="gconfirm-extra-btn"[^>]*>/.exec(defCard.innerHTML);
+  assert(defTag !== null, 'the default extra button still renders');
+  assert(defTag[0].indexOf('gconfirm-extra--positive') === -1,
+    'omitting extraTone keeps the default (destructive) extra button');
+  assert(/class="gconfirm-extra"/.test(defTag[0]),
+    'and renders the bare class (no stray modifier) — existing callers unchanged');
 }
 
 // ── 5c. No extra button when extraLabel is omitted (backward compat) ─

@@ -13207,8 +13207,37 @@ function globalDeployMission() {
     message: _gearCaution.detail + '. You can review and confirm the pack from the gear checklist.',
     items: [{ name: 'Gear pack not confirmed — ' + _gearCaution.text, emoji: '🎒' }],
     confirmLabel: 'Start anyway',
+    // Optional third action (user request): confirm the pack FIRST, then start.
+    // "Start anyway" already records the confirmation in one step, but it does
+    // so SILENTLY — it is the ignore-the-caution path. This button instead
+    // takes the app's OWN confirm gesture (`globalFinishPacking` — the seam the
+    // gear widgets' "Confirm Gear Packed" bar and the pre-deploy hero CTA both
+    // call), so the pack is confirmed through the path that also acknowledges
+    // it (✓ gear-packed toast, gear-checklist panel dismissal, repaint) and
+    // THEN deploys, which is what "& Continue" promises. The shared dialog
+    // renders it between Cancel and Confirm and fires `onExtra` (never
+    // `onConfirm`); when only the legacy `globalShowDeleteConfirmModal`
+    // fallback is present the extra button is simply not drawn, leaving
+    // Cancel / Start anyway to cover the user.
+    extraLabel: 'Confirm Pack & Continue',
+    // The extra button defaults to the destructive red ("Discard & import"),
+    // which would advertise the SAFE path as the dangerous one — so this one
+    // opts into the success palette.
+    extraTone: 'positive',
     type: 'warning',
     onConfirm: function () {
+      tdTripConfirmState.packedComplete = true;
+      atSaveConfirmState();
+      _deployActive();
+    },
+    onExtra: function () {
+      if (typeof window.globalFinishPacking === 'function') {
+        try { window.globalFinishPacking(); } catch (_) {}
+      }
+      // The write is repeated after the gesture so the button keeps its promise
+      // even when the seam is absent or threw: confirming is idempotent, and
+      // "Confirm Pack & Continue" must never continue with the pack
+      // unconfirmed. (Same single write "Start anyway" uses.)
       tdTripConfirmState.packedComplete = true;
       atSaveConfirmState();
       _deployActive();

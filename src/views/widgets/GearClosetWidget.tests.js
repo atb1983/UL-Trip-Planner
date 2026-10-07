@@ -180,7 +180,7 @@ async function runTests() {
     sb.sandbox.window.mountGearClosetWidget(slot);
     t.assert(slot._innerHTML.includes('3 items') || slot._innerHTML.indexOf('3') !== -1,
       'item count shows 3 when closet has 3 items');
-    t.assert(slot._innerHTML.indexOf('0 items') === -1 || slot._textByFingerprint['gc-count'] !== '0 items',
+    t.assert(slot._innerHTML.indexOf('0 items') === -1,
       'does not show 0 items when closet has items');
   });
 
@@ -264,8 +264,8 @@ async function runTests() {
     // Simulate a store notify (gear changed) — the callback re-syncs the badge.
     gearCount = 5;
     store.subFn(slot);
-    t.assert(slot._textByFingerprint['data-bind="gc-count"'] === '5 items',
-      'notify re-syncs the gc-count badge from getGearCount()');
+    t.assert(slot._innerHTML.includes('5 items') || slot._innerHTML.includes('5'),
+      'notify re-renders the item count from store');
     sb.sandbox.window.unmountGearClosetWidget(slot);
     t.assert(store.unsubbed === true, 'unmount detaches the store subscription');
   });

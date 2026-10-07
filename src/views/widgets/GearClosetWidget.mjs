@@ -101,15 +101,8 @@
     var count = stats.itemCount;
     var countText = count + ' item' + (count !== 1 ? 's' : '');
 
-    // Color-coded header badge
-    var badgeColor = count === 0
-      ? 'color:var(--text-tertiary,#64748b);background:rgba(100,116,139,0.12)'
-      : 'color:var(--success,#10b981);background:rgba(16,185,129,0.14)';
-    // Note: count badge uses data-bind (not data-i18n) because the count is
-    // dynamic and can't be statically translated. applyI18n replaces data-i18n
-    // from the dict, which would overwrite the live count with a static value.
-    var metaHtml = '<span class="w-meta" data-bind="gc-count" style="' + badgeColor + '">' + countText + '</span>';
-    var h = window.BaseWidget.header('🎒', 'Gear Closet', null, { metaHtml: metaHtml, i18nKey: 'widget.title.gearCloset' });
+    // No count badge (gc-count) — header has no metaHtml so the span is not rendered.
+    var h = window.BaseWidget.header('🎒', 'Gear Closet', null, { metaHtml: '', i18nKey: 'widget.title.gearCloset' });
 
     // Mini-preview (collapsed state) — item count + total weight
     var miniHtml = '<div class="widget-mini-preview" style="gap:8px;">' +
@@ -223,8 +216,6 @@
       }
     } catch (_) {}
     var countText = count + ' item' + (count !== 1 ? 's' : '');
-    var badge = slotEl.querySelector('[data-bind="gc-count"]');
-    if (badge) badge.textContent = countText;
     var mini = slotEl.querySelector('.widget-mini-preview');
     if (mini && mini.children && mini.children.length >= 2) {
       mini.children[1].textContent = countText;
