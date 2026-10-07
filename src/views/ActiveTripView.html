@@ -5316,6 +5316,10 @@
     align-items: flex-start;
     gap: 1px;
     line-height: 1;
+    /* Fixed-width anchor: prevent the label from shifting as timer digits change.
+       The timer value is HH:MM:SS (8 chars max at 13px Sora), so 90px holds it
+       without wrapping while leaving the sub label free to sit left-aligned. */
+    min-width: 90px;
   }
   .ha-telemetry-capsule .ha-timer-sub {
     font-size: 8px;
