@@ -37,7 +37,7 @@ function _tierWord(which) {
 }
 
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
-import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _buildPackedItemsListHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -1687,12 +1687,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
     slotEl.innerHTML = html;
 
-    /* The v2 card's five shortcuts are delegated on the CARD, because this mount
+    /* The v2 card's six shortcuts are delegated on the CARD, because this mount
        RETURNS before `mountGearPackWidget` reaches the
        `card.addEventListener('click', handleCardClick)` that delegates the
        interactive card's actions — a shortcut left to that handler would never
        fire on the surface that renders it. ONE listener resolving
-       `[data-gp2-open]`, not five bound buttons that the next re-render drops. */
+       `[data-gp2-open]`, not six bound buttons that the next re-render drops. */
     var gp2Card = slotEl.querySelector ? slotEl.querySelector('.at-card') : null;
     if (gp2Card && typeof gp2Card.addEventListener === 'function' && !gp2Card.__gp2Shortcuts) {
       gp2Card.__gp2Shortcuts = true;
@@ -1701,7 +1701,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var sc = (t && t.closest) ? t.closest('[data-gp2-open]') : null;
         if (!sc) return;
         if (e.stopPropagation) e.stopPropagation();
-        _handleCardShortcut(sc, slotEl);
+        _handleCardShortcut(sc, slotEl, props);
       });
     }
 
@@ -2872,12 +2872,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return true;
   }
 
-  /* The simplified card's five shortcuts, in ONE dispatcher.
+  /* The simplified card's six shortcuts, in ONE dispatcher.
 
      `data-gp2-open` is the card's own vocabulary; each value delegates to the
      seam that already owns that destination, so no surface gains a second
      implementation of "open the closet" or "open the map":
 
+       checklist → the Edit Pack modal — the Gear Checklist itself, the surface
+                   that ticks the items (its own title is `modal.title`, "Gear
+                   Checklist"). Reuses the card header's own Edit Pack seam
+                   (`_openEditPackModal`), which is why this branch needs
+                   `props`: the modal's controller resolves the pack from the
+                   mount's props, exactly as the header button does.
        loadmap   → the Load Map's own dialog (its `openGearLoadMap` bridge),
        layering  → the SAME dialog, opened on its Worn-in-body view (user
                    request: a "Layering anatomy" shortcut beside the map's),
@@ -2896,7 +2902,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
      Module scope because `_mountGearPackSummary` renders this card and returns
      before the interactive mount binds `handleCardClick`, so the dispatcher
      cannot live in that closure. */
-  function _handleCardShortcut(target, slotEl) {
+  function _handleCardShortcut(target, slotEl, props) {
     var which = (target && target.getAttribute) ? (target.getAttribute('data-gp2-open') || '') : '';
     if (!which) return false;
     var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
@@ -2912,6 +2918,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       } catch (_) { opened = false; }
       return opened;
     }
+    if (which === 'checklist') return _openEditPackModal(slotEl, props, target) === true;
     if (which === 'summary') return _openSummaryModal(slotEl);
     if (which === 'closet') {
       if (mountFull('gear-closet')) return true;
@@ -3353,6 +3360,53 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       try { _weightPickerApi.destroy(); } catch (_) {}
     }
     _weightPickerApi = null;
+    // Packed items card: per-mount DOM refs + the detail-popover builder the
+    // card body and the used-change refresh both use (same contract as the
+    // body assembly below). The card is re-rendered on td:gear-used-changed
+    // (mark as used / unused) without re-mounting the whole widget.
+    var _pilCard = null;
+    var _pilBody = null;
+    var _gpUsedDocWired = false;
+    function _pilDetailHtml(item) {
+      var it = item || {};
+      var nm = it && (it._name || it.name || it.item) || '';
+      var ck = _catOfItem(it);
+      var cl = _catLabel(ck);
+      var cc = _catColor(ck);
+      var ic = _catIcon(ck);
+      var sub = _subCaption(it) || _layer(it).label;
+      var lyr = _layer(it);
+      var gTags = (Array.isArray(it.tags) && it.tags.length) || (typeof it.tags === 'string' && String(it.tags).trim());
+      var badgeHtml = '';
+      if (it._derivedHydration) { try { badgeHtml = _hydrationBadgeHtml(); } catch (_) {} }
+      else if (it._ghost) { try { var pb = _packedRowBadges(it); if (pb && pb.html) badgeHtml = pb.html; } catch (_) {} }
+      else if (it._badge === _tierWord('RECOMMENDED') || it._badge === _tierWord('OPTIONAL')) { try { var rb = _packedRowBadges(it); if (rb && rb.html) badgeHtml = rb.html; } catch (_) {} }
+      return _detailPopover({
+        name: nm,
+        badgeHtml: badgeHtml,
+        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + _esc(_tGp('widget.gearpack.packedItems.closeAria', 'Close details')) + '">&#10005;</button>',
+        photoHtml: _itemVisual(it, ck),
+        url: it.url,
+        tagsHtml: gTags ? _tagChips(it, sub) : '',
+        tempHtml: _tempChipHtml(it),
+        metaHtml:
+          '<div class="gid-tax">' +
+            '<span class="gid-badge gid-badge-cat" style="color:' + _esc(cc) + ';background:' + _hexA(cc, 0.12) + ';border-color:' + _hexA(cc, 0.35) + ';">' + ic + ' ' + _esc(cl) + '</span>' +
+            (sub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr.color) + ';background:' + _hexA(lyr.color, 0.10) + ';border-color:' + _hexA(lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr.cls] || '📦') + ' ' + _esc(sub) + '</span>' : '') +
+          '</div>' +
+          '<div class="gid-meta-row">' +
+            (it.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+            '<span class="gid-wt">' + _esc(_fmtWt(gearRowWeight(it))) + '</span>' +
+          '</div>' +
+          (it._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
+        fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(nm) + '">&#128203; ' + _esc(_tGp('widget.gearpack.packedItems.fullDetails', 'Full Details')) + '</button>',
+        actionsHtml:
+          (it._ghost
+            ? (_gpCanCreateCloset() === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tGp('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
+            : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(nm) + '">&#9999;&#65039; ' + _esc(_tGp('widget.gearpack.packedItems.edit', 'Edit')) + '</button>') +
+          '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(nm) + '">&#10005; ' + _esc(_tGp('widget.gearpack.packedItems.remove', 'Remove')) + '</button>'
+      });
+    }
     var showConfirm = props.showConfirm === true
       || (slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at')
       || (slotEl && typeof slotEl.closest === 'function' && !!slotEl.closest('#at-canvas-grid, #at-inspector-panels'));
@@ -4183,6 +4237,46 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     body += _buildItems(categorized, packed, wxCtx, missingItems, draft,
       currentStrategy === 'manual', _slotFilter,
       { t: _tGp, canCreateCloset: _gpCanCreateCloset() });
+
+    // Packed items card (click a row for item details; dead-weight section for
+    // items the user marked unused). Reuses the same canonical category order,
+    // subcategory rank, counts-as seam and shared GearItemDetail popover as the
+    // checklist rows, so the card reads like the pack's own list — and a packed
+    // placeholder's NOT IN CLOSET / unused facts travel with it.
+    {
+      var pilCtx = {
+        t: _tGp,
+        esc: _esc,
+        packedKeys: _packedKeySet(packed),
+        packedHas: _packedKeyHas,
+        openRow: function (rowEl) { return _openRowDetailPop(slotEl, rowEl, slotEl); },
+        catOrderArr: _catOrder(),
+        catLabel: _catLabel,
+        catIcon: _catIcon,
+        rowSubRank: _checklistSubRank,
+        detailHtml: _pilDetailHtml,
+        canCreateCloset: _gpCanCreateCloset()
+      };
+      var pilBody = _buildPackedItemsListHtml(categorized, packed, pilCtx);
+      var pilId = 'gp-packed-items';
+      var pilSig = '';
+      try { pilSig = _packedKeySet(packed).join(','); } catch (_) {}
+      if (typeof _packedItemsBodySig === 'function') pilSig = _packedItemsBodySig(pilSig);
+      body += '<div class="gp-pil-card" data-gp-pil="' + _esc(pilId) + '" style="--gp-pil-sig:' + _esc(String(pilSig)) + ';">' +
+        '<div class="gp-pil-head">' +
+          '<button type="button" class="gp-pil-toggle br-card-toggle" data-gp-pil-toggle="' + _esc(pilId) + '" aria-expanded="true" aria-controls="' + _esc(pilId + '-body') + '">' +
+            cardToggleButtonHtml({
+              ariaLabel: _esc(_tGp('widget.gearpack.packedItems.toggleAria', 'Collapse or expand the packed items list')),
+              title: _esc(_tGp('widget.gearpack.packedItems.toggleTitle', 'Collapse/Expand'))
+            }) +
+          '</button>' +
+          '<span class="gp-pil-title">' + _esc(_tGp('widget.gearpack.packedItems.title', 'Packed items')) + '</span>' +
+        '</div>' +
+        '<div class="gp-pil-body" id="' + _esc(pilId + '-body') + '">' + pilBody + '</div>' +
+      '</div>';
+      _pilCard = slotEl.querySelector ? slotEl.querySelector('[data-gp-pil]') : null;
+      _pilBody = _pilCard ? _pilCard.querySelector('[data-gp-pil-body]') : null;
+    }
 
     // Manual mode starts empty (see the list filter above): with nothing added
     // yet there are no groups to render at all, and a body that is just the
@@ -5510,6 +5604,68 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         return;
       }
 
+      // Packed Items card — row opens the shared item-details popover
+      // (reuses the same popover-as-row contract as the checklist rows).
+      var pilRow = e.target.closest && e.target.closest('[data-gp-pil-row]');
+      if (pilRow) {
+        if (e.target.closest && e.target.closest('[data-gp-pil-tt]')) return;
+        if (e.target.closest && e.target.closest('[data-gp-detail-close]')) return;
+        e.stopPropagation && e.stopPropagation();
+        _openRowDetailPop(slotEl, pilRow, slotEl);
+        return;
+      }
+
+      // Packed Items card — counts-as toggle cycles Carry / Worn / Consumable
+      // (same seam as the checklist row toggle), and the dead-weight section's
+      // Mark as used / Mark as unused toggle writes the canonical used map
+      // (`td_gear_used_state`) through GearPackCore.
+      var pilTog = e.target.closest && e.target.closest('[data-gp-pil-tt]');
+      if (pilTog) {
+        var pilTogName = pilTog.getAttribute('data-gp-pil-tt');
+        if (pilTogName) {
+          e.stopPropagation && e.stopPropagation();
+          // Dead-weight section rows only carry the used-unused toggle;
+          // the counts-as pill on those rows still cycles here.
+          if (pilTog.classList && pilTog.classList.contains('gp-pil-tt--unused') === false) {
+            try { _toggleUsedState(pilTogName); } catch (_) {}
+            try {
+              if (window.globalShowToast) {
+                var _u = _getUsedState();
+                var _nowUnused = _u && _u[pilTogName] === false;
+                window.globalShowToast(_nowUnused ? '\u2717 Marked unused' : '\u2713 Marked used', pilTogName);
+              }
+            } catch (_) {}
+            try { mountGearPackWidget(slotEl, props); } catch (_) {}
+            _refreshSideWidgets();
+          } else {
+            // Counts-as cycle is owned by the same button class in this card
+            // (the counts-as pill reuses the worn-toggle wiring).
+            var gpWearRow = pilTog.closest ? pilTog.closest('[data-gp-worn]') : null;
+            var gpWearName = gpWearRow ? gpWearRow.getAttribute('data-gp-worn') : pilTogName;
+            if (gpWearName) {
+              try { _setCountsAs(gpWearName); } catch (_) {}
+              try { mountGearPackWidget(slotEl, props); } catch (_) {}
+              _refreshSideWidgets();
+            }
+          }
+        }
+        return;
+      }
+
+      // Packed Items card — packed-item counts-as pill (Carry / Worn / Consumable)
+      // is the same seam as the checklist row toggle; keep them wired once.
+      var pilCaps = e.target.closest && e.target.closest('[data-gp-pil-caps]');
+      if (pilCaps) {
+        var pilCapsName = (pilCaps.getAttribute && pilCaps.getAttribute('data-gp-pil-caps')) || '';
+        if (pilCapsName) {
+          e.stopPropagation && e.stopPropagation();
+          try { _setCountsAs(pilCapsName); } catch (_) {}
+          try { mountGearPackWidget(slotEl, props); } catch (_) {}
+          _refreshSideWidgets();
+        }
+        return;
+      }
+
       // The `.gp-group-h` click used to ALSO flash + scroll the matching row in
       // the Category Distribution card (the "bidirectional side-panel
       // highlight"). That card no longer shares a surface with this list at all:
@@ -5677,6 +5833,39 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
       document.addEventListener('td:hydration-hover', _gpHydOnHover);
+    }
+    // Packed items card: the used/unused map is canonical pack state, and a
+    // change there is the only thing that can alter this card's dead-weight
+    // section without a full pack mutation. When the store announces it, refresh
+    // this card's body and the side stack (the Edit Pack dead-weight tab reads
+    // the same map), but do NOT re-render the whole widget — that would steal
+    // focus from the row the user just toggled.
+    var _pilCard = slotEl.querySelector ? slotEl.querySelector('[data-gp-pil]') : null;
+    var _pilBody = _pilCard ? _pilCard.querySelector('[data-gp-pil-body]') : null;
+    function _refreshPackedItemsCard() {
+      if (!_pilCard || !_pilBody) return;
+      var pilCtx = {
+        t: _tGp,
+        esc: _esc,
+        packedKeys: _packedKeySet(packed),
+        packedHas: _packedKeyHas,
+        openRow: function (rowEl) { return _openRowDetailPop(slotEl, rowEl, slotEl); },
+        catOrderArr: _catOrder(),
+        catLabel: _catLabel,
+        catIcon: _catIcon,
+        rowSubRank: _checklistSubRank,
+        detailHtml: _pilDetailHtml,
+        canCreateCloset: _gpCanCreateCloset()
+      };
+      _pilBody.innerHTML = _buildPackedItemsListHtml(categorized, packed, pilCtx);
+    }
+    function _onGearUsedChanged() {
+      _refreshPackedItemsCard();
+      try { _refreshSideWidgets(); } catch (_) {}
+    }
+    if (typeof document !== 'undefined' && document.addEventListener && !_gpUsedDocWired) {
+      _gpUsedDocWired = true;
+      document.addEventListener('td:gear-used-changed', _onGearUsedChanged);
     }
     var progressHost = _resolveProgressHost(props);
     if (progressHost && !progressHost.__gpClickWired && progressHost.addEventListener) {
@@ -6686,11 +6875,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-summary-card--v2 .gp2-confirm-state { font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
       '.gp-summary-card--v2 .gp2-confirm-count { font-size:10.5px; line-height:1.35; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-summary-card--v2 .gp2-confirm-count b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
-      // The five shortcuts. `auto-fit` keeps three across in a wide slot and
-      // two in a normal one, so the row never needs a horizontal scroll; the
-      // 112px floor is what makes the label wrap rather than the tap target
-      // shrink.
-      '.gp-summary-card--v2 .gp2-shortcuts { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; min-width:0; } ' +
+      // The six shortcuts. A fixed THREE columns lays them out as two rows of
+      // three (user request), which is what keeps the row short in a narrow
+      // slot without a horizontal scroll. `minmax(0,1fr)` lets the cells shrink
+      // so the label wraps rather than the row overflowing; the 44px floor on
+      // `.gp2-sc` keeps the tap target valid at that width.
+      '.gp-summary-card--v2 .gp2-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; min-width:0; } ' +
       '.gp-summary-card--v2 .gp2-sc { display:flex; align-items:center; gap:8px; min-height:44px; padding:9px 10px; border:1px solid rgba(255,255,255,0.12); border-radius:8px; background:rgba(255,255,255,0.05); color:inherit; font-family:inherit; font-size:11px; font-weight:700; line-height:1.2; text-align:left; cursor:pointer; transition:background 0.15s, border-color 0.15s; } ' +
       '.gp-summary-card--v2 .gp2-sc:hover { background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.2); } ' +
       '.gp-summary-card--v2 .gp2-sc:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
@@ -6969,8 +7159,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // Derived AUTO hydration rows — sky-blue tint + dashed border so they
       // read as computed (not user gear), plus the hover-sync highlight the
       // Hydration & Nutrition side card triggers (td:hydration-hover).
-      '.gp-item-auto { background:rgba(56,189,248,0.07); border:1px dashed rgba(56,189,248,0.45); border-radius:10px; } ' +
-      '.gp-item-auto:hover { background:rgba(56,189,248,0.13); border-color:rgba(56,189,248,0.7); } ' +
+      // Derived (plan-calculated) rows draw NO box of their own. They used to
+      // carry a permanent cyan dashed border + tint, but a group is ALREADY a
+      // rounded bordered box (`.gp-group`) and `.gp-item` already boxes on
+      // hover/checked — so a group holding derived rows rendered as boxes inside
+      // a box (user report: "this looks like 2 rows inside 1 row"). The cyan
+      // "Hydration / Nutrition" badge is the affordance that marks a row as
+      // derived, so these now sit flat in the group exactly like owned rows and
+      // inherit the category tint + the shared hover/checked treatment.
       '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
@@ -7004,6 +7200,55 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +
+      // Packed items card (inline, click-for-details, dead-weight section).
+      '.gp-pil-card { margin-top:10px; border:1px solid rgba(255,255,255,0.10); background:rgba(15,23,42,0.55); border-radius:14px; overflow:hidden; } ' +
+      '.gp-pil-head { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(15,23,42,0.35); } ' +
+      '.gp-pil-toggle { margin:0; width:30px; height:30px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.12); border-radius:7px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-pil-toggle:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.2); } ' +
+      '.gp-pil-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-pil-title { font-family:var(--font-display,Sora,sans-serif); font-size:12px; font-weight:850; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-primary,#f8fafc); flex:1; min-width:0; } ' +
+      '.gp-pil-body { padding:6px 6px 8px; display:flex; flex-direction:column; gap:8px; } ' +
+      '.gp-pil-cat { border-top:1px solid rgba(255,255,255,0.06); padding-top:8px; } ' +
+      '.gp-pil-cat:first-child { border-top:none; padding-top:0; } ' +
+      '.gp-pil-cat-h { display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); font-size:11px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
+      '.gp-pil-cat-ico { font-size:13px; } ' +
+      '.gp-pil-cat-n { margin-left:auto; font-family:var(--font-mono,monospace); font-size:10px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-pil-sublist { display:flex; flex-direction:column; gap:4px; } ' +
+      '.gp-pil-sub { } ' +
+      '.gp-pil-sub-h { font-size:9.5px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:2px 6px 4px; } ' +
+      '.gp-pil-sub-h--dw { color:#fca5a5; } ' +
+      '.gp-pil-row { display:flex; align-items:center; gap:7px; padding:6px 8px; border-radius:9px; border:1px solid transparent; background:rgba(255,255,255,0.02); cursor:pointer; transition:background 0.15s, border-color 0.15s; } ' +
+      '.gp-pil-row:hover { background:rgba(255,255,255,0.05); border-color:rgba(255,255,255,0.10); } ' +
+      '.gp-pil-row:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-pil-ico { font-size:13px; flex:0 0 auto; } ' +
+      '.gp-pil-cat { color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:700; flex:0 0 auto; } ' +
+      '.gp-pil-sub { color:var(--text-tertiary,#64748b); font-size:9.5px; font-weight:700; flex:0 0 auto; } ' +
+      '.gp-pil-name { flex:1; min-width:0; font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-pil-wt { font-family:var(--font-mono,monospace); font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); flex:0 0 auto; } ' +
+      '.gp-pil-caps { font-size:9px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); flex:0 0 auto; white-space:nowrap; } ' +
+      '.gp-pil-caps.is-carry { color:#6ee7b7; background:rgba(16,185,129,0.14); } ' +
+      '.gp-pil-caps.is-worn { color:#c4b5fd; background:rgba(168,85,247,0.14); } ' +
+      '.gp-pil-caps.is-consumable { color:#fcd34d; background:rgba(245,158,11,0.14); } ' +
+      '.gp-pil-dw { font-size:9px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(239,68,68,0.14); color:#fca5a5; flex:0 0 auto; white-space:nowrap; } ' +
+      '.gp-pil-tt { margin:0; min-width:96px; height:28px; padding:0 8px; border-radius:7px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#cbd5e1); font:inherit; font-size:9.5px; font-weight:800; cursor:pointer; transition:all 0.15s; flex:0 0 auto; } ' +
+      '.gp-pil-tt:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.08); } ' +
+      '.gp-pil-tt:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-pil-tt--unused { color:#fca5a5; border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.12); } ' +
+      '.gp-pil-tt--unused:hover { filter:brightness(1.15); } ' +
+      '.gp-pil-row.popover-open { border-color:rgba(6,182,212,0.45); background:rgba(6,182,212,0.07); isolation:isolate; position:relative; z-index:100; } ' +
+      '.gp-pil-row .gp-detail-pop, .gp-pil-row .detail-hover, .gp-pil-row .gid-pop { display:none; } ' +
+      '.gp-pil-row.popover-open .gp-detail-pop, .gp-pil-row.popover-open .detail-hover, .gp-pil-row.popover-open .gid-pop { display:block !important; background:#131d2f !important; opacity:1 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
+      '.gp-pil-row.popover-open .gp-detail-pop[hidden], .gp-pil-row.popover-open .detail-hover[hidden], .gp-pil-row.popover-open .gid-pop[hidden] { display:none !important; } ' +
+      '.gp-pil-empty { text-align:center; padding:18px 10px; font-size:11px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-pil-dw { border-top:1px dashed rgba(239,68,68,0.3); margin-top:4px; padding-top:10px; } ' +
+      '.gp-pil-dw-h { display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); font-size:11px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:#fca5a5; margin-bottom:2px; } ' +
+      '.gp-pil-dw-ico { font-size:13px; } ' +
+      '.gp-pil-dw-n { margin-left:auto; font-family:var(--font-mono,monospace); font-size:10px; color:#fca5a5; } ' +
+      '.gp-pil-dw-meta { font-size:9.5px; color:var(--text-tertiary,#94a3b8); padding:0 6px 6px; } ' +
+      '.gp-pil-dw .gp-pil-cat-h { color:#fca5a5; } ' +
+      '.gp-pil-dw .gp-pil-row { border-color:rgba(239,68,68,0.18); background:rgba(239,68,68,0.04); } ' +
+      '.gp-pil-dw .gp-pil-row:hover { background:rgba(239,68,68,0.08); } ' +
+      '.gp-pil-row .gp-detail-pop { z-index:1100; } ' +
       // Item 29: the shell's .at-card clips descendants (overflow:hidden) and
       // its backdrop-filter creates a stacking context, so a row detail
       // popover can end up hidden behind the widgets/cards below this one.

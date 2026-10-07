@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -698,7 +698,207 @@ function _tierWord(which) {
    * @param {number} totalRows    the same rows, summed
    * @param {string} activeFilter
    */
-  function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
+  function _buildPackedItemRow(item, ctx) {
+  // One packed-item row for the Packed Items card. Reuses the SAME column facts
+  // + shared popover as the checklist rows so a packed item opens the same detail
+  // view a checklist row does (item details on tap, category + subcategory badges,
+  // weight, counts-as pill). Counts-as is writable from this card too.
+  ctx = ctx || {};
+  var esc = ctx.esc || _esc;
+  var t = ctx.t || function (_k, fb) { return fb; };
+  var tFormat = ctx.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var itemName = item && (item._name || item.name || item.item) || '';
+  var catKey = _catKey(_catOfItem(item));
+  var catLbl = _catLabel(catKey);
+  var catIco = _catIcon(catKey);
+  var catClr = _catColor(catKey);
+  var subTxt = _subCaption(item) || _layer(item).label;
+  var lyr = _layer(item);
+  var subIco = LAYER_ICOS[lyr.cls] || '📦';
+  var countsAsType = _countsAs(itemName, item);
+  var countsAsP = countsAsPill(countsAsType);
+  var wtStr = _fmtWt(gearRowWeight(item));
+  var usedState = ctx.usedState || _getUsedState() || {};
+  var nameKey = _normGearName(itemName);
+  var isUnused = !!nameKey && Object.prototype.hasOwnProperty.call(usedState, nameKey) && usedState[nameKey] === false;
+  var toggleLabel = isUnused ? t('widget.gearpack.packedItems.markUsed', 'Mark as used') : t('widget.gearpack.packedItems.markUnused', 'Mark as unused');
+  var toggleCls = isUnused ? 'gp-pil-tt gp-pil-tt--unused' : 'gp-pil-tt';
+  var toggleTitle = isUnused ? t('widget.gearpack.packedItems.markUsedAria', 'Mark as used') : t('widget.gearpack.packedItems.markUnusedAria', 'Mark as unused');
+  var detail = typeof ctx.detailHtml === 'function' ? ctx.detailHtml(item) : '';
+  return '' +
+    '<div class="gp-pil-row" role="button" tabindex="0" aria-expanded="false" data-gp-pil-row="' + esc(itemName) + '"' +
+      ' aria-label="' + esc(tFormat('widget.gearpack.packedItems.rowAria', 'Show details for {name}', { name: itemName })) + '">' +
+    detail +
+    '<span class="gp-pil-ico" aria-hidden="true">' + catIco + '</span>' +
+    '<span class="gp-pil-cat" style="color:' + esc(catClr) + ';">' + esc(catLbl) + '</span>' +
+    '<span class="gp-pil-sub" style="color:' + esc(lyr.color) + ';">' + subIco + ' ' + esc(subTxt) + '</span>' +
+    '<span class="gp-pil-name">' + esc(itemName) + '</span>' +
+    '<span class="gp-pil-wt">' + esc(wtStr) + '</span>' +
+    '<span class="gp-pil-caps" title="' + esc(countsAsP.word) + '">' + countsAsP.label + '</span>' +
+    (isUnused
+      ? '<span class="gp-pil-dw" title="' + esc(t('widget.gearpack.packedItems.unusedAria', 'Dead weight')) + '">&#9888;&#65039; Dead weight</span>'
+      : '') +
+    '<button type="button" class="' + toggleCls + '" data-gp-pil-tt="' + esc(itemName) + '" title="' + esc(toggleTitle) + '">' +
+      (isUnused ? '&#10005; ' : '&#10003; ') + esc(toggleLabel) +
+    '</button>' +
+    '</div>';
+}
+
+function _buildPackedItemsListHtml(categorized, packed, ctx) {
+  // Packed Items card body: every PACKED item, grouped by canonical category
+  // (GearTaxonomy ORDER, Backpack first) and sub-ordered by checklist subcategory
+  // rank (the same order the checklist uses), with one dead-weight section at the
+  // end for items the user marked unused (`td_gear_used_state` = false).
+  //
+  // Items are clickable: tapping the row (or Enter/Space) opens the shared
+  // GearItemDetail popover the checklist rows already use, via the caller's
+  // `openRow` seam (`_openRowDetailPop` by default).
+  ctx = ctx || {};
+  var esc = ctx.esc || _esc;
+  var t = ctx.t || function (_k, fb) { return fb; };
+  var tFormat = ctx.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var packedKeys = ctx.packedKeys || {};
+  var packedHas = ctx.packedHas || function (keys, name) { return !!(keys && keys[_normGearName(name)]); };
+  var openRow = ctx.openRow || function () { return null; };
+  var catOrder = Array.isArray(ctx.catOrderArr) ? ctx.catOrderArr : (Array.isArray(ctx.catOrder) ? ctx.catOrder : _catOrder());
+  var catLabel = ctx.catLabel || _catLabel;
+  var catIcon = ctx.catIcon || _catIcon;
+  var rowSubRank = ctx.rowSubRank || _checklistSubRank;
+  // The row popover is the CALLER's markup (same contract as the checklist row
+  // popover: one popover builder per surface, the row renderer stays pure). The
+  // widget supplies it via `_pilDetailHtml`; a direct/standalone call must provide
+  // it too, because the render module keeps no second copy of the item-details
+  // popover — that is the badge-rule ownership pin (`_packedRowBadges`).
+  var detailHtml = ctx.detailHtml;
+  if (typeof detailHtml !== 'function') {
+    detailHtml = function () { return ''; };
+  }
+  var order = Array.isArray(catOrder) ? catOrder.slice() : [];
+  var catNames = Object.keys(categorized || {}).filter(function (cn) { return cn && packedHas(packedKeys, cn) === false; });
+  catNames.sort(function (a, b) {
+    var ak = _catKey(a), bk = _catKey(b);
+    return (order[ak] != null ? order[ak] : 99) - (order[bk] != null ? order[bk] : 99);
+  });
+  var packedItems = [];
+  var unusedItems = [];
+  var usedStateRaw = _getUsedState() || {};
+  var usedState = {};
+  for (var _uks in usedStateRaw) {
+    if (!Object.prototype.hasOwnProperty.call(usedStateRaw, _uks)) continue;
+    var _nuk = _normGearName(_uks);
+    if (_nuk) usedState[_nuk] = usedStateRaw[_uks];
+  }
+  for (var ci = 0; ci < catNames.length; ci++) {
+    var cn = catNames[ci];
+    var list = categorized[cn] || [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || !it._name) continue;
+      if (!packedHas(packedKeys, it._name)) continue;
+      var nk = _normGearName(it._name);
+      var unused = !!nk && Object.prototype.hasOwnProperty.call(usedState, nk) && usedState[nk] === false;
+      if (unused) unusedItems.push(it); else packedItems.push(it);
+    }
+  }
+  // Any packed item whose category is not in the rendered set (a category that
+  // is hidden by the current weather filter) still participates in dead weight.
+  for (var ki = 0; ki < packedItems.length; ki++) {
+    var nk2 = _normGearName(packedItems[ki]._name);
+    if (unusedItems.indexOf(packedItems[ki]) !== -1) continue;
+    var u2 = usedState[nk2];
+    if (u2 === false) {
+      unusedItems.push(packedItems[ki]);
+      packedItems.splice(ki, 1);
+      ki--;
+    }
+  }
+  var groupRows = function (items, subRank) {
+    var groups = [];
+    var bySub = {};
+    for (var i = 0; i < items.length; i++) {
+      var sub = _rowSub(items[i], false, null);
+      var b = bySub[sub] || (bySub[sub] = []);
+      b.push(items[i]);
+    }
+    var subs = Object.keys(bySub).sort(function (a, b) { return subRank(a) - subRank(b); });
+    for (var s = 0; s < subs.length; s++) {
+      var rows = '';
+      for (var r = 0; r < bySub[subs[s]].length; r++) {
+        rows += _buildPackedItemRow(bySub[subs[s]][r], Object.assign({}, ctx, { usedState: usedState }));
+      }
+      groups.push({ sub: subs[s], rows: rows });
+    }
+    return groups;
+  };
+  var html = '';
+  for (var gi = 0; gi < catNames.length; gi++) {
+    var cat = catNames[gi];
+    var items = categorized[cat] || [];
+    var catPacked = 0;
+    for (var p = 0; p < items.length; p++) {
+      if (packedHas(packedKeys, items[p]._name)) catPacked++;
+    }
+    if (catPacked === 0) continue;
+    var groups = groupRows(items.filter(function (it) { return packedHas(packedKeys, it._name); }), rowSubRank);
+    if (!groups.length) continue;
+    html += '<section class="gp-pil-cat" data-gp-pil-cat="' + esc(cat) + '">' +
+      '<h3 class="gp-pil-cat-h"><span class="gp-pil-cat-ico" aria-hidden="true">' + catIcon(cat) + '</span>' +
+        esc(catLabel(cat)) + ' <span class="gp-pil-cat-n">' + catPacked + '</span></h3>' +
+      '<div class="gp-pil-sublist">';
+    for (var sg = 0; sg < groups.length; sg++) {
+      html += '<div class="gp-pil-sub" data-gp-pil-sub="' + esc(groups[sg].sub) + '">' +
+        '<div class="gp-pil-sub-h">' + esc(groups[sg].sub) + '</div>' +
+        groups[sg].rows +
+      '</div>';
+    }
+    html += '</div></section>';
+  }
+  // Dead-weight section. Reuses the SAME unused seam the Edit Pack dead-weight
+  // tab uses, but as an inline section inside this card rather than a second modal.
+  if (unusedItems.length) {
+    var dwGroups = {};
+    var dwTotal = 0;
+    for (var di = 0; di < unusedItems.length; di++) {
+      var uw = gearRowWeight(unusedItems[di]);
+      dwTotal += uw;
+      var dcat = _catKey(_catOfItem(unusedItems[di]));
+      var dg = dwGroups[dcat] || (dwGroups[dcat] = []);
+      dg.push(unusedItems[di]);
+    }
+    var dwCatNames = Object.keys(dwGroups).sort(function (a, b) {
+      return (order[_catKey(a)] != null ? order[_catKey(a)] : 99) - (order[_catKey(b)] != null ? order[_catKey(b)] : 99);
+    });
+    html += '<section class="gp-pil-dw" data-gp-pil-dw>' +
+      '<h3 class="gp-pil-dw-h"><span class="gp-pil-dw-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+        esc(t('widget.gearpack.packedItems.deadWeight', 'Dead weight')) +
+        ' <span class="gp-pil-dw-n">' + esc(unusedItems.length) + '</span></h3>' +
+      '<div class="gp-pil-dw-meta">' + esc(tFormat('widget.gearpack.packedItems.deadWeightMeta', '{wt} carried for nothing', { wt: _fmtWt(dwTotal) })) + '</div>' +
+      '<div class="gp-pil-sublist">';
+    for (var dgi = 0; dgi < dwCatNames.length; dgi++) {
+      var dwc = dwCatNames[dgi];
+      var dwRows = dwGroups[dwc].map(function (it) { return _buildPackedItemRow(it, ctx); });
+      html += '<div class="gp-pil-sub" data-gp-pil-sub="' + esc(_subCaption(unusedItems[0]) || dwCatNames[dgi]) + '">' +
+        '<div class="gp-pil-sub-h gp-pil-sub-h--dw">' + esc(catLabel(dwc)) + '</div>' +
+        dwRows.join('') +
+      '</div>';
+    }
+    html += '</div></section>';
+  }
+  if (!html) {
+    html = '<div class="gp-pil-empty">' + esc(t('widget.gearpack.packedItems.empty', 'Nothing packed yet.')) + '</div>';
+  }
+  return html;
+}
+
+function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     activeFilter = activeFilter || 'all';
     var barOrder = _catOrder();
     var catNames = Object.keys(categorized || {}).sort(function (a, b) {
@@ -1396,6 +1596,12 @@ function _tierWord(which) {
         var tierCls = '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
+          // `gp-item-auto` is a MARKER only — it carries no styling. Derived
+          // rows deliberately draw no box of their own (a group of them rendered
+          // as boxes inside the group's own box); the cyan badge above is the
+          // affordance that marks the row as plan-calculated. Kept on the node
+          // because it is the derived-row selector in the DOM (alongside
+          // `data-gp-derived-hydration`).
           tierCls = ' gp-item-auto';
         }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the
@@ -1809,7 +2015,7 @@ function _tierWord(which) {
   //
   //   1. is the pack CONFIRMED,
   //   2. how many items it holds,
-  //   3. five shortcuts, each opening its destination FULL SCREEN.
+  //   3. six shortcuts, each opening its destination FULL SCREEN.
   //
   // What it used to carry — a completion percentage, four weight tiles, the
   // role-grouped item rows, the REQUIRED-missing section, the closet-drift
@@ -1949,14 +2155,16 @@ function _tierWord(which) {
       '</span>' +
     '</div>';
 
-    // ── 2. The five destinations, one button each ──
+    // ── 2. The six destinations, one button each ──
     // `data-gp2-open` is the card's own vocabulary; the widget's ONE delegated
     // dispatcher (`_handleCardShortcut`) resolves each value onto the seam that
     // already owns that destination, so no surface gains a second
     // implementation of "open the closet" or "open the map". Every one of them
     // opens FULL SCREEN, which is why the row is a set of large buttons rather
-    // than a list of text links.
+    // than a list of text links. The checklist comes FIRST (user request): it is
+    // the destination that edits the pack, so it leads the row.
     var shortcuts = [
+      { open: 'checklist', ico: '&#9989;', k: 'scChecklist', fb: 'Gear checklist' },
       { open: 'loadmap', ico: '&#127890;', k: 'scLoadMap', fb: 'Pack Load Map' },
       { open: 'summary', ico: '&#128202;', k: 'scSummary', fb: 'Summary' },
       { open: 'layering', ico: '&#129509;', k: 'scLayering', fb: 'Layering anatomy' },
@@ -1977,4 +2185,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };
+export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml, _buildPackedItemsListHtml };
