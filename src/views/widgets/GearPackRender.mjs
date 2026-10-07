@@ -1596,12 +1596,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var tierCls = '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
-          // `gp-item-auto` is a MARKER only — it carries no styling. Derived
-          // rows deliberately draw no box of their own (a group of them rendered
-          // as boxes inside the group's own box); the cyan badge above is the
-          // affordance that marks the row as plan-calculated. Kept on the node
-          // because it is the derived-row selector in the DOM (alongside
-          // `data-gp-derived-hydration`).
+          // `gp-item-auto` is the derived-row selector in the DOM (alongside
+          // `data-gp-derived-hydration`). Its CSS rule draws a solid border in
+          // the row's own --gp-layer-color (user request: derived rows were the
+          // only rows with no border); the cyan badge above stays the mark that
+          // the row is plan-calculated rather than owned gear.
           tierCls = ' gp-item-auto';
         }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the

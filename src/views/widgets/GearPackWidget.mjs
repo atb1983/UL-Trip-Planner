@@ -7147,17 +7147,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
       '.gp-item-rec:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.55); } ' +
-      // Derived AUTO hydration rows — sky-blue tint + dashed border so they
-      // read as computed (not user gear), plus the hover-sync highlight the
-      // Hydration & Nutrition side card triggers (td:hydration-hover).
-      // Derived (plan-calculated) rows draw NO box of their own. They used to
-      // carry a permanent cyan dashed border + tint, but a group is ALREADY a
-      // rounded bordered box (`.gp-group`) and `.gp-item` already boxes on
-      // hover/checked — so a group holding derived rows rendered as boxes inside
-      // a box (user report: "this looks like 2 rows inside 1 row"). The cyan
-      // "Hydration / Nutrition" badge is the affordance that marks a row as
-      // derived, so these now sit flat in the group exactly like owned rows and
-      // inherit the category tint + the shared hover/checked treatment.
+      // Derived (plan-calculated) rows carry a solid border in the row's OWN
+      // layer color (--gp-layer-color, set inline on every row) — user request:
+      // they were the only rows with no border beside them, next to bordered
+      // siblings like a missing "Collapsible Bottle" row. Declared BEFORE
+      // `.gp-item.gp-hyd-sync` so the side-card flash still wins while it
+      // plays; after `.gp-item:hover` / `.gp-checked`, so the layer border
+      // persists on hover and when the row is ticked. The cyan "Hydration /
+      // Nutrition" badge stays the mark that the row is computed rather than
+      // owned — no background tint, no ghost pulse (those mean NOT IN CLOSET).
+      '.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color, #f472b6); } ' +
       '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +

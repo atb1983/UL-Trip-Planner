@@ -13087,6 +13087,16 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // Hydration / nutrition").
     t.assert((html.match(/gp-badge-auto[^>]*>Hydration \/ Nutrition<\/span>/g) || []).length === 6,
       'all three derived rows carry the cyan "Hydration / Nutrition" badge (row + detail popover)');
+
+    // The border the user asked for: derived rows were the only rows with no
+    // border beside them (e.g. the missing "Collapsible Bottle" row carries the
+    // purple ghost border). The rule reads the row's own --gp-layer-color, so
+    // the border follows the layer instead of hardcoding a hex, and the row
+    // markup carries the var the rule consumes.
+    t.assert(mjsSrc.indexOf('.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color') !== -1,
+      'the stylesheet gives derived rows a solid border in their own layer color');
+    t.assert(/data-gp-item="Water Carry 1\.0L" data-gp-derived-hydration="1" style="--gp-layer-color:[^"]+"/.test(html),
+      'and the derived row itself carries the --gp-layer-color the rule reads');
     t.assert(html.indexOf('>AUTO<') === -1,
       'the old AUTO wording is gone from the pack rows');
     t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 3,
