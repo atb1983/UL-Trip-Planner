@@ -821,7 +821,8 @@ function _injectActiveTripStyles() {
     '.atf-gear-v2 .gp2-list > * { flex:0 0 auto; }' +
     '.atf-gear-v2 .gp2-actions { display:flex; gap:8px; flex-shrink:0; }' +
     '.atf-gear-v2 .gp2-btn { flex:1; padding:8px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer; border:1px solid; text-align:center; }' +
-    '.atf-gear-v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; }' +
+    // (`.gp2-btn-primary` was dropped with the "✓ Pack All" button — the
+    // action row now holds the ghost "Open Gear Pack" alone.)
     '.atf-gear-v2 .gp2-btn-ghost { background:transparent; border-color:rgba(255,255,255,0.1); color:#94a3b8; }' +
     '.atf-gear-v2 .gp2-empty { font-size:10.5px; color:#64748b; text-align:center; padding:10px; }' +
     // ── Gear checklist tab: the mounted card inside a pane ────────────────
@@ -3424,14 +3425,13 @@ function mountActiveTripFull(slotEl, props) {
 
   // Once the pack is FULL, the packing controls have nothing left to do: the
   // only open question on the trail is what was carried and never used. So the
-  // pane leads with the Dead Weight Audit (its weight IS the headline number),
-  // demotes the now-settled pack status to one quiet line, and drops Pack All
-  // — which at 100% could only ever re-assert a state the trip is already in.
-  // Reset stays: correcting a mis-tick is still a real need.
+  // pane leads with the Dead Weight Audit (its weight IS the headline number)
+  // and demotes the now-settled pack status to one quiet line.
   //
   // While packing is INCOMPLETE nothing is reordered: there the open question
   // genuinely is "what is still missing", so the status block keeps the lead
-  // position and Pack All keeps its slot.
+  // position. (The "✓ Pack All" button this used to mention was removed at the
+  // user's request — "Open Gear Pack" is the action row's only control now.)
   var packComplete = gear.total > 0 && packedPct >= 100;
   var dwHeadline = activeDeadG > 0
     ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' unused)'
@@ -3498,7 +3498,10 @@ function mountActiveTripFull(slotEl, props) {
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
       '<div class="gp2-actions">' +
-        (packComplete ? '' : '<button type="button" class="gp2-btn gp2-btn-primary" id="atf-pack-all">✓ Pack All</button>') +
+        // (No "✓ Pack All" button here: removed at the user's request. The
+        // active pane is a summary — packing happens on the Gear Pack surface,
+        // which "Open Gear Pack" below opens. The `#atf-pack-all` handler stays
+        // wired for the pre-deploy pane's own Pack All button.)
         '<button type="button" class="gp2-btn gp2-btn-ghost" id="atf-open-gear-pack">🎒 '
         + _esc(_t('widget.activeTrip.gear.openPack', 'Open Gear Pack')) + '</button>' +
       '</div>' +
@@ -3663,11 +3666,9 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
-        // The GEAR CHECKLIST tab: the Gear Pack card itself, mounted into a pane
-        // of this panel. Same plugin gate as the gear tab — the checklist is the
-        // gear plugin's own surface, and a tab whose plugin is off must not
-        // appear at all (the same rule the stepper and the rail follow).
-        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gearcheck">✅ ' + _esc(_t('widget.activeTrip.tab.gearChecklist', 'Gear checklist')) + '</button>' : '') +
+        // (No "✅ Gear checklist" tab button: removed at the user's request.
+        // The gearcheck PANE below is still rendered and still mounts the card
+        // when a surface activates it — only the strip entry is gone.)
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>' : '') +
       '</div>' +
 

@@ -4772,14 +4772,16 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     sb.sandbox.window.mountActiveTripFull(slot, {});
     const html = slot._innerHTML;
 
-    t.assert(html.indexOf('data-atf-tab="gearcheck"') !== -1,
-      'the Gear checklist tab is in the strip');
+    // The tab BUTTON was removed at the user's request; the pane it opened
+    // (and its lazy mount hook) was deliberately kept, so only the strip entry
+    // is asserted gone.
+    t.assert(html.indexOf('data-atf-tab="gearcheck"') === -1,
+      'the Gear checklist tab button is no longer rendered in the strip');
     t.assert(html.indexOf('id="atf-pane-gearcheck"') !== -1
       && html.indexOf('data-atf-gear-check="1"') !== -1,
-      'the pane hosts the card');
-    // i18n (AGENTS §5.5): the label is a keyed string, both locales.
-    t.assert(mjsSrc.indexOf("_t('widget.activeTrip.tab.gearChecklist'") !== -1,
-      'the tab label resolves through the dict (no hardcoded English)');
+      'the pane still hosts the card');
+    // i18n (AGENTS §5.5): the kept label still has keyed, both-locale entries
+    // (the pane/mount hook it names were kept alongside the button's removal).
     t.assert((i18nDictSrc.match(/'widget\.activeTrip\.tab\.gearChecklist':/g) || []).length === 2,
       'i18n key widget.activeTrip.tab.gearChecklist present in BOTH locales');
     // The pane owns no copy of the pack's model — the whole card comes from the

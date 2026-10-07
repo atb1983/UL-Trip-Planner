@@ -1756,15 +1756,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             }) +
           '</div>' +
         '</div>';
-        // Derived hydration/nutrition rows (Water Carry, Electrolyte Tabs,
-        // Food Rations) render as individual gp-item rows — same flat style
-        // as missing recommendation rows — instead of being grouped under a
-        // gp-sub-sec wrapper. The subcategory caption stays on each row via
-        // the gp-sub span, so the info is not lost; it just does not push
-        // the list into a nested sub-section box.
-        if (g._derivedHydration) {
-          flatRows += gRowHtml;
-        } else if (gSub) {
+        // Every row with a canonical sub buckets into its gp-sub-sec — the
+        // plan-derived rows (Water Carry, Food Rations, Electrolyte Tabs)
+        // included. They used to be forced flat, which left them sitting
+        // OUTSIDE any section while the empty-sub chip row below still offered
+        // "✚ Hydration" / "✚ Food" for the very subs those rows name: the group
+        // read as both populated and empty at once (user report: inconsistent
+        // Water Carry / Food / Electrolyte rows). Their subcategory already
+        // carries the section (_rowSub matches the caption token first), so
+        // they land beside their siblings and the chip row drops their subs.
+        if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
           subBuckets[gSub].items += gRowHtml;
           subBuckets[gSub].itemsN++;

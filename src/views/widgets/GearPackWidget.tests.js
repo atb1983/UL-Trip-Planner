@@ -13048,24 +13048,38 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     // Each derived row carries its OWN taxonomy sub (user: "they should be cook
     // & hydration items, with subsection as nutrition or as hydration"), and
-    // that sub drives the caption on each individual row. They read
+    // that sub drives BOTH the section and the caption. They read
     // "Accessory · Detail" before because the widget pinned every derived row to
     // LAYERS.food to force ONE shared section, and a forced layer cannot reach
     // the caption (_subCaption reads the row's own subcategory). The forcing is
     // gone, so section and caption can no longer disagree.
     //
-    // Derived hydration/nutrition rows render as INDIVIDUAL gp-item rows now
-    // (not grouped under gp-sub-sec), so each one is a flat child of the group
-    // body — same style as missing recommendation rows like Collapsible Bottle.
-    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') === -1
-      && cookGroup.indexOf('data-gp-sub="Nutrition"') === -1,
-      'no gp-sub-sec wrappers for Hydration/Nutrition — derived rows are flat items');
-    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1
-      && cookGroup.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
-      'Water Carry + Electrolyte Tabs + Food Rations each render as their own gp-item row');
-    t.assert(cookGroup.indexOf('</div></div></div></div><div class="gp-item') === -1,
-      'no derived row nests inside a gp-sub-sec wrapper (each is its own row)');
+    // Inconsistency fix (user report): the three rows used to render FLAT
+    // (outside every gp-sub-sec) while the empty-sub chip row below still
+    // offered "✚ Hydration" / "✚ Food" — the group read as both populated and
+    // empty. They now bucket into their canonical sections like every other
+    // row, so the chips for their subs disappear.
+    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') !== -1,
+      'the Hydration sub-section renders (Water Carry + Electrolyte bucket into it)');
+    const hydSecEnd = cookGroup.indexOf('gp-sub-empty-row');
+    const hydSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Hydration"'),
+      cookGroup.indexOf('data-gp-sub="Food"') === -1 ? hydSecEnd : cookGroup.indexOf('data-gp-sub="Food"'));
+    t.assert(hydSec.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && hydSec.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'Water Carry + Electrolyte Tabs sit INSIDE the Hydration sub-section');
+    t.assert(cookGroup.indexOf('data-gp-sub="Food"') !== -1,
+      'the Food sub-section renders (Food Rations buckets into it)');
+    const foodSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Food"'), hydSecEnd === -1 ? cookGroup.length : hydSecEnd);
+    t.assert(foodSec.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
+      'Food Rations sits INSIDE the Food sub-section');
+    // The chips that offered those same subs while their rows sat flat are the
+    // visible half of the inconsistency: a populated sub is never an add-chip.
+    const cookChipRow = hydSecEnd === -1 ? '' : cookGroup.slice(hydSecEnd);
+    t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1
+      && cookChipRow.indexOf('data-gp-add-sub="Food"') === -1,
+      'no add-chip for the now-populated Hydration/Food subs');
+    t.assert(cookChipRow.indexOf('data-gp-add-sub="Nutrition"') !== -1,
+      'Nutrition is genuinely empty, so its add-chip stays');
 
     // The plan badge — each derived row carries it twice (row badge + the
     // detail-popover badge), so 3 rows × 2 = 6. It NAMES the plan the amounts
