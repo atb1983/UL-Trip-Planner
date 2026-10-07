@@ -2311,6 +2311,98 @@ async function runTests() {
       nightSb._applyNightMode(true); // must not throw in the mock DOM
     }
 
+    // ── Off / On / Auto (user request: auto flips at sunset) ──────────
+    // The value space EXTENDS the original on/off pair — '1' → on,
+    // 'auto' → scheduled, '0'/absent → off — so a legacy device keeps its
+    // meaning, and the footer cycle walks off → on → auto → off (the
+    // first click still turns night straight on, as before).
+    {
+      const nmContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const nmSb = buildSandbox({
+        document: buildMockDocument(nmContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+      });
+      vm.runInContext(combined, nmSb);
+      try {
+        t.assert(vm.runInContext('typeof TripDialed === "object" && TripDialed.has("globalSetNightMode") && TripDialed.has("globalGetNightMode")', nmSb),
+          'night reader/writer are manifest-registered bridge seams');
+        t.assert(typeof nmSb.window.globalSetNightMode === 'function' && typeof nmSb.window.globalGetNightMode === 'function',
+          'globalSetNightMode / globalGetNightMode are callable window seams');
+        t.assert(nmSb._nightModeGet() === 'off', 'absent td_night_mode defaults to off');
+        t.assert(nmSb._nightModeCycle() === 'on', 'cycle 1: off → on (first click still turns night on)');
+        t.assert(nmSb._nightModeCycle() === 'auto', 'cycle 2: on → auto');
+        t.assert(nmSb._nightModeCycle() === 'off', 'cycle 3: auto → off');
+        nmSb._nightModeSetOn(true);
+        t.assert(nmSb._nightModeGet() === 'on' && nmSb._nightModeIsOn() === true,
+          "legacy '1' still reads as on");
+        nmSb._nightModeSetOn(false);
+        t.assert(nmSb._nightModeGet() === 'off' && nmSb._nightModeIsOn() === false,
+          "legacy '0' still reads as off");
+        t.assert(nmSb._nightModeEffective('on') === true && nmSb._nightModeEffective('off') === false,
+          'on/off are directly effective');
+        t.assert(nmSb._nightModeEffective('auto', new Date('2026-06-15T23:30:00')) === true
+          && nmSb._nightModeEffective('auto', new Date('2026-06-15T12:30:00')) === false,
+          'auto falls back to the 21:00–08:00 clock window (no location store in this sandbox)');
+        nmSb._nightModeSet('auto');
+        t.assert(nmSb._nightAutoTimer != null, 'auto schedules the sunset/sunrise tick');
+        nmSb._nightModeSet('on');
+        t.assert(nmSb._nightAutoTimer == null, 'leaving auto clears the tick');
+        // Paint: label key + icon + pressed carry the mode, so the active
+        // state never reads by color alone (AGENTS §5.2). Start from off.
+        nmSb._nightModeSet('off');
+        const nmIco = { textContent: '' };
+        const nmBtn = {
+          attrs: {},
+          setAttribute: function (k, v) { this.attrs[k] = v; },
+          querySelector: function () { return nmIco; },
+        };
+        nmSb._nightModePaintButton(nmBtn);
+        t.assert(nmBtn.attrs['data-i18n-aria-label'] === 'shell.footer.nightMode'
+          && nmIco.textContent === '☀️' && nmBtn.attrs['aria-pressed'] === 'false',
+          'off: base i18n key + sun icon + not pressed');
+        nmSb._nightModeSet('on');
+        nmSb._nightModePaintButton(nmBtn);
+        t.assert(nmBtn.attrs['data-i18n-aria-label'] === 'shell.footer.nightMode.on'
+          && nmIco.textContent === '🌙' && nmBtn.attrs['aria-pressed'] === 'true',
+          'on: .on key + moon icon + pressed');
+        nmSb._nightModeSet('auto');
+        nmSb._nightModePaintButton(nmBtn);
+        t.assert(nmBtn.attrs['data-i18n-aria-label'] === 'shell.footer.nightMode.auto'
+          && nmIco.textContent === '🌇',
+          'auto: .auto key + sunset icon');
+        // The mobile browser-chrome meta follows the theme both ways.
+        t.assert(chromeMountsSrc.includes('meta[name="theme-color"]')
+          && chromeMountsSrc.includes("var NIGHT_META_OFF = '#0b0f19'")
+          && chromeMountsSrc.includes("var NIGHT_META_ON = '#050507'"),
+          '_applyNightMode mirrors the theme-color meta both directions');
+      } finally {
+        nmSb._nightModeStopAuto(); // never leave the 60s tick running
+        nmSb._nightModeSet('off');
+        nmSb._nightModeStopAuto();
+      }
+    }
+
+    // Auto mode renders its own label + icon in the footer mount. The
+    // aria-pressed state is deliberately NOT asserted here: it is the
+    // EFFECTIVE state, which depends on the wall clock when tests run.
+    {
+      const autoContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const autoSb = buildSandbox({
+        document: buildMockDocument(autoContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: { td_night_mode: 'auto' } }),
+      });
+      try {
+        vm.runInContext(combined, autoSb);
+        autoSb.globalMountFooter(autoContainers['shell-footer']);
+        const autoHtml = autoContainers['shell-footer']._innerHTML;
+        t.assert(autoHtml.includes('data-i18n-aria-label="shell.footer.nightMode.auto"'),
+          'persisted auto renders the auto i18n label key');
+        t.assert(autoHtml.includes('🌇'), 'persisted auto renders the sunset icon');
+      } finally {
+        autoSb._nightModeStopAuto();
+      }
+    }
+
     // Browser mode (no window.tripdialedDesktop): the kbd shortcuts row is
     // hidden entirely — desktop-only affordance (user request). Remount the
     // footer in a bridge-less sandbox and assert no footer-shortcuts markup.

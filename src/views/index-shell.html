@@ -245,47 +245,77 @@
     html[data-color-tint="terra"] { --bg: #14100c; --card: #1c1814; --surface-2: #1c1711; --accent: #a84e32; --accent-blue: #8b6914; --accent-purple: #c29a6b; --accent-green: #6b8e23; --text-primary: #f5ede3; --text-secondary: #c29a6b; --text-tertiary: #a84e32; --border-mockup: rgba(168,78,50,0.08); --border-strong: rgba(168,78,50,0.15); --glass: rgba(20,16,12,0.55); --glass-strong: rgba(10,8,6,0.75); --surface: rgba(168,78,50,0.05); }
     html[data-color-tint="fog"] { --bg: #141418; --card: #1c1c22; --surface-2: #1b1b20; --accent: #a8b5c8; --accent-blue: #8b9dc4; --accent-purple: #c5cedf; --accent-green: #9fb3a8; --text-primary: #f0f2f5; --text-secondary: #c5cedf; --text-tertiary: #a8b5c8; --border-mockup: rgba(168,181,200,0.08); --border-strong: rgba(168,181,200,0.15); --glass: rgba(20,20,24,0.55); --glass-strong: rgba(10,10,12,0.75); --surface: rgba(168,181,200,0.05); }
 
-    /* ── Night mode (user request) ───────────────────────────────────
-       Toggled from the shell footer's moon button (#footer-night-toggle in
-       ChromeMounts.mjs); persists under localStorage td_night_mode and is
-       restored pre-paint by the early boot script below. Makes the app
-       mostly dark + red: near-black (AMOLED-friendly) surfaces save battery
-       on OLED screens, the accent + secondary/tinted text shift to the red
-       family for low-glare night viewing, and the chrome accent
-       (--shell-chroma, green by default) follows suit. Status colors
-       (success/warning/critical) stay distinct so alerts remain readable.
-       Placed AFTER the color-tint rules: same selector specificity, so
-       source order lets night mode always win when the user has also
-       picked a color tint. */
+    /* ── Night mode (user request, Off/On/Auto) ──────────────────────
+       Toggled from the shell footer's cycle button (#footer-night-toggle
+       in ChromeMounts.mjs); persists under localStorage td_night_mode and
+       is restored pre-paint by the early boot script below. Two layers:
+       1) UNIVERSAL — near-black (AMOLED-friendly) surfaces darken every
+          night regardless of the chosen color tint, saving battery on
+          OLED screens;
+       2) NO-TINT — the red low-glare identity (accent family, borders,
+          red-tinted secondary/tertiary text, red surface/shadow) applies
+          ONLY when no real color tint is active. When html[data-color-
+          tint] carries a tint, the tint rules ABOVE keep owning those
+          tokens — night preserves the chosen hue instead of discarding
+          it (user request). The `default` tint is treated as no tint.
+       Status colors (success/warning/critical) stay distinct so alerts
+       remain readable. Both layers sit AFTER the color-tint rules: same
+       base specificity, so source order lets the night surfaces win. */
     html[data-night-mode] {
       --bg: #050507;
       --card: #0a0a0d;
       --surface-2: #07070a;
+      --text: #f5f5f6;
+      --text-primary: #fef2f2;
+      --text-accent: var(--accent);
+      --glass: rgba(6, 6, 8, 0.62);
+      --glass-strong: rgba(2, 2, 3, 0.84);
+      --bg-dark: #050507;
+      --bg-mid: #0a0a0d;
+      --bg-card: #0d0d10;
+    }
+    html[data-night-mode]:not([data-color-tint]),
+    html[data-night-mode][data-color-tint="default"] {
       --accent: #ef4444;
       --text-accent: #f87171;
       --accent-blue: #ef4444;
       --accent-purple: #f87171;
       --accent-green: #ef4444;
-      --text: #f5f5f6;
       --border: rgba(239, 68, 68, 0.28);
-      --text-primary: #fef2f2;
       --text-secondary: #fca5a5;
-      --text-tertiary: #b91c1c;
+      /* #ef4444 ≈ 5.4:1 on #050507 (AA); the old #b91c1c sat ≈ 3.2:1. */
+      --text-tertiary: #ef4444;
       --border-mockup: rgba(239, 68, 68, 0.16);
       --border-strong: rgba(239, 68, 68, 0.28);
-      --glass: rgba(6, 6, 8, 0.62);
-      --glass-strong: rgba(2, 2, 3, 0.84);
       --surface: rgba(239, 68, 68, 0.07);
-      --bg-dark: #050507;
-      --bg-mid: #0a0a0d;
-      --bg-card: #0d0d10;
       --shadow-hover: 0 12px 30px rgba(239, 68, 68, 0.16);
     }
-    /* Night mode also reds the shell chrome accent (--shell-chroma is
+    /* Night mode also re-chromes the shell accent (--shell-chroma is
        green by default in dashboard mode). Higher specificity than the
-       mode-class override in Shell.html, so it wins. */
+       mode-class override in Shell.html, so it wins. Derived from
+       --accent: a tinted night carries the tint hue into the chrome; the
+       no-tint night resolves --accent to red above. */
     html[data-night-mode] #shell {
-      --shell-chroma: #ef4444;
+      --shell-chroma: var(--accent, #ef4444);
+    }
+    /* Dim what tokens cannot reach: photos, chart canvases, and the SVG
+       backdrop layer keep full brightness at night, which undoes the
+       low-glare goal. Scoped to leaf media only — never #shell-canvas
+       (it holds the content). Filter changes ride the night-mode-anim
+       cross-fade below. */
+    html[data-night-mode] img { filter: brightness(0.92) saturate(0.9); }
+    html[data-night-mode] canvas { filter: brightness(0.88) saturate(0.9); }
+    html[data-night-mode] .td-svg-backdrop-layer { filter: brightness(0.72) saturate(0.85); }
+    /* Theme cross-fade: ChromeMounts._applyNightMode adds .night-mode-anim
+       for ~260ms around each flip so backgrounds/colors/borders morph
+       instead of flashing. Zero specificity (:where) so any element's own
+       transition rule still wins; guarded by reduced-motion, and the class
+       never exists at first paint (the pre-paint boot script skips it). */
+    @media (prefers-reduced-motion: no-preference) {
+      :where(html.night-mode-anim, html.night-mode-anim *) {
+        transition: background-color 0.18s ease, border-color 0.18s ease,
+                    color 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      }
     }
   </style>
   <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
@@ -737,11 +767,26 @@
           var savedFontScale = localStorage.getItem('pref_font_scale');
           if (savedFontScale) document.documentElement.setAttribute('data-font-scale', savedFontScale);
           // Night mode is a device-level low-glare preference (same scope
-          // as font scale, not per-account): restore it here so the dark +
-          // red theme is set before first paint (avoids an accent flash
-          // while the footer moon toggle in ChromeMounts.mjs mounts).
-          if (localStorage.getItem('td_night_mode') === '1') {
+          // as font scale, not per-account): restore it here so the dark
+          // theme is set before first paint (avoids an accent flash while
+          // the footer moon toggle in ChromeMounts.mjs mounts). Value space:
+          // '1' = on, 'auto' = scheduled, '0'/absent = off. Auto's full
+          // rule (home sunset→sunrise) needs the location store, which is
+          // not hydrated yet — this pre-paint frame mirrors the fixed
+          // 21:00–08:00 clock window from _nightModeAutoActive, and the
+          // footer mount corrects it against real coordinates.
+          var nmv = localStorage.getItem('td_night_mode');
+          var nmOn = nmv === '1' || (nmv === 'auto' && (function () {
+            var h = new Date().getHours();
+            return h >= 21 || h < 8;
+          })());
+          if (nmOn) {
             document.documentElement.setAttribute('data-night-mode', '');
+            // Mobile browser chrome follows night black (the meta ships
+            // #0b0f19 above; ChromeMounts._applyNightMode mirrors both
+            // directions at runtime).
+            var nmMeta = document.querySelector('meta[name="theme-color"]');
+            if (nmMeta) nmMeta.setAttribute('content', '#050507');
           }
           // Neutral default until the per-account theme is applied.
           document.documentElement.removeAttribute('data-color-tint');

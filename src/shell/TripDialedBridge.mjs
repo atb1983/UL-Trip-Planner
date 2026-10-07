@@ -56,6 +56,17 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/TripDialedBridge.mjs',
     removal: 'n/a — the containment seam itself; grows until all bridges are retired',
   },
+  // Night-mode single-writer seam (src/shell/chrome/ChromeMounts.mjs):
+  // the footer cycle button and the Preferences Off/On/Auto control both
+  // route through these — no other surface may touch td_night_mode.
+  globalGetNightMode: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate the shell module block to real ESM imports',
+  },
+  globalSetNightMode: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate the shell module block to real ESM imports',
+  },
   // Shell registry (src/shell/registry.mjs)
   globalShellRegistry: {
     owner: 'src/shell/registry.mjs',

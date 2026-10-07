@@ -1519,6 +1519,36 @@
       wrapAttrs: 'data-open-inspector="color-tint" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
+      icon: '🌙',
+      title: '<span data-i18n="preferences.nightMode">Night mode</span>',
+      desc: '<span data-i18n="preferences.nightMode.desc">Dim the app for night viewing. Auto turns it on at sunset and off at sunrise.</span>',
+      // Off / On / Auto segmented control — the SAME three states the
+      // footer cycle button walks (off → on → auto → off), read and
+      // written through the shell's single-writer seam so the two
+      // surfaces can never disagree about td_night_mode.
+      extra: (function () {
+        var mode = 'off';
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalGetNightMode === 'function') mode = window.globalGetNightMode();
+        } catch (_) { /* shell not mounted yet → off */ }
+        var opts = [
+          ['off', '☀️', 'preferences.nightMode.off', 'Off'],
+          ['on', '🌙', 'preferences.nightMode.on', 'On'],
+          ['auto', '🌇', 'preferences.nightMode.auto', 'Auto'],
+        ];
+        return '<div class="pref-tile-segmented pref-night-seg" role="group"'
+          + ' data-i18n-aria-label="preferences.nightMode" aria-label="Night mode">'
+          + opts.map(function (o) {
+              var active = mode === o[0];
+              return '<button type="button" class="pref-seg-btn' + (active ? ' active' : '') + '"'
+                + ' data-night-pref="' + o[0] + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
+                + '<span aria-hidden="true">' + o[1] + '</span>'
+                + ' <span data-i18n="' + o[2] + '">' + o[3] + '</span></button>';
+            }).join('')
+          + '</div>';
+      })()
+    })}
+          ${renderPrefTile({
       icon: '📶',
       title: '<span data-i18n="preferences.offlineSupport">Offline Support</span>',
       desc: '<span data-i18n="preferences.offlineSupport.desc">Allow the app to cache maps, forecasts and data for use without a connection.</span>',
@@ -3344,6 +3374,27 @@
       });
     }
 
+    // Night mode segmented control (Off / On / Auto) — routes through the
+    // ONE shell writer registered by ChromeMounts (globalSetNightMode):
+    // persists td_night_mode, applies html[data-night-mode] + the
+    // theme-color meta, schedules/re-schedules the auto sunset tick, and
+    // repaints the footer cycle button. No other surface may write the key
+    // (single-writer contract; the footer button calls the same seam).
+    root.querySelectorAll('button[data-night-pref]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-night-pref');
+        if (typeof window.globalSetNightMode === 'function') {
+          window.globalSetNightMode(mode);
+        }
+        root.querySelectorAll('button[data-night-pref]').forEach(b => {
+          const active = b.getAttribute('data-night-pref') === mode;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        flashSaved(root, btn);
+      });
+    });
+
     // Ultralight + Trip & Search History toggles (rendered in the
     // Preferences section). Ultralight stays Basic-locked, so the "locked
     // off" guard applies there alone; History is a basic plugin and is
@@ -4576,6 +4627,18 @@
         .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; background: rgba(0,0,0,0.25); }
         .pref-tile-segmented .pref-seg-btn { padding: 9px 12px; font-size: 12px; font-weight: 700; flex: 1 1 0%; min-width: 0; border-radius: 6px; }
+        /* Night-mode segments follow the live accent (red in no-tint
+           night, the chosen hue in a tinted one) instead of the fixed
+           cyan the generic .pref-seg-btn.active paints. Scoped to this
+           control so the shared primitive stays untouched — and the
+           family comes from the cascade (font-contract: a button that
+           styles its typography must name or inherit a family). */
+        .pref-night-seg .pref-seg-btn { font-family: inherit; }
+        .pref-night-seg .pref-seg-btn.active {
+          background: color-mix(in srgb, var(--accent, #ef4444) 16%, transparent);
+          color: var(--accent, #ef4444);
+          box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #ef4444) 45%, transparent);
+        }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
         .pref-card-grid--2col .pref-tile { min-height: 108px; } /* Uniform tile/row heights */
         .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }

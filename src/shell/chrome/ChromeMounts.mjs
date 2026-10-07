@@ -378,32 +378,265 @@ function _clockPrefIs24h() {
   } catch (_) { return true; }
 }
 
-// Night-mode preference (user request): the footer moon button flips the
-// whole app into a dark + red low-glare theme (html[data-night-mode] token
-// overrides in index-shell.html) so it is easier to see at night and saves
-// battery on OLED screens. Single source of truth for the key (td_night_mode,
-// only '1' means on — an absent key defaults to off). Device-level like the
-// clock preference (not per-account), so it restores before first paint via
-// the early boot script in index-shell.html.
+// ── Night mode (user request, extended to Off / Auto / On) ──────────────
+// The footer moon button cycles the whole app through three night states
+// (html[data-night-mode] token overrides in index-shell.html): off, on,
+// and auto — auto flips the theme on at the home base's sunset and off at
+// sunrise, so a camping trip doesn't depend on remembering the toggle.
+// Low-glare dark theme saves battery on OLED screens. Single source of
+// truth for the key (td_night_mode): the value space EXTENDS the original
+// on/off pair rather than renaming it — '1' = on (unchanged), 'auto' =
+// scheduled (new), '0' / absent = off (unchanged), so existing devices
+// keep their meaning. Device-level like the clock preference (not
+// per-account), so it restores before first paint via the early boot
+// script in index-shell.html (that script mirrors the fixed 21:00–08:00
+// clock window below — the only auto rule that works before the location
+// store hydrates).
 var NIGHT_MODE_KEY = 'td_night_mode';
+// Cycle order: off → on → auto → off. First click still turns night mode
+// straight ON (the original behaviour), second click hands it to the
+// sunset scheduler, third returns to day.
+var NIGHT_MODE_ORDER = ['off', 'on', 'auto'];
+var NIGHT_MODE_LABEL_KEYS = {
+  off: 'shell.footer.nightMode',
+  on: 'shell.footer.nightMode.on',
+  auto: 'shell.footer.nightMode.auto',
+};
+var NIGHT_MODE_LABEL_FALLBACKS = {
+  off: 'Night mode',
+  on: 'Night mode — on',
+  auto: 'Night mode — auto, on at sunset',
+};
+// Icon = the CURRENT mode (sun by day, moon at night, sunset while
+// scheduled) so the active state reads without depending on color alone
+// (AGENTS §5.2) and the cycle progresses ☀️ → 🌙 → 🌇.
+var NIGHT_MODE_EMOJI = { off: '☀️', on: '🌙', auto: '🌇' };
+// theme-color meta mirrors: the head's static value, and the near-black
+// of the night token block (--bg in index-shell.html).
+var NIGHT_META_OFF = '#0b0f19';
+var NIGHT_META_ON = '#050507';
+
+// The persisted mode: 'off' | 'on' | 'auto'.
+function _nightModeGet() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'off';
+    var v = window.localStorage.getItem(NIGHT_MODE_KEY);
+    if (v === '1') return 'on';
+    if (v === 'auto') return 'auto';
+    return 'off';
+  } catch (_) { return 'off'; }
+}
+// Legacy binary reader (raw persisted ON, not the effective state):
+// only '1' counts, exactly as before the auto mode existed.
 function _nightModeIsOn() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     return window.localStorage.getItem(NIGHT_MODE_KEY) === '1';
   } catch (_) { return false; }
 }
+// Legacy binary writer — persists only the on/off pair, no side effects.
 function _nightModeSetOn(on) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(NIGHT_MODE_KEY, on ? '1' : '0');
   } catch (_) { /* best-effort */ }
 }
+
+// Inverse of _formatSunDisplay's 12h branch: '7:51 PM' → minutes past
+// midnight. Returns null for anything unparseable so callers fall back.
+function _nightModeParseClock(raw) {
+  var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw == null ? '' : raw).trim());
+  if (!m) return null;
+  var h = parseInt(m[1], 10);
+  var mins = parseInt(m[2], 10);
+  if (m[3] && m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+  if (m[3] && m[3].toUpperCase() === 'AM' && h === 12) h = 0;
+  if (!(h >= 0 && h < 24 && mins >= 0 && mins < 60)) return null;
+  return h * 60 + mins;
+}
+
+// Is AUTO night active right now? Best source: the home base's real sun
+// window via the same NOAA calculator the topbar pill renders
+// (_computeSunTimes + _resolveHomeCoords). The location store may not
+// have hydrated yet (pre-paint / early boot) or the coordinates may be
+// unknown — then fall back to the fixed 21:00–08:00 local window, the
+// same night-hours rule NotificationCenter uses.
+function _nightModeAutoActive(now) {
+  try {
+    // Duck-typed date guard: an explicit `now` may cross a vm/test-realm
+    // boundary where `instanceof Date` is false.
+    var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+    var home = _resolveHomeCoords();
+    if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+      var times = _computeSunTimes(home.lat, home.lon, d);
+      var sr = times ? _nightModeParseClock(times.sunrise) : null;
+      var ss = times ? _nightModeParseClock(times.sunset) : null;
+      if (sr != null && ss != null) {
+        var mins = d.getHours() * 60 + d.getMinutes();
+        // Night = between sunset and sunrise (wraps midnight).
+        return mins >= ss || mins < sr;
+      }
+    }
+  } catch (_) { /* fall through to the clock window */ }
+  // Fixed window on the SAME instant that was evaluated (so an explicit
+  // `now` for tests/preview stays deterministic).
+  var h = d.getHours();
+  return h >= 21 || h < 8;
+}
+
+// The EFFECTIVE state — what html[data-night-mode] must be right now.
+function _nightModeEffective(mode, now) {
+  var m = mode || _nightModeGet();
+  if (m === 'on') return true;
+  if (m === 'auto') return _nightModeAutoActive(now);
+  return false;
+}
+
+var NIGHT_META_ON_APPLIED = null; // last effective value pushed to the DOM
+var _nightAnimTimer = null;
 function _applyNightMode(on) {
   try {
     if (typeof document === 'undefined' || !document.documentElement) return;
+    // Theme cross-fade window (the night-mode-anim rule in index-shell
+    // html): the class must exist in the same style pass as the attribute
+    // flip, and it self-removes ~260ms later (the longest property it
+    // animates). Skipped under prefers-reduced-motion; the pre-paint boot
+    // script never adds it, so first paint stays instant.
+    try {
+      var de = document.documentElement;
+      if (de.classList && typeof de.classList.add === 'function') {
+        var reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduceMotion) {
+          de.classList.add('night-mode-anim');
+          if (_nightAnimTimer != null) clearTimeout(_nightAnimTimer);
+          if (typeof setTimeout === 'function') {
+            _nightAnimTimer = setTimeout(function () {
+              _nightAnimTimer = null;
+              try { document.documentElement.classList.remove('night-mode-anim'); } catch (_) { /* best-effort */ }
+            }, 260);
+          }
+        }
+      }
+    } catch (_) { /* best-effort — mock DOM */ }
     if (on) document.documentElement.setAttribute('data-night-mode', '');
     else document.documentElement.removeAttribute('data-night-mode');
+    // Mobile browser chrome follows the theme — the head ships a static
+    // <meta name="theme-color" content="#0b0f19">; mirrored pre-paint by
+    // the boot script in index-shell.html.
+    if (typeof document.querySelector === 'function') {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && typeof meta.setAttribute === 'function') {
+        meta.setAttribute('content', on ? NIGHT_META_ON : NIGHT_META_OFF);
+      }
+    }
   } catch (_) { /* best-effort */ }
+}
+
+// Footer repaint target: the CURRENT footer container (each render
+// replaces the button node, so the container outlives it and the
+// selector re-resolves — set by the footer mount below).
+var _nightFooterContainer = null;
+function _nightModeLabelKey(mode) {
+  return NIGHT_MODE_LABEL_KEYS[mode] || NIGHT_MODE_LABEL_KEYS.off;
+}
+function _nightModeEmoji(mode) {
+  return NIGHT_MODE_EMOJI[mode] || NIGHT_MODE_EMOJI.off;
+}
+// Repaint one footer button to the current mode: label (both attributes
+// + the i18n key the walker re-reads), pressed state = EFFECTIVE night,
+// icon = mode. Escaping: labels are our own dict strings, never user
+// input, but set via setAttribute so nothing parses them as markup.
+function _nightModePaintButton(btn) {
+  try {
+    if (!btn || typeof btn.setAttribute !== 'function') return;
+    var mode = _nightModeGet();
+    var key = _nightModeLabelKey(mode);
+    var label = _topbarT(key, NIGHT_MODE_LABEL_FALLBACKS[mode] || NIGHT_MODE_LABEL_FALLBACKS.off)
+      || NIGHT_MODE_LABEL_FALLBACKS[mode] || NIGHT_MODE_LABEL_FALLBACKS.off;
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('data-i18n-aria-label', key);
+    btn.setAttribute('aria-pressed', _nightModeEffective() ? 'true' : 'false');
+    var ico = typeof btn.querySelector === 'function' ? btn.querySelector('.footer-night-ico') : null;
+    if (ico) ico.textContent = _nightModeEmoji(mode);
+  } catch (_) { /* best-effort */ }
+}
+function _nightModeRepaintButton() {
+  try {
+    if (!_nightFooterContainer || typeof _nightFooterContainer.querySelector !== 'function') return;
+    _nightModePaintButton(_nightFooterContainer.querySelector('#footer-night-toggle'));
+  } catch (_) { /* best-effort */ }
+}
+
+// Apply the effective state (idempotent) + repaint the footer button.
+function _nightModeApply() {
+  try {
+    var eff = _nightModeEffective();
+    if (eff !== NIGHT_META_ON_APPLIED) {
+      NIGHT_META_ON_APPLIED = eff;
+      _applyNightMode(eff);
+    }
+  } catch (_) { /* best-effort */ }
+  _nightModeRepaintButton();
+}
+
+// Auto scheduling: while (and only while) the mode is 'auto', re-check
+// every minute (one attr compare per tick — flips happen at the two
+// boundaries) and on return-to-visibility (a laptop opened at sunrise).
+// Single timer: every schedule clears the previous one.
+var _nightAutoTimer = null;
+var _nightVisWired = false;
+function _nightModeStopAuto() {
+  if (_nightAutoTimer != null) {
+    try { clearInterval(_nightAutoTimer); } catch (_) { /* best-effort */ }
+    _nightAutoTimer = null;
+  }
+}
+function _nightModeSchedule() {
+  _nightModeStopAuto();
+  if (_nightModeGet() !== 'auto') return;
+  try {
+    if (typeof setInterval === 'function') {
+      _nightAutoTimer = setInterval(function () { _nightModeApply(); }, 60000);
+    }
+  } catch (_) { /* best-effort */ }
+  try {
+    if (!_nightVisWired && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      _nightVisWired = true;
+      document.addEventListener('visibilitychange', function () {
+        try { if (!document.hidden) _nightModeApply(); } catch (_) { /* best-effort */ }
+      });
+    }
+  } catch (_) { /* best-effort — mock DOM */ }
+}
+
+// THE single writer (footer cycle + Preferences segmented control both
+// route here via globalSetNightMode): persist, apply, schedule, repaint.
+function _nightModeSet(mode) {
+  var m = (mode === 'on' || mode === 'auto') ? mode : 'off';
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(NIGHT_MODE_KEY, m === 'on' ? '1' : m === 'auto' ? 'auto' : '0');
+    }
+  } catch (_) { /* best-effort */ }
+  _nightModeApply();
+  _nightModeSchedule();
+}
+// The footer button's click: off → on → auto → off.
+function _nightModeCycle() {
+  var cur = _nightModeGet();
+  var ix = NIGHT_MODE_ORDER.indexOf(cur);
+  var next = NIGHT_MODE_ORDER[(ix < 0 ? 0 : ix + 1) % NIGHT_MODE_ORDER.length] || 'off';
+  _nightModeSet(next);
+  return next;
+}
+// Boot/mount entry: apply whatever is persisted (the pre-paint script in
+// index-shell.html already did this for the first frame; this corrects
+// auto against real coordinates and starts the scheduler).
+function _nightModeSync() {
+  _nightModeApply();
+  _nightModeSchedule();
 }
 
 // Format a sunrise/sunset time ('7:51 AM') for the weather pill, in the format
@@ -2405,12 +2638,16 @@ function globalMountFooter(container) {
     const safeReportLabel = String(reportLabel)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    // Night-mode toggle state + label (user request): the footer moon
-    // button reflects the persisted td_night_mode preference via
-    // aria-pressed; the visible label is the same in both states so the
-    // pressed state carries the on/off semantics.
-    const nightOn = _nightModeIsOn();
-    const safeNightLabel = String(_topbarT('shell.footer.nightMode', 'Night mode'))
+    // Night-mode toggle state + label (user request, Off/On/Auto): the
+    // footer cycle button reflects the persisted td_night_mode mode —
+    // label names the mode (aria-pressed stays the EFFECTIVE state, so
+    // auto reads pressed only while the sun window says night), and the
+    // icon swaps per mode so the state reads without color alone.
+    const nightMode = _nightModeGet();
+    const nightOn = _nightModeEffective();
+    const nightLabelKey = _nightModeLabelKey(nightMode);
+    const nightEmoji = _nightModeEmoji(nightMode);
+    const safeNightLabel = String(_topbarT(nightLabelKey, NIGHT_MODE_LABEL_FALLBACKS[nightMode] || NIGHT_MODE_LABEL_FALLBACKS.off))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     // Network status dot + popover — resolve the live ConnectionMonitor
@@ -2481,8 +2718,8 @@ function globalMountFooter(container) {
              battery. Sits right of the clock pill. -->
         <button type="button" class="footer-night" id="footer-night-toggle"
           title="${safeNightLabel}" aria-label="${safeNightLabel}" aria-pressed="${nightOn ? 'true' : 'false'}"
-          data-i18n-aria-label="shell.footer.nightMode">
-          <span class="footer-night-ico" aria-hidden="true">🌙</span>
+          data-i18n-aria-label="${nightLabelKey}">
+          <span class="footer-night-ico" aria-hidden="true">${nightEmoji}</span>
         </button>
         ${shortcutsHtml(mode)}
         <span class="footer-right">
@@ -2569,20 +2806,21 @@ function globalMountFooter(container) {
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
-    // Night-mode toggle (user request): clicking the moon button flips the
-    // html[data-night-mode] theme override, persists it under td_night_mode,
-    // and syncs aria-pressed so assistive tech reads the active state. Each
-    // render replaces the button node, so a fresh listener here is safe (no
-    // accumulation); real <button> handles Enter/Space natively.
+    // Night-mode cycle (user request): clicking the moon button walks
+    // off → on → auto → off through the ONE writer (_nightModeSet):
+    // persists td_night_mode, applies html[data-night-mode] + the
+    // theme-color meta, (re)schedules the auto tick, and repaints the
+    // button (label / pressed / icon). The container reference is the
+    // repaint target for later auto flips — each render replaces the
+    // button NODE, so the paint re-queries through it; a fresh listener
+    // per render is safe (no accumulation). Enter/Space is native.
     try {
+      _nightFooterContainer = container;
       const nightBtn = container.querySelector('#footer-night-toggle');
       if (nightBtn) {
         nightBtn.addEventListener('click', function (ev) {
           if (ev) ev.stopPropagation();
-          const on = !_nightModeIsOn();
-          _nightModeSetOn(on);
-          _applyNightMode(on);
-          nightBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          _nightModeCycle();
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
@@ -2653,10 +2891,12 @@ function globalMountFooter(container) {
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
   }
 
-  // Ensure the persisted night-mode preference is applied to the document
-  // (the boot script in index-shell.html also does this pre-paint; this
-  // keeps a re-mounted footer from ever disagreeing with the stored value).
-  _applyNightMode(_nightModeIsOn());
+  // Ensure the persisted night-mode preference is applied to the document:
+  // the EFFECTIVE state (auto is evaluated against real coordinates) plus
+  // the auto scheduler — the boot script in index-shell.html also applies
+  // the pre-paint frame with its fixed clock-window fallback; this keeps a
+  // re-mounted footer from ever disagreeing with the stored value.
+  _nightModeSync();
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
   _startFooterClock();
@@ -3093,6 +3333,11 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalRefreshTopbarData', globalRefreshTopbarData);
   TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
   TripDialed.register('_computeSunTimes', _computeSunTimes);
+  // Night-mode single writer seam: the Preferences panel's Off/On/Auto
+  // control and any future caller must route through these — never touch
+  // td_night_mode or the attribute directly (owner: this file).
+  TripDialed.register('globalGetNightMode', _nightModeGet);
+  TripDialed.register('globalSetNightMode', _nightModeSet);
   TripDialed.register('_isWeatherPluginEnabled', _isWeatherPluginEnabled);  // NOAA solar calculator for runtime use
   TripDialed.register('globalAnimateCanvasEnter', globalAnimateCanvasEnter);
   // Exposed so widget/panel demo banners (e.g. Gear Pack's DEMO-data
