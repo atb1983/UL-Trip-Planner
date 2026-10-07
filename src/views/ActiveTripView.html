@@ -6447,67 +6447,6 @@
     color: var(--warning, #fbbf24);
     filter: drop-shadow(0 1px 3px rgba(251,191,36,0.4));
   }
-  /* Briefing 2x2 cell grid (user request): Now / Water / SOS / Pre-trip checks.
-     Four compact status cells that give the reader the key trip info at a glance.
-     Each cell is a fixed-size card with an icon + label + dynamic value. */
-  .ha-briefing-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin: 12px 0;
-  }
-  .ha-briefing-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    min-height: 44px;
-  }
-  .ha-briefing-ico {
-    font-size: 16px;
-    flex: 0 0 auto;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .ha-briefing-content {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-  }
-  .ha-briefing-label {
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    white-space: nowrap;
-  }
-  .ha-briefing-val {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--text-primary, #f8fafc);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* Cell-specific colors */
-  .ha-briefing-now-ico { color: var(--accent, #06b6d4); }
-  .ha-briefing-water-ico { color: var(--warning, #f59e0b); }
-  .ha-briefing-sos-ico { color: var(--critical, #ef4444); }
-  .ha-briefing-checks-ico { color: var(--success, #10b981); }
-  @media (max-width: 900px) {
-    .ha-briefing-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 500px) {
-    .ha-briefing-grid { grid-template-columns: 1fr; }
-  }
   /* Mount-time attention pulse (handoff UX doc Task 2): on landing in the
      pre-deploy workspace, the active step (Weather) gently glows once to
      guide the eye to the first checklist action. One-shot; the class is
