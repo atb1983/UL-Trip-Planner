@@ -7340,6 +7340,21 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     window.gearPackChecklistProgress.isWorn = function (name) {
       try { return _packedKeyHas(_packedKeySet(_getWornState()), name); } catch (_) { return false; }
     };
+    // The CONFIRMATION half of the pack's state, on the same bridge. The count
+    // pair above answers "how much is in the pack"; this answers "did the user
+    // CONFIRM it", which is a different act on a different key (the Active Trip
+    // confirm state) and is what the Gear Pack card's confirm bar, the mini
+    // preview and the Edit Pack CTA already read through GearPackCore's
+    // `_readConfirmState`. The deployed rail needs both — the icon tile shows a
+    // ✓ when confirmed and an amber border while a pre-deploy trip has not
+    // confirmed — and it is an inlined include that cannot import, so this is
+    // how it reads the ONE flag instead of opening `td_active_trip_confirm_state`
+    // a second time in the shell. A property on the existing bridge, not a new
+    // `window.*`: the name is already allowlisted, so the namespace gate is
+    // unchanged.
+    window.gearPackChecklistProgress.confirmState = function () {
+      try { return _readConfirmState() || null; } catch (_) { return null; }
+    };
     // The WRITE half of the same bridge, for a window-attached consumer that
     // cannot import GearPackCore (TripDialerWidget's Pack action — its own
     // contract forbids `import`, and its suite enforces it). `set` and not

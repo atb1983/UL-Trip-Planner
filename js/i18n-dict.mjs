@@ -1039,6 +1039,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.gearStatus.packed': 'Packed',
     'sidebar.gearStatus.partial': 'Partial',
     'sidebar.gearStatus.notPacked': 'Not packed',
+    // Confirmation clause for the deployed rail's Gear Pack tab: the pack's
+    // COUNT state (above) and its CONFIRMATION are two different facts, so the
+    // ✓ marker / amber border on the icon tile is named in the tab's accessible
+    // name too — colour and a corner glyph must never be the only statement.
+    'sidebar.gearStatus.confirmed': 'Confirmed',
+    'sidebar.gearStatus.needsConfirm': 'Not confirmed',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
     // Sidebar chrome strings (rail ⋯ tooltip, section headings, list labels,
     // overview sub-line). Routed through _railT in RailMounts.mjs and the
@@ -7498,6 +7504,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.gearStatus.packed': 'Empaquetado',
     'sidebar.gearStatus.partial': 'Parcial',
     'sidebar.gearStatus.notPacked': 'Sin empacar',
+    'sidebar.gearStatus.confirmed': 'Confirmado',
+    'sidebar.gearStatus.needsConfirm': 'Sin confirmar',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
     // Cadenas de la interfaz de la barra lateral (tooltip del ⋯, encabezados
     // de sección, etiquetas de lista, sublínea de resumen). Enrutadas por
