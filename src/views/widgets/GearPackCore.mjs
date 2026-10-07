@@ -289,6 +289,13 @@
         // carry theirs; without this a surface outside this widget sees a
         // consumable row it cannot classify, and files its grams as In Bag.
         if (row.weightType) m.weightType = String(row.weightType);
+        // A PLAN-derived row (HydrationScenario's Water Carry / Food Rations /
+        // Electrolyte Tabs) is re-derived on every render — only its TICK is
+        // user-owned — so it must NEVER be registered as a ghost (see
+        // `registerGhost`): a placeholder for it is a second rendering of a row
+        // the list already draws. The flag travels with the published row
+        // because this is the one seam where Core learns what the list drew.
+        if (row._derivedHydration) m.derived = true;
         var sub = row.subcategory || row.subCategory || row.sub || '';
         if (sub) m.sub = sub;
         if (row._must === true) m.must = true;
@@ -318,6 +325,34 @@
     }
     _renderedExtraCache = out;
     _renderedExtraMeta = meta;
+    // READ REPAIR: a ghost an OLDER writer left in storage for a name this list
+    // re-derives from the plan is a duplicate waiting to render — the derived
+    // row IS the row, and `_mergeGhostRows`'s twin check can never see it
+    // because the derived rows join the list AFTER the merge runs (user report:
+    // Pack All left Water Carry / Electrolyte Tabs / Food Rations rendered
+    // twice, once as the derived row and once as a NOT-IN-CLOSET placeholder).
+    // Publication is the moment Core learns which published rows are derived,
+    // so the contradicting stored entry is dropped here. Write-once in
+    // practice: after the first prune the map is clean and this is a no-op
+    // scan. No announcement — the entry being removed never belonged to any
+    // surface, and announcing would re-enter the render that found it.
+    var staleDerived = [];
+    for (var sd in meta) {
+      if (Object.prototype.hasOwnProperty.call(meta, sd) && meta[sd] && meta[sd].derived) staleDerived.push(sd);
+    }
+    if (staleDerived.length) {
+      var gMap = _getGhostPacked() || {};
+      var gDropped = false;
+      for (var gRaw in gMap) {
+        if (!Object.prototype.hasOwnProperty.call(gMap, gRaw)) continue;
+        var gKey = _normGearName(gRaw);
+        if (gKey && staleDerived.indexOf(gKey) !== -1) {
+          delete gMap[gRaw];
+          gDropped = true;
+        }
+      }
+      if (gDropped) _setGhostPacked(gMap);
+    }
   }
   function _renderedExtraRows() { return _renderedExtraCache; }
 
@@ -5659,6 +5694,19 @@ function _scanTripTemps(dayArr, draft) {
         // is looking at), then the row the MOUNT published — which is the only
         // source the no-names caller has, and is exactly the row being packed.
         var meta = ghostMeta[ghostName] || ghostMeta[nm] || _renderedExtraMeta[nm] || {};
+        // A DERIVED plan row is never a NOT-IN-CLOSET placeholder. Water Carry /
+        // Electrolyte Tabs / Food Rations are re-derived from HydrationScenario
+        // on every render; the checklist entry the caller's loop writes is all
+        // they need to come back ticked. Registering a ghost for one merged a
+        // second, purple NOT-IN-CLOSET rendering of the SAME row beside the
+        // derived one (user report: Pack All duplicates the three rows), because
+        // `_mergeGhostRows`'s twin check runs against the list BEFORE the derived
+        // rows join it and can never see the twin. Checked on the published meta
+        // as well as the caller's: the derived flag is a fact about the row, not
+        // about the caller, and a caller that described the row must not be able
+        // to ghost it either.
+        var pubMeta = _renderedExtraMeta[nm];
+        if ((pubMeta && pubMeta.derived) || (meta && meta.derived)) return;
         // Same payload as the row's own checkbox — including the Counts-As. This
         // writer used to be the one that recorded none of the three fields, which
         // is why a bulk Pack All reset every Worn/Consumable row to Carry and

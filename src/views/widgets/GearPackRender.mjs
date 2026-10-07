@@ -1111,11 +1111,42 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       var bk = _catKey(b);
       return (listOrder[ak] != null ? listOrder[ak] : 99) - (listOrder[bk] != null ? listOrder[bk] : 99);
     });
+    // ── TWIN CHECK: a ghost whose name this list re-derives is a duplicate ──
+    // The plan-derived rows (Water Carry / Food Rations / Electrolyte Tabs)
+    // join `categorized` AFTER `_mergeGhostRows` runs, so the merge's own twin
+    // check can never match them — a stale stored placeholder for one of those
+    // names renders beside the derived row as a second, NOT-IN-CLOSET copy
+    // (user report: Pack All duplicated the three derived rows). The set is
+    // built across ALL groups because a stale ghost can sit in a different
+    // category than its derived twin (an older payload's 'Clothing' seed), and
+    // the ghost — never the derived row — is the one dropped: the derived row
+    // is the plan-calculated one, with the right sub, layer and badge.
+    var _derivedKeys = {};
+    for (var dci = 0; dci < catNames.length; dci++) {
+      var dRows = categorized[catNames[dci]] || [];
+      for (var dcj = 0; dcj < dRows.length; dcj++) {
+        var dRow = dRows[dcj];
+        if (!dRow || !dRow._derivedHydration) continue;
+        var dKey = _normGearName(dRow._name || dRow.name || dRow.item || '');
+        if (dKey) _derivedKeys[dKey] = true;
+      }
+    }
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
       if (!_isCategoryAllowed(cn, draft)) continue;
       var items = categorized[cn] || [];
+      if (items.length) {
+        var _noTwin = [];
+        for (var nti = 0; nti < items.length; nti++) {
+          var ntRow = items[nti];
+          if (ntRow && ntRow._ghost && _derivedKeys[_normGearName(ntRow._name || ntRow.name || ntRow.item || '')]) continue;
+          _noTwin.push(ntRow);
+        }
+        // Only a filtered copy when something was actually dropped, so the
+        // common case keeps the same array (and identity) it always had.
+        if (_noTwin.length !== items.length) items = _noTwin;
+      }
       // A few recommendations have a deliberate checklist display category
       // (Bivy is canonically Shelter but belongs beside the sleep system in
       // this view). The item's `category` remains canonical for persistence;
