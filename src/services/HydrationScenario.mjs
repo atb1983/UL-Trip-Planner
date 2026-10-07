@@ -489,8 +489,10 @@ function deriveHydrationRows(result, t) {
       item: t('widget.gearPack.foodRations', 'Food Rations'),
       weight: Math.round(result.foodKg * 1000),
       category: 'Cook & Hydration',
-      // Plan-computed rations are NUTRITION; a bought meal stays under Food.
-      subcategory: 'Cook & Hydration>Nutrition',
+      // Plan-computed rations file under Food (the canonical Cook &
+      // Hydration sub that already exists in the taxonomy) — not the
+      // legacy Nutrition label, so the row renders beside other Food items.
+      subcategory: 'Cook & Hydration>Food',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'food',
@@ -503,7 +505,8 @@ function deriveHydrationRows(result, t) {
       item: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
       weight: Math.round(result.electrolytes * 5),
       category: 'Cook & Hydration',
-      // Same water-derived family as Water Carry, so it files the same way.
+      // Electrolytes travel with Water Carry under Hydration (same
+      // water-planning family), so they file the same way.
       subcategory: 'Cook & Hydration>Hydration',
       weightType: 'consumable',
       _derivedHydration: true,
