@@ -4263,15 +4263,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       try { pilSig = _packedKeySet(packed).join(','); } catch (_) {}
       if (typeof _packedItemsBodySig === 'function') pilSig = _packedItemsBodySig(pilSig);
       body += '<div class="gp-pil-card" data-gp-pil="' + _esc(pilId) + '" style="--gp-pil-sig:' + _esc(String(pilSig)) + ';">' +
-        '<div class="gp-pil-head">' +
-          '<button type="button" class="gp-pil-toggle br-card-toggle" data-gp-pil-toggle="' + _esc(pilId) + '" aria-expanded="true" aria-controls="' + _esc(pilId + '-body') + '">' +
-            cardToggleButtonHtml({
-              ariaLabel: _esc(_tGp('widget.gearpack.packedItems.toggleAria', 'Collapse or expand the packed items list')),
-              title: _esc(_tGp('widget.gearpack.packedItems.toggleTitle', 'Collapse/Expand'))
-            }) +
-          '</button>' +
-          '<span class="gp-pil-title">' + _esc(_tGp('widget.gearpack.packedItems.title', 'Packed items')) + '</span>' +
-        '</div>' +
         '<div class="gp-pil-body" id="' + _esc(pilId + '-body') + '">' + pilBody + '</div>' +
       '</div>';
       _pilCard = slotEl.querySelector ? slotEl.querySelector('[data-gp-pil]') : null;
@@ -7202,11 +7193,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-card { position:relative; } ' +
       // Packed items card (inline, click-for-details, dead-weight section).
       '.gp-pil-card { margin-top:10px; border:1px solid rgba(255,255,255,0.10); background:rgba(15,23,42,0.55); border-radius:14px; overflow:hidden; } ' +
-      '.gp-pil-head { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(15,23,42,0.35); } ' +
-      '.gp-pil-toggle { margin:0; width:30px; height:30px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.12); border-radius:7px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; } ' +
-      '.gp-pil-toggle:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.2); } ' +
-      '.gp-pil-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gp-pil-title { font-family:var(--font-display,Sora,sans-serif); font-size:12px; font-weight:850; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-primary,#f8fafc); flex:1; min-width:0; } ' +
       '.gp-pil-body { padding:6px 6px 8px; display:flex; flex-direction:column; gap:8px; } ' +
       '.gp-pil-cat { border-top:1px solid rgba(255,255,255,0.06); padding-top:8px; } ' +
       '.gp-pil-cat:first-child { border-top:none; padding-top:0; } ' +
