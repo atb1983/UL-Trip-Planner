@@ -1913,6 +1913,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   var _gpGhostOv = null;
   // Ghost items captured at the last advisory paint (the modal's content).
   var _gpGhostNow = [];
+  // Rows confirmed INTO THE CLOSET this session (normalized name → row facts).
+  // autoPack retires a saved row's ghost entry, which drops it from the next
+  // advisory paint — this keeps it listed with its ✓ Saved confirmation for the
+  // open modal, so the user SEES the add land instead of the row vanishing.
+  var _gpGhostSaved = {};
+  // The card's delegated click handler, captured at mount: the ghost modal is
+  // teleported to <body>, so card-level delegation can never see its clicks
+  // (the same reason the swap drawer binds the handler on itself). The modal
+  // binds this at open time — without it, a row's `+ Add to Closet` dead-ended.
+  var _gpGhostCardClick = null;
 
   // Re-mount the modal's companion cards (weight + advice + backpack
   // advisory) so they reflect the latest checklist state after a toggle.
@@ -2216,10 +2226,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // item already exists, so nothing is written to the closet); "Create it
   // anyway" re-enters the unchanged launch. Shown AT MOST ONCE per action —
   // the create branch calls the launch directly, so the prompt cannot loop.
-  function _gpAskDuplicateCreate(slotEl, props, name, cat, wt, twin) {
+  function _gpAskDuplicateCreate(slotEl, props, name, cat, wt, twin, fromGhostOv) {
     // "Create a separate item" is now a promise the app keeps: the opt-in rides
     // the prefill to the closet's save, so the user is asked ONCE, here.
-    var proceed = function () { _gpLaunchClosetCreate(slotEl, props, name, cat, wt, true); };
+    var proceed = function () { _gpLaunchClosetCreate(slotEl, props, name, cat, wt, true, fromGhostOv); };
     if (typeof window.globalShowConfirmDialogV2 !== 'function') { proceed(); return; }
     try {
       window.globalShowConfirmDialogV2({
@@ -2234,6 +2244,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           try { gearPackChecklistMutation('autoPack', { name: twin && (twin.name || twin.item) ? (twin.name || twin.item) : name }); } catch (_) {}
           try { _capturePackSnapshot(); mountGearPackWidget(slotEl, props); } catch (_) {}
           _refreshSideWidgets();
+          // It is in the closet (it was the twin) — confirm ✓ Saved in the modal.
+          _gpGhostConfirmSaved(fromGhostOv, name, cat, wt);
         },
         onCancel: proceed
       });
@@ -2249,7 +2261,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // opt-in; without threading it here, choosing that button lands the user on
   // the closet's own duplicate prompt asking the same question a second time.
   // The copy now describes what actually happens.
-  function _gpLaunchClosetCreate(slotEl, props, missingName, missingCat, wtHint, allowDuplicate) {
+  function _gpLaunchClosetCreate(slotEl, props, missingName, missingCat, wtHint, allowDuplicate, fromGhostOv) {
     if (!missingName) return;
     var prefill = { name: missingName, category: missingCat || 'Essentials \uD83C\uDFED' };
     if (Number(wtHint) > 0) prefill.weight = Number(wtHint) || 0;
@@ -2263,13 +2275,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         try { gearPackChecklistMutation('autoPack', { name: missingName }); } catch (_) {}
         try { mountGearPackWidget(slotEl, props); } catch (_) {}
         _refreshSideWidgets();
+        _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, wtHint);
       });
     } catch (_) {}
   }
 
   function _openGhostSummary() {
     _closeGhostSummary();
-    if (!_gpGhostNow.length) return;
+    var rows = _gpGhostRowsForSummary();
+    if (!rows.length) return;
     try {
       if (typeof document === 'undefined' || !document.createElement || !document.body) return;
       var ov = document.createElement('div');
@@ -2277,7 +2291,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       ov.setAttribute('data-gp-ghost-overlay', '');
       // GP-8: the create affordance is withheld once the pack is confirmed,
       // and GP-6 needs the translator for the new row copy.
-      ov.innerHTML = _gpGhostSummaryHtml(_gpGhostNow, {
+      ov.innerHTML = _gpGhostSummaryHtml(rows, {
         canCreateCloset: _gpCanCreateCloset(),
         t: _tGp,
       });
@@ -2287,11 +2301,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         if (!e) return;
         var t = e.target;
         if (t === ov || (t && t.closest && t.closest('[data-gp-ghost-close]'))) { _closeGhostSummary(); return; }
-        // A row's own `+ Add to Closet` is the card handler's job (it owns the
-        // prefill and the save callback); let it bubble to the card rather than
-        // treating the click as a backdrop close.
+        // A row's own `+ Add to Closet` is handled by handleCardClick, bound
+        // on the overlay itself right below — the seam the swap drawer uses.
+        // It must never be treated as a backdrop close. (It used to "bubble to
+        // the card", but a <body>-teleported modal's clicks never reach the
+        // card's delegation root — that is why the button dead-ended.)
         if (t && t.closest && t.closest('[data-gp-add-closet-name]')) return;
       });
+      // The card handler owns the add flow (prefill, duplicate prompt, save
+      // callback); bind it HERE because delegation from `card` cannot see
+      // teleported nodes.
+      try { if (_gpGhostCardClick) ov.addEventListener('click', _gpGhostCardClick); } catch (_) { /* best-effort */ }
       ov.addEventListener('keydown', function (e) {
         if (e && e.key === 'Escape') _closeGhostSummary();
       });
@@ -2305,6 +2325,41 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       try { _gpGhostOv.parentNode.removeChild(_gpGhostOv); } catch (_) {}
     }
     _gpGhostOv = null;
+  }
+
+  // The rows the open modal shows: the captured snapshot, with session
+  // confirmations merged — a row the user just saved stays listed (✓ Saved)
+  // even after autoPack retires its ghost entry, and a row whose normalized
+  // twin is already owned reads as saved rather than offering a create the
+  // closet would refuse.
+  function _gpGhostRowsForSummary() {
+    var rows = (_gpGhostNow || []).slice();
+    var seen = {};
+    for (var gi = 0; gi < rows.length; gi++) {
+      var gr = rows[gi] || {};
+      var gkey = _normGearName(gr.name || '');
+      if (gkey) seen[gkey] = true;
+      if (gkey && _gpGhostSaved[gkey]) gr.saved = true;
+      else if (gr.name && _gpOwnedTwinOf(gr.name)) gr.saved = true;
+    }
+    for (var sk in _gpGhostSaved) {
+      if (!Object.prototype.hasOwnProperty.call(_gpGhostSaved, sk) || seen[sk]) continue;
+      var sr = _gpGhostSaved[sk] || {};
+      rows.push({ name: sr.name || '', cat: sr.cat || '', wt: sr.wt || 0, saved: true });
+    }
+    return rows;
+  }
+
+  // After a closet write launched FROM the ghost modal: record the
+  // confirmation and reopen the modal so the row reads ✓ Saved in place
+  // (remounting repaints the advisory, which closes the modal). No-op for
+  // every other caller — missing rows in the card pass fromGhostOv=false, so
+  // their existing flows are untouched.
+  function _gpGhostConfirmSaved(fromGhostOv, name, cat, wt) {
+    if (!fromGhostOv) return;
+    var key = _normGearName(name || '');
+    if (key) _gpGhostSaved[key] = { name: name || '', cat: cat || '', wt: Number(wt) || 0 };
+    try { _openGhostSummary(); } catch (_) { /* best-effort */ }
   }
 
   // Dead Weight data stays in the shared Gear Pack engine. The modal module
@@ -5109,6 +5164,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var addrName = attrOf(pinLink, 'data-gp-add-closet-name');
         var addrCat = attrOf(pinLink, 'data-gp-add-closet-cat');
         var addrWt = Number(attrOf(pinLink, 'data-gp-add-closet-wt')) || 0;
+        // Launched FROM the body-teleported ghost modal? Its save callbacks
+        // re-confirm the row with ✓ Saved in place (the modal owns that UX);
+        // card/missing-row buttons pass false and behave exactly as before.
+        var fromGhostOv = !!(pinLink && pinLink.closest && pinLink.closest('[data-gp-ghost-overlay]'));
         var missingRow = addrName ? null : (pinLink.closest ? pinLink.closest('.gp-item-missing') : null);
         if (addrName || missingRow) {
           // Ghost rows carry data-gp-item (not data-gp-missing): the ghost
@@ -5150,7 +5209,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           // fire for something they did not ask to create.
           var ownedTwin = _gpOwnedTwinOf(missingName);
           if (ownedTwin) {
-            _gpAskDuplicateCreate(slotEl, props, missingName, missingCat, addrWt, ownedTwin);
+            _gpAskDuplicateCreate(slotEl, props, missingName, missingCat, addrWt, ownedTwin, fromGhostOv);
             return;
           }
           if (missingName && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
@@ -5188,6 +5247,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
                 var ghostCtx = _getGhostPacked()[missingName];
                 if (ghostCtx && ghostCtx.sub) prefill.subcategory = ghostCtx.sub;
               }
+              // The addressed action KNOWS the row's weight
+              // (data-gp-add-closet-wt — the ghost's own grams), and a
+              // non-catalog row has no SUGGEST entry to fill it: carry the
+              // attribute as the weight fallback so the dialog never opens
+              // empty for a row whose weight the button already stated.
+              if (!prefill.weight && Number(addrWt) > 0) prefill.weight = Number(addrWt);
               window.globalShowAddGearModalWithPrefilledItem(prefill, function () {
                 // Auto-pack the item the user just created so the missing row
                 // is resolved AND checked in one step ("how do I pack it?" —
@@ -5198,6 +5263,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
                 // Re-mount so the newly added item replaces its missing row.
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
+                // Ghost-modal launches confirm the row ✓ Saved in the modal.
+                _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, addrWt);
               });
             } catch (_) {}
             return;
@@ -5231,6 +5298,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
                 } catch (_) {}
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
+                // Ghost-modal launches confirm the row ✓ Saved in the modal.
+                _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, addrWt);
               });
             } catch (_) {}
             return;
@@ -5609,6 +5678,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       }
     }
     card.addEventListener('click', handleCardClick);
+    // The ghost summary modal is ALSO teleported to <body> — capture the
+    // handler so the modal can bind it on itself at open time (same seam as
+    // the swap drawer below; delegation from `card` never reaches <body>).
+    _gpGhostCardClick = handleCardClick;
     // The swap drawer is TELEPORTED to <body> while open (viewport modal),
     // so card-level delegation can't see its clicks — bind the same handler
     // on the drawer element itself. The drawer lives in the card markup when
@@ -7149,6 +7222,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gw-ghost-item-name { flex:1; min-width:0; color:var(--text-primary,#e2e8f0); } ' +
       '.gw-ghost-item-cat { color:#94a3b8; font-size:9.5px; } ' +
       '.gw-ghost-item-wt { color:#c084fc; font-weight:700; } ' +
+      // The row's add action + its saved confirmation. The action used to ship
+      // with NO rule at all (class-only), so it rendered as a bare unstyled
+      // button; it now follows the modal's purple NOT-IN-CLOSET identity, with
+      // a visible focus ring, and the green ✓ Saved status reads by text +
+      // checkmark, never color alone. font-family:inherit keeps the
+      // font-contract gate honest (a button that styles its own type must name
+      // or inherit a family).
+      '.gw-ghost-item-act { font-family:inherit; margin:0 0 0 auto; padding:6px 10px; border-radius:7px; border:1px solid rgba(168,85,247,0.45); background:rgba(168,85,247,0.14); color:#d8b4fe; font-size:10px; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer; } ' +
+      '.gw-ghost-item-act:hover { background:rgba(168,85,247,0.26); border-color:rgba(168,85,247,0.75); color:#f5eaff; } ' +
+      '.gw-ghost-item-act:focus-visible { outline:2px solid #a855f7; outline-offset:1px; } ' +
+      '.gw-ghost-item-saved { margin:0 0 0 auto; display:inline-flex; align-items:center; gap:4px; color:#4ade80; font-size:10px; font-weight:800; white-space:nowrap; } ' +
       '@media (prefers-reduced-motion:reduce){.gw-ghost-warn,.gw-ghost-view{transition:none!important}} ' +
       '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
       '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +

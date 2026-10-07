@@ -946,21 +946,29 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // honest fallback.
     var canCreate = o && o.canCreateCloset !== false;
     var addLbl = t ? (t('widget.gearpack.addToCloset', '+ Add to Closet') || '+ Add to Closet') : '+ Add to Closet';
+    var savedLbl = t ? (t('widget.gearpack.ghostSaved', 'Saved') || 'Saved') : 'Saved';
     var rows = items.map(function (g) {
       var gName = g && g.name ? g.name : '';
-      var act = (canCreate && gName)
-        ? '<button type="button" class="gp-dpa gp-dpa-add gw-ghost-item-act" data-gp-action="open-gear-closet"'
-          + ' data-gp-add-closet-name="' + _esc(gName) + '"'
-          + ' data-gp-add-closet-cat="' + _esc((g && g.cat) || '') + '"'
-          + ' data-gp-add-closet-wt="' + (Number(g && g.wt) || 0) + '"'
-          // Interpolated HERE, not by the resolver: the pack's `t` is the
-          // two-argument `_tGp`, so passing `{name}` through it would print the
-          // placeholder literally.
-          + ' aria-label="' + _esc(String(t
-            ? t('widget.gearpack.addToClosetAria', 'Add {name} to your gear closet')
-            : 'Add {name} to your gear closet').split('{name}').join(gName)) + '"'
-          + '>' + _esc(addLbl) + '</button>'
-        : '';
+      // ✓ Saved REPLACES the action once the row is in the closet: a session
+      // confirmation from this modal's own add (the host merges it via
+      // `saved`), or an owned twin. It is a STATUS — text + checkmark, never
+      // color alone — and it shows even when canCreate is withheld (GP-8):
+      // reporting a resolved row is not an offer to create it.
+      var act = (g && g.saved)
+        ? '<span class="gw-ghost-item-saved"><span aria-hidden="true">✓</span> ' + _esc(savedLbl) + '</span>'
+        : ((canCreate && gName)
+          ? '<button type="button" class="gp-dpa gp-dpa-add gw-ghost-item-act" data-gp-action="open-gear-closet"'
+            + ' data-gp-add-closet-name="' + _esc(gName) + '"'
+            + ' data-gp-add-closet-cat="' + _esc((g && g.cat) || '') + '"'
+            + ' data-gp-add-closet-wt="' + (Number(g && g.wt) || 0) + '"'
+            // Interpolated HERE, not by the resolver: the pack's `t` is the
+            // two-argument `_tGp`, so passing `{name}` through it would print
+            // the placeholder literally.
+            + ' aria-label="' + _esc(String(t
+              ? t('widget.gearpack.addToClosetAria', 'Add {name} to your gear closet')
+              : 'Add {name} to your gear closet').split('{name}').join(gName)) + '"'
+            + '>' + _esc(addLbl) + '</button>'
+          : '');
       return '<li class="gw-ghost-item">' +
         '<span class="gw-ghost-item-name">' + _esc(gName) + '</span>' +
         (g && g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
