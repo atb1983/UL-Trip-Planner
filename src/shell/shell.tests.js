@@ -3601,7 +3601,7 @@ async function runTests() {
     // Static pins: the mapping lives in ONE pure function, the badge is written
     // through the shared updateBadge seam (0 hides it), and the badge carries
     // the pending-work amber.
-    t.assert(/function _deployedGearPackRailState\(counts\)/.test(railMountsSrc),
+    t.assert(/function _deployedGearPackRailState\(counts, confirm\)/.test(railMountsSrc),
       'the counts → copy mapping is one pure function (_deployedGearPackRailState)');
     t.assert(/updateBadge\('gear-checklist'/.test(railMountsSrc),
       'the Gear Pack badge is written through the shared updateBadge seam (0 hides it)');
@@ -3733,6 +3733,183 @@ async function runTests() {
       'pre-boot fallback: the badge counts the raw checklist (1 packed of 5 → 4 left)');
     t.assert(status.textContent === 'Partial \u00b7 1/5',
       'pre-boot fallback: the pill states the raw checklist pair, got "' + status.textContent + '"');
+  });
+
+  // ─── 24a.5. Deployed rail: Gear Pack CONFIRMATION marker on the icon ────────
+  // User request: "if gear pack was confirmed we can add to this icon a checkmark
+  // as done. if the user still needs to confirm we could show a amber border or
+  // badge". Packing every row is NOT the same act as confirming the pack, so
+  // the counts alone cannot answer it: `packedComplete` is read through the SAME
+  // published bridge (gearPackChecklistProgress.confirmState → GearPackCore
+  // `_readConfirmState`), never by opening td_active_trip_confirm_state in the
+  // shell. Three things are proven here — the pure mapping, the DOM write, and
+  // that the marker has real styling in BOTH rail modes (a class nobody can see
+  // is the failure this is guarding against).
+  await tester.group('deployed rail: a confirmed pack wears a ✓ on the icon, an unconfirmed one an amber border', async (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const railHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+
+    // ── the seam is read, not the key ───────────────────────────────────────
+    t.assert(/function _readGearPackRailConfirmation/.test(railMountsSrc)
+      && /gearPackChecklistProgress\.confirmState/.test(railMountsSrc),
+      'the confirmation is read through the published checklist-progress bridge');
+    t.assert(!/td_active_trip_confirm_state/.test(railMountsSrc),
+      'RailMounts never opens the trip confirm-state key — the shell is not a second reader of that state machine');
+    // ── the two states have visible styling, in both rail modes ─────────────
+    const _confirmedTile = /#shell-rail \.rail-tab\.rail-gear-confirmed \.rail-icon-wrap \{([^{}]*)\}/.exec(railHtmlSrc);
+    const _confirmedMark = /#shell-rail \.rail-tab\.rail-gear-confirmed \.rail-icon-wrap::after \{([^{}]*)\}/.exec(railHtmlSrc);
+    const _pendingTile = /#shell-rail \.rail-tab\.rail-gear-pending \.rail-icon-wrap \{([^{}]*)\}/.exec(railHtmlSrc);
+    t.assert(!!_confirmedTile && /var\(--success/.test(_confirmedTile[1]),
+      'confirmed: the icon tile gets the green treatment');
+    t.assert(!!_confirmedMark && /content: '✓'/.test(_confirmedMark[1]),
+      'confirmed: the ✓ corner marker is painted on the tile (compact mode)');
+    t.assert(!!_pendingTile && /245, 158, 11/.test(_pendingTile[1]),
+      'pending: the icon tile wears the same amber the pack badge + status pill use');
+    // The labels-mode row is `display: contents`, so the glyph IS the tile there
+    // — without its own rules the marker would simply not exist in the wide rail.
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-gear-confirmed \.rail-icon-wrap > \[aria-hidden="true"\]::after/.test(railHtmlSrc)
+      && /sidebar-labels #shell-rail \.rail-tab\.rail-gear-pending \.rail-icon-wrap > \[aria-hidden="true"\] \{/.test(railHtmlSrc),
+      'both confirmation states have a labels-mode treatment on the glyph tile');
+    // `.rail-done` is owned by _applyDeployedStepStates, which clears the
+    // stepper classes on every push — so the pack confirmation cannot ride on it.
+    t.assert(/classList\.remove\('rail-gear-confirmed', 'rail-gear-pending'\)/.test(railMountsSrc)
+      && !/rail-gear-confirmed[^\n]*\n?[^\n]*rail-done/.test(railMountsSrc),
+      'the pack confirmation uses its OWN classes (never the stepper-owned rail-done) and clears both on every refresh');
+
+    // ── the mapping ─────────────────────────────────────────────────────────
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis._deployedGearPackRailState = _deployedGearPackRailState;\n',
+      sb
+    );
+    const map = (packed, total, confirm) => sb._deployedGearPackRailState({ packed, total }, confirm);
+
+    const UNKNOWN = undefined;
+    const UNCONFIRMED = { known: true, confirmed: false, preDeploy: true };
+    const CONFIRMED = { known: true, confirmed: true, preDeploy: true };
+    const LIVE = { known: true, confirmed: false, preDeploy: false };
+
+    t.assert(map(18, 19, CONFIRMED).tabState === 'confirmed'
+      && map(18, 19, CONFIRMED).ariaLabel === 'Gear Pack \u2014 Partial (18/19) \u2014 Confirmed',
+      'a confirmed pack marks the tab done AND names it for screen readers, got "'
+        + map(18, 19, CONFIRMED).ariaLabel + '"');
+    t.assert(map(19, 19, UNCONFIRMED).tabState === 'pending',
+      'a FULL but unconfirmed pack is still pending — the counts never stand in for the confirmation');
+    t.assert(map(19, 19, CONFIRMED).tabState === 'confirmed',
+      'a full AND confirmed pack is done');
+    t.assert(map(18, 19, UNCONFIRMED).tabState === 'pending'
+      && map(0, 19, UNCONFIRMED).tabState === 'pending',
+      'an unconfirmed pack reads pending at every fill level');
+    t.assert(map(18, 19, UNCONFIRMED).ariaLabel === 'Gear Pack \u2014 Partial (18/19) \u2014 Not confirmed',
+      'pending names itself in the tab, so amber is never the only cue');
+    // An unreadable seam must NOT nag: the rail would be asserting a
+    // confirmation state it never saw.
+    t.assert(map(18, 19, UNKNOWN).tabState === ''
+      && map(18, 19, UNKNOWN).ariaLabel === 'Gear Pack \u2014 Partial (18/19)',
+      'an unreadable confirm state renders NO marker and adds no clause (never a false "not confirmed")');
+    // Nothing to confirm / nobody asking.
+    t.assert(map(0, 0, UNCONFIRMED).tabState === '',
+      'an empty checklist has nothing to confirm — no pending border');
+    t.assert(map(18, 19, LIVE).tabState === '',
+      'a live or completed trip asks for no gear confirmation, so the rail does not either');
+    // The pill keeps stating the COUNTS even when confirmed — the confirmation
+    // is an extra fact, not a replacement.
+    t.assert(map(18, 19, CONFIRMED).pillText === 'Partial \u00b7 18/19'
+      && map(18, 19, CONFIRMED).tone === 'rail-pack-status--partial',
+      'confirming does not rewrite the count pill or its tone');
+
+    // EN + ES for both new words (audit:i18n-parity is the gate; this says why).
+    const dict = (await import(pathToFileURL(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs')).href)).default;
+    t.assert(dict.en['sidebar.gearStatus.confirmed'] === 'Confirmed' && dict.es['sidebar.gearStatus.confirmed'] === 'Confirmado'
+      && dict.en['sidebar.gearStatus.needsConfirm'] === 'Not confirmed' && dict.es['sidebar.gearStatus.needsConfirm'] === 'Sin confirmar',
+      'js/i18n-dict.mjs carries both confirmation words in EN + ES');
+    sb.window.globalT = function (key) {
+      const locale = sb.window.localStorage.getItem('td_locale') === 'es' ? 'es' : 'en';
+      return (dict[locale] && dict[locale][key]) || (dict.en && dict.en[key]) || null;
+    };
+    sb.window.localStorage.setItem('td_locale', 'es');
+    t.assert(sb._deployedGearPackRailState({ packed: 19, total: 19 }, CONFIRMED).ariaLabel
+      === 'Mochila de Equipo \u2014 Empaquetado (19/19) \u2014 Confirmado'
+      && sb._deployedGearPackRailState({ packed: 19, total: 19 }, UNCONFIRMED).ariaLabel
+        === 'Mochila de Equipo \u2014 Empaquetado (19/19) \u2014 Sin confirmar',
+      'Spanish locale: the confirmation clause translates with the rest');
+    sb.window.localStorage.setItem('td_locale', 'en');
+  });
+
+  // ─── 24a.6. That marker actually lands on the tab button ───────────────────
+  await tester.group('deployed rail: the confirmation class reaches the Gear Pack tab', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+
+    const badge = { textContent: '0', style: { display: 'none' } };
+    const pillClasses = new Set();
+    const tabClasses = new Set();
+    const attrs = {};
+    const button = {
+      setAttribute: (k, v) => { attrs[k] = v; },
+      classList: {
+        add: (c) => tabClasses.add(c),
+        remove: (...cs) => cs.forEach((c) => tabClasses.delete(c)),
+        contains: (c) => tabClasses.has(c),
+      },
+    };
+    const status = {
+      textContent: '',
+      classList: {
+        add: (c) => pillClasses.add(c),
+        remove: (...cs) => cs.forEach((c) => pillClasses.delete(c)),
+        contains: (c) => pillClasses.has(c),
+      },
+      closest: () => button,
+    };
+    const doc = Object.assign(buildMockDocument(), {
+      querySelector(sel) {
+        if (sel === '.rail-badge[data-badge-for="gear-checklist"]') return badge;
+        if (sel === '[data-pack-status-for="gear-checklist"]') return status;
+        return null;
+      },
+    });
+
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.refreshDeployedToolStatuses = refreshDeployedToolStatuses;\n',
+      sb
+    );
+
+    let confirmState = { packedComplete: false, tripState: 'pre-deploy' };
+    sb.window.gearPackChecklistProgress = function () { return { packed: 19, total: 19 }; };
+    sb.window.gearPackChecklistProgress.confirmState = function () { return confirmState; };
+
+    sb.refreshDeployedToolStatuses();
+    t.assert(tabClasses.has('rail-gear-pending') && !tabClasses.has('rail-gear-confirmed'),
+      'unconfirmed pack: the tab wears the amber pending class');
+    t.assert(attrs['aria-label'] === 'Gear Pack \u2014 Packed (19/19) \u2014 Not confirmed',
+      'unconfirmed pack: the tab name says so too, got "' + attrs['aria-label'] + '"');
+
+    confirmState = { packedComplete: true, tripState: 'pre-deploy' };
+    sb.refreshDeployedToolStatuses();
+    t.assert(tabClasses.has('rail-gear-confirmed') && !tabClasses.has('rail-gear-pending'),
+      'confirming swaps the class — the pending amber is gone, not stacked');
+
+    // The invalidation path: any checklist mutation drops packedComplete, and
+    // the next refresh must take the ✓ back off rather than leave a stale one.
+    confirmState = { packedComplete: false, tripState: 'pre-deploy' };
+    sb.refreshDeployedToolStatuses();
+    t.assert(!tabClasses.has('rail-gear-confirmed') && tabClasses.has('rail-gear-pending'),
+      'unpacking invalidates the confirmation: the ✓ is cleared, not left stale');
+
+    // Post-deploy the question is closed: no marker at all, no amber nag.
+    confirmState = { packedComplete: false, tripState: 'active' };
+    sb.refreshDeployedToolStatuses();
+    t.assert(tabClasses.size === 0, 'a live trip asks for no confirmation — the tab carries no marker class');
+
+    // Pre-boot (seam not published at all): no marker rather than a false one.
+    delete sb.window.gearPackChecklistProgress;
+    sb.refreshDeployedToolStatuses();
+    t.assert(tabClasses.size === 0, 'no confirm seam → no marker class at all');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────

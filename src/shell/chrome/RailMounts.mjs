@@ -1692,6 +1692,39 @@ function _readGearPackRailStatus() {
   return { packed: fallbackPacked, total: keys.length };
 }
 
+// The CONFIRMATION half of the pack's state, on the same seam.
+// `packedComplete` is the ONE flag that answers "has the user confirmed this
+// pack?" — the Gear Pack card's confirm bar, its collapsed mini preview, the
+// Edit Pack CTA and the `Confirm gear packed (x/y)` button all read it — and it
+// lives in the Active Trip confirm state, NOT in any gear key. It is read here
+// through the same published bridge the counts come from (GearPackCore
+// `_readConfirmState`, published by GearPackWidget.mjs) rather than by opening
+// that key a second time in the shell, so the shell never becomes a second
+// owner of the trip's confirmation state machine.
+//
+// `tripState` travels with it because the question is only meaningful BEFORE
+// the trip starts: once the trip is live or complete, Gear Pack no longer asks
+// for a confirmation (GearPackWidget gates its confirm bar on the same
+// `preDeploy` test), so the rail must not nag about one either.
+// Returns `{ known, confirmed, preDeploy }` — `known` false when the seam is
+// not published yet, so the rail renders NO confirmation treatment instead of
+// asserting "not confirmed" it cannot actually read.
+function _readGearPackRailConfirmation() {
+  var out = { known: false, confirmed: false, preDeploy: true };
+  try {
+    if (typeof window.gearPackChecklistProgress === 'function'
+        && typeof window.gearPackChecklistProgress.confirmState === 'function') {
+      var cs = window.gearPackChecklistProgress.confirmState();
+      if (cs && typeof cs === 'object') {
+        out.known = true;
+        out.confirmed = cs.packedComplete === true;
+        out.preDeploy = cs.tripState !== 'active' && cs.tripState !== 'complete';
+      }
+    }
+  } catch (_) { /* seam absent → unknown */ }
+  return out;
+}
+
 /**
  * The rail's statement of the trip's checklist progress, derived from the ONE
  * count pair (`packed`/`total`) the owner seam publishes. Pure by design so the
@@ -1707,15 +1740,31 @@ function _readGearPackRailStatus() {
  *              where a wide row can hold both answers ("Partial · 18/19").
  *              A checklist with no rows states its status alone, never a
  *              vacant "0/0".
- *   ariaLabel— the tab's accessible name, same pair rule.
+ *   ariaLabel— the tab's accessible name, same pair rule, plus the
+ *              confirmation clause when one is readable (see below).
  *   tone     — the existing `.rail-pack-status--*` colour class.
+ *   tabState — the CONFIRMATION treatment for the tab button, which the counts
+ *              alone cannot answer. Packing every row is not the same act as
+ *              confirming the pack, and only the second one was missing from the
+ *              rail (user request: "if gear pack was confirmed we can add to
+ *              this icon a checkmark as done. if the user still needs to confirm
+ *              we could show a amber border or badge"):
+ *                'confirmed' — the user confirmed it → green ✓ marker.
+ *                'pending'   — a pack exists and a pre-deploy trip has not had
+ *                              it confirmed → amber border on the icon tile.
+ *                ''          — no treatment: the seam could not be read
+ *                              (unknown), the checklist has no rows to confirm,
+ *                              or the trip is already live/complete, where
+ *                              Gear Pack asks for no confirmation at all.
+ *              Never a bare 'not confirmed' claim for a state we cannot read.
  *
  * Both the words and the pair are readable without colour, and the pair is
  * locale-neutral (digits + a slash), so no interpolated copy is needed.
  * @param {{packed?: number, total?: number}} counts
- * @returns {{badge: number, tone: string, pillText: string, ariaLabel: string}}
+ * @param {{known?: boolean, confirmed?: boolean, preDeploy?: boolean}} [confirm]
+ * @returns {{badge: number, tone: string, pillText: string, ariaLabel: string, tabState: string}}
  */
-function _deployedGearPackRailState(counts) {
+function _deployedGearPackRailState(counts, confirm) {
   var packed = Math.max(0, Number(counts && counts.packed) || 0);
   var total = Math.max(0, Number(counts && counts.total) || 0);
   var tone;
@@ -1731,19 +1780,37 @@ function _deployedGearPackRailState(counts) {
     word = _railT('sidebar.gearStatus.notPacked', 'Not packed');
   }
   var pair = total > 0 ? Math.min(packed, total) + '/' + total : '';
+  // The confirmation clause, resolved from the confirm-state read. An unknown
+  // read (seam not published yet) contributes NOTHING — not even a "needs
+  // confirmation" amber — so a boot-order artefact can never nag the user about
+  // a confirmation the rail did not actually see.
+  var known = !!(confirm && confirm.known);
+  var confirmed = known && confirm.confirmed === true;
+  var preDeploy = known && confirm.preDeploy !== false;
+  var tabState = '';
+  var confirmWord = '';
+  if (confirmed) {
+    tabState = 'confirmed';
+    confirmWord = _railT('sidebar.gearStatus.confirmed', 'Confirmed');
+  } else if (preDeploy && total > 0) {
+    tabState = 'pending';
+    confirmWord = _railT('sidebar.gearStatus.needsConfirm', 'Not confirmed');
+  }
   return {
     badge: Math.max(0, total - packed),
     tone: tone,
     pillText: pair ? word + ' \u00b7 ' + pair : word,
     ariaLabel: _railT('sidebar.tab.gear-checklist', 'Gear Pack') + ' \u2014 ' + word
-      + (pair ? ' (' + pair + ')' : ''),
+      + (pair ? ' (' + pair + ')' : '')
+      + (confirmWord ? ' \u2014 ' + confirmWord : ''),
+    tabState: tabState,
   };
 }
 
 function refreshDeployedToolStatuses() {
   if (typeof document === 'undefined') return;
   var counts = _readGearPackRailStatus();
-  var railState = _deployedGearPackRailState(counts);
+  var railState = _deployedGearPackRailState(counts, _readGearPackRailConfirmation());
   // The badge carries what is LEFT TO PACK (user request: "if active trip we
   // need a badge to know how many items are packed and how many still don't").
   // updateBadge owns the DOM write + the 0-hides rule + the anti-flicker
@@ -1756,7 +1823,17 @@ function refreshDeployedToolStatuses() {
   status.textContent = railState.pillText;
   status.classList.add(railState.tone);
   var button = status.closest ? status.closest('.rail-tab') : null;
-  if (button) button.setAttribute('aria-label', railState.ariaLabel);
+  if (!button) return;
+  button.setAttribute('aria-label', railState.ariaLabel);
+  // The confirmation marker on the icon tile. Both classes are cleared on every
+  // refresh rather than toggled, so a pack that was invalidated back to
+  // "unconfirmed" (any checklist mutation drops `packedComplete`) loses its ✓
+  // in the same pass. Idempotent writes only — the tab is not re-rendered here.
+  if (button.classList) {
+    button.classList.remove('rail-gear-confirmed', 'rail-gear-pending');
+    if (railState.tabState === 'confirmed') button.classList.add('rail-gear-confirmed');
+    else if (railState.tabState === 'pending') button.classList.add('rail-gear-pending');
+  }
 }
 
 function refreshAllBadges() {

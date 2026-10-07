@@ -489,6 +489,53 @@
     box-shadow: inset 0 1px rgba(255, 255, 255, .08);
   }
 
+  /* Gear Pack CONFIRMATION state on the icon tile (user request: "if gear pack
+     was confirmed we can add to this icon a checkmark as done. if the user still
+     needs to confirm we could show a amber border or badge").
+
+     A pack with every row ticked is NOT the same act as a confirmed pack — the
+     confirm bar is a separate deliberate gesture (`packedComplete`) — so the
+     rail states the confirmation on the icon, where the stepper's DONE marker
+     already taught users to look for it. Confirmed reuses the DONE treatment
+     verbatim (green tile + the same ✓ corner marker, listed as an extra
+     selector rather than a copy so the two can never drift); pending wears the
+     same amber the pack badge and the amber status pill already use for
+     outstanding gear, so the rail has one "work to do" colour.
+
+     `.rail-gear-pending` is deliberately its OWN class rather than a value on
+     `.rail-done`: `_applyDeployedStepStates` owns the stepper's state classes
+     and clears them on every push, so a shared class would be erased by the
+     next roadmap sync.
+
+     Placed BEFORE the [aria-selected] rule below so the selected tab keeps its
+     focus treatment (same source-order reasoning as `.rail-done` above). */
+  #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap {
+    border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent));
+  }
+  #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap::after {
+    content: '✓';
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    color: #06281b;
+    font-size: 8.5px;
+    font-weight: 900;
+    line-height: 14px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
+  #shell-rail .rail-tab.rail-gear-pending .rail-icon-wrap {
+    border-color: rgba(245, 158, 11, .5);
+    background: linear-gradient(145deg, rgba(245, 158, 11, .13), rgba(245, 158, 11, .035));
+  }
+
   /* Shared icon containers give every destination a tactile visual anchor.
      The wrapper also owns compact badge positioning; keeping that seam
      local prevents counters from drifting to the edge of the rail. */
@@ -991,6 +1038,40 @@
     box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
     z-index: 2;
     pointer-events: none;
+  }
+  /* Labels-mode Gear Pack CONFIRMATION treatment: the glyph IS the tile here
+     (the wrapper is display:contents), so both the confirmed ✓ and the pending
+     amber border live on the glyph element — same geometry as the compact rules
+     above, at the labels-mode 12px marker size. `!important` is load-bearing:
+     the generic glyph-as-tile rule above sets border/background with it, so
+     without it these states would never paint in the wide rail (the one mode
+     where the row has room for the words anyway). */
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap > [aria-hidden="true"] {
+    position: relative !important;
+    border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent) !important;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent)) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap > [aria-hidden="true"]::after {
+    content: '✓';
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    color: #06281b;
+    font-size: 7.5px;
+    font-weight: 900;
+    line-height: 12px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-gear-pending .rail-icon-wrap > [aria-hidden="true"] {
+    border-color: rgba(245, 158, 11, .5) !important;
+    background: linear-gradient(145deg, rgba(245, 158, 11, .13), rgba(245, 158, 11, .035)) !important;
   }
   /* Labels-mode LOCK: the badge's own reflow, reused verbatim. `.rail-icon-wrap`
      is `display: contents` here, so the lock — like the counter — leaves absolute
