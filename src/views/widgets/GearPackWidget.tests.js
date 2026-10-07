@@ -15887,8 +15887,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const html = slot._innerHTML;
     t.assert(html.indexOf('gp-pil-card') !== -1 && html.indexOf('data-gp-pil="gp-packed-items"') !== -1,
       'the packed-items card is rendered');
-    t.assert(html.indexOf('Packed items') !== -1,
-      'the card title is rendered');
+    t.assert(html.indexOf('gp-pil-body') !== -1,
+      'the packed-items body is rendered');
 
     // Category order: Backpack first (canonical ORDER), then Clothing, then
     // Cook & Hydration, then Other. The weather filter for this sandbox
