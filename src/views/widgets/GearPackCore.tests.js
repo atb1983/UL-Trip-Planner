@@ -2781,6 +2781,70 @@ async function runTests() {
       'the local category carries the pack icon (the taxonomy has no entry)');
     t.assert(a.api._catLabel('Backpack') === 'Backpack',
       'and its label');
+
+    // ── `_catRank` — the LOOKUP, not the map ─────────────────────────────────
+    // Guarded on the taxonomy being present, like the map assertions above:
+    // without it there are no ranks to compare, which is the same condition the
+    // helpers themselves degrade on.
+    if (txOrder) {
+    // `_catOrder()` answers with the whole map, so a caller that hands it a
+    // category gets the map back. Two surfaces did exactly that and ranked every
+    // group identically, which fell through to their alphabetical tiebreak: the
+    // Dead Weight tab and its companion card listed the pack as 'Cook &
+    // Hydration, Essentials, Shelter, Sleep' while the checklist and the Packed
+    // Items Summary used the taxonomy's order. The regression is "it must be a
+    // NUMBER", so that is what is asserted — for every category, not a sample.
+    txOrder.forEach((cat) => {
+      const rank = a.api._catRank(cat);
+      t.assert(typeof rank === 'number' && Number.isFinite(rank),
+        '_catRank("' + cat + '") is a number, not the map (got ' + typeof rank + ')');
+      t.assert(rank === (cat === 'Backpack' ? -1 : txOrder.filter((c) => c !== 'Backpack').indexOf(cat)),
+        'and it is the rank the map holds for ' + cat);
+    });
+    t.assert(a.api._catRank('NotACategory') === undefined,
+      'a category the taxonomy does not rank has NO rank (the sort keeps it stable and last)');
+    // …and a LABEL form must resolve through the same canonisation the rest of
+    // the app applies. `_catRank` used to index the map with its RAW argument,
+    // so 'Cook' — which `_catKey`/`normalizeCategory` turns into
+    // 'Cook & Hydration' — came back `undefined` and sorted behind every ranked
+    // category, while `_catRank('Cook & Hydration')` returned 4 for the very
+    // same group. Both spellings must answer the same rank.
+    ['Cook', 'Hydration', 'Cookware'].forEach((alias) => {
+      t.assert(a.api._catRank(alias) === 4,
+        '_catRank("' + alias + '") ranks where its canonical key does (got ' + a.api._catRank(alias) + ', expected 4)');
+      t.assert(a.api._catRank(alias) === a.api._catRank('Cook & Hydration'),
+        'and "' + alias + '" can never sort apart from "Cook & Hydration"');
+    });
+    // The companion card's bars and the list's groups are compared on this
+    // order, so the sequence itself is pinned: Backpack first, then the
+    // taxonomy's own.
+    const ranked = txOrder.slice().sort((x, y) => a.api._catRank(x) - a.api._catRank(y));
+    t.assert(ranked.join(' > ') === txOrder.join(' > '),
+      'sorting by _catRank reproduces the taxonomy ORDER exactly (got ' + ranked.join(' > ') + ')');
+
+    // ── `_checklistSubRank` — the checklist's own subcategory sequence ───────
+    // Clothing's subs are a body-part progression, so a flat list has to order
+    // by that progression rather than by the order the closet happens to be in.
+    const socks = { name: 'Socks', category: 'Clothing', subcategory: 'Clothing>Socks' };
+    const active = { name: 'Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer' };
+    const shell = { name: 'Shell', category: 'Clothing', subcategory: 'Clothing>Shell' };
+    t.assert(a.api._checklistSubRank(active) < a.api._checklistSubRank(shell),
+      'a Clothing row ranks by the body-part progression (Active Layer before Shell)');
+    t.assert(a.api._checklistSubRank(shell) < a.api._checklistSubRank(socks),
+      '…and Shell before Socks, as the taxonomy lists them');
+    t.assert(a.api._checklistSubRank({ name: 'Map', category: 'Essentials', subcategory: '' }) === 0,
+      'a category with no canonical subs ranks every row equally, so nothing is reordered');
+    // A row whose stored sub is not canonical is ranked by the SAME bucketing the
+    // checklist paints with, layer heuristic and all — not by a second rule, and
+    // not simply pushed last (a name the layer heuristic recognises belongs in
+    // its layer's bucket, which is exactly where the checklist puts it).
+    const canonSubs = a.api.window.GearTaxonomy.subs('Clothing') || [];
+    const unknown = { name: 'Mystery Widget', category: 'Clothing', subcategory: 'Clothing>Nonsense' };
+    const viaBucketing = a.api._rowSub(unknown, false, canonSubs);
+    t.assert(unknown && a.api._checklistSubRank(unknown) ===
+      (viaBucketing ? canonSubs.indexOf(viaBucketing) : canonSubs.length),
+      'a row with no canonical sub is ranked by the checklist\'s own bucketing, never by a second rule');
+    }
   });
 
   await tester.group('one universe: the badge, Pack All and the list cannot disagree', (t) => {

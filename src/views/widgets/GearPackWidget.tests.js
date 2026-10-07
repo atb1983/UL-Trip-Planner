@@ -9690,6 +9690,35 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
   });
 
+  await tester.group('popover-open is the row-open state with ONE writer, and it is written by class not by shape', (t) => {
+    // `popover-open` is the pack's ONE open-row marker. The Edit Pack modal's
+    // Dead Weight rows are NOT `.gp-item`, and the open/close sweep here used to
+    // enumerate `.gp-item` — so a row of another shape kept the class after its
+    // popover closed. Because that class drives the highlight, the reveal and the
+    // `:has()` overflow lift, a stale marker meant a highlight on a row whose
+    // popover was hidden. The sweep is by CLASS now: "close every open row" is
+    // exactly "drop the class from every row that carries it".
+    const addSites = (mjsSrc.match(/classList\.add\('popover-open'\)/g) || []).length;
+    t.assert(addSites === 1,
+      'exactly ONE site in the pack marks a row open (got ' + addSites + ') — two writers is how the class and the highlight drift');
+    t.assert(/classList\.add\('popover-open'\)/.test(mjsSrc),
+      'and that site is a plain add, so the marker has one spelling');
+    const openFn = mjsSrc.slice(mjsSrc.indexOf('function _openRowDetailPop'),
+      mjsSrc.indexOf('// Hide every open detail popover in this widget'));
+    t.assert(openFn !== '' && openFn.indexOf("querySelectorAll('.popover-open')") !== -1,
+      'the open/close sweep ADDRESSES rows by the class, so every row shape is covered');
+    t.assert(openFn.indexOf("querySelectorAll('.gp-item')") === -1,
+      'and no longer enumerates rows by element shape — the omission that left a Dead Weight row marked open');
+    // The removal sites are the other half of the contract: a class with one
+    // writer and no closers is a row that stays open forever. Every close path
+    // drops it BY NAME, so adding a close path that forgets it is visible here.
+    const removeSites = (mjsSrc.match(/classList\.remove\('popover-open'\)/g) || []).length;
+    t.assert(removeSites >= 4,
+      'and every close path drops the marker by name (found ' + removeSites + ' close sites)');
+    t.assert(mjsSrc.indexOf('dw-open') === -1,
+      'the pack knows ONE open-row class — there is no parallel marker to keep in step');
+  });
+
   await tester.group('item details open only on an explicit row click (user request)', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -13662,6 +13691,19 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       && /function injectGearPackEditModalStyles/.test(editModalSrc)
       && /function renderGearPackDeadWeight/.test(editModalSrc),
       'modal CSS and dead-weight markup live in GearPackEditModal, not the widget');
+    // …and they are handed a RANK LOOKUP, not the rank MAP. The Dead Weight
+    // context passed `_catOrder` — the map factory — so `catOrder(key)` answered
+    // with the map, no group had a number, and both that tab and its companion
+    // card fell through to their alphabetical tiebreak: one pack listed as
+    // 'Cook & Hydration, Essentials, Shelter, Sleep' while the checklist and the
+    // Packed Items Summary listed it in the taxonomy's order.
+    const rankWiring = mjsSrc.match(/catRank:\s*_catRank/g) || [];
+    t.assert(rankWiring.length === 2,
+      'both Dead Weight contexts hand over the key-to-rank lookup (got ' + rankWiring.length + ')');
+    t.assert(!/catOrder:\s*_catOrder/.test(mjsSrc),
+      'and never the map factory, whose answer is the map rather than a number');
+    t.assert(/rowSubRank:\s*_checklistSubRank/.test(mjsSrc),
+      'the Dead Weight rows take the checklist own subcategory ranking, so one category reads in one order');
   });
 
   await tester.group('Edit Pack modal is keyboard-modal, scroll-locked, and narrow-layout safe', (t) => {
@@ -14283,8 +14325,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a fully packed, confirmed checklist renders the ok confirmation block');
     t.assert(v2.indexOf('<b>7 / 7 items</b>') !== -1,
       'and states the pack list\'s own count (7 / 7 items)');
-    t.assert(v2.indexOf('w-meta success') !== -1 && v2.indexOf('Packed</span>') !== -1,
-      'header badge uses the canonical .w-meta.success modifier');
+    // NO header badge (user request): the status is stated once, in the
+    // confirmation block, and a badge beside it could disagree with it.
+    t.assert(v2.indexOf('w-meta') === -1,
+      'the simplified card carries no header badge at all');
     t.assert(v2.indexOf('gp2-metrics') === -1 && v2.indexOf('gp2-tile') === -1,
       'the weight-by-role tiles are gone — the Summary owns the weights');
     t.assert(v2.indexOf('gp-summary-metrics') === -1 && v2.indexOf('gp-summary-cats') === -1,
@@ -14455,8 +14499,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const missHtml = missSlot._innerHTML;
     t.assert(missHtml.indexOf('gp2-confirm') !== -1,
       'missing REQUIRED items with nothing packed still states the pack status');
-    t.assert(missHtml.indexOf('missing') !== -1 && /w-meta warning/.test(missHtml),
-      'header badge switches to the warning modifier');
+    t.assert(missHtml.indexOf('w-meta') === -1,
+      'no header badge here either — the missing count is the Summary\'s job');
     t.assert(missHtml.indexOf('Missing — REQUIRED') === -1 && missHtml.indexOf('NOT PACKED') === -1,
       'the missing rows are NOT re-listed here — the Summary shortcut owns that list');
     t.assert(missHtml.indexOf('Add Missing Items') === -1,
@@ -14464,7 +14508,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(missHtml.indexOf('items from your Gear Closet are not in this trip') === -1,
       'no drift row when nothing is excluded by trip rules');
 
-    // ── State C: day trip with nothing to carry → "No pack needed" ──
+    // ── State C: day trip with nothing to carry → no badge at all ──
     const sbDay = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
@@ -14478,8 +14522,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     daySlot.id = 'slot-gearpack-at';
     sbDay.sandbox.window.mountGearPackWidget(daySlot, {});
     const dayHtml = daySlot._innerHTML;
-    t.assert(dayHtml.indexOf('Day trip') !== -1,
-      'a day trip with nothing packed reads "Day trip" in the header');
+    // The day-trip label WAS the header badge, which the card no longer has
+    // (user request: the status is stated once, in the confirmation block).
+    t.assert(dayHtml.indexOf('Day trip') === -1 && dayHtml.indexOf('w-meta') === -1,
+      'a day trip carries no "Day trip" badge in the header any more');
     t.assert(dayHtml.indexOf('0 / 0 items') === -1 && dayHtml.indexOf('gp2-tile') === -1,
       'and states no vacant count and no weight tiles');
     t.assert(dayHtml.indexOf('Add to Pack') === -1,
@@ -14693,11 +14739,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     }());
     // i18n: every new user-facing string is keyed EN+ES (AGENTS §5.5).
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'badgePartial', 'confirmYes', 'confirmNo',
+    ['confirmYes', 'confirmNo',
       'itemsLine', 'packedForTrip', 'shortcutsLabel', 'scLoadMap', 'scSummary', 'scLayering',
       'scCloset', 'scOptimizer', 'itemsEmpty', 'itemsEmptyHint'].forEach(function (k) {
       const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
       t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
+    });
+    // The retired badge keys must stay retired: the card states the status once,
+    // and a key left behind is a string some future edit can render again.
+    ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'badgePartial', 'badgeEmpty'].forEach(function (k) {
+      const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
+      t.assert(n === 0, 'retired badge key widget.gearpack.v2.' + k + ' is gone (got ' + n + ')');
     });
 
     // The card's fraction must describe the LIST it draws. It used to take its
@@ -14729,8 +14781,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       t.assert(m.packedCount === 3 && m.totalCount === 4,
         'the fraction counts the pack list, not the 68-item closet (got '
           + m.packedCount + '/' + m.totalCount + ')');
-      t.assert(m.confirmed === false && m.state === 'partial',
-        'and the state follows those rows (got ' + m.state + ')');
+      t.assert(m.confirmed === false && m.state === undefined && m.badgeTxt === undefined,
+        'and the model produces no state or badge output any more (got ' + m.state + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
       t.assert(html.indexOf('20 / 68') === -1 && html.indexOf('68') === -1,
         'the card never states the closet total (got: '
@@ -15146,8 +15198,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       t.assert(m.totalCount === 15 && m.packedCount === 15,
         'every ticked name the pack list could not resolve is still COUNTED (got '
           + m.packedCount + '/' + m.totalCount + ')');
-      t.assert(m.state === 'packed',
-        'so the state is "packed", because the user did pack it');
+      t.assert(m.state === undefined && m.badgeTxt === undefined,
+        'and no state label is produced — the count below is the whole answer');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
       t.assert(html.indexOf('15 / 15 items') !== -1,
         'and the card states that count beside its confirmation');
@@ -15209,9 +15261,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // came from "No pack needed for this day trip" sitting above 15 packed rows
     // (user report from the Active Trip gear tab).
     //
-    // The simplification leaves ONE place for the state to live (the header
-    // badge), and the body always states the count, so the two have no branch
-    // left to disagree in. These two cases pin both halves.
+    // There is no state label at all any more (user request): the day-trip and
+    // missing labels WERE the header badge, so what these cases pin now is that
+    // the badge is gone, that the count is still stated, and that an empty
+    // checklist still says so rather than printing a vacant "0 / 0".
     (function () {
       const sb = buildSandbox();
       const m = sb.sandbox.buildGearPackSummaryV2Model({
@@ -15220,28 +15273,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         progress: { packed: 2, total: 2, pct: 100 },
         isDayTrip: true,
       });
-      t.assert(m.state !== 'daytrip',
-        'a day trip with packed rows is not in the empty day-trip state (got ' + m.state + ')');
+      t.assert(m.state === undefined && m.badgeTxt === undefined,
+        'a day trip produces no day-trip state or badge output (got ' + m.state + ')');
       t.assert(m.totalCount === 2 && m.packedCount === 2,
         'it states its real count instead of a dash (got ' + m.packedCount + '/' + m.totalCount + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
       t.assert(html.indexOf('2 / 2 items') !== -1,
         'and the card never hides those rows behind a "No pack needed" claim');
+      t.assert(html.indexOf('w-meta') === -1 && html.indexOf('Day trip') === -1,
+        'and paints no day-trip badge beside the count');
     }());
 
-    // The state itself is untouched where it is TRUE: a day trip with nothing
-    // packed is still first class, and must keep saying so.
     (function () {
       const sb = buildSandbox();
       const m = sb.sandbox.buildGearPackSummaryV2Model({
         allItems: [], packed: {}, progress: { packed: 0, total: 0, pct: 0 }, isDayTrip: true,
       });
-      t.assert(m.state === 'daytrip',
-        'a day trip with an empty checklist still reads the day-trip state');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
       t.assert(html.indexOf('No items in your checklist yet') !== -1
         && html.indexOf('gp2-confirm--empty') !== -1,
-        'and its body states the empty checklist rather than a vacant count');
+        'an empty checklist states the empty checklist rather than a vacant count');
     }());
   });
 

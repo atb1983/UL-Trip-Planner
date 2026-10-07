@@ -15,6 +15,31 @@
 
 var _stylesInjected = false;
 
+/* THE open-row marker for a Gear Pack detail row — one class, one owner.
+ *
+ * A row is open when, and only when, it carries this class. The Dead Weight list
+ * used to carry a SECOND class (`dw-open`) for the same fact: the widget's
+ * popover function marked the row it opened with `popover-open` while this
+ * module marked the same row `dw-open` beside it, so one row's open state had two
+ * names and two writers — and every reader picked one (the highlight read
+ * `dw-open`, the reveal and the z-index isolation read `popover-open`), which is
+ * exactly how a row can highlight without opening or open without highlighting.
+ *
+ * The name is the WIDGET's, not this module's: GearPackWidget is where the
+ * single writer lives (`_openRowDetailPop` — it adds the class at one site and
+ * every close path in the pack removes it), its stylesheet is where the reveal
+ * and the `isolation:isolate` rule key on it, and `scripts/audit-hidden-display`
+ * reads it as the contract that out-specifies the `[hidden]` baseline. So this
+ * module ADOPTS that class instead of inventing a parallel one — the same rule
+ * GearPackCore follows with `LAYER_CLS_SUB`: a class the popover machinery owns
+ * is shared, never duplicated.
+ *
+ * CRITICAL: this literal must equal GearPackWidget's. A rename on either side
+ * does not throw — it silently leaves rows that open with no highlight, or
+ * highlight with no popover. `GearPackEditModal.tests.js` reads BOTH sources and
+ * compares them, so the pair fails the suite instead. */
+var GP_ROW_OPEN_CLS = 'popover-open';
+
 /* Dead-weight view state, deliberately NOT persisted.
  *
  * `deadWeightFilterUnused` is the "Show unused only" filter the tab's footer
@@ -164,20 +189,35 @@ function injectGearPackEditModalStyles(doc) {
        asking "which CATEGORY is my dead weight in", and a number per category
        answers it without reading a row. Widths are percentages of the DEAD
        weight, so the pills always add up to the headline above the list. */
-    /* The dead-weight tab's own action group. NOT `.gw-pp-actions`: that class
-       belongs to the progress card this footer deliberately does not render,
-       and reusing it would make the tab's two controls indistinguishable from
-       the checklist's four bulk writers in the cascade and in the 400px scroll
-       rule. */
-    // `flex:0 1 auto`, NOT `0 0 auto`. This is the overlap: as a `0 0 auto` item
-    // of the footer row it could not shrink, so a footer narrower than the two
-    // labels kept their content width and ran the group under the OK button
-    // beside it. Shrinkable is what lets them wrap their labels instead
-    // (`.gw-pack-lbl` already wraps), and the row itself wraps as a last
-    // resort. The OK keeps `0 0 auto` — it is the one control that must never
-    // be the thing that gives way.
-    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:0 1 auto;} ' +
-    '.gp-em-dw-acts .gw-pack-btn{flex:0 1 auto;min-width:0;justify-content:center;} ' +
+    /* The dead-weight tab's own action group. It stays its OWN class rather than
+       `.gw-pp-actions`: that class belongs to the progress-card column
+       (`.gw-pp-col`) this footer deliberately does not render, where
+       `width:100%` means "the column" — while this group is a SIBLING of the OK
+       and needs `flex:1 1 auto` to own what the OK leaves. The layout differs;
+       the BEHAVIOUR must not. The three narrow-width rules that decide how four
+       action buttons survive a small screen — the ≤600 sizing, the ≤560 glyph
+       drop and the ≤400 scroll — name BOTH selectors rather than sharing one
+       class, so the two rows cannot drift apart the way they had: at 600px this
+       row used to fold into a four-tall column (297px of footer) while the
+       checklist's row stayed one line (178px). */
+    // The group OWNS the width the OK leaves — `flex:1 1 auto`, not a
+    // content-width `0 1 auto` button strip hugging the right edge with the
+    // rest of the row empty (user request: "expand the buttons so they take
+    // the available width"). This is the card's whole reason to be a card: the
+    // four controls ARE the tab's actions, so the row they sit on belongs to
+    // them.
+    //
+    // The buttons divide that width evenly (`1 1 0`, equal basis) rather than
+    // each keeping its label's width, so the four read as one group of peers
+    // instead of one long control plus three short ones. Basis `0` keeps the
+    // property the `0 1 auto` group was chosen for: an item with a zero basis
+    // and `min-width:0` can always narrow, so a footer too tight for four
+    // labels still lets them wrap their labels (`.gw-pack-lbl` wraps) and
+    // never runs the group under the OK beside it — the row itself wraps as a
+    // last resort. The OK keeps `0 0 auto`: it is the one control that must
+    // never be the thing that gives way.
+    '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:1 1 auto;} ' +
+    '.gp-em-dw-acts .gw-pack-btn{flex:1 1 0;min-width:0;justify-content:center;} ' +
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
     '.gp-em-dwc-card{display:flex;flex-direction:column;} ' +
     '.gp-em-dwc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);} ' +
@@ -210,13 +250,36 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dwc-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-dwc-btn[disabled],.gp-em-dwc-btn[aria-disabled="true"]{opacity:0.5;cursor:not-allowed;} ' +
 
-    '.gp-em-dw-row.dw-open{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
+    // The open-row rules are keyed on the ONE class the popover machinery owns
+    // (`GP_ROW_OPEN_CLS`). The Dead Weight rows are not `.gp-item`, so the
+    // widget's own `.gp-item.<open> .gp-detail-pop` reveal rule does not reach
+    // them — these three rules are the same contract stated for this row shape.
+    // The `[hidden]` companion must stay beside the reveal: the reveal is what
+    // makes a stale `hidden` shell reappear, and a hidden shell that stays
+    // hidden is how a row once toggled a class and painted nothing.
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + '{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
     '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:260px;max-width:min(260px,calc(100vw - 24px));z-index:1000;} ' +
-    '.gp-em-dw-row.dw-open .gp-detail-pop{display:block;} ' +
-    '.gp-em-dw-row.dw-open .gp-detail-pop[hidden]{display:none;} ' +
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
+    '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 
     '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
-    '@media (max-width:600px){.gp-em-dw-acts{flex-direction:column;}.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
+    /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
+       its own action row is starved. The CTA holds its content width (299px of nowrap label,
+       `flex:0 0 auto`), the column beside it is `flex:1` with a zero basis, and
+       a zero basis on a shrinkable item takes no share of an overflow — so
+       nothing yields and the four buttons are left with whatever remains:
+       measured at 640px, 267px for four controls, i.e. 61px each, 7-9 wrapped
+       lines and an ELLIPSISED label (the one outcome this footer is not allowed
+       to produce). The squeeze reaches further than it looks: at 700px the same
+       buttons get 76px and nine wrapped lines, and Unpack All still ellipsises.
+       Stacking the card at 768px gives the row the full card width instead,
+       which is where this footer stops trading label integrity for one row.
+       The ack card is deliberately EXCLUDED: its OK is 82px, so its own row
+       still has 484px at 640px and needs no help — and stretching it would
+       undo the content-sized OK the tests pin for this footer. The ≤600 block below
+       still covers both cards, as it always did. */
+    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){flex-direction:column;align-items:stretch;gap:10px;}} ' +
+    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
 }
@@ -248,7 +311,9 @@ function deadWeightSummary(vm, context) {
   var catOfItem = ctx.catOfItem || function (item) { return (item && item.category) || ''; };
   var catLabel = ctx.catLabel || function (c) { return String(c || ''); };
   var catIcon = ctx.catIcon || function () { return ''; };
-  var catOrder = ctx.catOrder || function () { return 0; };
+  // A key → RANK lookup (the host passes Core's `_catRank`). Unranked categories
+  // fall to `undefined`, which the sort below reads as "last, stable".
+  var catRank = ctx.catRank || function () { return undefined; };
   var rowWeight = typeof ctx.rowWeight === 'function'
     ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
     : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
@@ -287,8 +352,8 @@ function deadWeightSummary(vm, context) {
   // so the order is still stable — the same rule the list uses, so the pills
   // and the groups read in the same sequence.
   groups.sort(function (a, b) {
-    var oa = catOrder(a.key);
-    var ob = catOrder(b.key);
+    var oa = catRank(a.key);
+    var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
     var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
     if (oaN !== obN) return oaN - obN;
@@ -531,7 +596,12 @@ function renderGearPackDeadWeight(mainEl, context) {
   };
   var icon = context.icon || function () { return ''; };
   var catLabel = context.catLabel || function (c) { return String(c || ''); };
-  var catOrder = context.catOrder || function () { return 0; };
+  // Key → RANK lookup, as in `deadWeightSummary` above.
+  var catRank = context.catRank || function () { return undefined; };
+  // Where a row sits in the CHECKLIST's subcategory sequence (Core's
+  // `_checklistSubRank`), so a category's rows read in the same order here as
+  // they do on the tab beside this one.
+  var rowSubRank = typeof context.rowSubRank === 'function' ? context.rowSubRank : function () { return 0; };
   // Rows are GROUPED BY CATEGORY, in the pack's own category order. A flat
   // list of 17 near-identical rows buried the one thing a reader is looking
   // for ("which of these did I not need?"), and the categories were already on
@@ -620,21 +690,24 @@ function renderGearPackDeadWeight(mainEl, context) {
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // Every row is collected first and ordered per group afterwards, so the
     // sort is a statement about ORDER rather than a second rendering path.
-    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name });
+    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name, sub: rowSubRank(item) });
     g.wt += wt;
     g.n++;
     if (isUnused) { g.unused++; g.deadW += wt; }
   }
   for (var rgi = 0; rgi < groups.length; rgi++) {
     var rg = groups[rgi];
-    // NO re-sort inside a group. The checklist builds its rows by walking its
-    // own item list in order and pushing each into its category bucket, so the
-    // order of a category's rows there IS the order of that category's rows
-    // here — and it is not alphabetical: an A–Z pass is what made this tab list
-    // "Ankle Socks, Down Parka" where the checklist lists "Down Parka, Ankle
-    // Socks", and a reader comparing the two tabs saw a different bag. The rows
-    // are collected in view-model order and left alone; grouping only decides
-    // WHICH groups, and in the owner's category order.
+    // The rows are ordered the way the CHECKLIST paints them: by canonical
+    // subcategory, in the taxonomy's `subs` order (`rowSubRank`, Core's own
+    // ranking of the same buckets GearPackRender builds). NOT alphabetically —
+    // an A–Z pass is what once made this tab list "Ankle Socks, Down Parka"
+    // where the checklist lists "Down Parka, Ankle Socks" — and not in raw
+    // view-model order either, which is how one category read
+    // "Socks · Shell · Static · Bottoms · Active Layer" here while the
+    // checklist read "Active Layer · Static · Shell · Bottoms · Socks". The
+    // sort is STABLE (ties keep the pack's own order), so rows inside one
+    // subcategory stay in the sequence the checklist lists them in.
+    rg.rowList.sort(function (a, b) { return a.sub - b.sub; });
     for (var rli = 0; rli < rg.rowList.length; rli++) {
       if (filterUnused && !rg.rowList[rli].unused) continue;
       rg.rows += rg.rowList[rli].html;
@@ -643,12 +716,15 @@ function renderGearPackDeadWeight(mainEl, context) {
   }
   // The owner's category order first, then anything it does not rank (a
   // recommendation's own category), alphabetically so it is still stable.
+  // Rank 0 is a REAL rank, so the unranked default keys on "no number came
+  // back", not on falsiness — `oa || 999` sent the top-ranked category
+  // (Backpack, rank -1) to the BOTTOM of the list. `catRank` is asked for a
+  // NUMBER; handing it the whole map is what made every group compare equal and
+  // fall to the alphabetical tiebreak, which listed this tab's categories in a
+  // different order from the checklist and the summary.
   groups.sort(function (a, b) {
-    var oa = catOrder(a.key);
-    var ob = catOrder(b.key);
-    // Rank 0 is a REAL rank, so the unranked default must key on "no number
-    // came back", not on falsiness — `oa || 999` sent the top-ranked category
-    // (Shelter, rank 0) to the BOTTOM of the list.
+    var oa = catRank(a.key);
+    var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
     var obN = typeof ob === 'number' && isFinite(ob) ? ob : Number.MAX_SAFE_INTEGER;
     if (oaN !== obN) return oaN - obN;
@@ -750,12 +826,29 @@ function renderGearPackDeadWeight(mainEl, context) {
   // keyboard user arrowing along the rows cannot trigger a mark by accident.
   if (mainEl.querySelectorAll) {
     var rowsEl = mainEl.querySelectorAll('[data-gp-dw-row]') || [];
-    var closeAll = function (except) {
-      for (var ci = 0; ci < rowsEl.length; ci++) {
-        if (rowsEl[ci] === except) continue;
-        if (rowsEl[ci].classList) rowsEl[ci].classList.remove('dw-open');
-        if (rowsEl[ci].setAttribute) rowsEl[ci].setAttribute('aria-expanded', 'false');
+    // This module's OWN affordance, read back off the row instead of tracked
+    // beside it: `aria-expanded` is markup this module renders (see `rowOpen`),
+    // so syncing it is this module's job — and reading it from the one open-row
+    // class means the announcement cannot drift from what is painted. The CLASS
+    // is not this module's to write; see `flip`.
+    var syncRowOpenAria = function () {
+      for (var ai = 0; ai < rowsEl.length; ai++) {
+        if (!rowsEl[ai] || !rowsEl[ai].setAttribute) continue;
+        var isOpen = !!(rowsEl[ai].classList && rowsEl[ai].classList.contains(GP_ROW_OPEN_CLS));
+        rowsEl[ai].setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       }
+    };
+    // STANDALONE ONLY (see `flip`): the very transition the widget performs when
+    // it is mounted, stated on the same single class.
+    var setRowOpenLocal = function (row, open) {
+      if (!row) return;
+      // The shell ships `hidden`, and the class alone cannot reveal it — the
+      // reveal rule's `[hidden]` companion keeps a hidden shell hidden. So the
+      // attribute moves WITH the class, or the row toggles a name and paints
+      // nothing (the user report this list's tap was fixed for).
+      var pop = row.querySelector ? row.querySelector('.gp-detail-pop') : null;
+      if (pop) pop.hidden = !open;
+      if (row.classList) row.classList.toggle(GP_ROW_OPEN_CLS, open);
     };
     for (var ri = 0; ri < rowsEl.length; ri++) {
       (function (row) {
@@ -764,10 +857,36 @@ function renderGearPackDeadWeight(mainEl, context) {
           if (event && event.target && event.target.closest
             && event.target.closest('[data-gp-dw-toggle]')) return;
           if (event && event.stopPropagation) event.stopPropagation();
-          var wasOpen = !!(row.classList && row.classList.contains('dw-open'));
-          closeAll(row);
-          if (row.classList) row.classList.toggle('dw-open', !wasOpen);
-          if (row.setAttribute) row.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+          // A row's OPEN STATE has ONE owner, and it is not this module.
+          // `onRowDetails` is the widget's own row-popover function
+          // (`_openRowDetailPop`): it reveals the shared GearItemDetail shell,
+          // marks the row with `GP_ROW_OPEN_CLS`, positions the shell against
+          // the box that actually clips it, lifts that box, and closes every
+          // other open row. So this handler delegates the whole transition and
+          // then READS the state back — it writes no row class and no shell,
+          // which is what makes the ownership single.
+          //
+          // It used to ADD `dw-open` beside the class the host had just
+          // written. One row then carried two names for one fact, written by
+          // two modules, with the highlight keyed on one and the reveal on the
+          // other — the shape where a row highlights without opening.
+          //
+          // Standalone (this module's unit tests mount it with no host; in the
+          // app `_renderEditModalDeadWeightForHost` always supplies one) there
+          // is no machinery to delegate to, so the module performs the SAME
+          // transition on the SAME class. One representation either way, and
+          // there is never a second class to keep in step.
+          var host = typeof context.onRowDetails === 'function' ? context.onRowDetails : null;
+          if (host) {
+            host(row);
+          } else {
+            var willOpen = !(row.classList && row.classList.contains(GP_ROW_OPEN_CLS));
+            for (var ci = 0; ci < rowsEl.length; ci++) {
+              if (rowsEl[ci] !== row) setRowOpenLocal(rowsEl[ci], false);
+            }
+            setRowOpenLocal(row, willOpen);
+          }
+          syncRowOpenAria();
         };
         row.addEventListener('click', flip);
         // role="button" owes the keyboard the same affordance a mouse gets.

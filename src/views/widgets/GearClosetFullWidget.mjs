@@ -22,6 +22,41 @@
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
+  }  // ONE category rule for this surface, mirroring the Gear Closet panel (the
+  // canonical closet UI): the stored label is canonicalised first, so a legacy
+  // 'Cook'/'Nutrition' row shares the bucket the panel shows it in, and the
+  // bucket keys are then ordered by the shared taxonomy order rather than
+  // alphabetically. A bare `Object.keys(cats).sort()` listed this closet
+  // 'Cook & Hydration > Essentials > Other > Shelter > Sleep' while the panel
+  // and the pack listed 'Sleep > Shelter > Cook & Hydration > Essentials >
+  // Other' — the same closet in two sequences, and a legacy label as a bucket
+  // of its own.
+  function _closetCatKey(raw) {
+    var v = String(raw || '').trim() || 'Uncategorized';
+    try {
+      var tx = (typeof window !== 'undefined' && window.GearTaxonomy) || null;
+      if (tx && typeof tx.normalizeCategory === 'function') return tx.normalizeCategory(v) || v;
+    } catch (_) { /* no taxonomy — the raw label is the best answer */ }
+    return v;
+  }
+  // Backpack leads (the pack is the primary carry), then the canonical
+  // GearTaxonomy ORDER, then anything the taxonomy does not rank — by count,
+  // then by name so the tail is still deterministic.
+  function _closetCatSort(a, b, counts) {
+    var pa = a === 'Backpack' ? 0 : 1;
+    var pb = b === 'Backpack' ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    var ord = [];
+    try {
+      var tx = (typeof window !== 'undefined' && window.GearTaxonomy) || null;
+      ord = (tx && tx.ORDER) || [];
+    } catch (_) { ord = []; }
+    var ia = ord.indexOf(a);
+    var ib = ord.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return (counts[b] - counts[a]) || (a < b ? -1 : (a > b ? 1 : 0));
   }
 
   /** Re-render the whole gear-catalog grid from the store without a full
@@ -48,7 +83,7 @@
     var totalWt = 0;
     for (var i = 0; i < gearList.length; i++) {
       var g = gearList[i];
-      var catName = (g && g.category) || 'Uncategorized';
+      var catName = _closetCatKey(g && g.category);
       if (!cats[catName]) cats[catName] = [];
       cats[catName].push(g);
       if (g && g.weight != null) totalWt += Number(g.weight);
@@ -58,7 +93,10 @@
     setBind(slotEl, 'at-insp-gear-closet-weight', totalWt > 0 ? totalWt + 'g' : '0g');
     if (browseEl) {
       var bh = '';
-      var catKeys = Object.keys(cats).sort();
+      var catCounts = {};
+      var rawKeys = Object.keys(cats);
+      for (var ck = 0; ck < rawKeys.length; ck++) catCounts[rawKeys[ck]] = cats[rawKeys[ck]].length;
+      var catKeys = rawKeys.sort(function (a, b) { return _closetCatSort(a, b, catCounts); });
       for (var ci = 0; ci < catKeys.length; ci++) {
         var cn = catKeys[ci];
         var items = cats[cn];
