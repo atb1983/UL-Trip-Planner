@@ -740,6 +740,18 @@ async function runTests() {
       'imports the dedicated Edit Pack host, styles, dead-weight renderer, and footer renderer');
     t.assert(/import \{[^}]*_normGearName[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the normalized name and packed-key seams used by the modal footer');
+    // Regression (user report: "_catColor is not defined" at runtime in the
+    // packed-items popover): the test vm shares one scope across modules, so a
+    // missing import NEVER fails here — only the browser (strict ESM scoping)
+    // throws. These are the cross-module helpers _pilDetailHtml calls, so the
+    // membership of both import lists is pinned statically.
+    t.assert(/import \{[^}]*_catColor[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && /import \{[^}]*_detailPopover[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && /import \{[^}]*_tagChips[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && /import \{[^}]*gearRowWeight[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'the packed-item detail popover\'s Core helpers (_catColor, _detailPopover, _tagChips, gearRowWeight) are imported');
+    t.assert(/import \{[^}]*_hydrationBadgeHtml[^}]*LAYER_ICOS[^}]*_tempChipHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'the packed-item detail popover\'s Render helpers (_hydrationBadgeHtml, LAYER_ICOS, _tempChipHtml) are imported');
     t.assert(/import \{[^}]*gearPackChecklistMutation[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
       && !/\b_writeChecklist\s*\(/.test(mjsSrc),
       'all checklist mutations route through Core; the widget has no private checklist writer');
