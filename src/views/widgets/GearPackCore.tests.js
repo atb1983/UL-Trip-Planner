@@ -3025,6 +3025,41 @@ async function runTests() {
       'an unrelated placeholder is left alone (only derived names are invalidated)');
   });
 
+  // The WEIGHT-side half of the same contract. The published extras are the
+  // only record of the plan-derived rows once Pack All stopped ghosting them
+  // (a ghost rendered them twice), so every weight/summary surface assembles
+  // its list from this seam: the packed ones, minus names the caller already
+  // holds. Without it a checklist-ticked Water Carry had its grams counted by
+  // NO weight card while the progress pair beside them counted the row —
+  // exactly the reported "packed consumables missing from the Weight
+  // Breakdown and the summary".
+  await tester.group('gearPackPackedExtraRows — the packed published rows every weight surface assembles from', (t) => {
+    const built = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true, Tent: false }),
+      },
+    });
+    const api = built.api;
+    t.assert(api.gearPackPackedExtraRows([]).length === 0,
+      'with no publication the answer is empty — this seam never re-derives the plan rows');
+
+    api._setRenderedExtraRows([
+      { name: 'Water Carry 1.0L', weight: 700, weightType: 'consumable', _derivedHydration: true },
+      { name: 'Food Rations 0.28kg', weight: 280, weightType: 'consumable', _derivedHydration: true },
+    ]);
+    const rows = api.gearPackPackedExtraRows([]);
+    t.assert(rows.length === 1 && rows[0].name === 'Water Carry 1.0L',
+      'only the PACKED published row comes back (the unpacked Food Rations is advice, not weight) — got '
+        + JSON.stringify(rows.map(function (r) { return r.name; })));
+    t.assert(rows[0].weight === 700 && rows[0].weightType === 'consumable',
+      '…carrying its weight and its Consumable type, so the split can bucket it (got '
+        + JSON.stringify({ w: rows[0].weight, t: rows[0].weightType }) + ')');
+    const dedup = api.gearPackPackedExtraRows([{ name: 'water carry 1.0l' }]);
+    t.assert(dedup.length === 0,
+      'a name the caller already holds (in any spelling) is never returned twice');
+  });
+
   await tester.group('cross-surface parity: every recommendation row is an ENGINE plan entry (band × weather × shape × mode)', (t) => {
     // The Gear Optimizer renders `strategyPlan(...).categories[cat].suggestions`
     // (its matrix cells, kit cards and compact rows all read that one call)

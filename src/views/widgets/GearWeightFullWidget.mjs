@@ -19,7 +19,7 @@
 // of them are packed must be the same rules the card beside it uses (audit O4:
 // a packed name that differs from the checklist key by emoji/case read as
 // unpacked here while the checklist row showed ticked).
-import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -76,7 +76,16 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress 
     try {
       if (typeof _getGearItems === 'function') {
         var canonical = _getGearItems();
-        if (Array.isArray(canonical)) return canonical;
+        if (Array.isArray(canonical)) {
+          // The PACKED rows among the published extras (plan-derived Water
+          // Carry / Food Rations / Electrolyte Tabs) — no ghost carries them,
+          // so plan ∪ closet ∪ ghosts alone omitted their rows and grams here.
+          try {
+            var extraRows = gearPackPackedExtraRows(canonical);
+            for (var xi = 0; xi < extraRows.length; xi++) canonical.push(extraRows[xi]);
+          } catch (_) {}
+          return canonical;
+        }
       }
     } catch (_) {}
     try {

@@ -148,8 +148,8 @@ async function runTests() {
     // in index-shell.html), so it CAN import — this assertion used to pin a
     // file that simply had no reason to. It grew one when its private copy of
     // the ghost row started disagreeing with Core's owner about `weightType`.
-    t.assert(!/^\s*import\s+(?!\{ _ghostRow \})/m.test(mjsSrc),
-      'the only import is Core\'s `_ghostRow` — the ghost row has one owner');
+    t.assert(!/^\s*import\s+(?!\{ _ghostRow(?:, gearPackPackedExtraRows)? \})/m.test(mjsSrc),
+      'the only import is Core\'s (`_ghostRow` + the packed-published-rows seam) — one owner each');
     t.assert(/window\.mountPackWeightSummaryFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPackWeightSummaryFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('PackWeightSummaryFull'/.test(mjsSrc), 'WidgetRegistry.register called');
@@ -256,6 +256,41 @@ async function runTests() {
     const legacyRead = (k) => (legacySlot.querySelector('[data-bind="' + k + '"]') || {}).textContent;
     t.assert(legacyRead('at-insp-pack-worn') === '0.2 kg',
       'a ghost stored with the legacy markedAsWeightType is still worn (got "' + legacyRead('at-insp-pack-worn') + '")');
+  });
+
+  // The reported regression: a PACKED derived row carries no ghost. Pack All
+  // deliberately never ghosts the plan-derived rows (a ghost rendered them
+  // twice), so the checklist entry plus the mount's PUBLICATION are their only
+  // form — and a list built from plan ∪ closet ∪ ghosts left their grams out
+  // of every weight stat here while the progress pair beside them counted the
+  // rows (user report: packed consumables missing from the Weight Breakdown
+  // AND the summary).
+  await tester.group('PACKED derived rows (published, no ghost) land in the consumables stat', (t) => {
+    const sb = buildSandbox({
+      totalList: [{ name: 'Tent', weight: 1500, weightType: 'carry' }],
+      localStorage: {
+        td_gear_checklist: JSON.stringify({
+          Tent: true, 'Water Carry 1.0L': true, 'Food Rations 0.40kg': true, 'Electrolyte Tabs x10': true,
+        }),
+        td_gear_packed_missing: JSON.stringify({}),
+      },
+    });
+    // Exactly what GearPackWidget publishes after drawing the rows.
+    sb.sandbox._setRenderedExtraRows([
+      { name: 'Water Carry 1.0L', weight: 1000, weightType: 'consumable', _derivedHydration: true },
+      { name: 'Food Rations 0.40kg', weight: 400, weightType: 'consumable', _derivedHydration: true },
+      { name: 'Electrolyte Tabs x10', weight: 100, weightType: 'consumable', _derivedHydration: true },
+    ]);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    const read = (k) => (slot.querySelector('[data-bind="' + k + '"]') || {}).textContent;
+    t.assert(read('at-insp-pack-cons') === '1.5 kg',
+      'the three packed derived rows add 1.5 kg to the consumables stat (got "' + read('at-insp-pack-cons') + '")');
+    t.assert(read('at-insp-pack-carry') === '1.5 kg',
+      'their grams never leak into carry (got "' + read('at-insp-pack-carry') + '")');
+    t.assert(read('at-insp-pack-base') === '3.0 kg',
+      'the base total counts them (got "' + read('at-insp-pack-base') + '")');
   });
 
   await tester.group('over-target: hero warns + tip + scale fill', (t) => {

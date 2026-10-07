@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -131,6 +131,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // better.
       out.push(_ghostRow(gk, ghostMap[gk]));
     }
+    // The PACKED rows among the published extras — above all the plan-derived
+    // rows (Water Carry / Food Rations / Electrolyte Tabs). They have no ghost
+    // to carry them (Pack All deliberately never ghosts them — a ghost
+    // rendered them twice), so without this pass their grams left the Weight
+    // Breakdown's bars and the Packed Items Summary the moment they were
+    // ticked, while the progress count beside them went on counting them
+    // (user report). Ghosts pushed above claim their gap-fill twins first, so
+    // nothing is counted twice.
+    try {
+      var extraRows = gearPackPackedExtraRows(out);
+      for (var xi = 0; xi < extraRows.length; xi++) out.push(extraRows[xi]);
+    } catch (_) {}
     return out;
   }
 

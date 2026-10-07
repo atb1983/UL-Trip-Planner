@@ -48,7 +48,7 @@ function _sfwTripKm(rec, fallback) {
   // reported a ticked item as unpacked whenever the stored key differed from
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
-  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow, gearTagLowUtilization } from '/js/widgets/GearPackCore.mjs';
+  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow, gearPackPackedExtraRows, gearTagLowUtilization } from '/js/widgets/GearPackCore.mjs';
   // The toast body is ONE sentence shared with the Edit Pack modal's
   // dead-weight companion: two callers print it, and a copy would let them
   // drift into saying different things about the same press. The helper takes
@@ -267,6 +267,15 @@ function _sfwTripKm(rec, fallback) {
         seen[gKey] = true;
         rows.push(_ghostRow(gk, ghosts[gk]));
       }
+      // The PACKED rows among the published extras — above all the plan-derived
+      // Water Carry / Food Rations / Electrolyte Tabs, which have no ghost to
+      // carry them (Pack All deliberately never ghosts them) and so were the
+      // one packed family this summary skipped: they rendered in the Gear Pack
+      // and were counted by the progress pair, yet their rows and grams were
+      // absent here (user report: packed consumables missing from the summary).
+      // Ghosts pushed above claim their gap-fill twins first — no double row.
+      var extraRows = gearPackPackedExtraRows(rows);
+      for (var xi = 0; xi < extraRows.length; xi++) rows.push(extraRows[xi]);
     } catch (_) {}
     return rows;
   }

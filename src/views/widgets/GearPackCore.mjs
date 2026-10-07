@@ -393,6 +393,56 @@
     return out;
   }
 
+  /** The PACKED rows among the published extras, minus names the caller
+   *  already holds — the seam every weight/summary surface assembles from.
+   *
+   *  The published extras are the rows the LIST drew that the pack's own data
+   *  does not know about: the NOT-IN-CLOSET gap-fill recommendations (which,
+   *  packed, also exist as GHOSTS) and the plan-derived rows (Water Carry /
+   *  Food Rations / Electrolyte Tabs, which — since Pack All stopped ghosting
+   *  them, a ghost rendered them twice — exist ONLY as this publication plus
+   *  their checklist entry). A surface that builds its list from
+   *  plan ∪ closet ∪ ghosts therefore described every packed row EXCEPT the
+   *  derived ones: their grams silently left the Weight Breakdown, the Pack
+   *  Weight summaries and the Category Distribution the moment they were
+   *  ticked (user report: "I packed those elements, they are consumables, but
+   *  the Weight Breakdown is not showing that or counting them, nor the
+   *  summary") — while the progress count beside them, which reads the same
+   *  publication, went on counting them.
+   *
+   *  `existing` is the caller's row list as-is; its names are normalized
+   *  HERE (the caller's spelling may differ from Core's), so a row the caller
+   *  already carries — most often the ghost twin of a packed gap-fill
+   *  recommendation — wins and nothing is counted twice. Only PACKED rows are
+   *  returned: an unpicked gap-fill row is advice, not weight, and every
+   *  caller either filters on packed or must not claim its grams.
+   *
+   *  Empty is the honest answer when no pack list has rendered yet — the
+   *  publication is the mount's (see `_setRenderedExtraRows`), so a surface
+   *  that mounts before any pack list simply reports what its own sources
+   *  hold rather than re-deriving the plan rows. */
+  function gearPackPackedExtraRows(existing) {
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < (existing || []).length; i++) {
+      var it = existing[i];
+      if (!it || typeof it !== 'object') continue;
+      var ik = _normGearName(it.name || it.item || it._name || '');
+      if (ik) seen[ik] = true;
+    }
+    var packedSet = _packedKeySet(_getPackedState() || {});
+    var rows = gearPackPublishedExtraRows();
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j] || {};
+      var rk = _normGearName(r.name || '');
+      if (!rk || seen[rk]) continue;
+      if (!_packedKeyHas(packedSet, r.name)) continue;
+      seen[rk] = true;
+      out.push(r);
+    }
+    return out;
+  }
+
   // ═══ Ghost payload ═══════════════════════════════════════════════════
   // A ghost is the ONLY record of a packed NOT-IN-CLOSET row: the
   // recommendation object the user clicked is discarded the moment the row is
@@ -5916,4 +5966,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization };

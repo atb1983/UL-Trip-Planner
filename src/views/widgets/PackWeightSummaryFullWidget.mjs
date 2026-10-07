@@ -22,7 +22,7 @@
   // no reason to until its private copy of the ghost row began disagreeing with
   // the owner about `weightType`, and a placeholder packed as worn or consumable
   // was counted as carry in these very stats.
-  import { _ghostRow } from '/js/widgets/GearPackCore.mjs';
+  import { _ghostRow, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -202,6 +202,16 @@
           items.push(_ghostRow(gk, gd));
         }
       }
+    } catch (_) {}
+    // The PACKED rows among the published extras (the plan-derived Water
+    // Carry / Food Rations / Electrolyte Tabs): they have no ghost to carry
+    // them — Pack All deliberately never ghosts them — so without this pass
+    // their grams were missing from these stats while the progress pair beside
+    // them counted the rows (same report as the Weight Breakdown card). Ghosts
+    // above claim their gap-fill twins first, so nothing counts twice.
+    try {
+      var extraRows = gearPackPackedExtraRows(items);
+      for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
     } catch (_) {}
     return items;
   }

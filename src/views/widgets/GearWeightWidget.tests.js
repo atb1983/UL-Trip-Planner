@@ -363,6 +363,78 @@ async function runTests() {
       'the BPW hero still counts the carry bar only — a worn ghost never inflates it');
   });
 
+  // The reported regression: a PACKED derived row carries no ghost. Pack All
+  // deliberately never ghosts the plan-derived rows (a ghost rendered them
+  // twice), so the checklist entry plus the mount's PUBLICATION are their only
+  // form — and a list built from plan ∪ closet ∪ ghosts dropped their grams
+  // from this card the moment they were ticked, while the progress pair beside
+  // them counted the rows (user report: "I packed those elements, they are
+  // consumables, but the Weight Breakdown is not showing that or counting
+  // them, nor the summary").
+  await tester.group('a PACKED derived row (published, no ghost) lands in the Consumables bar', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({
+          Tent: true,
+          'Water Carry 1.0L': true, 'Food Rations 0.28kg': true, 'Electrolyte Tabs x2': true,
+        }),
+        'td_gear_packed_missing': JSON.stringify({}),
+      },
+    });
+    // Exactly what GearPackWidget publishes after drawing the rows — the
+    // weight and the Counts-As travel with them (see _setRenderedExtraRows).
+    sb.sandbox._setRenderedExtraRows([
+      { name: 'Water Carry 1.0L', weight: 700, weightType: 'consumable', _derivedHydration: true },
+      { name: 'Food Rations 0.28kg', weight: 280, weightType: 'consumable', _derivedHydration: true },
+      { name: 'Electrolyte Tabs x2', weight: 10, weightType: 'consumable', _derivedHydration: true },
+    ]);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+    const barValue = (label) => {
+      const at = html.indexOf(label);
+      if (at === -1) return '';
+      const seg = html.slice(at, at + 400);
+      const m = seg.match(/([0-9,]+) g<\/span>/);
+      return m ? m[1] : '';
+    };
+    t.assert(barValue('Consumables Food/Water') === '990',
+      'the three packed derived rows add 990 g to the Consumables bar (got '
+        + (barValue('Consumables Food/Water') || 'no value') + ' g)');
+    t.assert(barValue('Packable Base') === '1,200',
+      'their grams never leak into the carry bar (got ' + barValue('Packable Base') + ' g)');
+    t.assert(html.indexOf('>1.20</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'the BPW hero still counts the carry bar only (1.20 kg = the tent alone)');
+    t.assert(html.indexOf('4 of 4 Packed (100%)') !== -1,
+      'the progress pair beside the bars counts the same rows (4 of 4)');
+    // And a row that was NEVER packed stays weightless advice: the same
+    // publication with only Tent ticked must not claim any consumable grams.
+    const unpackedSb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_packed_missing': JSON.stringify({}),
+      },
+    });
+    unpackedSb.sandbox._setRenderedExtraRows([
+      { name: 'Water Carry 1.0L', weight: 700, weightType: 'consumable', _derivedHydration: true },
+    ]);
+    vm.runInContext(stripEsm(mjsSrc), unpackedSb.sandbox);
+    const slot2 = buildMockSlot();
+    unpackedSb.sandbox.window.mountGearWeightWidget(slot2);
+    const html2 = slot2._innerHTML;
+    const at2 = html2.indexOf('Consumables Food/Water');
+    const seg2 = at2 === -1 ? '' : html2.slice(at2, at2 + 400);
+    const m2 = seg2.match(/([0-9,]+) g<\/span>/);
+    t.assert(m2 && m2[1] === '0',
+      'an UNPACKED derived row adds no grams — it is advice, not weight (got '
+        + (m2 ? m2[1] : 'no value') + ' g)');
+  });
+
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
