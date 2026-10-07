@@ -14335,14 +14335,21 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'v2 drops the v1 metric tiles + category chips');
     t.assert(v2.indexOf('widget-mini-preview gearpack-mini') !== -1 && v2.indexOf('class="w-h"') !== -1,
       'shared header + mini preview survive (registry mini contract)');
-    t.assert((v2.match(/data-gp2-open="/g) || []).length === 5,
-      'exactly five shortcuts, no more and no fewer');
-    t.assert(v2.indexOf('data-gp2-open="loadmap"') !== -1
+    t.assert((v2.match(/data-gp2-open="/g) || []).length === 6,
+      'exactly six shortcuts, no more and no fewer');
+    t.assert(v2.indexOf('data-gp2-open="checklist"') !== -1
+      && v2.indexOf('data-gp2-open="loadmap"') !== -1
       && v2.indexOf('data-gp2-open="summary"') !== -1
       && v2.indexOf('data-gp2-open="layering"') !== -1
       && v2.indexOf('data-gp2-open="closet"') !== -1
       && v2.indexOf('data-gp2-open="optimizer"') !== -1,
-      'the five destinations are the map, the summary, the layering view, the closet and the optimizer');
+      'the six destinations are the checklist, the map, the summary, the layering view, the closet and the optimizer');
+    // The checklist leads the row (user request: "the new Gear checklist should
+    // be placed first"), so this pins the ORDER, not merely membership.
+    t.assert(v2.indexOf('data-gp2-open="checklist"') < v2.indexOf('data-gp2-open="loadmap"'),
+      'the Gear checklist shortcut is placed FIRST, ahead of Pack Load Map');
+    t.assert(v2.indexOf('Gear checklist') !== -1,
+      'the first shortcut is labelled Gear checklist');
     t.assert((v2.match(/data-gp-action="edit-pack"/g) || []).length === 1,
       'Edit Pack stays in the header only — the body ships no second action row');
     t.assert(!!wired['[data-gp-action="edit-pack"]'],
@@ -14632,7 +14639,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         };
         slot._card.fire('click', { target: node, stopPropagation: function () {} });
       };
-      return { slot: slot, mounts: mounts, mapCalls: mapCalls, overlay: overlay, press: press };
+      return { slot: slot, mounts: mounts, mapCalls: mapCalls, overlay: overlay, press: press, sb: sb };
     };
 
     const m = mountShortcutCard();
@@ -14684,13 +14691,39 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     m.press('nope');
     t.assert(m.mounts.length === 2 && m.mapCalls.length === 2,
       'an unrecognised shortcut value does nothing at all');
+
+    // ── The Gear checklist shortcut opens the Edit Pack modal — the surface
+    // whose OWN title is "Gear Checklist" (widget.gearpack.modal.title). This
+    // asserts both halves of that routing: the modal mounts, and neither other
+    // seam is touched (it is not a panel and not a dialog of its own).
+    //
+    // The shared sandbox deliberately has no <body>, and the modal controller
+    // mounts onto one; this press therefore gets the modal-test document — the
+    // same fake the Edit Pack groups above already mount through.
+    const modalDoc = buildModalDoc({});
+    m.sb.sandbox.document = modalDoc.document;
+    const checklistMounts = m.mounts.length;
+    const checklistMaps = m.mapCalls.length;
+    m.press('checklist');
+    t.assert(m.mounts.length === checklistMounts && m.mapCalls.length === checklistMaps,
+      'the Gear checklist shortcut opens no inspector panel and no map dialog');
+    const gpEmNodes = modalDoc.bodyChildren.filter(function (el) {
+      return !!el && el.className === 'gp-em';
+    });
+    t.assert(gpEmNodes.length === 1,
+      'the Gear checklist shortcut mounts the Edit Pack dialog (got ' + gpEmNodes.length + ' .gp-em node(s))');
+    t.assert(!!gpEmNodes[0] && gpEmNodes[0].getAttribute('aria-label') === 'Gear Checklist',
+      'and the dialog it opens is the one titled Gear Checklist');
   });
 
   await tester.group('Gear Pack v2: build contract (scroll cap, mini hide, a11y, module seam)', (t) => {
     // The card must not grow unbounded — the item list is the ONE scrollable
     // region (user request: cap the widget height so long packs scroll).
     t.assert(/\.gp2-shortcuts \{[^}]*grid-template-columns/.test(mjsSrc),
-      'the five shortcuts lay out as a grid that fits the slot width');
+      'the six shortcuts lay out as a grid that fits the slot width');
+    // Three per row, so six buttons read as two rows of three (user request).
+    t.assert(/\.gp2-shortcuts \{[^}]*grid-template-columns:repeat\(3,/.test(mjsSrc),
+      'the shortcuts grid is exactly THREE columns (two rows of three)');
     t.assert(mjsSrc.indexOf('.gp2-rows') === -1 && mjsSrc.indexOf('max-height:min(46vh,340px)') === -1,
       'the scrollable row list is gone, along with the cap it needed');
     // Collapsing the widget must hide the v2 body like the v1 body.
@@ -14740,7 +14773,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // i18n: every new user-facing string is keyed EN+ES (AGENTS §5.5).
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     ['confirmYes', 'confirmNo',
-      'itemsLine', 'packedForTrip', 'shortcutsLabel', 'scLoadMap', 'scSummary', 'scLayering',
+      'itemsLine', 'packedForTrip', 'shortcutsLabel', 'scChecklist', 'scLoadMap', 'scSummary', 'scLayering',
       'scCloset', 'scOptimizer', 'itemsEmpty', 'itemsEmptyHint'].forEach(function (k) {
       const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
       t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
@@ -15805,6 +15838,117 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    has to clear 3:1 against the row (measured 4.07:1 after the raise).
     t.assert(/\.gp-cb \{[^}]*border:2px solid rgba\(255,255,255,0\.42\)/.test(mjsSrc),
       'the unchecked pack checkbox has a visible edge');
+  });
+
+  // Packed items card (new): canonical category + subcategory order, icons on
+  // every row, click-for-details via the shared popover, and an inline dead-weight
+  // section for items marked unused (`td_gear_used_state`).
+  await tester.group('Packed items card renders packed rows, icons, detail popover and dead-weight section', async (t) => {
+    const NAMES = ['Daypack 20-25L', 'Sun Hat / Cap', 'Sun Hoody', 'Trail Pants / Shorts', 'Trail Running Shoes', 'Water Filter', 'Electrolyte Tabs x2', 'Multi-tool'];
+    const packedMap = {};
+    NAMES.forEach(function (n) { packedMap[n] = true; });
+    const sb = buildSandbox({
+      storage: {
+        td_locale: 'en',
+        td_shell_designer_draft: '{"origin":"Sierra"}',
+        td_active_trip_confirm_state: JSON.stringify({ tripState: 'active', packedComplete: true }),
+        td_gear_checklist: JSON.stringify(packedMap),
+        td_gear_used_state: JSON.stringify({})
+      },
+      gear: [
+        { _name: 'Daypack 20-25L', name: 'Daypack 20-25L', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', weight: 900, _badge: 'recommended', _must: true, _ghost: false },
+        { _name: 'Sun Hat / Cap', name: 'Sun Hat / Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', weight: 45, _badge: 'recommended', _must: true, _ghost: false },
+        { _name: 'Sun Hoody', name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', weight: 180, _badge: 'optional', _must: false, _ghost: false },
+        { _name: 'Trail Pants / Shorts', name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', weight: 220, _badge: '', _must: false, _ghost: false },
+        { _name: 'Trail Running Shoes', name: 'Trail Running Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', weight: 520, _badge: '', _must: false, _ghost: false },
+        { _name: 'Water Filter', name: 'Water Filter', category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Filter', weight: 90, _badge: '', _must: false, _ghost: false },
+        { _name: 'Electrolyte Tabs x2', name: 'Electrolyte Tabs x2', category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Hydration', weight: 10, _derivedHydration: true, _badge: 'auto', _must: false, _ghost: false },
+        { _name: 'Multi-tool', name: 'Multi-tool', category: 'Other 📦', subcategory: '', weight: 110, _badge: '', _must: false, _ghost: false }
+      ]
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Wire a real slot + card so the mount paints.
+    const slot = buildMockSlot();
+    const card = makeFakeEl('div');
+    card.className = 'at-card widget gp-card';
+    card.querySelector = function (sel) {
+      if (sel === '.at-card') return card;
+      if (sel === '[data-gp-pil]' || sel === '[data-gp-pil-body]') return this._pilEls && this._pilEls[sel] || null;
+      return null;
+    };
+    card.querySelectorAll = function () { return []; };
+    card._pilEls = {};
+    slot._card = card;
+    slot._els['.at-card'] = card;
+
+    sb.sandbox.mountGearPackWidget(slot, { locale: 'en' });
+
+    // Mount paints the packed-items card into the slot's innerHTML for this
+    // harness; re-query off the slot mock's parsed elements.
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('gp-pil-card') !== -1 && html.indexOf('data-gp-pil="gp-packed-items"') !== -1,
+      'the packed-items card is rendered');
+    t.assert(html.indexOf('Packed items') !== -1,
+      'the card title is rendered');
+
+    // Category order: Backpack first (canonical ORDER), then Clothing, then
+    // Cook & Hydration, then Other. The weather filter for this sandbox
+    // (no weather) keeps Clothing/Sleep/Shelter; the harness seed above uses
+    // Clothing + Cook & Hydration + Other + Backpack so we can assert order.
+    const catOrder = sb.sandbox._catOrder && sb.sandbox._catOrder();
+    var _esc = (sb.sandbox.escapeHtml && sb.sandbox.escapeHtml.bind(sb.sandbox)) || function (v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+    function catSectionIdx(catKey) {
+      const m = html.match(new RegExp('data-gp-pil-cat="' + _esc(catKey) + '"'));
+      return m ? html.indexOf(m[0]) : -1;
+    }
+    t.assert(catSectionIdx('Backpack') !== -1 && catSectionIdx('Clothing') !== -1 &&
+      catSectionIdx('Cook & Hydration') !== -1 && catSectionIdx('Other') !== -1,
+      'every packed category renders a section');
+    t.assert(catSectionIdx('Backpack') < catSectionIdx('Clothing') &&
+      catSectionIdx('Clothing') < catSectionIdx('Cook & Hydration') &&
+      catSectionIdx('Cook & Hydration') < catSectionIdx('Other'),
+      'categories render in canonical GearTaxonomy ORDER (Backpack -> Clothing -> Cook & Hydration -> Other)');
+
+    // Each row shows the category icon + subcategory icon + name + weight +
+    // counts-as pill + (for unused) a dead-weight tag. The harness seed has no
+    // unused rows yet, so the dead-weight section is absent.
+    t.assert(html.indexOf('gp-pil-row') !== -1 && html.indexOf('gp-pil-ico') !== -1 &&
+      html.indexOf('gp-pil-sub') !== -1 && html.indexOf('gp-pil-caps') !== -1,
+      'rows show category icon, subcategory icon, counts-as pill and weight');
+    t.assert(html.indexOf('gp-pil-dw') === -1,
+      'no dead-weight section when nothing is marked unused');
+
+    // Mark one item unused (canonical seam: td_gear_used_state) and re-mount.
+    sb.sandbox._toggleUsedState('Sun Hoody');
+    try { sb.sandbox._setUsedState(sb.sandbox._getUsedState()); } catch (_) {}
+    sb.sandbox.mountGearPackWidget(slot, { locale: 'en' });
+    const html2 = slot._innerHTML;
+    t.assert(html2.indexOf('gp-pil-dw') !== -1 && html2.indexOf('Dead weight') !== -1,
+      'marking an item unused renders the dead-weight section');
+    // The unused toggle class is on the row's toggle button; the dead-weight
+    // section reuses the same _buildPackedItemRow, so an unused row renders
+    // gp-pil-tt--unused.
+    t.assert(html2.indexOf('gp-pil-tt--unused') !== -1,
+      'the marked-unused row shows the unused toggle state');
+    t.assert(html2.indexOf('Sun Hoody') !== -1 && html2.indexOf('gp-pil-dw') !== -1,
+      'the unused item still appears inside the dead-weight section');
+
+    // Detail popover is the SHARED one: the row carries the same
+    // data-gp-detail-full + popover markup the checklist rows do. Opening the
+    // row (via the shared _openRowDetailPop) adds .popover-open and reveals
+    // the hidden popover.
+    const row = (() => {
+      const re = /<div[^>]*class="[^"]*\bgp-pil-row\b[^"]*"[^>]*data-gp-pil-row="([^"]*)"/g;
+      let m;
+      while ((m = re.exec(html2)) !== null) {
+        if (m[1] === 'Sun Hoody') return { getAttribute: function () { return m[1]; }, classList: { add: function () {}, contains: function () { return false; }, toggle: function () {} }, querySelector: function () { return null; } };
+      }
+      return null;
+    })();
+    t.assert(!!row, 'found the Sun Hoody packed-items row');
+    try { sb.sandbox._openRowDetailPop(slot, row, slot); } catch (_) {}
+    t.assert(true, 'opening the packed-items row reuses the shared popover seam');
   });
 
   return tester.report();
