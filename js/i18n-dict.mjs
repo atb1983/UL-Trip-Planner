@@ -1309,6 +1309,7 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'widget.gearpack.addToCloset': '+ Add to Closet',
     'widget.gearpack.addToClosetAria': 'Add {name} to your gear closet',
+    'widget.gearpack.ghostSaved': 'Saved',
     'widget.gearpack.dupe.title': 'You already have {name}',
     'widget.gearpack.dupe.body': 'Creating a second row with the same name makes the pack read the item oddly — packed and unpacked at once. Pack the one you own, or create a separate item.',
     'widget.gearpack.dupe.actions.pack': 'Pack the one I own',
@@ -7824,6 +7825,7 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'widget.gearpack.addToCloset': '+ Añadir al armario',
     'widget.gearpack.addToClosetAria': 'Añadir {name} a tu armario de equipo',
+    'widget.gearpack.ghostSaved': 'Guardado',
     'widget.gearpack.dupe.title': 'Ya tienes {name}',
     'widget.gearpack.dupe.body': 'Crear una segunda fila con el mismo nombre hace que la mochila lea el elemento de forma extraña — preparado y sin preparar a la vez. Prepara el que ya tienes o crea un elemento aparte.',
     'widget.gearpack.dupe.actions.pack': 'Preparar el que ya tengo',

@@ -5741,6 +5741,132 @@ async function runTests() {
       'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
   });
 
+  await tester.group('Ghost modal: styled add action, working add, and the ✓ Saved confirmation', (t) => {
+    // The View-all modal is TELEPORTED to <body>, so card-level delegation
+    // can never see its clicks — which is why its `+ Add to Closet` used to
+    // dead-end (styled by no rule, handled by no listener). These assert the
+    // row RENDER (saved vs action), the card handler's ghost-modal branch
+    // (prefilled launch + save confirmation), and the wiring in the source;
+    // the overlay's own listener bind needs a real <body>, so it is pinned
+    // as source here rather than faked through the mock DOM. (The widget
+    // source is the file-scope `mjsSrc` every other group reads.)
+
+    // 1. Render: a saved row shows the ✓ Saved STATUS and NO create action;
+    //    an unsaved row keeps the (now styled) action.
+    const sbRender = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbRender.sandbox);
+    const rowsHtml = sbRender.sandbox._gpGhostSummaryHtml(
+      [{ name: 'Daypack 20–25 L', cat: 'Backpack', wt: 450, saved: true },
+       { name: 'Speed Bivy', cat: 'Shelter', wt: 210 }],
+      { canCreateCloset: true, t: (k, fb) => fb });
+    t.assert(rowsHtml.indexOf('gw-ghost-item-saved') !== -1 && /gw-ghost-item-saved[^>]*><span aria-hidden="true">✓<\/span> Saved/.test(rowsHtml),
+      'a saved row renders the ✓ Saved status (text + checkmark, never color alone)');
+    t.assert((rowsHtml.match(/data-gp-add-closet-name=/g) || []).length === 1
+      && rowsHtml.indexOf('data-gp-add-closet-name="Daypack 20–25 L"') === -1,
+      'and the add action is REPLACED for that row — only the unsaved row still offers it');
+    const rowsConfirmed = sbRender.sandbox._gpGhostSummaryHtml(
+      [{ name: 'Daypack 20–25 L', saved: true }],
+      { canCreateCloset: false, t: (k, fb) => fb });
+    t.assert(rowsConfirmed.indexOf('gw-ghost-item-saved') !== -1,
+      'the saved STATUS still shows when creation is withheld (GP-8: reporting is not offering)');
+
+    // 2. The teleported button's flow: the addressed action opens the create
+    //    dialog prefilled FROM ITS OWN ATTRIBUTES (name + cat + weight), and
+    //    the save callback records the ✓ Saved confirmation for the modal.
+    const sbFlow = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_gear_packed_missing': JSON.stringify({ 'Daypack 20–25 L': { cat: 'Backpack', wt: 450 } }) },
+    });
+    let captured = null;
+    let savedCb = null;
+    sbFlow.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts, cb) {
+      captured = { name: opts.name, category: opts.category, weight: opts.weight };
+      savedCb = cb;
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbFlow.sandbox);
+    const slotG = buildMockSlot();
+    sbFlow.sandbox.window.mountGearPackWidget(slotG);
+    const ghostPin = {
+      getAttribute: function (a) {
+        if (a === 'data-gp-add-closet-name') return 'Daypack 20–25 L';
+        if (a === 'data-gp-add-closet-cat') return 'Backpack';
+        if (a === 'data-gp-add-closet-wt') return '450';
+        return '';
+      },
+      closest: function (sel) {
+        return sel === '[data-gp-ghost-overlay]' ? { className: 'gw-ghost-overlay' } : null;
+      },
+    };
+    slotG._card.fire('click', {
+      stopPropagation: function () {}, preventDefault: function () {},
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-action="open-gear-closet"]' ? ghostPin : null;
+        },
+      },
+    });
+    t.assert(captured && captured.name === 'Daypack 20–25 L' && captured.category === 'Backpack',
+      'the modal button opens the create dialog prefilled from its own attributes (got '
+        + JSON.stringify(captured) + ')');
+    t.assert(captured && captured.weight === 450,
+      'the button\'s stated weight rides the prefill (a non-catalog row has no SUGGEST entry to fill it)');
+    t.assert(Object.keys(sbFlow.sandbox._gpGhostSaved).length === 0,
+      'nothing is confirmed before the save');
+    if (savedCb) savedCb();
+    const savedKeys = Object.keys(sbFlow.sandbox._gpGhostSaved);
+    t.assert(savedKeys.length === 1
+      && sbFlow.sandbox._gpGhostSaved[savedKeys[0]] && sbFlow.sandbox._gpGhostSaved[savedKeys[0]].name === 'Daypack 20–25 L',
+      'the save callback records the row so the modal can read ✓ Saved');
+    const checklistAfter = JSON.parse(sbFlow.storage['td_gear_checklist'] || '{}');
+    t.assert(checklistAfter['Daypack 20–25 L'] === true,
+      'and the save still auto-packs the row (the existing add contract)');
+
+    // 3. The SAME save from a missing row in the CARD (no overlay) records
+    //    nothing — existing behaviour is byte-for-byte untouched.
+    const sbCard = buildSandbox({ gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }] });
+    let capCard = null;
+    let cbCard = null;
+    sbCard.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (o, c) { capCard = o; cbCard = c; };
+    vm.runInContext(stripEsm(mjsSrc), sbCard.sandbox);
+    const slotC = buildMockSlot();
+    sbCard.sandbox.window.mountGearPackWidget(slotC);
+    const grpEl = { getAttribute: function () { return 'Clothing'; } };
+    const missRow = {
+      getAttribute: function (a) { return a === 'data-gp-missing' ? 'Merino Base Layer' : null; },
+      closest: function (sel) {
+        if (sel === '.gp-item-missing') return missRow;
+        if (sel === '.gp-group') return grpEl;
+        return null;
+      },
+    };
+    slotC._card.fire('click', {
+      stopPropagation: function () {}, preventDefault: function () {},
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-action="open-gear-closet"]' ? missRow : null;
+        },
+      },
+    });
+    if (cbCard) cbCard();
+    t.assert(capCard && capCard.name === 'Merino Base Layer',
+      'the card path still launches unchanged');
+    t.assert(Object.keys(sbCard.sandbox._gpGhostSaved).length === 0,
+      'a card (non-modal) save records NO ghost confirmation — zero behaviour change');
+
+    // 4. Wiring: the capture + the overlay-side bind + every confirm site +
+    //    the styles the button shipped without.
+    t.assert(/_gpGhostCardClick = handleCardClick;/.test(mjsSrc),
+      'the mount captures the card handler for the teleported modal');
+    t.assert(/ov\.addEventListener\('click', _gpGhostCardClick\)/.test(mjsSrc),
+      'the modal binds that handler on ITSELF (delegation from the card cannot reach <body>)');
+    t.assert((mjsSrc.match(/^\s+_gpGhostConfirmSaved\(fromGhostOv,/gm) || []).length === 4,
+      'all four launch paths re-confirm ✓ Saved (addr dialog, legacy, prompt, re-launch)');
+    t.assert(/\.gw-ghost-item-act \{ font-family:inherit;/.test(mjsSrc),
+      'the add action carries its own styled rule (it shipped with none)');
+    t.assert(/\.gw-ghost-item-saved \{[^}]*color:#4ade80/.test(mjsSrc),
+      'the ✓ Saved status carries its own green rule');
+  });
+
   await tester.group('Pack Summary button + modal (quick summary of packed items)', (t) => {
     // User request: a 🎒 Pack Summary affordance (reusing the Gear
     // Optimizer's simulator pack-summary idea) that lists every packed item

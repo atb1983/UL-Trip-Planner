@@ -30,12 +30,14 @@ const DIALOG = fs.readFileSync(
 test('the prompt’s "create a separate item" branch actually opts in', () => {
   const ask = /function _gpAskDuplicateCreate\([^)]*\) \{([\s\S]*?)\n {4}\}/.exec(WIDGET);
   assert.ok(ask, '_gpAskDuplicateCreate is missing');
-  assert.match(ask[1], /_gpLaunchClosetCreate\(slotEl, props, name, cat, wt, true\)/,
+  // Trailing `fromGhostOv` is the ghost-modal confirmation seam — it must
+  // ride along, never replace the deliberate-duplicate flag.
+  assert.match(ask[1], /_gpLaunchClosetCreate\(slotEl, props, name, cat, wt, true(?:, fromGhostOv)?\)/,
     'the proceed branch must pass the deliberate-duplicate flag — this is the promise the copy makes');
 });
 
 test('the flag rides the prefill to the dialog', () => {
-  const launch = /function _gpLaunchClosetCreate\([^)]*allowDuplicate\) \{([\s\S]*?)\n {4}\}/.exec(WIDGET);
+  const launch = /function _gpLaunchClosetCreate\([^)]*allowDuplicate[^)]*\) \{([\s\S]*?)\n {4}\}/.exec(WIDGET);
   assert.ok(launch, 'the launch no longer takes allowDuplicate');
   assert.match(launch[1], /if \(allowDuplicate\) prefill\._allowDuplicate = true;/,
     'the flag must reach the prefill');
