@@ -535,8 +535,10 @@ function _renderOnTrailCard(params, phase) {
   var draft = params.draft || {};
   var env = params.env || {};
   var isPluginEnabled = env.isPluginEnabled || _defaultPluginOn;
-  var gear = params.gear || _gearFromChecklist();
-  var verdict = params.verdict || computeCompanionReadiness(draft, gear, env);
+  // Pre-trip readiness (gear verdict) is deliberately not computed here: the
+  // on-trail card never renders the pre-trip checks line — it is hidden once
+  // the trip is active (user request). Readiness lives in the Trip Dialer
+  // this card opens.
   var contact = env.emergencyContact || _emergencyContact();
   var sosSaved = !!(contact.name || contact.phone);
   var wData = env.weatherData || null;
@@ -674,47 +676,10 @@ function _renderOnTrailCard(params, phase) {
   cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
   cells += trailCell(TRAIL_ACTIONS.sos, '📡', 'dashboard.widget.tripDialerCompanion.radarSos', 'SOS', sosVal);
 
-  // Pre-trip readiness, demoted: still true, still counted, no longer the
-  // headline and no longer able to block a trip that is already running.
-  //
-  // It also NAMES what is open, in the singular when there is one. A bare
-  // "1 pre-trip checks still open" was the whole of the user's information:
-  // something is outstanding, with no way to tell what — and the grammar made
-  // the one case it did report read wrong. The names ride in from the
-  // verdict's own `open` list (same pillars as the count); a verdict supplied
-  // by a host that predates that list still carries its `blocker`, which IS
-  // the first open pillar, so a single outstanding check is still named.
-  var preLine = '';
-  var openChecks = (verdict && Array.isArray(verdict.open) && verdict.open.length) ? verdict.open
-    : ((verdict && verdict.pending === 1 && verdict.blocker) ? [verdict.blocker] : []);
-  if (openChecks.length === 1) {
-    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenNamedOne',
-      '1 pre-trip check still open — {label}', { label: openChecks[0].label })) + '</div>';
-  } else if (openChecks.length > 1) {
-    // Two names, then a count of the rest: this line is the demoted summary,
-    // not the readiness list (the card itself opens the Trip Dialer, which
-    // owns that list).
-    var openNames = [];
-    for (var oi = 0; oi < openChecks.length && oi < 2; oi++) openNames.push(openChecks[oi].label);
-    var openExtra = openChecks.length - openNames.length;
-    var openList = openNames.join(' · ');
-    if (openExtra > 0) {
-      openList += ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenMore', '+{n} more', { n: openExtra });
-    }
-    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenNamed',
-      '{n} pre-trip checks still open — {list}', { n: openChecks.length, list: openList })) + '</div>';
-  } else if (verdict.pending === 1) {
-    // No names available (a host-supplied verdict with neither `open` nor a
-    // `blocker`): still never "1 checks".
-    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpenOne',
-      '1 pre-trip check still open')) + '</div>';
-  } else if (verdict.pending > 1) {
-    preLine = '<div class="br-ot-pre">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOpen', '{n} pre-trip checks still open', { n: verdict.pending })) + '</div>';
-  } else if (verdict.total > 0) {
-    preLine = '<div class="br-ot-pre ok">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailPreOk', 'Pre-trip checks confirmed {done}/{total}', {
-      done: verdict.total, total: verdict.total
-    })) + '</div>';
-  }
+  // No pre-trip checks line here (user request: hidden while the trip is
+  // active). This card renders only for the active phase, so the whole
+  // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
+  // never ships on trail; the Trip Dialer panel owns readiness.
 
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
@@ -728,7 +693,6 @@ function _renderOnTrailCard(params, phase) {
     +   daylightHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">' + cells + '</div>'
-    +   preLine
     + '</div>';
 }
 
