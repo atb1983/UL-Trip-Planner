@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1618,9 +1618,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var cardCls = 'at-card widget gp-card gp-summary-card';
     if (_gpSummaryV2(slotEl, props)) {
       var v2m = buildGearPackSummaryV2Model({
-        allItems: drawItems, packed: packed, wornState: wornState,
-        missingItems: missingItems || [], draft: draft, progress: progress,
-        isOvernight: _isOvernightTrip(draft),
+        allItems: drawItems, packed: packed, progress: progress,
         // The card's first question is "is the gear pack confirmed" (user
         // request), and the answer is the CHECKLIST's confirm state — the same
         // `packedComplete` the mini preview, the edit modal's CTA and the
@@ -1629,8 +1627,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         confirmed: !!(confirmState && confirmState.packedComplete === true),
         t: _tGp
       });
-      metaTxt = v2m.badgeTxt;
-      metaCls = v2m.badgeCls ? ' ' + v2m.badgeCls : '';
+      // NO header badge on this card: its status is stated once, in the
+      // confirmation block the model's counts feed (user request). An empty
+      // `metaTxt` is what makes `_gpSummaryFrame` omit the span.
+      metaTxt = '';
+      metaCls = '';
       bodyHtml = '<div class="gp2">' + _buildGearPackSummaryV2Html(v2m) + '</div>';
       cardCls += ' gp-summary-card--v2';
     } else {
@@ -2386,7 +2387,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       catIcon: _catIcon,
       catOfItem: _catOfItem,
       catLabel: _catLabel,
-      catOrder: _catOrder,
+      // A KEY → RANK lookup, not `_catOrder` itself: that function answers with
+      // the whole map, and handing it a category returned the map object rather
+      // than a number — so every group fell through to this module's
+      // alphabetical tiebreak and the Dead Weight tab listed the pack in a
+      // different order from the checklist and the summary.
+      catRank: _catRank,
       rowWeight: gearResolvedWeight,
       norm: _normGearName,
       packedHas: _packedKeyHas,
@@ -2443,7 +2449,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // by the OWNER. A second category ordering inside the modal is how the same
       // bag ends up listed two different ways in two places.
       catLabel: _catLabel,
-      catOrder: _catOrder,
+      catRank: _catRank,
+      // The rows inside a category are ordered the way the CHECKLIST paints
+      // them — by canonical subcategory — so the two tabs list one bag in one
+      // sequence. The rule is Core's, beside the bucketing it mirrors.
+      rowSubRank: _checklistSubRank,
       // The weight seam, handed down so the modal does NOT re-derive it.
       rowWeight: gearResolvedWeight,
       // Clicking a row opens the SHARED GearItemDetail popover — the same dialog
@@ -2456,6 +2466,19 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             wt: gearResolvedWeight(item)
           });
         } catch (_) { return ''; }
+      },
+      // The row's own click belongs to the HOST, not to the modal module: the
+      // shared GearItemDetail popover has to be REVEALED (its shell ships with
+      // `hidden`), then measured against the box that actually clips it, lifted
+      // clear of that box, and every other row's popover closed in the same
+      // pass. That is `_openRowDetailPop`, the function the checklist rows call
+      // — so a dead-weight review opens the SAME dialog with the SAME geometry
+      // instead of a second tappable-row implementation. The Dead Weight list
+      // has no pack card inside the modal main, so the walk root is passed
+      // explicitly (see `_syncGpPopCardClass`); the return value is "this row's
+      // popover was open and has now been closed".
+      onRowDetails: function (rowEl) {
+        try { return _openRowDetailPop(mainEl, rowEl, mainEl) === true; } catch (_) { return null; }
       },
       norm: _normGearName,
       packedHas: _packedKeyHas,
@@ -2935,9 +2958,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     }
     return shells;
   }
-  function _syncGpPopCardClass(slotEl) {
+  function _syncGpPopCardClass(slotEl, rootOverride) {
     if (!slotEl || !slotEl.querySelector) return;
-    var card = slotEl.querySelector('.gp-card, .at-card');
+    // `rootOverride` is the walk root for a subtree that deliberately contains
+    // NO pack card: the Edit Pack modal's Dead Weight tab paints its own list
+    // into `[data-gp-em-main]`, so `slotEl.querySelector('.gp-card, .at-card')`
+    // finds nothing and this used to return before it lifted anything — the
+    // tab's row popovers had no way to escape the modal's scrolling box. The
+    // override is explicit rather than a fallback on purpose: a slot that
+    // simply has not mounted a card must keep returning here, or a call with no
+    // popover in it would strip `gp-pop-open` from shells another popover owns.
+    var card = rootOverride || slotEl.querySelector('.gp-card, .at-card');
     if (!card || !card.classList) return;
     var anyOpen = false;
     // BOTH popover families count. This used to scan `.gp-detail-pop` only, so
@@ -3154,7 +3185,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return true;
   }
   // A row's detail popover opening closes the strategy popover (one overlay).
-  function _openRowDetailPop(slotEl, rowEl) {
+  function _openRowDetailPop(slotEl, rowEl, rootOverride) {
     if (!slotEl || !rowEl) return false;
     _closeStrategyPop(slotEl, false);
     var pop = rowEl.querySelector ? rowEl.querySelector('.gp-detail-pop') : null;
@@ -3163,13 +3194,30 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     for (var ppi = 0; ppi < allPops.length; ppi++) {
       if (allPops[ppi] && !allPops[ppi].hidden) allPops[ppi].hidden = true;
     }
-    var allRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-item') : [];
+    // The sweep is BY CLASS, not by row shape. `popover-open` is the pack's one
+    // open-row marker and THIS function is its only writer, so "close every open
+    // row" is exactly "drop the class from every row that carries it" — the same
+    // walk `_closeDetailPopovers` and the outside-click cleanup already do. It
+    // used to enumerate `.gp-item` rows instead, which silently skipped a row of
+    // another shape (the Edit Pack modal's Dead Weight list): that row kept the
+    // class for the rest of the session, and because the class is what drives the
+    // highlight, the reveal and the `:has()` overflow lift, a stale marker meant
+    // a highlight on a row whose popover was hidden. Enumeration by shape is the
+    // bug; the class is the contract.
+    var allRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.popover-open') : [];
     for (var ri = 0; ri < allRows.length; ri++) {
       if (allRows[ri] && allRows[ri].classList) allRows[ri].classList.remove('popover-open');
     }
     if (wasOpen) {
       if (pop) pop.hidden = true;
-      _syncGpPopCardClass(slotEl);
+      // The clicked row is in the sweep above when it carried the class, and the
+      // close path is the one place it may not have: a row opened and closed in
+      // the same frame. Removing it here is idempotent, so the marker can never
+      // survive its own popover.
+      if (rowEl.classList && typeof rowEl.classList.remove === 'function') {
+        rowEl.classList.remove('popover-open');
+      }
+      _syncGpPopCardClass(slotEl, rootOverride);
       return true;
     }
     // Click ownership: the popover stays open until its close control, an
@@ -3208,7 +3256,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           pop.style.right = '4px';
         }
       } catch (_) { try { pop.style.visibility = ''; } catch (_e) {} }
-      _syncGpPopCardClass(slotEl);
+      _syncGpPopCardClass(slotEl, rootOverride);
     }
     return wasOpen;
   }

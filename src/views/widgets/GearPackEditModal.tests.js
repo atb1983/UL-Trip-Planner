@@ -678,7 +678,7 @@ context.renderGearPackDeadWeight(groupMain, {
   catLabel(cat) { return String(cat || 'Other'); },
   // Shelter is deliberately ranked FIRST so the assertion proves the caller's
   // order is honoured rather than the input order happening to match.
-  catOrder(cat) { return cat === 'Shelter' ? 0 : cat === 'Clothing' ? 1 : 99; },
+  catRank(cat) { return cat === 'Shelter' ? 0 : cat === 'Clothing' ? 1 : 99; },
   norm(value) { return String(value).toLowerCase(); },
   packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
   onToggle() {},
@@ -733,7 +733,7 @@ const dwSummaryCtx = {
   catIcon: (c) => '[' + c + ']',
   catOfItem: (i) => i.category,
   catLabel: (c) => String(c),
-  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Clothing' ? 1 : 5)),
+  catRank: (c) => (c === 'Shelter' ? 0 : (c === 'Clothing' ? 1 : 5)),
   rowWeight: (i) => i.weight,
   norm: (v) => String(v).toLowerCase(),
   packedHas: (keys, n) => !!(keys && keys[String(n).toLowerCase()]),
@@ -784,9 +784,47 @@ assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
   && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
   && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
   'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
-assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:0 1 auto;/.test(stylesheetText)
-  && /\.gp-em-dw-acts\{[^}]*flex:0 1 auto;/.test(stylesheetText),
-  'and the two actions beside it are content-width BUT shrinkable — a `0 0 auto` item cannot narrow, so a narrow footer ran the group under the OK');
+// THE ACTIONS FILL THE ROW.
+//
+// The group takes every pixel the OK does not (`flex:1 1 auto`) and the four
+// controls SPLIT it evenly (`1 1 0`) — user request: "expand the buttons so they
+// take the available width". Asserted on the stylesheet for the same reason as
+// the OK above: a rendered-markup test cannot see a button strip leaving two
+// thirds of the card empty, and that is exactly the defect.
+//
+// Equal BASIS (`0`), not `auto`: with `auto` each button keeps its own label's
+// width and "Summary" would stay narrower than "Mark all as used", so the four
+// would not read as peers. Basis `0` + `min-width:0` is also what keeps them
+// shrinkable — a `0 0 auto` item cannot narrow, so a narrow footer ran the group
+// under the OK.
+assert(/\.gp-em-dw-acts \.gw-pack-btn\{flex:1 1 0;/.test(stylesheetText)
+  && /\.gp-em-dw-acts\{[^}]*flex:1 1 auto;/.test(stylesheetText),
+  'the dead-weight actions fill the width the OK leaves and split it evenly between them');
+// THE TWO ACTION ROWS SHARE ONE NARROW-WIDTH LADDER.
+//
+// The dead-weight row and the checklist's `.gw-pp-actions` are four controls in
+// a row on the same footer, so how they survive a small screen must not depend on
+// which tab you are on. They used to: at 600px the dead-weight row folded into a
+// four-tall column (measured 297px of footer) while the checklist row stayed one
+// line (178px), and it kept its glyphs and never scrolled where the checklist row
+// dropped them at 560 and scrolled at 400. The rules now name BOTH selectors.
+//
+// Asserted on the stylesheet because the defect IS a declaration: at 600px the
+// two footers' geometry comes from these three blocks, not from the markup.
+const dwLadder = (function () {
+  const at = (q) => (stylesheetText.split('@media (max-width:' + q + 'px)')[1] || '').split('@media')[0];
+  return { p600: at(600), p560: at(560), p400: at(400) };
+}());
+assert(!/\.gp-em-dw-acts\{flex-direction:column;\}/.test(dwLadder.p600),
+  'the footer\'s action row no longer folds into a column at 600px while the other tab\'s stays a row');
+assert(/\.gp-em-dw-acts .gw-pack-btn\{flex:1 1 0;/.test(dwLadder.p600)
+  && /\.gp-em-dw-acts\{width:100%;gap:6px;\}/.test(dwLadder.p600),
+  'and at 600px both rows take the same full-width, equal-column treatment');
+assert(/\.gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico\{display:none;\}/.test(dwLadder.p560),
+  'both rows drop their decorative glyph at 560px to keep four whole labels on one line');
+assert(/\.gp-em-dw-acts\{overflow-x:auto;/.test(dwLadder.p400)
+  && /\.gp-em-dw-acts .gw-pack-btn\{flex:0 0 auto;padding:0 8px;\}/.test(dwLadder.p400),
+  'and below 400px both rows scroll rather than truncate a label that says what it does');
 assert(/\.gp-em-foot--ack\{[^}]*flex-wrap:wrap;/.test(stylesheetText),
   '…and the row wraps rather than overlapping when even that is not enough');
 assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;/.test(stylesheetText),
@@ -798,6 +836,21 @@ assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;
 const phoneBlock = (stylesheetText.split('@media (max-width:600px)')[1] || '').split('@media')[0];
 assert(/\.gp-em-foot \.gw-confirm-btn\{width:100%;\}/.test(phoneBlock),
   '…except on a phone, where the full-width target is the right answer');
+// THE CHECKLIST CARD STACKS BEFORE ITS ACTIONS ARE SQUEEZED.
+//
+// Its CTA keeps its content width (`flex:0 0 auto`, ~299px of nowrap label) while
+// the column beside it is `flex:1` with a ZERO basis — and a zero-basis item takes
+// no share of an overflow, so nothing yields and the action row gets the
+// remainder: 61px per button at 640px, 7-9 wrapped lines and an ellipsised label.
+// The card stacks at 768px instead — the squeeze reaches further than the 640px
+// case: at 700px the same buttons get 76px and nine wrapped lines, and "Unpack
+// All" still ellipsises. The ack card is excluded — its 82px OK leaves its row
+// 484px at 640px, and stretching it would undo the content-sized OK pinned above.
+const p768 = (stylesheetText.split('@media (max-width:768px)')[1] || '').split('@media')[0];
+assert(/\.gw-progress-card:not\(\.gp-em-foot--ack\)\{flex-direction:column;/.test(p768),
+  'the checklist card stacks at 768px so its four actions keep a real row width');
+assert(!/\.gp-em-foot--ack\{/.test(p768),
+  '…and never as a TARGET, only as the :not() exclusion — the ack card keeps its content-sized OK above 600px');
 // The footer: three controls about THIS tab, the two read-only reports, and
 // every write handed over.
 const dwFootHost = makeFooterNode(['Rain Shell']);
@@ -988,7 +1041,7 @@ const orderCtx = Object.assign({}, dwSummaryCtx, {
     usedKeys: { 'down parka': false, 'water filter': false },
     live: true,
   }),
-  catOrder: (c) => (c === 'Shelter' ? 0 : (c === 'Essentials' ? 1 : 5)),
+  catRank: (c) => (c === 'Shelter' ? 0 : (c === 'Essentials' ? 1 : 5)),
 });
 context.deadWeightFilterReset();
 context.renderGearPackDeadWeight(orderHost, orderCtx);
@@ -1080,6 +1133,132 @@ assert(dwListHost.innerHTML.indexOf('Rain Shell') === -1
   && dwListHost.innerHTML.indexOf('Down Parka') !== -1,
   'the press the footer took is the state the list reads — one flag, not two');
 context.deadWeightFilterReset();
+
+// ─── ONE OPEN-ROW CLASS, ONE WRITER ─────────────────────────────────────────
+//
+// A Dead Weight row's open state is a single fact, and it used to have two
+// names: the widget's popover function marked the row it opened with
+// `popover-open` while THIS module marked the same row `dw-open` beside it. Two
+// modules wrote two classes for one fact, and the readers split — the highlight
+// read `dw-open`, the reveal and the z-index isolation read `popover-open`. That
+// is precisely the shape where a row highlights without opening, or opens
+// without a highlight.
+//
+// The collapse is not "rename one class": it is that the OPEN STATE has one
+// owner. `onRowDetails` is the widget's `_openRowDetailPop`, it is the only
+// writer, and this module now DELEGATES to it and reads the state back instead
+// of deciding it a second time.
+const codeOnly = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+const modalCode = codeOnly(modalSrc);
+const widgetCode = codeOnly(fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8'));
+
+assert(/var GP_ROW_OPEN_CLS = 'popover-open';/.test(modalCode),
+  "the modal names the one open-row class once (got "
+  + (modalCode.match(/GP_ROW_OPEN_CLS = '([^']+)'/) || [])[1] + ')');
+// ONE definition of the name. A second literal anywhere is a second thing to
+// keep in step with the widget, which is how the pair diverged in the first
+// place; every read and write here must go through the constant.
+const literalCount = (modalCode.match(/'popover-open'/g) || []).length;
+assert(literalCount === 1,
+  'and the literal appears exactly once in its code — every use goes through the name (got '
+  + literalCount + ')');
+assert(modalCode.indexOf('dw-open') === -1,
+  'the parallel class is gone from the module\'s code, not merely unused');
+// The class the modal keys on has to be the class the widget WRITES. A rename
+// on either side throws nothing and silently unhooks the highlight from the
+// popover, so the two sources are compared here rather than trusted.
+const widgetWriter = widgetCode.match(/classList\.add\('([a-z\-]+)'\)/g) || [];
+assert(widgetWriter.indexOf("classList.add('popover-open')") !== -1,
+  'GearPackWidget is still the row-open WRITER (found: ' + widgetWriter.join(', ') + ')');
+assert(widgetCode.indexOf('dw-open') === -1,
+  'and the widget never learned the parallel class');
+// The injected stylesheet states the same contract for THIS row shape: the
+// Dead Weight rows are not `.gp-item`, so the widget's own reveal rule does not
+// reach them and these three rules are it.
+assert(stylesheetText.indexOf('.gp-em-dw-row.popover-open{border-color') !== -1,
+  'the open-row HIGHLIGHT is keyed on the shared class');
+assert(stylesheetText.indexOf('.gp-em-dw-row.popover-open .gp-detail-pop{display:block;}') !== -1
+  && stylesheetText.indexOf('.gp-em-dw-row.popover-open .gp-detail-pop[hidden]{display:none;}') !== -1,
+  'and so are the REVEAL and its `hidden` companion');
+assert(stylesheetText.indexOf('dw-open') === -1,
+  'the stylesheet carries no second class for one state');
+
+function makeDwRow() {
+  const cls = new Set();
+  const attrs = {};
+  const pop = { hidden: true };
+  const row = { pop, cls, attrs };
+  row.classList = {
+    add(c) { cls.add(c); },
+    remove(c) { cls.delete(c); },
+    contains(c) { return cls.has(c); },
+    toggle(c, force) {
+      const on = force === undefined ? !cls.has(c) : !!force;
+      if (on) cls.add(c); else cls.delete(c);
+      return on;
+    },
+  };
+  row.setAttribute = (k, v) => { attrs[k] = String(v); };
+  row.getAttribute = (k) => (attrs[k] === undefined ? null : attrs[k]);
+  row.addEventListener = (t, fn) => { if (t === 'click') row.click = fn; };
+  row.querySelector = (sel) => (sel === '.gp-detail-pop' ? pop : null);
+  return row;
+}
+const listMain = (rows) => ({
+  innerHTML: '',
+  querySelectorAll: (sel) => (sel === '[data-gp-dw-row]' ? rows : []),
+});
+
+// ── HOSTED (the app): the module delegates and writes NO class ──────────────
+const hostedRows = [makeDwRow(), makeDwRow()];
+const hostCalls = [];
+context.renderGearPackDeadWeight(listMain(hostedRows), Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  onRowDetails(row) { hostCalls.push(row); return false; },
+}));
+assert(typeof hostedRows[0].click === 'function',
+  'the rows are wired for a real click (the fixture reaches the wiring)');
+hostedRows[0].click({ stopPropagation() {} });
+assert(hostCalls.length === 1 && hostCalls[0] === hostedRows[0],
+  'a hosted row hands its open state to the widget\'s popover function (calls: ' + hostCalls.length + ')');
+assert(hostedRows[0].cls.size === 0,
+  'and writes NO row class of its own — the owner does that (got ['
+  + Array.from(hostedRows[0].cls).join(',') + '])');
+assert(hostedRows[0].attrs['aria-expanded'] === 'false',
+  'the announcement is READ BACK off the row, so a host that declines to open cannot leave it lying (got '
+  + hostedRows[0].attrs['aria-expanded'] + ')');
+
+// …and when the owner DOES open the row, the aria follows the one class it
+// wrote — not this module's guess about the click.
+const openingRows = [makeDwRow(), makeDwRow()];
+context.renderGearPackDeadWeight(listMain(openingRows), Object.assign({}, dwSummaryCtx, {
+  mode: 'deadweight',
+  onRowDetails(row) { row.classList.add('popover-open'); row.pop.hidden = false; return false; },
+}));
+openingRows[0].click({ stopPropagation() {} });
+assert(openingRows[0].attrs['aria-expanded'] === 'true',
+  'an opened row announces itself from the owner\'s class (got '
+  + openingRows[0].attrs['aria-expanded'] + ')');
+assert(openingRows[1].attrs['aria-expanded'] === 'false',
+  'and its neighbour does not');
+
+// ── STANDALONE (unit mounts with no host): the SAME class, never a second ──
+const soloRows = [makeDwRow(), makeDwRow()];
+context.renderGearPackDeadWeight(listMain(soloRows), Object.assign({}, dwSummaryCtx, { mode: 'deadweight' }));
+soloRows[1].click({ stopPropagation() {} });
+assert(soloRows[1].cls.has('popover-open') && soloRows[1].pop.hidden === false
+  && soloRows[1].attrs['aria-expanded'] === 'true',
+  'with no host the module performs the same transition on the same class');
+assert(soloRows[1].cls.size === 1,
+  'and puts exactly ONE class on the row (got [' + Array.from(soloRows[1].cls).join(',') + '])');
+soloRows[0].click({ stopPropagation() {} });
+assert(!soloRows[1].cls.has('popover-open') && soloRows[1].pop.hidden === true
+  && soloRows[1].attrs['aria-expanded'] === 'false',
+  'opening another row closes the first through that one class');
+soloRows[0].click({ stopPropagation() {} });
+assert(!soloRows[0].cls.has('popover-open') && soloRows[0].pop.hidden === true
+  && soloRows[0].attrs['aria-expanded'] === 'false',
+  'and clicking an open row closes it — the reveal and the marker move together');
 
 const failedController = context.createGearPackEditModalController({});
 const failedSlot = { id: 'card' };
