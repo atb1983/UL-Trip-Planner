@@ -1090,6 +1090,42 @@ var AT_HERO_TEMPLATE = `
   </div>
   </div><!-- /.ha-chips-slot -->
   </div><!-- /.ha-top-grid -->
+
+  <!-- Briefing 2x2 cell grid (user request): Now / Water / SOS / Pre-trip checks.
+       Compact status cells that give the reader the four things that matter most
+       at a glance — what's happening now, how much water to carry, who to call
+       in an emergency, and what still needs attention before launch. -->
+  <div class="ha-briefing-grid" role="group" aria-label="Trip briefing" data-i18n-aria-label="at.briefing.grid.aria">
+    <div class="ha-briefing-cell ha-briefing-now" data-briefing-cell="now">
+      <span class="ha-briefing-ico ha-briefing-now-ico" aria-hidden="true">🕐</span>
+      <div class="ha-briefing-content">
+        <span class="ha-briefing-label" data-i18n="at.briefing.now">Now</span>
+        <span class="ha-briefing-val" data-bind="at-briefing-now">--</span>
+      </div>
+    </div>
+    <div class="ha-briefing-cell ha-briefing-water" data-briefing-cell="water">
+      <span class="ha-briefing-ico ha-briefing-water-ico" aria-hidden="true">💧</span>
+      <div class="ha-briefing-content">
+        <span class="ha-briefing-label" data-i18n="at.briefing.water">Water</span>
+        <span class="ha-briefing-val" data-bind="at-briefing-water">--</span>
+      </div>
+    </div>
+    <div class="ha-briefing-cell ha-briefing-sos" data-briefing-cell="sos">
+      <span class="ha-briefing-ico ha-briefing-sos-ico" aria-hidden="true">🚨</span>
+      <div class="ha-briefing-content">
+        <span class="ha-briefing-label" data-i18n="at.briefing.sos">SOS</span>
+        <span class="ha-briefing-val" data-bind="at-briefing-sos">--</span>
+      </div>
+    </div>
+    <div class="ha-briefing-cell ha-briefing-checks" data-briefing-cell="checks">
+      <span class="ha-briefing-ico ha-briefing-checks-ico" aria-hidden="true">✅</span>
+      <div class="ha-briefing-content">
+        <span class="ha-briefing-label" data-i18n="at.briefing.checks">Pre-trip checks</span>
+        <span class="ha-briefing-val" data-bind="at-briefing-checks">--</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Journal and the dead-weight audit moved into the Wrap hub (post-
        finish checklist) — the hero no longer hosts them. Finish-without-
        notes completes directly. -->
@@ -3814,6 +3850,8 @@ function atHydrateBriefingCards(canvas) {
   // same notes the My Notes widget manages (td_notes via the canonical
   // TripDialedStorage adapter with the legacy flat-key fallback).
   try { atHydrateBriefingNotes(); } catch (_) {}
+  // Briefing 2x2 cell grid (user request): hydrate the four cells.
+  try { atHydrateBriefingCells(canvas); } catch (_) {}
 }
 
 // Read the user's notes (same storage contract as NotesWidget.mjs).
@@ -9118,6 +9156,82 @@ function atHydrateHeroTimer(canvas) {
 function atWireHeroTimer(canvas) {
   if (!canvas) return;
   atHydrateHeroTimer(canvas);
+}
+
+// ── Briefing 2x2 cell grid hydration (user request) ─────────────────
+// Populates the four briefing cells: Now / Water / SOS / Pre-trip checks.
+// Each cell shows a dynamic value from the trip state.
+function atHydrateBriefingCells(canvas) {
+  if (!canvas) return;
+  var state = atDeriveTripState();
+  var draft = atReadTripDraft() || {};
+
+  // ── Now cell: current time + trip phase ──
+  var nowEl = canvas.querySelector('[data-briefing-cell="now"] .ha-briefing-val');
+  if (nowEl) {
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var phase = state === 'pre-deploy' ? 'Pre-trip' : (state === 'active' ? 'On trail' : (state === 'complete' ? 'Completed' : 'Unknown'));
+    nowEl.textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' · ' + phase;
+  }
+
+  // ── Water cell: hydration target or default ──
+  var waterEl = canvas.querySelector('[data-briefing-cell="water"] .ha-briefing-val');
+  if (waterEl) {
+    var hydrationTarget = Number(draft.hydrationTarget);
+    if (isFinite(hydrationTarget) && hydrationTarget > 0) {
+      waterEl.textContent = hydrationTarget + ' L/day';
+    } else {
+      // Default based on activity (user request: reasonable default when not set)
+      var activity = (draft.activity || '').toLowerCase();
+      var defaultWater = { walk: 3, hike: 3.5, run: 5, cycle: 5 }[activity] || 3;
+      waterEl.textContent = defaultWater + ' L/day (est.)';
+    }
+  }
+
+  // ── SOS cell: emergency contact ──
+  var sosEl = canvas.querySelector('[data-briefing-cell="sos"] .ha-briefing-val');
+  if (sosEl) {
+    try {
+      var profileRaw = window.localStorage && window.localStorage.getItem('td_user_profile');
+      if (profileRaw) {
+        var profile = JSON.parse(profileRaw);
+        if (profile && profile.emergencyName) {
+          sosEl.textContent = profile.emergencyName + ' · ' + (profile.emergencyPhone || 'No phone');
+        } else {
+          sosEl.textContent = 'Not set';
+        }
+      } else {
+        sosEl.textContent = 'Not set';
+      }
+    } catch (_) {
+      sosEl.textContent = 'Not set';
+    }
+  }
+
+  // ── Pre-trip checks cell: confirm state ──
+  var checksEl = canvas.querySelector('[data-briefing-cell="checks"] .ha-briefing-val');
+  if (checksEl) {
+    var cs = tdTripConfirmState || atLoadConfirmState();
+    var checks = [];
+    if (cs.weatherConfirmed) checks.push('Weather ✓');
+    else checks.push('Weather ⬜');
+    if (cs.packedComplete) checks.push('Gear ✓');
+    else checks.push('Gear ⬜');
+    if (state === 'pre-deploy') {
+      checksEl.textContent = checks.join(' · ');
+    } else if (state === 'active') {
+      checksEl.textContent = 'On trail';
+    } else {
+      checksEl.textContent = 'Done';
+    }
+  }
+}
+
+function atWireBriefingCells(canvas) {
+  if (!canvas) return;
+  atHydrateBriefingCells(canvas);
 }
 
 // ── Footer Review Warnings button (user request) ─────────────────────
