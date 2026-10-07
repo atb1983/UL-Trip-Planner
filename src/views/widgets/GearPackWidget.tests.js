@@ -2054,6 +2054,18 @@ async function runTests() {
     started.ov.fire('click', segClick('edit'));
     t.assert(started.advice._innerHTML.indexOf('data-gp-advice-card') !== -1,
       'switching to Edit Pack mounts the advice card into the dock');
+    // The panel itself is the surface the user reported ("the gear checklist
+    // doesn't show properly" after pressing Edit Pack on a started trip):
+    // switching away from Dead Weight must PAINT the interactive checklist —
+    // rows WITH their detail popovers, the very markup whose builder
+    // (_pilDetailHtml) crashed on the missing _catColor import.
+    const editPanel = started.ov.querySelector('[data-gp-em-main]');
+    t.assert(editPanel._innerHTML.indexOf('gp-em-dw') === -1,
+      'the Dead Weight report is replaced, not left behind');
+    t.assert(/data-gp-item=|gp-item /.test(editPanel._innerHTML),
+      'the Edit Pack panel paints the gear checklist rows');
+    t.assert(editPanel._innerHTML.indexOf('gp-detail-pop') !== -1,
+      'and each row carries its detail popover (the path that used to crash)');
 
     // ── The shortcut re-renders the SLOT, never the modal's own content ──
     // Pressing "Switch to Ultralight" used to mount the whole Gear Pack card
