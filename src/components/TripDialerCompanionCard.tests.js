@@ -783,6 +783,62 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
     'the pre-trip checks line is hidden while the trip is active');
 });
 
+// ── The deploy stamp's SHAPE: never raw-Date.parse a legacy en-GB string ──
+// User report: the head read ` · On trail 2136h 0m` while the hero timer
+// beside it read "Past planned end · 1h 43m". 2136h = 89 days = exactly the
+// distance from 7 OCTOBER (today, the en-GB "07/10/2026" the legacy locale
+// writer stores) to 10 JULY — the US reading Date.parse gives that string.
+// The card must delegate the parse to atParseDeployStamp (ActiveTripView's
+// exported seam, always present in the shell), the same rule the hero,
+// TimerWidget and the completed-trip summary each already follow.
+test('TripDialerCompanionCard: the on-trail elapsed parses the deploy stamp through the canonical seam', () => {
+  const asked = [];
+  const w = onTrailWindow({
+    atLoadConfirmState: () => ({ mission_deployed_at: '07/10/2026 06:00' }),
+    // The stub RECORDS the raw stamp it was handed: "the card delegates
+    // instead of raw-parsing" is the claim under test. The seam's own
+    // day-first behaviour is pinned in ActiveTripView.tests.js (Group 31-B).
+    atParseDeployStamp: (raw) => {
+      asked.push(raw);
+      return Date.now() - 2 * 3600000; // the truth: deployed 2h ago
+    },
+  });
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT },
+    gear: PACKED_GEAR,
+    phase: 'active',
+    env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
+  }));
+  assert.equal(asked.length, 1,
+    'the confirm-state deploy stamp is parsed through atParseDeployStamp');
+  assert.equal(asked[0], '07/10/2026 06:00',
+    'and the seam receives the RAW stamp, un-mangled');
+  assert.match(html, /On trail 2h 0m/, 'the head states the real 2h elapsed');
+  assert.doesNotMatch(html, /2136h/,
+    'never the US-parsed 89-day fabrication the user reported');
+});
+
+// With no seam loaded the card must not fall back to the US reading either:
+// an ambiguous day-first slash shape yields the honest ' · Live' placeholder,
+// because a fabricated duration is worse than none (the philosophy
+// atCanonicalizeDeployStamps states for unparseable stamps). Epoch and ISO
+// stamps stay locale-independent and keep working — the default on-trail
+// fixture above proves that half.
+test('TripDialerCompanionCard: an absent seam never fabricates a duration from an ambiguous stamp', () => {
+  const w = onTrailWindow({
+    atLoadConfirmState: () => ({ mission_deployed_at: '07/10/2026 06:00' }),
+  });
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT },
+    gear: PACKED_GEAR,
+    phase: 'active',
+    env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
+  }));
+  assert.match(html, /· Live/, 'the honest placeholder renders instead of a wrong number');
+  assert.doesNotMatch(html, /On trail \d/,
+    'no elapsed duration is claimed from a stamp this context cannot date');
+});
+
 // User request: once the trip is ACTIVE the pre-trip checks line is hidden —
 // "1 pre-trip check still open — 0 of 3 gear packed" is pre-trip news reading
 // as scolding mid-trip. The verdict still computes and names what is open (the

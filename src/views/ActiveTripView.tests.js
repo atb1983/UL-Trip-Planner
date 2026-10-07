@@ -9704,6 +9704,13 @@ tester.group('Group 31-B — atParseDeployStamp handles epoch ms + legacy en-GB 
   // (a) Both helpers exist.
   tester.assert(/function\s+atParseDeployStamp\s*\(\s*raw\s*\)/.test(src), 'atParseDeployStamp(raw) function declaration exists');
   tester.assert(/function\s+atCanonicalizeDeployStamps\s*\(\s*\)/.test(src), 'atCanonicalizeDeployStamps() function declaration exists');
+  // (a2) Exported as THE seam: readers outside this view (the Trip Dialer
+  // companion card's "On trail {elapsed}" head) parse the deploy stamp through
+  // this function, never raw Date.parse — which reads the legacy en-GB shape
+  // US-style ("07/10/2026" → July 10 → "On trail 2136h 0m" over a trip that
+  // deployed 7 October that same morning).
+  tester.assert(/window\.atParseDeployStamp\s*=\s*atParseDeployStamp\s*;/.test(src),
+    'atParseDeployStamp is exported to window for readers outside this view');
 
   // (b) Boot + sync wiring: the heal runs from atInit (every boot, dashboard
   // sessions included) and from the top of atSyncMissionLockState (before

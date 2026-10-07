@@ -492,6 +492,37 @@ function _trailClock(mins) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
 }
 
+// The deploy stamp's SHAPE is the trap. The canonical writer stores epoch ms,
+// but two legacy writers still store en-GB ("07/10/2026 06:00" = 7 October),
+// and a raw Date.parse reads that US-style as JULY 10 — 89 days of
+// "On trail 2136h 0m" over a trip that deployed that same morning (user
+// report; the hero timer beside it read the truth, "Past planned end · 1h
+// 43m", because it parses through atParseDeployStamp). So every stamp is
+// parsed through that ONE seam — the same rule ActiveTripView, TimerWidget
+// and the completed-trip summary each already follow. The seam-less fallback
+// parses only what is locale-INDEPENDENT (epoch ms, ISO): an honest " · Live"
+// beats a fabricated duration for a shape this context cannot date
+// unambiguously (the philosophy atCanonicalizeDeployStamps states for
+// unparseable stamps).
+function _trailStampMs(raw) {
+  if (raw == null || raw === '') return NaN;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atParseDeployStamp === 'function') {
+      var canon = window.atParseDeployStamp(raw);
+      return canon == null ? NaN : canon;
+    }
+  } catch (_) {}
+  var s = String(raw).trim();
+  if (/^\d+$/.test(s)) {
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+  // Ambiguous day-first slash shape without the seam: Date.parse would
+  // silently pick the US reading — the exact fabrication this fixes.
+  if (/^\d{1,2}\//.test(s)) return NaN;
+  return Date.parse(s);
+}
+
 // Time on trail, from the mission stamp that says the trip started and the
 // card's own clock (`nowMs`). The confirm state is asked first (it is the AT
 // view's own record); the stored stamp is the fallback the phase ladder already
@@ -502,11 +533,11 @@ function _trailElapsed(nowMs) {
     if (typeof window === 'undefined') return null;
     if (typeof window.atLoadConfirmState === 'function') {
       var cs = window.atLoadConfirmState();
-      if (cs && cs.mission_deployed_at) ms = Date.parse(cs.mission_deployed_at);
+      if (cs && cs.mission_deployed_at) ms = _trailStampMs(cs.mission_deployed_at);
     }
     if (!(ms > 0) && window.localStorage) {
       var raw = window.localStorage.getItem('mission_deployed_at');
-      if (raw) ms = Date.parse(raw);
+      if (raw) ms = _trailStampMs(raw);
     }
   } catch (_) {}
   if (!(ms > 0) || isNaN(ms)) return null;
