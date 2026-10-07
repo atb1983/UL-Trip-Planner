@@ -1976,8 +1976,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
   // empty checklist states its own copy instead of a vacant "0/0 packed"
   // (user request: the badge and the Weight card's confirm button must read
   // properly when the checklist holds nothing).
-  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, t, mini) {
+  // `showEditBtn` controls the header Edit Pack button; v2 omits it because
+  // the Gear checklist shortcut already opens the edit modal.
+  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, t, mini, showEditBtn) {
     mini = mini || {};
+    showEditBtn = showEditBtn !== false; // default true
     return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
         '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
         /* NO badge when there is no text for it. The v2 card passes none: its
@@ -1985,7 +1988,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
            badge repeating the same count beside it is the duplication that block
            replaced (user request). The v1 card still passes its own badge. */
         (metaTxt ? '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' : '') +
-        '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
+        (showEditBtn ? '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' : '') +
       '</div>' +
       // Mini version (data-widget-state="mini") — the collapsed reading, shown
       // when the card is collapsed in a secondary-grid slot (the AT canvas
