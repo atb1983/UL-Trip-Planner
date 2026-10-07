@@ -17295,6 +17295,42 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   const saved = JSON.parse(dep.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(saved && saved.packedComplete === true && saved.tripState === 'active',
     'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
+
+  // User request: a THIRD action, "Confirm Pack & Continue", which confirms
+  // the pack through the app's OWN confirm gesture and then continues. "Start
+  // anyway" is deliberately left alone (pinned immediately above) — it stays
+  // the one-step confirm-or-ignore path; this button is the path that also
+  // ACKNOWLEDGES the confirmation.
+  const depExtra = makeSandboxWithGear('low');
+  const finishCalls = [];
+  // Stubbed AFTER the sandbox ran, because the module reads the seam off
+  // `window` at click time — so a call reaching this spy proves the extra
+  // action routes through `globalFinishPacking` rather than writing the flag
+  // itself. The real gesture owns the packedComplete write, so the spy mirrors
+  // that: without it the assertion could not tell "confirmed" from "deployed".
+  depExtra.win.globalFinishPacking = function () {
+    finishCalls.push(true);
+    const cs = JSON.parse(depExtra.ls.getItem('td_active_trip_confirm_state') || '{}');
+    cs.packedComplete = true;
+    depExtra.ls.setItem('td_active_trip_confirm_state', JSON.stringify(cs));
+  };
+  depExtra.win.globalDeployMission();
+  tester.assert(depExtra.dialogs.length === 1 && depExtra.dialogs[0].title === 'Start with an unconfirmed gear pack?',
+    'deploy with gear pending still asks through the soft-caution dialog');
+  tester.assertEq(depExtra.dialogs[0].extraLabel, 'Confirm Pack & Continue',
+    'the soft-caution dialog offers Confirm Pack & Continue as its extra action');
+  tester.assertEq(depExtra.dialogs[0].confirmLabel, 'Start anyway',
+    'and Start anyway keeps its place as the primary confirm action');
+  depExtra.dialogs[0].onExtra();
+  tester.assert(finishCalls.length === 1,
+    'Confirm Pack & Continue confirms through globalFinishPacking (got ' + finishCalls.length + ' call(s))');
+  const savedExtra = JSON.parse(depExtra.ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(savedExtra && savedExtra.packedComplete === true && savedExtra.tripState === 'active',
+    'Confirm Pack & Continue confirms the pack AND starts the trip');
+
+  // Keyboard/UX contract of the third action belongs to the shared dialog, and
+  // is covered by ModalsController.tests.js (group 5b) — this only pins that
+  // the AT call site asks for it.
 });
 
 tester.group('Group 46 — weather conditions hazards detected by active trip hero and warning counts', function () {
