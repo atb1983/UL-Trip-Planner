@@ -4820,6 +4820,20 @@ function atGearPackedRatio() {
         }
       }
     } catch (_) {}
+    // The PACKED rows among the published extras (the plan-derived Water
+    // Carry / Food Rations / Electrolyte Tabs): no ghost carries them — Pack
+    // All deliberately never ghosts them — so a packed derived row was counted
+    // by the checklist progress yet missed by this ratio's own walk, drifting
+    // from the Weight Breakdown card whose resolution it mirrors (its own
+    // comment above). Read through the sanctioned window bridge: this view is
+    // an inlined include and cannot import GearPackCore (src/shell/README.md
+    // "Known Gotcha"); an absent bridge keeps the previous behaviour.
+    try {
+      if (typeof window.gearPackPackedExtraRows === 'function') {
+        var extraRows = window.gearPackPackedExtraRows(items) || [];
+        for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
+      }
+    } catch (_) {}
     // Packed through the sanitized bridge, not a private reader + a
     // `packed[name] === true` test. The checklist is keyed by the item's OWN
     // name while the universe is keyed by the NORMALIZED one, so a stored

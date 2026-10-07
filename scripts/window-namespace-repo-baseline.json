@@ -1940,6 +1940,7 @@
       "gearPackCheckClosetDrift",
       "gearPackChecklistProgress",
       "gearPackOpenEditModal",
+      "gearPackPackedExtraRows",
       "gearPackSurfaceDriftToasts",
       "lastApiResult",
       "mountGearPackWidget",

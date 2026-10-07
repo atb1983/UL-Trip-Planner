@@ -54,12 +54,27 @@
   }
 
   function _getItems() {
+    var items = [];
     try {
       if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        return window.lastApiResult.totalList.slice();
+        items = window.lastApiResult.totalList.slice();
       }
     } catch (_) {}
-    return [];
+    // The PACKED rows among the published extras (the plan-derived Water
+    // Carry / Food Rations / Electrolyte Tabs): this classic GAS include
+    // cannot import GearPackCore, so it reads the sanctioned window bridge
+    // GearPackWidget publishes (AGENTS §8). Those rows have no ghost to carry
+    // them (Pack All deliberately never ghosts them), so without this pass
+    // their grams were the one packed family missing from this card's
+    // Carry/Worn/Consumables split while the checklist beside them counted
+    // the rows. Absent seam (stripped harness) keeps the previous behaviour.
+    try {
+      if (typeof window.gearPackPackedExtraRows === 'function') {
+        var extraRows = window.gearPackPackedExtraRows(items) || [];
+        for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
+      }
+    } catch (_) {}
+    return items;
   }
 
   function _getPacked() {

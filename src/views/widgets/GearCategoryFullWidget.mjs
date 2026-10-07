@@ -21,7 +21,7 @@
 // gearPackChecklistProgress counts; _packedKeySet / _packedKeyHas are the
 // canonical packed lookup (an item packed under its emoji/case twin must read
 // packed here too).
-import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackChecklistUniverseSet, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPackedExtraRows, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -93,7 +93,16 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
     try {
       if (typeof _getGearItems === 'function') {
         var canonical = _getGearItems();
-        if (Array.isArray(canonical)) return canonical;
+        if (Array.isArray(canonical)) {
+          // The PACKED rows among the published extras (plan-derived Water
+          // Carry / Food Rations / Electrolyte Tabs) — no ghost carries them,
+          // so plan ∪ closet ∪ ghosts alone omitted their rows and grams here.
+          try {
+            var extraRows = gearPackPackedExtraRows(canonical);
+            for (var xi = 0; xi < extraRows.length; xi++) canonical.push(extraRows[xi]);
+          } catch (_) {}
+          return canonical;
+        }
       }
     } catch (_) {}
     try {

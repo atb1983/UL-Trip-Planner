@@ -25,7 +25,7 @@
 // The ONE canonical Gear Pack list and checklist reader. Every item/export
 // read in this panel asks GearPackCore for the same planned ∪ owned-closet ∪
 // ghost-packed projection, so the inspector cannot drift from the card.
-import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -68,7 +68,16 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackC
   function _getItems() {
     try {
       var items = _getGearItems();
-      return Array.isArray(items) ? items : [];
+      if (!Array.isArray(items)) return [];
+      // The PACKED rows among the published extras (plan-derived Water Carry /
+      // Food Rations / Electrolyte Tabs): plan ∪ closet ∪ ghosts holds none of
+      // them — they have no ghost by design — so a packed derived row was
+      // counted by this panel's badge yet had no row to render.
+      try {
+        var extraRows = gearPackPackedExtraRows(items);
+        for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
+      } catch (_) {}
+      return items;
     } catch (_) {
       return [];
     }

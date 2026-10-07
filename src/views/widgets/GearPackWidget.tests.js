@@ -3692,6 +3692,12 @@ async function runTests() {
       t.assert(countIn(slot._innerHTML, n) === 1,
         'precondition: ' + n + ' renders exactly once before Pack All (got ' + countIn(slot._innerHTML, n) + ')');
     }
+    // The weight surfaces that cannot import Core (the dashboard Pack Weight
+    // card, ActiveTripView's gear ratio) read the packed-published-rows seam
+    // off window — without it their lists had no row for a packed derived
+    // item and its grams vanished from every weight stat.
+    t.assert(typeof sb.sandbox.window.gearPackPackedExtraRows === 'function',
+      'the module publishes gearPackPackedExtraRows for classic-include readers');
 
     sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);

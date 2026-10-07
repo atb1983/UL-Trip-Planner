@@ -30,7 +30,7 @@
 // the same neutral grey as Other. One rule, shared: this card and the pack
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
-  _getGhostPacked, _ghostRow, gearRowWeight, _packedKeySet, _packedKeyHas, _normGearName,
+  _getGhostPacked, _ghostRow, gearRowWeight, gearPackPackedExtraRows, _packedKeySet, _packedKeyHas, _normGearName,
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
@@ -140,6 +140,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           items.push(_ghostRow(gk, gd));
         }
       }
+    } catch (_) {}
+    // The PACKED rows among the published extras (the plan-derived Water
+    // Carry / Food Rations / Electrolyte Tabs above all): they have no ghost
+    // to carry them — Pack All deliberately never ghosts them, a ghost
+    // rendered them twice — so a checklist-ticked derived row was counted by
+    // the progress pair but had NO row here to bucket its grams under, and
+    // this card's shares silently lost its consumables (same report as the
+    // Weight Breakdown). Ghosts pushed above claim their gap-fill twins
+    // first, so nothing lands in two buckets.
+    try {
+      var extraRows = gearPackPackedExtraRows(items);
+      for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
     } catch (_) {}
     return items;
   }
