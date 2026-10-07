@@ -3157,32 +3157,43 @@
       }
 
       // ── Group collapse/expand (table mode + grid mode) ──────────
+      // Single source of truth for collapse is window.__wgSort.collapsedGroups
+      // (backed by td_widget_collapsed in localStorage). Click handlers mutate
+      // that store and re-run _applyCollapsedState so the DOM and the store
+      // stay in sync without relying on per-handler side effects that a later
+      // re-render would overwrite.
+
+      function _groupKeyForTableHead(head) {
+        return head.getAttribute('data-group') || '';
+      }
+      function _groupKeyForGridHead(head) {
+        return head.getAttribute('data-grid-group-head') || '';
+      }
 
       container.querySelectorAll('.wg-group-head').forEach(function (head) {
-        var groupCat = head.getAttribute('data-group');
+        var groupCat = _groupKeyForTableHead(head);
+        if (!groupCat) return;
         head.addEventListener('click', function () {
-          head.classList.toggle('collapsed');
-          _collapsedGroups[groupCat] = head.classList.contains('collapsed');
+          _collapsedGroups[groupCat] = !_collapsedGroups[groupCat];
           _saveCollapsePref();
-          var rows = container.querySelectorAll('[data-group-row="' + groupCat + '"]');
-          rows.forEach(function (row) { row.classList.toggle('hidden'); });
+          _applyCollapsedState(container);
         });
-        if (_collapsedGroups[groupCat]) head.classList.add('collapsed');
       });
 
-      // Grid section headers (same collapse logic, shared _collapsedGroups)
+      // Grid section headers (same collapse logic, shared _collapsedGroups).
+      // A grid section is the element carrying data-grid-group; the head carries
+      // data-grid-group-head with the same key. We persist the group key and
+      // let _applyCollapsedState toggle the section class so the CSS rule
+      // (.wg-grid-section.collapsed .wg-grid-section-cards) keeps the cards
+      // hidden consistently.
       container.querySelectorAll('.wg-grid-section-head').forEach(function (head) {
-        var groupCat = head.getAttribute('data-grid-group-head');
+        var groupCat = _groupKeyForGridHead(head);
+        if (!groupCat) return;
         head.addEventListener('click', function () {
-          var section = head.closest('.wg-grid-section');
-          if (section) section.classList.toggle('collapsed');
-          _collapsedGroups[groupCat] = section && section.classList.contains('collapsed');
+          _collapsedGroups[groupCat] = !_collapsedGroups[groupCat];
           _saveCollapsePref();
+          _applyCollapsedState(container);
         });
-        if (_collapsedGroups[groupCat]) {
-          var section = head.closest('.wg-grid-section');
-          if (section) section.classList.add('collapsed');
-        }
       });
 
       _applyCollapsedState(container);
@@ -3204,16 +3215,38 @@
       });
     }
 
-    /** Apply persisted collapse state: hide rows for collapsed groups. */
+    /** Apply persisted collapse state from the single source of truth
+     *  (window.__wgSort.collapsedGroups / td_widget_collapsed).
+     *
+     *  Idempotent and authoritative: for each group we know about, set the
+     *  collapsed/head/section/row classes to exactly match the store, so a
+     *  later re-render can never leave a stale collapsed state on the DOM.
+     *
+     *  Table groups: key on data-group / data-group-row.
+     *  Grid sections: key on data-grid-group / data-grid-group-head.
+     *  (Both use the same group key value from the renderer, e.g. a plugin id
+     *   or category id. The store is mode-specific today — collapsing under
+     *   "group by plugin" keys by plugin id; switching group-by changes the
+     *   key namespace, so a stored plugin-id collapse won't match a category-
+     *   grouped render. That is the current contract; cross-mode persistence
+     *   is a separate concern.)
+     */
     function _applyCollapsedState(container) {
+      if (!container) return;
       Object.keys(_collapsedGroups).forEach(function (groupCat) {
-        if (!_collapsedGroups[groupCat]) return;
+        var collapsed = !!_collapsedGroups[groupCat];
+        // Table rows
         var rows = container.querySelectorAll('[data-group-row="' + groupCat + '"]');
-        rows.forEach(function (row) { row.classList.add('hidden'); });
+        rows.forEach(function (row) {
+          row.classList.toggle('hidden', collapsed);
+        });
+        // Table group head
         var head = container.querySelector('.wg-group-head[data-group="' + groupCat + '"]');
-        if (head) head.classList.add('collapsed');
+        if (head) head.classList.toggle('collapsed', collapsed);
+        // Grid section (the element carrying data-grid-group; CSS hides
+        // .wg-grid-section-cards when the section is .collapsed)
         var section = container.querySelector('.wg-grid-section[data-grid-group="' + groupCat + '"]');
-        if (section) section.classList.add('collapsed');
+        if (section) section.classList.toggle('collapsed', collapsed);
       });
     }
 

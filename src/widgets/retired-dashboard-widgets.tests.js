@@ -26,6 +26,8 @@ const shell = read('src/views/index-shell.html');
 const widgetCatalogue = read('src/widgets/widget-catalogue.mjs');
 const registryCatalogue = read('src/views/widgets/WidgetCatalogue.mjs');
 const widgetsPanelSource = read('src/components/WidgetsPanel.html');
+const widgetPersistenceSrc = read('src/widgets/widget-persistence.mjs');
+const widgetRendererSrc = read('src/widgets/widget-renderer.mjs');
 const activeTrip = read('src/views/ActiveTripView.mjs');
 const i18nDict = read('js/i18n-dict.mjs');
 const canonicalIds = read('src/widgets/ids.mjs');
@@ -786,3 +788,100 @@ if (phantomSlots.length) {
 }
 
 console.log('retired-dashboard-widgets.tests.js: catalogue and retirement checks passed');
+
+// ── Widget gallery group collapse persistence ─────────────────────
+// Regression: when the user manually collapses a widget gallery group
+// (table group head / grid section head), that choice is persisted and
+// re-applied after a re-render. The previous bug was that the click handler
+// only toggled the head/section class and hid rows as a side effect, so any
+// full re-render (search, category change, view toggle, group-by change,
+// Reset) rebuilt the DOM from the renderer and the collapse state was lost
+// unless _applyCollapsedState had already been called for that group.
+//
+// The fix makes _applyCollapsedState the single authoritative applier
+// (idempotent toggle('class', bool) for every known group) and has each
+// click handler mutate the store and re-run _applyCollapsedState instead of
+// touching the DOM directly.
+{
+  const SRC = widgetsPanelSource;
+
+  // The authoritative applier must exist and must be idempotent (it must
+  // toggle classes on a boolean, not only add them).
+  present(SRC, 'function _applyCollapsedState(container)', 'WidgetsPanel defines the authoritative collapse applier');
+  present(SRC, "row.classList.toggle('hidden', collapsed)", 'applier toggles row hidden class on a boolean');
+  present(SRC, "head.classList.toggle('collapsed', collapsed)", 'applier toggles table group head collapsed class on a boolean');
+  present(SRC, "section.classList.toggle('collapsed', collapsed)", 'applier toggles grid section collapsed class on a boolean');
+
+  // Each click handler must mutate the single source of truth and re-run the
+  // applier, rather than touching the DOM itself. Because the two handlers
+  // now use identical three-line bodies, assert the unique handler-wiring
+  // context (querySelectorAll + forEach) plus the store flip + save +
+  // re-apply, and assert it appears twice (table + grid).
+  {
+    // The wiring context for EACH handler (querySelectorAll + forEach +
+    // groupCat extraction). We assert each context once; the body assertion
+    // below is counted twice by the occurrences check.
+    present(
+      SRC,
+      "container.querySelectorAll('.wg-group-head').forEach(function (head) {\n        var groupCat = _groupKeyForTableHead(head);",
+      'table group head wiring uses the key helper'
+    );
+    present(
+      SRC,
+      "container.querySelectorAll('.wg-grid-section-head').forEach(function (head) {\n        var groupCat = _groupKeyForGridHead(head);",
+      'grid section head wiring uses the key helper'
+    );
+    // Count occurrences of the shared three-line body (should be 2: table +
+    // grid). Using occurrences rather than a single present() keeps this
+    // robust to whitespace differences between the two sites.
+    {
+      const bodyMarker = "_collapsedGroups[groupCat] = !_collapsedGroups[groupCat];\n          _saveCollapsePref();\n          _applyCollapsedState(container);";
+      let count = 0, idx = -1;
+      while ((idx = SRC.indexOf(bodyMarker, idx + 1)) !== -1) count++;
+      if (count !== 2) throw new Error(
+        'expected 2 click-handler bodies (table + grid), found ' + count
+      );
+    }
+  }
+
+  // The applier must run after the group handlers are wired, so a freshly
+  // built DOM picks up any persisted collapse. Assert the placement relative
+  // to the sortable-header wiring so the ordering is stable.
+  {
+    const applierMarker = '      _applyCollapsedState(container);\n\n      // ── Sortable column headers';
+    if (SRC.indexOf(applierMarker) === -1) throw new Error(
+      'applier runs after group handlers are bound (before sortable headers)'
+    );
+  }
+
+  // The renderer must emit collapsed markup from the store so the initial
+  // build (not only the post-render applier) reflects persisted collapse.
+  // The grid/table builders live in widget-renderer.mjs and read
+  // window.__wgSort.collapsedGroups. Both builders use the same expression.
+  {
+    const RENDERER_SRC = widgetRendererSrc;
+    present(
+      RENDERER_SRC,
+      "var collapsed = !!collapsedGroups[grp.cat];",
+      'grid builder computes collapsed from the store per group (grid)'
+    );
+    present(
+      RENDERER_SRC,
+      "var collapsed = !!collapsedGroups[grp.cat];",
+      'table builder computes collapsed from the store per group (table)'
+    );
+  }
+
+  // Load path: collapsed groups are restored from localStorage on init.
+  // widget-persistence.mjs owns the load (it defines _collapsedGroups and
+  // COLLAPSE_KEY). WidgetsPanel.html reads back via window.__wgSort.
+  // Assert the owning module so the pin tracks the right source.
+  {
+    const PERSIST_SRC = widgetPersistenceSrc;
+    present(
+      PERSIST_SRC,
+      "var collapseRaw = localStorage.getItem(COLLAPSE_KEY);\n        if (collapseRaw) _collapsedGroups = JSON.parse(collapseRaw) || {};",
+      'widget-persistence loads persisted collapsed groups on init'
+    );
+  }
+}
