@@ -1434,6 +1434,7 @@
       "atMarkPitchGuideShown",
       "atOpenLockedStepModal",
       "atOpenWrapSummaryDetails",
+      "atParseDeployStamp",
       "atParseHM",
       "atPitchGuideShown",
       "atPreDeployDeprecated",

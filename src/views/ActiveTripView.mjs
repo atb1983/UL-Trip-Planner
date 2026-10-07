@@ -14973,6 +14973,14 @@ if (typeof window !== 'undefined') {
   window.atTripWindowEndInfo = atTripWindowEndInfo;
   window.atFormatOverdueLabel = atFormatOverdueLabel;
   window.atLoadConfirmState = atLoadConfirmState;
+  // Deploy-stamp parsing (epoch ms + legacy en-GB day-first) — exported as
+  // THE seam for every surface outside this view that reads a deploy stamp,
+  // so none of them re-parses the legacy "DD/MM/YYYY HH:MM" shape with raw
+  // Date.parse, which reads it US-style (user report: the Trip Dialer
+  // companion card showed "On trail 2136h 0m" — "07/10/2026" read as July 10
+  // instead of 7 October — while the hero timer beside it, which parses
+  // through this function, read the truth).
+  window.atParseDeployStamp = atParseDeployStamp;
   window.atLoadTrailLaunched = atLoadTrailLaunched;
   window.atSetTrailLaunched = atSetTrailLaunched;
   window.atResolveActiveStep = atResolveActiveStep;
