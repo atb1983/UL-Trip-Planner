@@ -14350,10 +14350,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the Gear checklist shortcut is placed FIRST, ahead of Pack Load Map');
     t.assert(v2.indexOf('Gear checklist') !== -1,
       'the first shortcut is labelled Gear checklist');
-    t.assert((v2.match(/data-gp-action="edit-pack"/g) || []).length === 1,
-      'Edit Pack stays in the header only — the body ships no second action row');
-    t.assert(!!wired['[data-gp-action="edit-pack"]'],
-      'summary wires the Edit Pack action directly (no delegation)');
+    t.assert((v2.match(/data-gp-action="edit-pack"/g) || []).length === 0,
+      'v2 card has no Edit Pack button in header (checklist shortcut is the edit path)');
+    t.assert(!wired['[data-gp-action="edit-pack"]'],
+      'no Edit Pack wiring in v2 header (checklist shortcut handles it)');
     t.assert(v2.indexOf('Add Missing Items') === -1 && v2.indexOf('gp2-btn') === -1,
       'no contextual action row — the shortcuts replaced it');
     t.assert(v2.indexOf('Missing — REQUIRED') === -1 && v2.indexOf('NOT PACKED') === -1,

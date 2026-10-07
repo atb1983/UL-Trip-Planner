@@ -1661,7 +1661,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         // is where `missingItems` is already emptied at the detection site).
         confirmNeeded: !confirmState.packedComplete,
         recommendedMissing: (missingItems || []).length
-      }) +
+      }, _gpSummaryV2(slotEl, props) ? false : true) +
       bodyHtml +
       /* The Packed Items Summary dialog, built by the SAME seam the interactive
          card uses. It has to exist on THIS card too: the `Summary` shortcut opens
