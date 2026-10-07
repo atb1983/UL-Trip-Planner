@@ -779,13 +779,15 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
   assert.doesNotMatch(html, /Departs/, 'a departure countdown means nothing mid-trip');
   assert.doesNotMatch(html, /br-micro-radar/, 'no pillar radar on trail');
   assert.doesNotMatch(html, /br-tp-pct/, 'no readiness percentage on trail');
-  assert.match(html, /br-ot-pre/, 'pre-trip checks are demoted to one quiet line');
+  assert.doesNotMatch(html, /br-ot-pre/,
+    'the pre-trip checks line is hidden while the trip is active');
 });
 
-// User report: the demoted line read "1 pre-trip checks still open" — wrong
-// grammar AND no way to tell what was outstanding. The verdict now carries the
-// open pillars themselves, so the line names them.
-test('TripDialerCompanionCard: the on-trail line names the one open check', () => {
+// User request: once the trip is ACTIVE the pre-trip checks line is hidden —
+// "1 pre-trip check still open — 0 of 3 gear packed" is pre-trip news reading
+// as scolding mid-trip. The verdict still computes and names what is open (the
+// Trip Dialer panel owns readiness); the on-trail card never renders the line.
+test('TripDialerCompanionCard: the on-trail card hides the pre-trip checks line', () => {
   const w = onTrailWindow();
   const env = {
     ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(),
@@ -793,17 +795,18 @@ test('TripDialerCompanionCard: the on-trail line names the one open check', () =
   };
   const verdict = withWindow(w, () => computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env));
   assert.deepEqual(verdict.open.map((p) => p.key), ['weather'],
-    'the verdict names WHICH checks are open, in blocker priority order');
+    'the verdict still names WHICH checks are open, for the Trip Dialer');
 
   const html = withWindow(w, () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', env,
   }));
-  assert.match(html, /1 pre-trip check still open — Review the weather warnings/,
-    'the single open check is named, in the singular');
-  assert.doesNotMatch(html, /1 pre-trip checks/, 'the plural copy never ships for one check');
+  assert.doesNotMatch(html, /br-ot-pre/,
+    'no pre-trip checks line renders while the trip is active');
+  assert.doesNotMatch(html, /pre-trip check/,
+    'and none of the pre-trip copy leaks into the on-trail card');
 });
 
-test('TripDialerCompanionCard: several open checks are listed, then counted', () => {
+test('TripDialerCompanionCard: several open checks stay off the on-trail card', () => {
   const w = onTrailWindow({ localStorage: mkLocalStorage({}) });
   const env = {
     ...FULL_ENV, emergencyContact: { name: '', phone: '' },
@@ -813,17 +816,17 @@ test('TripDialerCompanionCard: several open checks are listed, then counted', ()
   const html = withWindow(w, () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', env,
   }));
-  assert.match(html, /2 pre-trip checks still open — Review the weather warnings · Set an emergency contact/,
-    'both open checks are named, in priority order');
+  assert.doesNotMatch(html, /pre-trip check/,
+    'two open checks render no pre-trip line while the trip is active');
 
-  // A third outstanding check: the quiet line names two and counts the rest
-  // (the card itself opens the Trip Dialer, which owns the readiness list).
+  // A third outstanding check (gear still unpacked): still nothing rendered —
+  // the card itself opens the Trip Dialer, which owns the readiness list.
   const htmlThree = withWindow(w, () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT }, gear: { packed: 0, total: 2 }, phase: 'active',
     env: { ...env, gearNeedsConfirm: false },
   }));
-  assert.match(htmlThree, /3 pre-trip checks still open — Review the weather warnings · 0 of 2 gear packed · \+1 more/,
-    'a third open check is counted, not dumped into the one quiet line');
+  assert.doesNotMatch(htmlThree, /pre-trip check/,
+    'and the three-open-check case ("0 of 2 gear packed") never ships mid-trip either');
 });
 
 test('TripDialerCompanionCard: the destructive start-date blocker cannot appear on trail', () => {
