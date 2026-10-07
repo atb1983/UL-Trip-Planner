@@ -2188,4 +2188,4 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     return html;
   }
 
-export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml, _buildPackedItemsListHtml };
+export { _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml, _buildPackedItemsListHtml, _hexA };
