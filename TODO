@@ -2,7 +2,7 @@
 
 - [x] Improve Active Trip status hero layout — vertically center the left block (big clock + sub) against the return window block
 - [ ] Briefing 2x2 cell grid — Now / Water / SOS cells plus a Pre-trip checks cell
-- [ ] Timer mini preview — keep label in a fixed-width position so "Elapsed" doesn't shift as the timer digits change
+- [x] Timer mini preview — keep label in a fixed-width position so "Elapsed" doesn't shift as the timer digits change ✅ COMMITTED
 - [x] Remove the `✏️ Edit pack list` shortcut button from the Gear Pack v2 shortcuts row ✅ COMMITTED
 - [ ] Gear checklist quick view — a non-embedded list of packed/unpacked items grouped by category + subcategory, with icons
-- [ ] Add "Confirm Pack & Continue" option to the "Start with an unconfirmed gear pack?" dialog
+- [x] Add "Confirm Pack & Continue" option to the "Start with an unconfirmed gear pack?" dialog ✅ COMMITTED
