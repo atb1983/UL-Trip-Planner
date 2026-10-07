@@ -1052,7 +1052,7 @@ async function runTests() {
       ['Cook & Hydration', 'Filter', 'Water Filter'],
       ['Cook & Hydration', 'Bottle', 'Collapsible Bottle'],
       ['Cook & Hydration', 'Hydration', 'Water Carry 0.7L'],
-      ['Cook & Hydration', 'Nutrition', 'Food Rations 0.19kg'],
+      ['Cook & Hydration', 'Food', 'Food Rations 0.19kg'],
       ['Cook & Hydration', 'Food', 'Freeze-Dried Meal'],
       ['Essentials', 'Pack', 'Backpack 30L'],
       ['Essentials', 'Navigation', 'Map & Compass'],

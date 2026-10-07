@@ -13091,8 +13091,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'Food Rations renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,
       'the Water Carry row captions itself from its sub, not the accessory fallback');
-    t.assert(foodRow.indexOf('gp-sub">Nutrition<') !== -1,
-      '...and the Food Rations row reads Nutrition');
+    t.assert(foodRow.indexOf('gp-sub">Food<') !== -1,
+      '...and the Food Rations row reads Food');
     t.assert(waterRow.indexOf('data-gp-layer="bottle"') !== -1,
       'the strip wears the layer its own sub classifies to (bottle), not accessory');
     t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,

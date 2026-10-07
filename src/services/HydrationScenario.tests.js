@@ -191,7 +191,7 @@ function assert(condition, message) {
   assert(water.subcategory === 'Cook & Hydration>Hydration', 'water row files under Cook & Hydration>Hydration');
   const food = rows[1];
   assert(food.name === 'Food Rations 0.30kg' && food.weight === 300, 'food row mirrors the kg');
-  assert(food.subcategory === 'Cook & Hydration>Nutrition', 'food row files under Cook & Hydration>Nutrition');
+  assert(food.subcategory === 'Cook & Hydration>Food', 'food row files under Cook & Hydration>Food');
   const tabs = rows[2];
   assert(tabs.name === 'Electrolyte Tabs x6' && tabs.weight === 30, 'electrolytes row = tabs * 5 g');
   assert(tabs.subcategory === 'Cook & Hydration>Hydration', 'electrolytes file with the water row (same derived family)');
