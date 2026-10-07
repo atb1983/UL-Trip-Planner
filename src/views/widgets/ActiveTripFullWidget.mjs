@@ -762,6 +762,7 @@ function _injectActiveTripStyles() {
     // Touch floor: this is the only control the audit offers, and it is offered
     // on a phone one-handed while the pack is on.
     '@media (max-width:720px),(pointer:coarse){.atf-dw-toggle{min-height:44px;padding:6px 12px;}} ' +
+    '@media (max-width:460px){.atf-status-hero{flex-wrap:wrap;}.atf-status-window{margin-left:0;align-items:center;width:100%;max-width:100%;}} ' +
     // Gear Pack v2 styles (active trip — status-first, max-height scroll, no optimize btn)
     // The card is as tall as its list, and the PANE scrolls (`.atf-body` already
     // carries `overflow-y:auto`). It used to cap itself at 420px and clip: with a
@@ -890,11 +891,11 @@ function _injectActiveTripStyles() {
     // Trip Status summary (user request): pre-deploy shows the countdown +
     // itinerary meta; live shows elapsed time, next waypoint, route and
     // hydration summaries — the widget reads as a real mission status.
-    '.atf-status-hero { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
-    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:18px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; }' +
-    '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; }' +
+    '.atf-status-hero { display:flex; align-items:center; gap:14px; flex-wrap:nowrap; }' +
+    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:18px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; flex-shrink:0; }' +
+    '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; white-space:nowrap; }' +
     '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
-    '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:132px; max-width:200px; }' +
+    '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:138px; max-width:208px; }' +
     '.atf-status-ret { font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
     '.atf-status-ret b { color:#fff; font-family:var(--font-mono, monospace); font-weight:800; }' +
     '.atf-status-bar { width:100%; height:6px; border-radius:99px; background:rgba(255,255,255,0.10); overflow:hidden; }' +
