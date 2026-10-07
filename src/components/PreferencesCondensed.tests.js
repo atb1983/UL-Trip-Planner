@@ -507,4 +507,52 @@ checkPresent(renderer, "_t('preferences.tier.basic', 'Basic')", 'condensed hero 
   checkPresent(spanishDictionary, marker, 'Spanish quick-jump chrome translations');
 });
 
+// ── Night mode: Off / On / Auto (user request) ─────────────────────────
+// Preferences carries the same three states the footer cycle button walks,
+// through the shell's single-writer seam (globalGetNightMode /
+// globalSetNightMode, owned by ChromeMounts). These pins cover the tile
+// markup, the routing, the accent-scoped segment rule, both locales, and
+// the two-layer night token block in index-shell.html: surfaces darken for
+// everyone, while the red identity applies ONLY when no color tint is
+// chosen — a tinted night keeps the tint's hue (never writes the key here).
+checkPresent(component, "data-night-pref=\"' + o[0] + '\"", 'night tile renders data-night-pref per state');
+checkPresent(component, "['off', '☀️', 'preferences.nightMode.off', 'Off']", 'night tile Off segment');
+checkPresent(component, "['on', '🌙', 'preferences.nightMode.on', 'On']", 'night tile On segment');
+checkPresent(component, "['auto', '🌇', 'preferences.nightMode.auto', 'Auto']", 'night tile Auto segment');
+checkPresent(component, 'class="pref-tile-segmented pref-night-seg"', 'night segments reuse the segmented primitive');
+checkPresent(component, 'aria-label="Night mode"', 'night segment group carries an accessible name');
+checkPresent(component, 'window.globalGetNightMode()', 'night tile reads through the shell seam');
+checkPresent(component, 'window.globalSetNightMode(mode)', 'night tile writes through the ONE shell writer');
+checkPresent(component, '.pref-night-seg .pref-seg-btn.active {', 'night segments are accent-scoped (not the fixed cyan)');
+checkAbsent(component, "localStorage.setItem('td_night_mode'", 'Preferences never writes the night key directly (single writer)');
+checkAbsent(component, "localStorage.getItem('td_night_mode'", 'Preferences never reads the night key directly (single writer)');
+// index-shell.html — layer 1 (universal surfaces) + layer 2 (no-tint red).
+checkPresent(shell, 'html[data-night-mode]:not([data-color-tint])', 'night red identity is scoped to no-tint');
+checkPresent(shell, 'html[data-night-mode][data-color-tint="default"]', 'the default tint counts as no tint for night');
+checkPresent(shell, '--text-tertiary: #ef4444', 'night tertiary meets AA on near-black');
+checkAbsent(shell, '--text-tertiary: #b91c1c', 'the AA-failing night tertiary is gone');
+checkPresent(shell, '--shell-chroma: var(--accent, #ef4444)', 'shell chrome follows the (possibly tinted) accent');
+checkPresent(shell, ':where(html.night-mode-anim', 'theme cross-fade is zero-specificity (element rules win)');
+if (!/@media \(prefers-reduced-motion: no-preference\) \{\s*:where\(html\.night-mode-anim/.test(shell)) {
+  throw new Error('night cross-fade is not wrapped in the reduced-motion guard');
+}
+checks += 1;
+checkPresent(shell, 'html[data-night-mode] img { filter: brightness(0.92)', 'photos dim at night');
+checkPresent(shell, 'html[data-night-mode] canvas { filter: brightness(0.88)', 'chart canvases dim at night');
+checkPresent(shell, 'html[data-night-mode] .td-svg-backdrop-layer { filter: brightness(0.72)', 'SVG backdrops dim at night');
+checkPresent(shell, "nmv === 'auto' && (function () {", 'pre-paint boot mirrors the auto clock window');
+checkPresent(shell, "nmMeta.setAttribute('content', '#050507')", 'pre-paint boot flips theme-color to night black');
+[
+  "'shell.footer.nightMode.on':",
+  "'shell.footer.nightMode.auto':",
+  "'preferences.nightMode':",
+  "'preferences.nightMode.desc':",
+  "'preferences.nightMode.off':",
+  "'preferences.nightMode.on':",
+  "'preferences.nightMode.auto':"
+].forEach((marker) => {
+  checkPresent(englishDictionary, marker, 'English night-mode translations');
+  checkPresent(spanishDictionary, marker, 'Spanish night-mode translations');
+});
+
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

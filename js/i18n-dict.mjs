@@ -761,6 +761,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.sidebar.buttons': 'Sidebar buttons',
     'preferences.colorTint': 'Theme',
     'preferences.colorTint.desc': 'Choose a background color tint for the app.',
+    'preferences.nightMode': 'Night mode',
+    'preferences.nightMode.desc': 'Dim the app for night viewing. Auto turns it on at sunset and off at sunrise.',
+    'preferences.nightMode.off': 'Off',
+    'preferences.nightMode.on': 'On',
+    'preferences.nightMode.auto': 'Auto',
     'preferences.offlineSupport': 'Offline Support',
     'preferences.offlineSupport.desc': 'Allow the app to cache maps, forecasts and data for use without a connection.',
     // ── Theme picker (ColorTintPanel) — full picker localization ──
@@ -2825,9 +2830,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.degraded': 'Degraded',
     'shell.footer.datetimeTitle': 'Tap to switch 12h / 24h',
     'shell.footer.datetimeAria': 'Current date and time — tap to switch 12h / 24h',
-    // Shell footer — night-mode moon toggle (ChromeMounts.mjs): flips the
-    // app into a dark + red low-glare theme.
+    // Shell footer — night-mode cycle button (ChromeMounts.mjs): off →
+    // on → auto → off; each state labels the button. The base key is the
+    // off-state label (unchanged from the original binary toggle).
     'shell.footer.nightMode': 'Night mode',
+    'shell.footer.nightMode.on': 'Night mode — on',
+    'shell.footer.nightMode.auto': 'Night mode — auto, on at sunset',
     // Command palette (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
     'shell.cmd.title': 'Command palette',
     'shell.cmd.placeholder': 'Search trips, panels, actions…',
@@ -7231,6 +7239,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.sidebar.buttons': 'Botones de la barra lateral',
     'preferences.colorTint': 'Tema',
     'preferences.colorTint.desc': 'Elige un tinte de color de fondo para la aplicación.',
+    'preferences.nightMode': 'Modo nocturno',
+    'preferences.nightMode.desc': 'Atenúa la aplicación para ver de noche. Automático la activa al atardecer y la desactiva al amanecer.',
+    'preferences.nightMode.off': 'Apagado',
+    'preferences.nightMode.on': 'Activo',
+    'preferences.nightMode.auto': 'Automático',
     'preferences.offlineSupport': 'Soporte sin conexión',
     'preferences.offlineSupport.desc': 'Permitir que la app almacene mapas, pronósticos y datos para usar sin conexión.',
     // ── Selector de tema (ColorTintPanel) — localización completa ──
@@ -9187,8 +9200,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.degraded': 'Degradado',
     'shell.footer.datetimeTitle': 'Tocar para alternar 12h / 24h',
     'shell.footer.datetimeAria': 'Fecha y hora actuales — tocar para alternar 12h / 24h',
-    // Barra inferior: botón luna de modo nocturno (ChromeMounts.mjs).
+    // Barra inferior: botón luna de modo nocturno (ChromeMounts.mjs) —
+    // ciclo apagado → activo → automático → apagado; la clave base es la
+    // etiqueta del estado apagado.
     'shell.footer.nightMode': 'Modo nocturno',
+    'shell.footer.nightMode.on': 'Modo nocturno — activado',
+    'shell.footer.nightMode.auto': 'Modo nocturno — automático, al atardecer',
     // Shell offline gate — banner de modo sin conexión (src/shell/chrome/OfflineGate.mjs)
     'shell.offline.title': 'Sin conexión',
     'shell.offline.bannerMsg': 'Modo sin conexión de solo lectura: mostrando datos en caché y borradores locales. Los cambios se guardan en este dispositivo y se suben cuando te reconectes.',
