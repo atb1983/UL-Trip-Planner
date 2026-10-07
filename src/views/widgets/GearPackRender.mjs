@@ -1756,7 +1756,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             }) +
           '</div>' +
         '</div>';
-        if (gSub) {
+        // Derived hydration/nutrition rows (Water Carry, Electrolyte Tabs,
+        // Food Rations) render as individual gp-item rows — same flat style
+        // as missing recommendation rows — instead of being grouped under a
+        // gp-sub-sec wrapper. The subcategory caption stays on each row via
+        // the gp-sub span, so the info is not lost; it just does not push
+        // the list into a nested sub-section box.
+        if (g._derivedHydration) {
+          flatRows += gRowHtml;
+        } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
           subBuckets[gSub].items += gRowHtml;
           subBuckets[gSub].itemsN++;
