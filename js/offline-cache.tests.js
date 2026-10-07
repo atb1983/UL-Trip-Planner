@@ -229,8 +229,8 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
 // activate's sweep purges entries the current worker cannot serve correctly
 // (e.g. the tile entries written before the sw.js response-rebuild fix).
 t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
-  assert.strictEqual(OC.CACHE_VERSION, '2026-09-15');
-  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-09-15');
+  assert.strictEqual(OC.CACHE_VERSION, '2026-10-07');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-10-07');
   assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
 });
 
