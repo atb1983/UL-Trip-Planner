@@ -828,19 +828,13 @@
   })();
 
   // ── Group-by (Category / Subcategory / Activity) support ──────────
-  // Activity grouping/filtering is gated on the activities customization
-  // plugin (same contract as tdIsPluginEnabled('activities') in the
-  // TripDesigner). Mirrors the inspiration widget's capability check.
-  function _activitiesEnabled() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.tdIsPluginEnabled === 'function') {
-        return !!window.tdIsPluginEnabled('activities');
-      }
-      return (typeof window !== 'undefined' && window.localStorage)
-        ? window.localStorage.getItem('plugin_activities') !== 'false'
-        : true;
-    } catch (_) { return true; }
-  }
+  // Activity grouping/filtering is DYNAMIC BY CONTENT (user request): the
+  // filter chips and the ⋯ Group by ▸ Activity toggle follow what the closet
+  // ACTUALLY CONTAINS, not the activities-customization plugin switch. A
+  // plugin-off closet that already carries tagged items still offers its
+  // activities; a closet with no tagged items shows neither chips nor the
+  // grouping entry. (The plugin gate used to decide this — it was redundant
+  // when the closet was empty of tags and wrong when it wasn't.)
 
   // Multi-value token extractors (subcategory is ';'-joined; bestForActivity
   // may be ';'-joined too). Returned in storage order, de-duped, non-empty.
@@ -1623,6 +1617,28 @@
     var items = _readItems();
     var totalItems = items.length;
 
+    // Activity vocabulary, derived from CONTENT (computed once here so both
+    // the hero's ⋯ Group by ▸ Activity toggle and the toolbar's filter chips
+    // agree on it). Every item counts into actBuckets; untagged items fall
+    // into the 'any' pseudo-bucket, which is counted but never offered as a
+    // chip (see the chips block below). actSelectable = the activities that
+    // at least one item actually carries — i.e. what the chips row shows
+    // beyond the default "All Activities" chip, and the condition for
+    // offering activity grouping at all.
+    var actBuckets = {};
+    for (var _ai = 0; _ai < items.length; _ai++) {
+      var _toks = _actTokens(items[_ai].bestForActivity);
+      if (!_toks.length) _toks = ['any'];
+      for (var _at = 0; _at < _toks.length; _at++) {
+        actBuckets[_toks[_at]] = (actBuckets[_toks[_at]] || 0) + 1;
+      }
+    }
+    var actKeys = Object.keys(actBuckets).sort(function (a, b) {
+      if (a === 'any') return 1; if (b === 'any') return -1;
+      return (actBuckets[b] || 0) - (actBuckets[a] || 0);
+    });
+    var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
+
     var packWeight = 0, wornWeight = 0, consumableWeight = 0;
     var categories = {}, categoryWeight = {};
     for (var i = 0; i < items.length; i++) {
@@ -1872,7 +1888,7 @@
         + '<div class="ov-row">'
         + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
         + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '">' + _t('panel.gearCloset.subcategory', '🏷️ Subcategory') + '</button>'
-        + (_activitiesEnabled() ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">' + _t('panel.gearCloset.activity', '🏃 Activity') + '</button>' : '')
+        + (actSelectable.length ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">' + _t('panel.gearCloset.activity', '🏃 Activity') + '</button>' : '')
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
@@ -1928,60 +1944,46 @@
       }
       html += '</div></div>';
 
-      // Activity filter chips (only when activities customization is on) —
-      // MERGED into the toolbar ribbon (user request: match the Gear
-      // Optimizer's gop-act-row, one toolbar instead of a third stacked row).
-      // Each chip carries the raw activity token; cards/rows carry the
-      // joined bestForActivity tokens in data-activity for multi-match.
+      // Activity filter chips — DYNAMIC BY CONTENT, MERGED into the toolbar
+      // ribbon (user request: match the Gear Optimizer's gop-act-row, one
+      // toolbar instead of a third stacked row). The chips row renders iff
+      // the closet carries at least one tagged activity (actSelectable,
+      // computed at the top of _buildHtml) — the activities-customization
+      // plugin no longer gates it. Each chip carries the raw activity token;
+      // cards/rows carry the joined bestForActivity tokens in data-activity
+      // for multi-match.
       var actChipsHtml = '';
-      if (_activitiesEnabled()) {
-        var actBuckets = {};
-        for (var _ai = 0; _ai < items.length; _ai++) {
-          var _toks = _actTokens(items[_ai].bestForActivity);
-          if (!_toks.length) _toks = ['any'];
-          for (var _at = 0; _at < _toks.length; _at++) {
-            actBuckets[_toks[_at]] = (actBuckets[_toks[_at]] || 0) + 1;
-          }
+      if (actSelectable.length) {
+        // "Any Activity" is NOT offered as a filter chip. It is the pseudo-
+        // bucket for items carrying no activity tag at all, not an activity
+        // the user picks, and "All Activities" already reaches those items
+        // (user request: hide it).
+        //
+        // It was also a filter that could not work. No card carries that
+        // token: `_actDataAttr` returns the joined `bestForActivity` tokens,
+        // which is EMPTY for an untagged item, and the 'any' fallback at the
+        // top of _buildHtml exists only to COUNT the bucket for this chip.
+        // So selecting the chip matched nothing (`(';' + '' + ';')` never
+        // contains ';any;') and the list went empty behind a chip labelled
+        // with a non-zero count. Those items are reachable through "All
+        // Activities", so withdrawing the chip removes no capability.
+        //
+        // No invisible filter can be left behind either: `_snapshotFilters`
+        // reads the token off the LIVE `.gc-chip.active[data-activity]`, and
+        // the activity filter is never persisted, so a token with no chip
+        // can never be re-applied.
+        // Each activity chip carries its OWN hue (--act-c from GearKit's
+        // ACT_BASE_COLORS) so the border + bottom bar are activity-colored,
+        // not one shared accent. "All Activities" stays green.
+        actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
+          + '<button type="button" class="gc-chip active" data-activity="all" style="--act-c:#10b981">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+        for (var _ak = 0; _ak < actSelectable.length; _ak++) {
+          var _akTok = actSelectable[_ak];
+          var _akCol = _actColorFor(_akTok);
+          var _akStyle = _akCol ? ' style="--act-c:' + _esc(_akCol) + '"' : '';
+          actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '"' + _akStyle + '>' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
         }
-        var actKeys = Object.keys(actBuckets).sort(function (a, b) {
-          if (a === 'any') return 1; if (b === 'any') return -1;
-          return (actBuckets[b] || 0) - (actBuckets[a] || 0);
-        });
-        if (actKeys.length) {
-          // "Any Activity" is NOT offered as a filter chip. It is the pseudo-
-          // bucket for items carrying no activity tag at all, not an activity
-          // the user picks, and "All Activities" already reaches those items
-          // (user request: hide it).
-          //
-          // It was also a filter that could not work. No card carries that
-          // token: `_actDataAttr` returns the joined `bestForActivity` tokens,
-          // which is EMPTY for an untagged item, and the fallback to 'any'
-          // above exists only to COUNT the bucket for this chip. So selecting
-          // the chip matched nothing (`(';' + '' + ';')` never contains
-          // ';any;') and the list went empty behind a chip labelled with a
-          // non-zero count. Those items are reachable through "All
-          // Activities", so withdrawing the chip removes no capability.
-          //
-          // No invisible filter can be left behind either: `_snapshotFilters`
-          // reads the token off the LIVE `.gc-chip.active[data-activity]`, and
-          // the activity filter is never persisted, so a token with no chip
-          // can never be re-applied.
-          var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
-          // Each activity chip carries its OWN hue (--act-c from GearKit's
-          // ACT_BASE_COLORS) so the border + bottom bar are activity-colored,
-          // not one shared accent. "All Activities" stays green.
-          if (actSelectable.length) {
-            actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
-              + '<button type="button" class="gc-chip active" data-activity="all" style="--act-c:#10b981">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
-            for (var _ak = 0; _ak < actSelectable.length; _ak++) {
-              var _akTok = actSelectable[_ak];
-              var _akCol = _actColorFor(_akTok);
-              var _akStyle = _akCol ? ' style="--act-c:' + _esc(_akCol) + '"' : '';
-              actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '"' + _akStyle + '>' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
-            }
-            actChipsHtml += '</div>';
-          }
-        }
+        actChipsHtml += '</div>';
       }
 
       // Search bar — canonical search component (same structure as

@@ -4943,6 +4943,77 @@ async function runTests() {
       'filtered view (category + activity + search) is re-applied after re-mount (got ' + visibleCards('.vis-card') + ')');
   });
 
+  // ─── GearClosetPanel activity chips are DYNAMIC BY CONTENT ─────────────
+  // User request: the activity chips — and the ⋯ Group by ▸ Activity toggle —
+  // follow what the closet actually CONTAINS, not the activities
+  // customization plugin switch. No item tagged cycling → no cycling chip;
+  // nothing tagged at all → no chips row AND no Activity grouping entry;
+  // plugin OFF but the closet already carries tags → both still show.
+  await tester.group('GearClosetPanel: activity chips + group toggle follow closet content', (t) => {
+    const mountWith = (mocks) => {
+      const win = loadPanel('GearClosetPanel.mjs', mocks);
+      const slot = win.document.createElement('div');
+      win.document.body.appendChild(slot);
+      win.GearClosetPanel.mount(slot);
+      return slot;
+    };
+    const chipTokens = (slot) => {
+      const row = slot.querySelector('#gc-act-chips');
+      if (!row) return null;
+      return Array.prototype.slice.call(row.querySelectorAll('.gc-chip'))
+        .map((c) => c.getAttribute('data-activity'));
+    };
+
+    // 1. Only the activities at least one item actually carries get a chip.
+    const slotTagged = mountWith({
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+        { id: '2', name: 'Poles', weight: 400, category: 'Accessories', bestForActivity: 'walk' },
+        { id: '3', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳' },
+      ],
+    });
+    const tokens = chipTokens(slotTagged);
+    t.assert(Array.isArray(tokens), 'chip row renders from content alone');
+    t.assert(tokens.indexOf('hiking') !== -1 && tokens.indexOf('walk') !== -1,
+      'every activity the closet carries gets a chip (got ' + tokens + ')');
+    t.assert(tokens.indexOf('running') === -1 && tokens.indexOf('cycling') === -1,
+      'no chip for an activity no item carries (got ' + tokens + ')');
+    t.assert(tokens.indexOf('any') === -1,
+      'the untagged pseudo-bucket is counted but never offered as a chip');
+    t.assert(!!slotTagged.querySelector('.gc-group-act'),
+      'the ⋯ Group by ▸ Activity toggle shows when the closet has activities');
+
+    // 2. Nothing tagged → no chips row AND no Activity grouping entry
+    //    (default sandbox: the activities plugin is ON — content decides).
+    const slotBare = mountWith({
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺' },
+        { id: '2', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳' },
+      ],
+    });
+    t.assert(chipTokens(slotBare) === null,
+      'no activity chip row when no item carries an activity');
+    t.assert(!slotBare.querySelector('.gc-group-act'),
+      'no Activity grouping toggle when no item carries an activity');
+
+    // 3. Activities customization plugin OFF: content still wins — a closet
+    //    that already carries tags keeps its chips and its grouping entry.
+    const slotOff = mountWith({
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+      ],
+      localStorage: {
+        getItem: (k) => (k === 'plugin_activities' ? 'false' : null),
+        setItem: () => {}, removeItem: () => {}, clear: () => {},
+      },
+    });
+    t.assert(Array.isArray(chipTokens(slotOff))
+      && chipTokens(slotOff).indexOf('hiking') !== -1,
+      'chips still render with the plugin off when items are tagged');
+    t.assert(!!slotOff.querySelector('.gc-group-act'),
+      'the Activity grouping toggle is still offered with the plugin off when items are tagged');
+  });
+
   // ─── GearClosetPanel table inline editing ────────────────────────
   // The table's Name / Brand / Weight values themselves are the edit
   // controls (user choice: no pencil — a dotted underline on hover signals
