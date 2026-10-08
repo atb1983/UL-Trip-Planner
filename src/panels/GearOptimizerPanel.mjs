@@ -6101,7 +6101,8 @@
     var name = String((it && it.name) || (raw && raw.name) || '');
     try {
       var GLC = (typeof window !== 'undefined') ? window.GearLogicCore : null;
-      var said = (GLC && typeof GLC.itemCountsAs === 'function') ? GLC.itemCountsAs(raw || it || {}) : '';
+      var probe = (raw || it) || {}; /* documented `) || {}` call-result guard */
+      var said = (GLC && typeof GLC.itemCountsAs === 'function') ? GLC.itemCountsAs(probe) : '';
       if (said === 'worn' || said === 'consumable' || said === 'carry') return said;
     } catch (_) { /* no services bridge → vocabulary below */ }
     try {

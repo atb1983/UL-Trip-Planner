@@ -1941,7 +1941,6 @@ function globalMountTopbar(container) {
         var cached = (typeof window.__userIdentity === 'object' && window.__userIdentity &&
           (window.__userIdentity.displayName || window.__userIdentity.name || window.__userIdentity.email))
           ? window.__userIdentity : null;
-        var cached = _cachedId || null;
         if (!cached && typeof window.globalUpdateUserInfo === 'function') {
           try {
             const maybePromise = window.globalUpdateUserInfo();
