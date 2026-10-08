@@ -201,16 +201,6 @@ export function openTripDesigner() {
   }
 }
 
-// Resume the most recent saved draft in the Trip Designer (mirrors the
-// dashboard hero "Resume Draft" dropdown action).
-export function openResumeDraft() {
-  if (typeof window === 'undefined') return;
-  try { window.__tdResumePending = true; } catch (_) { /* non-fatal */ }
-  if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-    window.globalShellMode.set('designing');
-  }
-}
-
 // The Celestial Outlook FULL view is the single sky surface for the retired
 // dedicated panel, so every route into it escalates: the inspector's fullscreen
 // mount, then the condensed panel marked fullscreen, then the widget full panel.
@@ -261,10 +251,25 @@ function _win() {
   return (typeof window !== 'undefined' && window) || {};
 }
 
+// Resume the LIVE trip: flip the shell to deployed (a live trip is a canvas,
+// not a panel), falling back to the Active Trip panel when the shell seam is
+// absent. Shared by the ACTIVE TRIP card AND the draft card's Continue
+// Planning — both resume the trip rather than opening the Trip Designer (the
+// designer stays the hero's own "Resume Draft" path).
+function resumeLiveTrip() {
+  return _mountFirst([
+    function () { return _win().globalShellMode && _win().globalShellMode.set('deployed'); },
+    function () { return _win().globalShowPanel && _win().globalShowPanel('activetrip'); },
+  ]);
+}
+
 export const DASHBOARD_ADVISOR_RULES = {
   draft_in_progress: {
     tag: 'TRIP DRAFT', heading: 'Trip Draft in Progress',
-    open: function () { openResumeDraft(); },
+    // Continue Planning resumes the trip (deployed), NOT the Trip Designer —
+    // the hero already owns Resume Draft → designer, so this card no longer
+    // duplicates that route (user request).
+    open: function () { return resumeLiveTrip(); },
   },
   all_set_ready: {
     tag: 'ALL SET', heading: 'Ready for Your Next Trip',
@@ -278,14 +283,7 @@ export const DASHBOARD_ADVISOR_RULES = {
   },
   active_trip_inprogress: {
     tag: 'ACTIVE TRIP', heading: 'Trip is Live',
-    open: function () {
-      // The shell mode is the real route (a live trip is a canvas, not a
-      // panel); the panel is the fallback when the shell seam is absent.
-      return _mountFirst([
-        function () { return _win().globalShellMode && _win().globalShellMode.set('deployed'); },
-        function () { return _win().globalShowPanel && _win().globalShowPanel('activetrip'); },
-      ]);
-    },
+    open: function () { return resumeLiveTrip(); },
   },
   no_home_location: {
     tag: 'SETUP BASE', heading: 'No Home Location',
