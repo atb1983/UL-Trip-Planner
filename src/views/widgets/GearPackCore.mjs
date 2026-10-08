@@ -3822,10 +3822,11 @@ function _scanTripTemps(dayArr, draft) {
     // Consumed is tried before worn: a name cannot be both, and `food` is the
     // more specific of the two claims.
     if (_isConsumedLayer(name)) return 'consumable';
+    if (item && _catOfItem(item) === 'Sleep') return 'carry';
     if (item) {
       // An item that already carries its resolved layer (a ghost, an engine
       // recommendation) is asked for it directly. Otherwise `_layer` is asked
-      // to derive it, from the SAME name this row is keyed by \u2014 the pack
+      // to derive it, from the SAME name this row is keyed by — the pack
       // stores owned rows as `_name`, which `_layer` cannot read on its own, so
       // a name-less probe would fall to its `accessory` default and call a
       // Tent worn.
