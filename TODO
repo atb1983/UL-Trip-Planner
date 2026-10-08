@@ -1,22 +1,19 @@
 # DONE — topbar identity cold-start (commit: Topbar identity cold-start gate runs again)
 - sometimes this is not loading the user name or avatar
 
-# DONE — Live Conditions day tabs (commit: A selected trip day keeps its own hourly forecast)
-- <div class="atf-card atf-cond-detail-collapsed" ...> D2 doesn't show any forecast
 
-# DONE — Active Trip gear pane ordering (commit: Active Trip gear pane reads the checklist's category order, one group per category)
+
+Active Trip gear pane ordering (commit: Active Trip gear pane reads the checklist's category order, one group per category)
 - the atf gear pane is not sorted in the order we have it in the gear checklist with the category and subcategory order
 
-# DONE — Dead weight list (commit: Dead weight rows show the item's own icon and a read-only popover)
+ Dead weight list (commit: Dead weight rows show the item's own icon and a read-only popover)
 - gear checklist->dead weight list doesn't show the right icons for the items. just default ones
 - gear checklist->dead weight list clicking on an item shows the + add to pack button — hide it (and the full details buttons)
 
-# DONE — Edit Pack header buttons + item popover (commit: Item popover states its Counts-As; Edit Pack header buttons renamed)
-- rename "Pack Load Map" to "How to Pack"
-- rename "Summary" to "View summary"
+ Edit Pack header buttons + item popover (commit: Item popover states its Counts-As; Edit Pack header buttons renamed)
 - gear item detail popover (gop-chip-pop) should show the item type: worn / carry / consumable
 
-# DONE — gp-filter-bar styling (designed slate pill backdrop + scroll-port height fix, pinned in GearPackWidget.tests.js audit 9.1q)
+— gp-filter-bar styling (designed slate pill backdrop + scroll-port height fix, pinned in GearPackWidget.tests.js audit 9.1q)
 - fix the class="gp-filter-bar" the style/bg feels disconnected and the height is too much
 
 # OPEN
