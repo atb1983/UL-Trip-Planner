@@ -1456,8 +1456,8 @@ async function runTests() {
 
     t.assert(sleep.some((m) => (m.name || m._name) === 'Light Sleeping Pad'),
       'Sleep recommends the shared Light Sleeping Pad for a mild overnight');
-    t.assert(sleep.some((m) => (m.name || m._name) === 'Summer Quilt'),
-      'Sleep recommends the shared Summer Quilt for a mild overnight');
+    t.assert(sleep.some((m) => (m.name || m._name) === 'Down Quilt'),
+      'Sleep recommends the shared Down Quilt for a mild overnight (10 °C is the 8–12 °C band)');
     t.assert(sleep.some((m) => (m.name || m._name) === 'Sleep Mask / Earplugs'),
       'Sleep recommends the shared Sleep Mask / Earplugs accessories row');
     t.assert(shelter.some((m) => (m.name || m._name) === 'UL Trekking Pole Tent'),

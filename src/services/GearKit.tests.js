@@ -324,12 +324,42 @@ function run() {
   // User report: "for the sleep we also need to recommend some clothing and
   // a pad if applicable." pad + bag are base-required at every band
   // (LAYER_SETS), so both must ship suggestions across the whole range —
-  // the cold Xtherm/Down Quilt plus a light pad + summer quilt for
-  // mild/warm — and sleep clothing (merino top/leggings cold, light tee /
-  // shorts warm) fills the top/bottom columns.
+  // the cold Xtherm + Down Sleeping Bag, the Down Quilt for the 5–15 °C
+  // middle, the Summer Quilt above it — and sleep clothing (merino
+  // top/leggings cold, light tee / shorts warm) fills the top/bottom columns.
+  //
+  // The bag ladder is pinned band-by-band rather than as a shape, because the
+  // defect it exists for was a SHAPE-shaped one: every cold trip was told to
+  // carry a 560 g quilt rated to freezing. Measured across the whole grid, so a
+  // row that stops being the band answer cannot hide behind another row that
+  // also claims `bag`.
+  const SLEEP_BAG_BY_BAND = {
+    lt0: 'Down Sleeping Bag',
+    range0_2: 'Down Sleeping Bag',
+    range2_5: 'Down Sleeping Bag',
+    range5_8: 'Down Quilt',
+    range8_12: 'Down Quilt',
+    range12_15: 'Down Quilt',
+    range15_18: 'Summer Quilt',
+    gt18: 'Summer Quilt'
+  };
+  for (const band of k.TEMPS.map((t) => t.key)) {
+    const bags = k.suggestFor('Sleep', band, 'any', 'recommended', 'overnight')
+      .filter((s) => s.layer === 'bag').map((s) => s.name);
+    assert.equal(JSON.stringify(bags), JSON.stringify([SLEEP_BAG_BY_BAND[band]]),
+      `${band} sleep bag is the expected one, and only one (got ${JSON.stringify(bags)})`);
+  }
+  // The weights must keep descending with the warmth, or the ladder is decorative.
+  const bagWeight = (name) => parseInt(String(
+    k.SUGGEST.Sleep.find((s) => s.name === name).wt), 10);
+  assert.ok(bagWeight('Down Sleeping Bag') > bagWeight('Down Quilt')
+    && bagWeight('Down Quilt') > bagWeight('Summer Quilt'),
+    'the sleep bag/quilt/summer-quilt weights descend with the warmth they cover');
+
   const sleepCold = k.suggestFor('Sleep', 'lt0', 'any', 'recommended', 'overnight');
   assert.ok(sleepCold.some((s) => s.layer === 'pad' && /Xtherm/.test(s.name))
-    && sleepCold.some((s) => s.layer === 'bag' && /Quilt/.test(s.name)), 'cold sleep suggests pad + quilt');
+    && sleepCold.some((s) => s.layer === 'bag' && /Down Sleeping Bag/.test(s.name)),
+    'cold sleep suggests pad + down sleeping bag');
   assert.ok(sleepCold.some((s) => s.layer === 'top') && sleepCold.some((s) => s.layer === 'bottom'),
     'cold sleep suggests sleep clothing (top + bottom)');
   const sleepWarm = k.suggestFor('Sleep', 'gt18', 'any', 'recommended', 'overnight');

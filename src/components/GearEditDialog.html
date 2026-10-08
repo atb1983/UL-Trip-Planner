@@ -2664,7 +2664,7 @@
       { id: "Shelter ⛺", label: "⛺ Shelter", subs: [
         { id: "Tent", label: "⛺ Tent" }, { id: "Tarp", label: "🟩 Tarp" },
         { id: "Bivy", label: "🛌 Bivy" }, { id: "Groundsheet", label: "📐 Groundsheet" },
-        { id: "Footprint", label: "🦶 Footprint" }, { id: "Stakes", label: "📍 Stakes" }
+        { id: "Stakes", label: "📍 Stakes" }
       ]},
       { id: "Cook & Hydration 🍳", label: "🍳 Cook & Hydration", subs: [
         { id: "Stove", label: "🔥 Stove" }, { id: "Winter Fuel", label: "⛽ Winter Fuel" },
@@ -2715,22 +2715,21 @@
     };
     if (Array.isArray(subRaw)) subRaw.forEach(_pushSubTokens);
     else if (typeof subRaw === 'string' && subRaw.trim()) _pushSubTokens(subRaw);
-    // ── Subcategory value migration: 'Camp Layer' → 'Static' ──────────
-    // Same pattern as the category migration below, for the renamed Clothing
-    // sub: an item saved before the rename still carries
-    // 'Clothing 🧥>Camp Layer', and the dialog must open on the 'Static' pill
-    // (and save 'Static') instead of falling back to the category's first sub.
-    // The alias table lives in GearTaxonomy so the read path, the edit dialog
-    // and the one-pass store migration cannot disagree about it.
-    const _subAlias = { 'camp layer': 'Static', 'camp': 'Static' };
-    currentSubTokens = currentSubTokens.map(function (t) {
-      const s = String(t);
-      const gt = s.lastIndexOf('>');
-      const parent = gt >= 0 ? s.slice(0, gt + 1) : '';
-      const last = (gt >= 0 ? s.slice(gt + 1) : s).trim();
-      const canon = _subAlias[last.toLowerCase()];
-      return canon ? parent + canon : s;
-    });
+    // ── Subcategory value migration (GearTaxonomy owns the alias table) ──
+    // Same pattern as the category migration below, for the retired/renamed
+    // subcategory VALUES: an item saved before a rename still carries
+    // 'Clothing 🧥>Camp Layer', and one saved while Shelter published
+    // 'Footprint' still carries 'Shelter ⛺>Footprint'. The dialog must open on
+    // the canonical pill (and save the canonical value) instead of falling back
+    // to the category's first sub. `normalizeSubcategory` is the ONE owner
+    // (GearTaxonomy), so the read path, this dialog and the one-pass store
+    // migration (`appDataStore.healGearSubcategories`, plus
+    // scripts/migrate-gear-vocabulary.mjs for server rows) cannot disagree.
+    // No local copy of the table: a second one is exactly how these drifted.
+    const _normSub = (window.GearTaxonomy && typeof window.GearTaxonomy.normalizeSubcategory === 'function')
+      ? window.GearTaxonomy.normalizeSubcategory
+      : function (t) { return t; };
+    currentSubTokens = currentSubTokens.map(_normSub);
 
     let currentCats = window.globalSplitGearMultiValue(currentCategory);
     // ── Taxonomy migration (8-category set) ────────────────────────────
@@ -2739,7 +2738,15 @@
     // on the canonical pills instead of silently falling back to Clothing.
     // Mirrors GearTaxonomy.resolveCategory (Sleep+shelter-sub → Shelter).
     const _legacyCatMap = { 'Nutrition 🍳': 'Cook & Hydration 🍳' };
-    const _shelterSubs = ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'];
+    // Read the Shelter sub list from its OWNER rather than keeping a second
+    // copy here — the copy is how removing a sub (Footprint) used to mean
+    // editing two lists and hoping they matched. A legacy 'Sleep 🛌>Footprint'
+    // still re-parents: the value migration above already folded it into
+    // 'Groundsheet', which is a Shelter sub.
+    const _shelterSubs = (window.GearTaxonomy && typeof window.GearTaxonomy.subs === 'function'
+      && Array.isArray(window.GearTaxonomy.subs('Shelter')) && window.GearTaxonomy.subs('Shelter').length)
+      ? window.GearTaxonomy.subs('Shelter').slice()
+      : ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'];
     const _hasShelterSub = function () {
       for (let i = 0; i < currentSubTokens.length; i++) {
         const last = String(currentSubTokens[i]).split('>').pop().trim().toLowerCase();

@@ -4370,7 +4370,7 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1
       && html.indexOf('data-gp-missing="Light Sleeping Pad"') !== -1
-      && html.indexOf('data-gp-missing="Summer Quilt"') !== -1
+      && html.indexOf('data-gp-missing="Down Quilt"') !== -1
       && html.indexOf('data-gp-missing="Sleep Mask / Earplugs"') !== -1,
       'overnight Recommended Sleep renders pad, bag/quilt, and accessories recommendations');
     // ONE ground role beside the shelter body \u2014 the Groundsheet fills it, and
@@ -4383,6 +4383,69 @@ async function runTests() {
       'overnight Recommended Shelter renders the primary system and all support roles');
     t.assert(html.indexOf('data-gp-missing="Tent Footprint"') === -1,
       '...and exactly ONE ground row, not a groundsheet AND a footprint');
+  });
+
+  // "Clothing → Static layers are never worn, regardless of the item's type."
+  // The resolver was right the whole time — `_rowCountsAs` answers 'worn' for
+  // every `insulation`/Static shape — but the recommendation row THREW the
+  // answer away: `mIsWorn` was computed and then read only inside the row's
+  // `title` string, so no `.is-worn` class ever reached the DOM. Owned rows
+  // have carried `is-worn` for ever, so the omission was invisible except for
+  // the one clothing layer that renders as NOT-IN-CLOSET: a Static
+  // recommendation. Its own pill said "👕 Worn" while the row said nothing,
+  // and no CSS could mark it (`.gp-item.is-worn .gp-weight` needs the class).
+  await tester.group('a NOT-IN-CLOSET recommendation whose Counts-As is Worn is marked worn on the ROW', (t) => {
+    const sb = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        // An overnight at 0 °C: the ladder's `static` tier fires, and with an
+        // empty closet the layer can only render as a gap-fill row.
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 0, tempHigh: 6 }),
+        'td_weather_current': JSON.stringify({ temp: 2, feels_like: 0, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 0, max: 6 } }], hourly: [] }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    // The row's OWN opening tag — the only place the row CLASS can live. A slice
+    // of the whole row is worthless here: the pill inside it is itself
+    // `.gp-worn-toggle is-worn` and carries `Counts As: Worn` in its title, so
+    // "the row contains is-worn" is satisfied by the pill whether or not the
+    // row was marked. This returns `<div class="gp-item …">` alone.
+    const openTagFor = (html_, attr, name) => {
+      const at = html_.indexOf(attr + '="' + name + '"');
+      if (at === -1) return '';
+      const open = html_.lastIndexOf('<div class="gp-item', at);
+      if (open === -1) return '';
+      const gt = html_.indexOf('>', open);
+      return gt === -1 ? '' : html_.slice(open, gt);
+    };
+    // The catalogue names the Static pick; take whichever the engine chose so
+    // the test pins the CONTRACT (a worn recommendation is marked worn) rather
+    // than one row's name.
+    const staticName = (html.match(/data-gp-missing="([^"]*)"[^>]*><span class="gp-layer-strip" data-gp-layer="insulation"/) || [])[1];
+    const staticOpen = staticName ? openTagFor(html, 'data-gp-missing', staticName) : '';
+    t.assert(!!staticName,
+      'the overnight at 0 °C really does render a Static (insulation) recommendation row — not vacuous');
+    t.assert(/class="gp-item[^"]*\bis-worn\b/.test(staticOpen),
+      'a NOT-IN-CLOSET Static recommendation carries is-worn on the ROW (it never did, whatever the item)');
+    t.assert(staticOpen.indexOf('gp-item-missing') !== -1,
+      '…without losing its NOT-IN-CLOSET tint — the row class keeps BOTH facts');
+    t.assert(html.indexOf('Counts As: Worn — click to change') !== -1,
+      '…and the pill still states the Worn Counts-As it always did (one answer, two surfaces)');
+
+    // The pill is the user's override channel and it still wins: an explicit
+    // Carry is a STORED choice, and a stored choice outranks the layer guess.
+    sb.storage['td_gear_worn_state'] = JSON.stringify({ [staticName]: 'carry' });
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot2);
+    const forcedOpen = openTagFor(slot2._innerHTML, 'data-gp-missing', staticName);
+    t.assert(forcedOpen !== '' && !/\bis-worn\b/.test(forcedOpen),
+      'an explicit Carry override is honoured on a recommendation row too — the row follows the pill, not the layer');
   });
 
   // The counter and the list are the same collection — the bug this pins
@@ -10833,9 +10896,20 @@ async function runTests() {
           'Sleep chip visibility keeps empty subcategory: ' + sub);
       }
     }
-    for (const sub of ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes']) {
+    // Shelter's chips are the taxonomy's own list, read rather than restated —
+    // `Footprint` was one until it retired into `Groundsheet` (a footprint and
+    // a groundsheet are the same `ground` role), and a second hand-written copy
+    // here is what would have kept advertising it.
+    const shelterSubs = (sb.sandbox.window.GearTaxonomy
+      && typeof sb.sandbox.window.GearTaxonomy.subs === 'function')
+      ? sb.sandbox.window.GearTaxonomy.subs('Shelter')
+      : [];
+    for (const sub of shelterSubs) {
       t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Shelter renders subcategory chip: ' + sub);
     }
+    t.assert(shelterSubs.indexOf('Footprint') === -1
+      && html.indexOf('data-gp-add-sub="Footprint"') === -1,
+      'Shelter renders no Footprint chip — the subcategory is retired, not hidden');
     for (const sub of ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']) {
       t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Essentials renders subcategory chip: ' + sub);
     }

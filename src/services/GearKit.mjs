@@ -2455,8 +2455,17 @@ var SUGGEST = {
   'Sleep': [
     { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
     { name: 'Light Sleeping Pad', icon: '🛌', layer: 'pad', wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
-    { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], recommended: true },
-    { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
+    // THE SLEEPING ENVELOPE IS THREE ROWS, NOT TWO, AND THE RATIO MATTERS:
+    // user report: "it is very expensive having a 560g down that covers under 0
+    // temperatures … down sleeping bag for <5°C, a down quilt for up to 15 °C,
+    // and the rest a summer quilt." A 560 g quilt was rated to freezing, so
+    // every cold trip was told to carry the warmest-but-one thing and no trip
+    // was ever told the real answer — below 5 °C you need a bag, not a quilt.
+    // The bands are contiguous and non-overlapping, so exactly one row answers
+    // `bag` at every band (which is what `LAYER_SELECTION_POLICY` allows).
+    { name: 'Down Sleeping Bag', icon: '😴', layer: 'bag', wt: '1200 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], recommended: true },
+    { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'], recommended: true },
+    { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range15_18', 'gt18'], act: ['any'], recommended: true },
     { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
     // 2–5 °C had a required `top` role and NOTHING to answer it (a hole the
     // model already had); it is the gap between a merino base and a summer

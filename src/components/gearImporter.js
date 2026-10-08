@@ -72,12 +72,33 @@
   window.globalPrepareDefaultGearRows = window.globalPrepareDefaultGearRows || prepareDefaultGearRows;
 
   if (typeof window.globalImportDefaultGear !== 'function') {
-    window.globalImportDefaultGear = async function () {
+    // THE LIVE IMPLEMENTATION of this global — this classic include runs first
+    // (src/views/index-shell.html:652) and its `if` guard means whoever claims
+    // the name first OWNS it. So this copy, not the one in the un-built
+    // gearClosetData.mjs, is what the ImportDialog's "Load Default recommended
+    // Data" actually calls, and it has to keep the whole contract:
+    //
+    //   options { clearFirst?: boolean, onProgress?: fn(percent, msg) }
+    //   returns the number of items imported — the results sentence
+    //     ("ready with <b>N</b> starter gear items") and `window._successCount`
+    //     READ that return value. It used to fall off the end and resolve to
+    //     `undefined`, which the caller coerced to 0, so a successful import of
+    //     the whole starter closet reported "0 starter gear items" beside a
+    //     breakdown of chips that correctly counted 84. A global that computes
+    //     a count and cannot report it is not a smaller bug than one that
+    //     computes it wrong.
+    window.globalImportDefaultGear = async function (options) {
+      options = options || {};
+      var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+      var report = function (percent, msg, toastType) {
+        if (onProgress) onProgress(percent, msg);
+        else if (typeof globalShowToast === 'function') globalShowToast(msg, toastType || 'info');
+      };
       try {
         // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
         // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html)
         // — the old /fixtures/atb1983's Pack.csv fetch is gone.
-        if (typeof globalShowToast === 'function') globalShowToast('Generating sample Gear Closet...', 'info');
+        report(10, 'Generating sample Gear Closet...', 'info');
         var safeMasterData = (typeof window.globalGenerateSampleGear === 'function')
           ? window.globalGenerateSampleGear()
           : [];
@@ -88,13 +109,11 @@
           throw new Error('Sample gear generator is unavailable. Reload and try again.');
         }
 
-        if (typeof globalShowToast === 'function') globalShowToast('Importing gear items to server...', 'info');
+        report(50, 'Importing gear items to server...', 'info');
         await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
 
-        if (typeof globalShowToast === 'function') globalShowToast('Caching gear items locally...', 'info');
+        report(80, 'Caching gear items locally...', 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
-
-        if (typeof globalShowToast === 'function') globalShowToast('Gear Closet successfully imported!', 'success');
 
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
@@ -103,9 +122,17 @@
         } else if (typeof window.invalidateAllGearCache === 'function') {
           window.invalidateAllGearCache();
         }
+
+        report(100, 'Gear Closet successfully imported!', 'success');
+        return safeMasterData.length;
       } catch (err) {
         console.error(err);
         if (typeof globalShowToast === 'function') globalShowToast('Failed to import default gear: ' + (err && err.message), 'error');
+        // Rethrow so the caller's own failure path runs. Swallowing it left the
+        // dialog painting a SUCCESS results view ("Import Completed", "0 items")
+        // for an import that never happened — the failure was reported by a
+        // toast that a second error could immediately scroll away.
+        throw err;
       }
     };
   }

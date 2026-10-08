@@ -1335,7 +1335,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // pulse + the closest() target the Add-to-Closet flow resolves),
         // while an owned match carries the tint of the tier it states — red
         // for REQUIRED, amber for RECOMMENDED.
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
+        //
+        // …AND it carries `is-worn`, from the SAME `mRowCountsAs` the pill
+        // above already rendered. It used not to: `mIsWorn` was computed and
+        // then read only inside the `title` string, so a recommendation row
+        // whose Counts-As is Worn never looked worn — no `.is-worn` class, no
+        // `.gp-item.is-worn .gp-weight` underline, nothing that says the
+        // weight is on your body and not in the sack. Owned rows have carried
+        // it for ever (`isWorn` on the checklist row below), so the omission
+        // read as a category rule rather than a gap: a Clothing `Static`
+        // (insulation) recommendation is exactly the row that renders as
+        // NOT-IN-CLOSET, so it was the layer the user reported as "never worn"
+        // — its own pill said Worn while the row said nothing at all.
+        // `mIsWorn` is no longer dead: it is the class, the one answer.
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + (mIsWorn ? ' is-worn' : '') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
           // The layer colour travels as a CUSTOM PROPERTY, not as a per-layer
           // CSS class. It used to be both: the strip carried an inline
           // `background` AND a `gp-ls-<cls>` class, and thirteen hand-written

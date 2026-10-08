@@ -65,9 +65,12 @@
  * never mistaken for "nothing is exempt": FILING_SUBS — subcategories that are
  * filing targets for stored rows rather than layer roles. `Hydration` and
  * `Nutrition` are that by GearTaxonomy's own note (plan-derived auto rows that
- * classify into existing roles); `Footprint` because a footprint classifies
- * into the groundsheet layer. Adding an entry is a design decision, so it is
- * one visible line rather than a silent widening.
+ * classify into existing roles). `Footprint` WAS one — a footprint classifies
+ * into the groundsheet layer — until the subcategory was removed from the
+ * Shelter list (user request); the NAME still resolves through `layerFor`, and
+ * already-saved `Shelter ⛺>Footprint` rows migrate into `Groundsheet` through
+ * GearTaxonomy's alias map. Adding an entry is a design decision, so it is one
+ * visible line rather than a silent widening.
  *
  * Exits 0 when the vocabularies agree, 1 with every drift listed when they do
  * not. `--json` prints the findings for other tooling.
@@ -85,7 +88,6 @@ export const SOURCES = Object.freeze({
 
 /** Subcategories that exist as filing targets, not as layer roles. */
 export const FILING_SUBS = Object.freeze([
-  'Footprint', // a footprint classifies into `ground`, which files as Groundsheet
   'Hydration', // GearTaxonomy: a FILING sub for plan-derived auto rows
   'Nutrition', // GearTaxonomy: a FILING sub for plan-derived auto rows
 ]);

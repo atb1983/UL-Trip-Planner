@@ -146,8 +146,25 @@ function run() {
   assert.equal(t.isBackpackSubcategory('Essentials 🧭>Pack'), true,
     'the Pack sub itself is');
   assert.deepEqual(norm(t.subs('Shelter')),
-    ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'],
-    'Shelter subs keep their canonical order');
+    ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'],
+    'Shelter subs keep their canonical order, and Footprint is gone from them');
+  // Footprint retired INTO Groundsheet (a footprint and a groundsheet are one
+  // `ground` role), so an already-saved value still reads and still saves as
+  // something the surfaces render — it is migrated, never stranded (AGENTS
+  // §4.3: never silently rename a user data key, and never drop one).
+  assert.equal(t.subs('Shelter').indexOf('Footprint'), -1,
+    'Shelter publishes no Footprint subcategory');
+  assert.equal(t.normalizeSubcategory('Shelter ⛺>Footprint'), 'Shelter ⛺>Groundsheet',
+    'a stored Shelter>Footprint reads as Groundsheet');
+  assert.equal(t.normalizeSubcategory('Footprint'), 'Groundsheet',
+    '…from the bare sub name too');
+  assert.equal(t.normalizeSubcategoryValue(['Shelter ⛺>Footprint', 'Shelter ⛺>Stakes']).join('|'),
+    'Shelter ⛺>Groundsheet|Shelter ⛺>Stakes',
+    '…and the one-pass store migration rewrites the array shape');
+  assert.equal(t.normalizeSubcategory('Shelter ⛺>Groundsheet'), 'Shelter ⛺>Groundsheet',
+    'the alias is idempotent — a migrated row does not drift on a second pass');
+  assert.equal(t.resolveCategory({ name: 'Tent Footprint', category: 'Shelter', subcategory: 'Shelter ⛺>Footprint' }),
+    'Shelter', 'an item NAMED a footprint still resolves to Shelter');
 
   // ── a subcategory that belongs to ANOTHER category ──────────────────
   // The reported defect (user: "in the gear checklist some elements aren't
