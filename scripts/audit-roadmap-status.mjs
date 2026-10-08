@@ -2,14 +2,14 @@
 /**
  * scripts/audit-roadmap-status.mjs — PR-R5.x
  * ==============================================
- * Validates docs/roadmap-status.json5 against:
+ * Validates docs/00-index/ROADMAP_STATUS.json5 against:
  *   1. JSON5 shape: parses, `prs` is an array, every entry has id/title/status/owners/evidence.
  *   2. Status enum: only `done | partial | open`.
  *   3. Owner classes: only `S | D | P | B`.
  *   4. Cross-reference (forward): when the remediation roadmap markdown is
  *      present, every `#### PR-` heading in it has a matching entry in the
  *      status file. The markdown roadmap was retired (commit d888853);
- *      docs/roadmap-status.json5 is now the source of truth, so its absence
+ *      docs/00-index/ROADMAP_STATUS.json5 is now the source of truth, so its absence
  *      is not an error — only the status file is required.
  *   5. Cross-reference (reverse): when the roadmap is present, every PR id in
  *      the status file appears somewhere in its text, so a removed/renamed PR
@@ -31,7 +31,7 @@ import { readFileSync, existsSync } from 'fs';
 import { join, resolve } from 'path';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..');
-const STATUS_FILE = join(PROJECT_ROOT, 'docs', 'roadmap-status.json5');
+const STATUS_FILE = join(PROJECT_ROOT, 'docs', '00-index', 'ROADMAP_STATUS.json5');
 const ROADMAP_FILE = join(PROJECT_ROOT, 'docs', 'architecture-security-ux-remediation-roadmap.md');
 
 const ALLOWED_STATUS = new Set(['done', 'partial', 'open']);
@@ -80,7 +80,7 @@ function main() {
 
   // 0. Status file is required; the markdown roadmap is optional (retired).
   if (!existsSync(STATUS_FILE)) {
-    console.error('[FAIL] Missing docs/roadmap-status.json5');
+    console.error('[FAIL] Missing docs/00-index/ROADMAP_STATUS.json5');
     process.exit(1);
   }
   const roadmapPresent = existsSync(ROADMAP_FILE);
@@ -90,12 +90,12 @@ function main() {
   try {
     data = loadJson5(STATUS_FILE);
   } catch (e) {
-    console.error('[FAIL] docs/roadmap-status.json5 does not parse: ' + e.message);
+    console.error('[FAIL] docs/00-index/ROADMAP_STATUS.json5 does not parse: ' + e.message);
     process.exit(1);
   }
 
   if (!data || !Array.isArray(data.prs)) {
-    console.error('[FAIL] docs/roadmap-status.json5 must have a top-level `prs` array');
+    console.error('[FAIL] docs/00-index/ROADMAP_STATUS.json5 must have a top-level `prs` array');
     process.exit(1);
   }
 
@@ -164,7 +164,7 @@ function main() {
     roadmapHeadings = extractRoadmapPrHeadings(roadmapSrc);
     for (const h of [...roadmapHeadings].sort()) {
       if (!byId.has(h)) {
-        violations.push(`Roadmap heading ${h} has no entry in docs/roadmap-status.json5`);
+        violations.push(`Roadmap heading ${h} has no entry in docs/00-index/ROADMAP_STATUS.json5`);
       }
     }
 
@@ -181,7 +181,7 @@ function main() {
   if (violations.length > 0) {
     console.error(`audit:roadmap-status — ${violations.length} violation(s):`);
     for (const v of violations) console.error('  ✗ ' + v);
-    console.error('\nFix docs/roadmap-status.json5 (status enum: done|partial|open; owners: S|D|P|B; evidence must exist on disk).');
+    console.error('\nFix docs/00-index/ROADMAP_STATUS.json5 (status enum: done|partial|open; owners: S|D|P|B; evidence must exist on disk).');
     process.exit(1);
   }
 
