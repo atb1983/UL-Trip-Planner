@@ -627,7 +627,12 @@ function _tierWord(which) {
    * (unpacked parity with the row's ＋ Add / Swap controls); Full Details
    * reuses data-gp-detail-full.
    * @param {object} item closet candidate (name/category/weight/bestFor*)
-   * @param {{name:string, cat:string, sub:string, wt:number, collision?:object}} opts
+   * @param {{name:string, cat:string, sub:string, wt:number, collision?:object, readOnly?:boolean}} opts
+   *   `readOnly` drops the action row AND the Full Details button: the Dead
+   *   Weight list hands this same builder its own packed rows, and a row that
+   *   is ALREADY on the checklist cannot offer "+ Add to Pack" (user report:
+   *   "clicking on an item shows the + add to pack button — we need to hide
+   *   it. hide the full details buttons too"). Quick-add keeps both.
    * @returns {string} hidden `.gp-detail-pop` shell (revealed by a row click)
    */
   function _buildQaDetailHtml(item, opts) {
@@ -650,6 +655,7 @@ function _tierWord(which) {
     var gHasRealTags = (Array.isArray(it.tags) && it.tags.length > 0)
       || (typeof it.tags === 'string' && String(it.tags).trim() !== '');
     var lyr = _layer(it);
+    var readOnly = opts.readOnly === true;
     return '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
       _detailPopover({
         name: mName,
@@ -675,12 +681,15 @@ function _tierWord(which) {
           // Quick-add rows keep the badge: their subject is a closet candidate
           // by construction.
           (it._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
-        fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
-        actionsHtml:
-          (hasCollision
+        fullHtml: readOnly
+          ? ''
+          : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
+        actionsHtml: readOnly
+          ? ''
+          : (hasCollision
             ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">&#128260; Swap</button>'
-            : '') +
-          '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
+            : '')
+          + '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
       }) +
     '</div>';
   }

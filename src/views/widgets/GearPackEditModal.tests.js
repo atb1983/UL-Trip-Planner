@@ -694,6 +694,41 @@ assert(groupHtml.indexOf('gp-em-dw-group-name">Clothing<') !== -1
   && groupHtml.indexOf('gp-em-dw-group-name">Shelter<') !== -1,
   'the category NAME is written out — the rows only ever carried an icon');
 
+// ── A row's ICON is the ITEM's, not the CATEGORY's ─────────────────────────
+// The same item showed its own emoji on the checklist tab and the default
+// category glyph here (user report: "the dead weight list doesn't show the
+// right icons for the items, just default ones"). The owner hands its ONE
+// resolver (`GearPackCore._itemVisual`) down; the category glyph stays as the
+// fallback for a caller that has none (the group header still uses it).
+const icoMain = { innerHTML: '', querySelectorAll: () => [] };
+context.renderGearPackDeadWeight(icoMain, {
+  viewModel() {
+    return {
+      items: [{ name: 'Ankle Liner Socks', category: 'Clothing', weight: 30 }],
+      packedKeys: { 'ankle liner socks': true },
+      usedKeys: {},
+      live: true,
+    };
+  },
+  esc(value) { return String(value); },
+  fmtWt(value) { return value + ' g'; },
+  catIcon(cat) { return '[' + cat + ']'; },
+  catOfItem(item) { return item.category; },
+  catLabel(cat) { return String(cat || 'Other'); },
+  catRank() { return 0; },
+  norm(value) { return String(value).toLowerCase(); },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  // The owner's resolver, standing in for GearPackCore._itemVisual.
+  itemVisual(item, catKey, opts) {
+    return '<img class="' + (opts && opts.cls) + '" data-visual="' + item.name + '@' + catKey + '" />';
+  },
+});
+const icoHtml = icoMain.innerHTML;
+assert(icoHtml.indexOf('data-visual="Ankle Liner Socks@Clothing"') !== -1,
+  'the row resolves its icon through the owner\'s itemVisual (item first, category second)');
+assert(icoHtml.indexOf('gp-em-dw-img') !== -1,
+  'the image carries the row-scoped class so its size rule cannot leak');
+
 // ── The dead-weight COMPANION + the tab's own three-action footer ───────────
 // The side column has to answer the TAB's question. In Dead Weight that is not
 // "how heavy is this pack" — the host stands the weight card down for this mode

@@ -1994,6 +1994,24 @@ async function runTests() {
     t.assert(ownedRow.indexOf('Ankle Liner Socks') !== -1 && ownedRow.indexOf('gp-badge-missing') === -1,
       '…and an owned row in the same list carries no NOT-IN-CLOSET badge (the owner\'s own tier badge still comes through: '
       + (ownedRow.indexOf('gp-badge-rec') !== -1) + ')');
+    // ── The row's OWN visual, not the category's ──────────────────────────
+    // The dead-weight row printed the CATEGORY glyph, so the same item showed
+    // its own emoji on the checklist tab and the default glyph here (user
+    // report: "the dead weight list doesn't show the right icons for the
+    // items, just default ones"). The owner's `_itemVisual` is handed down.
+    t.assert(ownedRow.indexOf('🧦') !== -1,
+      'a dead-weight row carries the ITEM\'s own icon (Ankle Liner Socks → 🧦), not the category glyph');
+    // ── The row's popover is READ-ONLY ────────────────────────────────────
+    // This row is already ON the checklist the tab reviews, so its popover
+    // offers neither "+ Add to Pack" nor Full Details — both actions describe
+    // getting an item ONTO the list (user request: "hide it. hide the full
+    // details buttons too"). Quick-add keeps both (pinned in its own group).
+    const dwPop = ghostRow.split('<div class="gp-detail-pop')[1] || '';
+    t.assert(dwPop !== '', 'precondition: the dead-weight row embeds a detail popover');
+    t.assert(dwPop.indexOf('data-gp-qa-add=') === -1,
+      'a dead-weight row\'s popover offers no ＋ Add to Pack — the row is already packed');
+    t.assert(dwPop.indexOf('dh-detail-btn') === -1 && dwPop.indexOf('data-gp-detail-full=') === -1,
+      '…and no Full Details button');
     // The row's own detail popover must not contradict the badge one tap later:
     // it used to print "In your closet" unconditionally.
     t.assert(ghostRow.indexOf('gid-closet') === -1,
