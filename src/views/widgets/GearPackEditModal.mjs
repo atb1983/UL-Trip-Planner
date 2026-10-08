@@ -106,7 +106,17 @@ function injectGearPackEditModalStyles(doc) {
     // gap) and both applied here, so the OK's checkmark sat 12px off its label
     // while every other CTA's sat 8px off.
     '.gp-em-foot .gw-confirm-ico .gp-em-dw-state-ico{font-size:15px;margin-right:0;color:currentColor;display:inline-flex;align-items:center;justify-content:center;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
-    '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+    // The header's compact action cluster: 2 destination buttons (Gear Closet ·
+    // Gear Optimizer), a separator, then the 2 reports this footer used to hold
+    // (Pack Load Map · Summary) — all four live in one place for both tabs,
+    // replacing the static "Toggles save to your pack instantly." note, which
+    // now rides along VISUALLY HIDDEN so the dialog's aria-describedby contract
+    // (`#gp-em-help`) is unchanged.
+    '.gp-em-head-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;} ' +
+    '.gp-em-head-btn{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:44px;padding:0 10px;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:9px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);font-family:inherit;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
+    '.gp-em-head-btn:hover{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.28);color:var(--text-primary,#f8fafc);} .gp-em-head-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} .gp-em-head-btn:disabled,.gp-em-head-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} ' +
+    '.gp-em-head-ico{font-size:12.5px;line-height:1;flex:0 0 auto;} .gp-em-head-sep{width:1px;align-self:center;min-height:20px;background:rgba(255,255,255,0.18);} ' +
+    '.gp-em-head-help{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
     '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} .gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} .gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -262,7 +272,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 
-    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
+    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-actions{order:4;flex-basis:100%;margin-left:0;justify-content:flex-start;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
     /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
        its own action row is starved. The CTA holds its content width (299px of nowrap label,
        `flex:0 0 auto`), the column beside it is `flex:1` with a zero basis, and
@@ -999,13 +1009,12 @@ function renderGearPackEditFooter(footEl, context) {
   var toUnpackN = packedCount;
   var packDisabled = !hasChecklist && visibleNames.length === 0;
   var unpackDisabled = packedCount <= 0;
-  var summaryDisabled = !hasChecklist && visibleNames.length === 0;
-  /* Load Map draws the SAME population the Summary lists, so it is offered on
-     exactly the same condition — a control that is enabled with an empty bag
-     opens a dialog with nothing in it, which is a dead end rather than an
-     empty state worth offering. */
-  var loadMapDisabled = summaryDisabled;
-  var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled && loadMapDisabled;
+  // The two reports (Summary / Pack Load Map) moved to the header action
+  // cluster, which keeps the SAME gate there — an empty pack opens a dialog
+  // with nothing in it, a dead end rather than an empty state worth offering.
+  // The wrapper's disabled affordance therefore covers only the two bulk
+  // writes this row still owns.
+  var actionsDisabled = packDisabled && unpackDisabled;
   var esc = context.esc || escapeHtml;
   var t = context.t || function (_key, fallback) { return fallback; };
   var tFormat = context.tFormat || function (key, fallback, vars) {
@@ -1025,10 +1034,11 @@ function renderGearPackEditFooter(footEl, context) {
       ? ' disabled aria-disabled="true" title="' + esc(emptyHint) + '"'
       : '';
   };
-  // ONE `bind` for BOTH footers, declared above the dead-weight early return:
-  // the two report controls (Summary / Pack Load Map) render in each tab under
-  // the same `data-gw-*` names, so they must also wire through the same helper
-  // — a per-tab copy of this listener is how the tabs would drift apart.
+  // ONE `bind` for the footer's controls, declared above the dead-weight early
+  // return: the footer repaints per tab, so the listeners must be re-attached by
+  // the renderer that just built the markup. (The two report controls — Summary /
+  // Pack Load Map — MOVED to the header action cluster, which has its own ONE
+  // delegated listener in the host.)
   function bind(selector, handler) {
     var button = footEl.querySelector(selector);
     if (!button || !button.addEventListener) return;
@@ -1044,14 +1054,14 @@ function renderGearPackEditFooter(footEl, context) {
   // and its three bulk actions packed/unpacked rows the user was not looking at
   // (user report: with Dead weight selected, the footer "should be hidden").
   //
-  // So the tab owns its own footer: THREE controls about THIS tab, plus the two
-  // REPORTS the checklist footer offers (user request: Summary and Pack Load Map
-  // "need to be shown when we are in the Dead weight mode as well"). The reports
-  // belong here for the same reason the CTA does — this tab is where the dead
-  // weight IS, and making a reader switch tabs to see the pack's totals or the
-  // bag's layout is a detour around a dialog that answers both. They are
-  // READ-ONLY, so nothing about them contradicts the list: neither packs, marks
-  // or claims a count. The green confirm CTA stays,
+  // So the tab owns its own footer: THREE controls about THIS tab, and the green
+  // confirm CTA. The two reports (Summary / Pack Load Map) are no longer here at
+  // all — they moved to the header action cluster, where they sit beside Gear
+  // Closet / Gear Optimizer and are therefore available in EVERY tab without
+  // being re-rendered per tab (user request: 2 buttons · separator · 2 buttons
+  // where the header note used to be). They remain read-only by contract: neither
+  // opens with a refresh() underneath it, so a dialog repaints nothing behind
+  // itself. The green confirm CTA stays,
   // because it is a statement about the PACK (already confirmed / not yet), not
   // about the list in the tab — and it is the only way out of a state the user
   // can see. It is relabelled to a plain acknowledgement because its counts
@@ -1068,8 +1078,7 @@ function renderGearPackEditFooter(footEl, context) {
     // `.gw-confirm-btn { color:#fff }`, which is the same reasoning the whole
     // UL_ICONS set is built on (see src/utils/UiKit.html).
     var dwIco = (context.icon || function () { return ''; })('svgCheck', 'gp-em-dw-state-ico');
-    // FIVE controls: the three about THIS tab, and the two read-only reports
-    // the checklist footer also offers. The green CTA is the sixth. The bare OK
+    // FOUR controls: the three about THIS tab and, last, the green OK. The bare OK
     // this footer started with could only leave; a review you cannot narrow or
     // clear is a report, and the one job of this tab is deciding what you did
     // not need.
@@ -1078,9 +1087,6 @@ function renderGearPackEditFooter(footEl, context) {
     //   Mark all as used — clears every flag in one press. The WRITE is the
     //     host's (`context.onMarkAllUsed` → the used-state owner), because this
     //     module does not touch that map.
-    //   Summary / Pack Load Map — the same two report controls the checklist
-    //     footer has, under the same `data-gw-*` names, so the host's handlers
-    //     and their contracts are ONE seam rather than a per-tab copy.
     //   OK — the acknowledgement, unchanged.
     // (`footIco` is declared further down this function, past this early
     // return, so the glyphs here are wrapped by hand — the same wrapper
@@ -1098,10 +1104,6 @@ function renderGearPackEditFooter(footEl, context) {
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
           ' title="' + esc(dwMarkAllLbl) + '">' +
           '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
-        '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">📊</span><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.summary', 'Summary')) + '</span></button>' +
-        '<button type="button" class="gw-pack-btn" data-gw-load-map="1"' + disabledAttrs(loadMapDisabled) + (loadMapDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes')) + '"') + '>' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">🎒</span><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.loadMap', 'Pack Load Map')) + '</span></button>' +
       '</div>' +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
@@ -1162,17 +1164,8 @@ function renderGearPackEditFooter(footEl, context) {
         }
       });
     }
-    // The reports wire through the SAME `bind` and selectors the checklist
-    // footer uses, so the host's `onSummary`/`onLoadMap` are ONE contract across
-    // tabs rather than a per-tab copy. Read-only by contract: neither calls
-    // `refresh()`, so opening a dialog repaints nothing underneath it — the
-    // same rule the checklist footer's two report bindings follow.
-    bind('[data-gw-summary]', function () {
-      if (typeof context.onSummary === 'function') context.onSummary();
-    });
-    bind('[data-gw-load-map]', function () {
-      if (typeof context.onLoadMap === 'function') context.onLoadMap();
-    });
+    // The reports live in the header cluster now; their handlers are the host's
+    // `onAction` contract (GearPackWidget), not a footer bind.
     return true;
   }
   // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
@@ -1183,9 +1176,7 @@ function renderGearPackEditFooter(footEl, context) {
   // the pack and the optimizer rail.
   var ICO_STATUS = '🎒';    // the pack itself
   var ICO_PACK = '📥';    // put everything in
-  var ICO_UNPACK = '📤';    // take everything out
-  var ICO_SUMMARY = '📊';   // the numbers
-  var ICO_LOADMAP = '🎒';   // where they go
+  var ICO_UNPACK = '📤';  // take everything out
   var ICO_OK = '✅';
   var ICO_LOCK = '🔒';
   // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
@@ -1237,8 +1228,6 @@ function renderGearPackEditFooter(footEl, context) {
         (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
         '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
-        '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' + footIco(ICO_SUMMARY) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.summary', 'Summary')) + '</span></button>' +
-        '<button type="button" class="gw-pack-btn" data-gw-load-map="1"' + disabledAttrs(loadMapDisabled) + (loadMapDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes')) + '"') + '>' + footIco(ICO_LOADMAP) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.loadMap', 'Pack Load Map')) + '</span></button>' +
       '</div>' +
     '</div>' +
     '<div class="gw-confirm-wrap">' +
@@ -1255,14 +1244,6 @@ function renderGearPackEditFooter(footEl, context) {
       try { context.refresh(); } catch (_) {}
     }
   }
-  bind('[data-gw-summary]', function () {
-    if (typeof context.onSummary === 'function') context.onSummary();
-  });
-  /* Read-only, so it opens the map and touches nothing — the same contract as
-     Summary, and deliberately NOT a refresh() path. */
-  bind('[data-gw-load-map]', function () {
-    if (typeof context.onLoadMap === 'function') context.onLoadMap();
-  });
   bind('[data-gw-pack-all]', function () {
     if (typeof context.onPackAll === 'function') context.onPackAll(visibleNames.slice());
     refresh();
@@ -1429,7 +1410,31 @@ function createGearPackEditModalController(adapter) {
 
   function refresh() {
     if (!session || !host) return;
+    renderHeadActions();
     call('onContentChange', [session, view()], null);
+  }
+
+  // Repaint the header action cluster from the SAME provider that built it at
+  // mount, so its disabled state follows the pack (an empty pack greys the two
+  // reports out) and the row repaint never leaves stale buttons. Focus is handed
+  // back when it was inside the cluster: swapping innerHTML drops the focused
+  // node to <body>, which would strand a keyboard user mid-interaction.
+  function renderHeadActions() {
+    if (!session || !host || !host.querySelector) return;
+    var el = host.querySelector('[data-gp-em-actions]');
+    if (!el) return;
+    var copy = call('header', [session], {}) || {};
+    var wasFocused = false;
+    try {
+      wasFocused = !!(typeof document !== 'undefined' && document.activeElement
+        && el.contains && el.contains(document.activeElement));
+    } catch (_) { /* hostile host — skip the focus restore */ }
+    el.innerHTML = (copy.actionsHtml || '') +
+      '<span class="gp-em-head-help" id="gp-em-help">' + (copy.noteHtml || '') + '</span>';
+    if (wasFocused) {
+      var again = el.querySelector ? el.querySelector('[data-gp-em-act]') : null;
+      if (again && again.focus) { try { again.focus(); } catch (_) {} }
+    }
   }
 
   function setMode(requested) {
@@ -1516,7 +1521,10 @@ function createGearPackEditModalController(adapter) {
       '<div class="gp-em-head">' +
         '<div class="gp-em-title">' + (copy.titleHtml || '') + '</div>' +
         (copy.segmentsHtml || '') +
-        '<div class="gp-em-head-note" id="gp-em-help">' + (copy.noteHtml || '') + '</div>' +
+        '<div class="gp-em-head-actions" data-gp-em-actions>' +
+          (copy.actionsHtml || '') +
+          '<span class="gp-em-head-help" id="gp-em-help">' + (copy.noteHtml || '') + '</span>' +
+        '</div>' +
         '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + (copy.closeLabel || 'Close edit pack') + '">✕</button>' +
       '</div>' +
       '<div class="gp-em-body">' +
@@ -1540,6 +1548,19 @@ function createGearPackEditModalController(adapter) {
     if (element.addEventListener) {
       element.addEventListener('click', onHostClick);
       element.addEventListener('keydown', onHostKeydown);
+    }
+    // ONE delegated listener for the header action cluster. Delegated (not one
+    // handler per button) so the repaint below can replace the cluster's innerHTML
+    // — including its disabled state — without re-binding anything.
+    var headActions = element.querySelector ? element.querySelector('[data-gp-em-actions]') : null;
+    if (headActions && headActions.addEventListener) {
+      headActions.addEventListener('click', function (e) {
+        var btn = e && e.target && e.target.closest ? e.target.closest('[data-gp-em-act]') : null;
+        if (!btn) return;
+        if (btn.disabled === true || (btn.getAttribute && btn.getAttribute('aria-disabled') === 'true')) return;
+        if (e.stopPropagation) e.stopPropagation();
+        call('onAction', [session, btn.getAttribute('data-gp-em-act')], null);
+      });
     }
     if (main && main.addEventListener) main.addEventListener('click', function () { refresh(); });
     escHandler = function (e) {

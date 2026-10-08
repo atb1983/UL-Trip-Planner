@@ -249,40 +249,34 @@ assert(footer.innerHTML.indexOf('gw-progress-card') !== -1
   'renders the horizontal footer structure and escapes localized labels');
 footer.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
 footer.controls['[data-gw-unpack-all]'].fn({ stopPropagation() {} });
-footer.controls['[data-gw-summary]'].fn({ stopPropagation() {} });
 footer.controls['[data-gw-confirm]'].fn({ stopPropagation() {} });
 assert(packedNames && packedNames.length === 2 && packedNames[0] === 'Tent' && packedNames[1] === 'Stove',
   'Pack All delegates the deduplicated visible-row universe to the canonical adapter');
-assert(summaryOpened === 1 && confirmed === 1 && refreshes === 3,
+assert(confirmed === 1 && refreshes === 3,
   'footer actions delegate mutations and refresh the modal after pack, unpack, and confirm');
+// ── The footer no longer renders the two read-only reports ─────────────────
+// Summary and Pack Load Map MOVED to the header action cluster (user request:
+// 2 buttons · separator · 2 buttons where the header note used to be). The
+// footer must therefore NOT render them — a second copy here would drift from
+// the header's gated one. The report wiring is asserted in GearPackWidget's
+// header-cluster tests; this guards the footer half of that contract.
+assert(footer.innerHTML.indexOf('data-gw-summary') === -1
+  && footer.innerHTML.indexOf('data-gw-load-map') === -1,
+  'the checklist footer no longer renders Summary / Pack Load Map (they live in the header now)');
 
-// ── The footer's Load-Map button and the view it opens are ONE name ────────
-// Reported state: the button said "Load Map" and the view it opened was titled
-// "Pack Load Map", so the same surface had two names and the shorter one hid
-// what it did. The button's label is the modal's own title, so the label is
-// asserted against that title's dictionary value rather than a literal.
+// ── The report LABELS still name their views — asserted where they live ─────
+// The buttons moved to the header cluster (built by `_gpEditHeadActionsHtml` in
+// GearPackWidget). The Load-Map label must match the view title it opens, the
+// same ONE-name contract the footer used to carry. Here we assert the dictionary
+// still holds that title so the header test that reads it is measuring a real
+// value; the button markup itself is asserted against these keys in the widget.
 const i18nDictText = fs.readFileSync(path.join(__dirname, '../../../js/i18n-dict.mjs'), 'utf8');
 function dictValue(key) {
   const match = i18nDictText.match(new RegExp("'" + key + "': '([^']*)'"));
   return match ? match[1] : null;
 }
-const loadMapButton = /data-gw-load-map="1"[\s\S]*?<span class="gw-pack-lbl">([^<]*)<\/span>/.exec(footer.innerHTML);
-assert(!!loadMapButton && loadMapButton[1] === dictValue('widget.gearPack.loadmap.title'),
-  'the footer button names the view it opens, matching the Pack Load Map title (button said "'
-  + (loadMapButton ? loadMapButton[1] : 'no button') + '", title says "'
-  + dictValue('widget.gearPack.loadmap.title') + '")');
-let loadMapOpened = 0;
-let loadMapRefreshes = 0;
-const mapFooter = makeFooterNode(['Tent']);
-context.renderGearPackEditFooter(mapFooter, {
-  progress() { return { packed: 1, total: 2, pct: 50 }; },
-  onLoadMap() { loadMapOpened++; },
-  onConfirm() {},
-  refresh() { loadMapRefreshes++; },
-});
-mapFooter.controls['[data-gw-load-map]'].fn({ stopPropagation() {} });
-assert(loadMapOpened === 1 && loadMapRefreshes === 0,
-  'the Load-Map button delegates to onLoadMap, which is read-only and never refreshes');
+assert(!!dictValue('widget.gearPack.loadmap.title'),
+  'the Pack Load Map title dictionary value still exists for the header button to name itself after');
 
 const emptyFooter = makeFooterNode([]);
 let emptyConfirmed = 0;
@@ -511,14 +505,13 @@ const dwHtml = dwFooter.innerHTML;
 assert(dwHtml.indexOf('gw-pp-track') === -1 && dwHtml.indexOf('gw-pp-col') === -1
   && dwHtml.indexOf('data-gw-pack-all') === -1 && dwHtml.indexOf('data-gw-unpack-all') === -1,
   'the deadweight tab hides the progress card and the checklist\'s bulk writers');
-// …but the two READ-ONLY reports the checklist footer offers belong here too
-// (user request: Summary and Pack Load Map must show "when we are in the Dead
-// weight mode as well"). This tab is where the dead weight IS, so sending the
-// reader to another tab to read the pack's totals or see its layout is a
-// detour around dialogs that already answer it — and neither report writes,
-// so neither can contradict the list beneath it.
-assert(dwHtml.indexOf('data-gw-summary="1"') !== -1 && dwHtml.indexOf('data-gw-load-map="1"') !== -1,
-  'the deadweight tab offers the two read-only reports — Summary and Pack Load Map');
+// The two read-only reports (Summary / Pack Load Map) are available in EVERY
+// tab because they now live in the header action cluster, not a per-tab footer
+// copy. The deadweight footer must therefore NOT render them — a second copy
+// here would drift from the header's gated one. (The header renders them once,
+// above both tabs; asserted in GearPackWidget's header-cluster tests.)
+assert(dwHtml.indexOf('data-gw-summary') === -1 && dwHtml.indexOf('data-gw-load-map') === -1,
+  'the deadweight tab does not re-render the reports — they live in the header for every tab');
 assert(dwHtml.indexOf('Packed (') === -1 && dwHtml.indexOf('20 of 68') === -1
   && dwHtml.indexOf('Confirm gear packed') === -1,
   'the deadweight tab states no pack fraction — the numbers it hid are the ones it no longer claims');
@@ -527,17 +520,12 @@ assert(/data-gw-confirm/.test(dwHtml) && /gw-confirm-btn dialed/.test(dwHtml) &&
 dwFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
 assert(dwConfirmed === 1 && dwPacked === 0,
   'the OK is the same confirm control and never packs anything on the way');
-// Present AND live: a report button rendered without its handler is the same
-// defect one step removed. Both press from THIS tab, delegate to the host, and
-// neither packs nor confirms on the way — read-only is the contract.
-const dwSumBtn = dwFooter.querySelector('[data-gw-summary]');
-const dwMapBtn = dwFooter.querySelector('[data-gw-load-map]');
-assert(dwSumBtn && dwMapBtn && typeof dwSumBtn.fn === 'function' && typeof dwMapBtn.fn === 'function',
-  'both report buttons are WIRED in the deadweight footer — render without handler is not a pass');
-if (dwSumBtn && dwSumBtn.fn) dwSumBtn.fn({ stopPropagation() {} });
-if (dwMapBtn && dwMapBtn.fn) dwMapBtn.fn({ stopPropagation() {} });
-assert(dwSummaryOpened === 1 && dwMapOpened === 1 && dwPacked === 0 && dwConfirmed === 1,
-  'both reports delegate to the host from the deadweight footer and write nothing');
+// The footer's `onSummary` / `onLoadMap` handlers are never called from here
+// anymore: the footer renders no report button to bind them, so both counters
+// stay at zero. This is the footer half of "reports live in the header" — a
+// report that fired from THIS footer would be a stale second owner.
+assert(dwSummaryOpened === 0 && dwMapOpened === 0 && dwPacked === 0 && dwConfirmed === 1,
+  'the deadweight footer writes nothing and opens no report — reports are the header\'s job now');
 // An empty pack still takes the empty-state branch, exactly as the full
 // footer's confirm does — the tab changed the LABEL, not the action.
 const dwEmptyFooter = makeFooterNode([]);
@@ -873,9 +861,9 @@ assert(dwFootHtml2.indexOf('data-gp-dw-filter') !== -1
   'the dead-weight footer offers the filter, the bulk clear and the acknowledgement');
 assert(dwFootHtml2.indexOf('data-gw-pack-all') === -1 && dwFootHtml2.indexOf('data-gw-unpack-all') === -1
   && dwFootHtml2.indexOf('gw-pp-track') === -1
-  && dwFootHtml2.indexOf('data-gw-summary="1"') !== -1
-  && dwFootHtml2.indexOf('data-gw-load-map="1"') !== -1,
-  '…and none of the checklist\'s bulk writers — but the two read-only reports they sat beside');
+  && dwFootHtml2.indexOf('data-gw-summary') === -1
+  && dwFootHtml2.indexOf('data-gw-load-map') === -1,
+  '…and none of the checklist\'s bulk writers — nor the two reports, which live in the header now');
 // The row wrapper is still `.gw-progress-card` — it is the footer's LAYOUT row
 // (the checklist's progress card and this tab's three controls share one flex
 // row), and it carries no track and no caption here.
@@ -888,17 +876,16 @@ assert(listChanges.length === 2 && listChanges[0] === 'markAllUsed' && listChang
   && dwFootHost.innerHTML.indexOf('Show all items') !== -1,
   'BOTH controls ask the host for one repaint, saying which one it was, and the filter relabels itself from its own state (got '
   + JSON.stringify(listChanges) + ')');
-// The reports are read-only HERE too, in a fixture whose context hands over
-// no report handlers at all: an unbound press must be a no-op, never a crash,
-// and never a repaint — opening a dialog is not an edit.
+// The reports are no longer rendered HERE at all, so there is no button to
+// bind and no handler to press: a query for either selector finds nothing.
+// Opening a dialog is the header cluster's job (its `onAction` contract), not
+// a footer bind, so this footer can never repaint or write from a report.
 const dwRep1 = dwFootHost.querySelector('[data-gw-summary]');
 const dwRep2 = dwFootHost.querySelector('[data-gw-load-map]');
-assert(dwRep1 && dwRep2 && typeof dwRep1.fn === 'function' && typeof dwRep2.fn === 'function',
-  'the reports are wired even where the context hands over no report handlers');
-if (dwRep1 && dwRep1.fn) dwRep1.fn({ stopPropagation() {} });
-if (dwRep2 && dwRep2.fn) dwRep2.fn({ stopPropagation() {} });
+assert(dwRep1 === null && dwRep2 === null,
+  'the deadweight footer renders no report button — the header cluster owns them');
 assert(listChanges.length === 2,
-  'pressing a report never asks the host for a repaint — read-only in both directions');
+  'with no report button to press, the host is never asked for a repaint from here — read-only in both directions');
 // The summary tab is READ-ONLY, so it must not inherit this tab's writers: a
 // bulk clear sitting under a report that cannot be acted on is a button that
 // changes the world from a screen that says "here is what happened".
