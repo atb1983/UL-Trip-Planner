@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _rowCountsAs, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -215,13 +215,12 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return {};
   }
 
-  function _getWornState() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
-    return {};
-  }
+  // The worn/Counts-As state is NOT read here. This file used to keep a private
+  // `_getWornState()` that opened `td_gear_worn_state` directly — a
+  // second reader of a key `audit:gear-storage-ownership` attributes to
+  // GearPackCore, and a reader that also skipped the checklist's own key rule.
+  // The pack's `_rowCountsAs` (imported below) is the one that answers the
+  // question, so this file asks instead of keeping its own copy of the store.
 
   // _getGhostPacked is imported from GearPackCore.mjs (the canonical reader
   // shared with the Gear Pack widget + Category card).
@@ -512,7 +511,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var items = _getItems();
     var packed = _getPacked();
     var packedKeys = _packedKeySet(packed);
-    var wornState = _getWornState();
 
     // Weights walk the LIST (an item's weight comes off its own row); the
     // progress numbers come from the checklist itself (below) — two subjects,
@@ -527,18 +525,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var isPacked = _packedKeyHas(packedKeys, name);
       if (!isPacked) continue;
       var wt = item.weight != null ? Number(item.weight) : 0;
-      var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
-      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
-      // booleans are the MissionPlanner plan shape.
-      if (wtType === '1') wtType = 'worn';
-      else if (wtType === '2') wtType = 'consumable';
-      else if (!wtType && item.isWorn === true) wtType = 'worn';
-      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-      var isWorn = (wornState[name] === true) || (wtType === 'worn');
-
-      if (isWorn) wornWt += wt;
-      else if (wtType === 'consumable') consWt += wt;
+      // THE PACK'S CLASSIFIER, not a private reader. This loop used to
+      // normalise `weightType`/`markedAsWeightType`/`isWorn`/`isConsumable`
+      // itself AND open `td_gear_worn_state` — a fourth copy of the question
+      // the pack already answers in `_rowCountsAs`. Worse, it read the worn map
+      // by RAW name (`wornState[name]`) instead of the checklist's own key, so
+      // an emoji/case/punctuation twin fell through to the item fields, and
+      // with no item field to read it answered CARRY: every Clothing `Static`
+      // (insulation) row, base layer and pair of socks landed in the carry
+      // bucket of the card whose whole subject is what you carry.
+      var countsAs = _rowCountsAs(name, item);
+      if (countsAs === 'worn') wornWt += wt;
+      else if (countsAs === 'consumable') consWt += wt;
       else carryWt += wt;
     }
 

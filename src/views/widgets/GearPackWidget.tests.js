@@ -850,9 +850,29 @@ async function runTests() {
       && /utilizationPct > 90/.test(renderSrc)
       && /carriedG < capG \* 0\.2/.test(renderSrc),
       'advisory rules: over comfort load / nearly full / consider a smaller pack');
+    // Was pinned by the SOURCE TEXT of the private reader it replaced
+    // (`wornState[_checklistKeyFor(wornState, nm)] === true || _wtType(it)`),
+    // which read the worn map through one key rule and the item fields through
+    // another and never asked the layer — so it excluded worn gear that STATED
+    // itself and counted worn gear that did not. The advisory now asks the
+    // pack's classifier, which is the same question the rows above it answer.
+    //
+    // Checked against the advisory's own body with COMMENTS STRIPPED: prose
+    // about the old reader still names it, and a grep that cannot tell a
+    // comment from code would have to be deleted the moment this defect was
+    // explained in place.
+    const advisoryBody = renderSrc
+      .slice(renderSrc.indexOf('function _buildBackpackAdvisory('),
+        renderSrc.indexOf('function _buildBackpackAdvisory(') + 2400)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
     t.assert(/itType !== 'consumable'/.test(renderSrc)
-      && /wornState\[_checklistKeyFor\(wornState, nm\)\] === true/.test(renderSrc),
-      'advisory is weight-type-aware (worn + consumable excluded from capacity)');
+      && /var itType = _rowCountsAs\(nm, it\)/.test(advisoryBody)
+      && /if \(itType === 'worn'\) continue/.test(advisoryBody)
+      && !/wornState/.test(advisoryBody)
+      && !/_wtType/.test(advisoryBody),
+      'advisory is weight-type-aware (worn + consumable excluded from capacity), '
+        + 'through the shared classifier — it opens no private worn-state reader');
     t.assert(/export \{[^}]*_buildBackpackAdvisory/.test(renderSrc),
       'GearPackRender exports _buildBackpackAdvisory');
     // Polish (2026-08-31): the advisory shares the carry identity with the
@@ -15861,9 +15881,28 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // sitting beside it.
     const recRow = renderSrc.slice(renderSrc.indexOf('function _buildItems('),
       renderSrc.indexOf('function _buildQuickAddBar'));
-    t.assert((renderSrc.match(/_rowCountsAs\(/g) || []).length === 1,
-      'the renderer has exactly ONE _rowCountsAs call site, so a second private copy cannot hide beside it (got '
-        + (renderSrc.match(/_rowCountsAs\(/g) || []).length + ')');
+    // OWNERSHIP, not a call-site count. This used to assert "exactly ONE
+    // `_rowCountsAs(` in the renderer", which is a proxy that punishes a
+    // legitimate second caller and passes just as happily when someone writes a
+    // private copy that never mentions the resolver — the three sites the count
+    // was really guarding (the row pill, the pack advisory's heaviest-carry
+    // filter, the advisory's capacity roll-up) are all the same owner asked
+    // three times. What must be impossible is a SECOND SPELLING of the
+    // question, and that is checkable:
+    //   • the renderer imports the resolver from the one owner, and
+    //   • the renderer contains no hand-rolled weight-type normalization
+    //     (the `'1' → worn / '2' → consumable` branches), which is exactly what
+    //     a private copy looks like, and
+    //   • every Counts-As question it asks is spelled `_rowCountsAs(`.
+    const rcaSites = (renderSrc.match(/_rowCountsAs\(/g) || []).length;
+    t.assert(rcaSites >= 1,
+      'the renderer asks the shared resolver at least once (got ' + rcaSites + ')');
+    t.assert(/import \{[^}]*\b_rowCountsAs\b[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(renderSrc),
+      'the resolver is IMPORTED from GearPackCore — the one owner — not defined here');
+    t.assert(!/markedAsWeightType\s*===\s*['"]1['"]/.test(renderSrc)
+      && !/wtType\s*===\s*['"]1['"]/.test(renderSrc),
+      'the renderer holds NO private weightType normalizer — a second copy is '
+        + 'what let the row, the advisory and the pack disagree');
     t.assert(recRow.indexOf("mCountsAs === 'worn'") === -1,
       "the renderer holds no private \"is this row worn\" spelling beside it - a "
         + 'second copy is what let the row and the pack disagree');
@@ -15884,6 +15923,88 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(!/WORN_LAYER_CLS\[/.test(mjsSrc),
       'and neither does the widget module \u2014 swap carried a private copy of the '
         + 'same table, so a swapped worn layer lost its Counts-As too');
+  });
+
+  await tester.group('the advisory and the weight summary bucket through the row classifier', (t) => {
+    // "Clothing → Static layers are never worn" had a THIRD face, below the row
+    // and the pill: the Base Pack Weight advisory. Every weight surface read the
+    // item's own `weightType` field, so a garment that states nothing — the
+    // normal state of a closet row — counted as CARRY. A 450 g puffy jacket you
+    // are wearing inflated the Base Pack Weight and could be NAMED as the
+    // "Heaviest carry" item to swap out.
+    //
+    // Fixtures: three declared-nothing garments that are worn, and three that
+    // genuinely are carried/consumed, so a pass cannot come from classifying
+    // everything as worn either.
+    const rows = [
+      { name: 'Puffy Jacket', weight: 450, category: 'Clothing', subcategory: 'Clothing 🧥>Static' },
+      { name: 'Merino Base', weight: 150, category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer' },
+      { name: 'Ankle Liner Socks', weight: 40, category: 'Clothing', subcategory: 'Clothing 🧥>Socks' },
+      { name: 'Freeze-Dried Meal', weight: 240, category: 'Cook & Hydration', subcategory: 'Cook & Hydration 🍳>Food' },
+      { name: 'Titanium Stakes', weight: 60, category: 'Shelter', subcategory: 'Shelter ⛺>Stakes' },
+    ];
+    const packed = {};
+    rows.forEach((r) => { packed[r.name] = true; });
+
+    const sb = buildSandbox({ gear: rows, packedItems: packed });
+    const GLC = sb.sandbox.window.GearLogicCore;
+    t.assert(!!GLC, 'precondition: the sandbox loads the real GearLogicCore');
+    const blind = GLC.computePackWeightSummary(rows, packed);
+    t.assert(blind.carryWt === 940,
+      'the service alone still counts every declared-nothing item as carry (450+150+40+240+60)');
+    const through = GLC.computePackWeightSummary(rows, packed, { resolveCountsAs: sb.sandbox._rowCountsAs });
+    t.assert(through.wornWt === 640,
+      'routed through the pack classifier, the three garments (450+150+40) are WORN weight');
+    t.assert(through.consWt === 240, 'the meal is consumed either way');
+    t.assert(through.carryWt === 60, 'only the stakes are left in carry');
+    t.assert(through.totalWt === blind.totalWt,
+      'and no weight is lost or invented — this was a bucketing defect, never a total');
+
+    // The advisory beside the list: the heaviest-carry filter must not nominate
+    // the parka, because the summary above already counted it as worn.
+    //
+    // The fixture is DELIBERATELY built to reach that branch, which took two
+    // tries. The filter only speaks when carried weight EXCEEDS the 4.5 kg base
+    // target, so a light list never names anything and the assertion passes
+    // vacuously — the first version of this test was exactly that, and it went
+    // green against the un-fixed code. Two conditions are therefore load-
+    // bearing, and both are asserted below before the filter is asked:
+    //   (a) carry is over the target, so the chip renders at all; and
+    //   (b) the WORN parka is the heaviest row in the list, which is the only
+    //       way a filter that forgot to skip worn items can be caught — if the
+    //       heaviest item is a carry item, correct and broken agree.
+    // The weights are synthetic on purpose (a 950 g tent is not ultralight);
+    // they are here to put a worn item on top of a loaded pack.
+    const carryRows = [
+      ['Tent', 950], ['Water Bottle', 900], ['UL Cook Pot + Pan', 880],
+      ['Tarp', 700], ['Solar Panel', 600], ['Groundsheet', 300],
+      ['Stove', 120], ['Water Filter', 90], ['First Aid Kit', 90], ['Titanium Stakes', 60],
+    ];
+    const wornRows = [['Expedition Down Parka', 1000], ['Merino Base', 150]];
+    const advRows = [
+      ...carryRows.map(([name, weight]) => ({ name, weight, category: 'X' })),
+      ...wornRows.map(([name, weight]) => ({
+        name, weight, category: 'Clothing', subcategory: 'Clothing 🧥>Static',
+      })),
+    ];
+    const advPacked = {};
+    advRows.forEach((r) => { advPacked[r.name] = true; });
+    const advSum = GLC.computePackWeightSummary(advRows, advPacked, { resolveCountsAs: sb.sandbox._rowCountsAs });
+    t.assert(advSum.carryWt > 4500,
+      'precondition (a): carried weight exceeds the 4.5 kg base target, so the '
+        + 'heaviest-carry advice can render (got ' + advSum.carryWt + ' g)');
+    t.assert(advRows.reduce((m, r) => (r.weight > m.weight ? r : m)).name === 'Expedition Down Parka',
+      'precondition (b): the heaviest row in the list is the WORN parka');
+
+    const advisory = sb.sandbox._buildBackpackAdvisory(advRows, advPacked);
+    t.assert(advisory.indexOf('Heaviest carry:') !== -1,
+      'the heaviest-carry advice actually rendered (the fixture reached it)');
+    t.assert(advisory.indexOf('Expedition Down Parka') === -1,
+      '…and it never names a WORN garment as the thing to swap out');
+    t.assert(advisory.indexOf('Merino Base') === -1,
+      '…nor any other garment that declares nothing but is worn');
+    t.assert(advisory.indexOf('>Tent<') !== -1 || advisory.indexOf('Tent') !== -1,
+      '…and still names the heaviest thing genuinely IN the sack');
   });
 
   await tester.group('PR-GP-3: an ABSENT strategy key means `manual` (the honest first-run state)', (t) => {

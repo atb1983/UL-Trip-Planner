@@ -56,6 +56,14 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryWidget.mj
 // harness silently exercised an inline copy of the counting rule that lived in
 // the widget — the copy is gone (audit O4), so the service must be present.
 const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
+// The pack's ONE Counts-As classifier, and the two bridges it reads. Injected
+// because `stripEsm` drops the widget's import, and the classifier needs the
+// real vocabulary to answer "what does this row count as" — a stub would make
+// every worn garment read as carry, which is the very defect this wiring
+// removes.
+const taxonomySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
+const gearKitSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearKit.mjs'), 'utf8');
+const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -100,7 +108,10 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  vm.runInContext(stripEsm(taxonomySrc), sb);
+  vm.runInContext(stripEsm(gearKitSrc), sb);
   vm.runInContext(stripEsm(gearLogicSrc), sb);
+  vm.runInContext(stripEsm(coreSrc), sb);
   return { sandbox: sb };
 }
 
@@ -108,7 +119,25 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('PackWeightSummaryWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // This file USED to assert `no import statements` — a fact about itself
+    // that was never true (it exported its mount and the shell imported it at
+    // index-shell.html:2024) and that was actively harmful: believing it could
+    // not import is why this was the one weight surface with no route to the
+    // pack's classifier, so it bucketed worn gear as carry. The invariant worth
+    // pinning is the OTHER direction: every import comes from the one owner per
+    // concern, and there is no private copy of the classifier or the buckets.
+    const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map((s) => s.trim());
+    t.assert(imports.length > 0, 'the widget is a real ESM module, not a GAS include');
+    t.assert(imports.every((s) => /from '\/js\/[a-z]+\//.test(s)),
+      'every import resolves to a /js/<layer>/ module, not a relative guess');
+    t.assert(imports.filter((s) => /GearPackCore\.mjs/.test(s)).length === 1,
+      'exactly ONE import from GearPackCore — the classifier is not re-imported');
+    t.assert(!/_getWornState/.test(mjsSrc),
+      'no private worn-state reader: the pack owns td_gear_worn_state');
+    t.assert(!/markedAsWeightType/.test(mjsSrc),
+      'no private weightType normalizer — that rule is the pack\'s');
+    t.assert(/resolveCountsAs:\s*_rowCountsAs/.test(mjsSrc),
+      'the summary buckets through the pack\'s classifier');
     t.assert(/window\.mountPackWeightSummaryWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPackWeightSummaryWidget\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('PackWeightSummary'/.test(mjsSrc), 'registry registration');

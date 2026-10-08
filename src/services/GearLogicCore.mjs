@@ -4,12 +4,19 @@
  * Contains ONLY data-processing helpers: temperature label normalisation,
  * temp-range lookups, rule sorting, and unique-item extraction.
  *
- * NO UI HTML generation, NO CSS color/style maps, NO window.global* calls,
- * NO template literals. This is a data layer — the UI panel calls these
- * functions and handles its own rendering.
+ * NO UI HTML generation, NO CSS color/style maps, NO template literals.
  *
- * Pure module: consumers import { GearLogicCore } — no window/globalThis
- * attachment (the app has no legacy consumers).
+ * PURE WITH RESPECT TO STORAGE: this module reads no localStorage key and
+ * writes none. In particular it does NOT read `td_gear_worn_state` — the pack
+ * owns that key (`audit:gear-storage-ownership`), and the Counts-As question
+ * that key answers is injected from the widget layer via
+ * `computePackWeightSummary(items, packed, { resolveCountsAs })` rather than
+ * resolved here. That is why the classifier is a PARAMETER and not an import.
+ *
+ * It DOES attach `window.GearLogicCore` (bottom of file) for the surfaces that
+ * reach it as classic includes. Earlier revisions of this header claimed there
+ * was no attachment and "no legacy consumers"; both were false and the comment
+ * outlived them, so the bridge is documented here instead of denied.
  *
  * Located in:
  *   - src/services/GearLogicCore.mjs
@@ -216,14 +223,69 @@ function packedKeySet(packedMap) {
 }
 
 /**
+ * Canonical ITEM-ONLY Counts-As normalizer: the three weight buckets out of the
+ * fields a single gear item carries on its own (`weightType` / `markedAsWeightType`
+ * numeric flags, or the `isWorn` / `isConsumable` booleans a plan emits).
+ *
+ * This is the DEFAULT classifier, and it is the ONLY copy of these four branches
+ * allowed to exist in the services layer — it is the same precedence
+ * GearPackCore._wtType states, kept here so this service stays usable with no
+ * widget present.
+ *
+ * IT IS NOT THE PACK'S ANSWER. A closet row frequently states nothing at all:
+ * a Clothing `Static` (insulation) layer, a base layer, a pair of socks — all
+ * worn, none of them saying so. Reading only these fields put every one of them
+ * in the CARRY bucket, which is how a puffy jacket you are wearing inflated the
+ * Base Pack Weight and got named "Heaviest carry". A row that says nothing is
+ * a question for the pack's layer classifier, not a declaration of carry.
+ *
+ * @param {Object} item
+ * @returns {'worn'|'consumable'|'carry'|''} '' = the item states nothing
+ */
+function itemCountsAs(item) {
+  var t = ((item && (item.weightType || item.markedAsWeightType)) || '').toString().toLowerCase();
+  // Three spellings of the same two answers, and all three are real: the
+  // numeric closet flags (server normalizeSheetWeightType), and the WORDS —
+  // which are what the pack's own Counts-As cycle WRITES into `weightType`
+  // (`_setCountsAs` persists 'carry' / 'worn' / 'consumable'). Handling only
+  // the numbers is how this service came to answer CARRY for a row the user
+  // had personally set to worn, while the row beside it in the same list said
+  // Worn. GearPackCore._wtType already answers all three.
+  if (t === '1' || t === 'worn') return 'worn';
+  if (t === '2' || t === 'consumable') return 'consumable';
+  // Any OTHER non-empty value ('carry', 'base', 'wear') is the item DECLARING
+  // carry — which outranks the booleans, hence the early return rather than
+  // falling through to them.
+  if (t) return 'carry';
+  if (item && item.isWorn === true) return 'worn';
+  if (item && item.isConsumable === true) return 'consumable';
+  return '';
+}
+
+/**
  * Compute pack weight summary from gear items and a packed-status map.
  *
- * @param {Array<Object>} items - Gear items (from totalList / window.lastApiResult.totalList)
+ * @param {Array<Object>} items - Gear items (from totalList / window.lastApiResult.totalList).
+ *   MUST keep the item's classification fields (`category`, `subcategory`,
+ *   `layer`, `weightType`, …) — a caller that projects the row down to
+ *   `{name, weight}` has already thrown away the only evidence there is.
  * @param {Object} packedMap - { [itemName]: true } lookup of packed items
+ * @param {{ resolveCountsAs?: (name: string, item: Object) => 'worn'|'consumable'|'carry' }} [opts] -
+ *   `resolveCountsAs` is the pack's ONE classifier
+ *   (`GearPackCore._rowCountsAs`) INJECTED by the widget-layer caller. It is
+ *   injected rather than imported on purpose: this module is the services layer,
+ *   it is loaded before any widget (index-shell.html:1734 vs 2020), and the
+ *   resolver reads `td_gear_worn_state` — which `audit:gear-storage-ownership`
+ *   attributes to GearPackCore alone, so touching that key from here is a hard
+ *   gate failure, not a style note. Dependency inversion: the services layer
+ *   states the question, the widget layer supplies the answer.
+ *   Omitted → `itemCountsAs`, the item-only fallback above.
  * @returns {{ carryWt: number, wornWt: number, consWt: number, totalWt: number,
  *             packedCount: number, totalCount: number, over: number, delta: number, pct: number }}
  */
-function computePackWeightSummary(items, packedMap) {
+function computePackWeightSummary(items, packedMap, opts) {
+  opts = opts || {};
+  var resolveCountsAs = typeof opts.resolveCountsAs === 'function' ? opts.resolveCountsAs : null;
   if (!items || !Array.isArray(items)) {
     return { carryWt: 0, wornWt: 0, consWt: 0, totalWt: 0, packedCount: 0, totalCount: 0, over: 0, delta: -UL_TARGET_GRAMS, pct: 0 };
   }
@@ -241,13 +303,10 @@ function computePackWeightSummary(items, packedMap) {
     if (!name) continue;
     if (packedKeys[gearNameKey(name)] !== true) continue;
     var wt = item.weight != null ? Number(item.weight) : 0;
-    var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-    if (wtType === '1') wtType = 'worn';
-    else if (wtType === '2') wtType = 'consumable';
-    else if (!wtType && item.isWorn === true) wtType = 'worn';
-    else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-    if (wtType === 'worn') wornWt += wt;
-    else if (wtType === 'consumable') consWt += wt;
+    var countsAs = resolveCountsAs ? resolveCountsAs(name, item) : itemCountsAs(item);
+    if (!countsAs || (countsAs !== 'worn' && countsAs !== 'consumable')) countsAs = 'carry';
+    if (countsAs === 'worn') wornWt += wt;
+    else if (countsAs === 'consumable') consWt += wt;
     else carryWt += wt;
     packedCount++;
   }
@@ -288,6 +347,13 @@ export const GearLogicCore = {
   // Pack weight
   computePackWeightSummary: computePackWeightSummary,
   gearNameKey: gearNameKey,
+  // The item-only fallback classifier, exported so a caller can SEE which
+  // answer it is about to get (and assert on it) rather than inferring it from
+  // the absence of an injected resolver. The pack's full resolver
+  // (GearPackCore._rowCountsAs) is NOT re-exported here and must not be: this
+  // module must not hold a reference to the widget layer or to the worn-state
+  // key that layer owns.
+  itemCountsAs: itemCountsAs,
 
   // Targets (see the block above for which quantity each one measures)
   UL_TARGET_GRAMS: UL_TARGET_GRAMS,

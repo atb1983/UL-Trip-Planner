@@ -19,7 +19,7 @@
 // of them are packed must be the same rules the card beside it uses (audit O4:
 // a packed name that differs from the checklist key by emoji/case read as
 // unpacked here while the checklist row showed ticked).
-import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -170,7 +170,15 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress,
     // of the counting rule — raw packed-name lookup, hardcoded 5000 g target —
     // so an item packed under an emoji/case twin read as unpacked here while
     // the checklist row showed ticked (audit O4).
-    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed);
+    //
+    // `resolveCountsAs` is the pack's classifier, INJECTED rather than defaulted
+    // inside the service: GearLogicCore is the services layer, is loaded before
+    // any widget, and must not read `td_gear_worn_state` (GearPackCore owns that
+    // key — `audit:gear-storage-ownership`). Same resolver, same card, same
+    // answer as the detail list below and as the Gear Pack's own advisory.
+    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed, {
+      resolveCountsAs: _rowCountsAs
+    });
     var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
     var baseWt = _summary.totalWt;
     var over = _summary.over > 0;
@@ -188,11 +196,13 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress,
       if (!dName) continue;
       if (!_packedKeyHas(packedKeys, dName)) continue;
       var dWt = dItem.weight != null ? Number(dItem.weight) : 0;
-      var dWtType = (dItem.weightType || dItem.markedAsWeightType || '').toString().toLowerCase();
-      if (dWtType === '1') dWtType = 'worn'; else if (dWtType === '2') dWtType = 'consumable';
-      else if (!dWtType && dItem.isWorn === true) dWtType = 'worn';
-      else if (!dWtType && dItem.isConsumable === true) dWtType = 'consumable';
-      detail.push({ name: dName, wt: dWt, type: dWtType === 'worn' ? 'worn' : dWtType === 'consumable' ? 'cons' : 'carry', category: dItem.category || '' });
+      // The pack's classifier, like the summary this card just computed with it
+      // (line 173 injects the same resolver). This loop used to normalise the
+      // three item fields itself — a fifth copy — so a worn garment with no
+      // `weightType` and no stored choice was labelled "Carry" in the detail
+      // list of a card whose summary row above said "Worn" for the same item.
+      var dCountsAs = _rowCountsAs(dName, dItem);
+      detail.push({ name: dName, wt: dWt, type: dCountsAs === 'worn' ? 'worn' : dCountsAs === 'consumable' ? 'cons' : 'carry', category: dItem.category || '' });
     }
 
     detail.sort(function (a, b) { return b.wt - a.wt; });
