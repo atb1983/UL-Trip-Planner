@@ -14,13 +14,18 @@
  *   4. Caching — fleet cache (12h) and per-cell pass cache (6h) serve
  *      subsequent calls without re-fetching.
  *   5. Failure handling — non-JSON / upstream errors surface stable codes.
+ *   6. Constructor validation.
+ *   7. Time budget — the RPC always ANSWERS before the browser's 60s
+ *      API.rpc abort (bounded transport opts + UPSTREAM_TIMEOUT on a
+ *      stalled upstream), so the client can degrade to its snapshot
+ *      instead of timing out after a full minute.
  *
  * Uses a stubbed externalFetch so no network access is required.
  */
 
 const assert = require('node:assert/strict');
 
-const { StarlinkDataService } = require('./StarlinkDataService');
+const { StarlinkDataService, FETCH_TIMEOUT_MS, FETCH_RETRIES, SERVICE_BUDGET_MS } = require('./StarlinkDataService');
 
 // A tiny real TLE so SGP4 has something to propagate (STARLINK-1008).
 const TLE_TEXT = [
@@ -130,6 +135,38 @@ async function run() {
 
   // ── 6. Constructor validation ─────────────────────────────────────
   assert.throws(() => new StarlinkDataService({}), /requires externalFetch/);
+
+  // ── 7. Time budget — the RPC answers before the client's 60s abort ────
+  // Regression: [API.rpc] request timed out after 60000ms for
+  // getStarlinkData. The browser aborts API.rpc at 60s
+  // (js/api.service.mjs); the old transport (3 × 20s per feed) could exceed
+  // that on its own. Contract: constants keep one feed's worst case inside
+  // the service budget, the budget under the abort, and a stalled upstream
+  // rejects UPSTREAM_TIMEOUT at ~budgetMs.
+  {
+    assert.ok(SERVICE_BUDGET_MS < 60000,
+      'service budget (' + SERVICE_BUDGET_MS + 'ms) stays under the browser 60s API.rpc abort');
+    assert.ok(FETCH_TIMEOUT_MS * (1 + FETCH_RETRIES) < SERVICE_BUDGET_MS,
+      'one feed at worst (attempts × per-attempt timeout) fits inside the service budget');
+
+    const optsSeen = [];
+    const stalled = makeService((_url, opts) => {
+      optsSeen.push(opts);
+      return new Promise(() => {}); // never settles — a stalled CelesTrak
+    }, { budgetMs: 60 });
+    const startedAt = Date.now();
+    await assert.rejects(() => stalled.getStarlinkData({ lat: 1, lon: 2 }),
+      (err) => err && err.code === 'UPSTREAM_TIMEOUT',
+      'stalled upstream rejects with the stable UPSTREAM_TIMEOUT code');
+    const elapsed = Date.now() - startedAt;
+    assert.ok(elapsed >= 55 && elapsed < 3000,
+      'the budget fires at ~budgetMs instead of hanging (got ' + elapsed + 'ms)');
+    assert.ok(optsSeen.length >= 1, 'fetches were attempted before the budget fired');
+    for (const opts of optsSeen) {
+      assert.equal(opts.timeoutMs, 15000, 'per-attempt timeout stays bounded');
+      assert.equal(opts.retries, 1, 'retries stay bounded so the worst case fits the budget');
+    }
+  }
 
   console.log('StarlinkDataService.tests.js: all assertions passed');
 }

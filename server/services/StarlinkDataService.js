@@ -18,6 +18,11 @@
  *
  * Transport policy (timeouts, size caps, retries, redacted logging) is
  * owned by server/external-http.js — this service never fetches directly.
+ * The service ADDITIONALLY bounds TOTAL time (SERVICE_BUDGET_MS): the
+ * browser aborts API.rpc at 60s (js/api.service.mjs), so a slow CelesTrak
+ * day must still produce a real response — either data or the astro
+ * handler's graceful { error } — instead of a client-side timeout after a
+ * full minute of waiting.
  *
  * Cost control: a full 24h × 60s sweep over the ~10.7k-satellite fleet
  * takes ~10s, so passes use a two-phase scan (coarse 5-min grid to find
@@ -37,7 +42,19 @@ const USER_AGENT = 'TripDialed-Planner/1.0 (celestial outlook; celestial@example
 const SATCAT_MAX_BYTES = 8 * 1024 * 1024;   // satcat JSON ~4.5MB
 const TLE_MAX_BYTES = 4 * 1024 * 1024;      // TLE group ~1.8MB
 const DECAYING_MAX_BYTES = 4 * 1024 * 1024;
-const FETCH_TIMEOUT_MS = 20000;
+// Per-attempt transport bound. CelesTrak throttles bulk GROUP queries (429)
+// and its feeds stall on a slow link; the old 3 × 20s worst case (retries: 2)
+// alone exceeded the browser's 60s API.rpc abort — the user waited the full
+// minute and got a raw client timeout with no response. Two attempts × 15s
+// bounds one feed at ~30s so the whole call fits inside SERVICE_BUDGET_MS.
+const FETCH_TIMEOUT_MS = 15000;
+const FETCH_RETRIES = 1;
+// Total service budget for getStarlinkData — must stay UNDER the browser's
+// 60s abort (js/api.service.mjs `requestTimeout`), with margin for the
+// response to travel. On expiry the call rejects UPSTREAM_TIMEOUT and the
+// astro handler answers { error }, which the client wrapper degrades to its
+// local snapshot instead of hanging.
+const SERVICE_BUDGET_MS = 40000;
 
 const FLEET_CACHE_MS = 12 * 60 * 60 * 1000; // fleet stats / re-entries: 12h
 const PASS_CACHE_MS = 6 * 60 * 60 * 1000;   // passes: 6h (TLEs refresh ~2h)
@@ -106,13 +123,16 @@ class StarlinkDataService {
    * @param {Object} deps
    * @param {Function} deps.externalFetch - from server/external-http.js
    * @param {Object} [deps.logger]
+   * @param {number} [deps.budgetMs] - total getStarlinkData budget override
+   *   (tests only; defaults to SERVICE_BUDGET_MS).
    */
-  constructor({ externalFetch, logger = console }) {
+  constructor({ externalFetch, logger = console, budgetMs }) {
     if (typeof externalFetch !== 'function') {
       throw new Error('StarlinkDataService requires externalFetch().');
     }
     this.externalFetch = externalFetch;
     this.logger = logger;
+    this._budgetMs = (Number.isFinite(budgetMs) && budgetMs > 0) ? budgetMs : SERVICE_BUDGET_MS;
     this._fleetCache = null;   // { at, data }
     this._passCaches = new Map(); // `${lat}|${lon}` -> { at, data }
     this._tleEpoch = 0;        // ms timestamp of the last TLE fetch
@@ -127,17 +147,35 @@ class StarlinkDataService {
     const validLat = Number.isFinite(lat) ? lat : 40.41;
     const validLon = Number.isFinite(lon) ? lon : -3.70;
 
-    const [fleetRes, passesRes] = await Promise.all([
+    const work = Promise.all([
       this.getFleet({ forceRefresh }),
       this.getPasses({ lat: validLat, lon: validLon, forceRefresh }),
-    ]);
-
-    return {
+    ]).then(([fleetRes, passesRes]) => ({
       fleet: fleetRes.fleet,
       reEntries: fleetRes.reEntries,
       passes: passesRes,
       lastUpdated: Date.now(),
-    };
+    }));
+    // The budget races the fetch+compute work so the RPC always ANSWERS
+    // before the browser's 60s abort (SERVICE_BUDGET_MS). If the budget
+    // wins, the in-flight work keeps running so its caches still warm —
+    // this extra catch only keeps that late rejection from surfacing as an
+    // unhandledRejection (the race already carries the first settlement).
+    work.catch(() => {});
+    let budgetTimer = null;
+    const budget = new Promise((_, reject) => {
+      budgetTimer = setTimeout(() => {
+        reject(Object.assign(
+          new Error(`getStarlinkData exceeded the ${this._budgetMs}ms service budget.`),
+          { code: 'UPSTREAM_TIMEOUT' }
+        ));
+      }, this._budgetMs);
+    });
+    try {
+      return await Promise.race([work, budget]);
+    } finally {
+      clearTimeout(budgetTimer);
+    }
   }
 
   /**
@@ -159,13 +197,13 @@ class StarlinkDataService {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
         timeoutMs: FETCH_TIMEOUT_MS,
         maxBytes: SATCAT_MAX_BYTES,
-        retries: 2,
+        retries: FETCH_RETRIES,
       }),
       this.externalFetch(DECAYING_URL, {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
         timeoutMs: FETCH_TIMEOUT_MS,
         maxBytes: DECAYING_MAX_BYTES,
-        retries: 2,
+        retries: FETCH_RETRIES,
       }),
     ]);
 
@@ -260,7 +298,7 @@ class StarlinkDataService {
       headers: { 'User-Agent': USER_AGENT },
       timeoutMs: FETCH_TIMEOUT_MS,
       maxBytes: TLE_MAX_BYTES,
-      retries: 2,
+      retries: FETCH_RETRIES,
     });
 
     const text = String(res.text || '');
@@ -436,4 +474,4 @@ class StarlinkDataService {
   }
 }
 
-module.exports = { StarlinkDataService };
+module.exports = { StarlinkDataService, FETCH_TIMEOUT_MS, FETCH_RETRIES, SERVICE_BUDGET_MS };
