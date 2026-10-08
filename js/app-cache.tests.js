@@ -566,6 +566,68 @@ async function runTests() {
     t.assert(typeof ctx.window.AppCache.getTimestamp === 'function', 'window.AppCache.getTimestamp is a function');
     t.assert(typeof ctx.window.AppCache.invalidateMethod === 'function', 'window.AppCache.invalidateMethod is a function');
     t.assert(typeof ctx.window.AppCache.peek === 'function', 'window.AppCache.peek is a function');
+    t.assert(typeof ctx.window.AppCache.stats === 'function', 'window.AppCache.stats is a function');
+  });
+
+  // 19. stats() — read-only inventory for the Preferences "Cached data"
+  //     sub-panel: per-method buckets, byte totals, expiry-aware, and it
+  //     must NEVER write (a probe does not mutate the store it measures).
+  await tester.group('AppCache — stats() read-only inventory', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    t.assert(typeof Cache.stats === 'function', 'stats() is exposed on the cache');
+
+    const empty = Cache.stats();
+    t.assert(empty.entries === 0 && empty.bytes === 0, 'empty store reports zero entries/bytes');
+    t.assert(Object.keys(empty.methods).length === 0, 'empty store reports no method buckets');
+
+    Cache.put('getCurrentWeather', { lat: 1 }, 'sunny');
+    Cache.put('getCurrentWeather', { lat: 2 }, 'rainy');
+    Cache.put('getTripDraft', 'active', { title: 'x'.repeat(500) });
+    const stats = Cache.stats();
+    t.assert(stats.entries === 3, 'stats counts every live entry (got ' + stats.entries + ')');
+    t.assert(stats.methods.getCurrentWeather && stats.methods.getCurrentWeather.entries === 2,
+      'per-method bucket counts its entries');
+    t.assert(stats.methods.getTripDraft && stats.methods.getTripDraft.entries === 1,
+      'each method gets its own bucket');
+    t.assert(stats.bytes > 0 && stats.methods.getCurrentWeather.bytes > 0
+      && stats.methods.getTripDraft.bytes > 0,
+      'bytes are attributed per method');
+    t.assert(stats.bytes === stats.methods.getCurrentWeather.bytes + stats.methods.getTripDraft.bytes,
+      'total bytes equal the sum of the method buckets');
+
+    // The per-method key version suffix (::vN) must never leak into the
+    // bucket name — the UI groups by method, not by key.
+    Cache.put('getAstroEventsData', {}, ['eclipse']);
+    const v = Cache.stats();
+    t.assert(v.methods.getAstroEventsData && v.methods.getAstroEventsData.entries === 1
+      && !v.methods['getAstroEventsData::v4'],
+      'the ::vN key suffix never leaks into the method bucket');
+
+    // Expired entries are excluded (same purge rule as get()).
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    const expKey = Object.keys(raw).find((k) => k.indexOf('getCurrentWeather') === 0 && raw[k].ttl !== undefined);
+    raw[expKey].ts = 1;
+    raw[expKey].ttl = 1; // stored a century ago, ttl 1s → expired
+    ls.setItem('__app_cache', JSON.stringify(raw));
+    const after = Cache.stats();
+    t.assert(after.entries === v.entries - 1,
+      'expired entry excluded from the inventory (got ' + after.entries + ', want ' + (v.entries - 1) + ')');
+
+    // Read-only: the probe leaves the persisted store byte-identical.
+    const before = ls.getItem('__app_cache');
+    Cache.stats();
+    t.assert(ls.getItem('__app_cache') === before, 'stats() never writes to localStorage');
+
+    // Bytes = the UTF-16 localStorage footprint (2 bytes per code unit).
+    const ls2 = makeMockLocalStorage();
+    const C2 = loadAppCacheInSandbox(ls2);
+    C2.put('m1', {}, 'ab');
+    const s2 = C2.stats();
+    const rawEntry = JSON.parse(ls2.getItem('__app_cache'))['m1::{}'];
+    t.assert(s2.bytes === JSON.stringify(rawEntry).length * 2,
+      'bytes report the UTF-16 localStorage footprint');
   });
 
   // 17. File-level parse guard — catches orphan-`}` / invalid syntax

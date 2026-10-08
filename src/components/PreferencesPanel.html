@@ -957,6 +957,247 @@
     window.__prefNightInit();
   }
 
+  // ── Offline Support sub-panel: what is cached, how big it is, and one
+  // clear action (user request). The Offline Support tile becomes a nav
+  // row (data-offline-open-config — same pattern as Sidebar / Night mode);
+  // its own switch keeps toggling without opening the panel.
+  //
+  // Inventory is measured through the OWNERS, never by this panel reading
+  // their storage keys directly:
+  //   · API responses → AppCache.stats()  (js/app-cache.mjs, __app_cache)
+  //   · map tiles     → Cache Storage entry named by OfflineCache.TILE_CACHE
+  // Clear routes through the same owners: AppCache.clear() + deleting the
+  // td-tiles-* cache. NEVER localStorage.clear()/globalClearCache here —
+  // that is the factory-reset path and takes user data (closet, trips,
+  // settings) with it. The SW's td-shell/td-static caches are the app's own
+  // assets, not user data: left alone (they re-cache on load; deleting them
+  // would break offline startup).
+  window.renderOfflineCacheSubpanel = function () {
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    function _esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function _fmtBytes(n) {
+      if (!isFinite(n) || n <= 0) return '0 B';
+      if (n < 1024) return Math.round(n) + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+      return (n / 1073741824).toFixed(2) + ' GB';
+    }
+    function _row(ico, labelHtml, metaHtml) {
+      return '<li class="pref-offline-row">'
+        + '<span class="pref-offline-ico" aria-hidden="true">' + ico + '</span>'
+        + '<span class="pref-offline-label">' + labelHtml + '</span>'
+        + '<span class="pref-offline-meta">' + metaHtml + '</span></li>';
+    }
+    // cachedRpc method → row (method names are the registry's — see the
+    // cachedRpc('…') call sites). Anything unmatched lands in "Other".
+    var groups = [
+      { re: /^(getCurrentWeather|getWeatherForecast|getDailyForecast16|getAirPollution)$/, ico: '🌦', key: 'preferences.offlineCache.weather', fb: 'Weather & forecasts' },
+      { re: /^(getAstroEventsData|getLunarForecastData|getStarlinkData)$/, ico: '🌌', key: 'preferences.offlineCache.astro', fb: 'Astronomy & sky' },
+      { re: /^(getFavoritePlaces|reverseGeocode|getIpLocation|validateLocation)$/, ico: '📍', key: 'preferences.offlineCache.places', fb: 'Places & location' },
+      { re: /^getTripDraft$/, ico: '🧭', key: 'preferences.offlineCache.trips', fb: 'Trips & drafts' },
+      { re: /^(getGearData|getGearLibraryFull)$/, ico: '📦', key: 'preferences.offlineCache.gear', fb: 'Gear library' },
+    ];
+    var stats = null;
+    try {
+      if (typeof window !== 'undefined' && window.AppCache && typeof window.AppCache.stats === 'function') {
+        stats = window.AppCache.stats();
+      }
+    } catch (_) { /* owner not up yet → empty inventory */ }
+    var rowsHtml = '';
+    var bucketEntries = 0;
+    var bucketBytes = 0;
+    for (var g = 0; g < groups.length; g++) {
+      var agg = { entries: 0, bytes: 0 };
+      if (stats && stats.methods) {
+        for (var m in stats.methods) {
+          if (!Object.prototype.hasOwnProperty.call(stats.methods, m)) continue;
+          if (!groups[g].re.test(m)) continue;
+          agg.entries += stats.methods[m].entries || 0;
+          agg.bytes += stats.methods[m].bytes || 0;
+        }
+      }
+      if (!agg.entries) continue; // nothing cached → no row (content-driven)
+      bucketEntries += agg.entries;
+      bucketBytes += agg.bytes;
+      rowsHtml += _row(groups[g].ico,
+        '<span data-i18n="' + groups[g].key + '">' + _esc(_t(groups[g].key, groups[g].fb)) + '</span>',
+        _esc(agg.entries + ' · ' + _fmtBytes(agg.bytes)));
+    }
+    // Anything the groups didn't claim (new methods land here, never vanish).
+    var otherEntries = stats ? stats.entries - bucketEntries : 0;
+    var otherBytes = stats ? stats.bytes - bucketBytes : 0;
+    if (otherEntries > 0) {
+      rowsHtml += _row('🗄',
+        '<span data-i18n="preferences.offlineCache.other">Other API data</span>',
+        _esc(otherEntries + ' · ' + _fmtBytes(otherBytes)));
+    }
+    if (!stats || !stats.entries) {
+      rowsHtml += '<li class="pref-offline-row pref-offline-row--empty">'
+        + '<span class="pref-offline-label" data-i18n="preferences.offlineCache.empty">No API responses cached yet.</span></li>';
+    }
+    // Map tiles: measured async AFTER open (Cache Storage is promise-only) —
+    // the row renders with a placeholder the init below swaps for real
+    // numbers (and re-measures after a clear).
+    rowsHtml += _row('🗺',
+      '<span data-i18n="preferences.offlineCache.tiles">Map tiles</span>',
+      '<span data-offline-tiles-meta data-i18n="preferences.offlineCache.measuring">Measuring…</span>');
+    return '<div class="pref-offline-cache">'
+      + '<div class="pref-offline-total">'
+      + '<span class="pref-offline-total-label" data-i18n="preferences.offlineCache.total">Total cached</span>'
+      + '<strong class="pref-offline-total-size" data-offline-total-size>—</strong>'
+      + '</div>'
+      + '<ul class="pref-offline-list" role="list">' + rowsHtml + '</ul>'
+      + '<button type="button" class="pref-btn pref-offline-clear" data-offline-clear-cache>'
+      + '🧹 <span data-i18n="preferences.offlineCache.clear">Clear all cached data</span></button>'
+      + '<p class="pref-offline-note" data-i18n="preferences.offlineCache.clearNote">Clears cached weather, forecasts, places, trips and map tiles. Your gear closet, trips and settings are not touched.</p>'
+      + '</div>';
+  };
+
+  window.__prefOfflineInit = function () {
+    if (window.__prefOfflineBound) return;
+    window.__prefOfflineBound = true;
+
+    var _t = function (k, fb) {
+      return (typeof window.globalT === 'function') ? window.globalT(k, fb) : (fb || k);
+    };
+    function _fmtBytes(n) {
+      if (!isFinite(n) || n <= 0) return '0 B';
+      if (n < 1024) return Math.round(n) + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+      return (n / 1073741824).toFixed(2) + ' GB';
+    }
+    function _body() {
+      return document.querySelector('[data-subpanel="offline-cache"] .insp-subpanel-body');
+    }
+
+    // Measure the map-tile cache: chunked blob reads (25 at a time) so a
+    // large tile cache never materialises every response body at once.
+    // Resolves { count, bytes }, or null when Cache Storage is unavailable
+    // or the entry is gone (cleared).
+    function measureTiles() {
+      var name = null;
+      try { name = (window.OfflineCache && window.OfflineCache.TILE_CACHE) || null; } catch (_) { /* no bridge */ }
+      if (!name || typeof caches === 'undefined' || typeof caches.open !== 'function') return Promise.resolve(null);
+      return caches.open(name).then(function (cache) {
+        return cache.keys().then(function (reqs) {
+          var total = 0;
+          var i = 0;
+          function chunk() {
+            var jobs = [];
+            var end = Math.min(i + 25, reqs.length);
+            for (; i < end; i++) {
+              jobs.push(cache.match(reqs[i]).then(function (resp) {
+                if (!resp || typeof resp.blob !== 'function') return 0;
+                return resp.blob().then(function (b) { return (b && b.size) ? b.size : 0; }, function () { return 0; });
+              }, function () { return 0; }));
+            }
+            return Promise.all(jobs).then(function (sizes) {
+              for (var s = 0; s < sizes.length; s++) total += sizes[s];
+              if (i < reqs.length) return chunk();
+              return { count: reqs.length, bytes: total };
+            });
+          }
+          return chunk();
+        });
+      }).catch(function () { return null; });
+    }
+
+    // Fill the tiles row + total once both owners have answered. Numbers
+    // only (no i18n placeholders), so the locale walker never clobbers
+    // them: the placeholder's data-i18n is removed on first fill.
+    function fillTiles() {
+      var body = _body();
+      if (!body) return;
+      var metaEl = body.querySelector('[data-offline-tiles-meta]');
+      var totalEl = body.querySelector('[data-offline-total-size]');
+      var apiBytes = 0;
+      try {
+        if (window.AppCache && typeof window.AppCache.stats === 'function') apiBytes = window.AppCache.stats().bytes || 0;
+      } catch (_) { /* owner not up → 0 */ }
+      measureTiles().then(function (m) {
+        if (metaEl) {
+          metaEl.removeAttribute('data-i18n');
+          metaEl.textContent = m ? (m.count + ' · ' + _fmtBytes(m.bytes)) : '—';
+        }
+        if (totalEl) totalEl.textContent = _fmtBytes(apiBytes + (m ? m.bytes : 0));
+      });
+    }
+
+    // Row click → open the sub-panel (the tile's own switch keeps toggling).
+    document.addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('[data-offline-open-config]') : null;
+      if (!row) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return; // switch toggle stays a toggle
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        var html = typeof window.renderOfflineCacheSubpanel === 'function' ? window.renderOfflineCacheSubpanel() : '';
+        window.globalRightInspector.openSubPanel('offline-cache', {
+          title: _t('preferences.offlineCache.title', 'Cached data'),
+          icon: '📶',
+          props: { html: html }
+        });
+        if (typeof window.globalReapplyI18n === 'function') { try { window.globalReapplyI18n(); } catch (_) {} }
+        fillTiles();
+      } else if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
+      }
+    });
+
+    // Clear (inside the sub-panel body): route through the cache OWNERS,
+    // then re-render the inventory in place — openSubPanel is idempotent,
+    // so re-opening would NOT refresh an already-open body.
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-offline-clear-cache]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        if (window.AppCache && typeof window.AppCache.clear === 'function') window.AppCache.clear();
+      } catch (_) { /* best-effort */ }
+      var tilesDone = Promise.resolve();
+      try {
+        if (typeof caches !== 'undefined' && caches.keys && caches.delete) {
+          tilesDone = caches.keys().then(function (names) {
+            return Promise.all(names
+              .filter(function (n) { return n.indexOf('td-tiles-') === 0; })
+              .map(function (n) { return caches.delete(n).then(function () { return true; }, function () { return false; }); }));
+          }).then(function () { return true; }, function () { return false; });
+        }
+      } catch (_) { /* Cache Storage unavailable */ }
+      var body = _body();
+      if (body) {
+        body.innerHTML = typeof window.renderOfflineCacheSubpanel === 'function' ? window.renderOfflineCacheSubpanel() : '';
+        if (typeof window.globalReapplyI18n === 'function') { try { window.globalReapplyI18n(); } catch (_) {} }
+      }
+      tilesDone.then(function () {
+        fillTiles();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('preferences.offlineCache.cleared', 'Cached data cleared.'), 'success');
+        }
+      });
+    });
+
+    // Keyboard: the tile is a role=button nav row — Enter/Space opens it.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var row = e.target && e.target.closest ? e.target.closest('[data-offline-open-config][role="button"]') : null;
+      if (!row) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return; // switch handles its own keys
+      e.preventDefault();
+      row.click();
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefOfflineInit);
+  } else {
+    window.__prefOfflineInit();
+  }
+
   /**
    * Resolve a plugin's icon using the same canonical tab→icon map as the
    * sidebar rail. When a plugin has dashboard sidebar entries, use the
@@ -1655,6 +1896,11 @@
         } catch (_) {}
         return '<button type="button" role="switch" data-pref-key="allowOfflineSupport" aria-checked="' + (allowed ? 'true' : 'false') + '" class="pref-switch"></button>';
       })(),
+      // The row opens the "Cached data" sub-panel (what is cached + size +
+      // clear) — same nav-row pattern as Sidebar / Night mode; the switch
+      // above keeps toggling offline support without opening the panel.
+      chevron: true,
+      wrapAttrs: 'data-offline-open-config="1" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '📌',
@@ -4720,6 +4966,24 @@
            reuses the tile-desc type scale; only spacing is added here,
            scoped to the sub-panel body (cascade rule — no bare defaults). */
         .insp-subpanel-body .pref-night-desc { margin-top: 10px; }
+        /* Offline Support → "Cached data" sub-panel (user request): total,
+           per-domain rows with entry counts + sizes, and the clear action.
+           Everything scoped under .insp-subpanel-body — no bare defaults. */
+        .insp-subpanel-body .pref-offline-total {
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          padding: 10px 12px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius-sm, 8px); background: rgba(0,0,0,0.25);
+        }
+        .insp-subpanel-body .pref-offline-total-label { font-size: 11px; font-weight: 700; color: var(--text-secondary, #94a3b8); }
+        .insp-subpanel-body .pref-offline-total-size { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; }
+        .insp-subpanel-body .pref-offline-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+        .insp-subpanel-body .pref-offline-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.06)); border-radius: 7px; }
+        .insp-subpanel-body .pref-offline-row--empty { border-style: dashed; }
+        .insp-subpanel-body .pref-offline-ico { flex-shrink: 0; font-size: 13px; }
+        .insp-subpanel-body .pref-offline-label { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .insp-subpanel-body .pref-offline-meta { flex-shrink: 0; font-size: 11px; color: var(--text-secondary, #94a3b8); font-variant-numeric: tabular-nums; }
+        .insp-subpanel-body .pref-offline-clear { display: block; width: 100%; margin-top: 12px; }
+        .insp-subpanel-body .pref-offline-note { margin-top: 8px; font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.35; }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
         .pref-card-grid--2col .pref-tile { min-height: 108px; } /* Uniform tile/row heights */
         .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }

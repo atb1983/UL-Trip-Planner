@@ -574,4 +574,48 @@ checkPresent(shell, "nmMeta.setAttribute('content', '#050507')", 'pre-paint boot
   checkPresent(spanishDictionary, marker, 'Spanish night-mode translations');
 });
 
+// ── Offline Support → "Cached data" sub-panel (user request) ────────────
+// The tile is a nav row (Sidebar / Night-mode pattern) whose switch keeps
+// toggling; the sub-panel lists what is cached with sizes and offers ONE
+// clear action. Inventory and clear both route through the OWNERS —
+// AppCache.stats()/clear() and the OfflineCache TILE_CACHE bridge — this
+// panel never reads __app_cache itself and never calls the factory-reset
+// path (globalClearCache() → localStorage.clear() wipes user data).
+checkPresent(component, "wrapAttrs: 'data-offline-open-config=\"1\" role=\"button\" tabindex=\"0\"'",
+  'the Offline Support tile is a nav row that opens the cached-data sub-panel');
+checkPresent(component, 'window.renderOfflineCacheSubpanel', 'the sub-panel has a renderer');
+checkPresent(component, 'window.__prefOfflineInit', 'the sub-panel wires through a bind-once init');
+checkPresent(component, '[data-subpanel="offline-cache"] .insp-subpanel-body',
+  'the clear action re-renders the OPEN sub-panel in place (idempotent open)');
+checkPresent(component, 'window.AppCache.stats()', 'inventory is measured through the AppCache owner');
+checkPresent(component, 'window.AppCache.clear()', 'clear routes through the AppCache owner');
+checkPresent(component, 'window.OfflineCache.TILE_CACHE',
+  'map tiles are measured through the OfflineCache bridge');
+checkPresent(component, "n.indexOf('td-tiles-') === 0",
+  'clear deletes only the app tile cache, never every Cache Storage entry');
+checkPresent(component, 'data-offline-clear-cache', 'the clear action is delegated');
+checkPresent(component, 'data-offline-tiles-meta', 'the tiles row carries the async size hook');
+checkAbsent(component, 'globalClearCache()',
+  'cache clearing never routes through the factory-reset path');
+
+[
+  "'preferences.offlineCache.title':",
+  "'preferences.offlineCache.weather':",
+  "'preferences.offlineCache.astro':",
+  "'preferences.offlineCache.places':",
+  "'preferences.offlineCache.trips':",
+  "'preferences.offlineCache.gear':",
+  "'preferences.offlineCache.other':",
+  "'preferences.offlineCache.tiles':",
+  "'preferences.offlineCache.total':",
+  "'preferences.offlineCache.empty':",
+  "'preferences.offlineCache.measuring':",
+  "'preferences.offlineCache.clear':",
+  "'preferences.offlineCache.clearNote':",
+  "'preferences.offlineCache.cleared':"
+].forEach((marker) => {
+  checkPresent(englishDictionary, marker, 'English cached-data translations');
+  checkPresent(spanishDictionary, marker, 'Spanish cached-data translations');
+});
+
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

@@ -339,6 +339,37 @@
     },
 
     /**
+     * Read-only inventory of the store for the "Cached data" sub-panel
+     * (Preferences → Offline Support). The panel must never read
+     * `__app_cache` itself — this owner answers the question instead.
+     *
+     * @returns {{entries:number, bytes:number, methods:Object<string,{entries:number,bytes:number}>}}
+     *   `bytes` is the UTF-16 localStorage footprint (2 bytes per code
+     *   unit) — what this store actually consumes of the origin quota.
+     *   Expired entries are ignored (purged from the in-memory copy, the
+     *   same rule as get()), but stats() never writes: it is a probe.
+     */
+    stats: function () {
+      var store = _readStore();
+      _purgeExpired(store);
+      var out = { entries: 0, bytes: 0, methods: {} };
+      var keys = Object.keys(store);
+      for (var i = 0; i < keys.length; i++) {
+        // Key shape: `method[::vN][::scope]params` (see _buildKey) — the
+        // method is always the segment before the first '::'.
+        var method = String(keys[i]).split('::')[0] || 'unknown';
+        var size = 0;
+        try { size = (JSON.stringify(store[keys[i]]) || '').length * 2; } catch (_) { size = 0; }
+        if (!out.methods[method]) out.methods[method] = { entries: 0, bytes: 0 };
+        out.methods[method].entries += 1;
+        out.methods[method].bytes += size;
+        out.entries += 1;
+        out.bytes += size;
+      }
+      return out;
+    },
+
+    /**
      * Clear all cached entries. PR-R1.7: call this on logout/user-switch
      * so one user's cached responses can never be served to another user.
      */
