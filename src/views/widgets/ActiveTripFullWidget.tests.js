@@ -2694,6 +2694,55 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       '...and All drops out of the active state');
   });
 
+  // A day pill narrows the card AND keeps a forecast under it (user report:
+  // "this is not working properly, the D2 doesn't show any forecast"). D2+
+  // has no "now" reading and no remaining-today window, so the LIVE strip is
+  // correctly gated off — but it has hours of its own, and without the
+  // day-scoped twin the pill left only the four-cell grid.
+  await tester.group('day-scoped conditions: D2+ keeps its own hourly forecast', (t) => {
+    const dayMs = (y, m, d) => Math.floor(new Date(y, m, d, 12, 0, 0).getTime() / 1000);
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const mkHours = (baseTemp) => {
+      const out = [];
+      for (let i = 0; i < 12; i++) {
+        out.push({
+          time: String(i * 2).padStart(2, '0') + ':00',
+          slot: { temp: baseTemp + i, condition: 'Clear', rain: 0 },
+        });
+      }
+      return out;
+    };
+    const draft = { startDate: '2026-08-16T08:00', durationDays: 3 };
+    const wData = {
+      current: { temp: 22, condition: 'Clear', wind: 8, rain: 0 },
+      days: [
+        { dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 }, hourly: mkHours(10) },
+        { dt: dayMs(2026, 7, 17), peak: { temp: 19 }, cold: { temp: 7 }, hourly: mkHours(20) },
+      ],
+    };
+    const d2 = sb.sandbox._atfConditionsCardHtml(draft, wData, 'active', 1);
+    t.assert(d2.indexOf('atf-hstrip') !== -1 && d2.indexOf('atf-hcell') !== -1,
+      'selecting D2 renders an hourly strip of its own');
+    t.assert(d2.indexOf('Forecast · hourly') !== -1,
+      '…labelled as that day\'s forecast');
+    t.assert(d2.indexOf('Live · hourly') === -1,
+      '…and it does not borrow the live strip\'s label');
+    t.assert(d2.indexOf('>30°<') !== -1,
+      'the cells are D2\'s hours (20° base sampled to 30°), not D1\'s (got: '
+      + (d2.match(/class="ht">[^<]*/g) || []).join(', ') + ')');
+    // Hours are SAMPLED across the day: 12 slots, ceil(12/8)=2 → 6 cells
+    // covering 00:00→20:00 rather than the first eight (00:00→14:00).
+    t.assert((d2.match(/class="atf-hcell"/g) || []).length === 6,
+      'a 12-hour day is sampled to 6 cells across the whole day (got '
+      + (d2.match(/class="atf-hcell"/g) || []).length + ')');
+    t.assert(d2.indexOf('20:00') !== -1 && d2.indexOf('14:00') === -1,
+      '…so the strip reaches the END of the day');
+    const all = sb.sandbox._atfConditionsCardHtml(draft, wData, 'active', null);
+    t.assert(all.indexOf('Forecast · hourly') === -1,
+      'All (no pill) keeps the live path — the day-scoped strip does not leak into it');
+  });
+
   await tester.group('pre-deploy pane hosts the My Notes mirror and calls the shared render seam', (t) => {
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) },

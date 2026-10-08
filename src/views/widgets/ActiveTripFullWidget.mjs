@@ -1546,6 +1546,61 @@ function _atfLiveHourlyHtml(draft, wData) {
   } catch (_) { return ''; }
 }
 
+// Hourly mini-forecast for ONE SELECTED trip day — the day-scoped twin of
+// `_atfLiveHourlyHtml` above. That strip answers "what happens next, until
+// tonight" and is therefore gated on `live`; a day pill asks a different
+// question ("what does D2 look like?") and had NO answer at all: selecting D2
+// dropped the strip and left the four-cell grid alone, so the second day
+// rendered with no forecast under it (user report: "the D2 doesn't show any
+// forecast").
+//
+// The hours are SAMPLED across the day (step = ceil(n/8)) rather than taken
+// from the top: a 24-hour array read left-to-right would describe midnight to
+// 07:00 and nothing else, which is the same defect in a different shape.
+// Sunrise/sunset chips stay out of this branch — the daylight chip is a live
+// countdown to TONIGHT's sunset and is meaningless on a future day.
+function _atfDayHourlyHtml(day) {
+  try {
+    if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return '';
+    var slots = [];
+    for (var i = 0; i < day.hourly.length; i++) {
+      var h = day.hourly[i];
+      if (!h || typeof h !== 'object') continue;
+      var slot = (h.slot && typeof h.slot === 'object') ? h.slot : h;
+      if (typeof slot.temp !== 'number') continue;
+      slots.push({ h: h, slot: slot });
+    }
+    if (!slots.length) return '';
+    var step = Math.max(1, Math.ceil(slots.length / 8));
+    var cells = '';
+    var first = '';
+    var last = '';
+    for (var s = 0; s < slots.length; s += step) {
+      var ent = slots[s];
+      var clock = String(ent.h.time || (typeof ent.h.dt === 'number' ? _atfClockOf(ent.h.dt * 1000) : ''));
+      if (!clock) continue;
+      if (!first) first = clock;
+      last = clock;
+      var rain = typeof ent.slot.rain === 'number' ? Math.round(ent.slot.rain) : null;
+      /* Composed first, escaped once — the same rule the live strip's cell
+         title follows (a half-escaped title is a title with an unescaped
+         half in it). */
+      var cellTitle = clock + (rain != null ? ' · ' + rain + '% rain' : '');
+      cells += '<div class="atf-hcell" title="' + _esc(cellTitle) + '">'
+        + '<span class="hm">' + _esc(clock) + '</span>'
+        + '<span class="hi" aria-hidden="true">' + _atfCondGlyph(ent.slot.condition) + '</span>'
+        + '<span class="ht">' + Math.round(ent.slot.temp) + '°</span>'
+        + (rain != null ? '<span class="hr' + (rain >= 40 ? ' wet' : '') + '">🌧️ ' + rain + '%</span>' : '')
+        + '</div>';
+    }
+    if (!cells) return '';
+    return '<div class="atf-hourly-lbl"><span>'
+      + _esc(_t('widget.activeTrip.conditions.dayHourly', 'Forecast · hourly'))
+      + '</span><span>' + _esc(first) + ' → ' + _esc(last) + '</span></div>'
+      + '<div class="atf-hstrip">' + cells + '</div>';
+  } catch (_) { return ''; }
+}
+
 // Next-hours hazard rows for the LIVE card (user request 2026-09 audit):
 // the SAME remaining-window the hourly strip covers (now → planned end
 // today), with each hourly slot graded against the CANONICAL thresholds
@@ -2089,6 +2144,13 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
       if (sunChips) detailHtml += sunChips;
       var hourStrip = _atfLiveHourlyHtml(draft, wData);
       if (hourStrip) detailHtml += hourStrip;
+    } else if (briefDayIdx != null && startDay) {
+      // A SELECTED day is a forecast reading, not the live window: D2+ has no
+      // "now" and no remaining-today window, but it does have hours of its
+      // own. Without this branch the pill narrowed the grid and removed the
+      // forecast entirely (user report: "the D2 doesn't show any forecast").
+      var dayStrip = _atfDayHourlyHtml(startDay);
+      if (dayStrip) detailHtml += dayStrip;
     }
     if (detailHtml) {
       html += '<button type="button" class="atf-cond-more" id="atf-cond-more" aria-expanded="false" aria-controls="atf-cond-detail"'
