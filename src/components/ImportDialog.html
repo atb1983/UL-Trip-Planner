@@ -1078,13 +1078,15 @@
       let count = 0;
       let summaryHtml = '';
       if (expectedType === 'gear') {
-        // clearFirst (checked = replace, unchecked = merge) is handled
-        // inside globalImportDefaultGear — it clears the stale local caches
-        // in replace mode and merges into the existing Master Gear rows in
-        // merge mode, so the user's current gear survives an unchecked load.
+        // The LIVE `globalImportDefaultGear` is src/components/gearImporter.js — its
+        // `if (typeof … !== 'function')` guard means the FIRST classic include
+        // (index-shell.html:652) owns the name, not the un-built
+        // gearClosetData.mjs copy. It seeds the Master Gear category whole, so
+        // this button always replaces; `clearFirst` is passed for a caller that
+        // implements the merge and is a no-op on this path. The CSV-upload path
+        // below is where merge-vs-replace is honoured. The return value is the
+        // number of items imported (see gearImporter.js).
         if (typeof window.globalImportDefaultGear === 'function') {
-          // || 0: the legacy gearImporter.js fallback (used only if this
-          // module never loaded) returns nothing — never show 'undefined'.
           count = (await window.globalImportDefaultGear({
             clearFirst: clearFirst,
             onProgress: (percent, msg) => updateProgress(Math.max(10, percent), msg)
@@ -1110,6 +1112,13 @@
         // Per-category breakdown chips — same generator the welcome dialog
         // uses, so users see what they actually got (base layer, sleep, cook
         // kit) instead of only a total count.
+        //
+        // `bd.total` also becomes the sentence's number. The two used to come
+        // from unrelated places — the importer's return value vs this
+        // breakdown — and when the importer could not report its count the
+        // sentence said "0 starter gear items" DIRECTLY ABOVE chips summing to
+        // 84. One generator, one number: a total that disagrees with the
+        // breakdown under it is not a number worth printing.
         if (typeof window.globalGetSampleGearBreakdown === 'function') {
           const bd = window.globalGetSampleGearBreakdown();
           const chips = ((bd && bd.groups) || []).map(function (g) {
@@ -1120,6 +1129,7 @@
               + '</span>';
           }).join('');
           if (chips) summaryHtml = '<div class="ob-gear-breakdown" role="list" aria-label="Starter gear summary">' + chips + '</div>';
+          if (bd && bd.total) count = bd.total;
         }
       } else {
         // Import all defaults via globalImportSampleData

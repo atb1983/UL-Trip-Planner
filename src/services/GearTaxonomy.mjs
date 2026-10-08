@@ -125,7 +125,15 @@ const CATEGORIES = Object.freeze({
   },
   'Shelter': {
     label: 'Shelter', icon: '⛺', color: '#60a5fa',
-    subs: Object.freeze(['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes']),
+    // NO 'Footprint' sub (user request). A footprint and a groundsheet are the
+    // same job — the requirement ladder has a single `ground` role for both and
+    // the pack names exactly ONE ground row per pack — so two filing targets for
+    // one job let a pack list a footprint AND a groundsheet for the same need.
+    // Rows already saved as `Shelter ⛺>Footprint` are MIGRATED, not dropped:
+    // `SUBCATEGORY_ALIASES` below reads and rewrites them as `Groundsheet`.
+    // Name-based classification keeps the word (see `layerFor`'s `ground`
+    // tokens), so an item merely NAMED "Tent Footprint" still files correctly.
+    subs: Object.freeze(['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes']),
   },
   'Cook & Hydration': {
     label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
@@ -181,14 +189,17 @@ function isBackpackSubcategory(sub) {
 // ═══ Legacy subcategory VALUES — one owner for the rename ═════════════════
 // 'Camp Layer' was this subcategory's stored value (user request: "this should
 // be renamed to 'Static' layer. we need to rename it anywhere else we still
-// show Camp Layer"). The value is DATA — it is written onto every gear item
-// (`subcategory: 'Clothing 🧥>Camp Layer'`) and lives in the closet array, so a
-// rename is a migration, never just a caption edit (AGENTS.md §2/§4.3: never
-// silently rename a user data key).
+// show Camp Layer"), and 'Footprint' was a Shelter subcategory the taxonomy
+// no longer publishes (user request: "remove this subcategory"; a footprint and
+// a groundsheet are one `ground` role, so it retires into 'Groundsheet'). Both
+// are DATA — written onto every gear item (`subcategory: 'Clothing 🧥>Camp
+// Layer'` / `'Shelter ⛺>Footprint'`) and living in the closet array, so a
+// rename/retirement is a migration, never just a caption edit (AGENTS.md
+// §2/§4.3: never silently rename a user data key).
 //
 // This map is the ONE place the old value is understood:
 //   • display/normalize seams read it through `normalizeSubcategory`, so an
-//     item that has not been migrated yet still READS as 'Static';
+//     item that has not been migrated yet still READS as 'Static'/'Groundsheet';
 //   • the one-pass store migration (src/stores/appDataStore.mjs
 //     `healGearSubcategories`, plus scripts/migrate-gear-vocabulary.mjs
 //     for the server rows) uses the same map to REWRITE it;
@@ -197,6 +208,11 @@ function isBackpackSubcategory(sub) {
 const SUBCATEGORY_ALIASES = Object.freeze({
   'camp layer': 'Static',
   'camp': 'Static',
+  // 'Footprint' retires INTO 'Groundsheet' rather than being dropped: the item
+  // still exists and still needs somewhere to file, and the surviving sub is
+  // the same job. Dropping the value instead would strand every already-saved
+  // footprint item on a subcategory no surface renders.
+  'footprint': 'Groundsheet',
 });
 
 /** Canonical subcategory for a stored sub name (single token, bare or

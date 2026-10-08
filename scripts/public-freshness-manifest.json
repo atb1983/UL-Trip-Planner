@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "52499d84b4f83b6c",
+      "dest": "10feb3e459bf0f86",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,12 +32,12 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "421c137723140426",
+        "src/components/GearEditDialog.html": "d9e293f3f760ab66",
         "src/components/GearItemDetail.mjs": "4b92b0f0809ffb45",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
         "src/components/HeroRing.mjs": "988ef424affe6d80",
-        "src/components/ImportDialog.html": "7a86abef016ed65b",
+        "src/components/ImportDialog.html": "8d5a8d264b2042a4",
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "6c1b2b74474609bf",
@@ -50,7 +50,7 @@
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
         "src/components/PluginCatalog.generated.html": "100a95dcc26f7f89",
         "src/components/PluginsManager.html": "ce56cdd7aa5ee159",
-        "src/components/PreferencesPanel.html": "2adbef20abce4ac4",
+        "src/components/PreferencesPanel.html": "7c5ef3c7efa32fca",
         "src/components/RecentLocations.html": "b361ae5cdb22c625",
         "src/components/SetLocationPicker.css": "651d043f0cf41a60",
         "src/components/SetLocationPicker.mjs": "1408a0650f118b3e",
@@ -59,7 +59,7 @@
         "src/components/TripCombinedPicker.mjs": "c940afbb9db6ae46",
         "src/components/TripCommonCard.html": "ccd2227b8d345f0e",
         "src/components/TripDatePicker.mjs": "d0fc58b9fdb9752b",
-        "src/components/TripDialerCompanionCard.mjs": "4a124b9d52c07074",
+        "src/components/TripDialerCompanionCard.mjs": "250c3493bc4da0c8",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
         "src/components/TripMapPreviewCard.mjs": "c0924e8af34223a7",
@@ -74,7 +74,7 @@
         "src/components/gear-detection.mjs": "0461e9528e4330fb",
         "src/components/gearClosetDialogs.mjs": "d2106deeadaf0b4d",
         "src/components/gearDialogs.mjs": "63fde90255a15b23",
-        "src/components/gearImporter.js": "08b0736ead228bff",
+        "src/components/gearImporter.js": "9f707b1986f35222",
         "src/components/gearLibraryStore.js": "d4349aa2b8eca212",
         "src/components/gearValidator.js": "432a3dc3f71e654f",
         "src/components/inspirationWidget.js": "1c7811d081c55c3f",
@@ -87,13 +87,13 @@
         "src/legacy/ApiKeyManager.mjs": "9b4c2bdfef8ae6b7",
         "src/onboarding/Onboarding_Handler.html": "76f8ed9ca1e5a03c",
         "src/onboarding/Onboarding_Shell.html": "6bcb4b1e409cf8a2",
-        "src/onboarding/Onboarding_Welcome.html": "ea5a225f8052f9e4",
+        "src/onboarding/Onboarding_Welcome.html": "7b753f26b93dba7d",
         "src/panels/AchievementsPanel.mjs": "04421f00f4272fa5",
         "src/panels/ActivitiesConfigPanel.css": "40a9cb7e87fa1840",
         "src/panels/ActivitiesConfigPanel.mjs": "ea9753552306724d",
         "src/panels/ApiKeysPanel.css": "83c77fa6d880d46e",
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
-        "src/panels/BriefingPanel.css": "f2aefc154316b9bb",
+        "src/panels/BriefingPanel.css": "f50430b5f3efa02d",
         "src/panels/BriefingPanel.mjs": "aab12ef99ac8e73f",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
@@ -161,8 +161,8 @@
         "src/shared/EventImageHelper.mjs": "b1431c0fe6db6fab",
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "acac71a16fc70a9c",
-        "src/shell/TripDialedBridge.mjs": "9537692637e35637",
-        "src/shell/chrome/ChromeMounts.mjs": "659804a2bdcf7218",
+        "src/shell/TripDialedBridge.mjs": "1253840bfeeb6d09",
+        "src/shell/chrome/ChromeMounts.mjs": "52de5237914626f3",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "25ee75032993186a",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
@@ -228,9 +228,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "f28886e52108e287",
-        "src/views/ActiveTripView.html": "a72fa072e10e4dbb",
-        "src/views/ActiveTripView.mjs": "6ee0c97d70262a4a",
+        "src/utils/ver.html": "b9fec2976a7908c9",
+        "src/views/ActiveTripView.html": "b4725cd2fb018e18",
+        "src/views/ActiveTripView.mjs": "7e172767e2341712",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "19830530f8181448",
         "src/views/DashboardView.mjs": "b1a2e03dc4840026",
@@ -240,7 +240,7 @@
         "src/views/TripDesignerView.html": "504ee4c6a19d906a",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "d22cc5c0c68437aa",
-        "src/views/index-shell.html": "c3a690a8f60ae8f2",
+        "src/views/index-shell.html": "1a6e580cfad2cb9b",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "c76958a29c2a4feb",
         "src/widgets/widget-catalogue.mjs": "2e1e5a9ffa73ee68",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "11eeebe1fefd930d",
+      "dest": "5218402c81b3fa06",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -295,7 +295,7 @@
     "public/import-dialog.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "61122f3dca63e8a4",
+      "dest": "9d880ec497a2800c",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
@@ -307,7 +307,7 @@
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
-        "src/components/ImportDialog.html": "7a86abef016ed65b"
+        "src/components/ImportDialog.html": "8d5a8d264b2042a4"
       }
     },
     "public/fragments/map-view.html": {
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "892289e9c0a2fd59",
+      "dest": "50ad52ffba8f30d1",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

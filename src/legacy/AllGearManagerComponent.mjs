@@ -1008,6 +1008,18 @@ if (typeof global !== 'undefined') {
 // PR-R4.2: Wrapper functions replacing inline confirm() with shared confirmation modal.
 // Used by the sample-gear and delete-item buttons in the template-rendered HTML.
 if (typeof window !== 'undefined') {
+  // `globalImportDefaultGear` REJECTS on failure (it owns the toast that tells
+  // the user why), so this fire-and-forget call must catch — an unawaited
+  // rejection here surfaces as an unhandled rejection with no message attached
+  // to a button the user actually pressed.
+  var _loadSampleGear = function () {
+    if (typeof window.globalImportDefaultGear !== 'function') return;
+    try {
+      var p = window.globalImportDefaultGear();
+      if (p && typeof p.catch === 'function') p.catch(function () { /* toast already shown */ });
+    } catch (_) { /* toast already shown */ }
+  };
+
   window._confirmLoadSampleGear = function() {
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
       window.globalShowDeleteConfirmModal({
@@ -1015,17 +1027,13 @@ if (typeof window !== 'undefined') {
         message: 'Load recommended sample gear? This will overwrite your current closet.',
         confirmLabel: 'Load Samples',
         onConfirm: function() {
-          if (typeof window.globalImportDefaultGear === 'function') {
-            window.globalImportDefaultGear();
-          }
+          _loadSampleGear();
         }
       });
       return;
     }
     // Fallback: direct execution when modal isn't available
-    if (typeof window.globalImportDefaultGear === 'function') {
-      window.globalImportDefaultGear();
-    }
+    _loadSampleGear();
   };
 
   window._confirmDeleteGearItem = function(itemId, btnEl, event) {

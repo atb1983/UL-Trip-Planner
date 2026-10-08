@@ -122,6 +122,13 @@ class SimpleTester {
     }
     t.assert(GearTaxonomy.subs('Essentials').indexOf('Pack') === -1,
       'the taxonomy no longer offers an Essentials Pack sub (the change this migrates)');
+    // Retired subcategory: a stored `Shelter ⛺>Footprint` must be REWRITTEN to
+    // the surviving sub, not merely tolerated. Tolerating it would leave the
+    // row filed on a subcategory no surface renders, which is how a retired
+    // value turns into an item that silently disappears from every section.
+    t.assert(GearTaxonomy.subs('Shelter').indexOf('Footprint') === -1
+      && migrateSubcategoryValue('Shelter ⛺>Footprint') === 'Shelter ⛺>Groundsheet',
+      'the retired Footprint subcategory is rewritten into Groundsheet on migration');
     t.assert(GearTaxonomy.BACKPACK.storageId === 'Backpack 🎒',
       'and the backpack category is the taxonomy’s own descriptor');
     t.assert(GearTaxonomy.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }) === 'Backpack',

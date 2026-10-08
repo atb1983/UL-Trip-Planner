@@ -57,6 +57,55 @@ function run() {
   console.log('gearImporter.tests.js: 8 assertions passed');
 }
 
-if (require.main === module) run();
+/* ── globalImportDefaultGear REPORTS what it imported ───────────────────
+ * The results sentence ("Your Gear Closet is ready with <b>N</b> starter gear
+ * items") and `window._successCount` both READ this function's return value.
+ * It used to fall off the end and resolve to `undefined`, which the caller
+ * coerced to 0 — so a fully successful import of the starter closet reported
+ * "0 starter gear items" directly above a breakdown of chips that correctly
+ * counted 84. The count was computed all along and thrown away. */
+async function runCountContract() {
+  // A window where NOTHING else claims the global, so this file's
+  // implementation is the one under test (the `if (!== 'function')` guard).
+  const window = { parent: null, top: null };
+  const sandbox = { window, console: { error() {}, warn() {} }, document: {}, location: {} };
+  const source = fs.readFileSync(path.join(__dirname, 'gearImporter.js'), 'utf8');
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'gearImporter.js' });
 
-module.exports = { loadImporter, run };
+  const seeded = { rows: null };
+  window.globalGenerateSampleGear = () => [
+    { name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' },
+  ];
+  window.globalGenerateSampleGearRows = () => [['item'], ['A'], ['B'], ['C'], ['D']];
+  window.API = {
+    rpc: async (method, cat, rows) => { if (method === 'seedCategoryServer') seeded.rows = rows; },
+  };
+  window.GearDataImporter = { cacheData: async () => {} };
+
+  const seen = [];
+  const count = await window.globalImportDefaultGear({
+    clearFirst: true,
+    onProgress: (percent, msg) => seen.push([percent, msg]),
+  });
+  assert.equal(count, 4, 'the importer returns the number of items it imported');
+  assert.ok(Array.isArray(seeded.rows) && seeded.rows.length === 5,
+    '…and it still seeds the server row matrix it always did');
+  assert.ok(seen.length > 0 && seen.some(([, m]) => /imported/i.test(m)),
+    '…and drives the caller\'s progress bar when given onProgress');
+
+  // A failed import must NOT report a count. Swallowing the error painted a
+  // green "Import Completed / 0 items" result for an import that never ran.
+  window.globalGenerateSampleGear = () => [];
+  await assert.rejects(
+    () => window.globalImportDefaultGear({}),
+    /generator is unavailable/,
+    'a failed import rejects instead of resolving to a success-looking count'
+  );
+
+  console.log('gearImporter.tests.js: globalImportDefaultGear count contract verified');
+}
+
+if (require.main === module) Promise.resolve(run()).then(runCountContract);
+
+module.exports = { loadImporter, run, runCountContract };
