@@ -52,7 +52,7 @@
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
-//       active       — array of { panel: string, atRef: string, dataPanelName: string }
+//       active       — array of { panel: string, dataPanelName: string }
 //       designer     — array of { slot: string }   // or null
 //       inspector    — array of { panelId: string, file: string }
 //       badge        — array of { id: string, label: string }
@@ -351,7 +351,7 @@
         { slot: 'slot-celestial-outlook-at', span: 1, tint: 'violet', label: 'Celestial Outlook (Active Trip)', focus: ['active'] },
       ],
       active: [
-        { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
+        { panel: 'celestial', dataPanelName: 'celestial' },
       ],
       designer: [],
       inspector: [
@@ -591,7 +591,7 @@
         { slot: 'slot-gearpack-at', span: 1, tint: 'red', label: 'Gear Pack', focus: ['active'] },
       ],
       active: [
-        { panel: 'gear-optimizer', atRef: 'AT-20', dataPanelName: 'gear' },
+        { panel: 'gear-optimizer', dataPanelName: 'gear' },
       ],
       designer: [],
       inspector: [
@@ -851,8 +851,8 @@
         { slot: 'slot-history', span: 1, tint: 'gray', label: 'History', focus: [] },
       ],
       active: [
-        { panel: 'trip-history', atRef: 'AT-33', dataPanelName: 'trip-history' },
-        { panel: 'trip-history', atRef: 'AT-34', dataPanelName: 'trip-history' },
+        { panel: 'trip-history', dataPanelName: 'trip-history' },
+        { panel: 'trip-history', dataPanelName: 'trip-history' },
       ],
       designer: [],
       inspector: [

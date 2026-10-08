@@ -6445,7 +6445,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gpa-btn { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:9px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-primary,#f8fafc); font:inherit; font-size:11.5px; font-weight:700; cursor:pointer; } ' +
       '.gpa-btn:hover { background:rgba(255,255,255,0.10); } ' +
       '.gpa-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gpa-btn--primary { background:rgba(167,139,250,0.20); border-color:rgba(167,139,250,0.55); font-weight:800; } ' +
+      '.gpa-btn--primary { font-family:inherit; background:rgba(167,139,250,0.20); border-color:rgba(167,139,250,0.55); font-weight:800; } ' +
       // The Ultralight shortcut is a SECONDARY action beside the card's primary
       // one, so it states what it does without the filled treatment that means
       // "this is the write" (`gpa-btn--primary`).
@@ -6543,7 +6543,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
       // forms.css — the filter CTA stretches full-width and gets
       // pushed down (same pattern as the .gp-action-btn reset above).
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-bottom:12px; overflow-x:auto; } ' +
+      // The bar itself does NOT scroll (user report: the strip scrolled
+      // VERTICALLY as well as horizontally). It used to carry
+      // `overflow-x:auto`, which makes the visible y-axis compute to `auto`
+      // — and the tabs' deliberate `margin:-22px 0` port-growth below then
+      // became 22px of vertical scroll on the row (measured in Chromium:
+      // scrollHeight 68 > clientHeight 46). With overflow visible the
+      // overhang simply paints — the intent of that negative margin — and
+      // horizontal scrolling lives ONLY on .gp-category-tabs, where the
+      // grown scroll port is.
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-bottom:12px; } ' +
       //  The strip SCROLLS, and a scroll container clips hit testing: the 44px tap
       //  expander on `.cat-tab` was cut back to the ~34px scroll port, so the larger
       //  target existed in the CSS and not in the browser. `overflow-x:auto` cannot be
@@ -6552,7 +6561,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       //  padding box (what clipping uses) becomes 52px while the border box stays
       //  28 + 24 - 18 = 34px, in the same place. The rendered height is unchanged by
       //  construction, and the rendered audit re-measures it every run.
-      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:20px 3px 30px; margin:-22px 0; overflow-x:auto; } ' +
+      // The backdrop is the designed pill (user request: "improve the bg"):
+      // a top-lit sheen over the same slate the active tab and --surface-2
+      // use, a hairline border + inset highlight, and a soft drop shadow —
+      // instead of the flat black wash. overflow-y is stated `hidden`:
+      // horizontal scrolling only, by contract (the asymmetric port padding
+      // above already keeps the 44px tap expander unclipped).
+      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), rgba(30,41,59,0.78); border:1px solid rgba(255,255,255,0.1); box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.25); border-radius:10px; padding:20px 3px 30px; margin:-22px 0; overflow-x:auto; overflow-y:hidden; } ' +
       '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
@@ -7328,7 +7343,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '.gp-mss-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.gp-mss-bpw { font-family:Sora,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
-      '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
+      '.gp-mss-btn { font-family:inherit; padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
       // Gear Pack mini preview (collapsed state) — the pack's state and
       // nothing else (user request: "the mini version should just say if the

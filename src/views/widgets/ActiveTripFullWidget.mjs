@@ -582,7 +582,7 @@ function _injectActiveTripStyles() {
     // _forms.css — without it the tabs sit 25px below the bar's top edge
     // (AGENTS.md §4.6: don't expand the legacy global-state surface, scope
     // the override here). Same pattern as GearPackWidget.mjs opt-action-btn.
-    '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:11px; font-weight:800; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; margin:0; width:auto; }' +
+    '.atf-tab { font-family:inherit; flex:1; padding:7px 6px; border-radius:8px; font-size:11px; font-weight:800; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; margin:0; width:auto; }' +
     '.atf-tab:hover { background:rgba(255, 255, 255, 0.06); color:#fff; }' +
     '.atf-tab.active { background:rgba(16, 185, 129, 0.18); color:#6ee7b7; border-color:rgba(16, 185, 129, 0.45); box-shadow:0 2px 8px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06); }' +
     // The tab row is the panel's primary navigation and had no focus ring at
@@ -634,7 +634,7 @@ function _injectActiveTripStyles() {
     // space-between row (three children would otherwise spread apart).
     '.atf-card-foot { margin-top:10px; padding-top:9px; border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; }' +
     '.atf-card-foot .atf-open-map-btn { margin:0; width:100%; justify-content:center; }' +
-    '.atf-open-map-btn { margin:0 0 0 auto; padding:5px 10px; min-height:30px; display:inline-flex; align-items:center; gap:5px; border-radius:8px; font-size:10px; font-weight:800; letter-spacing:0.2px; white-space:nowrap; cursor:pointer; color:var(--atf-acc, #06b6d4); background:color-mix(in srgb, var(--atf-acc, #06b6d4) 14%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); transition:background 0.2s ease, border-color 0.2s ease; }' +
+    '.atf-open-map-btn { font-family:inherit; margin:0 0 0 auto; padding:5px 10px; min-height:30px; display:inline-flex; align-items:center; gap:5px; border-radius:8px; font-size:10px; font-weight:800; letter-spacing:0.2px; white-space:nowrap; cursor:pointer; color:var(--atf-acc, #06b6d4); background:color-mix(in srgb, var(--atf-acc, #06b6d4) 14%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); transition:background 0.2s ease, border-color 0.2s ease; }' +
     '.atf-open-map-btn:hover { background:color-mix(in srgb, var(--atf-acc, #06b6d4) 24%, transparent); border-color:color-mix(in srgb, var(--atf-acc, #06b6d4) 55%, transparent); }' +
     '.atf-open-map-btn:focus-visible { outline:2px solid var(--atf-acc, #06b6d4); outline-offset:2px; }' +
     // Icon chip matches .br-chip: an accent-tinted tile (per-card --atf-acc)
@@ -664,7 +664,7 @@ function _injectActiveTripStyles() {
     '.atf-ql-jtxt { min-width:0; }' +
     '.atf-ql-jtitle { font-size:11px; font-weight:700; color:var(--text-primary, #f8fafc); }' +
     '.atf-ql-jsub { font-size:10px; color:var(--text-secondary, #94a3b8); margin-top:2px; }' +
-    '.atf-ql-cta { width:100%; padding:9px; border-radius:8px; box-sizing:border-box; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-ql-cta { font-family:inherit; width:100%; padding:9px; border-radius:8px; box-sizing:border-box; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
     '.atf-ql-cta:hover { background:rgba(6,182,212,0.2); }' +
     '.atf-ql-cta:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
     '.atf-ql-moments { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; }' +

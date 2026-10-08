@@ -69,11 +69,11 @@ function cleanFiles(extra = {}) {
   return {
     'AGENTS.md': '# Manual\n\nLayering rules, per `src/main.mjs`.\n',
     'src/main.mjs': '// bootstraps; see AGENTS.md\n',
-    'docs/AUDIT_SEPT_2026.md': '# Audit\n\nFindings per `docs/threat-model.md`.\n',
-    'docs/roadmap-status.json5': '{ "evidence": ["docs/threat-model.md"] }\n',
+    'docs/00-index/AUDIT.md': '# Audit\n\nFindings per `docs/threat-model.md`.\n',
+    'docs/00-index/ROADMAP_STATUS.json5': '{ "evidence": ["docs/threat-model.md"] }\n',
     'docs/threat-model.md': '# Threat model\n\nCovers `server/app.js`.\n',
     'server/app.js': '// the app\n',
-    'docs/archive/README.md': '# archive\n\nPolicy; see `docs/AUDIT_SEPT_2026.md`.\n',
+    'docs/05-archive/legacy/README.md': '# archive\n\nPolicy; see `docs/00-index/AUDIT.md`.\n',
     'docs/runbooks/local-development.md': '# local dev\n\nRun `server/app.js`.\n',
     'docs/runbooks/production-deploy.md': '# deploy\n\nDeploys `server/app.js`.\n',
     ...extra,
@@ -113,7 +113,7 @@ test('a doc set where every path resolves and every doc is linked is clean', () 
 // ───────────────────────────────────────────────────────────────────────────
 test('a manifest path that does not exist is a finding', () => {
   const r = audit(padToFloor(cleanFiles({
-    'docs/roadmap-status.json5': '{ "evidence": ["docs/threat-model.md", "docs/retired-roadmap.md"] }\n',
+    'docs/00-index/ROADMAP_STATUS.json5': '{ "evidence": ["docs/threat-model.md", "docs/retired-roadmap.md"] }\n',
   })));
   const hits = kindsFor(r, 'dangling-manifest');
   assert.equal(hits.length, 1);
@@ -126,7 +126,7 @@ test('a manifest PROVENANCE line is not an inventory entry', () => {
   // exists — the first version did, which meant fixing the header honestly made
   // the gate report the fix.
   const r = audit(padToFloor(cleanFiles({
-    'docs/roadmap-status.json5':
+    'docs/00-index/ROADMAP_STATUS.json5':
       '// The markdown roadmap (`docs/retired-roadmap.md`) was RETIRED.\n'
       + '{ "evidence": ["docs/threat-model.md"] }\n',
   })));
@@ -136,7 +136,7 @@ test('a manifest PROVENANCE line is not an inventory entry', () => {
 
 test('a comment-only manifest line is not an inventory entry either', () => {
   const r = audit(padToFloor(cleanFiles({
-    'docs/roadmap-status.json5':
+    'docs/00-index/ROADMAP_STATUS.json5':
       '// cross-checked against docs/retired-roadmap.md\n{ "evidence": ["docs/threat-model.md"] }\n',
   })));
   assert.deepEqual(kindsFor(r, 'dangling-manifest'), []);

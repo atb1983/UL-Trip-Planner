@@ -686,23 +686,9 @@
        IIFEs whose headers forbid ESM imports). -->
   <script><?!= include('src/stores/pendingDeletes.mjs'); ?></script>
   <!-- The ONE owner of the current trip's result (the `window.lastApiResult`
-       record). Loaded here — after GlobalCore.html DECLARES the binding (its
-       top-level `var lastApiResult = null` creates the window property, and
-       Onboarding_Shell reads the bare identifier before this point) and before
-       every writer that now publishes through it. The six former writers
-       (DashboardController ×5, HydrationService, DashboardView, JournalView,
-       ActiveTripView ×2, GearPackCore) call the sanctioned window.ApiResults
-       bridge AT CALL TIME, so this include is not an order dependency: see
-       src/stores/lastApiResult.mjs and npm run audit:include-order. -->
-  <script><?!= include('src/stores/lastApiResult.mjs'); ?></script>
-  <!-- The ONE owner of the trip LIFECYCLE (the isMissionLocked /
-       isMissionCompleted pair plus their two persisted keys — they are two
-       projections of one three-state fact: none / locked / completed). Loaded
-       here, right after lastApiResult, because five files used to re-spell the
-       same four transitions by hand and nothing kept a flag and its stored
-       copy together. Consumers call the sanctioned window.TripLifecycle bridge
-       AT CALL TIME, so this is not an order dependency. -->
-  <script><?!= include('src/stores/tripLifecycle.mjs'); ?></script>
+       record) and the ONE owner of the trip lifecycle moved to the ESM path in
+       the module block above (see the note there). They used to be classic
+       <script> includes at this point in the body. -->
   <!-- The ONE owner of the gear closet (read policy + the storage pair + the
        change announcement). Loaded here, before any closet consumer, because
        GearClosetPanel.mjs is a CLASSIC IIFE that reaches it through the
@@ -1732,6 +1718,24 @@
     import { WikiService } from '/js/services/WikiService.mjs';
     import { SkyDataService } from '/js/services/SkyDataService.mjs';
     import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
+    // The two trip stores that were CLASSIC <script> includes in the body
+    // (`<?!= include('src/stores/lastApiResult.mjs')` /
+    // `.../tripLifecycle.mjs`), now on the ESM path.
+    //
+    // Moving them changes WHEN they evaluate — a module script is deferred, an
+    // in-body classic script runs during parse — so the reason this is safe is
+    // stated, not assumed:
+    //   • each installs its `window.*` bridge at module scope (lastApiResult.mjs
+    //     :274, tripLifecycle.mjs :293), so the bridge exists the moment the
+    //     module is evaluated, before any deferred consumer runs; and
+    //   • every consumer reaches it AT CALL TIME from inside a function — there
+    //     is not one module-scope read of `window.ApiResults` /
+    //     `window.TripLifecycle` in src/ or js/.
+    // The body includes they replace are deleted, not shadowed; the include-order
+    // audit re-measures the coupling graph either way
+    // (`npm run audit:include-order`).
+    import '/js/stores/lastApiResult.mjs';
+    import '/js/stores/tripLifecycle.mjs';
     // The shared locale reader + runtime string resolver. In-block consumers
     // below (ChromeMounts, RailMounts, TripMapPreviewCard) reference these
     // imported names instead of carrying their own copy of the
