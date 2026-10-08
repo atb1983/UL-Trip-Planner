@@ -170,7 +170,7 @@ function injectGearPackEditModalStyles(doc) {
     // is honest, an overlap is not.
     '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
-    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
     // toned like a hint (accent, left rule) rather than like the amber summary
     // bar directly above it: two amber blocks in a row would read as the same
@@ -595,6 +595,10 @@ function renderGearPackDeadWeight(mainEl, context) {
   var esc = context.esc || escapeHtml;
   var fmtWt = context.fmtWt || function (value) { return String(value || 0) + ' g'; };
   var catIcon = context.catIcon || function () { return ''; };
+  // The row's OWN visual — photo → emoji → name/category thumb — from the
+  // owner (GearPackCore._itemVisual, handed down because this modal module is
+  // dependency-free). Absent → the category glyph, as before.
+  var itemVisual = typeof context.itemVisual === 'function' ? context.itemVisual : null;
   var catOfItem = context.catOfItem || function (item) { return item && item.category || ''; };
   var norm = context.norm || function (value) { return String(value || '').toLowerCase(); };
   var packedHas = context.packedHas || function (keys, name) { return !!(keys && keys[norm(name)]); };
@@ -685,7 +689,9 @@ function renderGearPackDeadWeight(mainEl, context) {
       + ' aria-label="' + esc(tFormat('widget.gearpack.modal.deadweight.rowAria', 'Show details for {name}', { name: name })) + '"'
       + '>' + detail;
     var rowHtml = rowOpen
-      + '<span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span>'
+      + '<span class="gp-em-dw-ico" aria-hidden="true">'
+        + (itemVisual ? itemVisual(item, catOfItem(item), { cls: 'gp-em-dw-img' }) : catIcon(catOfItem(item)))
+        + '</span>'
       // The name and its badges travel together in ONE growing cluster, so the
       // badge reads as a property OF THE ITEM rather than as a column of its own
       // on the right: with `flex:1` on the name, the name absorbed the whole

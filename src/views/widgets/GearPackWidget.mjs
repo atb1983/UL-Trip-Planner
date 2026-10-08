@@ -2539,6 +2539,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       fmtWt: _fmtWt,
       catIcon: _catIcon,
       catOfItem: _catOfItem,
+      // The row's OWN visual (photo → emoji → thumb), the same resolver the
+      // checklist rows use — a dead-weight row used to print the CATEGORY
+      // glyph, so the same item showed 👕 on the tab beside it and 🧥 here
+      // (user report: "the dead weight list doesn't show the right icons for
+      // the items, just default ones").
+      itemVisual: _itemVisual,
       // Grouping is by the OWNER's category, in the OWNER's order and labelled
       // by the OWNER. A second category ordering inside the modal is how the same
       // bag ends up listed two different ways in two places.
@@ -2557,7 +2563,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         try {
           return _buildQaDetailHtml(item, {
             name: item.name || item.item || item._name || '',
-            wt: gearResolvedWeight(item)
+            wt: gearResolvedWeight(item),
+            // The row is already PACKED onto the checklist this tab reviews,
+            // so its popover offers no "+ Add to Pack" and no Full Details —
+            // both actions describe getting the item ONTO the list (user
+            // request). Quick-add keeps them; see `_buildQaDetailHtml`.
+            readOnly: true
           });
         } catch (_) { return ''; }
       },
