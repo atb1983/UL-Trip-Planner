@@ -498,7 +498,6 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           // when real current data exists; hidden otherwise (the temp then
           // falls back to the day high and must not claim to be Now).
           '<span class="fc-hero-nowline" data-bind="fc-hero-nowline" hidden>' +
-            '<span class="fc-hero-now-dot" aria-hidden="true"></span>' +
             '<span class="fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
           '</span>' +
           '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +

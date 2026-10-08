@@ -3049,21 +3049,6 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
-          <!-- Pack zone: the ONE optional per-item pack field. It sits outside the
-               Backpack Specs group on purpose — a zone applies to every item, not
-               only to the pack itself, and lid / belt / outside are reachable only
-               through it (the map derives everything else from the layer class).
-               "Derive it" is the default rather than an empty control, because an
-               unset zone is the common case and a blank select reads as an error. -->
-          <div class="field-group" id="pack-zone-group">
-            <div class="field-label" style="font-size:11px;">Pack zone <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
-            <select id="edit-gear-pack-zone" class="gear-select" style="width:100%;">
-              <option value="">Derive it from the item type</option>
-              ${_packZoneOptionsHtml(currentPackZone)}
-            </select>
-            <span class="bp-spec-hint">Where this item goes in the Pack Load Map. Leave it on <b>Derive it</b> unless this one item is an exception — the map works out the rest from the item's type.</span>
-          </div>
-
           <!-- 7. Advanced / Optional Specs Drawer Toggle -->
           <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
             <span id="adv-toggle-text">✨ Optional Specs</span>
