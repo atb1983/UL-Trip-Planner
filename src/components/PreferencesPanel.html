@@ -861,7 +861,18 @@
       ['on', '🌙', 'preferences.nightMode.on', 'On'],
       ['auto', '🌇', 'preferences.nightMode.auto', 'Auto'],
     ];
+    // Per-option description (user request): a line under the control that
+    // says what the SELECTED option does. EN copy + its i18n key travel
+    // together here; the delegated click listener below re-stamps the same
+    // key so a locale switch re-translates the live node through data-i18n.
+    var stateMsgs = {
+      off: ['preferences.nightMode.state.off', 'Off — the app keeps its normal theme; night dimming is never applied.'],
+      on: ['preferences.nightMode.state.on', 'On — the app stays dimmed for night viewing until you turn it off.'],
+      auto: ['preferences.nightMode.state.auto', 'Auto — the app dims at sunset and returns to normal at sunrise.'],
+    };
+    var st = stateMsgs[mode] || stateMsgs.off;
     return '<div class="pref-tile-segmented pref-night-seg" role="group"'
+      + ' aria-describedby="pref-night-desc"'
       + ' data-i18n-aria-label="preferences.nightMode" aria-label="Night mode">'
       + opts.map(function (o) {
           var active = mode === o[0];
@@ -870,7 +881,11 @@
             + '<span aria-hidden="true">' + o[1] + '</span>'
             + ' <span data-i18n="' + o[2] + '">' + o[3] + '</span></button>';
         }).join('')
-      + '</div>';
+      + '</div>'
+      // aria-live: swapping the option announces the new description; the
+      // group's aria-describedby ties it to the control for screen readers.
+      + '<p class="pref-tile-desc pref-night-desc" id="pref-night-desc" aria-live="polite"'
+      + ' data-i18n="' + st[0] + '">' + st[1] + '</p>';
   };
 
   // Night-mode sub-panel: the tile is a nav row that opens it, and its option
@@ -893,6 +908,18 @@
           b.classList.toggle('active', active);
           b.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
+        // Swap the selected-option description to match (user request):
+        // re-key data-i18n first so the walker stays authoritative, then
+        // resolve the text through the shell translator with the live text
+        // as fallback — no locale switch is lost if globalT is not up.
+        var nightDesc = document.getElementById('pref-night-desc');
+        if (nightDesc) {
+          var stKey = 'preferences.nightMode.state.' + mode;
+          nightDesc.setAttribute('data-i18n', stKey);
+          try {
+            if (typeof window.globalT === 'function') nightDesc.textContent = window.globalT(stKey, nightDesc.textContent);
+          } catch (_) { /* translator down → keep current text; data-i18n still correct */ }
+        }
         var pr = document.querySelector('[data-pref-root]');
         if (pr && typeof flashSaved === 'function') { try { flashSaved(pr, opt); } catch (_) {} }
         return;
@@ -4689,6 +4716,10 @@
           color: var(--accent, #ef4444);
           box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #ef4444) 45%, transparent);
         }
+        /* Selected-option description under the control (user request):
+           reuses the tile-desc type scale; only spacing is added here,
+           scoped to the sub-panel body (cascade rule — no bare defaults). */
+        .insp-subpanel-body .pref-night-desc { margin-top: 10px; }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
         .pref-card-grid--2col .pref-tile { min-height: 108px; } /* Uniform tile/row heights */
         .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }

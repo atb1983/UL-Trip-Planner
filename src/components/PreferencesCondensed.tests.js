@@ -521,6 +521,22 @@ checkPresent(component, "['on', '🌙', 'preferences.nightMode.on', 'On']", 'nig
 checkPresent(component, "['auto', '🌇', 'preferences.nightMode.auto', 'Auto']", 'night tile Auto segment');
 checkPresent(component, 'class="pref-tile-segmented pref-night-seg"', 'night segments reuse the segmented primitive');
 checkPresent(component, 'aria-label="Night mode"', 'night segment group carries an accessible name');
+// Selected-option description (user request): a live line under the control
+// says what the chosen option does; the group points at it via
+// aria-describedby, and the key follows both the rendered and clicked mode
+// so the copy stays locale-translatable through data-i18n.
+checkPresent(component, 'id="pref-night-desc" aria-live="polite"',
+  'the sub-panel carries a live description of the selected option');
+checkPresent(component, 'aria-describedby="pref-night-desc"',
+  'the segmented group points at its description for screen readers');
+checkPresent(component, 'var st = stateMsgs[mode] || stateMsgs.off;',
+  'the initial description falls back to Off for an unknown mode');
+checkPresent(component, "' + st[0] + '\">' + st[1] + '</p>'",
+  'the initial description carries its i18n key and copy');
+checkPresent(component, "'preferences.nightMode.state.' + mode",
+  'the description key follows the clicked option');
+checkPresent(component, '.insp-subpanel-body .pref-night-desc { margin-top:',
+  'the description is spaced under the control within the sub-panel body');
 checkPresent(component, 'window.globalGetNightMode()', 'night tile reads through the shell seam');
 checkPresent(component, 'window.globalSetNightMode(mode)', 'night tile writes through the ONE shell writer');
 checkPresent(component, '.pref-night-seg .pref-seg-btn.active {', 'night segments are accent-scoped (not the fixed cyan)');
@@ -549,7 +565,10 @@ checkPresent(shell, "nmMeta.setAttribute('content', '#050507')", 'pre-paint boot
   "'preferences.nightMode.desc':",
   "'preferences.nightMode.off':",
   "'preferences.nightMode.on':",
-  "'preferences.nightMode.auto':"
+  "'preferences.nightMode.auto':",
+  "'preferences.nightMode.state.off':",
+  "'preferences.nightMode.state.on':",
+  "'preferences.nightMode.state.auto':"
 ].forEach((marker) => {
   checkPresent(englishDictionary, marker, 'English night-mode translations');
   checkPresent(spanishDictionary, marker, 'Spanish night-mode translations');
