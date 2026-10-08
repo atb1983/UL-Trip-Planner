@@ -327,7 +327,7 @@ function makeFakeEl(tag) {
       // controls. Listed here for the same reason every other modal selector is:
       // a harness that cannot see a slot cannot catch the code that fills it.
       ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-advice]',
-        '[data-gp-em-advisory]', '[data-gp-em-dwc]',
+        '[data-gp-em-advisory]', '[data-gp-em-dwc]', '[data-gp-em-actions]',
         '[data-gp-em-close]', '[data-gw-summary]', '[data-gw-pack-all]',
         '[data-gw-unpack-all]', '[data-gw-confirm]',
         '[data-gp-dw-filter]', '[data-gp-dw-mark-all]'].forEach((sel) => {
@@ -3478,6 +3478,99 @@ async function runTests() {
       'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
   });
 
+  await tester.group('Edit Pack modal header: 2 buttons · separator · 2 buttons', (t) => {
+    // The header action cluster replaces the static "Toggles save..." note with
+    // a compact row: Gear Closet · Gear Optimizer ‖ Pack Load Map · Summary.
+    // The two reports are gated on a non-empty pack; the note itself stays,
+    // visually hidden, so the dialog's aria-describedby="gp-em-help" contract is
+    // unchanged (user request).
+    const dictSrc = fs.readFileSync(path.join(__dirname, '../../../js/i18n-dict.mjs'), 'utf8');
+    const dictVal = (key) => (dictSrc.match(new RegExp("'" + key + "': '([^']*)'")) || [])[1] || null;
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 900 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const openHead = (storage, progressMock) => {
+      const sb = buildSandbox({ noLastApiResult: true, storage: storage });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      // The empty-pack gate keys on gearPackChecklistProgress().total. The
+      // harness's universe never reaches 0 with plain storage (a default set of
+      // rendered rows survives), so the gate is exercised by pinning progress
+      // to an empty pack before the header first renders.
+      if (progressMock) sb.sandbox.gearPackChecklistProgress = progressMock;
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      const head = String(ov._innerHTML).slice(0, String(ov._innerHTML).indexOf('<div class="gp-em-main"'));
+      return { sb, ov, head };
+    };
+    const btnAt = (head, act) => head.indexOf('data-gp-em-act="' + act + '"');
+    const btnMarkup = (head, act) => {
+      const at = btnAt(head, act);
+      if (at === -1) return '';
+      return head.slice(head.lastIndexOf('<button', at), head.indexOf('</button>', at));
+    };
+    const btnLabel = (head, act) => (btnMarkup(head, act).match(/gp-em-head-lbl">([^<]*)<\/span>/) || [])[1] || '';
+
+    // Gear present → the cluster renders, in order, with dictionary labels.
+    const live = openHead({
+      'td_gear_closet': JSON.stringify(closet),
+      'td_gear_checklist': '{}',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+    });
+    const head = live.head;
+    t.assert((head.match(/class="gp-em-head-btn"/g) || []).length === 4
+      && (head.match(/class="gp-em-head-sep"/g) || []).length === 1,
+      'the header cluster renders 4 buttons and 1 separator');
+    const cAt = btnAt(head, 'closet');
+    const oAt = btnAt(head, 'optimizer');
+    const sepAt = head.indexOf('gp-em-head-sep');
+    const lAt = btnAt(head, 'loadmap');
+    const sAt = btnAt(head, 'summary');
+    t.assert(cAt !== -1 && oAt !== -1 && sepAt !== -1 && lAt !== -1 && sAt !== -1
+      && cAt < oAt && oAt < sepAt && sepAt < lAt && lAt < sAt,
+      'order is closet · optimizer ‖ separator ‖ loadmap · summary (got ' + [cAt, oAt, sepAt, lAt, sAt].join(',') + ')');
+    t.assert(btnLabel(head, 'closet') === dictVal('widget.gearpack.v2.scCloset')
+      && btnLabel(head, 'optimizer') === dictVal('widget.gearpack.v2.scOptimizer')
+      && btnLabel(head, 'loadmap') === dictVal('widget.gearpack.modal.loadMap')
+      && btnLabel(head, 'summary') === dictVal('widget.gearpack.modal.summary'),
+      'each button is labelled from the dictionary (EN), not hardcoded');
+    t.assert(btnLabel(head, 'loadmap') === dictVal('widget.gearPack.loadmap.title'),
+      'the Pack Load Map button names the view it opens (ONE name)');
+    t.assert(!/data-gp-em-act="(?:loadmap|summary)"[^>]*\bdisabled\b/.test(head)
+      && !/data-gp-em-act="(?:closet|optimizer)"[^>]*\bdisabled\b/.test(head),
+      'with gear present all four buttons are enabled');
+    // The note stays, visually hidden, for the aria-describedby contract.
+    t.assert(head.indexOf('id="gp-em-help"') !== -1 && /class="gp-em-head-help"/.test(head),
+      'the aria-describedby target note still renders (visually hidden) behind the cluster');
+
+    // Empty pack → the two reports grey out (empty-pack gate); destinations stay live.
+    const bare = openHead({}, () => ({ packed: 0, total: 0, pct: 0 }));
+    const loadBtn = btnMarkup(bare.head, 'loadmap');
+    const sumBtn = btnMarkup(bare.head, 'summary');
+    const closetBtn = btnMarkup(bare.head, 'closet');
+    t.assert(/\bdisabled\b/.test(loadBtn) && /aria-disabled="true"/.test(loadBtn)
+      && /\bdisabled\b/.test(sumBtn) && /aria-disabled="true"/.test(sumBtn),
+      'an empty pack disables both reports with aria-disabled + a title hint');
+    t.assert(!/\bdisabled\b/.test(closetBtn),
+      'the two destinations stay enabled even when the pack is empty');
+
+    // Dispatch contract (source pin): reports open in place; destinations close
+    // the dialog first (shell stacks below it) then route through the ONE
+    // card-shortcut seam.
+    const oa = (new RegExp('onAction:\\s*function\\s*\\(session,\\s*which\\)\\s*\\{[\\s\\S]*?\\n    \\},').exec(mjsSrc) || [''])[0];
+    t.assert(oa.indexOf("which === 'summary'") !== -1 && oa.indexOf('_gwOpenPackSummary') !== -1
+      && oa.indexOf("which === 'loadmap'") !== -1 && oa.indexOf('openGearLoadMap') !== -1,
+      'onAction dispatches both reports (summary + load map)');
+    t.assert(oa.indexOf('headAction:') !== -1 && oa.indexOf('_handleCardShortcut') !== -1
+      && oa.indexOf('_gearPackEditModalController.close') !== -1,
+      'the destinations close the dialog first, then open through the card-shortcut seam');
+  });
+
   await tester.group('Edit Pack modal: Pack All acts on the rows actually visible', (t) => {
     // The Active Trip nulls lastApiResult, so the canonical checklist progress
     // is legitimately 0/0 until a row is added. The Edit Pack canvas can still
@@ -3517,8 +3610,11 @@ async function runTests() {
       'precondition: both visible closet rows are on the checklist canvas');
     t.assert(/data-gw-pack-all(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
       'Pack All stays enabled while the checklist is empty but real rows are visible');
-    t.assert(/data-gw-summary(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
-      'Summary stays enabled while the checklist is empty but real rows are visible');
+    // Summary moved to the HEADER action cluster, so its enabled state is read
+    // from there rather than from the footer (which no longer renders it).
+    const headHtmlA = String(ov._innerHTML).slice(0, String(ov._innerHTML).indexOf('<div class="gp-em-main"'));
+    t.assert(/data-gp-em-act="summary"(?![\s\S]{0,80}\bdisabled\b)/.test(headHtmlA),
+      'Summary (now in the header cluster) stays enabled while the checklist is empty but real rows are visible');
 
     // The footer's three actions and its status line must not share a glyph.
     // Pack All used to carry the SAME backpack as the progress status directly
@@ -3535,7 +3631,7 @@ async function runTests() {
     // that control's own — never a neighbour's, and never one the control
     // further along the row already claimed.
     for (const [key, marker] of [['status', 'class="gw-pp-status"'], ['packAll', 'data-gw-pack-all'],
-      ['unpackAll', 'data-gw-unpack-all'], ['summary', 'data-gw-summary']]) {
+      ['unpackAll', 'data-gw-unpack-all']]) {
       const at = foot.innerHTML.indexOf(marker);
       const slice = at === -1 ? '' : foot.innerHTML.slice(at, at + 400);
       // The glyph sits inside `gp-em-foot-ico` (status uses
@@ -3557,8 +3653,6 @@ async function runTests() {
       'Pack All does not reuse the status line\'s backpack — it names the ACTION');
     t.assert(footerIcons.packAll !== footerIcons.unpackAll,
       'Pack All and Unpack All stay visually distinct');
-    t.assert(footerIcons.packAll !== footerIcons.summary,
-      'Pack All and Summary stay visually distinct');
     // No ⚠ warning glyph in the footer any more: the pack is OPTIONAL, so the
     // confirm CTA is the normal ✓ in every pack state and there is no amber
     // warning to present (user request — the "1 element must be packed"
@@ -3568,7 +3662,15 @@ async function runTests() {
     t.assert(warnCount === 0,
       'the footer carries no U+26A0 warning glyph — the confirm state is normal (got ' + warnCount + ')');
 
-    foot.querySelector('[data-gw-summary]').fire('click', { stopPropagation() {} });
+    // Summary now lives in the HEADER cluster; drive it through the host's ONE
+    // delegated listener (crafted target answers closest('[data-gp-em-act]')).
+    const headActEl = ov.querySelector('[data-gp-em-actions]');
+    const mkActBtn = (act) => ({ disabled: false, getAttribute: (k) => (k === 'data-gp-em-act' ? act : null) });
+    t.assert(!!headActEl, 'the header action cluster is present and bound');
+    if (headActEl) headActEl.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-em-act]' ? mkActBtn('summary') : null) },
+      stopPropagation() {},
+    });
     t.assert(summaryOpen === 1, 'Summary opens the shared summary while the checklist is empty but rows are visible');
     foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
@@ -14276,8 +14378,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // Every segment button still draws SVG and still keeps its text label: the
     // exception above is the TITLE only, not a licence for glyph chrome.
     const headEmoji = (live.head.match(new RegExp(EMOJI.source, 'gu')) || []);
-    t.assert(headEmoji.length === 1 && headEmoji[0] === packIcon,
-      'the title glyph is the ONLY glyph in the head chrome (got: ' + headEmoji.join(' ') + ')');
+    // The head now also hosts the ACTION cluster (2 destinations · separator ·
+    // 2 reports), so the title is no longer its only glyph — the four action
+    // buttons draw emoji beside it. What must hold is that those are the ONLY
+    // head glyphs (the three segments stay SVG, asserted per-mode below).
+    const headBtnCount = (live.head.match(/class="gp-em-head-btn"/g) || []).length;
+    const headSepCount = (live.head.match(/class="gp-em-head-sep"/g) || []).length;
+    t.assert(headBtnCount === 4 && headSepCount === 1,
+      'the header action cluster is 2 buttons · separator · 2 buttons (got '
+        + headBtnCount + ' buttons, ' + headSepCount + ' separator)');
+    t.assert(headEmoji.length === 1 + headBtnCount && headEmoji.indexOf(packIcon) !== -1,
+      'the head chrome draws the title glyph plus the four action glyphs (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight', 'summary'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
       const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));
@@ -14288,22 +14399,22 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
     //    Summary + the confirm CTA, one glyph each and no <svg> at all.
     t.assert(live.footHtml.indexOf('ul-ico-svg') === -1,
-      'the footer draws no .ul-ico-svg — its five controls are emoji');
-    // The footer gained a FOURTH report control, "Load Map" (data-gw-load-map),
-    // beside Summary — the same class of control, offering the same population
-    // drawn rather than listed. The assertion is therefore six, and it is written
-    // as six ON PURPOSE: the contract is "every footer control draws exactly one
-    // glyph", and a hard-coded count is what makes a fifth or seventh control fail
-    // here instead of silently passing a weaker per-button check.
-    t.assert((live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length === 6,
-      'the footer status, the FOUR bulk/report buttons and the confirm CTA each draw exactly one glyph (got '
+      'the footer draws no .ul-ico-svg — its controls are emoji');
+    // The two reports (Summary / Pack Load Map) moved to the HEADER cluster, so
+    // the checklist footer now draws FOUR glyphs: status + Pack All + Unpack All
+    // + confirm. Four, written as a hard count ON PURPOSE: the contract is
+    // "every footer control draws exactly one glyph", and a hard count is what
+    // makes a fifth or a dropped control fail here instead of silently passing a
+    // weaker per-button check.
+    t.assert((live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length === 4,
+      'the footer status, Pack All, Unpack All and the confirm CTA each draw exactly one glyph (got '
         + (live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length + ')');
     t.assert(live.footHtml.indexOf('gp-em-foot-status-ico') !== -1
       && live.footHtml.indexOf('data-gw-pack-all') !== -1
       && live.footHtml.indexOf('data-gw-unpack-all') !== -1
-      && live.footHtml.indexOf('data-gw-summary') !== -1
-      && live.footHtml.indexOf('data-gw-load-map') !== -1,
-      'the footer status and each bulk/report action carry their own glyph span');
+      && live.footHtml.indexOf('data-gw-summary') === -1
+      && live.footHtml.indexOf('data-gw-load-map') === -1,
+      'the footer status and each bulk action carry their own glyph span — and no report lives here anymore');
     // A colour emoji does not inherit `color:`, so the per-button semantic
     // colour rules are dead weight here. They are REMOVED, not left as a no-op,
     // and the three bulk actions are told apart by their glyph instead.
@@ -14346,14 +14457,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const bare = setup({ noUiIcons: true });
     t.assert(bare.footHtml.indexOf('ul-ico-svg') === -1
       && bare.footHtml.indexOf('data-gw-pack-all') !== -1
-      && bare.footHtml.indexOf('data-gw-summary') !== -1
-      && bare.footHtml.indexOf('data-gw-load-map') !== -1,
-      'without the registry the footer keeps every control and its emoji glyph — Load Map included');
-    // Six, for the same reason as above: the pre-boot path must keep ALL FOUR
-    // report/write controls, and a count that quietly follows the new total is
-    // what proves it rather than a substring match that would also pass with one
+      && bare.footHtml.indexOf('data-gw-summary') === -1
+      && bare.footHtml.indexOf('data-gw-load-map') === -1,
+      'without the registry the footer keeps every control and its emoji glyph (reports now live in the header)');
+    // Four, for the same reason as above: the pre-boot path must keep every
+    // footer control, and a count that quietly follows the new total is what
+    // proves it rather than a substring match that would also pass with one
     // control missing.
-    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 6,
+    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 4,
       'the footer\'s glyphs are inline, so pre-boot cannot drop one of them');
     t.assert(bare.head.indexOf('class="gp-em-seg-ico"') === -1,
       'the missing-registry path emits no empty icon spans in the head chrome');
@@ -14375,16 +14486,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(dwFoot.indexOf('gw-pp-track') === -1 && dwFoot.indexOf('gw-pp-col') === -1
       && dwFoot.indexOf('data-gw-pack-all') === -1 && dwFoot.indexOf('data-gw-unpack-all') === -1,
       'the dead-weight tab hides the progress card and the checklist\'s bulk writers');
-    t.assert(dwFoot.indexOf('data-gw-summary="1"') !== -1 && dwFoot.indexOf('data-gw-load-map="1"') !== -1,
-      '…but offers the two read-only reports — Summary and Pack Load Map — here as well');
-    // The dw-acts row draws FOUR emoji glyphs (filter, mark-all, summary,
-    // load-map); the CTA's checkmark is inline SVG behind `.gw-confirm-ico`, so
-    // it is outside this pattern by design. Unique, because the checklist
-    // footer's "told apart BY the glyph" rule holds for this row too.
+    t.assert(dwFoot.indexOf('data-gw-summary') === -1 && dwFoot.indexOf('data-gw-load-map') === -1,
+      '…and does NOT re-render the reports — they live in the header cluster for every tab');
+    // The dw-acts row draws TWO emoji glyphs (filter, mark-all); the CTA's
+    // checkmark is inline SVG behind `.gw-confirm-ico`, so it is outside this
+    // pattern by design. Unique, because the checklist footer's "told apart BY
+    // the glyph" rule holds for this row too.
     const dwGlyphs = (dwFoot.match(/<span class="gp-em-foot-ico"[^>]*>([^<]+)<\/span>/g) || [])
       .map((s) => (s.match(/>([^<]+)<\/span>/) || [])[1]);
-    t.assert(dwGlyphs.length === 4 && new Set(dwGlyphs).size === 4,
-      'the four buttons beside the CTA each draw a glyph and no two share one (got: '
+    t.assert(dwGlyphs.length === 2 && new Set(dwGlyphs).size === 2,
+      'the two tab controls beside the CTA each draw a glyph and no two share one (got: '
         + dwGlyphs.join(' ') + ')');
     t.assert(dwFoot.indexOf('Packed (') === -1 && dwFoot.indexOf('Confirm gear packed') === -1
       && dwFoot.indexOf('Gear Confirmed') === -1,
@@ -14543,25 +14654,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the foot hosts the pack progress card');
     t.assert(foot.innerHTML.indexOf('data-gw-pack-all') !== -1
       && foot.innerHTML.indexOf('data-gw-unpack-all') !== -1
-      && foot.innerHTML.indexOf('data-gw-summary') !== -1
+      && foot.innerHTML.indexOf('data-gw-summary') === -1
       && foot.innerHTML.indexOf('data-gw-confirm') !== -1,
-      '...with Pack All / Unpack All / Summary / Confirm controls');
-    // Order + badge contract (user request): Summary LAST; Pack All and
-    // Unpack All carry gw-pp-badge counters; Summary does not.
+      '...with Pack All / Unpack All / Confirm controls (reports moved to the header)');
+    // Order + badge contract: Pack All → Unpack All, both with gw-pp-badge
+    // counters. The two reports (Summary / Pack Load Map) moved to the HEADER
+    // cluster, so the footer's action row holds only these two writers.
     const actIdx = foot.innerHTML.indexOf('gw-pp-actions');
     const packAllAt = foot.innerHTML.indexOf('data-gw-pack-all', actIdx);
     const unpackAt = foot.innerHTML.indexOf('data-gw-unpack-all', actIdx);
-    const summaryAt = foot.innerHTML.indexOf('data-gw-summary', actIdx);
-    t.assert(packAllAt !== -1 && unpackAt !== -1 && summaryAt !== -1
-      && packAllAt < unpackAt && unpackAt < summaryAt,
-      'action order is Pack All → Unpack All → Summary (Summary last)');
+    t.assert(packAllAt !== -1 && unpackAt !== -1 && packAllAt < unpackAt,
+      'action order is Pack All → Unpack All');
     t.assert(/data-gw-pack-all[\s\S]*?gw-pp-badge/.test(foot.innerHTML.slice(actIdx))
       && /data-gw-unpack-all[\s\S]*?gw-pp-badge/.test(foot.innerHTML.slice(actIdx)),
       'Pack All + Unpack All carry count badges');
-    const sumBtnEnd = foot.innerHTML.indexOf('</button>', summaryAt);
-    t.assert(summaryAt !== -1 && sumBtnEnd !== -1
-      && foot.innerHTML.slice(summaryAt, sumBtnEnd).indexOf('gw-pp-badge') === -1,
-      'Summary does not carry a count badge');
     t.assert(foot.innerHTML.indexOf('data-gp-em-update') === -1
       && foot.innerHTML.indexOf('gp-em-update') === -1,
       '...and no Update Pack button');
@@ -14573,9 +14679,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the footer Pack All carries the write treatment too (second emitter, not a shared component)');
     t.assert(/class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all/.test(foot.innerHTML),
       'and the footer Unpack All the reverse one');
-    t.assert(/class="gw-pack-btn" data-gw-summary/.test(foot.innerHTML)
-      && /class="gw-pack-btn" data-gw-load-map/.test(foot.innerHTML),
-      'while the two viewers stay on the plain raised surface');
+    // The two viewers (Summary / Pack Load Map) left the footer for the header
+    // cluster; the footer keeps only the two writers plus confirm.
+    t.assert(foot.innerHTML.indexOf('data-gw-summary') === -1
+      && foot.innerHTML.indexOf('data-gw-load-map') === -1,
+      'the footer renders no report button — they live in the header cluster');
     t.assert(foot.innerHTML.indexOf('gw-pp-col') !== -1
       && foot.innerHTML.indexOf('gw-confirm-wrap') !== -1,
       'left cell (gw-pp-col) and far-right gw-confirm-wrap are both present');

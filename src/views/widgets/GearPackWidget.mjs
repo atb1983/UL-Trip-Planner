@@ -2750,6 +2750,45 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
      therefore owns the one open session: there is no slot to guess and no other
      widget's modal it could close by mistake. `teardown` restores focus to the
      session's own opener. */
+  // ── The Edit Pack header action cluster ──────────────────────────────────
+  // 2 destination buttons (Gear Closet · Gear Optimizer), a separator, then the
+  // 2 reports the footer used to hold (Pack Load Map · Summary) — replacing the
+  // static "Toggles save to your pack instantly." note the user asked to trade
+  // away (the note itself stays, visually hidden, so the dialog's
+  // `aria-describedby="gp-em-help"` contract is unchanged). The footer no longer
+  // renders the reports: this cluster is the ONE place they live, so they are
+  // present in every tab without a per-tab copy. Rebuilt by the host on every
+  // refresh, so the disabled state follows the pack.
+  function _gpEditHeadActionsHtml() {
+    var progress = null;
+    try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
+    var hasGear = !!(progress && Number(progress.total) > 0);
+    var emptyHint = _tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
+    // The footer's own gate, kept: an empty pack opens a report dialog with
+    // nothing in it — a dead end rather than an empty state worth offering.
+    var reportsOff = hasGear
+      ? ''
+      : ' disabled aria-disabled="true" title="' + _esc(emptyHint) + '"';
+    var btn = function (act, ico, label, title, off) {
+      return '<button type="button" class="gp-em-head-btn" data-gp-em-act="' + act + '"'
+        + (title ? ' title="' + _esc(title) + '"' : '') + (off || '') + '>'
+        + '<span class="gp-em-head-ico" aria-hidden="true">' + ico + '</span>'
+        + '<span class="gp-em-head-lbl">' + _esc(label) + '</span></button>';
+    };
+    var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Gear Closet');
+    var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Gear Optimizer');
+    var loadLbl = _tGp('widget.gearpack.modal.loadMap', 'Pack Load Map');
+    var sumLbl = _tGp('widget.gearpack.modal.summary', 'Summary');
+    return btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
+      + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '')
+      // Decorative divider between the two destinations and the two reports.
+      + '<span class="gp-em-head-sep" aria-hidden="true"></span>'
+      + btn('loadmap', '\uD83C\uDF92', loadLbl,
+          _tGp('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes'), reportsOff)
+      + btn('summary', '\uD83C\uDFCA', sumLbl,
+          _tGp('widget.gearpack.modal.summaryTitle', 'View pack summary'), reportsOff);
+  }
+
   function _editModalFooterContext(mode, missingList) {
     return {
       mode: mode || 'edit',
@@ -2828,10 +2867,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // used-state map or the closet, so each action is handed the owner that
       // does. The filter is the exception — it is view state the footer keeps
       // itself, and only the LIST re-render travels back this way.
-      // The tab's footer ALSO renders the two read-only reports under the
-      // checklist footer's `data-gw-summary` / `data-gw-load-map` names (user
-      // request: shown in Dead weight mode as well), so `onSummary` and
-      // `onLoadMap` above serve BOTH footers — one seam, not a per-tab copy.
+      // The tab's footer no longer renders the two read-only reports at all —
+      // they moved to the header action cluster (Pack Load Map · Summary beside
+      // Gear Closet · Gear Optimizer), whose `onAction` dispatch reaches the
+      // SAME `onSummary`/`onLoadMap` above from every tab — one seam, not a
+      // per-tab copy.
       onMarkAllUsed: function () {
         var n = _clearEditModalDeadWeightFlags();
         // One repaint for both halves: the list loses its flags and the
@@ -7350,6 +7390,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         // (20px + the cyan glow), which the stroked SVG only diluted.
         titleHtml: '<span class="gp-em-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(title),
         noteHtml: _esc(_tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.')),
+        actionsHtml: _gpEditHeadActionsHtml(),
         closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
         breakdownLabel: _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')),
         segmentsHtml: _gpEditSegHtml(_gpEditSegState(_gpTripPhase()))
@@ -7427,6 +7468,38 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (foot) {
         renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
       }
+    },
+    // The header action cluster's ONE dispatch (the host binds it once,
+    // delegated, and re-renders the markup around it on every refresh).
+    // The two REPORTS open in place: they are shared-modal dialogs mounted on
+    // <body> at z 100040, above this dialog (z 9990). The two DESTINATIONS are
+    // shell panels, and the shell stacks BELOW this dialog — so mounting one
+    // while the dialog is open would put the panel somewhere the user cannot
+    // see (the same dead-end class as the ghost modal's dead button). The
+    // dialog therefore closes first, through its own controller, so the
+    // destination is what the user actually gets.
+    onAction: function (session, which) {
+      if (which === 'summary') {
+        try {
+          if (typeof window._gwOpenPackSummary === 'function') window._gwOpenPackSummary(_getGearItems(), _getPackedState());
+        } catch (_) {}
+        return;
+      }
+      if (which === 'loadmap') {
+        try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
+        return;
+      }
+      if (which !== 'closet' && which !== 'optimizer') return;
+      var slot = session && session.slot;
+      var props = (session && session.props) || {};
+      try { _gearPackEditModalController.close({ reason: 'headAction:' + which }); } catch (_) {}
+      // Same dispatcher the v2 card's shortcuts use, so the destination (and
+      // its fullscreen contract) is ONE seam rather than a second copy.
+      try {
+        _handleCardShortcut({
+          getAttribute: function (name) { return name === 'data-gp2-open' ? which : null; }
+        }, slot, props);
+      } catch (_) {}
     },
     createFocusTrap: function (element) {
       var Ctor = typeof FocusTrap === 'function' ? FocusTrap : null;
