@@ -2777,8 +2777,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     };
     var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Gear Closet');
     var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Gear Optimizer');
-    var loadLbl = _tGp('widget.gearpack.modal.loadMap', 'Pack Load Map');
-    var sumLbl = _tGp('widget.gearpack.modal.summary', 'Summary');
+    var loadLbl = _tGp('widget.gearpack.modal.loadMap', 'How to Pack');
+    var sumLbl = _tGp('widget.gearpack.modal.summary', 'View summary');
     return btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
       + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '')
       // Decorative divider between the two destinations and the two reports.

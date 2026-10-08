@@ -1349,8 +1349,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.packAllTitle': 'Pack all {n} remaining',
     'widget.gearpack.modal.unpackAll': 'Unpack All',
     'widget.gearpack.modal.unpackAllTitle': 'Unpack all {n} packed',
-    'widget.gearpack.modal.summary': 'Summary',
-    'widget.gearpack.modal.loadMap': 'Pack Load Map',
+    'widget.gearpack.modal.summary': 'View summary',
+    'widget.gearpack.modal.loadMap': 'How to Pack',
     'widget.gearpack.modal.loadMapTitle': 'See how the pack is arranged \u2014 where each item goes',
 
     /* ── Pack Load Map (GearLoadMapWidget) ────────────────────────────────
@@ -3882,6 +3882,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.rolePacked': 'carried',
     'panel.gearOptimizer.roleWorn': 'worn',
     'panel.gearOptimizer.roleConsumable': 'consumable',
+    /* The item popover's Counts-As badge (worn / carry / consumable) — the
+       three words the pack's Counts-As pill states, in the optimizer's own
+       namespace. Both locales required (AGENTS.md §5.5). */
+    'panel.gearOptimizer.countsAsCarry': 'Carry',
+    'panel.gearOptimizer.countsAsWorn': 'Worn',
+    'panel.gearOptimizer.countsAsConsumable': 'Consumable',
     // Phase 168 PR-N — Skytime panel i18n keys (en)
     'panel.sky.title': 'Skyline',
     'panel.sky.fullSubtitle': 'Solar and lunar conditions for your selected day.',
@@ -7876,8 +7882,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.packAllTitle': 'Preparar {n} restantes',
     'widget.gearpack.modal.unpackAll': 'Vaciar mochila',
     'widget.gearpack.modal.unpackAllTitle': 'Quitar {n} preparados',
-    'widget.gearpack.modal.summary': 'Resumen',
-    'widget.gearpack.modal.loadMap': 'Mapa de carga',
+    'widget.gearpack.modal.summary': 'Ver resumen',
+    'widget.gearpack.modal.loadMap': 'Cómo preparar la mochila',
     'widget.gearpack.modal.loadMapTitle': 'Cómo está repartida la mochila \u2014 dónde va cada artículo',
 
     /* ── Pack Load Map (GearLoadMapWidget) ───────────────────────────────
@@ -10212,6 +10218,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.rolePacked': 'llevado',
     'panel.gearOptimizer.roleWorn': 'usado',
     'panel.gearOptimizer.roleConsumable': 'consumible',
+    'panel.gearOptimizer.countsAsCarry': 'Carga',
+    'panel.gearOptimizer.countsAsWorn': 'Puesto',
+    'panel.gearOptimizer.countsAsConsumable': 'Consumible',
     // Phase 168 PR-N — Skytime panel i18n keys (es)
     'panel.sky.title': 'Horizonte',
     'panel.sky.fullSubtitle': 'Condiciones solares y lunares para el día seleccionado.',

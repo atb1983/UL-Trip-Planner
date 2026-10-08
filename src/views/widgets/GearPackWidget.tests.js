@@ -3500,7 +3500,7 @@ async function runTests() {
 
   await tester.group('Edit Pack modal header: 2 buttons · separator · 2 buttons', (t) => {
     // The header action cluster replaces the static "Toggles save..." note with
-    // a compact row: Gear Closet · Gear Optimizer ‖ Pack Load Map · Summary.
+    // a compact row: Gear Closet · Gear Optimizer ‖ How to Pack · View summary.
     // The two reports are gated on a non-empty pack; the note itself stays,
     // visually hidden, so the dialog's aria-describedby="gp-em-help" contract is
     // unchanged (user request).
@@ -3559,8 +3559,9 @@ async function runTests() {
       && btnLabel(head, 'loadmap') === dictVal('widget.gearpack.modal.loadMap')
       && btnLabel(head, 'summary') === dictVal('widget.gearpack.modal.summary'),
       'each button is labelled from the dictionary (EN), not hardcoded');
-    t.assert(btnLabel(head, 'loadmap') === dictVal('widget.gearPack.loadmap.title'),
-      'the Pack Load Map button names the view it opens (ONE name)');
+    t.assert(btnLabel(head, 'loadmap') === 'How to Pack'
+      && dictVal('widget.gearPack.loadmap.title') === 'Pack Load Map',
+      'the load-map button reads "How to Pack" while the view it opens keeps its Pack Load Map title');
     t.assert(!/data-gp-em-act="(?:loadmap|summary)"[^>]*\bdisabled\b/.test(head)
       && !/data-gp-em-act="(?:closet|optimizer)"[^>]*\bdisabled\b/.test(head),
       'with gear present all four buttons are enabled');

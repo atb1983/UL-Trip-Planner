@@ -6076,6 +6076,51 @@
     return null;
   }
 
+  // ── Counts-As for the item popover's type badge ────────────────────────
+  // (user: "we need to add if the item is worn, carry or consumable type").
+  // ONE answer, asked in the order the pack asks it:
+  //   1. the canonical ITEM-ONLY classifier in the services layer
+  //      (`GearLogicCore.itemCountsAs`) — reached through its window bridge,
+  //      because this panel is a classic include that cannot import;
+  //   2. GearKit's own role vocabulary — `consumedRoleByName` /
+  //      `wornRoleByName`, the SAME two predicates the pack's layer+name
+  //      heuristic delegates to, so the two surfaces share one set of words;
+  //   3. Carry — a row that states nothing and reads as nothing is carried.
+  // The pack's stored per-row override (`td_gear_worn_state`) is deliberately
+  // NOT read: that key belongs to GearPackCore alone
+  // (`npm run audit:gear-storage-ownership`), and this popover describes the
+  // CLOSET item, not a packed checklist row.
+  var COUNTS_AS_BADGE = {
+    carry: { k: 'panel.gearOptimizer.countsAsCarry', fb: 'Carry', ico: '&#127890;', color: '#38bdf8' },
+    worn: { k: 'panel.gearOptimizer.countsAsWorn', fb: 'Worn', ico: '&#128085;', color: '#fbbf24' },
+    consumable: { k: 'panel.gearOptimizer.countsAsConsumable', fb: 'Consumable', ico: '&#127861;', color: '#34d399' }
+  };
+
+  function _countsAsWord(it) {
+    var raw = (it && it.raw) || null;
+    var name = String((it && it.name) || (raw && raw.name) || '');
+    try {
+      var GLC = (typeof window !== 'undefined') ? window.GearLogicCore : null;
+      var said = (GLC && typeof GLC.itemCountsAs === 'function') ? GLC.itemCountsAs(raw || it || {}) : '';
+      if (said === 'worn' || said === 'consumable' || said === 'carry') return said;
+    } catch (_) { /* no services bridge → vocabulary below */ }
+    try {
+      var gk = (typeof window !== 'undefined') ? window.GearKit : null;
+      if (gk && typeof gk.consumedRoleByName === 'function' && gk.consumedRoleByName(name)) return 'consumable';
+      if (gk && typeof gk.wornRoleByName === 'function' && gk.wornRoleByName(name)) return 'worn';
+    } catch (_) { /* no vocabulary bridge → carry */ }
+    return 'carry';
+  }
+
+  /** The Counts-As badge — icon + word, tinted like the category badge. */
+  function _countsAsBadge(it) {
+    var meta = COUNTS_AS_BADGE[_countsAsWord(it)] || COUNTS_AS_BADGE.carry;
+    var word = _t(meta.k, meta.fb);
+    return '<span class="gid-badge gid-badge-type" style="color:' + meta.color + ';background:'
+      + _hexA(meta.color, 0.12) + ';border-color:' + _hexA(meta.color, 0.35) + ';" title="'
+      + _esc(word) + '">' + meta.ico + ' ' + _esc(word) + '</span>';
+  }
+
   function _chipPopRenderMain(pop) {
     var cat = CATS[_activeCat];
     var cur = _chipPopFind();
@@ -6104,7 +6149,10 @@
     var catClr = catMeta.color || '#94a3b8';
     var catBadge = '<span class="gid-badge gid-badge-cat" style="color:' + catClr + ';background:' + _hexA(catClr, 0.12) + ';border-color:' + _hexA(catClr, 0.35) + ';">' + (catMeta.icon || '📦') + ' ' + _esc(catMeta.label || _activeCat) + '</span>';
     var subBadge = subLbl ? '<span class="gid-badge gid-badge-sub">' + (subIco || '📦') + ' ' + _esc(subLbl) + '</span>' : '';
-    var taxHtml = '<div class="gid-tax">' + catBadge + subBadge + '</div>';
+    // Third badge: what the item COUNTS AS (worn · carry · consumable) — the
+    // request that came with the popover markup itself.
+    var typeBadge = _countsAsBadge(cur);
+    var taxHtml = '<div class="gid-tax">' + catBadge + subBadge + typeBadge + '</div>';
     // The cell-hover dialog is the SAME dialog the Gear Pack shows on row
     // hover (user request: "make this shareable") — shared body markup +
     // styles from window.GearItemDetail. Tier badges use the pack's
