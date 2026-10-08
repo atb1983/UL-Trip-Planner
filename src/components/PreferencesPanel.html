@@ -847,6 +847,89 @@
     `;
   }
 
+  // Off / On / Auto segmented control, rendered into the night-mode sub-panel
+  // body (.insp-subpanel-body) — moved out of the tile (now a nav row). Reads
+  // the current mode through the shell seam so the active arm is correct the
+  // moment the sub-panel opens. Same markup + primitive as before.
+  window.renderNightModeSubpanel = function () {
+    var mode = 'off';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetNightMode === 'function') mode = window.globalGetNightMode();
+    } catch (_) { /* shell not mounted yet → off */ }
+    var opts = [
+      ['off', '☀️', 'preferences.nightMode.off', 'Off'],
+      ['on', '🌙', 'preferences.nightMode.on', 'On'],
+      ['auto', '🌇', 'preferences.nightMode.auto', 'Auto'],
+    ];
+    return '<div class="pref-tile-segmented pref-night-seg" role="group"'
+      + ' data-i18n-aria-label="preferences.nightMode" aria-label="Night mode">'
+      + opts.map(function (o) {
+          var active = mode === o[0];
+          return '<button type="button" class="pref-seg-btn' + (active ? ' active' : '') + '"'
+            + ' data-night-pref="' + o[0] + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
+            + '<span aria-hidden="true">' + o[1] + '</span>'
+            + ' <span data-i18n="' + o[2] + '">' + o[3] + '</span></button>';
+        }).join('')
+      + '</div>';
+  };
+
+  // Night-mode sub-panel: the tile is a nav row that opens it, and its option
+  // clicks are handled by ONE delegated document listener (the options live in
+  // the sub-panel body, outside the preferences root). Bound once. Options
+  // route through the ONE shell writer (globalSetNightMode): persists
+  // td_night_mode, applies html[data-night-mode] + theme-color, re-schedules
+  // the auto sunset tick — no surface writes the key directly (single-writer).
+  window.__prefNightInit = function () {
+    if (window.__prefNightBound) return;
+    window.__prefNightBound = true;
+    document.addEventListener('click', function (e) {
+      // Option click (sub-panel body): apply the mode + repaint every arm.
+      var opt = e.target && e.target.closest ? e.target.closest('button[data-night-pref]') : null;
+      if (opt) {
+        var mode = opt.getAttribute('data-night-pref');
+        if (typeof window.globalSetNightMode === 'function') window.globalSetNightMode(mode);
+        document.querySelectorAll('button[data-night-pref]').forEach(function (b) {
+          var active = b.getAttribute('data-night-pref') === mode;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        var pr = document.querySelector('[data-pref-root]');
+        if (pr && typeof flashSaved === 'function') { try { flashSaved(pr, opt); } catch (_) {} }
+        return;
+      }
+      // Nav-row click: open the sub-panel with the segmented control.
+      var row = e.target && e.target.closest ? e.target.closest('[data-night-open-config]') : null;
+      if (!row) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        var html = typeof window.renderNightModeSubpanel === 'function' ? window.renderNightModeSubpanel() : '';
+        var title = typeof window.globalT === 'function' ? window.globalT('preferences.nightMode', 'Night mode') : 'Night mode';
+        window.globalRightInspector.openSubPanel('night-mode', { title: title, icon: '🌙', props: { html: html } });
+        // Translate the freshly-inserted body (labels + group aria-label).
+        if (typeof window.globalReapplyI18n === 'function') { try { window.globalReapplyI18n(); } catch (_) {} }
+      } else if (typeof window.globalShowToast === 'function') {
+        var tt = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+        window.globalShowToast(tt('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
+      }
+    });
+    // Keyboard: the tile is a role=button nav row — Enter/Space opens it.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var row = e.target && e.target.closest ? e.target.closest('[data-night-open-config][role="button"]') : null;
+      if (!row) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return;
+      e.preventDefault();
+      row.click();
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefNightInit);
+  } else {
+    window.__prefNightInit();
+  }
+
   /**
    * Resolve a plugin's icon using the same canonical tab→icon map as the
    * sidebar rail. When a plugin has dashboard sidebar entries, use the
@@ -1522,31 +1605,14 @@
       icon: '🌙',
       title: '<span data-i18n="preferences.nightMode">Night mode</span>',
       desc: '<span data-i18n="preferences.nightMode.desc">Dim the app for night viewing. Auto turns it on at sunset and off at sunrise.</span>',
-      // Off / On / Auto segmented control — the SAME three states the
-      // footer cycle button walks (off → on → auto → off), read and
-      // written through the shell's single-writer seam so the two
-      // surfaces can never disagree about td_night_mode.
-      extra: (function () {
-        var mode = 'off';
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalGetNightMode === 'function') mode = window.globalGetNightMode();
-        } catch (_) { /* shell not mounted yet → off */ }
-        var opts = [
-          ['off', '☀️', 'preferences.nightMode.off', 'Off'],
-          ['on', '🌙', 'preferences.nightMode.on', 'On'],
-          ['auto', '🌇', 'preferences.nightMode.auto', 'Auto'],
-        ];
-        return '<div class="pref-tile-segmented pref-night-seg" role="group"'
-          + ' data-i18n-aria-label="preferences.nightMode" aria-label="Night mode">'
-          + opts.map(function (o) {
-              var active = mode === o[0];
-              return '<button type="button" class="pref-seg-btn' + (active ? ' active' : '') + '"'
-                + ' data-night-pref="' + o[0] + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
-                + '<span aria-hidden="true">' + o[1] + '</span>'
-                + ' <span data-i18n="' + o[2] + '">' + o[3] + '</span></button>';
-            }).join('')
-          + '</div>';
-      })()
+      // Off / On / Auto moved OUT of the tile into a right-panel sub-panel
+      // (.insp-subpanel-body) — the same nav-row pattern as the Sidebar /
+      // Language / Theme tiles. The row opens the sub-panel, which renders
+      // the segmented control (renderNightModeSubpanel); both read and write
+      // through the shell's single-writer seam (globalGet/SetNightMode) so
+      // the surfaces can never disagree about td_night_mode.
+      chevron: true,
+      wrapAttrs: 'data-night-open-config="1" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '📶',
@@ -3374,26 +3440,10 @@
       });
     }
 
-    // Night mode segmented control (Off / On / Auto) — routes through the
-    // ONE shell writer registered by ChromeMounts (globalSetNightMode):
-    // persists td_night_mode, applies html[data-night-mode] + the
-    // theme-color meta, schedules/re-schedules the auto sunset tick, and
-    // repaints the footer cycle button. No other surface may write the key
-    // (single-writer contract; the footer button calls the same seam).
-    root.querySelectorAll('button[data-night-pref]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-night-pref');
-        if (typeof window.globalSetNightMode === 'function') {
-          window.globalSetNightMode(mode);
-        }
-        root.querySelectorAll('button[data-night-pref]').forEach(b => {
-          const active = b.getAttribute('data-night-pref') === mode;
-          b.classList.toggle('active', active);
-          b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        flashSaved(root, btn);
-      });
-    });
+    // Night mode options now live in the sub-panel body (.insp-subpanel-body);
+    // the tile is a nav row. Their clicks are handled by the ONCE delegated
+    // listener in __prefNightInit (document-level, so it reaches the sub-panel
+    // which sits outside this preferences root).
 
     // Ultralight + Trip & Search History toggles (rendered in the
     // Preferences section). Ultralight stays Basic-locked, so the "locked
