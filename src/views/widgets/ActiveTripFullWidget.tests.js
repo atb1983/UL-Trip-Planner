@@ -1931,6 +1931,68 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'and that layer travels on its own field, kept separate from weightType — a layer is not a weight type');
   });
 
+  // The pane's groups are the CHECKLIST's groups: canonical category order,
+  // canonical subcategory order inside each, and ONE group per category.
+  // (user report: "this is not sorted in the order we have it in the gear
+  // checklist with the category and subcategory order — it is supposed to be
+  // unified but here it doesn't show properly"). Two raw spellings of one
+  // category used to open two groups with the same heading, and insertion
+  // order is the source list's order.
+  await tester.group('gear pane: groups read in the CHECKLIST order, one group per category', (t) => {
+    const taxonomySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
+    const build = (extraRows) => {
+      const sb = buildSandbox({
+        storage: {
+          'td_gear_checklist': JSON.stringify({
+            'Water Filter': true, 'Summer Quilt': true, 'Sun Hoody': true,
+            'UL Trekking Pole Tent': true, 'UL Canister Stove': true, 'Water Carry 0.7L': true,
+          }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+        },
+      });
+      // The category seams (`_catKey` / `_catRank`) read the taxonomy through
+      // its window bridge; with it absent every rank is `undefined` and the
+      // sort degrades to its alphabetical tiebreak. Install the real module —
+      // the same way the Gear Category suites do — so this asserts the shipped
+      // behaviour rather than the degraded one.
+      vm.runInContext(stripEsm(taxonomySrc), sb.sandbox, { filename: 'GearTaxonomy.mjs' });
+      sb.sandbox.window.lastApiResult = {
+        totalList: [
+          // Deliberately NOT canonical order, and one raw spelling that still
+          // carries its icon — the two forms that used to open two separate
+          // "Cook & Hydration" groups.
+          { name: 'Water Filter', category: 'Essentials', weight: 90 },
+          { name: 'Summer Quilt', category: 'Sleep', weight: 380 },
+          { name: 'Sun Hoody', category: 'Clothing', weight: 180, subcategory: 'Clothing>Active Layer' },
+          { name: 'UL Trekking Pole Tent', category: 'Shelter', weight: 980 },
+          { name: 'UL Canister Stove', category: 'Cook & Hydration \uD83C\uDF75', weight: 180 },
+        ],
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      // What the Gear Pack widget publishes for its plan-derived rows — the
+      // same category written the canonical way, with no icon.
+      sb.sandbox._setRenderedExtraRows(extraRows);
+      const slot = { _innerHTML: '', set innerHTML(v) { this._innerHTML = String(v); }, get innerHTML() { return this._innerHTML; },
+        querySelector() { return null; }, querySelectorAll() { return []; } };
+      sb.sandbox.window.mountActiveTripFull(slot);
+      return slot._innerHTML;
+    };
+    const html = build([{ name: 'Water Carry 0.7L', category: 'Cook & Hydration', weight: 700, weightType: 'consumable', layer: 'bottle' }]);
+    // Only the PACKED list writes "(n)"; the All list writes "… g packed".
+    const heads = (html.match(/atf-gear-group-hd"><span>[^<]*\(\d+\)<\/span>/g) || [])
+      .map((s) => s.replace(/^atf-gear-group-hd"><span>/, '').replace(/ \(\d+\)<\/span>$/, ''))
+      // The heading is escaped markup; compare on the WORDS.
+      .map((s) => s.replace(/&amp;/g, '&'));
+    t.assert(heads.length >= 5,
+      'precondition: the packed list renders its category groups (got ' + JSON.stringify(heads) + ')');
+    t.assert(heads.filter((h) => h.indexOf('Cook & Hydration') !== -1).length === 1,
+      'the closet row and the plan-derived row share ONE Cook & Hydration group (got ' + JSON.stringify(heads) + ')');
+    const at = (needle) => heads.findIndex((h) => h.indexOf(needle) !== -1);
+    t.assert(at('Clothing') !== -1 && at('Clothing') < at('Sleep') && at('Sleep') < at('Shelter')
+      && at('Shelter') < at('Cook & Hydration') && at('Cook & Hydration') < at('Essentials'),
+      'groups follow the checklist\'s canonical category order (got ' + JSON.stringify(heads) + ')');
+  });
+
   // The row is a CONTROL: it packs and unpacks, so it owes the keyboard and an
   // announced state — and it says what it just wrote.
   //

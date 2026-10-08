@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _catIcon, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -358,7 +358,7 @@ function _getGearPackChecklist() {
       var atCat = it.category || 'Essentials';
       var visual = '';
       try { visual = _itemVisual(it, atCat, { cls: 'atf-gear-thumb' }) || ''; } catch (_) { visual = ''; }
-      out.items.push({ name: name, category: atCat, wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '', visual: visual });
+      out.items.push({ name: name, category: atCat, subcategory: it.subcategory || '', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '', visual: visual });
       out.total++;
       if (packed) {
         out.packedCount++;
@@ -374,11 +374,42 @@ function _getGearPackChecklist() {
     // fraction).
     var _pair = _gearChecklistPair();
     if (_pair) { out.packedCount = _pair.packed; out.total = _pair.total; out.pct = _pair.pct; }
+    // GROUP ORDER and ROW ORDER come from the CHECKLIST's owner, not from the
+    // order the source list happened to arrive in (user report: "this is not
+    // sorted in the order we have it in the gear checklist with the category
+    // and subcategory order — it is supposed to be unified but here it doesn't
+    // show properly").
+    //
+    // Two levels of the same fact were being answered twice:
+    //  • the key was the RAW category string, so 'Cook & Hydration' (a closet
+    //    row) and 'Cook & Hydration 🍳' (a plan-derived row) opened TWO groups
+    //    with the same heading — the derived hydration rows sat in their own
+    //    copy of the category at the bottom of the pane. `_catKey` merges them.
+    //  • insertion order is the source list's order, so the categories read
+    //    differently here than on every other pack surface. `_catRank` and
+    //    `_checklistSubRank` are the two rankings the checklist paints with
+    //    (the Dead Weight tab already sorts through these same seams).
+    var _groupByKey = {};
     for (var g = 0; g < out.items.length; g++) {
       var it2 = out.items[g];
-      var cat = it2.category || 'Essentials';
-      if (!out.groups[cat]) out.groups[cat] = [];
-      out.groups[cat].push(it2);
+      var _gk = _catKey(it2.category || 'Essentials');
+      if (!_groupByKey[_gk]) _groupByKey[_gk] = [];
+      _groupByKey[_gk].push(it2);
+    }
+    var _gkKeys = Object.keys(_groupByKey).sort(function (a, b) {
+      var ra = _catRank(a);
+      var rb = _catRank(b);
+      var na = typeof ra === 'number' && isFinite(ra) ? ra : Number.MAX_SAFE_INTEGER;
+      var nb = typeof rb === 'number' && isFinite(rb) ? rb : Number.MAX_SAFE_INTEGER;
+      if (na !== nb) return na - nb;
+      return String(a).localeCompare(String(b));
+    });
+    for (var gki2 = 0; gki2 < _gkKeys.length; gki2++) {
+      var _ok = _gkKeys[gki2];
+      // STABLE: ties keep the source order, exactly as the checklist's own
+      // subcategory sort does — rows inside one subcategory stay put.
+      _groupByKey[_ok].sort(function (a, b) { return _checklistSubRank(a) - _checklistSubRank(b); });
+      out.groups[_ok] = _groupByKey[_ok];
     }
   } catch (_) {}
   return out;
