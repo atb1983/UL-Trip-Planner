@@ -38,7 +38,7 @@
  * THREE KINDS OF PAIR
  * ===================
  *   • `mirror`   — a byte-identical copy (js/ → public/js/, panels, widgets,
- *                  services, utils, vendor, assets). Staleness is a plain
+ *                  services, stores, utils, vendor, assets). Staleness is a plain
  *                  mtime comparison, and the content should match byte for
  *                  byte too (except the few `transformed` ones).
  *   • `composed` — an artifact the builder COMPOSES from many inputs (the 5
@@ -129,6 +129,7 @@ export const MIRROR_RULES = [
   { from: 'src/panels', to: 'public/js/panels', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/views/widgets', to: 'public/js/widgets', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/services', to: 'public/js/services', mode: 'tree', exts: ['.mjs'] },
+  { from: 'src/stores', to: 'public/js/stores', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/utils', to: 'public/js/utils', mode: 'flat', exts: ['.mjs'] },
   { from: 'Utils', to: 'public/Utils', mode: 'flat', exts: ['.mjs'] },
   // The one /src/ URL surface the shell requests verbatim (see AGENTS.md §1.2):

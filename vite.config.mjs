@@ -498,6 +498,22 @@ const staticFilesPlugin = {
         atomicCopyFile(path.join(panelsSrc, pf), path.join(publicPanelsDir, pf));
       }
     }
+    // Stores: src/stores/*.mjs → public/js/stores/. The shell module block
+    // imports the two trip-store owners as `/js/stores/<Name>.mjs`
+    // (root-absolute, same contract as widgets/services/panels). Without
+    // this mirror the import 404s and the `window.TripLifecycle` /
+    // `window.ApiResults` bridge never installs — the classic boot code
+    // then throws at `load` ("can't access property restoreFromStorage of
+    // undefined"). Paired in scripts/public-freshness-map.mjs.
+    const storesSrc = path.join(projectRoot, 'src', 'stores');
+    if (fs.existsSync(storesSrc)) {
+      const publicStoresDir = path.join(PUBLIC_DIR, 'js', 'stores');
+      fs.mkdirSync(publicStoresDir, { recursive: true });
+      for (const sf of fs.readdirSync(storesSrc)) {
+        if (!sf.endsWith('.mjs') || sf.endsWith('.tests.js')) continue;
+        atomicCopyFile(path.join(storesSrc, sf), path.join(publicStoresDir, sf));
+      }
+    }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
     // while generating its classic-script payload from the canonical ESM
     // source. This mirrors the legacy pipeline's source-to-public transform.
