@@ -10,8 +10,19 @@
  * matching ForecastWidget / HydrationTrackerWidget / SavedRoutesWidget.
  *
  * Mount: window.mountPackWeightSummaryWidget(slotEl, props)
- * NO `import`/`export` — GAS include-pipeline gotcha.
+ * ESM, not a GAS include: the shell imports it (index-shell.html:2024) and it
+ * exports its mount. This header used to claim "NO `import`/`export` — GAS
+ * include-pipeline gotcha", which is how this file ended up the ONLY weight
+ * surface with no way to reach the pack's classifier — it could not import it,
+ * because it insisted it could not import anything.
  */
+'use strict';
+
+  // The pack's ONE Counts-As classifier (worn / consumable / carry). Without it
+// this summary buckets on each item's own `weightType` field alone, so a worn
+// garment that states nothing — a Clothing `Static` layer, a base layer, socks —
+// counts as CARRY and inflates the total this card reports.
+import { _rowCountsAs } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -130,7 +141,15 @@
     // of the counting rule — raw packed-name lookup, hardcoded 5000 g target —
     // so an item packed under an emoji/case twin read as unpacked here while
     // the checklist row showed ticked (audit O4).
-    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed);
+    // `resolveCountsAs` = the pack's one classifier, injected (the services
+    // layer must not read `td_gear_worn_state` — GearPackCore owns it). Without
+    // it this summary buckets on the item's own fields alone, so a worn garment
+    // that states no `weightType` — a Clothing `Static` layer, a base layer,
+    // socks — is counted as CARRY and inflates the pack total this card
+    // reports. Same numbers as the Gear Pack advisory and the Gear Weight card.
+    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed, {
+      resolveCountsAs: _rowCountsAs
+    });
     var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
     var baseWt = _summary.totalWt;
     var over = _summary.over > 0;

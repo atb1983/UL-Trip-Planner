@@ -147,9 +147,13 @@ async function runTests() {
     // This file is loaded as a MODULE (`import '/js/widgets/PackWeightSummaryFullWidget.mjs'`
     // in index-shell.html), so it CAN import — this assertion used to pin a
     // file that simply had no reason to. It grew one when its private copy of
-    // the ghost row started disagreeing with Core's owner about `weightType`.
-    t.assert(!/^\s*import\s+(?!\{ _ghostRow(?:, gearPackPackedExtraRows)? \})/m.test(mjsSrc),
-      'the only import is Core\'s (`_ghostRow` + the packed-published-rows seam) — one owner each');
+    // the ghost row started disagreeing with Core's owner about `weightType`,
+    // and a second when this card's own buckets started disagreeing with the
+    // pack's classifier about what counts as worn. Both names live in Core, so
+    // the invariant is still one owner per concern: the allowed import list is
+    // spelled out and anything else fails.
+    t.assert(!/^\s*import\s+(?!\{ _ghostRow, _rowCountsAs, gearPackPackedExtraRows \})/m.test(mjsSrc),
+      'the only import is Core\'s (`_ghostRow` + `_rowCountsAs` + the packed-published-rows seam) — one owner each');
     t.assert(/window\.mountPackWeightSummaryFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPackWeightSummaryFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('PackWeightSummaryFull'/.test(mjsSrc), 'WidgetRegistry.register called');
@@ -178,9 +182,10 @@ async function runTests() {
       'no bare "UL target" label remains on this card (would collide with the 4.5 kg base target)');
     t.assert(/UL_TARGET_GRAMS/.test(mjsSrc),
       'the target number is read from GearLogicCore.UL_TARGET_GRAMS (one home per target)');
-    t.assert(/window\.GearLogicCore\.computePackWeightSummary\(items, packed\)/.test(mjsSrc)
+    t.assert(/window\.GearLogicCore\.computePackWeightSummary\(items, packed,\s*\{/.test(mjsSrc)
+      && /resolveCountsAs:\s*_rowCountsAs/.test(mjsSrc)
       && !/else \(function \(\) \{/.test(mjsSrc),
-      'the inline copy of the counting rule is gone (service is the only implementation)');
+      'the inline copy of the counting rule is gone, and the service buckets through the pack\'s classifier (service is the only implementation)');
     // All legacy data-bind keys preserved (AT inspector template relies on them).
     for (const key of ['at-insp-pack-weight-total', 'at-insp-pack-weight-badge', 'at-insp-pack-weight-sub',
       'at-insp-pack-carry', 'at-insp-pack-worn', 'at-insp-pack-cons', 'at-insp-pack-base', 'at-insp-pack-target']) {
@@ -389,8 +394,36 @@ async function runTests() {
     sb.sandbox.window.mountPackWeightSummaryFull(slot);
     // 150 g → _fmtKg rounds to one decimal (0.1 kg); the point is that the
     // ghost row is IN the list at all (it used to render 0.0 kg).
+    //
+    // It lands in WORN, not CARRY: an active baselayer is worn, and this card
+    // now buckets through the pack's classifier instead of reading the ghost's
+    // empty `weightType` as a declaration of carry. The assertion used to pin
+    // the carry bucket, which pinned the defect — it was asserting that a
+    // garment you have on counts against the weight in your sack.
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent === '0.1 kg',
+      'a ghost-packed worn garment counts in the WORN bucket (got "' + slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent === '0.0 kg',
+      '…and none of it inflates CARRY (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent === '0.1 kg',
+      '…while the total still counts it, so no weight is lost from the pack');
+  });
+
+  await tester.group('a ghost-packed CARRY item still counts as carry', (t) => {
+    // The other half of the pair above: the classifier must not turn every
+    // ghost into worn gear. A cook pot is carried whatever the ghost says.
+    const sb = buildSandbox({
+      localStorage: {
+        'td_gear_checklist': '{"UL Cook Pot":true}',
+        'td_gear_packed_missing': JSON.stringify({ 'UL Cook Pot': { cat: 'Cook & Hydration', wt: 120 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
     t.assert(slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent === '0.1 kg',
-      'ghost-packed carry weight is included (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+      'a ghost-packed cook pot counts as CARRY (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent === '0.0 kg',
+      '…and not as worn (got "' + slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent + '")');
   });
 
   return tester.report();

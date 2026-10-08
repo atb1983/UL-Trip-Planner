@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -741,16 +741,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     for (var i = 0; i < src.length; i++) {
       var it = src[i];
       if (!it) continue;
-      list.push({
-        name: it._name || it.name || it.item || '',
-        weight: Number(it.weight || 0),
-        weightType: it.weightType || it.markedAsWeightType || '',
-        isWorn: it.isWorn,
-        isConsumable: it.isConsumable,
-      });
+      // The row goes through WHOLE (name normalised onto the field the summary
+      // reads). It used to be rebuilt here as a 5-field literal —
+      // `{name, weight, weightType, isWorn, isConsumable}` — which silently
+      // dropped `category`, `subcategory`, `layer` and `_layer`. Those four are
+      // the ONLY evidence the pack's classifier has for a row that states no
+      // `weightType`: a Clothing `Static` (insulation) item filed under
+      // `Clothing 🧥>Static` reaches the summary with nothing but a name and is
+      // therefore classified by name alone. That projection is the mechanical
+      // reason this surface could not see a worn garment as worn.
+      list.push(Object.assign({}, it, {
+        name: it._name || it.name || it.item || ''
+      }));
     }
     var s = (GLC && typeof GLC.computePackWeightSummary === 'function')
-      ? GLC.computePackWeightSummary(list, packed || {})
+      ? GLC.computePackWeightSummary(list, packed || {}, { resolveCountsAs: _rowCountsAs })
       : { carryWt: 0, packedCount: 0 };
     var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
     if (!s.packedCount) {
@@ -773,10 +778,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var c = list[h];
         if (!c) continue;
         if (!packed || !_packedKeyHas(_packedKeySet(packed), c.name)) continue;
-        var ct = String(c.weightType || '').toLowerCase();
-        if (ct === '1' || ct === 'worn' || c.isWorn === true) continue;
-        if (ct === '2' || ct === 'consumable' || c.isConsumable === true) continue;
-        if (!heaviest || c.weight > heaviest.weight) heaviest = c;
+        // THE SAME classifier the summary above just bucketed with. This filter
+        // used to re-derive the worn/consumable rule from `weightType`/`isWorn`
+        // alone, so it could nominate as "heaviest carry" an item the summary
+        // had counted as WORN — the advisory named a jacket you are wearing as
+        // the thing to swap out. One answer, asked once.
+        if (_rowCountsAs(c.name, c) === 'carry' && (!heaviest || c.weight > heaviest.weight)) heaviest = c;
       }
       if (heaviest && heaviest.weight >= 400) {
         out.chip = '<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#128161;</span>' +
@@ -987,7 +994,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
   function _gpGhostDetailsCount() { return _gpGhostDetails.length; }
 
   function _buildBackpackAdvisory(filtered, packed) {
-    var wornState = _getWornState();
     var bp = null;
     var bpWt = 0;
     var carriedG = 0;
@@ -997,8 +1003,17 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       if (!it) continue;
       var nm = it._name || it.name || it.item || '';
       if (!packed || !_packedKeyHas(_packedKeySet(packed), nm)) continue;
-      var itType = _wtType(it);
-      if ((wornState[_checklistKeyFor(wornState, nm)] === true) || itType === 'worn') continue; // worn — not in the pack
+      // THE SAME classifier the rows render their Counts-As pill through, and
+      // the same one `_baseWeightAdvice` buckets the weights with below. This
+      // used to open `td_gear_worn_state` itself and OR the raw entry with
+      // `_wtType(it)` — which is close, but not the same question: it read the
+      // map by its OWN key rather than through `_checklistKeyFor`, and it never
+      // asked the LAYER, so a worn garment with no stored choice and no
+      // `weightType` was counted into `carriedG` — the number this card's
+      // capacity line and its "what's in the pack" roll-up are computed from.
+      // Three copies of one question, three answers.
+      var itType = _rowCountsAs(nm, it);
+      if (itType === 'worn') continue; // worn — not in the pack
       var wt = Number(it.weight || 0);
       if (wt <= 0) continue;
       // Identify the backpack via the shared _isCarryItem (explicit flag or
