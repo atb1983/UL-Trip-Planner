@@ -8,3 +8,4 @@
 - <button type="button" class="gp-em-head-btn" data-gp-em-act="loadmap" title="See how the pack is arranged — where each item goes"><span class="gp-em-head-ico" aria-hidden="true">🎒</span><span class="gp-em-head-lbl">Pack Load Map</span></button> rename this to How to Pack
 - rename this to View summary <button type="button" class="gp-em-head-btn" data-gp-em-act="summary" title="View pack summary"><span class="gp-em-head-ico" aria-hidden="true">🏊</span><span class="gp-em-head-lbl">Summary</span></button>
 - fix the class="gp-filter-bar" the style nad bg feels disconnedted from teh app, amd the height it is too much it is not fit to conent
+- gear item detail popover (gop-chip-pop) should show the item type: worn / carry / consumable
