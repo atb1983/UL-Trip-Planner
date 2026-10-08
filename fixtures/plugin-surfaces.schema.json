@@ -205,16 +205,12 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["panel", "atRef", "dataPanelName"],
+              "required": ["panel", "dataPanelName"],
               "properties": {
                 "panel": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 40
-                },
-                "atRef": {
-                  "type": "string",
-                  "pattern": "^AT-[0-9]+$"
                 },
                 "dataPanelName": {
                   "type": "string",

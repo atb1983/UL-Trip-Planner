@@ -192,7 +192,7 @@
     // Expand-to-full button. Deliberately the SAME metrics and hover/focus
     // treatment as .wam-trigger so the pair reads as one control group; it
     // differs only in glyph and in never having a "pressed" state.
-+ '.wam-expand{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:28px;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:14px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
++ '.wam-expand{ font-family:inherit;display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:28px;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:14px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
 + '.wam-expand:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);transform:scale(1.08);box-shadow:0 2px 8px rgba(0,0,0,0.25)}'
 + '.wam-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
 + '.wam-expand-ico{display:inline-flex;align-items:center;justify-content:center;line-height:0}'

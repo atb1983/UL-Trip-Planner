@@ -16475,6 +16475,22 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(/\.gp-category-tabs \{[^}]*padding:20px 3px 30px; margin:-22px 0; overflow-x:auto;/.test(mjsSrc),
       'the tab strip gives its scroll port room for the expander');
 
+    // 3b. Horizontal ONLY (user report: the strip scrolled vertically as
+    //     well). The bar used to carry `overflow-x:auto`, which makes its
+    //     visible y-axis compute to `auto` — the tabs' -22px port-growth
+    //     then became 22px of vertical scroll on the row (measured in
+    //     Chromium: 68 > 46; see e2e/gear-filter-strip.spec.mjs). The strip
+    //     states overflow-y:hidden, and its backdrop is the layered slate
+    //     pill, not the flat black wash.
+    t.assert(!/\.gp-filter-bar \{[^}]*overflow-x:auto/.test(mjsSrc),
+      'the filter bar itself never scrolls (no overflow-x → y stays visible)');
+    t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
+      'the tab strip scrolls on the x axis only');
+    t.assert(/\.gp-category-tabs \{[^}]*background:linear-gradient\(180deg, rgba\(255,255,255,0\.05\)/.test(mjsSrc),
+      'the tab strip carries the layered slate backdrop');
+    t.assert(!/\.gp-category-tabs \{[^}]*background:rgba\(0,0,0,0\.35\)/.test(mjsSrc),
+      'the flat black backdrop is gone');
+
     // 4. The unchecked checkbox edge is its only affordance, so the boundary
     //    has to clear 3:1 against the row (measured 4.07:1 after the raise).
     t.assert(/\.gp-cb \{[^}]*border:2px solid rgba\(255,255,255,0\.42\)/.test(mjsSrc),

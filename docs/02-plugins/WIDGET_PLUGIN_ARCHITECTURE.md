@@ -60,7 +60,7 @@ Every plugin is declared here, including its **widget surfaces**:
   surfaces: {
     sidebar:  [ { mode: 'deployed', tab: 'weather', label: 'Weather Detail' } ],
     widget:   [ { slot: 'slot-forecast', span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time','returning','active'] } ],
-    active:   [ { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' } ],
+    active:   [ { panel: 'weather', dataPanelName: 'weather' } ],
     designer: [],
     inspector: [],
     badge:    [],

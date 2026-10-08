@@ -2501,7 +2501,7 @@ function loadMapStylesCss() {
     '.glmpack-attfig-cl[data-edge="down"] .glmpack-att-grid{max-width:min(440px,calc(var(--glm-bw,240px) + 200px));} ' +
     '.glmpack-attfig-cl[data-edge="left"] .glmpack-att-grid,' +
     '.glmpack-attfig-cl[data-edge="right"] .glmpack-att-grid{max-width:150px;} ' +
-    '.glmpack-attfig .glmpack-chip{flex:0 0 auto;width:68px;min-height:44px;} ' +
+    '.glmpack-attfig .glmpack-chip{flex:0 0 auto;width:68px;min-height:44px;font-family:inherit;} ' +
     /* The empty sentence, where the empty part is: capped so it reads as a note
        beside its pill rather than as a paragraph across the bag. */
     '.glmpack-attfig .glmpack-att-note{margin:0;max-width:104px;font-size:9px;line-height:1.3;' +
@@ -2764,7 +2764,7 @@ function loadMapStylesCss() {
     /* The chip is the attachment figure's own control now (see `.glmpack-attfig`
        above): the class is unchanged so the selection, the list scroll and the
        printed page keep working, and the SIZE lives with the figure's rules. */
-    '.glmpack-chip{display:flex;' +
+    '.glmpack-chip{ font-family:inherit;display:flex;' +
       'flex-direction:column;align-items:center;justify-content:center;padding:2px 3px;overflow:hidden;' +
       'font:inherit;font-size:6.5px;line-height:1.15;text-align:center;color:#f8fafc;pointer-events:auto;' +
       'background:rgba(255,255,255,0.05);border:1px solid currentColor;border-radius:6px;cursor:pointer;} ' +
@@ -3076,7 +3076,7 @@ function loadMapStylesCss() {
        is only a little wider than the bag, so a chip shortens and a cluster wraps
        tighter rather than pushing the figure off its own box. The extra stage
        height is for the two stacks that grow out of the bag's top and bottom. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-attfig .glmpack-chip{width:56px;font-size:6px;}' +
+    '@media (max-width:720px),(pointer:coarse){.glmpack-attfig .glmpack-chip{width:56px;font-size:6px;font-family:inherit;}' +
       '.glmpack-attfig .glmpack-att-note{max-width:84px;}' +
       '.glmpack-stage{height:calc(var(--glm-bh,300px) + 210px);}} ' +
     /* Below this the figure can no longer hold a 44px hit box per chip, so the

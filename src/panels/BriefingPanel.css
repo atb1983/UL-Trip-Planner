@@ -222,7 +222,7 @@
   50% { opacity: 0.45; }
 }
 .br-tp-pct {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-family: var(--font-mono, monospace);
   font-size: 12px;
   font-weight: 800;
   color: var(--br-accent, #818cf8);
@@ -273,7 +273,7 @@
 }
 /* Top-blocker verdict line (spec §10): the single highest-priority undone
    pillar, amber when something blocks departure, green when all-clear. */
-.br-tp-blocker {
+.br-tp-blocker { font-family:inherit;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -399,7 +399,7 @@
   margin-bottom: 8px;
 }
 .br-ot-dist {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-family: var(--font-mono, monospace);
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.3px;
