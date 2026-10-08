@@ -77,7 +77,18 @@ test('the rollback actually restores the item and tells the user', () => {
   assert.ok(fn, 'the rollback seam is missing');
   const body = fn[1];
   assert.match(body, /now\[idx\] = originalItem/, 'the original item must be put back');
-  assert.match(body, /localStorage\.setItem\('td_gear_closet'/, 'both storage keys must be rewritten, not one');
+  // This used to assert `localStorage.setItem('td_gear_closet'` — the hand-written
+  // key pair. That assertion was CONTRADICTED by the one-writer migration
+  // (delete-durability, 28124fee), which replaced the pair with `_persistCloset`
+  // precisely so the two keys cannot be written apart, and
+  // GearClosetPanel.storage-writes.tests.js now asserts the OPPOSITE for this
+  // same function. This file was missed by that change, so it had been failing
+  // ever since. The contract that matters is the seam, not the key spelling:
+  // both keys are rewritten because ONE writer rewrites both.
+  assert.match(body, /_persistCloset\(now\)/,
+    'the restore must go through the one writer, so BOTH storage keys are rewritten');
+  assert.doesNotMatch(body, /setItem\('td_gear_closet'/,
+    '…and must not hand-write half the pair again');
   assert.match(body, /globalShowToast/, 'the user must be told the rename was cancelled');
   assert.match(body, /mount\(slotEl\)/, 'the panel must repaint the restored name');
 });

@@ -5,7 +5,7 @@
  * Blocking gate: THE DOC SET IS AN INVENTORY, NOT A PILE.
  *
  * The measure that prompted this gate: 78 tracked docs, ~40,000 lines, of which
- * `docs/AUDIT_SEPT_2026.md` alone was 17,850 (44%). Inside that pile were two
+ * `docs/00-index/AUDIT.md` alone was 17,850 (44%). Inside that pile were two
  * files whose ENTIRE content was "this moved to §24 of the audit" — 13 and 15
  * lines each — and one work item split across five files (`pr-ipg-1.md` …
  * `pr-ipg-5.md`, 193 lines, nothing referencing any of them). None of that is
@@ -13,7 +13,7 @@
  * measures the result, which is why it had been happening for months while every
  * other boundary in this repo grew a gate.
  *
- * The rule was already written — `docs/AUDIT_SEPT_2026.md` §22, 2026-09-29, when
+ * The rule was already written — `docs/00-index/AUDIT.md` §22, 2026-09-29, when
  * eight `pr-sep-*.md` files were absorbed the same way:
  *
  *     "A stub is kept only while a document outside this one links to it."
@@ -23,7 +23,7 @@
  * What it measures:
  *
  *   ▪ `dangling-manifest` — HARD. Every repo path named in
- *     `docs/roadmap-status.json5` must exist. That file is the only
+ *     `docs/00-index/ROADMAP_STATUS.json5` must exist. That file is the only
  *     machine-readable inventory the repo has, and it was naming a document that
  *     had been retired: its own header still described
  *     `docs/architecture-security-ux-remediation-roadmap.md` as "the
@@ -67,6 +67,7 @@
  *     AGENTS.md alone.
  *
  * Usage: node scripts/audit-doc-inventory.mjs [--json] [--gate] [--update]
+NOTE the paths: the docs tree was reorganised into numbered folders (docs/00-index, 01-architecture, 02-plugins, 03-features, 04-ops, 05-archive) and these references were still pointing at the pre-move locations, so every audit naming this file failed with ENOENT on a file that exists. `git show 5adac08d --name-status` is the rename record.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, join, relative, sep } from 'node:path';
@@ -74,7 +75,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = 'scripts/doc-inventory-baseline.json';
-const MANIFEST = 'docs/roadmap-status.json5';
+const MANIFEST = 'docs/00-index/ROADMAP_STATUS.json5';
 const ARCHIVE_DIR = 'docs/archive/';
 
 /**
@@ -95,7 +96,7 @@ const SKIP_DIRS = new Set([
 
 /**
  * Dot-directories are local state by definition — EXCEPT `.github`, which is
- * tracked project configuration: `docs/roadmap-status.json5` cites
+ * tracked project configuration: `docs/00-index/ROADMAP_STATUS.json5` cites
  * `.github/workflows/security.yml` as PR-R0.1 evidence, and hiding it made the
  * inventory report a path that "does not exist" while it sat in the repo.
  */
@@ -184,8 +185,8 @@ export function isProvenanceLine(line) {
 /** The corpus must always contain these, or the sweep is pointed at nothing. */
 export const REQUIRED_DOCS = [
   'AGENTS.md',
-  'docs/AUDIT_SEPT_2026.md',
-  'docs/roadmap-status.json5',
+  'docs/00-index/AUDIT.md',
+  'docs/00-index/ROADMAP_STATUS.json5',
   'docs/archive/README.md',
   'docs/runbooks/local-development.md',
   'docs/runbooks/production-deploy.md',
@@ -428,7 +429,7 @@ export function runAudit(opts = {}) {
     if (fromSource === 0 && fromDocs === 0) {
       findings.push(finding('unreferenced-tombstone', doc, {
         fix: 'this document declares itself moved/superseded and NOTHING links to it any more — '
-          + '§22 of docs/AUDIT_SEPT_2026.md keeps such a stub only while something links to it, so '
+          + '§22 of docs/00-index/AUDIT.md keeps such a stub only while something links to it, so '
           + 'archive it (docs/archive/) or restore its inbound references',
       }));
     }

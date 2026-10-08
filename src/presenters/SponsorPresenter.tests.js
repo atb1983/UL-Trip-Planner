@@ -17,8 +17,9 @@
  *   9.  tryLoadActivityProfile — override tags array
  *  10.  tryLoadActivityProfile — context activity parsing
  *  11.  tryLoadActivityProfile — no state → empty tags
- *  12.  tryLoadTierFlags — currentUser.isPro=true
- *  13.  tryLoadTierFlags — tier='pro' string match
+ *  12.  tryLoadTierFlags — __userIdentity.isPro=true
+ *  13.  tryLoadTierFlags — __userIdentity.tier='pro' string match
+ *      plus: the retired `currentUser` mirror grants nothing
  *  14.  tryLoadTierFlags — storage override alone
  *  15.  tryLoadTierFlags — APP_FLAGS.allowSponsorship backstop
  *  16.  tryLoadSponsorSlots — catalog sponsored + store merged
@@ -287,8 +288,16 @@ assert(
 );
 
 // ── 12-15. tryLoadTierFlags ─────────────────────────────────────────────
-assert('tryLoadTierFlags — currentUser.isPro=true', Presenter.tryLoadTierFlags({ storage: makeFakeStorage(), missionGlobals: { currentUser: { isPro: true } } }).isPro === true);
-assert('tryLoadTierFlags — currentUser.tier=pro', Presenter.tryLoadTierFlags({ storage: makeFakeStorage(), missionGlobals: { currentUser: { tier: 'pro' } } }).isPro === true);
+// The identity global is `__userIdentity` (AGENTS §8 — the browser UI identity
+// from /api/auth/check). These two cases used to pass `{ currentUser: … }`,
+// which is why they had been failing since `6bad69f6` retired the
+// `window.currentUser` mirror (PR-A4): the presenter moved to the new name and
+// the test kept handing it the old one, so a Pro user tested as not-Pro while
+// the "storage override" case beside them still passed. The retired name is
+// pinned as unread below, so the swap cannot silently become a second source.
+assert('tryLoadTierFlags — __userIdentity.isPro=true', Presenter.tryLoadTierFlags({ storage: makeFakeStorage(), missionGlobals: { __userIdentity: { isPro: true } } }).isPro === true);
+assert('tryLoadTierFlags — __userIdentity.tier=pro', Presenter.tryLoadTierFlags({ storage: makeFakeStorage(), missionGlobals: { __userIdentity: { tier: 'pro' } } }).isPro === true);
+assert('tryLoadTierFlags — the RETIRED currentUser mirror grants nothing', Presenter.tryLoadTierFlags({ storage: makeFakeStorage(), missionGlobals: { currentUser: { isPro: true, tier: 'pro' } } }).isPro === false);
 assert('tryLoadTierFlags — storage tier override', Presenter.tryLoadTierFlags({ storage: makeFakeStorage({ 'trip_dialed_user_tier': 'pro' }) }).isPro === true);
 assert(
   'tryLoadTierFlags — APP_FLAGS.allowSponsorship backstop without tier',

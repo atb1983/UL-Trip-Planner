@@ -6,7 +6,7 @@
  * Derives the audit's §5.2 "attributable debt" ledger from the authorities the
  * audit itself names, instead of leaving it hand-maintained.
  *
- * WHY THIS EXISTS. §5.2 is the one table in docs/AUDIT_SEPT_2026.md that every
+ * WHY THIS EXISTS. §5.2 is the one table in docs/00-index/AUDIT.md that every
  * plugin section cites instead of re-measuring, and it was written by hand. A
  * hand-written attribution rots in two ways at once: the debt moves and the
  * number does not, and the attribution itself cannot be checked — because
@@ -481,7 +481,7 @@ export function renderLedger({ rows, unattributed, stats }) {
 export function auditDocLedger(result, docSource) {
   const findings = [];
   const start = docSource.indexOf('### 5.2');
-  if (start === -1) return ['docs/AUDIT_SEPT_2026.md: no §5.2 section found — the ledger this script derives has no home'];
+  if (start === -1) return ['docs/00-index/AUDIT.md: no §5.2 section found — the ledger this script derives has no home'];
   const rest = docSource.slice(start + 6);
   const end = rest.search(/\n#{2,3} /);
   const section = end === -1 ? rest : rest.slice(0, end);
@@ -563,10 +563,10 @@ function main() {
   // that only wants the numbers.
   if (!args.includes('--no-doc')) {
     try {
-      const doc = fs.readFileSync(path.join(PROJECT_ROOT, 'docs', 'AUDIT_SEPT_2026.md'), 'utf8');
+      const doc = fs.readFileSync(path.join(PROJECT_ROOT, 'docs', '00-index', 'AUDIT.md'), 'utf8');
       for (const finding of auditDocLedger(result, doc)) result.errors.push(finding);
     } catch (e) {
-      result.errors.push(`docs/AUDIT_SEPT_2026.md unreadable: ${e.message} — §5.2 cannot be verified against the ledger`);
+      result.errors.push(`docs/00-index/AUDIT.md unreadable: ${e.message} — §5.2 cannot be verified against the ledger`);
     }
   }
   for (const w of result.warnings) console.log(`  ⚠ ${w}`);

@@ -82,6 +82,14 @@ export default [
       'src/widgets/widget-persistence.mjs',
       'src/widgets/widget-renderer.mjs',
       ...BARE_LOCALSTORAGE_BAN_FILES, // exempted from the bare-localStorage ban (abstraction + scripts that OWN the rule)
+      // Local agent scratch (AGENTS.md §1.1: ".freebuff/ — Local
+      // Freebuff/Desktop state; never in product changes"). It is git-excluded
+      // and holds fragments — a pasted test group, a mutant module, a probe —
+      // which are deliberately not standalone parseable files. Linting them
+      // reported `Parsing error: 'return' outside of function` from
+      // `.freebuff/taparea-tests.snippet.js`, a red that is unfixable in the
+      // product tree and therefore trains people to ignore the lint gate.
+      '.freebuff/**',
     ],
   },
 
