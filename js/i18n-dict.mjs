@@ -766,6 +766,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.nightMode.off': 'Off',
     'preferences.nightMode.on': 'On',
     'preferences.nightMode.auto': 'Auto',
+    'preferences.nightMode.state.off': 'Off — the app keeps its normal theme; night dimming is never applied.',
+    'preferences.nightMode.state.on': 'On — the app stays dimmed for night viewing until you turn it off.',
+    'preferences.nightMode.state.auto': 'Auto — the app dims at sunset and returns to normal at sunrise.',
     'preferences.offlineSupport': 'Offline Support',
     'preferences.offlineSupport.desc': 'Allow the app to cache maps, forecasts and data for use without a connection.',
     // ── Theme picker (ColorTintPanel) — full picker localization ──
@@ -7245,6 +7248,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.nightMode.off': 'Apagado',
     'preferences.nightMode.on': 'Activo',
     'preferences.nightMode.auto': 'Automático',
+    'preferences.nightMode.state.off': 'Apagado — la aplicación mantiene su tema normal; el atenuado nocturno no se aplica nunca.',
+    'preferences.nightMode.state.on': 'Activo — la aplicación permanece atenuada para ver de noche hasta que lo desactives.',
+    'preferences.nightMode.state.auto': 'Automático — la aplicación se atenúa al atardecer y vuelve a la normalidad al amanecer.',
     'preferences.offlineSupport': 'Soporte sin conexión',
     'preferences.offlineSupport.desc': 'Permitir que la app almacene mapas, pronósticos y datos para usar sin conexión.',
     // ── Selector de tema (ColorTintPanel) — localización completa ──
