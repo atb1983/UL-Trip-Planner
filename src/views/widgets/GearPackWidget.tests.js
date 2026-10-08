@@ -5867,6 +5867,100 @@ async function runTests() {
       'the ✓ Saved status carries its own green rule');
   });
 
+  await tester.group('Ghost modal: a repaint REFRESHES the open modal (✓ Saved survives it)', (t) => {
+    // Regression — real-browser repro (e2e/gear-ghost-add-closet.spec.mjs):
+    // saving FROM this modal re-opened it with ✓ Saved, and the next advisory
+    // repaint (the ghost rows leaving the pack) closed it again within the same
+    // millisecond — so the checkmark the user asked for never stayed on screen.
+    // The advisory refresh now REPAINTS an open modal against the fresh
+    // snapshot and only closes it when there is nothing left to list, which is
+    // the orphan guard that unconditional close used to provide.
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Daypack 20–25 L': true }),
+      'td_gear_packed_missing': JSON.stringify({ 'Daypack 20–25 L': { cat: 'Backpack', wt: 450 } }),
+      'td_gear_pack_strategy': 'manual',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+    };
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage,
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // The Edit Pack side dock's advisory host — the ONE surface that owns the
+    // ghost warning row and its View-all opener.
+    const bpEl = {
+      innerHTML: '',
+      _gpAdvSig: null,
+      querySelector(sel) {
+        return sel === '[data-gp-ghost-view]' ? { addEventListener() {} } : null;
+      },
+    };
+    const dock = {
+      querySelector(sel) { return sel === '[data-gp-em-advisory]' ? bpEl : null; },
+    };
+    const repaint = () => sb.sandbox._refreshEditModalCompanion(dock, 'edit');
+
+    repaint();
+    t.assert(bpEl.innerHTML.indexOf('data-gp-ghost-view') !== -1,
+      'the advisory paints the ghost warning row (the flow under test is reachable)');
+    t.assert(sb.sandbox._gpGhostRowsForSummary().length === 1,
+      'the snapshot lists exactly the ghost-packed row');
+
+    // ── The orphan guard still holds ───────────────────────────────────────
+    // Nothing left to list (no ghost, no session confirmation) → close.
+    delete storage['td_gear_packed_missing'];
+    delete storage['td_gear_checklist'];
+    sb.sandbox._openGhostSummary();
+    t.assert(md.bodyChildren.length === 1,
+      'the modal opens while the snapshot still has rows');
+    repaint();
+    t.assert(md.bodyChildren.length === 0,
+      'a repaint with nothing left to list still closes the modal (orphan guard)');
+
+    // ── The confirmation flow ──────────────────────────────────────────────
+    storage['td_gear_checklist'] = JSON.stringify({ 'Daypack 20–25 L': true });
+    storage['td_gear_packed_missing'] = JSON.stringify({ 'Daypack 20–25 L': { cat: 'Backpack', wt: 450 } });
+    repaint();
+    sb.sandbox._openGhostSummary();
+    t.assert(md.bodyChildren.length === 1, 'the modal is on <body>');
+    t.assert(String(md.bodyChildren[0].innerHTML).indexOf('gw-ghost-item-act') !== -1,
+      'before the save the row offers + Add to Closet');
+
+    // The save callback launched from this modal: record ✓ Saved + re-open.
+    sb.sandbox._gpGhostConfirmSaved(true, 'Daypack 20–25 L', 'Backpack', 450);
+    t.assert(md.bodyChildren.length === 1,
+      'the confirmation replaces the modal rather than stacking a second one');
+    t.assert(String(md.bodyChildren[0].innerHTML).indexOf('gw-ghost-item-saved') !== -1,
+      'the re-opened row reads ✓ Saved');
+
+    // autoPack retired the ghost entry → the NEXT advisory paint has different
+    // markup. This is the repaint that used to kill the confirmation.
+    delete storage['td_gear_packed_missing'];
+    repaint();
+    t.assert(md.bodyChildren.length === 1,
+      'the post-save repaint no longer closes the open modal (it used to, wiping the ✓ Saved)');
+    const afterHtml = String(md.bodyChildren[0].innerHTML);
+    t.assert(afterHtml.indexOf('gw-ghost-item-saved') !== -1
+      && afterHtml.indexOf('✓') !== -1,
+      'the row still reads ✓ Saved after the repaint');
+    t.assert(afterHtml.indexOf('gw-ghost-item-act') === -1,
+      'the add action stays replaced by the saved status');
+
+    // Source pins for the contract the behavioural path above depends on.
+    t.assert(/if \(_gpGhostOv\) \{\s*var rowsNow = _gpGhostRowsForSummary\(\);\s*if \(rowsNow\.length\) _gpGhostPaint\(rowsNow\);\s*else _closeGhostSummary\(\);/.test(mjsSrc),
+      'the advisory refresh refreshes an open modal and only closes an empty one');
+    t.assert(!/try \{\s*_closeGhostSummary\(\);\s*var ghostBtn/.test(mjsSrc),
+      'the refresh no longer closes the modal unconditionally before rebinding View all');
+    t.assert(/function _gpGhostPaint\(rows\)/.test(mjsSrc)
+      && /_gpGhostSummaryHtml\(rows \|\| \[\],/.test(mjsSrc),
+      'one painter owns the modal markup (open + repaint share it)');
+    t.assert(/add-to-closet launch failed/.test(mjsSrc),
+      'a swallowed add-to-closet launch failure is logged instead of dying silently');
+  });
+
   await tester.group('Pack Summary button + modal (quick summary of packed items)', (t) => {
     // User request: a 🎒 Pack Summary affordance (reusing the Gear
     // Optimizer's simulator pack-summary idea) that lists every packed item

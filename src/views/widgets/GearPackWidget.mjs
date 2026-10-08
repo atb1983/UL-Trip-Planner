@@ -2169,10 +2169,9 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
           // NOT-IN-CLOSET warning → View all → summary modal (teleported to
           // <body> so the advisory card's containing block cannot trap the
-          // overlay). Re-bound with the markup; the modal itself is closed
-          // first so a second click never stacks two.
+          // overlay). Re-bound with the markup; a second click never stacks two
+          // because _openGhostSummary closes its predecessor first.
           try {
-            _closeGhostSummary();
             var ghostBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-ghost-view]') : null;
             if (ghostBtn && ghostBtn.addEventListener) {
               ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
@@ -2183,6 +2182,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         // render flagged, and a later repaint cannot change what the open modal
         // says.
         _gpGhostNow = _gpGhostDetailsSnapshot();
+        // An OPEN modal is refreshed against that fresh snapshot, never closed by
+        // it. Closing here destroyed the confirmation the save callback had just
+        // painted: the add-from-this-modal save re-opens the modal with ✓ Saved,
+        // and the next advisory repaint (the ghost rows leaving the pack) closed
+        // it again within the same millisecond — so the checkmark the user asked
+        // for never stayed on screen (real-browser repro: overlay
+        // add→remove 1ms apart after the save toast). The modal still closes
+        // itself when nothing is left to list, which is the orphan guard this
+        // call used to provide.
+        try {
+          if (_gpGhostOv) {
+            var rowsNow = _gpGhostRowsForSummary();
+            if (rowsNow.length) _gpGhostPaint(rowsNow);
+            else _closeGhostSummary();
+          }
+        } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
       } catch (_) { bpEl.innerHTML = ''; bpEl._gpAdvSig = null; }
     }
   }
@@ -2280,6 +2295,29 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     } catch (_) {}
   }
 
+  // Paint the open modal's rows. ONE builder, one options shape — the open
+  // path and the repaint-refresh path must produce byte-identical markup or a
+  // repaint would change the modal's identity under the user. Focus is handed
+  // back to the close button when it was inside the modal, because swapping
+  // innerHTML drops the focused node to <body> (a11y: focus never escapes an
+  // open dialog).
+  function _gpGhostPaint(rows) {
+    if (!_gpGhostOv) return;
+    var wasFocused = false;
+    try {
+      wasFocused = !!(typeof document !== 'undefined' && document.activeElement
+        && _gpGhostOv.contains && _gpGhostOv.contains(document.activeElement));
+    } catch (_) { /* detached/hostile host — skip the focus restore */ }
+    _gpGhostOv.innerHTML = _gpGhostSummaryHtml(rows || [], {
+      canCreateCloset: _gpCanCreateCloset(),
+      t: _tGp,
+    });
+    if (wasFocused) {
+      var cb = _gpGhostOv.querySelector ? _gpGhostOv.querySelector('[data-gp-ghost-close]') : null;
+      if (cb && cb.focus) { try { cb.focus(); } catch (_) { /* best-effort */ } }
+    }
+  }
+
   function _openGhostSummary() {
     _closeGhostSummary();
     var rows = _gpGhostRowsForSummary();
@@ -2289,14 +2327,9 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var ov = document.createElement('div');
       ov.className = 'gw-ghost-overlay';
       ov.setAttribute('data-gp-ghost-overlay', '');
-      // GP-8: the create affordance is withheld once the pack is confirmed,
-      // and GP-6 needs the translator for the new row copy.
-      ov.innerHTML = _gpGhostSummaryHtml(rows, {
-        canCreateCloset: _gpCanCreateCloset(),
-        t: _tGp,
-      });
-      document.body.appendChild(ov);
       _gpGhostOv = ov;
+      _gpGhostPaint(rows);
+      document.body.appendChild(ov);
       ov.addEventListener('click', function (e) {
         if (!e) return;
         var t = e.target;
@@ -2310,8 +2343,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       });
       // The card handler owns the add flow (prefill, duplicate prompt, save
       // callback); bind it HERE because delegation from `card` cannot see
-      // teleported nodes.
-      try { if (_gpGhostCardClick) ov.addEventListener('click', _gpGhostCardClick); } catch (_) { /* best-effort */ }
+      // teleported nodes. A missing capture would make every row action dead —
+      // say so loudly instead of failing silently.
+      try {
+        if (_gpGhostCardClick) ov.addEventListener('click', _gpGhostCardClick);
+        else if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+          globalThis._Logger.warn('[GearPack] ghost modal: card click handler never captured — row actions will be inert');
+        }
+      } catch (_) { /* best-effort */ }
       ov.addEventListener('keydown', function (e) {
         if (e && e.key === 'Escape') _closeGhostSummary();
       });
@@ -5266,7 +5305,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
                 // Ghost-modal launches confirm the row ✓ Saved in the modal.
                 _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, addrWt);
               });
-            } catch (_) {}
+            } catch (launchErr) {
+              // A swallowed throw here used to be a SILENT dead button — the
+              // click opened nothing, told nobody, and `return`ed (user report:
+              // "+ Add to Closet does nothing"). Log it through the sanctioned
+              // seam so the failure is diagnosable instead of invisible.
+              try {
+                if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                  globalThis._Logger.warn('[GearPack] add-to-closet launch failed', { name: missingName, error: String(launchErr && launchErr.message || launchErr) });
+                }
+              } catch (_) { /* logging must never break the flow */ }
+            }
             return;
           }
           // Legacy fallback: the prefill helper isn't loaded yet.
