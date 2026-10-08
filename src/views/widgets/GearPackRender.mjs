@@ -2053,8 +2053,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // the destination that edits the pack, so it leads the row.
     var shortcuts = [
       { open: 'checklist', ico: '&#9989;', k: 'scChecklist', fb: 'Gear checklist' },
-      { open: 'loadmap', ico: '&#127890;', k: 'scLoadMap', fb: 'Pack Load Map' },
-      { open: 'summary', ico: '&#128202;', k: 'scSummary', fb: 'Summary' },
+      { open: 'loadmap', ico: '&#127890;', k: 'scLoadMap', fb: 'How to Pack' },
+      { open: 'summary', ico: '&#128202;', k: 'scSummary', fb: 'View summary' },
       { open: 'layering', ico: '&#129509;', k: 'scLayering', fb: 'Layering anatomy' },
       { open: 'closet', ico: '&#128230;', k: 'scCloset', fb: 'Gear Closet' },
       { open: 'optimizer', ico: '&#9881;&#65039;', k: 'scOptimizer', fb: 'Gear Optimizer' }

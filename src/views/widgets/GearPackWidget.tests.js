@@ -16516,6 +16516,61 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the unchecked pack checkbox has a visible edge');
   });
 
+  // PROBE (temporary): explore the packed-consumables count split.
+  await tester.group('PROBE count split (temporary)', (t) => {
+    const draftNight = JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' });
+    const draftDay = JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 0, tripType: 'day' });
+    const hydTrue = { 'Water Carry 1.0L': true, 'Food Rations 0.28kg': true, 'Electrolyte Tabs x2': true };
+    const gearTrue = { 'Puffy Jacket': true, 'Rain Shell': true, 'Quilt': true };
+    const scenarios = [
+      ['P1 MANUAL-hyd STALE keys + DEFAULT gear mode', { 'htfp_pack_mode': 'MANUAL', 'td_shell_designer_draft': draftNight, 'td_gear_checklist': JSON.stringify({ 'Water Carry 3.6L': true, 'Food Rations 0.50kg': true, 'Electrolyte Tabs x4': true, 'Puffy Jacket': true, 'Rain Shell': true, 'Quilt': true }) }],
+      ['P2 MANUAL-hyd CURRENT keys + no strategy key', { 'htfp_pack_mode': 'MANUAL', 'td_shell_designer_draft': draftNight, 'td_gear_checklist': JSON.stringify(Object.assign({}, hydTrue, gearTrue)) }],
+      ['P3 hyd-changed AFTER modal open (AUTO)', { 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': draftNight, 'td_gear_checklist': JSON.stringify(Object.assign({}, hydTrue, gearTrue)) }],
+      ['P4 MANUAL-hyd STALE + recommended', { 'htfp_pack_mode': 'MANUAL', 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': draftNight, 'td_gear_checklist': JSON.stringify({ 'Water Carry 3.6L': true, 'Food Rations 0.50kg': true, 'Electrolyte Tabs x4': true, 'Puffy Jacket': true, 'Rain Shell': true, 'Quilt': true }) }],
+    ];
+    const readFoot = (foot) => {
+      const frac = /(\d+) of (\d+) Packed/.exec(foot.innerHTML) || [];
+      const unpack = /data-gw-unpack-all[\s\S]{0,400}?gw-pp-badge"[^>]*>(\d+)</.exec(foot.innerHTML) || [];
+      const cta = /Confirm gear packed \((\d+)\/(\d+)\)/.exec(foot.innerHTML) || [];
+      return { frac: frac[1] + '/' + frac[2], unpack: unpack[1], cta: cta[1] + '/' + cta[2] };
+    };
+    for (const [name, storage] of scenarios) {
+      const sb = buildSandbox({ storage });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      const mainEl = ov.querySelector('[data-gp-em-main]');
+      const foot = ov.querySelector('.gp-em-foot');
+      const owned = (mainEl._innerHTML.match(/data-gp-item="/g) || []).length;
+      const missing = (mainEl._innerHTML.match(/data-gp-missing="/g) || []).length;
+      const derived = (mainEl._innerHTML.match(/data-gp-derived-hydration/g) || []).length;
+      // P3: a hydration announcement AFTER the modal is open — does the modal
+      // list follow, or does only the published universe move?
+      if (name.indexOf('P3') === 0) {
+        sb.emitDoc('td:hydration-changed', { result: { totalWater: 9.9 } });
+      }
+      const owned2 = (mainEl._innerHTML.match(/data-gp-item="/g) || []).length;
+      const derived2 = (mainEl._innerHTML.match(/data-gp-derived-hydration/g) || []).length;
+      const prog = sb.sandbox.window.gearPackChecklistProgress();
+      const f = readFoot(foot);
+      console.log('PROBE[' + name + '] rows=' + (owned + missing) + ' (owned=' + owned + ' missing=' + missing + ' derivedAttr=' + derived + ')'
+        + ' frac=' + f.frac + ' unpack=' + f.unpack + ' cta=' + f.cta
+        + ' progress=' + prog.packed + '/' + prog.total
+        + (name.indexOf('P3') === 0
+          ? ' | AFTER-EVENT rows=' + (owned2 + (mainEl._innerHTML.match(/data-gp-missing="/g) || []).length)
+            + ' derived=' + derived2
+            + ' frac=' + (readFoot(foot).frac) + ' unpack=' + readFoot(foot).unpack
+            + ' progress=' + JSON.stringify(sb.sandbox.window.gearPackChecklistProgress())
+            + ' hasWC9.9=' + (mainEl._innerHTML.indexOf('Water Carry 9.9L') !== -1)
+          : ''));
+      t.assert(true, name);
+    }
+  });
+
   return tester.report();
 }
 
