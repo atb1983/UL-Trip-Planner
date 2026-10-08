@@ -1,8 +1,157 @@
-# TODO — Active Trip / Briefing UI tweaks (scratch)
 
-- [x] Improve Active Trip status hero layout — vertically center the left block (big clock + sub) against the return window block
-- [x] Briefing 2x2 cell grid — Now / Water / SOS cells plus a Pre-trip checks cell ✅ COMMITTED
-- [x] Timer mini preview — keep label in a fixed-width position so "Elapsed" doesn't shift as the timer digits change ✅ COMMITTED
-- [x] Remove the `✏️ Edit pack list` shortcut button from the Gear Pack v2 shortcuts row ✅ COMMITTED
-- [ ] Gear checklist quick view — a non-embedded list of packed/unpacked items grouped by category + subcategory, with icons (REMAINING — larger feature)
-- [x] Add "Confirm Pack & Continue" option to the "Start with an unconfirmed gear pack?" dialog ✅ COMMITTED
+- modify the default/recommended sleep pad, we got down quilt (560g) and summer quilt. (380g). those are ok but the temperatures are wrong, it is very expensive having a 560g down that covers under 0 temperatures.  let´s have more normal sleeping system. i.e. down sleeping bag (1.2kg ) for < 5 degrees, a down quilt for up to 15 degrees, and the rest it is a summer quilt
+- remove this subcategory <button type="button" class="sub-pill" data-sub="Footprint" data-parent="Shelter ⛺" data-multi-val="Shelter ⛺&gt;Footprint" aria-pressed="false">🦶 Footprint</button>
+- 
+
+
+- the counter says 0 - <div id="onboarding-import-card" style="background:radial-gradient(circle at top left, #1e2445 0%, #0d0f1e 100%); border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:36px 32px; max-width:460px; width:90vw; position:relative; box-shadow:0 30px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05); animation: onboardingSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); max-height: 90vh; overflow-y: auto;">
+
+          <button id="onboarding-import-x" type="button" aria-label="Close import dialog" onclick="window.globalCloseOnboardingImportDialog()">✕</button>
+
+          <div id="onboarding-import-initial-view" style="display: none;">
+            <div style="text-align:center; margin-bottom:24px;">
+              <div style="font-size:48px; margin-bottom:14px; filter:drop-shadow(0 0 12px rgba(52,152,219,0.5));">📥</div>
+              <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff; letter-spacing:0.3px; background:linear-gradient(to right, #fff, #b2c5e5); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">🎒 Import Gear Closet</h3>
+              <p style="margin:0; font-size:13px; color:#a2b6d5; line-height:1.6; padding:0 10px;">Drag and drop your CSV file exported from PackWizard, LighterPack, or your spreadsheet to populate your closet.</p>
+            </div>
+
+            <!-- Drag and Drop Zone -->
+            <div id="onboarding-drag-zone" style="border: 2px dashed rgba(52, 152, 219, 0.35); border-radius: 16px; padding: 40px 24px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin-bottom: 24px; text-align: center;" onclick="document.getElementById('onboarding-file-input').click()">
+              <span id="onboarding-zone-icon" style="transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); display:flex; align-items:center; justify-content:center; background:rgba(52,152,219,0.1); padding:12px; border-radius:50%;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3498db" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </span>
+              <div>
+                <span id="onboarding-zone-text" style="font-weight: 700; font-size: 14px; color: #fff; display:block; margin-bottom:4px;">Drag &amp; drop your CSV file here</span>
+                <span style="font-size: 12px; color: rgba(255,255,255,0.45);">or click to browse local files</span>
+              </div>
+            </div>
+
+            <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
+
+            <!-- Auto-fill toggle -->
+            <div id="onboarding-autofill-wrap" style="margin-bottom: 12px; padding: 2px; border-radius: 14px; background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.25);">
+              <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 12.5px; color: #e8eef8; line-height: 1.4; min-height: 44px; padding: 8px 12px; border-radius: 12px; user-select: none;">
+                <input type="checkbox" id="onboarding-autofill-toggle" checked="" style="width: 18px; height: 18px; accent-color: #3498db; flex-shrink: 0; margin: 0; cursor: pointer;">
+                <span>
+                  <strong style="font-weight: 700; color: #fff;">✨ Auto-fill missing gear attributes</strong>
+                  <span style="display: block; font-size: 11px; color: #94a3b8; margin-top: 2px;">Detects missing weights, temperature ratings, and activity compatibility.</span>
+                </span>
+              </label>
+            </div>
+
+            <!-- Bottom Actions / Fallbacks -->
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button id="onboarding-pw-btn" type="button" class="ob-pw-btn" onclick="window.globalOpenPackWizardGuide()">🌐 Import from PackWizard</button>
+              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%); border: 1px solid rgba(52, 152, 219, 0.4); color: rgb(255, 255, 255); padding: 14px; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 13px; transition: 0.2s; transform: none;" onmouseover="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.35) 0%, rgba(46, 204, 113, 0.3) 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%)'; this.style.transform='none';">
+                💡 Load Default recommended Data
+              </button>
+            </div>
+          </div>
+
+          <!-- Pre-summary confirm step: show the recommendation detector +
+               "delete previous data" choice BEFORE the verification summary.
+               The chosen option drives the hidden #onboarding-clear-first
+               checkbox (replace-mode) consumed by the import step below. -->
+          <div id="onboarding-confirm-view" style="display: none;">
+            <div class="ob-confirm-head">
+              <h3>🤔 How should we import this?</h3>
+              <p>We detected your gear file. Choose how to combine it with your existing closet.</p>
+              <div class="ob-confirm-cat" id="onboarding-confirm-cat">Master Gear</div>
+            </div>
+
+            <div class="ob-confirm-options">
+              <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="radio" aria-checked="true" tabindex="0" onclick="window.globalSelectImportMode('apply')">
+                <span class="ob-confirm-radio" aria-hidden="true"></span>
+                <span>
+                  <span class="ob-co-title">✨ Apply recommendations</span>
+                  <span class="ob-co-desc">Merge into your closet and skip items already in it (smart duplicate detection). Keeps your existing gear.</span>
+                </span>
+                <span class="ob-co-badge ob-co-badge-rec">Recommended</span>
+              </div>
+
+              <div class="ob-confirm-opt is-danger" id="ob-opt-delete" role="radio" aria-checked="false" tabindex="0" onclick="window.globalSelectImportMode('delete')">
+                <span class="ob-confirm-radio" aria-hidden="true"></span>
+                <span>
+                  <span class="ob-co-title">🗑️ Delete previous data</span>
+                  <span class="ob-co-desc">Replace your closet with this file. Your existing gear items are removed and overwritten.</span>
+                </span>
+                <span class="ob-co-badge ob-co-badge-warn">Replaces</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px;">
+              <button type="button" onclick="window.globalBackToConfirmInitial()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
+                ← Back
+              </button>
+              <button type="button" onclick="window.globalProceedToPreview()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow:0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
+                ✓ Confirm &amp; continue
+              </button>
+            </div>
+          </div>
+
+          <!-- Replace-mode checkbox (Gear Closet import only) — sits at card
+               level so it stays visible on BOTH the upload view and the CSV
+               preview view. Pre-fills from the Gear Closet overflow-menu
+               checkbox (activeOptions.clearFirst) when that path opened the
+               dialog; applies to CSV imports AND Load Defaults. -->
+          <!-- Replace-mode checkbox (Gear Closet import only) — styling lives
+               in the ID-scoped <style> block at the top of this file; the
+               inline display:none is the JS toggle base (line 151/458/560). -->
+          <div id="onboarding-clear-first-wrap" style="display:none;">
+            <label>
+              <input type="checkbox" id="onboarding-clear-first">
+              <span>
+                <strong class="ob-clear-title">🗑️ Delete current gear data after a successful import</strong>
+                <span class="ob-clear-desc">Your existing gear items are removed and replaced by the imported data.</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Preview & Verification View (Hidden initially) -->
+          <div id="onboarding-import-preview-view" style="display:none;">
+            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
+            <p style="margin:0 0 20px 0; font-size:12px; color:#a2b6d5; text-align:center;" id="onboarding-preview-desc"></p>
+
+            <div id="onboarding-preview-summary" style="margin-bottom:20px; padding:16px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; display:flex; flex-direction:column; gap:8px;">
+              <!-- Summary rows filled dynamically -->
+            </div>
+
+            <!-- List Preview -->
+            <div id="onboarding-preview-list" style="max-height:180px; overflow-y:auto; border:1px solid rgba(255,255,255,0.06); border-radius:12px; margin-bottom:24px; background:rgba(0,0,0,0.15);">
+              <!-- Items loaded dynamically -->
+            </div>
+
+            <div style="display:flex; gap:12px;">
+              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
+                ← Back
+              </button>
+              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
+                📥 Import Now
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Block (Hidden initially) -->
+          <div id="onboarding-progress-container" style="display: none; margin-top: 24px; margin-bottom: 24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">Default data loaded!</span>
+              <span id="onboarding-progress-percent" style="font-size:12px; font-weight:700; color:#2ecc71;">100%</span>
+            </div>
+            <div style="background:rgba(255,255,255,0.06); border-radius:8px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
+              <div id="onboarding-progress-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, rgb(52, 152, 219), rgb(46, 204, 113)); transition: width 0.2s;"></div>
+            </div>
+          </div>
+
+          <!-- Results View (Hidden initially) -->
+          <div id="onboarding-import-results-view" style="display: block; text-align: center; padding: 16px 0px;">
+            <div style="font-size:54px; margin-bottom:16px; filter:drop-shadow(0 0 12px rgba(46,204,113,0.4));">✅</div>
+            <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff;">Import Completed</h3>
+            <p id="onboarding-results-text" style="margin:0 0 24px 0; font-size:13px; color:#a2b6d5; line-height:1.6;">Your Gear Closet is ready with <b>0</b> starter gear items covering all activities and temperatures.<div class="ob-gear-breakdown" role="list" aria-label="Starter gear summary"><span class="ob-gear-chip" style="--chip-accent:#2dd4bf"><span class="ob-gear-chip-ico" aria-hidden="true">🎒</span><span class="ob-gear-chip-label">Backpack</span><span class="ob-gear-chip-count">2</span></span><span class="ob-gear-chip" style="--chip-accent:#38bdf8"><span class="ob-gear-chip-ico" aria-hidden="true">🧥</span><span class="ob-gear-chip-label">Clothing</span><span class="ob-gear-chip-count">45</span></span><span class="ob-gear-chip" style="--chip-accent:#52d399"><span class="ob-gear-chip-ico" aria-hidden="true">🐕</span><span class="ob-gear-chip-label">Companion</span><span class="ob-gear-chip-count">6</span></span><span class="ob-gear-chip" style="--chip-accent:#a78bfa"><span class="ob-gear-chip-ico" aria-hidden="true">🛌</span><span class="ob-gear-chip-label">Sleep</span><span class="ob-gear-chip-count">11</span></span><span class="ob-gear-chip" style="--chip-accent:#60a5fa"><span class="ob-gear-chip-ico" aria-hidden="true">⛺</span><span class="ob-gear-chip-label">Shelter</span><span class="ob-gear-chip-count">6</span></span><span class="ob-gear-chip" style="--chip-accent:#f472b6"><span class="ob-gear-chip-ico" aria-hidden="true">🍳</span><span class="ob-gear-chip-label">Cook &amp; Hydration</span><span class="ob-gear-chip-count">6</span></span><span class="ob-gear-chip" style="--chip-accent:#f59e0b"><span class="ob-gear-chip-ico" aria-hidden="true">🧭</span><span class="ob-gear-chip-label">Essentials</span><span class="ob-gear-chip-count">6</span></span><span class="ob-gear-chip" style="--chip-accent:#94a3b8"><span class="ob-gear-chip-ico" aria-hidden="true">📦</span><span class="ob-gear-chip-label">Other</span><span class="ob-gear-chip-count">2</span></span></div></p>
+            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:13px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#2ecc71'; this.style.transform='none';">
+              🎉 Done
+            </button>
+          </div>
+
+        </div>
+
+- clothing->static layers category . are never worn , regarles of the item ´s type <div class="gp-item gp-item-missing" data-gp-missing="Fleece / Grid Jacket" data-gp-missing-cat="Clothing" title="Not found in your gear closet. Click to add. (Worn on body · ~250 g typical)" style="--gp-layer-color:#fca5a5"><span class="gp-layer-strip" data-gp-layer="insulation"></span><span class="gp-thumb">🧥</span><div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="Pack Fleece / Grid Jacket — Overnight Precaution · One warm layer for the cool evening"></div><div class="gp-info"><span class="gp-name"><span class="gp-name-txt">Fleece / Grid Jacket</span> <span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended · Overnight Precaution · One warm layer for the cool evening" title="Recommended · Overnight Precaution · One warm layer for the cool evening">✨</span><span class="gp-badge gp-badge-missing" title="Overnight Precaution · One warm layer for the cool evening"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></span><span class="gp-sub">Static</span></div><span class="gp-worn-toggle is-worn" data-gp-worn="Fleece / Grid Jacket" data-gp-worn-simple="1" title="Counts As: Worn — click to change">👕 Worn</span><span class="gp-weight" data-gp-wt-name="Fleece / Grid Jacket" data-gp-wt="250">~250 g</span><div class="gp-detail-pop detail-hover gid-pop" hidden=""><div class="dh-head"><div class="dt">Fleece / Grid Jacket</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close="" aria-label="Close details">✕</button></div><div class="dh-photo" aria-hidden="true">🧥</div><div class="dh-badges"><span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended · Overnight Precaution · One warm layer for the cool evening" title="Recommended · Overnight Precaution · One warm layer for the cool evening">✨</span><span class="gp-badge gp-badge-missing" title="Overnight Precaution · One warm layer for the cool evening"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></div><div class="dh-tags"><span class="dh-tag">Recommendation</span></div><div class="dh-temp"><span class="dh-temp-bar" style="background:linear-gradient(90deg,#fca5a5,#d8b4fe,#c4b5fd,#a5b4fc,#67e8f9,#5eead4,#fcd34d,#fb923c);" aria-hidden="true"></span><span class="dh-temp-lbl">🌡️ Any temp</span></div><div class="dh-meta dm gp-dp-meta"><div class="gid-tax"><span class="gid-badge gid-badge-cat" style="color:#38bdf8;background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.35);">🧥 Clothing</span><span class="gid-badge gid-badge-sub" style="color:#fca5a5;background:rgba(252,165,165,0.1);border-color:rgba(252,165,165,0.3);">🧥 Static</span></div><div class="gid-meta-row"><span class="gid-meta-left">⚠️ Overnight Precaution · One warm layer for the cool evening</span><span class="gid-wt">~250 g</span></div></div><div class="dla gp-dp-actions"><button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="Fleece / Grid Jacket">🔄 Swap</button><button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button></div></div></div>
