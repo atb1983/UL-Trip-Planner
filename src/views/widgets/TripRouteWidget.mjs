@@ -101,6 +101,10 @@
     // Check-in state (state classes are toggled in place on a check-in, so the
     // "here" dot is always in the markup and CSS decides whether it shows).
     + '.tr-wp-pill--done{border-color:rgba(16,185,129,0.35)}'
+    + '.tr-wp-pill--resupply{border-color:rgba(251,191,36,0.45);background:rgba(251,191,36,0.1);color:#fde68a}'
+    + '.tr-wp-pill--resupply .tr-wp-type{color:#fbbf24}'
+    + '.tr-wp-pill--resupply .tr-wp-ico::after{content:""}'
+    + '.tr-wp-ico-resupply{font-size:9px;padding:0 2px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-weight:800;line-height:1}'
     + '.tr-wp-pill--done .tr-wp-type::after{content:" ✓";color:var(--success,#10b981)}'
     + '.tr-wp-pill--current{border-color:rgba(6,182,212,0.55);background:rgba(6,182,212,0.12);color:#e0f7ff}'
     + '.tr-wp-pill--current .tr-wp-type{color:var(--accent,#06b6d4)}'
@@ -664,23 +668,26 @@
       + '</div>';
   }
 
-  function _wpPillHtml(wp, i, total, state) {
+  function _wpPillHtml(wp, i, total, state, props) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     var ico = type === 'start' ? '📍' : (type === 'dest' ? '🏁' : '🔹');
     var jumpAria = _t('widget.tripRoute.jumpAria', 'Jump to {name}').replace('{name}', _wpLabel(wp) || String(i + 1));
+    var resupplyLegs = (typeof props !== 'undefined' && props && props.resupplyLegs) || null;
+    var resupplyBadge = (type === 'dest' && resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0 && i + 1 <= resupplyLegs.length) ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '';
     // Check-in state, baked at render so it survives a re-render and can be
     // toggled in place (classes + aria-current) when the pointer moves.
     var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
     var done = !!(state && state.passed[id]);
     var current = !!(state && state.currentId != null && state.currentId === id);
-    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '');
+    var resupplyAria = resupplyBadge ? ' · ' + _esc(_t('widget.tripRoute.resupplyAria', 'resupply stop for leg {n}').replace('{n}', (i + 1))) : '';
+    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '') + (resupplyBadge ? ' tr-wp-pill--resupply' : '');
     return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="false"'
       + (current ? ' aria-current="step"' : '')
-      + ' aria-label="' + _esc(jumpAria) + '">'
-      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
+      + ' aria-label="' + _esc(jumpAria + resupplyAria) + '">'
+      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + resupplyBadge + '</span>'
       + '<span class="tr-wp-txt">'
       + '<span class="tr-wp-type">' + _esc(typeLabel) + '</span>'
       + '<span class="tr-wp-name">' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</span>'
@@ -689,13 +696,15 @@
       + '</button>';
   }
 
-  function _popupHtml(wp, i, total, stats, state) {
+  function _popupHtml(wp, i, total, stats, state, props) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     // Waypoint elevation (the retired check-in card listed it per waypoint).
     var elev = _fmtElev(wp.elev != null ? wp.elev : wp.z);
+    var resupplyLegs = (typeof props !== 'undefined' && props && props.resupplyLegs) || null;
+    var resupplyBadge = (type === 'dest' && resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0 && i + 1 <= resupplyLegs.length) ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '';
     var extra = '';
     // Check-in state — the same pointer the pills mark.
     var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
@@ -715,7 +724,9 @@
       // Append — the check-in line above must survive.
       extra += '<br><span style="font-size:10px;opacity:0.75">' + _esc(kmTxt + ' along route' + durTxt) + '</span>';
     }
-    return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong><br><span style="font-size:10px;opacity:0.75">'
+    return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong>'
+      + (resupplyBadge ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '')
+      + '<br><span style="font-size:10px;opacity:0.75">'
       + _esc(typeLabel + (elev !== '--' ? ' · ⛰️ ' + elev : '')) + '</span>' + extra;
   }
 
@@ -754,7 +765,7 @@
     var name = _routeName(data);
     var pills = '';
     var wps = data.waypoints || [];
-    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state);
+    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state, data);
     var mode = _modeMeta(data.transportMode);
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
@@ -774,6 +785,8 @@
         + '<span class="tr-startonly-lbl">📍 ' + _esc(_t('widget.tripRoute.startOnly', 'Trip start')) + '</span>'
         + '<span class="tr-startonly-name">' + _esc(startLabel) + '</span>'
         + '<span class="tr-startonly-desc">' + _esc(_t('widget.tripRoute.startOnlyDesc', 'Set a destination to calculate and display the full route.')) + '</span>'
+        + (!!resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0
+            ? '<span class="tr-startonly-note">' + _esc(_t('widget.tripRoute.resupplyCaption', 'Plan resupply stops for the legs this route covers.')) + '</span>' : '')
         + '</div>';
     }
     var mapPlaceholder = '';
