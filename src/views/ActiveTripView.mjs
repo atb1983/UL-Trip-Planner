@@ -5402,11 +5402,22 @@ function globalArrangeActiveTripWidgets(layoutStep) {
   // owning plugins become display:none grid items, so CSS Grid reflows the
   // remaining cards instead of reserving an empty tile. Slots stay in the
   // template for lazy registration and plugin re-enable.
+  // The reconcile call hides a slot whose persisted toggle is false. The
+  // step's REQUIRED slots must not be handed to it as hidden at all, or the
+  // registry would undisplay the card this pass just arranged (user report:
+  // the finished Focus section rendered empty when the Trip Summary slot
+  // carried a stale hide toggle from the live steps).
+  var reconcileVis = {};
+  for (var rvKey in vis) {
+    if (!Object.prototype.hasOwnProperty.call(vis, rvKey)) continue;
+    if (atSlotRequiredByStep(atActiveStep, rvKey)) continue;
+    reconcileVis[rvKey] = vis[rvKey];
+  }
   try {
     if (typeof window.WidgetRegistry === 'object' &&
         typeof window.WidgetRegistry.reconcileSlots === 'function') {
-      window.WidgetRegistry.reconcileSlots(focusGrid, { visibility: vis });
-      window.WidgetRegistry.reconcileSlots(secGrid, { visibility: vis });
+      window.WidgetRegistry.reconcileSlots(focusGrid, { visibility: reconcileVis });
+      window.WidgetRegistry.reconcileSlots(secGrid, { visibility: reconcileVis });
     }
   } catch (_) { /* best-effort — layout still applies local visibility */ }
 
@@ -5435,6 +5446,13 @@ function globalArrangeActiveTripWidgets(layoutStep) {
       // owning plugin hides the slot regardless of mount order;
       // re-enabling restores it (arrange re-runs on plugin toggles) while
       // an explicit user pin still wins for the score slot.
+      // A slot the step requires is displayed unconditionally — the finished
+      // step's Trip Summary card is template-hidden and may carry a stale user
+      // toggle, and blanking it empties the finished Focus section.
+      if (atSlotRequiredByStep(atActiveStep, id)) {
+        slot.style.display = '';
+        continue;
+      }
       if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
           id === 'slot-water-radar-at' || id === 'slot-hydration-at' ||
           id === 'slot-celestial-at' || id === 'slot-lunar-at') {
@@ -5537,11 +5555,38 @@ var AT_STEP_FOCUS_SLOTS = {
   'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-water-radar-at'],
   'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at'],
   // User request (2026-09): on the finished Summary step the Focus section
-  // shows ONLY the full Trip Journal summary (mountJournalFull summary view
-  // — the same Trip Details surface History shows). The compact journal card
-  // (jsc-card-root) and every other widget are gone from the step.
-  'summary': ['slot-journal-at']
+  // shows the trip's RECAP. User request (2026-10): that recap must not depend
+  // on the Journal widget — the finished step used to mount the full Trip
+  // Journal summary as its ONLY card, so with the journal plugin disabled (or
+  // its widget hidden) the Focus section rendered EMPTY on a finished trip,
+  // which is the step's whole reason to exist. The dedicated Trip Summary card
+  // (`slot-debrief-at` → DebriefWidget, "Trip Summary") owns the step now: it
+  // reads the archived trip and has no plugin of its own. The detailed journal
+  // recap follows it for users who keep the journal plugin on (see step 5 of
+  // atApplyStepWidgetLayout, which mounts it only when the plugin is enabled).
+  'summary': ['slot-debrief-at', 'slot-journal-at']
 };
+
+// Step → the slots that step REQUIRES — the step exists to show them, so a
+// persisted visibility toggle, the template-hidden default, or an owning-plugin
+// gate must not blank them. Exactly one entry today: the finished trip's Trip
+// Summary card, which is template-hidden (`_atTemplateHiddenSlots`) because it
+// only makes sense post-trip, and which a user who collapsed/hid it while on a
+// live step would otherwise lose at exactly the moment it becomes the point of
+// the screen (user report 2026-10: the finished Focus section rendered empty).
+// Ordinary steps are untouched: every other slot keeps the existing rules.
+var AT_STEP_REQUIRED_SLOTS = {
+  'summary': ['slot-debrief-at']
+};
+
+// True when `slotId` is required by `step`. ONE owner for the rule — the three
+// passes that can hide a slot (atApplyStepWidgetLayout, the arrange pass, and
+// the filter pass) all consult this, so they cannot disagree about which cards
+// a step guarantees.
+function atSlotRequiredByStep(step, slotId) {
+  var required = AT_STEP_REQUIRED_SLOTS[step] || [];
+  return required.indexOf(slotId) !== -1;
+}
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
 var AT_STEP_SECONDARY_SLOTS = {
@@ -5594,11 +5639,14 @@ var AT_STEP_HIDDEN_SLOTS = {
   // torn down at finish, so TripDialer (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
   // Trip Route is the same scope (pre-deploy / live planning surface).
-  // User request (2026-09): on the finished Summary step ONLY the full
-  // journal summary renders — every other movable slot is hidden (the
-  // Debrief/gear/notes/widgets all leave the step).
+  // User request (2026-09): on the finished Summary step only the recap
+  // renders — every other movable slot is hidden (the gear/notes/planning
+  // widgets all leave the step). User request (2026-10): `slot-debrief-at`
+  // left this list — the dedicated Trip Summary card is the step's REQUIRED
+  // Focus card (AT_STEP_REQUIRED_SLOTS), and the finished step had been left
+  // with no card at all whenever its journal-owned recap could not render.
   'summary': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at', 'slot-debrief-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
     'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-lunar-at',
     'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
 };
@@ -5826,8 +5874,12 @@ function atApplyStepWidgetLayout(canvas, step) {
     // Plugin-gated slots (gear pack when gearManager is off, score when
     // insights is off) must never be re-shown by the step layout — the
     // arrange pass applies the same rule (shared gate helper).
+    // A slot the STEP requires is exempt from every hide rule: the finished
+    // step's Trip Summary card is template-hidden and may carry a stale user
+    // toggle from the live steps, and hiding it left the finished Focus
+    // section empty (see AT_STEP_REQUIRED_SLOTS).
     var fForcedHidden = atSlotPluginHidden(fId, vis);
-    if (fForcedHidden || vis[fId] === false) {
+    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || vis[fId] === false)) {
       if (fSlot.style) fSlot.style.display = 'none';
     } else {
       if (fSlot.style) fSlot.style.display = '';
@@ -5871,26 +5923,60 @@ function atApplyStepWidgetLayout(canvas, step) {
     }
   }
 
-  // 5. Journal summary mode in Summary step (user request 2026-09): the
-  //    finished trip's Focus section is the FULL Trip Journal summary
-  //    (mountJournalFull summary view — the same Trip Details surface Trip
-  //    History shows), NOT the compact jsc-card-root card. The archived
-  //    entry is passed so the recap renders the journal the user actually
-  //    wrote (the live td_active_trip_journal key is cleared at finish).
+  // 5. The finished trip's recap (user requests 2026-09 + 2026-10). The step's
+  //    REQUIRED card is the dedicated Trip Summary (`slot-debrief-at` →
+  //    DebriefWidget) mounted by the widget profile — it reads the archived
+  //    trip and owns no plugin, so it renders whatever the user's plugins are.
+  //    Two things still need doing here, because both are applied ABOVE this
+  //    pass and the list order alone cannot undo them:
+  //      a. the summary slot's display — the template ships it hidden
+  //         (`_atTemplateHiddenSlots`) and a plugin/visibility pass may have
+  //         set display:none on it. Required ⇒ visible, and the registry's
+  //         "unavailable" marker is cleared so nothing re-hides it later.
+  //      b. the DETAILED journal recap — only for users who keep the journal
+  //         plugin ON. That surface belongs to the plugin, so a disabled
+  //         plugin must not get a journal card on the finished step; it must
+  //         equally not be what the step depends on (that is (a)).
   if (activeStep === 'summary') {
-    var jSlot = canvas.querySelector('#slot-journal-at');
-    if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
-      try {
-        // The trip this view is on (live draft → newest archived entry), never
-        // the archived one by preference: the same rule the details opener and
-        // the exports follow, so the summary step recaps the trip on screen.
-        var _jfsTrip = atResolveTripSummaryDraft() || null;
-        var _jfsProps = { mode: 'summary', readOnly: true, summary: true };
-        if (_jfsTrip) _jfsProps.trip = _jfsTrip;
-        window.mountJournalFull(jSlot, _jfsProps);
-      } catch (_) {}
-    } else if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
-      try { window.mountJournalWidget(jSlot, { mode: 'summary', readOnly: true }); } catch (_) {}
+    var dSlot = canvas.querySelector('#slot-debrief-at');
+    if (dSlot) {
+      if (dSlot.style) dSlot.style.display = '';
+      if (typeof dSlot.removeAttribute === 'function') dSlot.removeAttribute('data-widget-unavailable');
+      // Safety net: the widget profile is what mounts the summary card (the
+      // slot is in the at-complete profile). If that mount did not happen — a
+      // lazily-registered widget the registry scored `missing`, or a profile
+      // pass that ran before the module landed — the step's required card would
+      // be an empty tile. Mount it through the same public seam the registry
+      // uses, so the finished step is never blank.
+      var hasDebriefCard = false;
+      try { hasDebriefCard = !!(dSlot.querySelector && dSlot.querySelector(':scope > .widget')); } catch (_) {}
+      if (!hasDebriefCard && typeof window !== 'undefined' && typeof window.mountDebriefWidget === 'function') {
+        try { window.mountDebriefWidget(dSlot, {}); } catch (_) {}
+      }
+    }
+    var jSlotOnSummary = canvas.querySelector('#slot-journal-at');
+    if (!atIsPluginEnabled('journal') && jSlotOnSummary && jSlotOnSummary.style) {
+      // The recap is the journal plugin's surface, so with the plugin off this
+      // slot stays empty — hide it here rather than relying on the registry's
+      // plugin gate, which runs in a different pass (and not at all in a
+      // headless harness). The step's card is the Trip Summary above.
+      jSlotOnSummary.style.display = 'none';
+    }
+    if (atIsPluginEnabled('journal')) {
+      var jSlot = canvas.querySelector('#slot-journal-at');
+      if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
+        try {
+          // The trip this view is on (live draft → newest archived entry), never
+          // the archived one by preference: the same rule the details opener and
+          // the exports follow, so the summary step recaps the trip on screen.
+          var _jfsTrip = atResolveTripSummaryDraft() || null;
+          var _jfsProps = { mode: 'summary', readOnly: true, summary: true };
+          if (_jfsTrip) _jfsProps.trip = _jfsTrip;
+          window.mountJournalFull(jSlot, _jfsProps);
+        } catch (_) {}
+      } else if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
+        try { window.mountJournalWidget(jSlot, { mode: 'summary', readOnly: true }); } catch (_) {}
+      }
     }
   }
 
@@ -6043,6 +6129,10 @@ var _atCatMeta = {
 // Deployed-mode extras that start hidden in the AT grid template. The
 // filter bar must never reveal them — only a persisted visibility override
 // (applied by globalArrangeActiveTripWidgets via Customize) can show them.
+// EXCEPTION: a slot the ACTIVE STEP requires (atSlotRequiredByStep) is always
+// shown — the finished trip's Trip Summary card is template-hidden precisely
+// because it only makes sense post-trip, so the rule that hides it everywhere
+// else must not hide it on the one step that exists to show it.
 var _atTemplateHiddenSlots = { 'slot-map-at': true, 'slot-debrief-at': true };
 
 function _atReadWidgetVisibility() {
@@ -6080,13 +6170,18 @@ function atUpdateCanvasTools() {
     for (var s = 0; s < gslots.length; s++) allWidgetSlots.push(gslots[s]);
   }
 
-  // Count visible widgets + discover their categories.
+  // Count visible widgets + discover their categories. A slot the ACTIVE STEP
+  // requires counts as visible even when a stale toggle for it says otherwise —
+  // the same exemption every other hide predicate honours, so the badge can
+  // never read 0 over a card that is on screen (the finished trip's Trip
+  // Summary card).
   var catSet = {};
   var visibleCount = 0;
+  var toolsStep = atResolveActiveStep();
   for (var i = 0; i < allWidgetSlots.length; i++) {
     var slot = allWidgetSlots[i];
     var slotId = slot.id;
-    var isOverridden = visOverride[slotId] === false;
+    var isOverridden = visOverride[slotId] === false && !atSlotRequiredByStep(toolsStep, slotId);
     if (_atSlotHasVisibleWidget(slot) && !isOverridden) {
       visibleCount++;
       var cats = (slot.getAttribute('data-widget-cat') || '').split(/\s+/);
@@ -6153,7 +6248,8 @@ function atUpdateCanvasTools() {
     var focusSlots = focusGrid.querySelectorAll('[data-widget-cat]');
     for (var fg = 0; fg < focusSlots.length; fg++) {
       var fslot = focusSlots[fg];
-      if (_atSlotHasVisibleWidget(fslot) && visOverride[fslot.id] !== false) focusCount++;
+      if (_atSlotHasVisibleWidget(fslot) &&
+          (visOverride[fslot.id] !== false || atSlotRequiredByStep(toolsStep, fslot.id))) focusCount++;
     }
     var focusCntEl = document.getElementById('ov-focus-count');
     if (focusCntEl) focusCntEl.textContent = String(focusCount);
@@ -6167,7 +6263,8 @@ function atUpdateCanvasTools() {
     var secSlots = secGrid.querySelectorAll('[data-widget-cat]');
     for (var sg = 0; sg < secSlots.length; sg++) {
       var sslot = secSlots[sg];
-      if (_atSlotHasVisibleWidget(sslot) && visOverride[sslot.id] !== false) secCount++;
+      if (_atSlotHasVisibleWidget(sslot) &&
+          (visOverride[sslot.id] !== false || atSlotRequiredByStep(toolsStep, sslot.id))) secCount++;
     }
     var secCntEl = document.getElementById('ov-secondary-count');
     if (secCntEl) secCntEl.textContent = String(secCount);
@@ -6204,6 +6301,12 @@ function atUpdateCanvasTools() {
       bar.setAttribute('data-active-filter', filter);
 
       var vis = _atReadWidgetVisibility();
+      // The step's required cards are exempt from every hide predicate below:
+      // clicking a filter pill must not blank the finished trip's Trip Summary
+      // card (template-hidden + possibly carrying a stale toggle), because the
+      // step would then have nothing to show.
+      var filterStep = atResolveActiveStep();
+      var filterKeeps = function (slotId) { return atSlotRequiredByStep(filterStep, slotId); };
       // Reset every filtered slot to its arrangement state first so a
       // previous category filter can't cascade (only slots that actually
       // carry widget content are reset).
@@ -6222,7 +6325,8 @@ function atUpdateCanvasTools() {
           // plugin is disabled. Template-default-hidden slots
           // (map/celestial/debrief) stay hidden unless the user explicitly
           // enabled them via Customize (vis=true).
-          rslot.style.display = (atSlotPluginHidden(rslot.id, vis) || (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true)) ? 'none' : '';
+          rslot.style.display = filterKeeps(rslot.id) ? ''
+            : ((atSlotPluginHidden(rslot.id, vis) || (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true)) ? 'none' : '');
         } else if (rslot.style.display !== 'none') {
           rslot.style.display = 'none';
         }
@@ -6232,7 +6336,9 @@ function atUpdateCanvasTools() {
       for (var f = 0; f < allSlots.length; f++) {
         var fslot = allSlots[f];
         var isHidden = vis[fslot.id] === false;
-        if (filter === 'all') {
+        if (filterKeeps(fslot.id)) {
+          fslot.style.display = '';
+        } else if (filter === 'all') {
           fslot.style.display = (atSlotPluginHidden(fslot.id, vis) || isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
         } else {
           var fcats = fslot.getAttribute('data-widget-cat') || '';
