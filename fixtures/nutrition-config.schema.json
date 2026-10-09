@@ -10,14 +10,15 @@
     "duration": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["quickWindowMaxHrs", "quickWindowActiveOffsetHrs", "dayWindowMaxHrs", "dayWindowActiveMaxHrs", "overnightActiveHrsPerDay", "overnightRestHrsPerDay"],
+      "required": ["quickWindowMaxHrs", "quickWindowActiveOffsetHrs", "dayWindowMaxHrs", "dayWindowActiveMaxHrs", "overnightActiveHrsPerDay", "overnightRestHrsPerDay", "tripEdgeDayActiveHrs"],
       "properties": {
         "quickWindowMaxHrs":          { "type": "number", "minimum": 0, "maximum": 168 },
         "quickWindowActiveOffsetHrs": { "type": "number", "minimum": 0, "maximum": 168 },
         "dayWindowMaxHrs":            { "type": "number", "minimum": 0, "maximum": 168 },
         "dayWindowActiveMaxHrs":      { "type": "number", "minimum": 0, "maximum": 168 },
         "overnightActiveHrsPerDay":   { "type": "number", "minimum": 0, "maximum": 24 },
-        "overnightRestHrsPerDay":     { "type": "number", "minimum": 0, "maximum": 24 }
+        "overnightRestHrsPerDay":     { "type": "number", "minimum": 0, "maximum": 24 },
+        "tripEdgeDayActiveHrs":       { "type": "number", "minimum": 0, "maximum": 24 }
       }
     },
     "intensity": {

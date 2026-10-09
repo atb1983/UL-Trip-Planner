@@ -838,5 +838,108 @@ function assert(condition, message) {
     'mount: with no PackingMath the section is absent (no empty figures)');
 })();
 
+// ── Per person, pets, and the trip's real length ────────────────────
+// The trip's length is now a real input (a 4-day draft is four days of demand,
+// not one 12h outing), a party sees what EACH head needs, and the animals get
+// their own line AND their own pack rows under Companion — while the people's
+// water row stays the people's, so the animal's share is not carried twice.
+(function perPersonPetsAndTripDays() {
+  assert(source.indexOf('_memberBreakdownHtml(result)') !== -1,
+    'the results card renders the per-member block');
+  assert(source.indexOf('splitConsumables(eff).humanWaterL') !== -1 &&
+    source.indexOf('splitConsumables(eff).humanFoodKg') !== -1 &&
+    source.indexOf('var splitBase = splitConsumables(base)') !== -1,
+    'the MANUAL steppers read and write the HUMAN share, not the aggregate');
+  assert(source.indexOf('widget.hydration.tripDaysPill') !== -1,
+    'a multi-day trip states its length in days');
+
+  function makeStore(entries) {
+    const store = {};
+    for (const k in entries) store[k] = String(entries[k]);
+    return {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      _store: store,
+    };
+  }
+
+  // Mount the planner in the ACTIVE TRIP with a real designer draft, so the
+  // draft's days (and any participants it carries) are what the card plans.
+  function mountTrip(draft) {
+    const w = Object.assign({}, window, {
+      globalShellMode: { currentMode: 'deployed' },
+      // gearManager → the pack rows exist at all; adventureTeam → the crew list
+      // (which is where a "partner" pet comes from).
+      globalIsPluginEnabled: (id) => id === 'gearManager' || id === 'adventureTeam',
+      globalShowToast: function () {},
+      globalUpdateTripUI: function () {},
+      localStorage: makeStore({ td_shell_designer_draft: JSON.stringify(draft) }),
+    });
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    let html = '';
+    const slot = {
+      set innerHTML(v) { html = String(v); },
+      get innerHTML() { return html; },
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      __htfpCleanup: null,
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return { html: html, store: w.localStorage._store };
+  }
+
+  // A SOLO four-day trip: the card states the trip's length (not the 12h day
+  // window), it plans four days of demand, and it adds no per-person noise.
+  const solo = mountTrip({ activity: 'hike', durationDays: 4 });
+  assert(solo.html.indexOf('htfp-ctx-pill">4 days<') !== -1,
+    'the card states the trip length in days');
+  assert(solo.html.indexOf('>12h<') === -1,
+    'and never presents the 12h day window as the trip length');
+  assert(solo.html.indexOf('class="htfp-breakdown"') === -1,
+    'a solo trip shows no per-member block (the totals describe it fully)');
+  assert(solo.html.indexOf('htfp-total-value">14.7L<') !== -1,
+    'four days is four days of water (14.7L), not one day\'s — the total on the card is '
+    + (/htfp-total-value">([^<]*)</.exec(solo.html) || [])[1]);
+
+  // A trip with a PET: the animal gets its own line, and its own pack rows —
+  // while the people's water row stays the people's share.
+  const withPet = mountTrip({
+    activity: 'hike', durationDays: 3,
+    participants: [{ id: 'milo', name: 'Milo', type: 'pet', weight: 30, selected: true, icon: '🐾' }],
+  });
+  assert(withPet.html.indexOf('class="htfp-breakdown"') !== -1,
+    'a party (people + animal) shows the per-member block');
+  assert(withPet.html.indexOf('🐾 Milo') !== -1,
+    'and the block names the animal on its own line');
+  assert(/htfp-pmbr-val">\d+\.\d L · [\d,]+ kcal</.test(withPet.html),
+    'each line states that member\'s own litres and kcal');
+  assert(withPet.html.indexOf('htfp-pmbr-name">🧍 You') !== -1,
+    'and the person appears beside it');
+  // The pack: the human row is the humans' water (unchanged by the animal), the
+  // animal contributes its OWN rows, and they land in the checklist under
+  // Companion — not folded into the people's numbers.
+  assert(withPet.html.indexOf('Water Carry 10.7L') !== -1,
+    'Water Carry stays the PEOPLE\'S share (10.7L), not people + animal');
+  assert(withPet.html.indexOf('Pet Water ') !== -1 && withPet.html.indexOf('Pet Food ') !== -1,
+    'the animal has its own pack rows');
+  const checklistKeys = Object.keys(JSON.parse(withPet.store['td_gear_checklist'] || '{}'));
+  assert(checklistKeys.some((k) => k.indexOf('Pet Water ') === 0) &&
+    checklistKeys.some((k) => k.indexOf('Pet Food ') === 0),
+    'and they are written into the live checklist (got ' + JSON.stringify(checklistKeys) + ')');
+  assert(checklistKeys.some((k) => k.indexOf('Water Carry ') === 0),
+    'beside the people\'s rows');
+
+  // A DAY HIKE is untouched by all of this: 8h, one day, and no per-member block.
+  const dayHike = mountTrip({ activity: 'hike', durationDays: 1 });
+  assert(dayHike.html.indexOf('htfp-ctx-pill">8h<') !== -1,
+    'a day hike still states its hours');
+  assert(dayHike.html.indexOf('htfp-total-value">2.7L<') !== -1,
+    'and its numbers are the planner-parity ones (2.7L)');
+})();
+
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
