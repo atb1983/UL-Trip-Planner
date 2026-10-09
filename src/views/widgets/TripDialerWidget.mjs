@@ -234,6 +234,10 @@ var TP_CSS = ''
   // hit area, and the strip is pointer-first on a desktop shell.
   // 3-Pip Waypoint Stepper
   + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
+  + '.tp-resupply-cell{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:9px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:9.5px;line-height:1.35;flex:0 0 auto}'
+  + '.tp-resupply-cell::before{content:"⚠️";flex:0 0 auto}'
+  + '.tp-resupply-cell[hidden]{display:none}'
+  + '.tp-resupply-cell-title{text-transform:uppercase;letter-spacing:.5px;font-size:8.5px;font-weight:800;color:#fde68a}'
   + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
   + '.tp-pip-line-fill{height:100%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));width:50%;transition:width 0.4s}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; padding:20px; margin-top:10px }` /
@@ -3859,7 +3863,9 @@ function mountTripDialerWidget(slotEl, props) {
     // a fabricated pace/sun/water reading).
     var sunState = readSunState(wData, locale);
     var sunTxt = sunState.txt;
-    var waterTxt = readWaterTarget(draft) || '—';
+    var scen = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function' && typeof window.HydrationScenarioCalculator.calculate === 'function') ? window.HydrationScenarioCalculator.calculate(window.HydrationScenarioCalculator.tripDraftScenario(draft || {})) : null;
+    var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
+    var resupplyNote = (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) ? '' : '<span class="tp-resupply-cell-title">' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyTitle', 'Resupply needed:')) + '</span> ' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyWarm', 'plan resupply stops in the trip dialer'));
     var elapsedTxt = fmtClock(readElapsedSecs()) || '—';
     var stepperInner = '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
       + pipHtml + '</div>';
@@ -3877,6 +3883,7 @@ function mountTripDialerWidget(slotEl, props) {
     trackerHtml = '<div class="tp-tracker-box">'
       + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
+      + (resupplyNote ? '<div class="tp-metric-item tp-resupply-cell" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '"><span aria-hidden="true">⚠️</span> ' + resupplyNote + '</div>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       + '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>'
