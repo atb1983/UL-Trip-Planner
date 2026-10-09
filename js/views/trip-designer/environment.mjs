@@ -1413,13 +1413,47 @@ globalThis.tdToggleRisksCard = function tdToggleRisksCard(card) {
   }
 };;
 
-globalThis.tdToggleEnvCard = function tdToggleEnvCard(card) {
-  if (!card || !card.classList) return;
+/**
+ * Collapse/expand ONE designer card and keep its header honest.
+ *
+ * The card's `.collapsed` class is the ONE state owner (the card CSS hides the
+ * body off it), so every entry point goes through here instead of writing the
+ * class itself. Two things follow the class so the header can never disagree
+ * with the card: `aria-expanded` on the head (screen readers) and the shared
+ * `.br-card-toggle` glyph + aria — a card expanded by tapping its header must
+ * not keep showing the "collapsed" mark. User request: the head is the toggle
+ * and the canonical buttons are the affordances.
+ *
+ * @param {Element} card the card element (`.td-insp-card` / `.td-risk-card`)
+ * @param {string} headId selector for the card's interactive head
+ * @returns {boolean} the collapsed state after the flip
+ */
+function _tdToggleCardWithHead(card, headId) {
+  if (!card || !card.classList || typeof card.classList.toggle !== 'function') return false;
   var collapsed = card.classList.toggle('collapsed');
-  var hdr = card.querySelector ? card.querySelector('#td-env-head-toggle') : null;
+  var hdr = (card.querySelector && headId) ? card.querySelector(headId) : null;
   if (hdr && typeof hdr.setAttribute === 'function') {
     hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    var btn = (typeof hdr.querySelector === 'function') ? hdr.querySelector('.br-card-toggle') : null;
+    if (btn && typeof btn.setAttribute === 'function') {
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.textContent = collapsed ? '\u25B8' : '\u25BE';
+    }
   }
+  return collapsed;
+};
+
+globalThis.tdToggleEnvCard = function tdToggleEnvCard(card) {
+  return _tdToggleCardWithHead(card, '#td-env-head-toggle');
+};;
+
+// Trip Score card (user request: "clicking on the header it should collapse and
+// expand the card"). Its body already collapses off the shared
+// `.td-risk-card.collapsed .td-risk-card-body` rule — only the interactive head
+// and the affordances were missing, so the state owner is the same one Quick
+// Risks uses.
+globalThis.tdToggleScoreCard = function tdToggleScoreCard(card) {
+  return _tdToggleCardWithHead(card, '#td-env-score-toggle');
 };;
 
 globalThis.tdToggleSunCard = function tdToggleSunCard(card) {

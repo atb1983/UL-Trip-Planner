@@ -1928,6 +1928,48 @@
     .td-env-head-refresh,
     .td-env-forecast-btn { min-width: 44px; min-height: 44px; }
   }
+
+  /* ── Canonical card-head controls in the designer (user request) ────────
+     The conditions + score card heads now wear the same controls the widget
+     chrome does: ⛶ (.wam-expand) for "open full view" and ▾ (.br-card-toggle)
+     for collapse/expand. .wam-expand is positioned absolutely for widget
+     headers (WidgetActionMenu), so inside these in-flow heads it takes the
+     place of the .ic button it replaced. Sizes match that .ic chrome; the
+     ◂/▸ glyph itself is written by the card toggle (see _tdToggleCardWithHead
+     in js/views/trip-designer/environment.mjs), because these cards collapse
+     off `.collapsed` rather than the shared inline-display mechanism. */
+  .td-insp-head .wam-expand,
+  .td-risk-card-h .wam-expand {
+    position: static;
+    top: auto;
+    right: auto;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    margin: 0;
+    border-radius: 8px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .td-insp-head .wam-expand:hover,
+  .td-risk-card-h .wam-expand:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary, #f8fafc);
+  }
+  .td-risk-card-h .br-card-toggle { margin-left: 2px; }
+  /* Touch floor for those same controls, AFTER the sizing rule and for the
+     reason spelled out on `.td-env-head-refresh` above: the 26px box is the
+     desktop chrome, and a finger gets the real 44px target. It has to be
+     stated here rather than left to the single-class rule above, because
+     `.td-insp-head .wam-expand` is the more specific selector — the coarse
+     rule would lose the cascade without it. */
+  @media (pointer: coarse) {
+    .td-insp-head .wam-expand,
+    .td-risk-card-h .wam-expand,
+    #td-env-head-toggle .br-card-toggle,
+    #td-env-score-toggle .br-card-toggle { min-width: 44px; min-height: 44px; }
+  }
   .td-canvas-env-card.td-env-demo {
     border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
   }

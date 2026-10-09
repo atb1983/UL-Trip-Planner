@@ -670,8 +670,16 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            the audit reads the rendered markup). Do not swap in a member of
            that
            family. -->
-      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">⛅</button>
-      <span class="td-sec-chevron" aria-hidden="true">▾</span>
+      <!-- Open the full view (user request — canonical control, not a glyph of
+           our own): the widget chrome's ⛶ .wam-expand. The ID and the ONE
+           handler that owns the action (flash.mjs tdWireEnvRefresh →
+           globalOpenWidgetFullPanel('Forecast')) are unchanged, so the button
+           is the same entrance it always was; only the control is canonical
+           now. → For collapse/expand the head uses the shared .br-card-toggle
+           (user request), wired to the card's single collapse owner
+           (tdToggleEnvCard) rather than a second mechanism. -->
+      <button type="button" class="wam-expand td-env-forecast-btn" id="td-env-forecast-btn" data-wam-expand="Forecast" aria-label="Open full view" title="Open full forecast"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+      <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide conditions" title="Show or hide conditions">▾</button>
     </span>
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
@@ -893,10 +901,18 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-env-band-body">
     <!-- Trip Score (v2) — card component below Quick Risks, gated by insights plugin -->
     <div class="td-insp-card td-risk-card td-score-card" id="td-env-score-card" hidden>
-      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle">
+      <!-- The head IS the collapse/expand control, exactly like Quick Risks
+           above (user request: "clicking on the header it should collapse and
+           expand the card"): role=button + aria-expanded/aria-controls, wired
+           to tdToggleScoreCard. It also wears the two canonical controls the
+           other cards carry — the shared .br-card-toggle (▾) and the widget
+           chrome's ⛶ .wam-expand, which opens the full Score view. -->
+      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body">
         <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
+          <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide trip score" title="Show or hide trip score">▾</button>
         </div>
       </div>
       <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
