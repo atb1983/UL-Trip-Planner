@@ -248,8 +248,10 @@
   /**
    * Map a route's tagged stops onto LEG BOUNDARIES for the resupply plan.
    *
-   * Returns `[{ index, wpId, fraction }]` sorted ascending by `fraction`,
-   * where `fraction` is the share of the ROUTE the stop sits at (0..1).
+   * Returns `[{ index, wpId, fraction, label }]` sorted ascending by `fraction`,
+   * where `fraction` is the share of the ROUTE the stop sits at (0..1) and
+   * `label` is the waypoint's own name — the hydration surfaces say WHERE to
+   * restock (user request), and a fraction cannot name a place.
    *
    * Fractions come from the route's OWN cumulative distance when the stats
    * carry per-waypoint legs (`RouteUiHelpers.computeRouteStats(...).legs`) — a
@@ -263,6 +265,14 @@
    * restock in the middle of the walk, and admitting one would create a
    * zero-length leg (a "leg" the user cannot carry anything for).
    */
+  /**
+   * A waypoint's display name. Same fallback `currentWaypoint` uses, so a stop
+   * is never named one way by the route surfaces and another way by the plan.
+   */
+  function _waypointLabel(wp, index) {
+    return (wp && wp.name != null && String(wp.name)) ? String(wp.name) : 'Waypoint ' + (index + 1);
+  }
+
   function resupplyStopFractions(waypoints, stopIds, stats) {
     var wps = Array.isArray(waypoints) ? waypoints : [];
     var n = wps.length;
@@ -280,7 +290,12 @@
         ? (typeof legs[i] === 'number' ? legs[i] / totalKm : null)
         : i / (n - 1);
       if (fraction == null || !isFinite(fraction) || fraction <= 0 || fraction >= 1) continue;
-      out.push({ index: i, wpId: id, fraction: Math.round(fraction * 1000) / 1000 });
+      out.push({
+        index: i,
+        wpId: id,
+        fraction: Math.round(fraction * 1000) / 1000,
+        label: _waypointLabel(wps[i], i)
+      });
     }
     out.sort(function (a, b) { return a.fraction - b.fraction; });
     return out.slice(0, RESUPPLY_MAX);
@@ -291,7 +306,7 @@
    * SHARED route bridge so the dialer, the route card and the planner cannot
    * describe different routes:
    *
-   *   { routeKey, ids, waypoints, stops: [{ index, wpId, fraction }] }
+   *   { routeKey, ids, waypoints, stops: [{ index, wpId, fraction, label }] }
    *
    * `stops` is exactly what HydrationScenario.calculateScenario consumes as
    * `resupplyStops`. Callers that only need to render tags use `ids`.

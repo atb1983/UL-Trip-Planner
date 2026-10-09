@@ -439,6 +439,40 @@ function assert(condition, message) {
     'summary states what to gather');
   const noResupply = sandbox.resupplySummary(shortTrip);
   assert(noResupply === null, 'a trip with no resupply needs returns null');
+
+  // ── Tagged restock stops: the user's own plan, BY NAME ──────────────────
+  // User request: "we need a limit of how much liters of water and kg of food
+  // the user can carry at once … maybe some integration with the trip dialer or
+  // waypoint widget so the user knows that needs to get more water". Each
+  // tagged stop ENDS a leg, so the leg that broke the carry limit has to be able
+  // to name the place its shortfall is gathered before. A deliberately tiny cap
+  // guarantees both legs break it, so the shape is asserted rather than hoped
+  // for.
+  const tagged = sandbox.calculateScenario({
+    duration: 56, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80,
+    resupplyDays: 4, waterCarryCapacityL: 1, foodCarryCapacityKg: 0.5,
+    resupplyStops: [{ fraction: 0.5, wpId: 'wp-2', index: 2, label: 'Fuente de los Navarros' }]
+  });
+  assert(tagged.resupply.source === 'user',
+    'tagged stops make the plan the user\'s own rather than the derived split (got ' + tagged.resupply.source + ')');
+  assert(tagged.resupply.numLegs === 2, 'one tagged stop splits the trip into two legs');
+  assert(tagged.resupply.stops[0].label === 'Fuente de los Navarros',
+    'the plan keeps the stop\'s name, not just its position');
+  const taggedSummary = sandbox.resupplySummary(tagged);
+  assert(taggedSummary.source === 'user' && taggedSummary.needsStops === false,
+    'a plan built from tagged stops does not ask the user to tag stops');
+  assert(taggedSummary.stopLabels[0] === 'Fuente de los Navarros',
+    'and it states those stops by name');
+  assert(taggedSummary.waterCarryCapacityL === 1 && taggedSummary.foodCarryCapacityKg === 0.5,
+    'the summary states the carry LIMIT the legs were measured against');
+  assert(taggedSummary.legs[0].nextStopLabel === 'Fuente de los Navarros',
+    'the leg that ends at a tagged stop names it (got ' + taggedSummary.legs[0].nextStopLabel + ')');
+  assert(taggedSummary.legs[taggedSummary.legs.length - 1].nextStopLabel === '',
+    'the leg running to the trip\'s own end names no stop, rather than inventing one');
+  // The derived split names nothing and says so — the difference the copy must
+  // not blur ("your stops" vs "tag some stops").
+  assert(summary.needsStops === true && summary.stopLabels.length === 0,
+    'the derived plan asks for stops and names none');
 })();
 
 // Water is sized by HEAT, and a day's peak is when you drink. Both hydration

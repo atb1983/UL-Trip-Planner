@@ -319,6 +319,25 @@ t('resupplyStopFractions maps tags onto leg boundaries (distance-weighted)', () 
   const noIds = WC.resupplyStopFractions([{ name: 'A' }, { name: 'B' }, { name: 'C' }], ['wp-1'], null);
   assert.strictEqual(noIds.length, 1);
   assert.strictEqual(noIds[0].wpId, 'wp-1');
+  assert.strictEqual(noIds[0].label, 'B', 'the stop carries its waypoint\'s own name');
+
+  // The NAME travels with the stop (user request: the hydration surfaces say
+  // WHERE to restock — a fraction of the route cannot name a place). The
+  // fallback is the one `currentWaypoint` already uses, so the same stop can
+  // never be named two different ways by two surfaces.
+  const named = WC.resupplyStopFractions(
+    [{ id: 'a', name: 'Trailhead' }, { id: 'b', name: 'Fuente de los Navarros' }, { id: 'c', name: 'Refugio' }],
+    ['b'], null
+  );
+  assert.strictEqual(named.length, 1);
+  assert.strictEqual(named[0].label, 'Fuente de los Navarros');
+  // Id-less points resolve through the same wp-<index> fallback the id read uses.
+  const unnamed = WC.resupplyStopFractions([{ id: 'a' }, { name: 'B' }, { id: 'c' }], ['wp-1'], null);
+  assert.strictEqual(unnamed.length, 1);
+  assert.strictEqual(unnamed[0].label, 'B', 'a stop with no id still resolves its waypoint name');
+  // An entirely unnamed waypoint names its POSITION rather than nothing.
+  const positional = WC.resupplyStopFractions([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['b'], null);
+  assert.strictEqual(positional[0].label, 'Waypoint 2', 'an unnamed waypoint falls back to its position');
 });
 
 t('resupplyStopFractions refuses boundaries it cannot honour', () => {

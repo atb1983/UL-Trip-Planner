@@ -153,6 +153,10 @@ function _normalizeResupplyStops(raw) {
     if (entry && typeof entry === 'object') {
       if (entry.wpId != null && String(entry.wpId)) rec.wpId = String(entry.wpId);
       if (typeof entry.index === 'number' && isFinite(entry.index)) rec.index = Math.round(entry.index);
+      // The stop's NAME, bounded. It is what lets the plan say "gather 2 L before
+      // Fuente de los Navarros" instead of only where along the route it sits;
+      // it reaches the UI as text, escaped at that surface's own boundary.
+      if (entry.label != null && String(entry.label)) rec.label = String(entry.label).slice(0, 80);
     }
     out.push(rec);
   }
@@ -495,15 +499,28 @@ function calculateScenario(input) {
   var tripDays = _resupplyDayCount(input, scenario);
   var userStops = _normalizeResupplyStops(input && input.resupplyStops);
   var boundaries = [0];
+  // The tagged stop each boundary came from (null for the trip's own ends), so a
+  // leg can NAME the place it ends at. The plan answers "where do I restock?",
+  // and a fraction of the route cannot name a place — the store hands the
+  // waypoint's own label over with the stop (js/waypoint-checkins.mjs).
+  var boundaryStops = [null];
   var numLegs;
   if (userStops.length) {
-    for (var ui = 0; ui < userStops.length; ui++) boundaries.push(userStops[ui].fraction);
+    for (var ui = 0; ui < userStops.length; ui++) {
+      boundaries.push(userStops[ui].fraction);
+      boundaryStops.push(userStops[ui]);
+    }
     boundaries.push(1);
+    boundaryStops.push(null);
     numLegs = boundaries.length - 1;
   } else {
     numLegs = Math.max(1, Math.ceil(tripDays / LEG_DAYS_MAX));
-    for (var bi = 1; bi < numLegs; bi++) boundaries.push(bi / numLegs);
+    for (var bi = 1; bi < numLegs; bi++) {
+      boundaries.push(bi / numLegs);
+      boundaryStops.push(null);
+    }
     boundaries.push(1);
+    boundaryStops.push(null);
   }
   var waterPerDay = totalWater / tripDays;
   var foodPerDay = foodKg / tripDays;
@@ -515,13 +532,19 @@ function calculateScenario(input) {
     var needWater = waterPerDay * legDays;
     var needFood = foodPerDay * legDays;
     if (needWater > waterCarryCap || needFood > foodCarryCap) {
+      // The stop this leg ENDS at is where the shortfall has to be gathered
+      // before — i.e. the next place the plan resumes. Null when the leg runs to
+      // the trip's own end and nothing is tagged there.
+      var legEndStop = boundaryStops[li + 1] || null;
       resupplyLegs.push({
         leg: li + 1,
         days: Math.round(legDays * 10) / 10,
         waterNeededL: Math.round(needWater * 10) / 10,
         foodNeededKg: Math.round(needFood * 100) / 100,
         waterShortfallL: Math.round(Math.max(0, needWater - waterCarryCap) * 10) / 10,
-        foodShortfallKg: Math.round(Math.max(0, needFood - foodCarryCap) * 100) / 100
+        foodShortfallKg: Math.round(Math.max(0, needFood - foodCarryCap) * 100) / 100,
+        nextStopLabel: (legEndStop && legEndStop.label) ? legEndStop.label : '',
+        nextStopWpId: (legEndStop && legEndStop.wpId) ? legEndStop.wpId : ''
       });
     }
   }
@@ -563,6 +586,7 @@ function calculateScenario(input) {
         var out = { fraction: s.fraction };
         if (s.wpId) out.wpId = s.wpId;
         if (typeof s.index === 'number') out.index = s.index;
+        if (s.label) out.label = s.label;
         return out;
       }),
       waterPerLegL: Math.round(waterPerLeg * 10) / 10,
@@ -1124,13 +1148,26 @@ function resupplySummary(result, t) {
     totalResupplyPoints: rs.totalResupplyPoints,
     waterToGatherL: Math.round(waterShort * 10) / 10,
     foodToGatherKg: Math.round(foodShort * 100) / 100,
+    // What the carry limit IS, so a surface can say which number the leg
+    // exceeded rather than only how much is missing (user request: the plan
+    // states the cap, not just the shortfall).
+    waterCarryCapacityL: rs.waterCarryCapacityL,
+    foodCarryCapacityKg: rs.foodCarryCapacityKg,
+    // 'user' when the legs are the user's tagged stops, 'derived' when the app
+    // split the trip itself — the difference between "your restock stops" and
+    // "tag some stops", which the copy must not blur.
+    source: rs.source,
+    needsStops: rs.source !== 'user',
+    stopLabels: (rs.stops || []).map(function (s) { return s.label || ''; }).filter(function (l) { return !!l; }),
     legs: rs.legsNeedingResupply.map(function (leg) {
       return {
         leg: leg.leg,
+        days: leg.days,
         waterL: leg.waterNeededL,
         foodKg: leg.foodNeededKg,
         waterShortfallL: leg.waterShortfallL,
-        foodShortfallKg: leg.foodShortfallKg
+        foodShortfallKg: leg.foodShortfallKg,
+        nextStopLabel: leg.nextStopLabel || ''
       };
     })
   };
