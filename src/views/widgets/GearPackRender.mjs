@@ -656,6 +656,13 @@ function _tierWord(which) {
       || (typeof it.tags === 'string' && String(it.tags).trim() !== '');
     var lyr = _layer(it);
     var readOnly = opts.readOnly === true;
+    // The row's Counts-As: worn / carry / consumable — stated in its own detail
+    // popover so the reader knows how the item counts toward the pack before
+    // they open the full editor (user request: "item detail popover should show
+    // the item type: worn / carry / consumable"). The same resolver the row
+    // uses is asked here, so the popover and the row's toggle never disagree.
+    var mCountsAs = _countsAs(mName, it);
+    var mCountsAsPill = countsAsPill(mCountsAs);
     return '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
       _detailPopover({
         name: mName,
@@ -669,6 +676,12 @@ function _tierWord(which) {
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
             (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(mSub) + '</span>' : '') +
+          '</div>' +
+          // Counts-As pill — worn / carry / consumable — the same vocabulary the
+          // pack row's toggle cycles through, asked from the same resolver so the
+          // two cannot disagree about one item.
+          '<div class="gid-tax">' +
+            '<span class="gid-badge gid-badge-counts-as' + mCountsAsPill.cls + '">' + mCountsAsPill.label + '</span>' +
           '</div>' +
           '<div class="gid-meta-row">' +
             (it.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +

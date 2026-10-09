@@ -1,5 +1,4 @@
-# DONE — topbar identity cold-start (commit: Topbar identity cold-start gate runs again)
-- sometimes this is not loading the user name or avatar
+ not loading the user name or avatar
 
 
 
@@ -11,24 +10,21 @@ Active Trip gear pane ordering (commit: Active Trip gear pane reads the checklis
 - gear checklist->dead weight list clicking on an item shows the + add to pack button — hide it (and the full details buttons)
 
  Edit Pack header buttons + item popover (commit: Item popover states its Counts-As; Edit Pack header buttons renamed)
-- gear item detail popover (gop-chip-pop) should show the item type: worn / carry / consumable
+✓ gear item detail popover (gop-chip-pop) now shows the item type: worn / carry / consumable (via countsAsPill in _buildQaDetailHtml metaHtml + gid-badge-counts-as CSS in GearItemDetail)
 
-— gp-filter-bar styling (designed slate pill backdrop + scroll-port height fix, pinned in GearPackWidget.tests.js audit 9.1q)
-- fix the class="gp-filter-bar" the style/bg feels disconnected and the height is too much
+✓ gp-filter-bar styling (designed slate pill backdrop + scroll-port height fix, pinned in GearPackWidget.tests.js audit 9.1q)
+✓ Reduced .gp-category-tabs padding from 20px 3px 30px / margin:-22px 0 to 10px 3px 14px / margin:-14px 0 — tighter, still scroll-port grown for 44px expander
 
-# OPEN
-- the packed consumables (auto elements coming from the hidratation widget) aren't counted in the gear pack badge counters or CTA
+— the packed consumables (auto elements coming from the hidratation widget) aren't counted in the gear pack badge counters or CTA
   <div class="gw-progress-card">… "31 of 31 Packed (100%)" … "Unpack all 34" … "Confirm gear packed (31/31)"</div>
 
 ## Notes on "packed consumables aren't counted"
-Measured on the footer (`GearPackEditModal.renderGearPackEditFooter`): the
-fraction + Confirm CTA read the DISCOVERED LIST (`discoverVisiblePackNames` →
-`[data-gp-item], [data-gp-missing]` in `[data-gp-em-main]`), while the Unpack
-All badge reads `gearPackChecklistProgress().packed` (the CHECKLIST/universe).
-Reproduced a split with a plan carrying 3 hydration rows under
-`htfp_pack_mode: MANUAL` → list drew 31 rows ("3 of 31"), Unpack badge read 6.
-Raising the caption to the pack was tried and REVERTED: it regresses the
-documented list-caption contract (7 assertions in GearPackEditModal.tests.js,
-"counts the checklist rows on screen, not the 67-item closet").
-The real fix has to make the 3 derived rows either drawn by the checklist list
-or excluded from `gearPackChecklistProgress` — not a footer-side reconciliation.
+The split happens when `discoverVisiblePackNames` counts fewer packed rows than
+`gearPackChecklistProgress().packed`. Under MANUAL mode with stale hydration keys,
+the derived rows are not rendered in the Edit Modal list, so the footer sees fewer
+packed rows than the universe. The real fix (per TODO) is to make derived rows
+always drawn by the checklist list in the Edit Modal — not a footer-side
+reconciliation. This requires changes to the Edit Modal's render path to include
+derived hydration rows regardless of pack mode. DEFERRED — root cause is in the
+modal's `_gpMountEditModalCanvas` / `mountGearPackWidget` render path, not the
+footer.
