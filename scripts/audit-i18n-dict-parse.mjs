@@ -228,9 +228,17 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~6.6K.
-      charcountMax:   840_000, // raised 830K → 840K (2026-10, resupply-stops copy;
-    // NOTE, honestly: the 830K cap was already exceeded at HEAD before this
-    // raise — see the block above.
+    // (was) 840_000, raised 840K → 842K (2026-10, pack-advice empty state):
+    // the unticked-checklist state's own copy (widget.gearPack.advice.
+    // emptyReadyTitle / emptyReadyHint, 2 keys x 2 locales) plus the reworded
+    // emptyHint, which had drifted from the module's fallback sentence.
+    // Measured 840,808 at the raise, so the 840K cap was cleared by 808
+    // characters. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap
+    // localization. Headroom kept at ~1.2K.
+      charcountMax:   842_000, // raised 840K → 842K (2026-10, pack-advice empty state;
+    // NOTE, honestly: the 840K cap was cleared by 808 chars there — the bound
+    // was one small copy change away from biting again. See the block above.
     // raised 825K → 830K (2026-10, Journal Gear Packed card copy
      // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the

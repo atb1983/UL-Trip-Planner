@@ -2046,15 +2046,26 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         packed: m.packedCount, total: m.totalCount
       }) + '</b> ' + tt(K + 'packedForTrip', 'packed for this trip');
     }
-    html += '<div class="gp2-confirm gp2-confirm--' +
-        (empty ? 'empty' : (confirmed ? 'ok' : 'pending')) + '">' +
+    // The block is a BUTTON, not a div (user request: "clicking here should
+    // open the gear checklist pack modal panel"). It states the CHECKLIST's own
+    // confirm state, so pressing it opens the surface that owns that state —
+    // the same destination as the `checklist` shortcut below, reached through
+    // the same `data-gp2-open` vocabulary and the card's ONE delegated
+    // dispatcher, so no second implementation of "open the checklist" exists.
+    // A native button brings the keyboard activation (Enter/Space) and the
+    // focus ring; its visible two-line text (state + count) is the accessible
+    // name, and the title states where the press leads.
+    html += '<button type="button" class="gp2-confirm gp2-confirm--' +
+        (empty ? 'empty' : (confirmed ? 'ok' : 'pending')) + '"' +
+        ' data-gp2-open="checklist"' +
+        ' title="' + _esc(tt(K + 'confirmOpen', 'Open the gear checklist')) + '">' +
       '<span class="gp2-confirm-ico" aria-hidden="true">' +
         (empty ? '&#127890;' : (confirmed ? '&#9989;' : '&#9203;')) + '</span>' +
       '<span class="gp2-confirm-txt">' +
         '<span class="gp2-confirm-state">' + stateTxt + '</span>' +
         '<span class="gp2-confirm-count">' + countTxt + '</span>' +
       '</span>' +
-    '</div>';
+    '</button>';
 
     // ── 2. The six destinations, one button each ──
     // `data-gp2-open` is the card's own vocabulary; the widget's ONE delegated
