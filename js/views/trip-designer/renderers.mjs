@@ -1448,6 +1448,28 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
   };
 };
 
+/**
+ * Open the FULL Trip Score panel in the right inspector.
+ *
+ * ONE owner for that action: the score card has three entrances to it — the ⛶
+ * in the card head, a tap on the score summary, and the score widget's own
+ * chrome elsewhere — and three copies of the "prefer the canonical seam, fall
+ * back to the panel" sequence is how the second one drifts (same pattern as the
+ * conditions card's three refresh entrances).
+ */
+function _tdOpenScoreFullPanel() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Score');
+      return;
+    }
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('ScoreFull');
+    }
+  } catch (_) { /* best-effort */ }
+}
+
 globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxRaw) {
   var scoreCard = card.querySelector('#td-env-score-card');
   if (!scoreCard) return;
@@ -1473,41 +1495,63 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   }
   scoreCard.hidden = false;
 
-  // The score is a ROW inside the Assessment band, not a third collapsible:
-  // the Conditions card already nests one expander (the warning list), and a
-  // card inside a card inside a card was the v1 complaint. `#td-env-score-…
-  // toggle` survives as the row's own id (the preserved-contract list) but it
-  // is no longer interactive, so no collapse wiring is attached here.
-  // Tap-to-full (user request): tapping the score summary (dial + copy)
-  // opens the FULL Trip Score panel in the right inspector — the SAME
+  // The score card's head is interactive (user request: "clicking on the
+  // header it should collapse and expand the card") and wears the two
+  // canonical controls — the shared .br-card-toggle and the widget chrome's
+  // ⛶ .wam-expand. All three are entrances to the two actions this card
+  // already owned: the collapse state (tdToggleScoreCard — the SAME owner
+  // Quick Risks uses) and opening the full score panel
+  // (_tdOpenScoreFullPanel). The head is a role=button that ignores clicks
+  // landing on buttons, so the controls are wired individually.
+  var scoreHeadEl = scoreCard.querySelector('#td-env-score-toggle');
+  if (scoreHeadEl && !scoreHeadEl._wired) {
+    scoreHeadEl._wired = true;
+    scoreHeadEl.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t && t.closest && t.closest('button')) return;
+      if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+    });
+    scoreHeadEl.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+      }
+    });
+  }
+  var scoreToggleBtn = scoreCard.querySelector('#td-env-score-toggle .br-card-toggle');
+  if (scoreToggleBtn && !scoreToggleBtn._wired) {
+    scoreToggleBtn._wired = true;
+    scoreToggleBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+    });
+  }
+  var scoreFullBtn = scoreCard.querySelector('#td-env-score-toggle [data-wam-expand="Score"]');
+  if (scoreFullBtn && !scoreFullBtn._wired) {
+    scoreFullBtn._wired = true;
+    scoreFullBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _tdOpenScoreFullPanel();
+    });
+  }
+  // Tap-to-full (user request): tapping the score summary (dial + copy) opens
+  // the FULL Trip Score panel in the right inspector — the SAME
   // globalOpenWidgetFullPanel('Score') seam the Trip Score widget uses
-  // (mirrors the Forecast card's full-panel button above).
+  // (mirrors the Forecast card's full-view control above).
   var scoreSummary = scoreCard.querySelector('.td-score-summary');
   if (scoreSummary && !scoreSummary._wired) {
     scoreSummary._wired = true;
-    function openScoreFullPanel() {
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-          window.globalOpenWidgetFullPanel('Score');
-          return;
-        }
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('ScoreFull');
-        }
-      } catch (_) { /* best-effort */ }
-    }
     scoreSummary.addEventListener('click', function (e) {
       var t = e && e.target;
       if (t && t.closest && t.closest('button, a, input, select, textarea, [role="button"]')) return;
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      openScoreFullPanel();
+      _tdOpenScoreFullPanel();
     });
     scoreSummary.addEventListener('keydown', function (e) {
       if (e && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
-        openScoreFullPanel();
+        _tdOpenScoreFullPanel();
       }
     });
   }

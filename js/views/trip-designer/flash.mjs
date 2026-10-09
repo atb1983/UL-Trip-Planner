@@ -691,10 +691,25 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       }
     });
   }
-  // Weather icon → open the full forecast as a right-side panel (user
-  // request): the canonical globalOpenWidgetFullPanel seam mounts the
-  // ForecastFull widget in the right inspector; falls back to mounting
-  // ForecastFull directly when that seam is absent.
+  // Full view → open the full forecast as a right-side panel. The control is
+  // the canonical widget-chrome ⛶ (`wam-expand`), not a glyph of this card's
+  // own (user request: "replace the ⛅ for the canonical expand button"); the
+  // ACTION is unchanged — the canonical globalOpenWidgetFullPanel seam mounts
+  // the ForecastFull widget in the right inspector, falling back to mounting
+  // ForecastFull directly when that seam is absent. Same shape the widget
+  // chrome's own expand handler uses (WidgetActionMenu).
+  // The canonical .br-card-toggle in this card's head is a SECOND entrance to
+  // the ONE collapse owner (tdToggleEnvCard): the head itself is a role=button
+  // toggle that ignores clicks landing on buttons, so without this the control
+  // the head now wears would be inert.
+  var envToggleBtn = card.querySelector('#td-env-head-toggle .br-card-toggle');
+  if (envToggleBtn && !envToggleBtn._wired) {
+    envToggleBtn._wired = true;
+    envToggleBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      tdToggleEnvCard(card);
+    });
+  }
   var fcBtn = card.querySelector('#td-env-forecast-btn');
   if (fcBtn && !fcBtn._wired) {
     fcBtn._wired = true;

@@ -15322,26 +15322,52 @@ async function runTests() {
       'score dial style property --sc-pct is set');
 
     // v2 (user request: five bands, "nested collapsibles in the body 2 → 0"):
-    // the score is a ROW inside the Assessment band, NOT a third collapsible.
-    // Pinned as an ABSENCE — the id is preserved (the preserved-contract list)
-    // while the interactive affordances are gone, so a resurrected toggle
-    // fails here instead of quietly nesting a card in a card again.
+    // the score is a ROW inside the Assessment band — it does not nest another
+    // collapsible INSIDE itself. User request (2026-10): the row's own head is
+    // the card's collapse/expand control again (like Quick Risks), and it wears
+    // the two canonical controls — the shared .br-card-toggle and the widget
+    // chrome's ⛶ .wam-expand. So the assertion flipped from ABSENCE to
+    // CONTRACT: the head must be the interactive toggle, must carry exactly
+    // those controls, and must NOT grow a bespoke chevron of its own.
     const toggleHdr = sb.canvas.querySelector('#td-env-score-toggle');
     t.assert(toggleHdr !== null, 'score row keeps its id (#td-env-score-toggle)');
-    t.assert(toggleHdr && toggleHdr.getAttribute('role') !== 'button',
-      'score row is not a role=button toggle (got ' + (toggleHdr && toggleHdr.getAttribute('role')) + ')');
-    t.assert(toggleHdr && !toggleHdr.getAttribute('aria-expanded'),
-      'score row carries no aria-expanded');
-    t.assert(toggleHdr && !toggleHdr.getAttribute('aria-controls'),
-      'score row carries no aria-controls');
-    t.assert(scoreCard && !scoreCard.classList.contains('collapsed'),
-      'score card has no collapsed state');
+    t.assert(toggleHdr && toggleHdr.getAttribute('role') === 'button',
+      'score head is the collapse/expand control (role=button)');
+    t.assert(toggleHdr && toggleHdr.getAttribute('aria-expanded') === 'true',
+      'score head ships aria-expanded=true');
+    t.assert(toggleHdr && toggleHdr.getAttribute('aria-controls') === 'td-env-score-body',
+      'score head points aria-controls at the score body');
     const scoreRowHtml = (sb.canvas._innerHTML || '');
     const rowStart = scoreRowHtml.indexOf('id="td-env-score-toggle"');
     const rowEnd = scoreRowHtml.indexOf('td-risk-card-body', rowStart);
-    t.assert(rowStart !== -1 && rowEnd !== -1
-      && scoreRowHtml.slice(rowStart, rowEnd).indexOf('td-sec-chevron') === -1,
-      'score row has no collapse chevron');
+    const rowHtml = scoreRowHtml.slice(rowStart, rowEnd);
+    t.assert(rowStart !== -1 && rowEnd !== -1 && rowHtml.indexOf('br-card-toggle') !== -1,
+      'score head carries the canonical .br-card-toggle');
+    t.assert(rowHtml.indexOf('data-wam-expand="Score"') !== -1
+      && rowHtml.indexOf('wam-expand-ico') !== -1,
+      'score head carries the canonical ⛶ expand control (data-wam-expand="Score")');
+    t.assert(rowHtml.indexOf('td-sec-chevron') === -1,
+      'score head grows no bespoke chevron — the canonical controls are the affordances');
+    // …and the head is WIRED by the render pass, not merely marked up: the
+    // handler is what makes the affordance real, so a markup-only change would
+    // fail here.
+    t.assert(toggleHdr && toggleHdr._clickHandlers && toggleHdr._clickHandlers.click
+      && toggleHdr._clickHandlers.click.length > 0,
+      'the score head is wired as the collapse/expand toggle by the render pass');
+    if (toggleHdr && toggleHdr._clickHandlers && toggleHdr._clickHandlers.click
+        && toggleHdr._clickHandlers.click.length > 0) {
+      const tapHead = { target: { closest: function () { return null; } } };
+      toggleHdr._clickHandlers.click[0](tapHead);
+      t.assert(scoreCard.classList.contains('collapsed'),
+        'tapping the score head collapses the card');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'false',
+        '…and aria-expanded says collapsed (the head cannot disagree with the card)');
+      toggleHdr._clickHandlers.click[0](tapHead);
+      t.assert(!scoreCard.classList.contains('collapsed'),
+        '…and a second tap expands it again');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'true',
+        '…with aria-expanded back to true');
+    }
   });
 
   // Group 15b3 — the five BANDS (user request 2026-09: "create a mockup v2 of
@@ -16609,14 +16635,25 @@ async function runTests() {
       '…and that icon is defined in the one registry (chrome icons are SVG, never a glyph)');
     t.assert(stateSrc.indexOf('id="td-env-refresh-btn"') === -1,
       'the id is NOT the retired body ↻ — two stale probes still look that name up');
-    // It is a SEPARATE button from the forecast opener, not a relabelled one:
+    // It is a SEPARATE button from the full-view opener, not a relabelled one:
     // both exist, in that order, and each keeps its own action.
     const headBlock = stateSrc.slice(stateSrc.indexOf('td-env-head-refresh"'),
       stateSrc.indexOf('td-env-forecast-btn"'));
     t.assert(headBlock !== '' && /_tdEnvDoRefresh|_tdEnv|button/.test(headBlock),
-      'the refresh control and the ⛅ forecast opener are two distinct buttons in the head');
-    t.assert(/id="td-env-forecast-btn"[^>]*>⛅</.test(stateSrc),
-      'the ⛅ button still opens the Forecast full panel (it is not a refresh in disguise)');
+      'the refresh control and the full-view opener are two distinct buttons in the head');
+    // User request 2026-10: the opener wears the CANONICAL widget-chrome ⛶
+    // (.wam-expand + .wam-expand-ico), not the ⛅ emoji it used to carry — the
+    // action is unchanged and the historical id/class stay (the CSS + the one
+    // handler are keyed on them).
+    t.assert(/id="td-env-forecast-btn"[^>]*class="wam-expand td-env-forecast-btn"|class="wam-expand td-env-forecast-btn"[^>]*id="td-env-forecast-btn"/.test(stateSrc)
+      && /id="td-env-forecast-btn"[^>]*>[\s\S]{0,120}?class="wam-expand-ico">⛶</.test(stateSrc),
+      'the head opener is the canonical ⛶ (.wam-expand), and it still owns the Forecast full view');
+    t.assert(/id="td-env-forecast-btn"[^>]*>⛅</.test(stateSrc) === false,
+      'the ⛅ glyph is gone from the head opener (replaced by the canonical ⛶)');
+    // The head now closes with the shared collapse control instead of a bare
+    // chevron span (user request).
+    t.assert(/aria-label="Show or hide conditions"[^>]*>▾</.test(stateSrc),
+      'the conditions head carries the canonical .br-card-toggle');
 
     // (b) The wiring: ONE action behind a second entrance, and the wiring owns
     //     neither the visibility nor the ability of the control it serves.
