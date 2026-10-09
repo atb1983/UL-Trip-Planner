@@ -131,6 +131,12 @@
       '.gid-pop .gid-tax { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
       '.gid-pop .gid-badge { display:inline-flex; align-items:center; gap:4px; font-size:8.5px; font-weight:800; letter-spacing:0.2px; padding:3px 8px; border-radius:99px; border:1px solid; white-space:nowrap; } ' +
       '.gid-pop .gid-badge-sub { background:rgba(255,255,255,0.06); color:var(--text-secondary,#cbd5e1); border-color:rgba(255,255,255,0.16); } ' +
+      // Counts-As pill in the detail popover (user request: item detail popover
+      // should show the item type: worn / carry / consumable). Same vocabulary as
+      // the pack row's toggle, shared from countsAsPill so the two cannot drift.
+      '.gid-pop .gid-badge-counts-as.is-worn { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.35); } ' +
+      '.gid-pop .gid-badge-counts-as.gp-worn-toggle--cons { background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); } ' +
+      '.gid-pop .gid-badge-counts-as.gp-worn-toggle--carry { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +
       // Meta row: activity/reason on the left, the WEIGHT right-aligned in a
       // bigger display font — fills the popover width instead of a
       // left-hugging text column (user: "all the details text seem to be

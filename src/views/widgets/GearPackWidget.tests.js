@@ -16491,7 +16491,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    border box minus the borders minus the ~20px horizontal scrollbar, so
     //    the padding is asymmetric and the negative margin is what keeps the
     //    strip exactly as tall on screen as it was before.
-    t.assert(/\.gp-category-tabs \{[^}]*padding:20px 3px 30px; margin:-22px 0; overflow-x:auto;/.test(mjsSrc),
+    t.assert(/\.gp-category-tabs \{[^}]*padding:10px 3px 14px; margin:-14px 0; overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip gives its scroll port room for the expander');
 
     // 3b. Horizontal ONLY (user report: the strip scrolled vertically as

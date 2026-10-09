@@ -3967,9 +3967,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
       var _hydManualPack = _readHydrationPackMode() === 'MANUAL';
       var _hydChecklist = _getPackedState() || {};
+      var _hydChecklistNorm = {};
+      for (var _hck in _hydChecklist) {
+        if (Object.prototype.hasOwnProperty.call(_hydChecklist, _hck)) {
+          _hydChecklistNorm[_normGearName(_hck)] = true;
+        }
+      }
       for (var hri = 0; hri < _hydRows.length; hri++) {
         var hr = _hydRows[hri];
-        if (_hydManualPack && _hydChecklist[hr.name] === undefined) continue;
+        if (_hydManualPack && !_hydChecklistNorm[_normGearName(hr.name)]) {
+          // In MANUAL mode the user owns the list, so a derived row renders only
+          // once it is IN the checklist. Check the normalized name so a row packed
+          // under a different spelling (stale keys, user-edited amount) still
+          // renders — the row the list drew and the row the checklist carries are
+          // the same thing even when their spellings diverged.
+          continue;
+        }
         hr._name = hr.name;
         // NO layer forcing here. It used to pin every derived row to
         // LAYERS.food purely so all three shared ONE section, and that one
@@ -6578,7 +6591,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // instead of the flat black wash. overflow-y is stated `hidden`:
       // horizontal scrolling only, by contract (the asymmetric port padding
       // above already keeps the 44px tap expander unclipped).
-      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), rgba(30,41,59,0.78); border:1px solid rgba(255,255,255,0.1); box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.25); border-radius:10px; padding:20px 3px 30px; margin:-22px 0; overflow-x:auto; overflow-y:hidden; } ' +
+      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), rgba(30,41,59,0.78); border:1px solid rgba(255,255,255,0.1); box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.25); border-radius:10px; padding:10px 3px 14px; margin:-14px 0; overflow-x:auto; overflow-y:hidden; } ' +
       '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
