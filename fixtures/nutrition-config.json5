@@ -13,8 +13,14 @@
 //    (kg) and searchAct (activity name), the engine splits time, picks a
 //    rate profile, then multiplies by heat (envMult) and crew count.
 //
-//    1. activeHrs / restHrs — see `duration` block below for the three
-//       branches (≤ 6h  / 6–18h  / ≥ 18h).
+//    1. activeHrs / restHrs — see `duration` block below. A trip that states
+//       its length in DAYS (> 1) is walked per day: the first and last day are
+//       part-day (tripEdgeDayActiveHrs walking hours), the days between are
+//       full days (overnightActiveHrsPerDay walking + overnightRestHrsPerDay
+//       resting). Every counted day is a 24h clock, because nobody walks 24h —
+//       a trip days long is NOT one 12h outing, which is what the callers used
+//       to collapse it into. A single-day outing keeps the two branches below
+//       (≤ 6h / 6–18h), so a day hike's numbers are unchanged.
 //
 //    2. intensityType — keyword match in `searchAct`:
 //         "run" or "cycl"  ⇒  aerobic
@@ -60,18 +66,29 @@
 {
 
   // ---- DURATION → active/rest hours distribution -----------------------
-  // The trip-window-length thresholds below steer which formula branch uses
-  // the {overnightActiveHrsPerDay, overnightRestHrsPerDay} values below.
-  //   durationHours ≤ duration.quickWindowMaxHrs        (≤ this)  ⇒ short trip
+  // A SINGLE-DAY outing is bounded by the two thresholds below:
+  //   durationHours ≤ duration.quickWindowMaxHrs        (≤ this)  ⇒ short outing
   //   durationHours <  duration.dayWindowMaxHrs         (> above, < this) ⇒ day trip
-  //   durationHours ≥ duration.dayWindowMaxHrs         (≥ this)  ⇒ multi-day
+  //
+  // A trip that states its length in DAYS (an overnight or a multi-day trip)
+  // does NOT use those thresholds, and does not use its hours at all: the day
+  // count comes from the draft and every day is a full 24h clock. The first and
+  // last day are part-day (you walk in / walk out); the days between are full.
+  //   day 1 and the last day ⇒ tripEdgeDayActiveHrs walking,
+  //                            overnightRestHrsPerDay + (overnightActiveHrsPerDay
+  //                            − tripEdgeDayActiveHrs) resting (same 24h clock)
+  //   a day in between       ⇒ overnightActiveHrsPerDay walking,
+  //                            overnightRestHrsPerDay resting (10 + 14 = 24h)
+  // A 2-day trip is two part-days; a 1-day trip is a single-day outing and uses
+  // the branches above, so a day hike's numbers are unchanged.
   duration: {
-    quickWindowMaxHrs:          6,    // boundary: short-trip vs. day-trip branch
+    quickWindowMaxHrs:          6,    // boundary: short outing vs. day trip (hours)
     quickWindowActiveOffsetHrs: 1,    // active = max(1, dur − offset)
-    dayWindowMaxHrs:            18,   // boundary: day-trip vs. multi-day branch
+    dayWindowMaxHrs:            18,   // boundary: day trip vs. multi-day (hours)
     dayWindowActiveMaxHrs:      10,   // cap on `activeHrs` for a day trip
-    overnightActiveHrsPerDay:   10,   // multi-day: active hours per 24h segment
-    overnightRestHrsPerDay:     14,   // multi-day: rest hours per 24h segment
+    overnightActiveHrsPerDay:   10,   // multi-day: walking hours per 24h day
+    overnightRestHrsPerDay:     14,   // multi-day: resting hours per 24h day
+    tripEdgeDayActiveHrs:       8,    // first/last day: walking hours (part-day)
   },
 
   // ---- INTENSITY → rate profile ----------------------------------------

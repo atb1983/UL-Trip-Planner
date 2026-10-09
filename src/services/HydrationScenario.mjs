@@ -219,6 +219,77 @@ function normalizeScenario(draft) {
 }
 
 /**
+ * A numeric config value, or `fallback` when it is absent OR unusable.
+ * `Number(null)` is 0 and `isFinite(0)` is true, so a config field set to null
+ * (or to an empty string) would otherwise read as a real ZERO — a multi-day
+ * trip with no walking hours, or one with no rest.
+ */
+function _hours(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  var n = Number(value);
+  return isFinite(n) ? n : fallback;
+}
+
+/**
+ * The trip's day count when the INPUT states one, else 0.
+ *
+ * Only an explicit day count engages the day model: a scenario built by the
+ * interactive planner states HOURS (one outing), and inferring "2 days" from a
+ * 12h window would restructure every day-trip estimate in the app. The draft
+ * owns the trip's length (`tripDayCount`) and hands it over as `resupplyDays`.
+ */
+function _statedTripDays(input) {
+  var days = toNumber(input && input.resupplyDays, 0);
+  return days > 0 ? Math.round(days) : 0;
+}
+
+/**
+ * Split a trip into walking hours and resting hours.
+ *
+ * TWO models, chosen by whether the input states a day count:
+ *
+ *   • Single outing (no stated day count, or one day) — the duration IS the
+ *     window, bounded as it always was: ≤ quickWindowMaxHrs walks all but the
+ *     offset, a longer day walks at most dayWindowActiveMaxHrs and rests the
+ *     rest.
+ *
+ *   • Overnight / multi-day (days ≥ 2) — a trip that is days long is NOT one
+ *     long outing: nobody walks 24h, and the plan has to carry the rest/night
+ *     hours too. Every counted day is a 24h clock: the first and last day are
+ *     part-days (`tripEdgeDayActiveHrs` walking, the remainder resting), the
+ *     days between walk `overnightActiveHrsPerDay` and rest
+ *     `overnightRestHrsPerDay`. The config has always specified this branch;
+ *     before it existed, a 7-day draft was mapped to 12 hours and a week-long
+ *     trip was planned as a single day.
+ */
+function _durationSplit(dur, durationHours, statedDays) {
+  dur = dur || {};
+  if (!(statedDays >= 2)) {
+    if (durationHours <= _hours(dur.quickWindowMaxHrs, 6)) {
+      return {
+        activeHours: Math.max(1, durationHours - _hours(dur.quickWindowActiveOffsetHrs, 1)),
+        restHours: 0,
+        days: 1
+      };
+    }
+    var dayActive = Math.min(durationHours, _hours(dur.dayWindowActiveMaxHrs, 10));
+    return { activeHours: dayActive, restHours: Math.max(0, durationHours - dayActive), days: 1 };
+  }
+  var fullActive = Math.max(0, _hours(dur.overnightActiveHrsPerDay, 10));
+  var fullRest = Math.max(0, _hours(dur.overnightRestHrsPerDay, 14));
+  // An edge day never walks MORE than a full day; the hours it does not walk it
+  // rests, so both kinds of day still add up to the same 24h clock.
+  var edgeActive = clamp(_hours(dur.tripEdgeDayActiveHrs, 8), 0, fullActive);
+  var edgeRest = fullRest + (fullActive - edgeActive);
+  var interior = Math.max(0, statedDays - 2);
+  return {
+    activeHours: edgeActive * 2 + fullActive * interior,
+    restHours: edgeRest * 2 + fullRest * interior,
+    days: statedDays
+  };
+}
+
+/**
  * Calculate a realistic outing, not a 24-hour hiking day.
  * Rates are ml/kg/hour and kcal/kg/hour. The output is deliberately bounded
  * at 12 hours and flags unusually high per-hour water requests instead of
@@ -235,23 +306,15 @@ function calculateScenario(input) {
   var rates = config && config.intensity && config.intensity.rates && config.intensity.rates[activity.profile];
   var human = config && config.human || {};
   var dog = config && config.dog || {};
-  var durationConfig = config && config.duration || {
-    quickWindowMaxHrs: 6,
-    quickWindowActiveOffsetHrs: 1,
-    dayWindowActiveMaxHrs: 10
-  };
+  var durationConfig = (config && config.duration) || {};
   var consumables = config && config.consumables || {};
-  if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, warning: 'Nutrition configuration is unavailable.' };
+  if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, tripDays: 1, warning: 'Nutrition configuration is unavailable.' };
   var temperatureMultiplier = _environmentMultiplier(temperature.tempC, config);
-  var activeHours;
-  var restHours;
-  if (scenario.duration <= durationConfig.quickWindowMaxHrs) {
-    activeHours = Math.max(1, scenario.duration - durationConfig.quickWindowActiveOffsetHrs);
-    restHours = 0;
-  } else {
-    activeHours = Math.min(scenario.duration, durationConfig.dayWindowActiveMaxHrs);
-    restHours = Math.max(0, scenario.duration - activeHours);
-  }
+  // The trip's real shape: a single outing keys off its HOURS, an overnight or
+  // multi-day trip off its DAYS (see _durationSplit).
+  var split = _durationSplit(durationConfig, scenario.duration, _statedTripDays(input));
+  var activeHours = split.activeHours;
+  var restHours = split.restHours;
   var people = [{ id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍' }];
   var pets = [];
   (scenario.participants || []).forEach(function (member) {
@@ -266,17 +329,28 @@ function calculateScenario(input) {
     if (clean.type === 'pet') pets.push(clean); else people.push(clean);
   });
 
+  // Per MEMBER as well as per species: the card states what each person and each
+  // animal needs ("per person" is what a group actually packs against), while
+  // the totals below stay the authoritative aggregate.
   var humanWater = 0;
   var humanCalories = 0;
   people.forEach(function (member) {
-    humanWater += ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
-    humanCalories += (rates.hCR * intensity.multiplier * member.weight * activeHours) + (human.restCal * member.weight * restHours);
+    var w = ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    var c = (rates.hCR * intensity.multiplier * member.weight * activeHours) + (human.restCal * member.weight * restHours);
+    member.waterL = Math.round(w * 10) / 10;
+    member.calories = Math.round(c);
+    humanWater += w;
+    humanCalories += c;
   });
   var petWater = 0;
   var petCalories = 0;
   pets.forEach(function (member) {
-    petWater += ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
-    petCalories += (rates.dCR * intensity.multiplier * member.weight * activeHours) + (dog.restCal * member.weight * restHours);
+    var pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    var pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (dog.restCal * member.weight * restHours);
+    member.waterL = Math.round(pw * 10) / 10;
+    member.calories = Math.round(pc);
+    petWater += pw;
+    petCalories += pc;
   });
 
   humanWater = Math.round(humanWater * 10) / 10;
@@ -285,13 +359,18 @@ function calculateScenario(input) {
   petCalories = Math.round(petCalories / 25) * 25;
   var totalWater = Math.round((humanWater + petWater) * 10) / 10;
   var totalCalories = humanCalories + petCalories;
-  var waterRate = totalWater / scenario.duration;
+  // The "per hour" figures divide by the trip's own clock: a day outing by its
+  // hours (unchanged), a multi-day trip by the hours it actually covers — not by
+  // the day's 12h window, which would report a week of demand as one day's rate.
+  var rateHours = split.days >= 2 ? (activeHours + restHours) : scenario.duration;
+  if (!(rateHours > 0)) rateHours = scenario.duration;
+  var waterRate = totalWater / rateHours;
   var electrolyteConfig = config.electrolyte || {};
   var tabsPerLiter = temperatureMultiplier >= electrolyteConfig.intenseHeatEnvMult ? electrolyteConfig.intenseHeatTabsPerL : electrolyteConfig.normalTabsPerL;
   var electrolytes = Math.ceil(humanWater * tabsPerLiter);
   var foodKg = Math.round((totalCalories / (Number(consumables.kcalPerKg) || 4000)) * 100) / 100;
   var protein = Math.round(((humanCalories * 0.15) / 4) / 5) * 5;
-  var perPersonWaterRate = humanWater / people.length / scenario.duration;
+  var perPersonWaterRate = humanWater / people.length / rateHours;
   var warning = perPersonWaterRate > 1 ? 'This scenario is demanding: spread fluids steadily and follow local heat, altitude, and medical guidance.' : '';
 
   // Resupply planning: the trip's legs and where the user must gather more
@@ -364,6 +443,11 @@ function calculateScenario(input) {
     electrolytes: electrolytes,
     foodKg: foodKg,
     protein: protein,
+    // The trip's shape, so a surface can say "7 days" instead of showing the
+    // day window (12h) as though it were the trip.
+    tripDays: split.days,
+    activeHours: Math.round(activeHours * 10) / 10,
+    restHours: Math.round(restHours * 10) / 10,
     warning: warning,
     resupply: {
       numLegs: numLegs,
@@ -642,22 +726,69 @@ function readTripDraftScenario() {
 }
 
 /**
+ * The consumables split by species — the humans' share and the animals' share
+ * of the same totals.
+ *
+ * ONE owner for this arithmetic, because the pack's AUTO rows depend on it:
+ * `totalWater` and `foodKg` are the HUMAN + PET aggregate, so deriving the
+ * human rows from them and then adding pet rows would carry the animals' share
+ * twice. The food split is proportional — `foodKg` is one kcal total over one
+ * density, so the parts divide by the same ratio and always add back up to it.
+ *
+ * An explicit `humanWater` / `humanFoodKg` on the result WINS over the
+ * proportional split: that is how the pack's MANUAL steppers adjust the human
+ * rows while the animals' rows stay computed.
+ */
+function splitConsumables(result) {
+  result = result || {};
+  var totalWater = toNumber(result.totalWater, 0);
+  var totalFoodKg = toNumber(result.foodKg, 0);
+  var humanWaterL = (typeof result.humanWater === 'number' && isFinite(result.humanWater))
+    ? result.humanWater
+    : totalWater;
+  var totalKcal = toNumber(result.totalCalories, 0);
+  var humanFoodKg;
+  if (typeof result.humanFoodKg === 'number' && isFinite(result.humanFoodKg)) {
+    humanFoodKg = result.humanFoodKg;
+  } else if (totalKcal > 0 && typeof result.humanCalories === 'number' && isFinite(result.humanCalories)) {
+    humanFoodKg = totalFoodKg * (result.humanCalories / totalKcal);
+  } else {
+    humanFoodKg = totalFoodKg;
+  }
+  humanWaterL = clamp(humanWaterL, 0, Math.max(0, totalWater));
+  humanFoodKg = clamp(humanFoodKg, 0, Math.max(0, totalFoodKg));
+  return {
+    humanWaterL: Math.round(humanWaterL * 10) / 10,
+    petWaterL: Math.round((Math.max(0, totalWater) - humanWaterL) * 10) / 10,
+    humanFoodKg: Math.round(humanFoodKg * 100) / 100,
+    petFoodKg: Math.round((Math.max(0, totalFoodKg) - humanFoodKg) * 100) / 100
+  };
+}
+
+/**
  * Derive the Gear Pack's AUTO consumable rows from a scenario result —
- * Water Carry, Food Rations and Electrolyte Tabs — as plain pack items the
- * checklist renders like any other consumable row. `t(key, fallback)` is an
- * optional i18n lookup; when omitted the English fallbacks are used. The
- * returned rows carry `_derivedHydration: true` so the pack can mark them
- * AUTO and keep them out of persisted checklist storage.
+ * Water Carry, Food Rations and Electrolyte Tabs for the humans, plus Pet Water
+ * and Pet Food for the animals — as plain pack items the checklist renders like
+ * any other consumable row. `t(key, fallback)` is an optional i18n lookup; when
+ * omitted the English fallbacks are used. The returned rows carry
+ * `_derivedHydration: true` so the pack can mark them AUTO and keep them out of
+ * persisted checklist storage.
+ *
+ * Humans and animals are SEPARATE rows (`splitConsumables`): the totals include
+ * both, so a pack that listed the aggregate AND the animals would carry the
+ * animals' water and food twice. Pets file under Companion, which is where the
+ * pack already keeps their gear, so "what the dog carries" is one section.
  */
 function deriveHydrationRows(result, t) {
   t = t || function (key, fallback) { return fallback; };
   if (!result) return [];
+  var split = splitConsumables(result);
   var rows = [];
-  if (result.totalWater > 0) {
+  if (split.humanWaterL > 0) {
     rows.push({
-      name: t('widget.gearPack.waterCarry', 'Water Carry') + ' ' + result.totalWater.toFixed(1) + 'L',
+      name: t('widget.gearPack.waterCarry', 'Water Carry') + ' ' + split.humanWaterL.toFixed(1) + 'L',
       item: t('widget.gearPack.waterCarry', 'Water Carry'),
-      weight: Math.round(result.totalWater * 1000),
+      weight: Math.round(split.humanWaterL * 1000),
       category: 'Cook & Hydration',
       // Carried water is a BOTTLE role, filed under its own sub: without a
       // subcategory the row fell through to the accessory caption
@@ -669,11 +800,11 @@ function deriveHydrationRows(result, t) {
       _badge: 'auto'
     });
   }
-  if (result.foodKg > 0) {
+  if (split.humanFoodKg > 0) {
     rows.push({
-      name: t('widget.gearPack.foodRations', 'Food Rations') + ' ' + result.foodKg.toFixed(2) + 'kg',
+      name: t('widget.gearPack.foodRations', 'Food Rations') + ' ' + split.humanFoodKg.toFixed(2) + 'kg',
       item: t('widget.gearPack.foodRations', 'Food Rations'),
-      weight: Math.round(result.foodKg * 1000),
+      weight: Math.round(split.humanFoodKg * 1000),
       category: 'Cook & Hydration',
       // Plan-computed rations file under Food (the canonical Cook &
       // Hydration sub that already exists in the taxonomy) — not the
@@ -685,6 +816,8 @@ function deriveHydrationRows(result, t) {
       _badge: 'auto'
     });
   }
+  // Electrolytes are HUMAN-only (the config has no pet electrolyte rate), so
+  // this row is already the people's share and must not be split.
   if ((result.electrolytes || 0) > 0) {
     rows.push({
       name: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x' + result.electrolytes,
@@ -697,6 +830,36 @@ function deriveHydrationRows(result, t) {
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'electrolytes',
+      _badge: 'auto'
+    });
+  }
+  // The animals' own water and food, filed with their gear. ONE row each for
+  // the whole party of pets (their total), because a pack line per animal would
+  // be the per-animal backpack the plan deliberately does not model — the card
+  // names each animal individually instead.
+  if (split.petWaterL > 0) {
+    rows.push({
+      name: t('widget.gearPack.petWater', 'Pet Water') + ' ' + split.petWaterL.toFixed(1) + 'L',
+      item: t('widget.gearPack.petWater', 'Pet Water'),
+      weight: Math.round(split.petWaterL * 1000),
+      category: 'Companion',
+      subcategory: 'Companion>Dog Gear',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'petWater',
+      _badge: 'auto'
+    });
+  }
+  if (split.petFoodKg > 0) {
+    rows.push({
+      name: t('widget.gearPack.petFood', 'Pet Food') + ' ' + split.petFoodKg.toFixed(2) + 'kg',
+      item: t('widget.gearPack.petFood', 'Pet Food'),
+      weight: Math.round(split.petFoodKg * 1000),
+      category: 'Companion',
+      subcategory: 'Companion>Dog Gear',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'petFood',
       _badge: 'auto'
     });
   }
@@ -733,4 +896,4 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };

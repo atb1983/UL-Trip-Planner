@@ -3809,7 +3809,11 @@ async function runTests() {
   // that must survive: it is re-derived from the plan, with the right sub and
   // badge; the ghost was never what counted it as packed.
   await tester.group('Pack All never ghosts the derived hydration rows (no duplicate rows)', (t) => {
-    const DERIVED = ['Water Carry 1.0L', 'Electrolyte Tabs x2', 'Food Rations 0.28kg'];
+    // The plan's OWN figures, from the fixture's draft (nights:1 + overnight ⇒ a
+    // TWO-day trip: two 8h part-days on a 24h clock, so 6.7L / 11 tabs / 2.04kg).
+    // These were 1.0L / x2 / 0.28kg when the mapping collapsed every multi-day
+    // draft into a single 12h outing.
+    const DERIVED = ['Water Carry 6.7L', 'Electrolyte Tabs x11', 'Food Rations 2.04kg'];
     const countIn = (html, name) => String(html).split('data-gp-item="' + name + '"').length - 1;
     const sb = buildSandbox({
       noLastApiResult: true,
@@ -3876,7 +3880,7 @@ async function runTests() {
     }
     // The twin would be a second row WITHOUT the derived marker — assert on
     // the row's own class so an unrelated missing row elsewhere cannot mask it.
-    const twinRe = /<div class="gp-item gp-item-missing[^"]*" data-gp-item="(Water Carry 1\.0L|Electrolyte Tabs x2|Food Rations 0\.28kg)"/g;
+    const twinRe = /<div class="gp-item gp-item-missing[^"]*" data-gp-item="(Water Carry 6\.7L|Electrolyte Tabs x11|Food Rations 2\.04kg)"/g;
     t.assert(!(twinRe.test(after)),
       'no NOT-IN-CLOSET ghost row stands in for a derived row after Pack All');
   });
@@ -13477,8 +13481,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
       'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
-      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true }),
-      'td_gear_used_state': JSON.stringify({ 'water carry 1.0l': false }),
+      // The plan's own row names for THAT draft (a 2-day overnight trip ⇒ 6.7L
+      // and 11 tabs), which is what the checklist holds once the user packs
+      // them — the names moved when the day model landed.
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 6.7L': true, 'Electrolyte Tabs x11': true }),
+      'td_gear_used_state': JSON.stringify({ 'water carry 6.7l': false }),
     };
 
     // (a) The Active Trip summary card. No plan and an empty closet, so the
@@ -13524,7 +13531,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sumSb.sandbox.window.mountGearPackWidget(sumSlot);
     const sumHtml = sumSlot._innerHTML;
     const overlay = sumHtml.slice(sumHtml.indexOf('data-gp-summary-overlay'));
-    t.assert(overlay.indexOf('Water Carry 1.0L') !== -1 && overlay.indexOf('Electrolyte Tabs x2') !== -1,
+    t.assert(overlay.indexOf('Water Carry 6.7L') !== -1 && overlay.indexOf('Electrolyte Tabs x11') !== -1,
       'the Packed Items Summary lists the packed derived rows');
     t.assert(overlay.indexOf('Hydration / Nutrition') !== -1,
       '…wearing the renamed plan badge');
@@ -13544,7 +13551,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const dwMain = dwOv ? dwOv.querySelector('[data-gp-em-main]') : null;
     const dwHtml = String((dwMain && dwMain._innerHTML) || '');
     t.assert(!!dwMain, 'the edit modal mounted its main canvas');
-    t.assert(dwHtml.indexOf('data-gp-dw-row="Water Carry 1.0L"') !== -1,
+    t.assert(dwHtml.indexOf('data-gp-dw-row="Water Carry 6.7L"') !== -1,
       'the dead-weight audit LISTS the derived row the user flagged unused');
     t.assert(dwHtml.indexOf('Hydration / Nutrition') !== -1,
       '…carrying the plan badge, so the reader can tell where that row came from');

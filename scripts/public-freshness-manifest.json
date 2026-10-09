@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "de88726989ffa1a6",
+      "dest": "d263370cd9b7a2e3",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -20,7 +20,7 @@
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
         "fixtures/gear-optimizer-engine.json5": "9e1f77eba3b14943",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
-        "fixtures/nutrition-config.json5": "fbe5909998a94861",
+        "fixtures/nutrition-config.json5": "37b244ada8eef5a3",
         "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
@@ -226,7 +226,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "91badc5b40bc3821",
+        "src/utils/ver.html": "c4ea96b8ee3695b1",
         "src/views/ActiveTripView.html": "b4725cd2fb018e18",
         "src/views/ActiveTripView.mjs": "46c6b55fea4cc864",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -249,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "128b303165255c37",
+      "dest": "01af269770145df3",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -257,14 +257,14 @@
     "public/modals.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a363fd3528e85e11",
+      "dest": "43c193c9863b0ced",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
         "fixtures/gear-optimizer-engine.json5": "9e1f77eba3b14943",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
-        "fixtures/nutrition-config.json5": "fbe5909998a94861",
+        "fixtures/nutrition-config.json5": "37b244ada8eef5a3",
         "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
@@ -275,14 +275,14 @@
     "public/environment.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b1fe435c28af3cda",
+      "dest": "060df3ae17b68140",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
         "fixtures/gear-optimizer-engine.json5": "9e1f77eba3b14943",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
-        "fixtures/nutrition-config.json5": "fbe5909998a94861",
+        "fixtures/nutrition-config.json5": "37b244ada8eef5a3",
         "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
@@ -293,14 +293,14 @@
     "public/import-dialog.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "87757619130b734e",
+      "dest": "aed0547e0600b49c",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
         "fixtures/gear-optimizer-engine.json5": "9e1f77eba3b14943",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
-        "fixtures/nutrition-config.json5": "fbe5909998a94861",
+        "fixtures/nutrition-config.json5": "37b244ada8eef5a3",
         "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "e9551f266cdd0e6d",
+      "dest": "6e978ca3e6fff80f",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

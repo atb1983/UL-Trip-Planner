@@ -40,6 +40,18 @@ const NUTRITION_CONFIG = {
     { tempC: 28, envMult: 1.3, exclusive: false },
     { tempC: 25, envMult: 1.1, exclusive: true }
   ] },
+  // The day-distribution block as the fixture ships it. The engine falls back to
+  // the same numbers when a config omits it, so declaring it here keeps these
+  // tests honest about the values the shipped app actually plans with.
+  duration: {
+    quickWindowMaxHrs: 6,
+    quickWindowActiveOffsetHrs: 1,
+    dayWindowMaxHrs: 18,
+    dayWindowActiveMaxHrs: 10,
+    overnightActiveHrsPerDay: 10,
+    overnightRestHrsPerDay: 14,
+    tripEdgeDayActiveHrs: 8
+  },
   electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
   human: { restWater: 0.6, restCal: 1 },
   dog: { restWater: 0.9, restCal: 1.6 },
@@ -172,6 +184,117 @@ function assert(condition, message) {
     'a canonical grade maps onto the scenario vocabulary');
 })();
 
+// ── The day model (overnight / multi-day trips) ─────────────────────────────
+// A trip that states its LENGTH in DAYS is walked per day: part-day edges
+// (tripEdgeDayActiveHrs), full days between (overnightActiveHrsPerDay walking +
+// overnightRestHrsPerDay resting), each a 24h clock. Nobody walks 24h, and a
+// week's water and food are NOT one 12h outing — which is what the mapping used
+// to collapse every multi-day draft into, because the scenario vocabulary caps
+// its hours at 12.
+(function overnightTripsAreWalkedPerDay() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const calc = (draft) => sandbox.calculateScenario(sandbox.tripDraftScenario(draft));
+
+  // A DAY HIKE is untouched: 8h of walking, no rest hours, one day, 2.7L.
+  const day = calc({ durationDays: 1, activity: 'hike' });
+  assert(day.tripDays === 1, 'a one-day draft is one day (got ' + day.tripDays + ')');
+  assert(day.activeHours === 8 && day.restHours === 0,
+    'a day hike walks its 8h window and rests none of it (got ' + day.activeHours + 'h + ' + day.restHours + 'h)');
+  assert(day.totalWater === 2.7 && day.totalCalories === 3000,
+    'and its numbers are the planner-parity ones (got ' + day.totalWater + 'L / ' + day.totalCalories + ' kcal)');
+
+  // In-trip: an overnight trip is TWO days, and BOTH are part-days (walk in,
+  // walk out) on a full 24h clock — 16h walking, 32h resting.
+  const twoDays = calc({ durationDays: 2, activity: 'hike', durationSource: 'overnight' });
+  assert(twoDays.tripDays === 2, 'an overnight trip is two days (got ' + twoDays.tripDays + ')');
+  assert(twoDays.activeHours === 16 && twoDays.restHours === 32,
+    'two part-days: 8h walking and 16h resting each (got ' + twoDays.activeHours + 'h + ' + twoDays.restHours + 'h)');
+
+  // Three days: part-day + FULL day (10 walking / 14 resting) + part-day.
+  const threeDays = calc({ durationDays: 3, activity: 'hike' });
+  assert(threeDays.tripDays === 3, 'three days states three days');
+  assert(threeDays.activeHours === 26 && threeDays.restHours === 46,
+    'three days = 8 + 10 + 8 walking and 16 + 14 + 16 resting (got ' + threeDays.activeHours + 'h + ' + threeDays.restHours + 'h)');
+
+  // The whole point of the model: totals scale with the TRIP, and the rest/night
+  // hours are carried too. Before it, 2 days, 3 days and 7 days all read the
+  // same 3.5L / 3,900 kcal — one outing — while the resupply plan divided that
+  // single day across the trip's real length.
+  assert(day.totalWater < twoDays.totalWater && twoDays.totalWater < threeDays.totalWater,
+    'water grows with the trip (' + [day.totalWater, twoDays.totalWater, threeDays.totalWater].join(' / ') + ')');
+  assert(twoDays.totalWater === 6.7 && threeDays.totalWater === 10.7,
+    'two days is 6.7L and three days 10.7L (got ' + twoDays.totalWater + ' / ' + threeDays.totalWater + ')');
+  assert(day.totalCalories < twoDays.totalCalories && twoDays.totalCalories < threeDays.totalCalories,
+    'calories grow with the trip too');
+  assert(threeDays.totalCalories === 12850,
+    'three days is 12,850 kcal — about 4,300 a day, which is a backpacking day, not a day hike (got '
+    + threeDays.totalCalories + ')');
+
+  // A week of walking is a week of demand, not one outing's.
+  const week = calc({ durationDays: 7, activity: 'hike' });
+  assert(week.tripDays === 7 && week.totalWater === 26.6,
+    '7 days is 26.6L (got ' + week.tripDays + ' days / ' + week.totalWater + 'L)');
+  assert(Math.abs((week.totalWater / 7) - 3.8) < 0.05,
+    'which is ~3.8L a day, the per-day figure the resupply legs work in (got ' + (week.totalWater / 7).toFixed(2) + ')');
+
+  // The "per hour" pace divides by the trip's own clock, not by the day window —
+  // otherwise a week of demand would report as one 12h day's rate.
+  assert(threeDays.perPersonWaterRate < 0.2,
+    'the per-hour pace is over the whole trip (got ' + threeDays.perPersonWaterRate + ')');
+  assert(threeDays.warning === '', 'and a normal multi-day hike is not flagged demanding');
+
+  // A trip of DISTINCT days: 2.5 days rounds to 3 counted days (the day count
+  // owner already ceils a fractional length — 6.59 days is 7 days out).
+  assert(calc({ durationDays: 2.5, activity: 'hike' }).tripDays === 3,
+    'a fractional length counts the days it spans');
+
+  // The interactive planner states HOURS, not days: it stays a single outing, so
+  // nothing about the sandbox simulator changes.
+  const outing = sandbox.calculateScenario({ duration: 12, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
+  assert(outing.tripDays === 1 && outing.activeHours === 10 && outing.restHours === 2,
+    'an hours-only scenario is still one outing of at most 10 walking hours (got '
+    + outing.tripDays + ' day / ' + outing.activeHours + 'h + ' + outing.restHours + 'h)');
+})();
+
+// ── Per-member figures (the "per person" readout) ───────────────────────────
+(function everyMemberCarriesItsOwnNumbers() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const result = sandbox.calculateScenario(Object.assign({}, sandbox.tripDraftScenario({ durationDays: 3, activity: 'hike' }), {
+    participants: [
+      { id: 'alex', name: 'Alex', type: 'person', weight: 80, selected: true },
+      { id: 'milo', name: 'Milo', type: 'pet', weight: 30, selected: true },
+      { id: 'rex', name: 'Rex', type: 'pet', weight: 12, selected: true },
+    ],
+  }));
+  assert(result.people.length === 2 && result.pets.length === 2,
+    'the party is two people and two animals');
+  assert(result.people.every((m) => typeof m.waterL === 'number' && typeof m.calories === 'number'),
+    'every person carries its own litre + kcal figures');
+  assert(result.pets.every((m) => typeof m.waterL === 'number' && typeof m.calories === 'number'),
+    'every animal does too');
+  assert(result.people[1].weight === 80 && result.people[1].waterL > result.people[0].waterL,
+    'the heavier person needs more (got ' + result.people[1].waterL + 'L vs ' + result.people[0].waterL + 'L)');
+  // The per-member figures are the members' own; the totals stay the aggregate.
+  const peopleWater = result.people.reduce((s, m) => s + m.waterL, 0);
+  const petWater = result.pets.reduce((s, m) => s + m.waterL, 0);
+  assert(Math.abs(peopleWater - result.humanWater) < 0.3,
+    'the people sum to the human total (' + peopleWater.toFixed(1) + ' vs ' + result.humanWater + ')');
+  assert(Math.abs(petWater - result.petWater) < 0.3,
+    'the animals sum to the pet total (' + petWater.toFixed(1) + ' vs ' + result.petWater + ')');
+  assert(Math.abs((result.humanWater + result.petWater) - result.totalWater) < 0.05,
+    'and the two totals are the headline total');
+  assert(result.electrolytes === Math.ceil(result.humanWater * 1.5),
+    'electrolytes are computed from the PEOPLE\'S water only (got ' + result.electrolytes + ')');
+  assert(result.protein === Math.round(((result.humanCalories * 0.15) / 4) / 5) * 5,
+    'and protein is a people figure too (got ' + result.protein + ')');
+})();
+
 (function deriveHydrationRows() {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
@@ -202,6 +325,57 @@ function assert(condition, message) {
     return key === 'widget.gearPack.waterCarry' ? 'Agua para llevar' : fallback;
   });
   assert(localized[0].name.indexOf('Agua para llevar') === 0, 't() lookup localizes row names');
+
+  // ── Humans and animals are SEPARATE rows ────────────────────────────────
+  // `totalWater`/`foodKg` are the aggregate, so deriving the human rows from
+  // them and then adding pet rows would carry the dog's water and food TWICE.
+  // The rows must therefore add back up to the plan's own totals, exactly.
+  const withPet = sandbox.calculateScenario({
+    duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68,
+    participants: [{ id: 'milo', name: 'Milo', type: 'pet', weight: 25, selected: true }],
+  });
+  assert(withPet.pets.length === 1 && withPet.petWater > 0, 'a selected pet contributes its own water');
+  const petRows = sandbox.deriveHydrationRows(withPet, null);
+  assert(petRows.length === 5, 'four human rows become five with an animal (water/food/tabs + pet water/food, got ' + petRows.length + ')');
+  const petWaterRow = petRows.filter((r) => r._hydKey === 'petWater')[0];
+  const petFoodRow = petRows.filter((r) => r._hydKey === 'petFood')[0];
+  assert(!!petWaterRow && !!petFoodRow, 'both pet rows derive');
+  assert(petWaterRow.category === 'Companion' && petWaterRow.subcategory === 'Companion>Dog Gear',
+    'pet water files with the animal gear (Companion>Dog Gear, got ' + petWaterRow.subcategory + ')');
+  assert(petFoodRow.category === 'Companion' && petFoodRow.subcategory === 'Companion>Dog Gear',
+    'pet food files with the animal gear');
+  assert(petWaterRow.name === 'Pet Water ' + withPet.petWater.toFixed(1) + 'L',
+    'the pet water row states the animals\' share (got ' + petWaterRow.name + ')');
+  assert(petWaterRow.weightType === 'consumable' && petWaterRow._derivedHydration === true && petWaterRow._badge === 'auto',
+    'pet rows are AUTO consumables like the human rows');
+  const waterGrams = petRows.reduce((s, r) => s + (r._hydKey === 'water' || r._hydKey === 'petWater' ? r.weight : 0), 0);
+  const foodGrams = petRows.reduce((s, r) => s + (r._hydKey === 'food' || r._hydKey === 'petFood' ? r.weight : 0), 0);
+  assert(Math.abs(waterGrams - withPet.totalWater * 1000) < 60,
+    'the rows add up to the plan\'s water, not more (rows ' + waterGrams + ' g vs plan ' + Math.round(withPet.totalWater * 1000) + ' g)');
+  assert(Math.abs(foodGrams - withPet.foodKg * 1000) < 20,
+    'the rows add up to the plan\'s food, not more (rows ' + foodGrams + ' g vs plan ' + Math.round(withPet.foodKg * 1000) + ' g)');
+  // The humans' row is the HUMANS' share — the animal is not folded into it.
+  assert(petRows[0].weight === Math.round(withPet.humanWater * 1000),
+    'Water Carry is the people\'s share (got ' + petRows[0].weight + ' g vs ' + Math.round(withPet.humanWater * 1000) + ' g)');
+  // Electrolytes stay human-only: the config defines no pet rate.
+  const tabsRow = petRows.filter((r) => r._hydKey === 'electrolytes')[0];
+  assert(tabsRow.category === 'Cook & Hydration' && tabsRow.name.indexOf('Electrolyte Tabs') === 0,
+    'electrolytes remain the people\'s row');
+  // A pet-free trip is unchanged: three rows, exactly as before.
+  const noPet = sandbox.calculateScenario({ duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
+  assert(sandbox.deriveHydrationRows(noPet, null).length === 3, 'no animals → no pet rows');
+  assert(petRows[0].name === 'Water Carry ' + noPet.humanWater.toFixed(1) + 'L',
+    'a solo trip\'s water row is its own water (unchanged behaviour)');
+
+  // An explicit human amount (the pack's MANUAL steppers) WINS over the
+  // proportional split, and the animals take the remainder of the same total —
+  // which is what makes the parts unable to sum past the plan. The widget's
+  // stepper path also keeps the aggregate in step by adding the animals' share
+  // back; that half is asserted in the widget suite.
+  const overridden = sandbox.splitConsumables(Object.assign({}, withPet, { humanWater: 1.5 }));
+  assert(overridden.humanWaterL === 1.5, 'an explicit human amount is honoured (got ' + overridden.humanWaterL + ')');
+  assert(Math.abs(overridden.humanWaterL + overridden.petWaterL - withPet.totalWater) < 0.05,
+    'and the animals take the remainder of the same total (got ' + JSON.stringify(overridden) + ')');
 
   // Resupply planning: a trip whose per-leg need exceeds carry capacity flags
   // resupply stops. The default carry capacity is 3L water / 1.5kg food per leg.
@@ -398,9 +572,15 @@ function assert(condition, message) {
   assert(derived.resupply.totalResupplyPoints === 1, 'the derived day-long leg exceeds capacity');
   assert(derived.resupply.stops.length === 0, 'a derived plan reports no user stops');
 
-  // Two tagged stops → three legs, boundaries exactly at the tags.
+  // Two tagged stops → three legs, boundaries exactly at the tags. The carry
+  // capacity is raised to 5 L so the fixture isolates the LEG LENGTH, which is
+  // what this asserts: the trip's per-day need is 6.9 L (the day model gives a
+  // 2-day trek 8h + 8h walking, not one 12h outing), so at the 3 L default every
+  // leg including the half-day ones would flag and the assertion would prove
+  // nothing. 0.5-day legs need 3.5 L (under 5), the whole-day leg 6.9 L (over).
   const tagged = empty.calculateScenario(Object.assign({}, TRIP, {
     resupplyDays: 2,
+    waterCarryCapacityL: 5,
     resupplyStops: [{ fraction: 0.25, wpId: 'wp-1' }, { fraction: 0.5, wpId: 'wp-2' }],
   }));
   assert(tagged.resupply.source === 'user', 'tagged stops make the plan the user\'s');
