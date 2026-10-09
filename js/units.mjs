@@ -18,12 +18,21 @@
  *   Units.formatDistance(metresOrKm, opts) → e.g. "14.2 km" | "8.8 mi"
  *   Units.formatElevation(metres, opts)    → e.g. "480 m" | "1,575 ft"
  *   Units.formatPace(kph, opts)            → e.g. "4.5 km/h" | "2.8 mph"
+ *   Units.formatVolume(ml, opts)           → e.g. "1.5 L" | "50.7 fl oz"
  *   Units.isMetric() / isImperial()        → booleans
  *   Units.system()                         → 'metric' | 'imperial'
  *
  * opts:
  *   { decimals, unit (override), compact (true → "14.2k"/"8.8"), noUnit }
  *   `metric`/`imperial` can be forced via the `unit` opt (tests, previews).
+ *   formatVolume adds `opts.inLitres` (input is litres, not ml).
+ *
+ * VOLUME is a second quantity on the SAME preference, not a new one: the
+ * distance-unit pref already answers "is this user metric or imperial?", and a
+ * hydration target of "1.5 L" is meaningless to a US hiker reading fl oz. It
+ * reads `pref_dist_unit` deliberately rather than inventing a second setting —
+ * two toggles that must agree are one toggle plus a bug. The WEIGHT pref stays
+ * separate (`pref_unit`, g/oz), as above.
  *
  * Change notification: dispatches a `units:changed` CustomEvent on window
  * so mounted widgets can re-render without a reload. Listener-detach is the
@@ -41,6 +50,10 @@
   var METRES_PER_KM = 1000;
   var METRES_PER_MILE = 1609.344;
   var METRES_PER_FOOT = 0.3048;
+  // US fluid ounce. NOT the imperial one (28.4131 ml): pack-size bottles a US
+  // hiker measures against are US fl oz, and the two differ by ~4% (mixing them
+  // silently inflates every volume by ~12% the other way).
+  var ML_PER_US_FLOZ = 29.5735;
 
   function _getStoredUnit() {
     try {
@@ -111,6 +124,40 @@
     return _fmtNumber(k, 1) + ' km/h';
   }
 
+  /**
+   * Volume: input is millilitres (opts.inLitres for a litre input). Returns
+   * e.g. "1.5 L" or "50.7 fl oz".
+   *
+   * US fluid ounces (29.5735 ml), NOT imperial ones (28.4131) — the pack-size
+   * bottles a US hiker measures against are US fl oz, and mixing the two puts
+   * a 12% error on every number.
+   *
+   * The thresholds mirror formatDistance/formatPace rather than inventing their
+   * own: under a litre, no decimals (a "0.5 L" target is precision enough);
+   * from a litre up, one decimal (a hydration target reads "1.5 L", not
+   * "1.53 L"). Imperial gets one decimal throughout because fl oz is a much
+   * smaller unit — 500 ml is 16.9 fl oz, and "17 fl oz" would lose the shape of
+   * the number.
+   */
+  function formatVolume(ml, opts) {
+    opts = opts || {};
+    var unit = _resolveUnit(opts.unit);
+    var baseMl = (ml == null || !isFinite(Number(ml))) ? 0 : Number(ml);
+    if (opts.inLitres) baseMl = baseMl * 1000;
+    if (unit === 'imperial') {
+      var floz = baseMl / ML_PER_US_FLOZ;
+      var decI = (typeof opts.decimals === 'number' && opts.decimals >= 0) ? opts.decimals : 1;
+      if (opts.noUnit) return _fmtNumber(floz, decI);
+      return _fmtNumber(floz, decI) + ' fl oz';
+    }
+    var litres = baseMl / 1000;
+    var decL = (typeof opts.decimals === 'number' && opts.decimals >= 0)
+      ? opts.decimals
+      : (litres < 1 ? 2 : 1);
+    if (opts.noUnit) return _fmtNumber(litres, decL);
+    return _fmtNumber(litres, decL) + ' L';
+  }
+
   function isMetric(optUnit) { return _resolveUnit(optUnit) === 'metric'; }
   function isImperial(optUnit) { return _resolveUnit(optUnit) === 'imperial'; }
   function system(optUnit) { return _resolveUnit(optUnit); }
@@ -133,6 +180,7 @@
     formatDistance: formatDistance,
     formatElevation: formatElevation,
     formatPace: formatPace,
+    formatVolume: formatVolume,
     isMetric: isMetric,
     isImperial: isImperial,
     system: system,
