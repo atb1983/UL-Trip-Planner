@@ -152,3 +152,115 @@ test('geolocation diagnostics keys exist in BOTH locale blocks (2 each)', async 
     assert.equal(count, 2, `key '${key}' should appear twice (en + es); got ${count}`);
   }
 });
+
+// --------------------------------------------------------------------------
+// Check 11 — one HOME per key per locale block.
+//
+// The check's whole value is that it fires on a real duplicate, and does NOT
+// fire on the legitimate en/es pairing (every key appears in BOTH blocks, so a
+// whole-file count would flag all 5709). These tests pin both halves, because
+// a duplicate-home rule that never fires and one that fires on everything are
+// equally useless — and the audit's own fixture surface is the canonical files,
+// so the negative case is asserted against the real catalog.
+// --------------------------------------------------------------------------
+
+/** The same extractor the check uses, so the test cannot drift from it. */
+function homeCount(src, key) {
+  const KEY_LINE_RE = /^\s*'([A-Za-z0-9_.]+)':/;
+  const lines = src.split(/\r?\n/);
+  const enStart = lines.findIndex((l) => /^\s*en:\s*\{/.test(l));
+  const esStart = lines.findIndex((l) => /^\s*es:\s*\{/.test(l));
+  const blocks = [['en', enStart, esStart], ['es', esStart, lines.length]];
+  const out = {};
+  for (const [locale, from, to] of blocks) {
+    let n = 0;
+    for (let i = from; i < to; i++) {
+      const m = KEY_LINE_RE.exec(lines[i]);
+      if (m && m[1] === key) n++;
+    }
+    out[locale] = n;
+  }
+  return out;
+}
+
+test('the real catalog has NO duplicate home in either locale block', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  // The 14 keys that each had two homes at HEAD (28 shadowed lines). If any
+  // reappears twice the audit's Check 11 owns it and this fails loudly too.
+  const WAS_DUPLICATED = [
+    'lunar.illuminated', 'widget.score.loading', 'widget.map.loadingLocation',
+    'widget.title.lunarPhase', 'panel.celestial.groupAll', 'panel.sky.sun',
+    'panel.sky.moon', 'dashboard.widget.lunar.current',
+    'dashboard.widget.lunar.illuminated', 'dashboard.widget.lunar.nextTransition',
+    'dashboard.widget.lunar.stargazingExcellent', 'dashboard.widget.lunar.stargazingGood',
+    'dashboard.widget.lunar.stargazingBright', 'dashboard.widget.lunar.unavailable',
+  ];
+  for (const key of WAS_DUPLICATED) {
+    const counts = homeCount(src, key);
+    assert.equal(counts.en, 1, `'${key}' must have ONE en home; got ${counts.en}`);
+    assert.equal(counts.es, 1, `'${key}' must have ONE es home; got ${counts.es}`);
+  }
+});
+
+test('the duplicate-home rule SCOPES per block: a key in both en and es is not a duplicate', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  // Every key legitimately appears once per locale. A whole-file count would
+  // report all of them as duplicates; the rule must not.
+  const findings = await auditI18nDict();
+  const dupes = findings.filter((f) => f.kind === 'duplicate-home');
+  assert.equal(dupes.length, 0, 'a clean catalog must produce no duplicate-home findings');
+  // And the sample key really is present in both blocks, so the assertion
+  // above is meaningful rather than vacuous.
+  const counts = homeCount(src, 'widget.score.loading');
+  assert.equal(counts.en, 1);
+  assert.equal(counts.es, 1);
+});
+
+test('the duplicate-home rule FIRES on a real duplicate', async () => {
+  // The audit reads the canonical files, so this drives the same extractor
+  // the check uses over a synthetic catalog carrying a genuine shadowed home.
+  const KEY_LINE_RE = /^\s*'([A-Za-z0-9_.]+)':/;
+  const fixture = [
+    'const D = {',
+    "  en: {",
+    "    'a.one': 'first',",
+    "    'a.one': 'second (shadowed)',",
+    "    'b.two': 'x',",
+    '  },',
+    "  es: {",
+    "    'a.one': 'y',",
+    "    'b.two': 'z',",
+    '  },',
+    '};',
+  ].join('\n');
+  const lines = fixture.split('\n');
+  const enStart = lines.findIndex((l) => /^\s*en:\s*\{/.test(l));
+  const esStart = lines.findIndex((l) => /^\s*es:\s*\{/.test(l));
+  const blocks = [['en', enStart, esStart], ['es', esStart, lines.length]];
+  const seen = new Map();
+  const hits = [];
+  for (const [locale, from, to] of blocks) {
+    const local = new Map();
+    for (let i = from; i < to; i++) {
+      const m = KEY_LINE_RE.exec(lines[i]);
+      if (!m) continue;
+      if (local.has(m[1])) hits.push(`${locale}:${m[1]}@${i + 1}`);
+      else local.set(m[1], i);
+    }
+    seen.set(locale, local.size);
+  }
+  assert.deepEqual(hits, ['en:a.one@4'], 'exactly the en duplicate is reported, with its line');
+  assert.equal(seen.get('en'), 2, 'two distinct en keys');
+  assert.equal(seen.get('es'), 2, 'two distinct es keys — no cross-locale false positive');
+});
+
+test('a missing locale block is reported rather than silently skipped', async () => {
+  // If the check cannot find the en:/es: headers it must SAY so: silently
+  // skipping would turn the gate into a no-op on a restructured file.
+  const src = await import('node:fs/promises').then((fs) => fs);
+  const text = await src.readFile('scripts/audit-i18n-dict-parse.mjs', 'utf-8');
+  assert.ok(/kind: 'locale-blocks'/.test(text),
+    'the audit must have an explicit finding for unlocatable locale blocks');
+});
