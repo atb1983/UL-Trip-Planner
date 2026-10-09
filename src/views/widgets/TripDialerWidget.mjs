@@ -254,6 +254,8 @@ var TP_CSS = ''
   + '.tp-pip-dot{width:13px;height:13px;border-radius:99px;background:#111a2e;border:2px solid var(--border-medium,rgba(255,255,255,0.2));display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;color:transparent;transition:all 0.2s}'
   + '.tp-pip.done .tp-pip-dot{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
   + '.tp-pip.current .tp-pip-dot{background:var(--accent,#06b6d4);border-color:#fff;box-shadow:0 0 8px var(--accent,#06b6d4)}'
+  + '.tp-pip.tp-pip--resupply .tp-pip-dot{box-shadow:0 0 0 2px rgba(251,191,36,0.5)}'
+  + '.tp-pip-resupply{display:inline-block;margin-left:3px;padding:0 2px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-size:8px;line-height:1}'
   + '.tp-pip-txt{font-size:9.5px;font-weight:700;color:var(--text-muted,#64748b);max-width:65px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tp-pip.current .tp-pip-txt{color:#fff;font-weight:800}'
   // Telemetry Metrics Strip
@@ -3828,17 +3830,26 @@ function mountTripDialerWidget(slotEl, props) {
     // more than one destination/waypoint — never fabricate one. The
     // destination stop carries a 🏕️ marker so the final goal reads at a
     // glance; the departed trailhead is ✓ and the next goal glows ●.
+    var wps = readTrailWaypoints(draft);
     var pips = [];
     var _stopList = (draft && Array.isArray(draft.destinations))
       ? draft.destinations.filter(function (s) { return s != null && String(s).trim() !== ''; })
       : [];
-    pips.push({ label: _draftPlaceLabel(draft, 'origin') || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done' });
+    pips.push({ label: _draftPlaceLabel(draft, 'origin') || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done', destIdx: -1, wpIdx: -1 });
     for (var s = 0; s < _stopList.length; s++) {
       var isLastStop = (s === _stopList.length - 1 && !(draft && draft.destination));
-      pips.push({ label: String(_stopList[s]), state: '', camp: isLastStop });
+      pips.push({ label: String(_stopList[s]), state: '', camp: isLastStop, destIdx: s });
     }
     if (draft && draft.destination) {
-      pips.push({ label: String(draft.destination), state: '', camp: true });
+      pips.push({ label: String(draft.destination), state: '', camp: true, destIdx: _stopList.length });
+    }
+    if (pips.length < 2) {
+      // Degenerate draft (active but no destination at all): keep a readable
+      // two-step shape (trailhead → return) rather than a single dangling pip.
+      // "Return" not "Camp" — a short waypoint-less trip (2-3h out-and-back)
+      // ends back at the trailhead; fabricating a camp would be dummy data
+      // (user request).
+      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipReturn', 'Return'), state: '', camp: false, destIdx: -1 });
     }
     if (pips.length < 2) {
       // Degenerate draft (active but no destination at all): keep a readable
@@ -3849,7 +3860,19 @@ function mountTripDialerWidget(slotEl, props) {
       pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipReturn', 'Return'), state: '', camp: false });
     }
     var _doneCount = 0;
-    var pipHtml = '';
+    var pipHtml = '';    var resupplyWpIndices = (scen && scen.resupply && Array.isArray(scen.resupply.legsNeedingResupply) && scen.resupply.legsNeedingResupply.length > 0)
+      ? scen.resupply.legsNeedingResupply.map(function (leg) { return leg.leg; })
+      : null;
+    var resupplyWpBadges = (resupplyWpIndices && resupplyWpIndices.length > 0 && wps.length > 0)
+      ? resupplyWpIndices.reduce(function (acc, legIdx) {
+          // Map each flagged leg to the waypoint that starts it (leg 1 starts at
+          // the first destination after the trailhead; a 1-stop trip has no in-
+          // trail resupply marker, the live-strip pill already covers it).
+          var wpIdx = legIdx - 1;
+          if (wpIdx >= 0 && wpIdx < wps.length) acc.push(wpIdx);
+          return acc;
+        }, [])
+      : null;
     for (var p = 0; p < pips.length; p++) {
       var pip = pips[p];
       // States: departed trailhead (✓), next goal (● glow), rest upcoming (○).
@@ -3858,9 +3881,17 @@ function mountTripDialerWidget(slotEl, props) {
       else pip.state = '';
       if (pip.state === 'done') _doneCount++;
       var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
-      pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
+      var resupplyMark = '';
+      if (pip.wpIdx != null && pip.wpIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.wpIdx) !== -1) {
+        resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.wpIdx + 1))) + '">⬡</span>';
+      }
+      if (pip.destIdx != null && pip.destIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.destIdx) !== -1) {
+        resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.destIdx + 1))) + '">⬡</span>';
+      }
+      pipHtml += '<button type="button" class="tp-pip ' + pip.state + (resupplyMark ? ' tp-pip--resupply' : '') + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}').replace('{n}', String(p + 1)).replace('{label}', pip.label) + (resupplyMark ? ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String((pip.wpIdx != null && pip.wpIdx >= 0) ? pip.wpIdx + 1 : pip.destIdx + 1))) : '')) + '">'
         + '<span class="tp-pip-dot">' + dotIco + '</span>'
-        + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span></button>';
+        + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span>'
+        + resupplyMark + '</button>';
     }
     var _fillPct = Math.round((_doneCount / pips.length) * 100);
     // Live on-trail metrics — real data when available, '—' otherwise (never
