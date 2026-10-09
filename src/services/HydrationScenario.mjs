@@ -576,6 +576,112 @@ function calculateScenario(input) {
 }
 
 /**
+ * The crew roster members who are ON a trip — the two stores the Crew editor
+ * writes (crew_explorers_list + crew_partners_list), mapped to scenario
+ * participants.
+ *
+ * ONE reader, because "who is coming" was answered in two places and they did
+ * not agree: the planner mapped the roster itself, while the real-trip mapper
+ * (`tripDraftScenario`) read `draft.participants` — a field NOTHING in the app
+ * writes — so a deployed trip with a crew of four planned for ONE person
+ * everywhere else (the Active Trip status card, the Gear Pack's Water Carry /
+ * Food Rations rows, the trip's consumables summary). The roster is the record
+ * that actually exists, so it is the one that decides the party.
+ *
+ * Excluded on purpose: the leader (`__self__`, who is "You" — the profile's own
+ * body stats are read separately) and anyone marked Away (`isActive === false`,
+ * the Crew editor's own toggle, which is how a member opts out of a trip).
+ * A member's name is returned as stored and may be ''; the caller localizes its
+ * own fallback label.
+ */
+function readCrewMembers() {
+  var out = [];
+  var keys = ['crew_explorers_list', 'crew_partners_list'];
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return out;
+  } catch (_) { return out; }
+  for (var i = 0; i < keys.length; i++) {
+    var raw = null;
+    try { raw = window.localStorage.getItem(keys[i]); } catch (_) { raw = null; }
+    if (!raw) continue;
+    var parsed = null;
+    try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+    if (!Array.isArray(parsed)) continue;
+    for (var j = 0; j < parsed.length; j++) {
+      var member = parsed[j];
+      if (!member || typeof member !== 'object') continue;
+      if (member.memberId === '__self__' || member.isActive === false) continue;
+      var isPet = member.type === 'partner';
+      var clean = {
+        id: String(member.memberId || member.name || 'member'),
+        name: String(member.name || ''),
+        type: isPet ? 'pet' : 'person',
+        weight: clamp(toNumber(member.weight, isPet ? 25 : 68), 1, 300),
+        icon: member.emoji || (isPet ? '🐾' : '🧍')
+      };
+      if (isPet) {
+        clean.lifeStage = member.lifeStage || null;
+      } else {
+        clean.height = member.height;
+        clean.age = member.age;
+        clean.sex = member.sex;
+      }
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+/**
+ * A member's stated OPTIONAL inputs as a short human list ('' when they stated
+ * nothing): '160 cm · 45 years · Female' for a person, 'Puppy' for an animal.
+ *
+ * Lives here, in the module that OWNS those fields, because two surfaces print
+ * the same sentence — the Trip Stats card and the Active Trip status card — and
+ * a private copy in each is how the two end up describing the same member
+ * differently. The translator is passed in (the `closetTagToastBody` pattern:
+ * the words live in one file while each caller keeps its own i18n bridge).
+ *
+ * @param {Object} member — a people[]/pets[] entry from calculateScenario
+ * @param {Function} t — (key, fallback) => string
+ */
+function memberStatureLabel(member, t) {
+  var tr = (typeof t === 'function') ? t : function (_k, fallback) { return fallback || ''; };
+  if (!member || typeof member !== 'object') return '';
+  var bits = [];
+  if (member.type === 'pet' || member.lifeStage) {
+    var stage = member.lifeStage;
+    if (stage === 'puppy') bits.push(tr('panel.crew.lifeStagePuppy', 'Puppy'));
+    else if (stage === 'adult') bits.push(tr('panel.crew.lifeStageAdult', 'Adult'));
+    else if (stage === 'senior') bits.push(tr('panel.crew.lifeStageSenior', 'Senior'));
+    return bits.join(' · ');
+  }
+  var height = parseFloat(member.height);
+  if (isFinite(height) && height > 0) bits.push(Math.round(height) + ' ' + tr('panel.profile.cm', 'cm'));
+  var age = parseFloat(member.age);
+  if (isFinite(age) && age > 0) bits.push(Math.round(age) + ' ' + tr('panel.profile.years', 'years'));
+  if (member.sex === 'female') bits.push(tr('panel.profile.sexFemale', 'Female'));
+  else if (member.sex === 'male') bits.push(tr('panel.profile.sexMale', 'Male'));
+  return bits.join(' · ');
+}
+
+/**
+ * The badge a member's figure deserves — '' when they stated nothing (an
+ * unanswered question keeps the standard estimate and is not nagged about),
+ * 'personalised' when their own resting rate produced the figure, and 'standard
+ * estimate' when they stated inputs the model could NOT use (Mifflin-St Jeor is
+ * an adult equation, so an under-18 keeps the average rate). The third state is
+ * the honest one: a listed age must never imply it moved the number.
+ */
+function memberEstimateBadge(member, t) {
+  var tr = (typeof t === 'function') ? t : function (_k, fallback) { return fallback || ''; };
+  if (!member || typeof member !== 'object') return '';
+  if (member.restRefined) return tr('hydration.member.personalised', 'personalised');
+  if (memberStatureLabel(member, tr)) return tr('hydration.member.standardEstimate', 'standard estimate');
+  return '';
+}
+
+/**
  * The temperature stated for "this trip" when NOTHING states one.
  *
  * It needs one owner because two surfaces used to invent their own and
@@ -798,6 +904,17 @@ function tripDraftScenario(draft, opts) {
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
   var body = readProfileBody();
   var userWeight = body.weight || toNumber(draft.userWeight, DEFAULTS.userWeight);
+  // WHO IS COMING. A draft that states its own participants is authoritative (a
+  // caller that has already resolved the party, e.g. the interactive planner
+  // with the user's ticks). Otherwise the CREW ROSTER decides — see
+  // `readCrewMembers`: the draft's `participants` field has no writer anywhere in
+  // the app, so reading only that planned every deployed trip for one person.
+  var participants = Array.isArray(draft.participants) ? draft.participants : [];
+  if (!participants.length) {
+    participants = readCrewMembers().map(function (member) {
+      return Object.assign({}, member, { selected: true });
+    });
+  }
   var scenario = normalizeScenario({
     duration: durationHrs,
     activity: activity,
@@ -809,7 +926,7 @@ function tripDraftScenario(draft, opts) {
     userHeight: body.height,
     userAge: body.age,
     userSex: body.sex,
-    participants: draft.participants
+    participants: participants
   });
   // The resupply plan's two inputs ride the mapped scenario so EVERY existing
   // consumer (both hydration surfaces, the Gear Pack's derived rows, the Trip
@@ -1019,4 +1136,4 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };

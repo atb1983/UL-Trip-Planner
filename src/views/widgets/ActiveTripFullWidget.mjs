@@ -26,6 +26,10 @@
 // GearCategoryFullWidget (which already imports Core).
 import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
+// The shared wording for a member's stated optional inputs and whether their own
+// resting rate produced the figure (see the service) — the Trip Stats card
+// prints the same sentence about the same member.
+import { memberStatureLabel, memberEstimateBadge } from '/js/services/HydrationScenario.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
@@ -579,9 +583,55 @@ function _getHydrationSummary(draft) {
       pace: r.perPersonWaterRate,
       kcal: r.totalCalories,
       electrolytes: r.electrolytes,
-      foodKg: r.foodKg
+      foodKg: r.foodKg,
+      // WHO the totals are for. The chips above answer "how much", and on a
+      // trip with crew or an animal the plan also has to answer "whose share" —
+      // which is the same people[]/pets[] the planner and the pack rows read,
+      // each carrying that member's own optional stature and refined flag.
+      people: Array.isArray(r.people) ? r.people : [],
+      pets: Array.isArray(r.pets) ? r.pets : [],
+      tripDays: r.tripDays
     };
   } catch (_) { return null; }
+}
+
+/**
+ * The per-member half of the status card: each person and animal with their own
+ * litres and kcal, the optional inputs behind a refined figure, and the badge
+ * that says whether those inputs were the ones used.
+ *
+ * A solo trip is fully described by the totals, so this renders only for a party
+ * of two or more — the same rule the planner's own breakdown uses. The words
+ * come from the service that owns those fields (`memberStatureLabel` /
+ * `memberEstimateBadge`), so this card and the Trip Stats card cannot end up
+ * describing the same member differently.
+ */
+function _hydrationMembersHtml(hydr) {
+  if (!hydr) return '';
+  var members = (hydr.people || []).concat(hydr.pets || []);
+  if (members.length < 2) return '';
+  var rows = '';
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    if (!m || typeof m.waterL !== 'number') continue;
+    var stated = memberStatureLabel(m, _t);
+    var badge = memberEstimateBadge(m, _t);
+    var chip = badge
+      ? '<span class="atf-hydr-chip' + (m.restRefined ? ' atf-hydr-chip--on' : '') + '">' + _esc(badge) + '</span>'
+      : '';
+    rows += '<div class="atf-hydr-mbr" role="listitem">'
+      + '<span class="atf-hydr-i" aria-hidden="true">' + _esc(m.icon || (m.type === 'pet' ? '\u{1F43E}' : '\u{1F9CD}')) + '</span>'
+      + '<span class="atf-hydr-main">'
+      + '<span class="atf-hydr-name">' + _esc(m.name || '') + '</span>'
+      + (stated ? '<span class="atf-hydr-sub">' + _esc(stated) + ' ' + chip + '</span>'
+        : (chip ? '<span class="atf-hydr-sub">' + chip + '</span>' : ''))
+      + '</span>'
+      + '<span class="atf-hydr-val">' + m.waterL.toFixed(1) + ' L · ' + Math.round(m.calories || 0).toLocaleString() + ' kcal</span>'
+      + '</div>';
+  }
+  if (!rows) return '';
+  return '<div class="atf-hydr-members" role="list" aria-label="' + _esc(_t('widget.activeTrip.status.perMemberAria', 'Water and food per member')) + '">'
+    + rows + '</div>';
 }
 
 // Activity display label for the itinerary chip (the draft stores the
@@ -966,6 +1016,19 @@ function _injectActiveTripStyles() {
     '.atf-status-bar-lbl { font-size:9.5px; font-weight:700; color:var(--text-muted, #94a3b8); font-family:var(--font-mono, monospace); }' +
     '@media (prefers-reduced-motion:reduce){ .atf-status-bar-fill { transition:none; } }' +
     '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
+    // Per-member consumables: the chips above state how much the trip needs in
+    // total, this states whose share is which. Same ruled-sub-row treatment as
+    // Next Waypoint, and the NAME cell is the only flexible one so a long crew
+    // name ellipsises instead of pushing the litres off a 320px card.
+    '.atf-hydr-members { display:flex; flex-direction:column; gap:2px; margin-top:8px; padding-top:7px; border-top:1px solid rgba(255, 255, 255, 0.08); }' +
+    '.atf-hydr-mbr { display:flex; align-items:center; gap:8px; padding:4px 0; min-width:0; }' +
+    '.atf-hydr-i { flex:0 0 auto; font-size:13px; line-height:1; }' +
+    '.atf-hydr-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }' +
+    '.atf-hydr-name { font-size:11px; font-weight:750; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
+    '.atf-hydr-sub { font-size:9.5px; color:var(--text-tertiary, #64748b); line-height:1.35; }' +
+    '.atf-hydr-chip { display:inline-block; margin-left:2px; padding:1px 6px; border-radius:99px; font-size:8.5px; font-weight:800; letter-spacing:0.3px; background:rgba(148, 163, 184, 0.14); color:var(--text-secondary, #94a3b8); border:1px solid rgba(148, 163, 184, 0.24); white-space:nowrap; }' +
+    '.atf-hydr-chip--on { background:rgba(6, 182, 212, 0.14); color:#67e8f9; border-color:rgba(6, 182, 212, 0.3); }' +
+    '.atf-hydr-val { flex:0 0 auto; font-family:var(--font-display, "Sora", sans-serif); font-weight:800; font-size:10.5px; color:#bae6fd; white-space:nowrap; font-variant-numeric:tabular-nums; }' +
     // Next Waypoint, merged into the status card: a ruled sub-row so it reads
     // as the same card's detail, not a second card (user request).
     '.atf-status-next { margin-top:8px; padding-top:7px; border-top:1px solid rgba(255, 255, 255, 0.08); }' +
@@ -3207,6 +3270,10 @@ function mountActiveTripFull(slotEl, props) {
   var startsInSecs = state === 'pre-deploy' ? _getStartsInSecs(draft) : null;
   var elapsedSecs = state === 'active' ? _getElapsedSecs() : null;
   var hydr = _getHydrationSummary(draft);
+  // Whose share the totals are (user request: the per-member figures belong on
+  // the trip's own detail surfaces too). Gated on the same hydration plugin as
+  // the chips above, and a no-op for a solo trip.
+  var statusMembersHtml = hydrationOn ? _hydrationMembersHtml(hydr) : '';
   // (No destination/origin labels here — user request: the Briefing Route Map
   // card is the only place a route's endpoints appear. The status card used to
   // open with 'Until departure · 🏁 <destination>', fall back to a '🏁 <end>'
@@ -3384,6 +3451,7 @@ function mountActiveTripFull(slotEl, props) {
         statusWindowHtml +
       '</div>' +
       (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
+      statusMembersHtml +
       statusNextHtml +
       // "Open full map" is the card's FOOT action (user request): it acts on
       // the trip, not on the header, and the head keeps only the title + the

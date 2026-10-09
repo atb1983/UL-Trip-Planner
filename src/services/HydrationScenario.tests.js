@@ -815,5 +815,117 @@ function assert(condition, message) {
     'tripDraftScenario carries the profile stature onto the scenario');
 });
 
+// ── WHO IS COMING ───────────────────────────────────────────────────────────
+// The draft's `participants` field has no writer anywhere in the app, so a
+// deployed trip with a crew of four used to plan for ONE person on every
+// surface that maps a real draft (the Active Trip status card, the Gear Pack's
+// Water Carry / Food Rations rows, the trip's consumables summary). The crew
+// roster is the record that exists, so it decides the party.
+(function crewRosterDecidesTheParty() {
+  const crew = {
+    crew_explorers_list: JSON.stringify([
+      { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+      { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80, height: 160, age: 45, sex: 'female' },
+      { memberId: 'exp-2', name: 'Away Sam', type: 'explorer', weight: 90, isActive: false },
+    ]),
+    crew_partners_list: JSON.stringify([
+      { memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 25, lifeStage: 'puppy' },
+    ]),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: (k) => (Object.prototype.hasOwnProperty.call(crew, k) ? crew[k] : null) },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const mapped = sandbox.tripDraftScenario({ activity: 'hike', durationDays: 3 });
+  const names = mapped.participants.map((m) => m.name);
+  assert(names.indexOf('Ada') !== -1 && names.indexOf('Rex') !== -1,
+    'a draft with no participants plans the roster (got ' + JSON.stringify(names) + ')');
+  assert(names.indexOf('Alex') === -1, 'the leader is not a second participant (they are "You")');
+  assert(names.indexOf('Away Sam') === -1, 'a member marked Away is not on the trip');
+  assert(mapped.participants.every((m) => m.selected === true),
+    'roster members arrive selected — a real trip brings the people on it');
+  const rex = mapped.participants.filter((m) => m.name === 'Rex')[0];
+  assert(rex && rex.type === 'pet' && rex.lifeStage === 'puppy',
+    'a pet keeps its type and life stage through the roster mapping');
+  const ada = mapped.participants.filter((m) => m.name === 'Ada')[0];
+  assert(ada && ada.height === 160 && ada.age === 45 && ada.sex === 'female',
+    'and a person keeps the optional stature the Crew editor recorded');
+
+  // …and the party CHANGES the plan, which is the whole point.
+  const withCrew = sandbox.calculateScenario(Object.assign(mapped, { resupplyDays: 3 }));
+  const soloWindow = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const soloSandbox = { window: soloWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(soloSandbox);
+  loadScenario(soloSandbox);
+  const solo = soloSandbox.calculateScenario(Object.assign(soloSandbox.tripDraftScenario({ activity: 'hike', durationDays: 3 }), { resupplyDays: 3 }));
+  assert(withCrew.totalWater > solo.totalWater && withCrew.totalCalories > solo.totalCalories,
+    'a trip with crew needs more water and food than the same trip alone ('
+    + withCrew.totalWater + 'L vs ' + solo.totalWater + 'L)');
+  assert(withCrew.people.length === 2 && withCrew.pets.length === 1,
+    'and the per-member split lists the leader, the crew member and the animal');
+  assert(withCrew.people[1].restRefined === true && withCrew.pets[0].restRefined === true,
+    'with the refined rates the roster recorded (Ada\'s stature, Rex\'s puppy stage)');
+
+  // A draft that STATES its own participants is authoritative: a caller that has
+  // already resolved the party (the interactive planner, with the user's ticks)
+  // must not have the roster added behind it.
+  const stated = sandbox.tripDraftScenario({
+    activity: 'hike', durationDays: 3,
+    participants: [{ id: 'bo', name: 'Bo', type: 'person', weight: 80, selected: false }],
+  });
+  assert(stated.participants.length === 1 && stated.participants[0].name === 'Bo'
+    && stated.participants[0].selected === false,
+    'a stated participant list wins over the roster, ticks and all');
+
+  // A roster with only the leader (or none) yields no party, not a phantom one.
+  const soloRoster = { crew_explorers_list: JSON.stringify([{ memberId: '__self__', name: 'Alex', type: 'explorer' }]) };
+  const soloWin = { NUTRITION_CONFIG, localStorage: { getItem: (k) => soloRoster[k] || null } };
+  const soloSb = { window: soloWin, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(soloSb);
+  loadScenario(soloSb);
+  assert(soloSb.tripDraftScenario({ activity: 'hike', durationDays: 2 }).participants.length === 0,
+    'a roster holding only the leader contributes no participants');
+
+  // A malformed roster is a solo trip, never a throw.
+  const junkWin = { NUTRITION_CONFIG, localStorage: { getItem: () => 'not json{' } };
+  const junkSb = { window: junkWin, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(junkSb);
+  loadScenario(junkSb);
+  assert(junkSb.tripDraftScenario({ activity: 'hike', durationDays: 2 }).participants.length === 0,
+    'a malformed roster is a solo trip');
+})();
+
+// ── The shared member wording (two surfaces print it) ──────────────────────
+(function memberWordingIsShared() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const t = (key, fallback) => fallback;
+
+  assert(sandbox.memberStatureLabel({ type: 'person', weight: 80 }, t) === '',
+    'a member who stated nothing states nothing');
+  assert(sandbox.memberStatureLabel({ height: 160, age: 45, sex: 'female' }, t) === '160 cm · 45 years · Female',
+    'a person reads back their height, age and sex (got ' + sandbox.memberStatureLabel({ height: 160, age: 45, sex: 'female' }, t) + ')');
+  assert(sandbox.memberStatureLabel({ lifeStage: 'puppy' }, t) === 'Puppy',
+    'an animal reads back its life stage');
+  assert(sandbox.memberStatureLabel({ type: 'pet', weight: 25 }, t) === '',
+    'an animal with no stage states nothing');
+
+  // The badge has THREE states, and the third is the honest one: inputs that
+  // were recorded but could not be used (an under-18) must not read as if they
+  // moved the number.
+  assert(sandbox.memberEstimateBadge({ restRefined: true }, t) === 'personalised',
+    'a refined member reads personalised');
+  assert(sandbox.memberEstimateBadge({ restRefined: false, age: 12, height: 140, sex: 'male' }, t) === 'standard estimate',
+    'a stated-but-unusable member reads standard estimate');
+  assert(sandbox.memberEstimateBadge({ restRefined: false }, t) === '',
+    'and a member who stated nothing gets no badge at all');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

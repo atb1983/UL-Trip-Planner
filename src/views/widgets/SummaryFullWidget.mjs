@@ -49,6 +49,11 @@ function _sfwTripKm(rec, fallback) {
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
   import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight, gearPackPackedKeySet, gearResolvedWeight, _getGhostPacked, _ghostRow, gearPackPackedExtraRows, gearTagLowUtilization } from '/js/widgets/GearPackCore.mjs';
+  // The trip's consumables plan (water, food, electrolytes and the per-member
+  // split) comes from the SAME module the planner, the Gear Pack's derived rows
+  // and the Active Trip companion read (AGENTS.md §8) — this card does not
+  // re-derive it, and the optional height/age/sex + life stage feed straight in.
+  import { calculateScenario, tripDraftScenario, tripDayCount, memberStatureLabel, memberEstimateBadge } from '/js/services/HydrationScenario.mjs';
   // The toast body is ONE sentence shared with the Edit Pack modal's
   // dead-weight companion: two callers print it, and a copy would let them
   // drift into saying different things about the same press. The helper takes
@@ -499,6 +504,20 @@ function _sfwTripKm(rec, fallback) {
       '.sf-row:last-child { border-bottom:none; }' +
       '.sf-row .k { display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8);font-weight:500; }' +
       '.sf-row .v { font-family:var(--font-display, "Sora", sans-serif);font-weight:800;color:var(--text-primary,#f8fafc);font-size:11.5px; }' +
+      '.sf-badge-blue { background:rgba(59,130,246,0.14);color:var(--accent-blue,#3b82f6);border:1px solid rgba(59,130,246,0.3); }' +
+      // Per-member consumables (Water & Food card). A flex row whose NAME cell
+      // is the only flexible one, so a long crew name ellipsises instead of
+      // pushing the litres off the card at 320px.
+      '.sf-mbrs { display:flex;flex-direction:column;gap:2px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06); }' +
+      '.sf-mbr { display:flex;align-items:center;gap:8px;padding:5px 0;min-width:0; }' +
+      '.sf-mbr-i { flex:0 0 auto;font-size:13px;line-height:1; }' +
+      '.sf-mbr-main { flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px; }' +
+      '.sf-mbr-name { font-size:11px;font-weight:750;color:var(--text-primary,#f8fafc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }' +
+      '.sf-mbr-sub { font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.35; }' +
+      '.sf-mbr-chip { display:inline-block;margin-left:2px;padding:1px 6px;border-radius:99px;font-size:8.5px;font-weight:800;letter-spacing:0.3px;background:rgba(148,163,184,0.14);color:var(--text-secondary,#94a3b8);border:1px solid rgba(148,163,184,0.24);white-space:nowrap; }' +
+      '.sf-mbr-chip--on { background:rgba(6,182,212,0.14);color:#67e8f9;border-color:rgba(6,182,212,0.3); }' +
+      '.sf-mbr-val { flex:0 0 auto;font-family:var(--font-display, "Sora", sans-serif);font-weight:800;font-size:11px;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums; }' +
+      '.sf-mbr-note { margin-top:8px;font-size:9px;line-height:1.45;color:var(--text-tertiary,#64748b); }' +
       // Tag
       '.sf-tag { display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;font-size:8.5px;font-weight:800;letter-spacing:0.3px; }' +
       '.sf-tag-green { background:rgba(16,185,129,0.15);color:var(--success,#10b981);border:1px solid rgba(16,185,129,0.35); }' +
@@ -766,6 +785,104 @@ function _sfwTripKm(rec, fallback) {
         rows.join('') +
         timelineRows +
       '</div>';
+  }
+
+  // ── Build trip consumables ───────────────────────────────────────────────
+
+  /**
+   * This trip's consumables plan, through the ONE engine.
+   *
+   * `tripDraftScenario` is the real-trip mapper (it reads the profile for "You"
+   * and the draft's own duration/effort/participants), so the card states the
+   * same litres, kilos and tabs the planner and the Gear Pack's Water Carry /
+   * Food Rations rows do. Returns null when there is nothing honest to state:
+   * an unavailable config, or a draft with no trip length at all — a summary
+   * card must not present a DEFAULT four-hour outing as this trip's plan.
+   */
+  function _consumablesPlan(draft) {
+    draft = draft || {};
+    var statesLength = tripDayCount(draft) > 0
+      || Number(draft.duration) > 0 || Number(draft.durationHours) > 0;
+    if (!statesLength) return null;
+    try {
+      var result = calculateScenario(tripDraftScenario(draft));
+      if (!result || !result.people || !result.people.length) return null;
+      if (typeof result.totalWater !== 'number') return null;
+      return result;
+    } catch (_) { /* a malformed draft states no plan */ }
+    return null;
+  }
+
+  /**
+   * One member's line: who, what they need, and whether their own resting rate
+   * was used.
+   *
+   * The words AND the conditions behind them are the service's
+   * (`memberStatureLabel` / `memberEstimateBadge`): the Active Trip status card
+   * prints the same sentence about the same member, and a private copy here is
+   * how the two surfaces start disagreeing. The chip's third state is the honest
+   * one — a member whose stated inputs could NOT be used (under-18) reads
+   * `standard estimate`, so a listed age never implies it moved the number.
+   */
+  function _memberRowHtml(m) {
+    if (!m || typeof m.waterL !== 'number') return '';
+    var stated = memberStatureLabel(m, _t);
+    var badge = memberEstimateBadge(m, _t);
+    var chip = badge
+      ? '<span class="sf-mbr-chip' + (m.restRefined ? ' sf-mbr-chip--on' : '') + '">' + _esc(badge) + '</span>'
+      : '';
+    var sub = stated
+      ? '<span class="sf-mbr-sub">' + _esc(stated) + ' ' + chip + '</span>'
+      : (chip ? '<span class="sf-mbr-sub">' + chip + '</span>' : '');
+    return '<div class="sf-mbr" role="listitem">'
+      + '<span class="sf-mbr-i" aria-hidden="true">' + _esc(m.icon || (m.type === 'pet' ? '🐾' : '🧍')) + '</span>'
+      + '<span class="sf-mbr-main">'
+      + '<span class="sf-mbr-name">' + _esc(m.name || '') + '</span>'
+      + sub
+      + '</span>'
+      + '<span class="sf-mbr-val">' + m.waterL.toFixed(1) + ' L · ' + Math.round(m.calories || 0).toLocaleString() + ' kcal</span>'
+      + '</div>';
+  }
+
+  function _buildConsumablesHtml(draft) {
+    var plan = _consumablesPlan(draft);
+    if (!plan) return '';
+    var people = Array.isArray(plan.people) ? plan.people : [];
+    var pets = Array.isArray(plan.pets) ? plan.pets : [];
+    var members = people.concat(pets);
+
+    var rows = [];
+    rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterToCarry', 'Water to carry') + '</span><span class="v">' + plan.totalWater.toFixed(1) + ' L</span></div>');
+    rows.push('<div class="sf-row"><span class="k">🍲 ' + _t('widget.tripStats.foodToCarry', 'Food to carry') + '</span><span class="v">' + plan.foodKg.toFixed(2) + ' kg</span></div>');
+    rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.energyNeeded', 'Energy needed') + '</span><span class="v">' + Math.round(plan.totalCalories || 0).toLocaleString() + ' kcal</span></div>');
+    if (plan.electrolytes > 0) {
+      rows.push('<div class="sf-row"><span class="k">⚡ ' + _t('widget.tripStats.electrolyteTabs', 'Electrolyte tabs') + '</span><span class="v">' + plan.electrolytes + '</span></div>');
+    }
+
+    // The day model, only when the trip is actually a multi-day one: a single
+    // outing has no rest hours to state (see _durationSplit).
+    var daysNote = '';
+    if (plan.tripDays >= 2) {
+      daysNote = '<div class="sf-mbr-note">'
+        + _esc(_t('widget.tripStats.consumablesPlan', '{d} days \u00b7 {h} h walking a day')
+            .replace('{d}', String(plan.tripDays))
+            .replace('{h}', String(Math.round((Number(plan.activeHours) || 0) / plan.tripDays))))
+        + '</div>';
+    }
+
+    var memberRows = members.map(_memberRowHtml).join('');
+    var badge = _t('widget.tripStats.partySize', '{n} in party').replace('{n}', String(members.length));
+
+    return '<div class="sf-card" style="--sf-acc:var(--accent-blue,#3b82f6);">'
+      + '<div class="sf-head"><div class="sf-head-l">'
+      + '<span class="sf-head-icon">💧</span>'
+      + '<span class="sf-head-title">' + _t('widget.tripStats.consumablesTitle', 'Water & Food') + '</span>'
+      + '</div><span class="sf-badge sf-badge-blue">' + _esc(badge) + '</span></div>'
+      + daysNote
+      + rows.join('')
+      + (members.length ? '<div class="sf-mbrs" role="list">' + memberRows + '</div>' : '')
+      + '<div class="sf-mbr-note">' + _esc(_t('widget.tripStats.consumablesNote', 'Estimated from the trip length, the activity and your effort grade. Members who state their height, age and sex (or a life stage for an animal) are estimated from their own resting rate.')) + '</div>'
+      + '</div>';
   }
 
   // ── Build gear performance ───────────────────────────────────────────────
@@ -1100,11 +1217,16 @@ function _sfwTripKm(rec, fallback) {
       }
     }
     var statsHtml = _buildStatsHtml(draft);
+    // The trip's own consumables plan (user request: the water/food an overnight
+    // or multi-day trip needs belongs on the trip's summary, per person and per
+    // animal) — derived from the trip length + effort like every other surface,
+    // not from a draft field nothing writes.
+    var consumablesHtml = _buildConsumablesHtml(draft);
     var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
     var headerHtml = _buildHeaderHtml(draft);
 
     slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
-      headerHtml + scoreHtml + statsHtml + gearHtml +
+      headerHtml + scoreHtml + statsHtml + consumablesHtml + gearHtml +
       '</div>';
 
     // Wire "View breakdown" button

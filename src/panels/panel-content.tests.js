@@ -827,6 +827,94 @@ async function runTests() {
       t.assert(/\.cv2-form-optional summary\{/.test(crewPanelCss)
         && /\.cv2-form-optional summary:focus-visible/.test(crewPanelCss),
         'crew: the disclosure is styled class-scoped, with a visible focus ring');
+
+      // The member DETAIL states the same optional inputs (user request). They
+      // render only when stated, so the read-only view never reads as a form to
+      // fill in, and the wording comes from the same dictionary keys the shared
+      // service helper uses (panel.profile.*, panel.crew.lifeStage*).
+      t.assert(/function _showMemberDetails\(member\)/.test(crewSrc)
+        && crewSrc.indexOf('var statureBits = []') !== -1,
+        'crew: the member detail builds the stated estimate inputs');
+      t.assert(crewSrc.indexOf('panel.crew.bodyStats') !== -1,
+        'crew: a person\'s detail labels them Body stats');
+      t.assert(/statureBits\.length \?/.test(crewSrc),
+        'crew: and the section renders only when something was stated');
+      t.assert(/isPet \? _t\('panel\.crew\.lifeStage', 'Life stage'\)/.test(crewSrc),
+        'crew: an animal\'s detail labels the same line Life stage');
+      ['panel.crew.lifeStagePuppy', 'panel.profile.cm', 'panel.profile.years',
+        'panel.profile.sexFemale', 'panel.profile.sexMale'].forEach((key) => {
+        t.assert(crewSrc.indexOf(key) !== -1,
+          'crew detail: the value wording comes from ' + key);
+      });
+
+      // …and it actually RENDERS that way. The string checks above can only
+      // prove the source mentions the section; this drives the real
+      // `_showMemberDetails(member)` and reads the HTML it hands the
+      // inspector, so "only what was stated" is a measured property of the
+      // output rather than a claim about the code around it. The private
+      // function is lifted out of the classic script with the same extractor
+      // the callers' sandboxes use.
+      const detailFnSrc = (function extractFn(name) {
+        const start = crewSrc.indexOf('function ' + name + '(');
+        let depth = 0;
+        for (let i = crewSrc.indexOf('{', start); i < crewSrc.length; i++) {
+          if (crewSrc[i] === '{') depth++;
+          else if (crewSrc[i] === '}') { depth--; if (depth === 0) return crewSrc.slice(start, i + 1); }
+        }
+        throw new Error('unbalanced function ' + name);
+      })('_showMemberDetails');
+      let detailHtml = '';
+      const detailSandbox = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Math, JSON, String, Number, Object, Array, Date, isFinite, isNaN, parseFloat, RegExp,
+        setTimeout: (fn) => fn(), clearTimeout: () => {},
+        // Real-DOM lookups answer null: the footer wiring is not under test here.
+        document: { getElementById: () => null, querySelector: () => null },
+        _t: (key, fallback) => fallback || key,
+        _esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+        _escAttr: (s) => String(s == null ? '' : s).replace(/"/g, '&quot;'),
+        _initials: () => 'AB',
+        _assetUrl: (u) => u || '',
+        _isSelf: () => false,
+        _explorers: () => [{ memberId: 'exp-0' }],
+        _petSizeLabel: (s) => s,
+        _allMembers: [],
+        window: { globalRightInspector: { openSubPanel: (id, opts) => { detailHtml = opts.props.html; } } },
+      };
+      vm.createContext(detailSandbox);
+      vm.runInContext(detailFnSrc, detailSandbox, { filename: 'CrewPanel.mjs#_showMemberDetails' });
+      const renderDetail = (member) => {
+        detailHtml = '';
+        detailSandbox._showMemberDetails(member);
+        return detailHtml;
+      };
+
+      const stated = renderDetail({ memberId: 'e1', name: 'Ada', type: 'explorer', weight: 80, height: 160, age: 45, sex: 'female' });
+      t.assert(stated.indexOf('>Body stats<') !== -1 && stated.indexOf('>160 cm · 45 years · Female<') !== -1,
+        'crew detail render: a stated height/age/sex appears as one Body stats line, in cm · years · sex order');
+      t.assert(renderDetail({ memberId: 'e2', name: 'Bo', type: 'explorer', weight: 80 }).indexOf('Body stats') === -1,
+        'crew detail render: a member who stated nothing gets no Body stats section (never reads as a form to fill in)');
+      t.assert(renderDetail({ memberId: 'e3', name: 'Cy', type: 'explorer', weight: 80, height: 175 }).indexOf('>175 cm<') !== -1,
+        'crew detail render: a partial statement lists only what was stated');
+
+      const staged = renderDetail({ memberId: 'p1', name: 'Rex', type: 'partner', weight: 25, petSize: 'small', lifeStage: 'puppy' });
+      t.assert(staged.indexOf('>Life stage<') !== -1 && staged.indexOf('>Puppy<') !== -1,
+        'crew detail render: a pet\'s life stage appears under a Life stage label');
+      t.assert(renderDetail({ memberId: 'p2', name: 'Bud', type: 'partner', weight: 25, petSize: 'small' }).indexOf('Life stage') === -1,
+        'crew detail render: a pet with no stage stated gets no Life stage section');
+      t.assert(renderDetail({ memberId: 'e4', name: 'Dee', type: 'explorer', weight: 80, height: 160, age: 45, sex: 'female' }).indexOf('Life stage') === -1,
+        'crew detail render: a person never gets the animal-only Life stage line');
+
+      // The stated numbers are coerced to a plain rounded integer before they
+      // reach the markup, so the line can only ever carry digits + a unit —
+      // nothing a stored value could smuggle in. A value that does not parse as
+      // a number is treated as "not stated" (the same flat-rate path the engine
+      // takes), never rendered raw.
+      const coerced = renderDetail({ memberId: 'e5', name: 'Eve', type: 'explorer', weight: 80, height: '160.6', age: '45' });
+      t.assert(coerced.indexOf('>161 cm · 45 years<') !== -1 && /[0-9] cm/.test(coerced),
+        'crew detail render: a stated number is rounded and rendered as digits + unit');
+      t.assert(renderDetail({ memberId: 'e6', name: 'Eve', type: 'explorer', weight: 80, height: '<img src=x onerror=1>', age: 45, sex: 'female' }).indexOf('<img') === -1,
+        'crew detail render: a value that is not a number is treated as not stated, never interpolated');
     }
 
     // Crew hero pill row: never clips invisibly — bounded to the container

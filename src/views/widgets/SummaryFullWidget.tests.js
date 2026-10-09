@@ -53,6 +53,41 @@ const mjsSrc = fs.readFileSync(path.join(__dirname, 'SummaryFullWidget.mjs'), 'u
 // sandbox gets the REAL core first (the GearCategoryFullWidget /
 // HydrationTrackerWidget harness pattern) instead of a hand-written stand-in.
 const gearPackCoreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
+// The Water & Food card reads the SHARED hydration engine, so the harness runs
+// the REAL service (and the effort grade it imports) into the sandbox — the same
+// arrangement the widget uses at runtime, rather than a hand-written stand-in
+// whose numbers could agree with the widget while both disagree with the app.
+const effortGradeSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8');
+const hydrationSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8');
+// The at-rest baselines as the fixture ships them, including the optional
+// refinement blocks.
+const NUTRITION_CONFIG = {
+  duration: {
+    quickWindowMaxHrs: 6, quickWindowActiveOffsetHrs: 1, dayWindowMaxHrs: 18,
+    dayWindowActiveMaxHrs: 10, overnightActiveHrsPerDay: 10, overnightRestHrsPerDay: 14,
+    tripEdgeDayActiveHrs: 8,
+  },
+  intensity: { rates: {
+    low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+    standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+    aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 },
+  } },
+  environment: { tiers: [
+    { tempC: 35, envMult: 1.5, exclusive: false },
+    { tempC: 28, envMult: 1.3, exclusive: false },
+    { tempC: 25, envMult: 1.1, exclusive: true },
+  ] },
+  electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+  human: {
+    restWater: 0.6, restCal: 1,
+    restModel: {
+      mifflin: { weightCoef: 10, heightCoef: 6.25, ageCoef: 5, sexOffset: { male: 5, female: -161 }, hoursPerDay: 24 },
+      adultMinAge: 18, minRestCalPerKgHr: 0.5, maxRestCalPerKgHr: 1.6,
+    },
+  },
+  dog: { restWater: 0.9, restCal: 1.6, stageFactors: { puppy: 1.5, adult: 1.0, senior: 0.85 } },
+  consumables: { kcalPerKg: 4000 },
+};
 
 function buildMockSlot() {
   const slot = {
@@ -84,6 +119,11 @@ function buildSandbox(opts) {
     atReadLatestArchivedTrip: opts.archivedTrip !== undefined
       ? function () { return opts.archivedTrip; }
       : undefined,
+    // The engine reads its rates off this global (the fixture ships as a
+    // script); without it the Water & Food card correctly renders nothing.
+    NUTRITION_CONFIG: Object.prototype.hasOwnProperty.call(opts, 'nutritionConfig') ? opts.nutritionConfig : NUTRITION_CONFIG,
+    globalShowToast: function () {},
+    globalShowPanel: function () {},
     console: console,
   };
   // Real window events + a real CustomEvent, so the panel's used-state
@@ -149,6 +189,8 @@ function buildSandbox(opts) {
     require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
     sb, { filename: 'trip-distance.mjs' });
   vm.runInContext(stripEsm(gearPackCoreSrc), sb, { filename: 'GearPackCore.mjs' });
+  vm.runInContext(stripEsm(effortGradeSrc), sb, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(stripEsm(hydrationSrc), sb, { filename: 'HydrationScenario.mjs' });
   // The core's used-state seam as it stands BEFORE the widget source runs. A
   // private copy in the panel would REBIND this name while evaluating, so
   // identity after the load is a behavioural (not regex) proof that the panel
@@ -881,6 +923,103 @@ async function runTests() {
     sync.window.unmountSummaryFull(rebind.slot);
     t.assert(sync.listenerCount('td:gear-used-changed') === 0,
       'unmount releases the used-state listener (no leak across remounts)');
+  });
+
+  // User request: the trip's WATER & FOOD plan belongs on the trip summary —
+  // per person and per animal, with the optional stature/life stage behind a
+  // personalised figure stated on the row. It reads the shared hydration
+  // engine, so the card cannot disagree with the planner or the Gear Pack.
+  await tester.group('Water & Food card states the trip plan, per member', (t) => {
+    const trip = {
+      origin: 'Sierra', activity: 'hike', durationDays: 3, distance: 42,
+      participants: [
+        { id: 'ada', name: 'Ada', type: 'person', weight: 80, selected: true, height: 160, age: 45, sex: 'female' },
+        { id: 'kid', name: 'Sam', type: 'person', weight: 40, selected: true, height: 140, age: 12, sex: 'male' },
+        { id: 'bo', name: 'Bo', type: 'person', weight: 80, selected: true },
+        { id: 'rex', name: 'Rex', type: 'pet', weight: 25, selected: true, lifeStage: 'puppy', icon: '🐾' },
+      ],
+    };
+    const ctx = buildSandbox({ draft: trip, state: 'pre-deploy' });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: trip });
+    const html = slot._innerHTML;
+
+    // SINGLE SOURCE first: the card\'s figures are the engine\'s own output for
+    // this draft, computed independently in the sandbox — so every literal
+    // asserted below is derived from the engine rather than re-typed.
+    const engine = ctx.sandbox.calculateScenario(ctx.sandbox.tripDraftScenario(trip));
+
+    t.assert(html.indexOf('Water & Food') !== -1, 'the Water & Food card renders');
+    t.assert(html.indexOf('💧 Water to carry') !== -1 && html.indexOf('🍲 Food to carry') !== -1,
+      'it states the water and food to carry');
+    t.assert(html.indexOf('🔥 Energy needed') !== -1 && html.indexOf('⚡ Electrolyte tabs') !== -1,
+      'and the energy and electrolyte figures');
+    t.assert(html.indexOf(String(engine.people.length + engine.pets.length) + ' in party') !== -1,
+      'the badge states the party size (' + (engine.people.length + engine.pets.length) + ')');
+    t.assert(html.indexOf(engine.tripDays + ' days · ' + Math.round(engine.activeHours / engine.tripDays) + ' h walking a day') !== -1,
+      'and the multi-day plan is stated in days, not in a clamped hour window');
+
+    // Each member gets a line (the icon is its own span, so the name is the
+    // assertion — a name-only needle would also match another member\'s sub-line).
+    ['You', 'Ada', 'Sam', 'Bo', 'Rex'].forEach((who) => {
+      t.assert(html.indexOf('sf-mbr-name">' + who + '<') !== -1, 'a line for ' + who);
+    });
+    t.assert(/sf-mbr-val">\d+\.\d L · [\d,]+ kcal/.test(html), 'each line states litres and kcal');
+
+    // The stated inputs are shown on the row, and the chip says whether they
+    // were USED — a listed age must never imply it moved the number.
+    t.assert(html.indexOf('160 cm · 45 years · Female') !== -1, 'Ada\'s stated inputs are listed');
+    t.assert(html.indexOf('140 cm · 12 years · Male') !== -1, 'so are Sam\'s');
+    t.assert(html.indexOf('personalised') !== -1, 'a refined member reads personalised');
+    t.assert(html.indexOf('standard estimate') !== -1,
+      'and a stated-but-unusable one (under-18) reads standard estimate, not personalised');
+    t.assert(html.indexOf('Puppy') !== -1, 'the animal\'s life stage is listed');
+    t.assert(html.indexOf('sf-mbr-sub"> \u00b7') === -1, 'no empty sub-line is emitted');
+
+    // A member who stated NOTHING gets no chip and no sub-line: an unanswered
+    // question keeps the standard estimate and is not nagged about here.
+    const boRow = /sf-mbr-name">Bo<([\s\S]*?)sf-mbr-val/.exec(html);
+    t.assert(boRow && boRow[1].indexOf('sf-mbr-sub') === -1 && boRow[1].indexOf('sf-mbr-chip') === -1,
+      'a member who stated nothing has no chip and no inputs line');
+
+    t.assert(html.indexOf(engine.totalWater.toFixed(1) + ' L') !== -1,
+      'water to carry matches the engine (' + engine.totalWater.toFixed(1) + ' L)');
+    t.assert(html.indexOf(engine.foodKg.toFixed(2) + ' kg') !== -1,
+      'food to carry matches the engine (' + engine.foodKg.toFixed(2) + ' kg)');
+    // The two same-weight people prove the personalisation reaches the CARD:
+    // Ada stated her stature, Bo did not, and Ada\'s line is the lower one.
+    const adaKcal = Number((/sf-mbr-name">Ada<[\s\S]*?sf-mbr-val">[\d.]+ L · ([\d,]+) kcal/.exec(html) || [])[1].replace(/,/g, ''));
+    const boKcal = Number((/sf-mbr-name">Bo<[\s\S]*?sf-mbr-val">[\d.]+ L · ([\d,]+) kcal/.exec(html) || [])[1].replace(/,/g, ''));
+    t.assert(adaKcal > 0 && boKcal > 0 && adaKcal < boKcal,
+      'the refined member\'s line is lower than the flat-rate member\'s at equal weight (' + adaKcal + ' < ' + boKcal + ')');
+    // The animal is NOT folded into a person\'s figure, and carries its stage.
+    t.assert(/sf-mbr-name">Rex<[\s\S]*?Puppy/.test(html), 'the animal\'s line carries its life stage');
+
+    // A solo trip still renders (one member line), and one with no stated
+    // length renders NO card rather than a default four-hour plan.
+    const soloDraft = { origin: 'Sierra', activity: 'hike', durationDays: 2 };
+    const solo = buildSandbox({ draft: soloDraft });
+    const soloSlot = buildMockSlot();
+    solo.window.mountSummaryFull(soloSlot, { draft: soloDraft });
+    t.assert(soloSlot._innerHTML.indexOf('Water & Food') !== -1
+      && soloSlot._innerHTML.indexOf('1 in party') !== -1,
+      'a solo overnight trip states its own single-member plan');
+    t.assert(soloSlot._innerHTML.indexOf('sf-mbr-chip') === -1,
+      'and a solo traveler who stated nothing gets no chip at all');
+
+    const noLengthDraft = { origin: 'Sierra', activity: 'hike' };
+    const noLength = buildSandbox({ draft: noLengthDraft });
+    const noLengthSlot = buildMockSlot();
+    noLength.window.mountSummaryFull(noLengthSlot, { draft: noLengthDraft });
+    t.assert(noLengthSlot._innerHTML.indexOf('Water & Food') === -1,
+      'a draft that states no trip length shows no plan (never a 4h default dressed as the trip)');
+
+    // And with no nutrition config at all the card is omitted, not zero-filled.
+    const noCfg = buildSandbox({ draft: trip, nutritionConfig: null });
+    const noCfgSlot = buildMockSlot();
+    noCfg.window.mountSummaryFull(noCfgSlot, { draft: trip });
+    t.assert(noCfgSlot._innerHTML.indexOf('Water & Food') === -1,
+      'an unavailable config omits the card instead of publishing zeros');
   });
 
   const ok = tester.report();

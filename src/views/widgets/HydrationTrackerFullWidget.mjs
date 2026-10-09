@@ -14,7 +14,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -83,39 +83,24 @@
     return false;
   }
 
+  /**
+   * The trip's roster members, for the planner's own member controls.
+   *
+   * The mapping (which stores, who is excluded, how a pet differs from a person,
+   * how the optional stature/life-stage fields ride along) lives in the
+   * service's `readCrewMembers` — ONE owner, because the real-trip mapper now
+   * resolves the same party the same way. This wrapper keeps only what is
+   * genuinely THIS surface's: the plugin gate and the localized fallback name
+   * for a member stored without one.
+   */
   function _readCrewMembers() {
-    if (!_pluginEnabled('adventureTeam') || typeof window === 'undefined' || !window.localStorage) return [];
-    var members = [];
-    ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
-      try {
-        var raw = window.localStorage.getItem(key);
-        var parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) members = members.concat(parsed);
-      } catch (_) {}
-    });
-    return members.filter(function (member) {
-      return member && member.memberId !== '__self__' && member.isActive !== false;
-    }).map(function (member) {
-      var isPet = member.type === 'partner';
-      var clean = {
-        id: String(member.memberId || member.name || Math.random()),
-        name: String(member.name || _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')),
-        type: isPet ? 'pet' : 'person',
-        weight: clamp(toNumber(member.weight, isPet ? 25 : 68), 1, 300),
-        icon: isPet ? (member.emoji || '🐾') : (member.emoji || '🧍')
-      };
-      // The OPTIONAL per-member stats the Crew editor writes ride along so the
-      // planner can refine that member's resting rate. The engine bounds them
-      // (see _humanRestRate / _dogRestRate), so they pass through as recorded —
-      // an absent field is what keeps that member on the flat estimate.
-      if (isPet) {
-        clean.lifeStage = member.lifeStage || null;
-      } else {
-        clean.height = member.height;
-        clean.age = member.age;
-        clean.sex = member.sex;
-      }
-      return clean;
+    if (!_pluginEnabled('adventureTeam')) return [];
+    return readCrewMembers().map(function (member) {
+      if (member.name) return member;
+      var isPet = member.type === 'pet';
+      return Object.assign({}, member, {
+        name: _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')
+      });
     });
   }
 
