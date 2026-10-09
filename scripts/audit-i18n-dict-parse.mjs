@@ -236,9 +236,19 @@ export const EXPECTED = Object.freeze({
     // characters. Same reasoning as every prior raise: the bound exists to
     // catch a runaway insertion or an accidental dict reset, not to cap
     // localization. Headroom kept at ~1.2K.
-      charcountMax:   842_000, // raised 840K → 842K (2026-10, pack-advice empty state;
-    // NOTE, honestly: the 840K cap was cleared by 808 chars there — the bound
-    // was one small copy change away from biting again. See the block above.
+    // (was) 842_000, raised 842K → 844K (2026-10, hydration carry-limit copy):
+    // the carry-capacity family the resupply plan needed — the limit line, the
+    // per-leg "gather X before Y" sentence and its two fragments, the tagged-
+    // stops/none-tagged pair (7 keys x 2 locales), all of it user-facing copy on
+    // two surfaces. Measured 842,260 at the raise, so the 842K cap was cleared by
+    // only 260 characters — the previous raise's ~1.2K headroom was consumed by
+    // the very next feature, which is the argument for a wider margin here.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization. Headroom
+    // kept at ~1.7K.
+      charcountMax:   844_000, // raised 842K → 844K (2026-10, hydration carry-limit copy;
+    // NOTE, honestly: the 842K cap was cleared by 260 chars there — see the block
+    // above.
     // raised 825K → 830K (2026-10, Journal Gear Packed card copy
      // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the

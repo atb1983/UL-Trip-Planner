@@ -1122,5 +1122,85 @@ function assert(condition, message) {
     'no stated stature leaves "You" on the flat rate');
 })();
 
+// ── The carry-limit plan, end to end: store → scenario → rendered block ──────
+// User request: "we need a limit of how much liters of water and kg of food the
+// user can carry at once … maybe some integration with the trip dialer or
+// waypoint widget so the user knows that needs to get more water". The stops the
+// user tags on the route card ARE the plan's legs, and a leg that breaks the
+// carry limit now names the stop it ends at. This drives the real store, the
+// real route bridge and the real widget, because the naming is the point — a
+// hand-built result would prove nothing about that path.
+(function resupplyPlanNamesTheStopsItUses() {
+  const waypointSource = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'js', 'waypoint-checkins.mjs'), 'utf8');
+  // A 4-day high-intensity hike: 2 trip days, 6.7 L / 2.04 kg of load against
+  // the default 3 L / 1.5 kg carry limit, so a leg breaks it whichever way the
+  // trip is split.
+  const draft = { origin: 'Sierra', activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
+  function mountWith(storage) {
+    const win = Object.assign({}, window, {
+      globalShellMode: { currentMode: 'deployed' },
+      localStorage: { getItem: (k) => (k in storage ? storage[k] : null) },
+      // The route the stops sit on, resolved through the SAME bridge the route
+      // card uses: 20 km long, with the tagged stop exactly halfway.
+      RouteUiHelpers: {
+        resolveActiveRoute: () => ({ waypoints: [
+          { id: 'wp-1', name: 'Trailhead' },
+          { id: 'wp-2', name: 'Fuente de los Navarros' },
+          { id: 'wp-3', name: 'Refugio' }
+        ] }),
+        activeRouteKey: () => 'default',
+        computeRouteStats: () => ({ legs: [0, 10, 20] })
+      },
+      CustomEvent: function () {},
+      dispatchEvent: function () {},
+      addEventListener: function () {}
+    });
+    const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+    vm.createContext(sb);
+    vm.runInContext(waypointSource, sb);  // attaches window.WaypointCheckins
+    vm.runInContext(source, sb);          // the widget, with the service inlined
+    // A local slot stub: the fixture above declares its own inside a closure.
+    let markup = '';
+    const slot = {
+      set innerHTML(v) { markup = String(v); },
+      get innerHTML() { return markup; },
+      addEventListener() {}, removeEventListener() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+      __htfpCleanup: null
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return slot.innerHTML;
+  }
+
+  const tagged = mountWith({
+    'td_shell_mode': 'deployed',
+    'td_shell_designer_draft': JSON.stringify(draft),
+    'td_resupply_stops': JSON.stringify([{ routeKey: 'default', wpId: 'wp-2' }])
+  });
+  assert(tagged.indexOf('htfp-resupply') !== -1,
+    'a trip whose leg exceeds the carry limit renders the resupply block');
+  assert(tagged.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
+    'and it states the LIMIT the leg exceeded, not only the shortfall');
+  const legLine = (tagged.match(/Leg 1[^<]*/) || [''])[0];
+  assert(/Leg 1 \(1d\) \u2014 gather [\d.]+L water before Fuente de los Navarros/.test(legLine),
+    'the leg that ends at the tagged stop NAMES it (got "' + legLine + '")');
+  assert(tagged.indexOf('restock at Fuente de los Navarros') !== -1,
+    'the note states the plan is built from the user\'s own tagged stops');
+  assert(tagged.indexOf('Tag your resupply stops on the trip route card') === -1,
+    'rather than asking for tags that already exist');
+
+  // No tags: the plan is the app's derived split, it names no place, and it says
+  // so — the difference the copy must never blur.
+  const derived = mountWith({
+    'td_shell_mode': 'deployed',
+    'td_shell_designer_draft': JSON.stringify(draft)
+  });
+  assert(derived.indexOf('Tag your resupply stops on the trip route card') !== -1,
+    'an untagged trip is asked for stops instead');
+  assert(!/Leg 1[^<]*before/.test(derived),
+    'and no leg names a stop that does not exist');
+})();
+
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

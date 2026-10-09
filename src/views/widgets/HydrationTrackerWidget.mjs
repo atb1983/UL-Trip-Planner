@@ -128,7 +128,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     + '.ht-intensity:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35);transform:translateY(-1px)}'
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
     + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin-left:4px;font-weight:800;color:#7dd3fc;text-decoration:underline}.ht-resupply-cta:hover{color:#bae6fd}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
     + '@keyframes htDotPulse{0%,100%{transform:scale(1);opacity:0.85}50%{transform:scale(1.2);opacity:1}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
@@ -635,6 +635,10 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
       + _buildPackStatusHtml()
+      // Carry-limit advisory (user request). It was WRITTEN but never rendered:
+      // `_buildResupplyWarningHtml` had no caller, so the widget the user asked
+      // to warn about resupply showed nothing at all.
+      + _buildResupplyWarningHtml(scen)
     + '</div>';
 
     // Dashboard: the weather demo-data badge is NEVER shown (user request:
@@ -673,6 +677,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // the canonical globalOpenWidgetFullPanel route — the same pattern as
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
+    _wireResupplyRoute(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).
@@ -688,11 +693,39 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', 'gather {n}L water along the way').replace('{n}', waterShort.toFixed(1)));
     if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', 'gather {n}kg food along the way').replace('{n}', foodShort.toFixed(2)));
     if (parts.length === 0) return '';
-    return '<div class="ht-resupply-warn" role="alert">' +
-      '<span aria-hidden="true">&#9888;&#65039;</span>' +
-      '<span class="ht-resupply-txt">' + _t('widget.hydration.resupplyLabel', 'Resupply needed:') + ' ' + parts.join(' · ') +
-        ' <span class="ht-resupply-cta">' + _t('widget.hydration.resupplyCta', 'Plan stops on the trip route') + '</span>' +
+    // The carry LIMIT itself (user request: "we need a limit of how much liters
+    // of water and kg of food the user can carry at once"). The reduction the
+    // plan just made is only honest if the cap it hit is stated with it — the
+    // full planner owns the sliders that set it, and this card reports what they
+    // are set to.
+    var limitTxt = _t('widget.hydration.resupplyLimit', 'carry limit {water}L \u00b7 {food}kg')
+      .replace('{water}', String(rs.waterCarryCapacityL))
+      .replace('{food}', String(rs.foodCarryCapacityKg));
+    // WHERE to restock: the user's own tagged stops, by NAME (the store hands
+    // the waypoint's label over with the stop), or the honest "none tagged yet"
+    // — with the route card named as the place to fix that, because the route
+    // card is what OWNS the tagging.
+    var stopNames = [];
+    for (var si = 0; si < (rs.stops || []).length; si++) {
+      if (rs.stops[si] && rs.stops[si].label) stopNames.push(rs.stops[si].label);
+    }
+    var whereTxt = stopNames.length
+      ? _t('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
+      : _t('widget.hydration.resupplyNoStops', 'no restock stops tagged yet \u2014 add them on the trip route');
+    // A real BUTTON, not the span this used to be: that span looked like a link
+    // and did nothing at all (user request: the card should tell the user where
+    // to get more water). role=status rather than role=alert: this is a standing
+    // fact about the plan, not an event, and it repaints with the card.
+    return '<div class="ht-resupply-warn" role="status">' +
+      '<span class="ht-resupply-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+      '<span class="ht-resupply-txt">' +
+        '<strong class="ht-resupply-lead">' + _esc(_t('widget.hydration.resupplyLabel', 'Resupply needed')) + '</strong> ' +
+        _esc(parts.join(' \u00b7 ')) + ' \u00b7 ' + _esc(limitTxt) + ' \u2014 ' + _esc(whereTxt) +
       '</span>' +
+      '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +
+        _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) +
+        '" title="' + _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">' +
+        _esc(_t('widget.hydration.resupplyCta', 'Plan stops')) + '</button>' +
     '</div>';
   }
 
@@ -726,6 +759,47 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
         window.globalRightInspector.mountPanel(fullName);
       }
     } catch (_) { /* best-effort */ }
+  }
+
+  /**
+   * The carry-limit advisory's ONE control: open the route card.
+   *
+   * The route card OWNS resupply tagging (js/waypoint-checkins.mjs is its
+   * store), so the advisory points AT it rather than offering a second place to
+   * tag stops. Canonical opener first (`globalOpenWidgetFullPanel('TripRoute')`
+   * → the TripRouteFull registry variant) — the same pattern the route widget's
+   * own expand control uses — with a direct mount as the pre-load fallback.
+   */
+  function _openTripRouteCard() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        if (window.globalOpenWidgetFullPanel('TripRoute')) return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('TripRouteFull');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  /**
+   * Wire the advisory's button. Bound on the CONTROL, and it stops the click:
+   * the whole card opens the hydration planner on a tap, so without this a press
+   * on "Plan stops" would open the planner instead of the route the button
+   * names.
+   */
+  function _wireResupplyRoute(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = null;
+    try { btn = slotEl.querySelector('[data-ht-resupply-route]'); } catch (_) { btn = null; }
+    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+    btn._wired = true;
+    btn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _openTripRouteCard();
+    });
   }
 
   function _wireMiniAnimations(slotEl) {

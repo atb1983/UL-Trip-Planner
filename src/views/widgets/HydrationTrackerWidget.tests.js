@@ -127,6 +127,9 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    // Listeners the widget binds, keyed `<fingerprint>:<type>` — the real DOM
+    // dispatches them; this harness has to let a test do the same.
+    _handlers: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     querySelector(selector) {
@@ -142,7 +145,25 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
         return this._mkNode('#' + id);
       }
+      // Bare attribute selectors (e.g. [data-ht-resupply-route]): the real DOM
+      // finds the control by its own hook, so a test must be able to as well —
+      // otherwise a control the widget looks up this way is invisible to every
+      // assertion and its listener can never be fired.
+      const attrOnly = /^\[([\w-]+)\]$/.exec(selector);
+      if (attrOnly) {
+        // Presence, not `name=`: the app's hooks are often bare attributes
+        // (`data-ht-resupply-route`, `data-gpa-pack-all`), which the real DOM
+        // matches just the same.
+        if (this._innerHTML.indexOf(attrOnly[1]) === -1) return null;
+        return this._mkNode('[' + attrOnly[1] + ']');
+      }
       return null;
+    },
+    // Fire a listener the widget bound to a node this harness handed it.
+    fire(fingerprint, type, ev) {
+      const fn = this._handlers[fingerprint + ':' + type];
+      if (typeof fn === 'function') fn(ev || {});
+      return typeof fn === 'function';
     },
     _mkNode(fp) {
       const self = this;
@@ -153,7 +174,8 @@ function buildMockSlot() {
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
-        addEventListener: function() {},
+        addEventListener(type, fn) { self._handlers[fp + ':' + type] = fn; },
+        removeEventListener(type) { delete self._handlers[fp + ':' + type]; },
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
         setAttribute() {},
@@ -353,6 +375,51 @@ async function runTests() {
     // water + electrolytes + calories — the tabs were computed but never
     // rendered. The collapsed card now carries them too.
     t.assert(/🧂 10 tabs/.test(mini), 'mini sub line shows the electrolyte tab count (🧂 10 tabs)');
+  });
+
+  // User request: "we need a limit of how much liters of water and kg of food
+  // the user can carry at once … maybe a warning in the hydration widget and
+  // full widget? maybe some integration with the trip dialer or waypoint widget
+  // so the user knows that needs to get more water".
+  await tester.group('carry-limit advisory: states the cap, the shortfall and where to restock', (t) => {
+    // A 4-day high-intensity hike: one 2-day leg needs 6.7 L / 2.04 kg against
+    // the default 3 L / 1.5 kg carry limit, so the plan flags it. The draft is
+    // the designer's own vocabulary (that is what Active Trip maps).
+    const draft = { activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
+    const sb = buildAtSandbox({ 'td_shell_designer_draft': JSON.stringify(draft) });
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+    const html = slot._innerHTML;
+    // It was written but never rendered (`_buildResupplyWarningHtml` had no
+    // caller), so the card the user asked to warn about resupply showed nothing.
+    t.assert(html.indexOf('ht-resupply-warn') !== -1,
+      'the card renders the carry-limit advisory at all');
+    t.assert(html.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
+      'it states the LIMIT the leg exceeded, not only the shortfall');
+    t.assert(html.indexOf('gather 3.7L water along the way') !== -1
+      && html.indexOf('gather 0.54kg food along the way') !== -1,
+      'and what has to be gathered across the legs that break it');
+    t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
+    // WHERE: the derived split names no stop and says so rather than inventing a
+    // place; the route card is named as the surface that owns the tagging.
+    t.assert(html.indexOf('no restock stops tagged yet') !== -1,
+      'an untagged plan says so instead of naming a stop that does not exist');
+    // A real BUTTON (the CTA was a span that looked like a link and did nothing).
+    t.assert(/<button type="button" class="ht-resupply-cta" data-ht-resupply-route/.test(html),
+      'the CTA is a native button carrying the route hook');
+    t.assert(html.indexOf('aria-label="Open the trip route to tag resupply stops"') !== -1,
+      'and an accessible name that says where it goes');
+    t.assert(html.indexOf('role="status"') !== -1 && html.indexOf('role="alert"') === -1,
+      'a standing fact about the plan is role=status, not an alert fired on every repaint');
+
+    // Pressing it opens the ROUTE card — the surface that owns resupply tagging —
+    // through the canonical full-panel seam.
+    const opened = [];
+    sb.sandbox.window.globalOpenWidgetFullPanel = (name) => { opened.push(name); return true; };
+    const fired = slot.fire('[data-ht-resupply-route]', 'click', { stopPropagation() {} });
+    t.assert(fired, 'the advisory control has a click listener bound');
+    t.assert(opened.length === 1 && opened[0] === 'TripRoute',
+      'and it opens the Trip Route card (got ' + JSON.stringify(opened) + ')');
   });
 
   await tester.group('collapsed mini preview dedupes the pace in scenario mode', (t) => {

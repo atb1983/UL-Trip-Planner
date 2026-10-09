@@ -793,20 +793,54 @@
   function _resupplyHtml(result) {
     if (!result || !result.resupply || result.resupply.totalResupplyPoints === 0) return '';
     var rs = result.resupply;
-    var t = _t;
-    var lines = [];
     var waterShort = 0, foodShort = 0;
     for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
       waterShort += rs.legsNeedingResupply[i].waterShortfallL || 0;
       foodShort += rs.legsNeedingResupply[i].foodShortfallKg || 0;
     }
+    // Nothing to gather is still "no block": the section exists to state a
+    // shortfall, and the cap alone is already on the sliders that own it.
+    if (waterShort <= 0 && foodShort <= 0) return '';
+    // The LIMIT first (user request): a plan that says "gather 2 L" while
+    // silently shrinking the load is only honest if it states the cap the leg
+    // exceeded — the sliders in this card own that number, so the block reports
+    // what they are set to rather than describing a limit of its own.
+    var lines = [_t('widget.hydration.resupplyLimit', 'carry limit {water}L \u00b7 {food}kg')
+      .replace('{water}', String(rs.waterCarryCapacityL))
+      .replace('{food}', String(rs.foodCarryCapacityKg))];
     if (waterShort > 0) lines.push(_t('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)));
     if (foodShort > 0) lines.push(_t('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)));
-    if (lines.length === 0) return '';
+    // WHERE, leg by leg (user request: "maybe some integration with the trip
+    // dialer or waypoint widget so the user knows that needs to get more
+    // water"): a leg that ends at a TAGGED stop names it, so the shortfall has
+    // an address. Legs running to the trip's own end have no stop to name and
+    // add nothing here — the totals above already state them.
+    for (var li = 0; li < rs.legsNeedingResupply.length; li++) {
+      var leg = rs.legsNeedingResupply[li];
+      if (!leg || !leg.nextStopLabel) continue;
+      var items = [];
+      if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', leg.waterShortfallL.toFixed(1)));
+      if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', leg.foodShortfallKg.toFixed(2)));
+      if (!items.length) continue;
+      lines.push(_t('widget.hydration.resupplyLegLine', 'Leg {n} ({days}d) \u2014 gather {items} before {stop}')
+        .replace('{n}', String(leg.leg))
+        .replace('{days}', String(leg.days))
+        .replace('{items}', items.join(' \u00b7 '))
+        .replace('{stop}', leg.nextStopLabel));
+    }
+    // Which plan is on screen, by name when the user's own stops made it: their
+    // plan is not a request for tags they already saved.
+    var stopNames = [];
+    for (var si = 0; si < (rs.stops || []).length; si++) {
+      if (rs.stops[si] && rs.stops[si].label) stopNames.push(rs.stops[si].label);
+    }
+    var note = stopNames.length
+      ? _t('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
+      : _t('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.');
     return '<div class="htfp-resupply" role="region" aria-label="' + _esc(_t('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
       '<div class="htfp-section-label"><span>&#9888;&#65039; ' + _esc(_t('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
       '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + _esc(l) + '</div>'; }).join('') + '</div>' +
-      '<div class="htfp-resupply-note">' + _esc(_t('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.')) + '</div>' +
+      '<div class="htfp-resupply-note">' + _esc(note) + '</div>' +
     '</div>';
   }
   }
