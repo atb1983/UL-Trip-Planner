@@ -475,6 +475,11 @@
        through window.TripCalendar at CALL time, so it imposes no include
        order on either consumer. -->
   <script type="module" src="/js/trip-calendar.mjs"></script>
+  <!-- Packing math: what the kcal target weighs PACKED, and which gas canister
+       covers the trip (js/packing-math.mjs → window.PackingMath). Pure maths
+       over NUTRITION_CONFIG.packingMath; read at call time, so it imposes no
+       include order on the hydration card that renders it. -->
+  <script type="module" src="/js/packing-math.mjs"></script>
   <!-- Shared guided route importer (window.RouteImporter) — the single
        source of truth for SavedRoutesPanel + MapPanel route-file imports. -->
   <script type="module" src="/js/route-importer.mjs"></script>

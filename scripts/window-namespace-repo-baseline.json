@@ -65,6 +65,9 @@
     "js/offline-outbox.mjs": [
       "OfflineOutbox"
     ],
+    "js/packing-math.mjs": [
+      "PackingMath"
+    ],
     "js/pace-engine.mjs": [
       "PaceEngine"
     ],

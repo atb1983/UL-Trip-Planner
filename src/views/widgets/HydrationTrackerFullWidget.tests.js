@@ -740,5 +740,103 @@ function assert(condition, message) {
     'dashboard: pack sync strip never renders (trip-only contract)');
 })();
 
+
+// ── Packing math (js/packing-math.mjs) ──────────────────────────────
+// The card's newest section: what the kcal target weighs PACKED and which
+// gas canister to buy. Two things matter and are asserted here — that it
+// renders through the ONE module (so the card and the maths cannot drift),
+// and that it SAYS it is an estimate (a food weight derived from a kcal
+// target is a planning figure, not a measurement).
+(function packingMathSection() {
+  const src = source;   // the widget source, read once at the top of this file
+  assert(/window\.PackingMath/.test(src) && /_packingMathHtml\(result\)/.test(src),
+    'the card renders the packing-math section through window.PackingMath');
+  assert(/htfp-packmath-note/.test(src),
+    'the section carries its own note (the estimate disclaimer)');
+
+  // Degraded env: the module absent must LOSE the section, never print zeros.
+  assert(/_packingMathHtml[\s\S]{0,400}if \(!PM \|\| typeof PM\.packingMath !== 'function'\) return '';/.test(src),
+    'with no PackingMath the section renders nothing rather than empty figures');
+  // A scenario with no calories needs no packing math either.
+  assert(/if \(!\(out\.food && out\.food\.grams\) && !\(out\.fuel && out\.fuel\.grams\)\) return '';/.test(src),
+    'a scenario that needs neither food nor fuel renders no section');
+  // The over-limit canister must be disclosed, not presented as sufficient.
+  assert(/fitsAllSizes === false/.test(src) && /widget\.hydration\.packTooMuch/.test(src),
+    'a need beyond every canister size is disclosed in the card copy');
+  // The days come from the REAL resupply day count (now user-tagged), not a
+  // fresh approximation that could disagree with the plan above it.
+  assert(/result\.resupply && typeof result\.resupply\.days === 'number'/.test(src),
+    'fuel is sized from the plan\'s own day count');
+
+  // Mount-level: the section must actually RENDER through the real module. The
+  // source regexes above would still pass if the wiring passed the wrong kcal
+  // target or dropped a cell, so mount the widget in a sandbox that has the
+  // SAME js/packing-math.mjs the page loads (and the shipped heuristics on
+  // NUTRITION_CONFIG) and read the markup the user would see.
+  const pmSource = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'packing-math.mjs'), 'utf8');
+  const pmWindow = Object.assign({}, window, {
+    NUTRITION_CONFIG: Object.assign({}, window.NUTRITION_CONFIG, {
+      packingMath: {
+        kcalPer100g: 125, gramsPerKcal: 0.8, fuelGramsPerBoil: 4,
+        defaultBoilsPerDay: 2, canisterSizesGrams: [100, 230, 450], fuelHeadroomFraction: 0.1
+      }
+    })
+  });
+  const pmSandbox = { window: pmWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(pmSandbox);
+  vm.runInContext(pmSource, pmSandbox);
+  vm.runInContext(source, pmSandbox);
+  assert(pmSandbox.window.PackingMath && typeof pmSandbox.window.PackingMath.packingMath === 'function',
+    'precondition: the real js/packing-math.mjs is installed in the mount sandbox');
+  let pmHtml = '';
+  const pmSlot = {
+    set innerHTML(v) { pmHtml = String(v); },
+    get innerHTML() { return pmHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  pmSandbox.window.mountHydrationTrackerFull(pmSlot, {});
+  assert(pmHtml.indexOf('class="htfp-packmath"') !== -1,
+    'mount: the packing-math section renders inside the results card');
+  assert(pmHtml.indexOf('htfp-section-label"><span>🧺 Packing math</span><strong>estimates</strong>') !== -1,
+    'mount: the section is labelled and marked as estimates');
+  // The food figure must follow the heuristic the card printed its kcal
+  // target under (125 kcal per 100 g packed → 0.8 g/kcal), computed here from
+  // the kcal the CARD rendered, not from the module under test.
+  const kcalMatch = /htfp-fuel-value">([\d,]+)</.exec(pmHtml);
+  const kcal = kcalMatch ? Number(kcalMatch[1].replace(/,/g, '')) : 0;
+  const foodGrams = Math.round(kcal * 0.8);
+  assert(kcal > 0 && foodGrams < 1000 &&
+    pmHtml.indexOf('htfp-pm-val">' + foodGrams + ' g</div><div class="htfp-pm-lbl">Food (packed)<') !== -1,
+    'mount: food weight follows the packed-density heuristic (' + foodGrams + ' g for ' + kcal + ' kcal)');
+  assert(/htfp-pm-val">\d+ g<\/div><div class="htfp-pm-lbl">Fuel</.test(pmHtml),
+    'mount: the fuel cell states a weight');
+  assert(pmHtml.indexOf('htfp-pm-lbl">Canister to buy<') !== -1 &&
+    /htfp-pm-val">(100|230|450) g<\/div><div class="htfp-pm-lbl">Canister to buy</.test(pmHtml),
+    'mount: the canister cell names a canister a user can actually buy');
+  assert(pmHtml.indexOf('Estimates from packed-food density and fuel per boil') !== -1,
+    'mount: the section carries its estimate note');
+
+  // Degraded boot: no module → no section at all (never zeroed figures).
+  let noPmHtml = '';
+  const noPmSlot = {
+    set innerHTML(v) { noPmHtml = String(v); },
+    get innerHTML() { return noPmHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  window.mountHydrationTrackerFull(noPmSlot, {});
+  // Assert on the RENDERED element, not the class name: the injected <style>
+  // block always carries the .htfp-packmath / .htfp-pm-* CSS rules.
+  assert(noPmHtml.indexOf('class="htfp-packmath"') === -1,
+    'mount: with no PackingMath the section is absent (no empty figures)');
+})();
+
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
