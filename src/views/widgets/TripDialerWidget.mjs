@@ -3885,7 +3885,7 @@ function mountTripDialerWidget(slotEl, props) {
       if (pip.wpIdx != null && pip.wpIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.wpIdx) !== -1) {
         resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.wpIdx + 1))) + '">⬡</span>';
       }
-      if (pip.destIdx != null && pip.destIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.destIdx) !== -1) {
+      if (pip.destIdx != null && pip.destIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.destIdx) !== -1 && !resupplyMark) {
         resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.destIdx + 1))) + '">⬡</span>';
       }
       pipHtml += '<button type="button" class="tp-pip ' + pip.state + (resupplyMark ? ' tp-pip--resupply' : '') + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}').replace('{n}', String(p + 1)).replace('{label}', pip.label) + (resupplyMark ? ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String((pip.wpIdx != null && pip.wpIdx >= 0) ? pip.wpIdx + 1 : pip.destIdx + 1))) : '')) + '">'
