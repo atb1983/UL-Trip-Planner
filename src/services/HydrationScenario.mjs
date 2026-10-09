@@ -26,6 +26,19 @@ var DEFAULTS = {
   userWeight: 68
 };
 
+// Per-leg carry capacity defaults (liters of water, kg of food). A long trip
+// is broken into legs between resupply points; if a leg's need exceeds the
+// carry capacity, the scenario flags a resupply stop. The user can override
+// these in the full planner (waterCarryCapacityL, foodCarryCapacityKg) or they
+// derive from gear (backpack capacity − base weight) in a later pass.
+var DEFAULT_WATER_CARRY_L = 3;
+var DEFAULT_FOOD_CARRY_KG = 1.5;
+
+// A leg is "long" when its need exceeds carry capacity. We split a multi-day
+// trip into legs of up to `LEG_DAYS_MAX` days between resupply points, then
+// check each leg against the carry capacity. A 1-day trip is a single leg.
+var LEG_DAYS_MAX = 2;
+
 var ACTIVITIES = {
   walk:  { label: 'Walk', icon: '🚶', profile: 'low' },
   hike:  { label: 'Hike', icon: '🥾', profile: 'standard' },
@@ -177,6 +190,30 @@ function calculateScenario(input) {
   var perPersonWaterRate = humanWater / people.length / scenario.duration;
   var warning = perPersonWaterRate > 1 ? 'This scenario is demanding: spread fluids steadily and follow local heat, altitude, and medical guidance.' : '';
 
+  // Resupply planning: break the trip into legs and flag where the user must
+  // gather more water / food. A leg's need is `totalNeed / numLegs` (even split
+  // — a simpler model than terrain-based pacing, and good enough for planning).
+  // When a leg's need exceeds carry capacity, that leg needs a resupply point.
+  var numLegs = Math.max(1, Math.ceil(scenario.duration / (LEG_DAYS_MAX * 8)));
+  var waterPerLeg = totalWater / numLegs;
+  var foodPerLeg = totalCalories / numLegs / (Number(consumables.kcalPerKg) || 4000);
+  var waterCarryCap = toNumber(input && input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L);
+  var foodCarryCap = toNumber(input && input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG);
+  var resupplyLegs = [];
+  for (var li = 0; li < numLegs; li++) {
+    var needWater = waterPerLeg * (li === numLegs - 1 ? (scenario.duration % (LEG_DAYS_MAX * 8) || LEG_DAYS_MAX * 8) / (LEG_DAYS_MAX * 8) : 1);
+    var needFood = foodPerLeg * (li === numLegs - 1 ? (scenario.duration % (LEG_DAYS_MAX * 8) || LEG_DAYS_MAX * 8) / (LEG_DAYS_MAX * 8) : 1);
+    if (needWater > waterCarryCap || needFood > foodCarryCap) {
+      resupplyLegs.push({
+        leg: li + 1,
+        waterNeededL: Math.round(needWater * 10) / 10,
+        foodNeededKg: Math.round(needFood * 100) / 100,
+        waterShortfallL: Math.round(Math.max(0, needWater - waterCarryCap) * 10) / 10,
+        foodShortfallKg: Math.round(Math.max(0, needFood - foodCarryCap) * 100) / 100
+      });
+    }
+  }
+
   return {
     scenario: scenario,
     activity: activity,
@@ -195,7 +232,16 @@ function calculateScenario(input) {
     electrolytes: electrolytes,
     foodKg: foodKg,
     protein: protein,
-    warning: warning
+    warning: warning,
+    resupply: {
+      numLegs: numLegs,
+      waterPerLegL: Math.round(waterPerLeg * 10) / 10,
+      foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
+      waterCarryCapacityL: Math.round(waterCarryCap * 10) / 10,
+      foodCarryCapacityKg: Math.round(foodCarryCap * 100) / 100,
+      legsNeedingResupply: resupplyLegs,
+      totalResupplyPoints: resupplyLegs.length
+    }
   };
 }
 
@@ -517,4 +563,34 @@ function deriveHydrationRows(result, t) {
   return rows;
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC };
+/**
+ * Resupply summary copy for the full planner — how many resupply stops the
+ * trip needs, and what the user must gather along the way.
+ */
+function resupplySummary(result, t) {
+  t = t || function (key, fallback) { return fallback; };
+  if (!result || !result.resupply) return null;
+  var rs = result.resupply;
+  if (rs.totalResupplyPoints === 0) return null;
+  var waterShort = 0, foodShort = 0;
+  for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
+    waterShort += rs.legsNeedingResupply[i].waterShortfallL;
+    foodShort += rs.legsNeedingResupply[i].foodShortfallKg;
+  }
+  return {
+    totalResupplyPoints: rs.totalResupplyPoints,
+    waterToGatherL: Math.round(waterShort * 10) / 10,
+    foodToGatherKg: Math.round(foodShort * 100) / 100,
+    legs: rs.legsNeedingResupply.map(function (leg) {
+      return {
+        leg: leg.leg,
+        waterL: leg.waterNeededL,
+        foodKg: leg.foodNeededKg,
+        waterShortfallL: leg.waterShortfallL,
+        foodShortfallKg: leg.foodShortfallKg
+      };
+    })
+  };
+}
+
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX };

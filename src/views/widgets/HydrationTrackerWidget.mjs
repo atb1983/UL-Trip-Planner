@@ -128,6 +128,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     + '.ht-intensity:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35);transform:translateY(-1px)}'
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
     + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin-left:4px;font-weight:800;color:#7dd3fc;text-decoration:underline}.ht-resupply-cta:hover{color:#bae6fd}'
     + '@keyframes htDotPulse{0%,100%{transform:scale(1);opacity:0.85}50%{transform:scale(1.2);opacity:1}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
@@ -622,9 +623,31 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
 
-    // Mini bar shimmer + pct pulse: wire after the template is in the DOM
-    // so the class application is visible on first render.
-    _wireMiniAnimations(slotEl);
+    // Resupply warning (user request: warn when a trip needs water/food
+  // resupply stops because the carry capacity per leg is exceeded).
+  function _buildResupplyWarningHtml(scen) {
+    if (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) return '';
+    var rs = scen.resupply;
+    var waterShort = 0, foodShort = 0;
+    for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
+      waterShort += rs.legsNeedingResupply[i].waterShortfallL || 0;
+      foodShort += rs.legsNeedingResupply[i].foodShortfallKg || 0;
+    }
+    var parts = [];
+    if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', 'gather {n}L water along the way').replace('{n}', waterShort.toFixed(1)));
+    if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', 'gather {n}kg food along the way').replace('{n}', foodShort.toFixed(2)));
+    if (parts.length === 0) return '';
+    return '<div class="ht-resupply-warn" role="alert">' +
+      '<span aria-hidden="true">&#9888;&#65039;</span>' +
+      '<span class="ht-resupply-txt">' + _t('widget.hydration.resupplyLabel', 'Resupply needed:') + ' ' + parts.join(' · ') +
+        ' <span class="ht-resupply-cta">' + _t('widget.hydration.resupplyCta', 'Plan stops in the trip dialer') + '</span>' +
+      '</span>' +
+    '</div>';
+  }
+
+  // Mini bar shimmer + pct pulse: wire after the template is in the DOM
+  // so the class application is visible on first render.
+  _wireMiniAnimations(slotEl);
   }
 
   // Open the FULL hydration planner in the right inspector. Canonical route

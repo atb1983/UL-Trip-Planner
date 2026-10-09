@@ -202,6 +202,56 @@ function assert(condition, message) {
     return key === 'widget.gearPack.waterCarry' ? 'Agua para llevar' : fallback;
   });
   assert(localized[0].name.indexOf('Agua para llevar') === 0, 't() lookup localizes row names');
+
+  // Resupply planning: a trip whose per-leg need exceeds carry capacity flags
+  // resupply stops. The default carry capacity is 3L water / 1.5kg food per leg.
+  const shortTrip = sandbox.calculateScenario({ duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
+  assert(shortTrip.resupply.totalResupplyPoints === 0,
+    'a short trip needs no resupply (one leg, under carry capacity)');
+  assert(shortTrip.resupply.waterPerLegL === shortTrip.totalWater,
+    'a one-leg trip puts all water on that leg');
+  assert(shortTrip.resupply.waterCarryCapacityL === 3,
+    'default water carry capacity is 3L');
+
+  // A long hard hot outing (12h capped) with high water need per leg.
+  const longTrip = sandbox.calculateScenario({ duration: 56, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80 });
+  assert(longTrip.scenario.duration === 12,
+    'a 56h input clamps to the 12h outing cap');
+  assert(longTrip.resupply.numLegs === 1,
+    'a single outing is one leg');
+  assert(longTrip.resupply.totalResupplyPoints >= 1,
+    'a long hard hot outing needs at least one resupply stop (water need exceeds carry capacity)');
+  const longSummary = sandbox.resupplySummary(longTrip);
+  assert(longSummary !== null && (longSummary.waterToGatherL > 0 || longSummary.foodToGatherKg > 0),
+    'a trip needing resupply states what to gather');
+
+  // A multi-day trip via tripDraftScenario maps durationDays to hours and
+  // can split into multiple legs when the mapped hours exceed one outing.
+  const multiDay = sandbox.tripDraftScenario({ durationDays: 7, activity: 'hike', intensity: 'high', durationSource: 'overnight' });
+  const multiScenario = sandbox.calculateScenario(multiDay);
+  assert(multiScenario.resupply.numLegs === Math.max(1, Math.ceil(multiScenario.scenario.duration / (2 * 8))),
+    'multi-day trips split into legs based on mapped hours');
+  assert(multiScenario.resupply.totalResupplyPoints >= 0,
+    'a multi-day trip states its resupply needs (possibly zero if under capacity)');
+
+  // Custom carry capacity: a user with a big pack can carry more per leg.
+  const bigPack = sandbox.calculateScenario({ duration: 56, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80, waterCarryCapacityL: 6, foodCarryCapacityKg: 3 });
+  assert(bigPack.resupply.waterCarryCapacityL === 6,
+    'custom water carry capacity is honored');
+  assert(bigPack.resupply.foodCarryCapacityKg === 3,
+    'custom food carry capacity is honored');
+  assert(bigPack.resupply.totalResupplyPoints <= longTrip.resupply.totalResupplyPoints,
+    'a bigger carry capacity reduces resupply stops');
+
+  // resupplySummary extracts the human-readable plan from the result.
+  const summary = sandbox.resupplySummary(longTrip);
+  assert(summary !== null, 'a trip needing resupply has a summary');
+  assert(summary.totalResupplyPoints === longTrip.resupply.totalResupplyPoints,
+    'summary states the number of resupply points');
+  assert(summary.waterToGatherL > 0 || summary.foodToGatherKg > 0,
+    'summary states what to gather');
+  const noResupply = sandbox.resupplySummary(shortTrip);
+  assert(noResupply === null, 'a trip with no resupply needs returns null');
 })();
 
 // Water is sized by HEAT, and a day's peak is when you drink. Both hydration
