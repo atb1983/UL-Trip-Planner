@@ -98,6 +98,37 @@ const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js
 // test — asserting the inline English fallback alone would miss a
 // dictionary-side edit that drops the token.
 const i18nDictSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+const effortGradeSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8');
+const hydrationSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8');
+// The at-rest baselines as the fixture ships them, for the group that drives the
+// REAL engine through the bridge.
+const NUTRITION_CONFIG = {
+  duration: {
+    quickWindowMaxHrs: 6, quickWindowActiveOffsetHrs: 1, dayWindowMaxHrs: 18,
+    dayWindowActiveMaxHrs: 10, overnightActiveHrsPerDay: 10, overnightRestHrsPerDay: 14,
+    tripEdgeDayActiveHrs: 8,
+  },
+  intensity: { rates: {
+    low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+    standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+    aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 },
+  } },
+  environment: { tiers: [
+    { tempC: 35, envMult: 1.5, exclusive: false },
+    { tempC: 28, envMult: 1.3, exclusive: false },
+    { tempC: 25, envMult: 1.1, exclusive: true },
+  ] },
+  electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+  human: {
+    restWater: 0.6, restCal: 1,
+    restModel: {
+      mifflin: { weightCoef: 10, heightCoef: 6.25, ageCoef: 5, sexOffset: { male: 5, female: -161 }, hoursPerDay: 24 },
+      adultMinAge: 18, minRestCalPerKgHr: 0.5, maxRestCalPerKgHr: 1.6,
+    },
+  },
+  dog: { restWater: 0.9, restCal: 1.6, stageFactors: { puppy: 1.5, adult: 1.0, senior: 0.85 } },
+  consumables: { kcalPerKg: 4000 },
+};
 
 /** Slot mock: captures innerHTML + a card with addEventListener/fire. */
 function buildMockSlot() {
@@ -192,6 +223,10 @@ function buildSandbox(opts) {
       if (t <= 30) return 'warm';
       return 'hot';
     },
+    // The engine reads its rates off this global; the groups that stub the
+    // hydration bridge never look at it, and the one that drives the REAL
+    // engine needs it.
+    NUTRITION_CONFIG: Object.prototype.hasOwnProperty.call(opts, 'nutritionConfig') ? opts.nutritionConfig : NUTRITION_CONFIG,
     console: console,
   };
   const sb = {
@@ -206,6 +241,12 @@ function buildSandbox(opts) {
   vm.runInContext(stripEsm(journalServiceSrc), sb);
   vm.runInContext(stripEsm(gearPackCoreSrc), sb, { filename: 'GearPackCore.mjs' });
   vm.runInContext(stripEsm(cardToggleSrc), sb, { filename: 'card-toggle.mjs' });
+  // The real hydration service (and the effort grade it imports): the status
+  // card's per-member block prints the wording this module owns
+  // (memberStatureLabel / memberEstimateBadge), so the harness runs the real
+  // thing rather than a stand-in that could disagree with the app.
+  vm.runInContext(stripEsm(effortGradeSrc), sb, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(stripEsm(hydrationSrc), sb, { filename: 'HydrationScenario.mjs' });
   return {
     sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, panelProps: panelProps, storage: storage,
     // The core's used-state seam as it stands BEFORE the widget source is
@@ -5030,6 +5071,86 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(slotOff._innerHTML.indexOf('data-atf-tab="gearcheck"') === -1
       && slotOff._innerHTML.indexOf('id="atf-pane-gearcheck"') === -1,
       'gear plugin OFF: no Gear checklist tab and no pane');
+  });
+
+  // User request: the trip's own detail surface states WHO the water and food is
+  // for, not just the total. Driven with the REAL engine as the bridge and a real
+  // crew roster, so this proves the whole path: roster → party → per-member
+  // figures → the status card.
+  await tester.group('trip status: per-member water & food, with the personalisation stated', (t) => {
+    const crew = {
+      crew_explorers_list: JSON.stringify([
+        { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+        { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80, height: 160, age: 45, sex: 'female' },
+        { memberId: 'exp-2', name: 'Away Sam', type: 'explorer', weight: 90, isActive: false },
+      ]),
+      crew_partners_list: JSON.stringify([
+        { memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 25, lifeStage: 'puppy', emoji: '\u{1F43E}' },
+      ]),
+    };
+    const sb = buildSandbox({
+      storage: Object.assign({
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 3, distance: 42, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+        'mission_deployed_at': String(Date.now() - 3600 * 1000),
+      }, crew),
+    });
+    // The REAL engine behind the existing bridge, so the card is fed exactly
+    // what the planner and the Gear Pack rows are fed.
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      calculate: sb.sandbox.calculateScenario,
+    };
+    sb.sandbox.window.SavedRoutesPanel = { getRoutes: function () { return []; } };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('id="atf-status-chips"') !== -1, 'the status chips still render');
+    t.assert(html.indexOf('class="atf-hydr-members"') !== -1
+      && html.indexOf('aria-label="Water and food per member"') !== -1,
+      'and a per-member block states whose share the totals are');
+    ['You', 'Ada', 'Rex'].forEach((who) => {
+      t.assert(html.indexOf('atf-hydr-name">' + who + '<') !== -1, 'a line for ' + who);
+    });
+    t.assert(html.indexOf('Away Sam') === -1, 'a member marked Away is not on the trip');
+    t.assert(/atf-hydr-val">\d+\.\d L · [\d,]+ kcal/.test(html), 'each line states litres and kcal');
+    t.assert(html.indexOf('160 cm · 45 years · Female') !== -1, 'Ada\'s stated inputs are listed');
+    t.assert(html.indexOf('atf-hydr-chip--on">personalised') !== -1,
+      'and her refined figure says so');
+    t.assert(html.indexOf('Rex') !== -1 && html.indexOf('Puppy') !== -1,
+      'the animal\'s life stage is listed');
+
+    // The per-member lines are the engine\'s own numbers, not a re-derivation.
+    const engine = sb.sandbox.calculateScenario(sb.sandbox.tripDraftScenario(
+      JSON.parse(sb.storage['td_shell_designer_draft'])));
+    engine.people.concat(engine.pets).forEach((m) => {
+      t.assert(html.indexOf(m.waterL.toFixed(1) + ' L · ' + Math.round(m.calories).toLocaleString() + ' kcal') !== -1,
+        m.name + '\'s line matches the engine (' + m.waterL + ' L)');
+    });
+
+    // A SOLO trip is fully described by the totals, so the block stays out.
+    const solo = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Solo', origin: 'Yosemite', activity: 'hike', durationDays: 3, routeId: 'r1' }),
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+      },
+    });
+    solo.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: solo.sandbox.tripDraftScenario,
+      calculate: solo.sandbox.calculateScenario,
+    };
+    solo.sandbox.window.SavedRoutesPanel = { getRoutes: function () { return []; } };
+    vm.runInContext(stripEsm(mjsSrc), solo.sandbox);
+    const soloSlot = buildMockSlot();
+    solo.sandbox.window.mountActiveTripFull(soloSlot, { state: 'active' });
+    t.assert(soloSlot._innerHTML.indexOf('atf-hydr-members') === -1,
+      'a solo trip shows no per-member block — the totals describe it fully');
   });
 
   return tester.report();

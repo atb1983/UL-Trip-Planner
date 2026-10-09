@@ -1115,6 +1115,27 @@
     // Compute some display stats from available data
     var crewRank = _allMembers.filter(function (m) { return (m.weight || 75) > (member.weight || 75); }).length + 1;
 
+    // The OPTIONAL hydration-refinement inputs this member stated (user request:
+    // the detail states them too, not only the edit form). Only what is STATED
+    // renders — an unanswered question keeps the standard estimate and is not
+    // nagged about here. The wording comes from the same dictionary keys the
+    // shared service helper uses (`memberStatureLabel`), and the VALUE is
+    // rebuilt here rather than imported because this panel is a classic script
+    // with no ESM imports; only the join order is repeated.
+    var statureBits = [];
+    if (isPet) {
+      if (member.lifeStage === 'puppy') statureBits.push(_t('panel.crew.lifeStagePuppy', 'Puppy'));
+      else if (member.lifeStage === 'adult') statureBits.push(_t('panel.crew.lifeStageAdult', 'Adult'));
+      else if (member.lifeStage === 'senior') statureBits.push(_t('panel.crew.lifeStageSenior', 'Senior'));
+    } else {
+      var statedHeight = parseFloat(member.height);
+      if (isFinite(statedHeight) && statedHeight > 0) statureBits.push(Math.round(statedHeight) + ' ' + _t('panel.profile.cm', 'cm'));
+      var statedAge = parseFloat(member.age);
+      if (isFinite(statedAge) && statedAge > 0) statureBits.push(Math.round(statedAge) + ' ' + _t('panel.profile.years', 'years'));
+      if (member.sex === 'female') statureBits.push(_t('panel.profile.sexFemale', 'Female'));
+      else if (member.sex === 'male') statureBits.push(_t('panel.profile.sexMale', 'Male'));
+    }
+
     var html = '<div class="cv2-detail-root">' +
 
       // ═══ Scrollable content ═════════════════════════════════════
@@ -1160,6 +1181,14 @@
       (isPet && member.petSize ? '<div class="cv2-detail-section">' +
         '<div class="cv2-detail-section-label">' + _t('panel.crew.size', 'Size') + '</div>' +
         '<div class="cv2-detail-section-value purple">' + _esc(_petSizeLabel(member.petSize)) + '</div>' +
+      '</div>' : '') +
+
+      // ═══ Estimate inputs, when the member stated any ═════════════
+      // Label + stated values on one line; nothing renders for a member who
+      // stated nothing, so the detail never reads as a form to fill in.
+      (statureBits.length ? '<div class="cv2-detail-section">' +
+        '<div class="cv2-detail-section-label">' + (isPet ? _t('panel.crew.lifeStage', 'Life stage') : _t('panel.crew.bodyStats', 'Body stats')) + '</div>' +
+        '<div class="cv2-detail-section-value">' + _esc(statureBits.join(' · ')) + '</div>' +
       '</div>' : '') +
 
       // ═══ Notes section ══════════════════════════════════════════
