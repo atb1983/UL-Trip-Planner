@@ -258,8 +258,21 @@ async function runTests() {
       'orb scales up on hover');
     t.assert(mjsSrc.indexOf('.ht-water-orb:hover .ht-water-fill{height:calc(var(--ht-water-pct) + 10%)') !== -1,
       'water rises visibly on hover');
-    t.assert(/title=\"\' \+ _esc\(hData\.water \+ 'L '/.test(mjsSrc),
+    // The tooltip now reads through the ONE unit formatter (volText), so the
+    // amount follows the user's preference instead of hardcoding a bare "L".
+    t.assert(/title=\"\' \+ _esc\(hData\.volText \+ ' '/.test(mjsSrc),
       'orb carries a tooltip with the water amount');
+    t.assert(!/hData\.water \+ 'L'/.test(mjsSrc),
+      'the tooltip no longer hardcodes a bare "L" beside the litre figure');
+    // The orb's split markup (big number + small unit) keeps its shape while
+    // BOTH halves come from the formatter.
+    t.assert(/class="ht-amt" id="ht-amt" data-bind="ht-amt">' \+ _esc\(hData\.vol\.amount\)/.test(mjsSrc)
+      && /<span class="ht-unit">' \+ _esc\(hData\.vol\.unit\)/.test(mjsSrc),
+      'the orb renders amount and unit through _volumeParts (L or fl oz)');
+    t.assert(/Units\.formatVolume/.test(mjsSrc),
+      'the widget routes volumes through Units.formatVolume');
+    t.assert(/inLitres: true/.test(mjsSrc),
+      'and passes inLitres — stored litres stay metric (the TF.23 display-only contract)');
     t.assert(/ht-fuel-fill/.test(mjsSrc), 'compact view has a visual fuel bar');
     t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
     const escDefIdx = mjsSrc.indexOf('function _esc');

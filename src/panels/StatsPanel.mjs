@@ -39,6 +39,31 @@ function _spTripKm(rec, fallback) {
   return api.km(rec, { fallback: fallback });
 }
 
+/**
+ * A distance in the user's preferred unit, for the panel's own render sites.
+ *
+ * The values reaching this panel are already KILOMETRES (`_spTripKm`), so what
+ * was hardcoded was only the `' km'` suffix — which is exactly why this file
+ * kept reading "km" for an imperial user after PR-TF.23 wired the same numbers
+ * through `Units` everywhere else. `Units.formatDistance` takes METRES and
+ * divides by `METRES_PER_KM`, so the km figure is scaled up on the way in:
+ * `formatDistance(km, { inKm: true })` is the documented metre-or-km entry.
+ *
+ * Falls back to the historical `<n> km` string when `window.Units` has not
+ * loaded (partial boot, Node-hosted suites) — the same fallback every other
+ * TF.23 surface uses, so a missing module degrades the panel's units and never
+ * its content.
+ */
+function _spDist(km) {
+  var n = Number(km);
+  if (!isFinite(n)) return String(km == null ? '' : km);
+  var U = (typeof window !== 'undefined') ? window.Units : null;
+  if (U && typeof U.formatDistance === 'function') {
+    try { return U.formatDistance(n, { inKm: true }); } catch (_) { /* fall through */ }
+  }
+  return String(n) + ' km';
+}
+
   var S = (typeof window !== 'undefined' && window._sharedPanel) || {
     t: function (_, f) { return f || ''; },
     // Fallback for partial-shell renders where _shared-panel.mjs hasn't
@@ -694,7 +719,7 @@ function _spTripKm(rec, fallback) {
         + '<span class="stats-year-lbl">' + row.year + '</span>'
         + '<span class="stats-year-bar"><i style="width:' + ybar + '%;"></i></span>'
         + '<span class="stats-year-val">' + row.trips + ' ' + _t('panel.stats.trips', 'trips') + '</span>'
-        + '<span class="stats-year-val stats-year-val-cyan">' + row.km + ' km</span>'
+        + '<span class="stats-year-val stats-year-val-cyan">' + _spDist(row.km) + '</span>'
         + '<span class="stats-year-val stats-year-val-amber">' + (row.elev > 1000 ? (row.elev / 1000).toFixed(1) + 'k' : row.elev) + ' m</span>'
         + '</div>';
     }
@@ -717,7 +742,7 @@ function _spTripKm(rec, fallback) {
         +   '<div class="stats-longest-name">' + _esc(lt.name || _t('panel.stats.untitled', 'Untitled')) + '</div>'
         +   (metaBits.length ? '<div class="stats-longest-meta">' + metaBits.join(' · ') + '</div>' : '')
         + '</div>'
-        + '<span class="stats-longest-km">' + lt.km + ' km</span>'
+        + '<span class="stats-longest-km">' + _spDist(lt.km) + '</span>'
         + '</div>';
     }
     return html;
@@ -870,7 +895,7 @@ function _spTripKm(rec, fallback) {
     // ── Highlights strip — useful derived stats (when there is data) ──
     if (stats.hasData && stats.tripsCount > 0) {
       html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
-        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + stats.avgKmPerTrip + ' km</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + _spDist(stats.avgKmPerTrip) + '</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="stats-ss-body"><b data-count-up="' + stats.avgElevPerTrip + '">' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body">' + (stats.longestTrip ? '<b data-count-up="' + stats.longestTrip + '">' + stats.longestTrip + ' km</b>' : '<b>\u2014</b>') + '<span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
@@ -966,7 +991,7 @@ function _spTripKm(rec, fallback) {
           +   (gLoc ? '<div class="stats-trip-card-loc">\u{1F4CD} ' + _esc(gLoc) + '</div>' : '')
           + '</div>'
           + '<div class="stats-trip-card-tiles">'
-          +   '<div class="stats-trip-card-tile" title="' + _t('panel.stats.distance', 'Distance') + '">\u{1F4CF} ' + (gKm ? gKm + ' km' : '\u2014') + '</div>'
+          +   '<div class="stats-trip-card-tile" title="' + _t('panel.stats.distance', 'Distance') + '">\u{1F4CF} ' + (gKm ? _spDist(gKm) : '\u2014') + '</div>'
           +   '<div class="stats-trip-card-tile" title="' + _t('panel.stats.elevationShort', 'Elevation') + '">\u26F0 ' + (gElev ? gElev + ' m' : '\u2014') + '</div>'
           +   (gWt ? '<div class="stats-trip-card-tile" title="' + _t('panel.stats.baseWeight', 'Base Weight') + '">\u{1F392} ' + gWt + ' kg</div>' : '')
           + '</div>'
@@ -1004,7 +1029,7 @@ function _spTripKm(rec, fallback) {
           + '<td><div class="stats-row-drag" aria-label="' + _t('panel.stats.dragReorder', 'Drag to reorder') + '">\u22EE\u22EE</div></td>'
           + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + tIcon + '</div><div><div class="stats-trip-name">' + _esc(tName) + '</div>' + (tLoc ? '<div class="stats-trip-date">' + _esc(tLoc) + '</div>' : '') + '</div></div></td>'
           + '<td>' + (tDateFormatted !== '\u2014' ? '<div class="stats-trip-stat-label">' + _t('panel.stats.start', 'Start') + '</div><div class="stats-trip-stat-value">' + _esc(tDateFormatted) + '</div>' : '\u2014') + '</td>'
-          + '<td><div class="stats-trip-stat-value">' + (tKm ? tKm + ' km' : '\u2014') + '</div></td>'
+          + '<td><div class="stats-trip-stat-value">' + (tKm ? _spDist(tKm) : '\u2014') + '</div></td>'
           + '<td><div class="stats-trip-stat-value">' + (tElev ? tElev + ' m' : '\u2014') + '</div></td>'
           + '<td><div class="stats-trip-stat-value">' + (tWt ? tWt + ' kg' : '\u2014') + '</div></td>'
           + '<td><div class="stats-badge-cell">' + (t.badgeCount || t.earnedBadges || '\u2014') + '</div></td>'

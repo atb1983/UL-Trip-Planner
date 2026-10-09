@@ -150,6 +150,44 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     return String(n);
   }
 
+  /**
+   * A water VOLUME split into { amount, unit } so the orb's own markup (a big
+   * number with a small unit beside it) keeps its shape while the numbers follow
+   * the user's unit preference.
+   *
+   * The widget hardcoded "L" beside a bare litre figure, which is meaningless to
+   * a US hiker — and the plan/rate lines said "L/h" for the same reason. Values
+   * are litres here, so `Units.formatVolume` gets `inLitres`.
+   *
+   * Falls back to the historical `{ amount: <litres>, unit: 'L' }` when
+   * `window.Units` has not loaded (partial boot, Node suites): the card degrades
+   * to the units it always showed, never to a missing value.
+   */
+  function _volumeParts(litres) {
+    var n = Number(litres);
+    if (n == null || !isFinite(n)) return { amount: '--', unit: 'L' };
+    var U = (typeof window !== 'undefined') ? window.Units : null;
+    if (U && typeof U.formatVolume === 'function') {
+      try {
+        return {
+          amount: U.formatVolume(n, { inLitres: true, noUnit: true }),
+          unit: U.formatVolume(n, { inLitres: true }).replace(/^[\d.,\s]+/, '').trim() || 'L',
+        };
+      } catch (_) { /* fall through to the historical pair */ }
+    }
+    return { amount: _fmtNum(Math.round(n * 10) / 10), unit: 'L' };
+  }
+
+  /** A volume as ONE string (for a title / aria-label). */
+  function _volumeText(litres) {
+    var n = Number(litres);
+    var U = (typeof window !== 'undefined') ? window.Units : null;
+    if (U && typeof U.formatVolume === 'function') {
+      try { return U.formatVolume(n, { inLitres: true }); } catch (_) { /* fall through */ }
+    }
+    return _fmtNum(Math.round(n * 10) / 10) + ' L';
+  }
+
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';
     try {
@@ -339,7 +377,14 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     } else {
       label = intensity === 'high' ? _t('widget.hydration.label.highExertion', 'High exertion') : (intensity === 'low' ? _t('widget.hydration.label.mildActivity', 'Mild activity') : _t('widget.hydration.label.moderateActivity', 'Moderate activity'));
     }
-    return { water: water, rate: rate, lytes: lytes, sources: sources, label: label, tempC: tempC, envMult: envMult };
+    // `vol` / `volText` are the SAME litres through the ONE unit formatter
+    // (the scenario branch above adds them too) — both paths feed one orb.
+    return {
+      water: water,
+      vol: _volumeParts(water),
+      volText: _volumeText(water),
+      rate: rate, lytes: lytes, sources: sources, label: label, tempC: tempC, envMult: envMult,
+    };
   }
 
   // Nutrition heuristic — mirrors the hydration model so the widget can
@@ -385,6 +430,12 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       + ' · ' + rate.toFixed(2) + ' L/h';
     return {
       water: water,
+      // The same litres, through the ONE unit formatter (amount+unit for the
+      // orb's split markup, one string for titles/aria). Kept beside `water`
+      // because the scenario math itself stays metric — conversion is display
+      // only (the TF.23 contract).
+      vol: _volumeParts(water),
+      volText: _volumeText(water),
       rate: rate,
       lytes: scen.electrolytes || 0,
       sources: '',
@@ -566,11 +617,11 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
             .replace('{water}', hData.water).replace('{rate}', hData.rate.toFixed(2)).replace('{cals}', nData.cals)
           : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
             .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
-        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.water + 'L ' + (scen ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
+        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scen ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
           + '<div class="ht-water-fill" aria-hidden="true"></div>'
           + '<div class="ht-water-content">'
-            + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + hData.water + '</span>'
-            + '<span class="ht-unit">L</span>'
+            + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
+            + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
             + '<span class="ht-orb-label">' + (scen
               ? _t('widget.hydration.compactTotal', 'total')
               : _t('widget.hydration.perDay', 'per day')) + '</span>'
