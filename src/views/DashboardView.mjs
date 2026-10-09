@@ -80,6 +80,45 @@ function globalGetDesignerDraft() {
 //              to sunset/sunrise, departure countdown, days remaining…).
 // Pure + defensive: any missing field degrades gracefully. Locale-aware:
 // uses Spanish strings when locale === 'es'.
+
+/**
+ * A trip LENGTH as copy: whole days plus the hours the fraction carries.
+ *
+ * `durationDays` is a stored FRACTION — an overnight plan keeps the distance
+ * to sunrise, and a picker-confirmed 6.59-day plan keeps the exact 6d 14h the
+ * user asked for — so printing it raw put "DAY 1 OF 6.59" in the hero heading
+ * (user report). Rounding it instead (the canonical `formatDuration` answer)
+ * would read "7 days" and quietly change the length the user chose, which the
+ * remaining-days line below then contradicts.
+ *
+ * So the hero states the length the user actually entered: DAYS and HOURS,
+ * hours dropped when the fraction carries none (a whole-day plan must not
+ * grow a meaningless "0h"), and a sub-day length in hours alone — the same
+ * "hours below a day" rule `formatDuration` uses, one step finer above it.
+ *
+ * NOT `TripSummaryChips.formatDuration`: that is the whole-DAY vocabulary, and
+ * its `Math.round` is load-bearing — `tdTripEndDate` derives the trip's END
+ * from the same round, so rounding here would state a length the trip's ending
+ * contradicts. This helper only renders what is stored.
+ *
+ * Locale-aware in the same shape as its callers' inline strings.
+ */
+function _heroTripLength(days, locale) {
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
+  var es = locale === 'es';
+  var wholeDays = Math.floor(days);
+  var hours = Math.round((days - wholeDays) * 24);
+  // Rounding the hours can carry into the next day (6.99d → 24h), so the
+  // carry is resolved rather than printed as "6 days 24 hours".
+  if (hours >= 24) { wholeDays += 1; hours -= 24; }
+  if (wholeDays <= 0) return Math.round(days * 24) + 'h';
+  var dayWord = wholeDays === 1
+    ? (es ? '1 día' : '1 day')
+    : (wholeDays + (es ? ' días' : ' days'));
+  if (hours <= 0) return dayWord;
+  return dayWord + ' ' + hours + 'h';
+}
+
 function buildActiveTripHero(draft, locale) {
   locale = (locale === 'es') ? 'es' : 'en';
   var out = { greeting: 'ACTIVE TRIP', sub: '' };
@@ -141,8 +180,11 @@ function buildActiveTripHero(draft, locale) {
     // Short trip (few hours) — show hours instead of "Day X of Y"
     out.greeting = (locale === 'es' ? 'HOY · ' : 'TODAY · ') + name.toUpperCase() + ' (' + shortTripHours + 'h)';
   } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
-    // Multi-day trip — show "DAY X OF Y · Trip Name"
-    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + (locale === 'es' ? ' DE ' : ' OF ') + totalDays + ' · ' + name.toUpperCase();
+    // Multi-day trip — show "DAY X OF <length> · Trip Name". The length goes
+    // through _heroTripLength: `totalDays` is a stored fraction, so printing it
+    // raw rendered "DAY 1 OF 6.59" in the heading (user report).
+    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + (locale === 'es' ? ' DE ' : ' OF ')
+      + _heroTripLength(totalDays, locale) + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum)) {
     out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + ' · ' + name.toUpperCase();
   } else {
@@ -173,8 +215,19 @@ function buildActiveTripHero(draft, locale) {
       // For short trips, show total planned hours instead of day count
       out.sub = (locale === 'es' ? '⏱️ ' : '⏱️ ') + shortTripHours + (locale === 'es' ? 'h de viaje' : 'h trip');
     } else {
+      // The remaining length goes through _heroTripLength for the same reason
+      // the heading's total does: `remaining` is the same stored fraction
+      // minus the day number, so printing it raw read "5.59 days remaining"
+      // directly under a "DAY 1 OF 6.59" heading (user report).
+      //
+      // The length carries its own noun ("5 days 14h"), so the tail drops the
+      // redundant "days remaining" it used to append and reads as a quantity
+      // plus "remaining on this trip". A sub-day remainder reads "18h
+      // remaining", and a whole-day one "3 days remaining".
+      var remainingLabel = _heroTripLength(remaining, locale);
       out.sub = remaining > 0
-        ? ((locale === 'es' ? '🏔️ ' : '🏔️ ') + remaining + (remaining === 1 ? (locale === 'es' ? ' día restante' : ' day remaining') : (locale === 'es' ? ' días restantes' : ' days remaining')) + (locale === 'es' ? ' en este viaje' : ' on this trip'))
+        ? ((locale === 'es' ? '🏔️ ' : '🏔️ ') + remainingLabel
+            + (locale === 'es' ? ' restantes en este viaje' : ' remaining on this trip'))
         : (locale === 'es' ? '🏁 Último día — haz que cuente' : '🏁 Final day — make it count');
     }
   } else {

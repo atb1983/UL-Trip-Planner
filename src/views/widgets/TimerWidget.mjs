@@ -265,7 +265,26 @@
     return null;
   }
 
+  // Elapsed / countdown clock — plain HH:MM:SS under 24h, "4d 8h 58m" past it.
+  // The day rollover is NOT optional: `h` is a raw hour count, so a trip left
+  // running (or a countdown longer than a day) printed "696:23:25" — an hour
+  // figure read as a clock (user report). Delegates to the Active Trip hero's
+  // own timer formatter so the timer card, the AT hero and this widget's
+  // sibling Trip Status hero cannot disagree about a long trip; the inline
+  // copy is the same rule for a boot where the AT module has not loaded.
   function fmtHms(secs) {
+    secs = Math.max(0, Math.floor(Number(secs) || 0));
+    try {
+      if (typeof window !== 'undefined' && typeof window.atFormatHeroTimer === 'function') {
+        return window.atFormatHeroTimer(secs);
+      }
+    } catch (_) { /* AT module partial — use the inline copy */ }
+    var d = Math.floor(secs / 86400);
+    if (d > 0) {
+      var dh = Math.floor((secs % 86400) / 3600);
+      var dm = Math.floor((secs % 3600) / 60);
+      return d + 'd ' + dh + 'h ' + dm + 'm';
+    }
     var h = Math.floor(secs / 3600);
     var m = Math.floor((secs % 3600) / 60);
     var s = secs % 60;
