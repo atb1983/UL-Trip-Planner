@@ -2453,9 +2453,20 @@ async function runTests() {
     t.assert(render({ mode: 'manual', progress: { packed: 5, total: 5 }, delta: null,
       canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
       'a MANUAL pack has no engine list to be complete, so it is never told nothing is left to add');
-    t.assert(render({ mode: 'recommended', progress: { packed: 0, total: 5 }, delta: null,
+    // REVERSED by user request ("the pack advice is when it should start showing
+    // suggestions … there is almost nothing in my gear checklist added"): an
+    // UNTICKED checklist is no longer pushed to the come-back-later copy. The
+    // completeness claim still belongs to this block alone, and the empty-pack
+    // block does not borrow it — but an empty pack WITH a list is exactly where
+    // the one bulk write is worth offering, so it is offered there.
+    const emptyList = render({ mode: 'recommended', progress: { packed: 0, total: 5 }, delta: null,
+      canUndo: false, starters: [] });
+    t.assert(emptyList.indexOf('data-gpa-pack-all') !== -1
+      && emptyList.indexOf('Nothing left to add') === -1,
+      'an unticked checklist offers the bulk write without borrowing the completion claim');
+    t.assert(render({ mode: 'manual', progress: { packed: 0, total: 0 }, delta: null,
       canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
-      'and an EMPTY pack is the empty state\'s business — packing nothing is not a completion');
+      'and a checklist holding no items at all still offers no bulk write');
     const doneWithTrade = render({ mode: 'ultralight', progress: { packed: 5, total: 5 },
       delta: plan, canUndo: false, starters: [] });
     t.assert(doneWithTrade.indexOf('data-gpa-pack-all') !== -1 &&
@@ -2487,9 +2498,27 @@ async function runTests() {
     t.assert(render(withPlan({ mode: 'recommended' })).indexOf('data-gpa-mode=') === -1,
       'and none when the host handed over no writer — a control that cannot work is not offered');
 
+    // An unticked-but-real checklist (user report: "the pack advice is when it
+    // should start showing suggestions … there is almost nothing in my gear
+    // checklist added"). 7 items on the list, none ticked: this is where the bulk
+    // write belongs, so the card states that state and offers it, instead of the
+    // come-back-later copy that told the reader to do the work first.
     const unpacked = render({ mode: 'recommended', progress: { packed: 0, total: 7 }, delta: null, canUndo: false });
-    t.assert(unpacked.indexOf('Nothing packed yet') !== -1 && unpacked.indexOf('gpa-rows') === -1,
-      'an unpacked checklist gets its own empty state rather than the hero\'s count restated');
+    t.assert(unpacked.indexOf('Your checklist is ready to pack') !== -1
+      && unpacked.indexOf('7 items are on your checklist') !== -1
+      && unpacked.indexOf('data-gpa-pack-all') !== -1,
+      'an unticked checklist is offered the bulk pack, not a dead end');
+    t.assert(unpacked.indexOf('Nothing packed yet') === -1,
+      '…and the dead-end copy is gone from the state it was describing');
+    t.assert(unpacked.indexOf('gpa-rows') === -1,
+      'the starter list still never renders when there is nothing to add');
+    // The genuinely empty checklist keeps the plain empty state: there is no list
+    // to describe and nothing to pack, so the card points at where gear comes
+    // from rather than offering a bulk write over nothing.
+    const nothingOnList = render({ mode: 'recommended', progress: { packed: 0, total: 0 }, delta: null, canUndo: false });
+    t.assert(nothingOnList.indexOf('Nothing packed yet') !== -1
+      && nothingOnList.indexOf('data-gpa-pack-all') === -1,
+      'a checklist with no items keeps the empty state and offers no bulk write');
     const identical = render(withPlan({ delta: Object.assign({}, plan, { identical: true }) }));
     t.assert(identical.indexOf('Nothing worth swapping') !== -1 && identical.indexOf('gpa-rows') === -1,
       'an identical pack is stated as nothing to swap, with no rows');
@@ -14901,8 +14930,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'v2 drops the v1 metric tiles + category chips');
     t.assert(v2.indexOf('widget-mini-preview gearpack-mini') !== -1 && v2.indexOf('class="w-h"') !== -1,
       'shared header + mini preview survive (registry mini contract)');
-    t.assert((v2.match(/data-gp2-open="/g) || []).length === 6,
-      'exactly six shortcuts, no more and no fewer');
+    t.assert((v2.match(/data-gp2-open="/g) || []).length === 7,
+      'the six shortcuts plus the confirmation strip, which is a button of its own');
+    // The confirmation strip is a BUTTON wired to the checklist (user request:
+    // "clicking here should open the gear checklist pack modal panel"). It rides
+    // the SAME `data-gp2-open` vocabulary as the shortcuts, so the card's ONE
+    // delegated dispatcher routes it to the surface titled Gear Checklist — no
+    // second "open the checklist" implementation anywhere, and a native button
+    // so Enter/Space and the focus ring come for free. The `checklist` press is
+    // driven further down, in the shortcut group's own mounted card.
+    t.assert(/<button type="button" class="gp2-confirm gp2-confirm--ok" data-gp2-open="checklist"/.test(v2),
+      'the confirmation block is a native button wired to the checklist destination');
     t.assert(v2.indexOf('data-gp2-open="checklist"') !== -1
       && v2.indexOf('data-gp2-open="loadmap"') !== -1
       && v2.indexOf('data-gp2-open="summary"') !== -1
@@ -15280,6 +15318,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the Gear checklist shortcut mounts the Edit Pack dialog (got ' + gpEmNodes.length + ' .gp-em node(s))');
     t.assert(!!gpEmNodes[0] && gpEmNodes[0].getAttribute('aria-label') === 'Gear Checklist',
       'and the dialog it opens is the one titled Gear Checklist');
+    // The confirmation STRIP is the second entrance to that same destination
+    // (user request: "clicking here should open the gear checklist pack modal
+    // panel"). Asserted on the MOUNTED card, not only on the builder output, so
+    // a mount that drops or rewrites the strip cannot pass on the markup alone.
+    t.assert(/<button type="button" class="gp2-confirm[^>]*data-gp2-open="checklist"/.test(m.slot._innerHTML),
+      'the mounted card\'s confirmation strip carries the checklist destination too');
   });
 
   await tester.group('Gear Pack v2: build contract (scroll cap, mini hide, a11y, module seam)', (t) => {

@@ -1626,7 +1626,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.toggleAria': 'Collapse or expand the pack advice',
     'widget.gearPack.advice.toggleTitle': 'Collapse/Expand',
     'widget.gearPack.advice.emptyTitle': 'Nothing packed yet',
-    'widget.gearPack.advice.emptyHint': 'Once you tick items off, this card will suggest swaps that save weight.',
+    // Only a checklist holding NO items renders this hint (`_emptyPackReadyHtml`
+    // answers every unticked-but-populated list). The value used to promise
+    // swaps "once you tick items off", which told the reader to come back after
+    // doing the work the card was supposed to guide — and it disagreed with the
+    // module's own fallback, so the shipped copy was whichever one won.
+    'widget.gearPack.advice.emptyHint': 'The pack advice shows once you add gear to this trip.',
+    'widget.gearPack.advice.emptyReadyTitle': 'Your checklist is ready to pack',
+    'widget.gearPack.advice.emptyReadyHint': 'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
     'widget.gearPack.advice.setTitle': 'Nothing worth swapping',
     'widget.gearPack.advice.setHint': 'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.',
     'widget.gearPack.advice.deltaSaves': 'Switching to Ultralight would save {wt}',
@@ -1713,6 +1720,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // {n}/{packed}/{total} interpolate at render.
     'widget.gearpack.v2.confirmYes': 'Gear pack confirmed',
     'widget.gearpack.v2.confirmNo': 'Gear pack not confirmed',
+    'widget.gearpack.v2.confirmOpen': 'Open the gear checklist',
     'widget.gearpack.v2.itemsLine': '{packed} / {total} items',
     'widget.gearpack.v2.packedForTrip': 'packed for this trip',
     'widget.gearpack.v2.shortcutsLabel': 'Gear pack shortcuts',
@@ -7878,6 +7886,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.camp.title': 'Montaje del campamento al final del día',
     'widget.gearpack.v2.confirmYes': 'Equipo confirmado',
     'widget.gearpack.v2.confirmNo': 'Equipo sin confirmar',
+    'widget.gearpack.v2.confirmOpen': 'Abrir la lista de equipo',
     'widget.gearpack.v2.itemsLine': '{packed} / {total} artículos',
     'widget.gearpack.v2.packedForTrip': 'preparados para este viaje',
     'widget.gearpack.v2.shortcutsLabel': 'Accesos del equipo',
@@ -8203,7 +8212,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.toggleAria': 'Contraer o expandir el consejo de mochila',
     'widget.gearPack.advice.toggleTitle': 'Contraer/Expandir',
     'widget.gearPack.advice.emptyTitle': 'Aún no has empacado nada',
-    'widget.gearPack.advice.emptyHint': 'Cuando marques artículos en la lista, esta tarjeta te sugerirá cambios que ahorran peso.',
+    'widget.gearPack.advice.emptyHint': 'El consejo de empaque aparece cuando añadas equipo a este viaje.',
+    'widget.gearPack.advice.emptyReadyTitle': 'Tu lista está lista para empacar',
+    'widget.gearPack.advice.emptyReadyHint': 'Todavía no has marcado nada — hay {n} artículos en tu lista. Prepáralos todos a la vez o márcalos uno a uno.',
     'widget.gearPack.advice.setTitle': 'Nada que valga la pena cambiar',
     'widget.gearPack.advice.setHint': 'Recomendaciones y Ultraligero eligen los mismos artículos para estas condiciones, así que no hay cambio que ofrecer.',
     'widget.gearPack.advice.deltaSaves': 'Cambiar a Ultraligero ahorraría {wt}',

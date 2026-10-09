@@ -6899,9 +6899,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // ancestor each, no cross-talk either way.
       '.gp-summary-card--v2 .gp2 { display:flex; flex-direction:column; gap:10px; min-width:0; } ' +
       // Confirmation block — green once the checklist is confirmed, amber while
-      // it is not, neutral when there is nothing to confirm yet.
-      '.gp-summary-card--v2 .gp2-confirm { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid rgba(16,185,129,0.2); background:rgba(16,185,129,0.08); min-width:0; } ' +
+      // it is not, neutral when there is nothing to confirm yet. It is a BUTTON
+      // (user request: pressing it opens the Gear Checklist modal), so the rule
+      // also carries the control resets a native button needs to keep this
+      // geometry: full width, inherited type, left-aligned text, no default
+      // chrome. Hover/focus are the card's clickability cue; the focus ring is
+      // :focus-visible so a mouse press never paints one.
+      '.gp-summary-card--v2 .gp2-confirm { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid rgba(16,185,129,0.2); background:rgba(16,185,129,0.08); min-width:0; width:100%; box-sizing:border-box; font:inherit; color:inherit; text-align:left; cursor:pointer; -webkit-appearance:none; appearance:none; } ' +
+      '.gp-summary-card--v2 .gp2-confirm:hover { border-color:rgba(16,185,129,0.45); } ' +
+      '.gp-summary-card--v2 .gp2-confirm:focus-visible { outline:2px solid var(--accent,#22d3ee); outline-offset:2px; } ' +
       '.gp-summary-card--v2 .gp2-confirm--pending { border-color:rgba(245,158,11,0.25); background:rgba(245,158,11,0.08); } ' +
+      '.gp-summary-card--v2 .gp2-confirm--pending:hover { border-color:rgba(245,158,11,0.5); } ' +
       '.gp-summary-card--v2 .gp2-confirm--empty { border-color:rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); } ' +
       '.gp-summary-card--v2 .gp2-confirm-ico { font-size:18px; line-height:1; flex:0 0 auto; } ' +
       '.gp-summary-card--v2 .gp2-confirm-txt { display:flex; flex-direction:column; gap:2px; min-width:0; } ' +

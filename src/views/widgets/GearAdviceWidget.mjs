@@ -737,6 +737,31 @@ function _gpaHeadHtml(m) {
  * mode caption.
  */
 /**
+ * The card's bulk write as MARKUP — one owner for the label, the accessible
+ * name and the hook.
+ *
+ * Two states offer this press: the complete-list state (something is packed and
+ * nothing is left to add) and the empty-pack state that still has a list to pack
+ * (`_emptyPackReadyHtml`). They are two different sentences around one write, so
+ * the button itself is built here — a second copy of the markup is how the two
+ * would end up describing the same write differently, or one of them silently
+ * losing `data-gpa-pack-all` and becoming an inert control.
+ *
+ * @param {{primary?: boolean}} [opts] `primary:false` hands the rank to another
+ *   control on the card (the Ultralight trade owns it when it applies).
+ * @returns {string} the action row markup.
+ */
+function _packAllButtonHtml(opts) {
+  var o = opts || {};
+  return '<div class="gpa-acts"><button type="button" class="'
+    + (o.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
+    + '" data-gpa-pack-all aria-label="' + _esc(_t('widget.gearPack.advice.packAllTip',
+      'Pack every item on this checklist')) + '" title="' + _esc(_t('widget.gearPack.advice.packAllTip',
+      'Pack every item on this checklist')) + '">'
+    + _esc(_t('widget.gearPack.advice.packAll', 'Pack them all')) + '</button></div>';
+}
+
+/**
  * The COMPLETE-list state: the engine found nothing this trip asks for that the
  * checklist cannot answer.
  *
@@ -774,12 +799,48 @@ function _allAddedHtml(m, opts) {
       'Nothing left to add')) + '</div>'
     + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.allAddedHint',
       'Every item this trip asks for is already on your checklist.')) + '</p>'
-    + '<div class="gpa-acts"><button type="button" class="'
-    + (o.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
-    + '" data-gpa-pack-all aria-label="' + _esc(_t('widget.gearPack.advice.packAllTip',
-      'Pack every item on this checklist')) + '" title="' + _esc(_t('widget.gearPack.advice.packAllTip',
-      'Pack every item on this checklist')) + '">'
-    + _esc(_t('widget.gearPack.advice.packAll', 'Pack them all')) + '</button></div>'
+    + _packAllButtonHtml({ primary: o.primary !== false })
+    + '</div>';
+}
+
+/**
+ * The EMPTY-PACK state when the engine has nothing left to add.
+ *
+ * User report: "the pack advice is when it should start showing suggestions …
+ * there is almost nothing in my gear checklist added." With nothing ticked the
+ * card used to print a dead end ("Once you tick items off, this card will suggest
+ * swaps that save weight") — advice that only arrives AFTER the user has already
+ * done the work it was supposed to guide. The state it was describing has a
+ * better answer: a checklist nobody has started is the one place the bulk write
+ * is worth offering, so the card states that plainly (nothing ticked, N items
+ * waiting) and offers the write that acts on it.
+ *
+ * The copy is deliberately MODE-NEUTRAL. `_allAddedHtml` may say the trip's list
+ * is already covered because it is reached only in the auto modes; this block
+ * also renders for a manual pack, where the engine never compared the checklist
+ * with anything — so the sentence names only what is true either way
+ * (`audit:pack-mode-copy` measures exactly that class of claim).
+ *
+ * Only a checklist with NO items at all falls through to the plain empty state:
+ * there is no list to describe and nothing to pack, so the honest answer there is
+ * where the gear comes from, not a bulk write over nothing.
+ *
+ * @param {object} m — the advice model.
+ * @param {{primary?: boolean}} [opts] `primary:false` steps the write back to the
+ *   ghost treatment when another control on the card is the primary move.
+ * @returns {string} the markup, or '' when there is no list to pack.
+ */
+function _emptyPackReadyHtml(m, opts) {
+  var o = opts || {};
+  var total = Number((m && m.progress ? m.progress.total : 0)) || 0;
+  if (total <= 0) return '';
+  return '<div class="gpa-block gpa-done">'
+    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.emptyReadyTitle',
+      'Your checklist is ready to pack')) + '</div>'
+    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyReadyHint',
+      'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
+      { n: total })) + '</p>'
+    + _packAllButtonHtml({ primary: o.primary !== false })
     + '</div>';
 }
 
@@ -815,11 +876,22 @@ function _gpaBodyHtml(m) {
     // rows through the one writer, and "what this trip is missing" is a fact the
     // pack already computed with no forecast involved. Only the copy ABOUT
     // suggestions changes, because there are none to promise.
-    body = starters || (m.needsForecast ? _forecastNeededHtml() : ('<div class="gpa-empty">'
+    //
+    // With NO starters the card used to fall straight to the dead-end copy. That
+    // was the wrong answer for the state it actually describes (user report:
+    // "the pack advice is when it should start showing suggestions … there is
+    // almost nothing in my gear checklist added"): the engine has no rows to add
+    // because the checklist ALREADY answers this trip, and a checklist that is
+    // simply unticked is exactly where the bulk write is worth offering. So the
+    // ready-to-pack state is asked FIRST (`_emptyPackReadyHtml`), and the plain
+    // empty state is kept for the one case it is true of — a checklist that holds
+    // no items at all, where there is nothing to describe and nothing to pack.
+    var emptyReady = _emptyPackReadyHtml(m);
+    body = starters || (m.needsForecast ? _forecastNeededHtml() : (emptyReady || ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
         'The pack advice shows once you add gear to this trip.')) + '</p>'
-      + '</div>'));
+      + '</div>')));
   } else if (m.needsForecast) {
     // The delta, the mode note and the two mode-dependent actions are all
     // statements about an auto list. With no forecast the pack answers none of
