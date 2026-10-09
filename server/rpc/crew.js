@@ -46,6 +46,15 @@ function createCrewHandler({ getDb, now = () => new Date() }) {
       sortOrder: doc.sortOrder != null ? doc.sortOrder : 0,
       notes: doc.notes || '',
       petSize: doc.petSize || '',
+      // OPTIONAL personal stats for the hydration planner's refined resting
+      // rate. They must be listed HERE as well as in the save schema: this is
+      // an allowlist projection, so a field that is not named only ever
+      // round-trips for users with no session — the local cache keeps it and
+      // the server's answer silently drops it on the next load.
+      height: doc.height != null ? doc.height : '',
+      age: doc.age != null ? doc.age : '',
+      sex: doc.sex || '',
+      lifeStage: doc.lifeStage || '',
     };
   }
 

@@ -106,7 +106,12 @@
     'last_mission_params',
     'td_active_trip_briefing_expanded',
     'td_shell_designer_draft',
-    // user profile / stats / roster / tier / achievements
+    // user profile / stats / roster / tier / achievements.
+    // `td_user_profile` also carries the OPTIONAL hydration-refinement fields
+    // (height / age / sex). Absent means "not stated" and the planner keeps its
+    // standard resting rate, so a profile without them is a valid profile and
+    // no migration is needed — only the reader (``readProfileBody``) and the
+    // two edit forms (Profile panel + Crew editor) know about them.
     'td_user_profile',
     'td_user_stats',
     'td_achievements',

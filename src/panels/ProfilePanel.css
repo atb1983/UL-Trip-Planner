@@ -361,6 +361,28 @@ button.prof-pill,
 .prof-edit-textarea { resize: vertical; min-height: 60px; line-height: 1.4; }
 
 /* ── Edit subpanel error message ──────────────────────────────── */
+/* ── Edit subpanel: optional "better estimates" disclosure ──────── */
+/* Collapsed by default and scoped to this panel's form — a bare
+   summary/input rule would land in the one global cascade. */
+.prof-edit-optional { margin-bottom: 10px; border: 1px solid var(--border-mockup,rgba(255,255,255,0.10)); border-radius: var(--radius-sm,8px); background: rgba(255,255,255,0.03); }
+.prof-edit-optional summary {
+  padding: 8px 10px; cursor: pointer; list-style: none;
+  font-size: 10px; font-weight: 700; color: var(--text-secondary,#94a3b8);
+  text-transform: uppercase; letter-spacing: 0.6px;
+  display: flex; align-items: center; gap: 6px; min-height: 44px; box-sizing: border-box;
+}
+.prof-edit-optional summary::-webkit-details-marker { display: none; }
+.prof-edit-optional summary::before { content: '▸'; font-size: 10px; color: var(--accent,#06b6d4); transition: transform .15s ease; }
+.prof-edit-optional[open] summary::before { transform: rotate(90deg); }
+.prof-edit-optional summary:focus-visible { outline: 2px solid var(--accent,#06b6d4); outline-offset: -2px; border-radius: var(--radius-sm,8px); }
+.prof-edit-optional-body { padding: 0 10px 10px; }
+.prof-edit-optional-body .prof-edit-hint { margin: 0 0 8px; }
+/* Value + unit on one row (the number input keeps the panel's own styling). */
+.prof-edit-inline { display: flex; align-items: center; gap: 8px; }
+.prof-edit-inline .prof-edit-input { flex: 1 1 auto; min-width: 0; }
+.prof-edit-unit { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--text-tertiary,#64748b); }
+.prof-edit-optional select.prof-edit-input { cursor: pointer; }
+
 .prof-edit-error { display: none; font-size: 11px; color: var(--critical,#ef4444); padding: 6px 0; }
 
 /* ── Edit subpanel save button ─────────────────────────────────── */

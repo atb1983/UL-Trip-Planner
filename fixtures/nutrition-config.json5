@@ -40,13 +40,18 @@
 //
 //    5. Human calories (kcal, per person):
 //         kcalBase  = ( hCR · userWeight · activeHrs )
-//                   + ( human.restCal · userWeight · restHrs )
+//                   + ( humanRestCalPerKgHr · userWeight · restHrs )
 //         humanCalsPerPerson = round( kcalBase · stressBonus )
 //         where stressBonus = envMult > stressCal.thresholdEnvMult
 //                              ? stressCal.bonus : 1.0
+//       humanRestCalPerKgHr is `human.restCal` unless the person state their
+//       height + age + sex, in which case it is their Mifflin-St Jeor resting
+//       rate ÷ 24 ÷ weight — see the `human.restModel` block.
 //
 //    6. Dog water + calories: identical formulas with dWR / dCR /
-//       dog.restWater / dog.restCal.
+//       dog.restWater / dog.restCalPerKgHr, where the at-rest rate is
+//       `dog.restCal` scaled by the dog's life stage when one is stated —
+//       see the `dog.stageFactors` block.
 //
 //    7. Electrolyte tabs per litre of human water:
 //         envMult ≥ electrolyte.intenseHeatEnvMult  ⇒ intenseHeatTabsPerL
@@ -161,15 +166,79 @@
   },
 
   // ---- HUMAN — at-rest per-hour baselines ------------------------------
+  // `restCal` is the FLAT fallback and stays the answer for everyone whose
+  // height/age/sex we do not know, so an incomplete profile reproduces the
+  // numbers this engine produced before the rest model existed. It is a
+  // BMR-scale approximation and it is a good one for a mid-size adult: 1.0
+  // kcal/kg/hr × 24h × 68 kg = 1632 kcal/day, within a percent of Mifflin-St
+  // Jeor for a 30-year-old 68 kg / 175 cm male (1629). It is the people it
+  // OVERSTATES that the optional model below is for — a 68 kg 45-year-old
+  // 160 cm woman rests at 1294 kcal/day, i.e. 0.79 kcal/kg/hr, ~21% lower.
   human: {
     restWater: 0.6,   // ml/kg/hr — insensible water loss at rest (clinical norm)
-    restCal:   1.0,   // kcal/kg/hr — BMR scale, well-established
+    restCal:   1.0,   // kcal/kg/hr — flat BMR-scale fallback (see restModel)
+
+    // ---- OPTIONAL resting-rate refinement ------------------------------
+    // Both inputs are OPTIONAL and are stated per person (you in the Profile
+    // panel, a crew member in the Crew editor). The refinement applies ONLY
+    // when all three of height, age and sex are present, and only for adults:
+    // a partial answer must not half-change an estimate, and Mifflin-St Jeor is
+    // validated on adults, not children — an under-`adultMinAge` person keeps
+    // the flat rate rather than being handed an adult equation's answer.
+    //
+    // The refinement touches the RESTING term only. Water at rest, and the
+    // whole active term, are unchanged: no published equation ties sweat to
+    // stature, and the active term is already the trip's own intensity.
+    restModel: {
+      // Mifflin-St Jeor, 1990 — RMR (kcal/day) =
+      //   10·kg + 6.25·cm − 5·age + sexOffset
+      // where the constant is +5 for males and −161 for females. Divided by
+      // hoursPerDay and by body weight it lands in the same kcal/kg/hr unit as
+      // `restCal` above, so the caller swaps one rate for the other.
+      mifflin: {
+        weightCoef: 10,
+        heightCoef: 6.25,
+        ageCoef:    5,
+        sexOffset: { male: 5, female: -161 },
+        hoursPerDay: 24,
+      },
+      adultMinAge: 18,        // refinement applies from this age up
+      // Fail closed on absurd or hand-edited input: a rate outside this band
+      // falls back to the flat rate instead of scaling a trip by a typo.
+      minRestCalPerKgHr: 0.5,
+      maxRestCalPerKgHr: 1.6,
+    },
   },
 
   // ---- DOG (canine companion) — at-rest per-hour baselines -------------
+  // `restCal` is the FLAT fallback, so a dog with no stated life stage keeps
+  // the figure this engine produced before stages existed.
+  //
+  // KNOWN APPROXIMATION, stated so it is not mistaken for physiology: this rate
+  // is linear in kg, while canine resting energy is not — NRC RER =
+  // 70 · kg^0.75, which is ~1.30 kcal/kg/hr at 25 kg but ~1.95 at 5 kg. The
+  // flat 1.6 is a maintenance-scale figure that happens to sit near the RER of
+  // a mid-size dog. Correcting the SIZE scaling is a separate change to the
+  // base rate (it would move every dog, stage or no stage); this block only
+  // adds the LIFE-STAGE axis, which the model had no way to express at all.
   dog: {
     restWater: 0.9,   // ml/kg/hr — slight pant factor over human
-    restCal:   1.6,   // kcal/kg/hr
+    restCal:   1.6,   // kcal/kg/hr — flat fallback (see note above)
+
+    // ---- OPTIONAL life-stage refinement -------------------------------
+    // A puppy and a senior do not rest at the same rate as a fit adult, and
+    // this model had no way to say so: every dog, whatever its age, took the
+    // same per-kg rate as every other. Multipliers are relative to the flat
+    // `restCal` baseline (adult = 1.0 keeps today's number exactly), NOT the
+    // published DER multipliers (adult 1.6 · RER and friends) — those describe
+    // TOTAL daily energy, and the trip's intensity is already added on top of
+    // this rest term, so stacking them would double-count effort. Same reason
+    // `stressCal.bonus` above is deliberately 1.0.
+    stageFactors: {
+      puppy:  1.5,   // growing: higher metabolic rate per kg
+      adult:  1.0,   // the baseline itself
+      senior: 0.85,  // lower lean mass, less spontaneous activity
+    },
   },
 
   // ---- CONSUMABLES — checklist weight conversions ----------------------

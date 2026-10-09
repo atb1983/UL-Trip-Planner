@@ -48,8 +48,21 @@ const window = {
       { tempC: 25, envMult: 1.1, exclusive: true }
     ] },
     electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-    human: { restWater: 0.6, restCal: 1 },
-    dog: { restWater: 0.9, restCal: 1.6 },
+    // The at-rest baselines as the fixture ships them, INCLUDING the two
+    // optional refinement blocks. Every pre-existing assertion in this file
+    // states no stature and no life stage, so they must all still see the
+    // flat-rate numbers — that is what makes them a fallback test.
+    human: {
+      restWater: 0.6,
+      restCal: 1,
+      restModel: {
+        mifflin: { weightCoef: 10, heightCoef: 6.25, ageCoef: 5, sexOffset: { male: 5, female: -161 }, hoursPerDay: 24 },
+        adultMinAge: 18,
+        minRestCalPerKgHr: 0.5,
+        maxRestCalPerKgHr: 1.6
+      }
+    },
+    dog: { restWater: 0.9, restCal: 1.6, stageFactors: { puppy: 1.5, adult: 1.0, senior: 0.85 } },
     consumables: { kcalPerKg: 4000 }
   }
 };
@@ -259,8 +272,13 @@ function assert(condition, message) {
     assert(source.indexOf('_writeScenarioState(next)') !== -1 &&
       source.indexOf('if (!inTrip) _writeScenarioState(next);') !== -1,
       'update() persists the scenario only in dashboard (non-trip) mode');
-    assert(source.indexOf(': normalizeScenario(Object.assign({}, _getDraft(props), _readScenarioState() || {}));') !== -1,
+    // The persisted scenario still overlays the draft defaults; the profile's
+    // OPTIONAL stature is merged in as well, because the sandbox has a control
+    // for body weight but none for height/age/sex (see _profileStatureFields).
+    assert(source.indexOf(': normalizeScenario(Object.assign({}, _getDraft(props), _profileStatureFields(), _readScenarioState() || {}));') !== -1,
       'dashboard mount restores the persisted scenario over the draft defaults');
+    assert(source.indexOf('function _profileStatureFields()') !== -1,
+      'and merges the profile stature so "You" rests at the same rate in both modes');
 
     // Mount-time restore: a persisted dashboard scenario (walk / easy /
     // cool / 2h / 55 kg) must re-populate the pickers + results instead of
@@ -865,7 +883,8 @@ function assert(condition, message) {
 
   // Mount the planner in the ACTIVE TRIP with a real designer draft, so the
   // draft's days (and any participants it carries) are what the card plans.
-  function mountTrip(draft) {
+  function mountTrip(draft, extraStore) {
+    const entries = Object.assign({ td_shell_designer_draft: JSON.stringify(draft) }, extraStore || {});
     const w = Object.assign({}, window, {
       globalShellMode: { currentMode: 'deployed' },
       // gearManager → the pack rows exist at all; adventureTeam → the crew list
@@ -873,7 +892,7 @@ function assert(condition, message) {
       globalIsPluginEnabled: (id) => id === 'gearManager' || id === 'adventureTeam',
       globalShowToast: function () {},
       globalUpdateTripUI: function () {},
-      localStorage: makeStore({ td_shell_designer_draft: JSON.stringify(draft) }),
+      localStorage: makeStore(entries),
     });
     const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
     vm.createContext(sb);
@@ -939,6 +958,168 @@ function assert(condition, message) {
     'a day hike still states its hours');
   assert(dayHike.html.indexOf('htfp-total-value">2.7L<') !== -1,
     'and its numbers are the planner-parity ones (2.7L)');
+
+  // ── The OPTIONAL per-member stats refine that member's line ──────────────
+  // Height + age + sex on a person, a life stage on a dog, both stored on the
+  // crew record the Crew editor owns. Two members of the SAME weight are the
+  // honest test: without the refinement they are interchangeable, and with it
+  // they are not.
+  function memberKcal(html, name) {
+    const m = new RegExp('htfp-pmbr-name">[^<]*' + name + '</span><span class="htfp-pmbr-val">[\\d.]+ L · ([\\d,]+) kcal').exec(html);
+    return m ? Number(m[1].replace(/,/g, '')) : null;
+  }
+
+  const refinedParty = mountTrip({
+    activity: 'hike', durationDays: 3,
+    participants: [
+      { id: 'ada', name: 'Ada', type: 'person', weight: 80, selected: true, height: 160, age: 45, sex: 'female' },
+      { id: 'bo', name: 'Bo', type: 'person', weight: 80, selected: true },
+      { id: 'rex', name: 'Rex', type: 'pet', weight: 25, selected: true, lifeStage: 'puppy', icon: '🐾' },
+      { id: 'bud', name: 'Bud', type: 'pet', weight: 25, selected: true, icon: '🐾' },
+    ],
+  });
+  const ada = memberKcal(refinedParty.html, 'Ada');
+  const bo = memberKcal(refinedParty.html, 'Bo');
+  const rex = memberKcal(refinedParty.html, 'Rex');
+  const bud = memberKcal(refinedParty.html, 'Bud');
+  assert(ada !== null && bo !== null && rex !== null && bud !== null,
+    'all four crew members render their own line (got ' + [ada, bo, rex, bud].join('/') + ')');
+  assert(ada < bo,
+    'a member who stated height/age/sex rests lower than one who did not, at equal weight (' + ada + ' < ' + bo + ')');
+  assert(rex > bud,
+    'a puppy rests higher than the same-weight dog with no stated life stage (' + rex + ' > ' + bud + ')');
+
+  // The refinement moves CALORIES only. The very same party, planned once with
+  // Ada's stature on her crew record and once without it: identical water
+  // total, and her own line is the one that moved.
+  const twoPeople = {
+    activity: 'hike', durationDays: 3,
+    participants: [{ id: 'ada', name: 'Ada', type: 'person', weight: 80, selected: true }, { id: 'bo', name: 'Bo', type: 'person', weight: 80, selected: true }],
+  };
+  const statureless = mountTrip(twoPeople);
+  const withStature = mountTrip(Object.assign({}, twoPeople, {
+    participants: [
+      { id: 'ada', name: 'Ada', type: 'person', weight: 80, selected: true, height: 160, age: 45, sex: 'female' },
+      { id: 'bo', name: 'Bo', type: 'person', weight: 80, selected: true },
+    ],
+  }));
+  const total = (html) => (/htfp-total-value">([\\d.]+)L</.exec(html) || [])[1];
+  assert(total(withStature.html) === total(statureless.html),
+    'the refinement never moves water (' + total(withStature.html) + ' both ways)');
+  assert(memberKcal(withStature.html, 'Ada') < memberKcal(statureless.html, 'Ada'),
+    'but Ada\'s own calorie line drops once she states her stature ('
+    + memberKcal(statureless.html, 'Ada') + ' → ' + memberKcal(withStature.html, 'Ada') + ')');
+  assert(memberKcal(withStature.html, 'Bo') === memberKcal(statureless.html, 'Bo'),
+    'and the member who stated nothing is untouched');
+
+  // ── The crew RECORD is where a member's stats come from ──────────────────
+  // On a real trip the draft carries no participant records, so the planner
+  // reads the crew list and the user ticks who is coming. Drive that actual
+  // path — crew list → tick → announced estimate — rather than only the
+  // snapshot shape above, because the crew list is what the Crew editor writes.
+  function mountCrewTrip(crewStore) {
+    const dispatched = [];
+    const listeners = {};
+    // Dashboard mode, not a live trip: the crew section (and so the tickable
+    // rows) is only rendered outside the trip, which is where a member is
+    // chosen. No profile record in the store → "You" stays on the flat rate.
+    const w = Object.assign({}, window, {
+      globalIsPluginEnabled: (id) => id === 'gearManager' || id === 'adventureTeam',
+      globalShowToast: function () {}, globalUpdateTripUI: function () {},
+      localStorage: makeStore(Object.assign(
+        { td_shell_designer_draft: JSON.stringify({ activity: 'hike', durationDays: 3 }) }, crewStore)),
+      CustomEvent: function (type, init) { return { type: type, detail: init && init.detail }; },
+    });
+    const doc = {
+      addEventListener: function () {}, removeEventListener: function () {},
+      createElement: function () {
+        return { innerHTML: '', firstChild: null, setAttribute: function () {}, classList: { add: function () {}, toggle: function () {} } };
+      },
+      dispatchEvent: function (e) {
+        if (e && e.type === 'td:hydration-changed') dispatched.push(e.detail.result);
+        return true;
+      },
+    };
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, document: doc };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    let html = '';
+    const slot = {
+      set innerHTML(v) { html = String(v); }, get innerHTML() { return html; },
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      removeEventListener: function () {},
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      __htfpCleanup: null,
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return {
+      html: html,
+      last: () => dispatched[dispatched.length - 1],
+      select: function (id) {
+        listeners.input({
+          target: {
+            id: '',
+            hasAttribute: (a) => a === 'data-crew-id',
+            getAttribute: () => id,
+            checked: true,
+            closest: () => null,
+          },
+        });
+      },
+    };
+  }
+
+  const crewTrip = mountCrewTrip({
+    crew_explorers_list: JSON.stringify([
+      { memberId: 'ada', name: 'Ada', type: 'crew', weight: 80, height: 160, age: 45, sex: 'female' },
+      { memberId: 'bo', name: 'Bo', type: 'crew', weight: 80 },
+    ]),
+    crew_partners_list: JSON.stringify([
+      { memberId: 'rex', name: 'Rex', type: 'partner', weight: 25, lifeStage: 'puppy' },
+      { memberId: 'bud', name: 'Bud', type: 'partner', weight: 25 },
+    ]),
+  });
+  assert(crewTrip.html.indexOf('data-crew-id="ada"') !== -1,
+    'the crew list renders its members as tickable rows');
+  crewTrip.select('ada');
+  crewTrip.select('bo');
+  crewTrip.select('rex');
+  crewTrip.select('bud');
+  const announced = crewTrip.last();
+  assert(announced && Array.isArray(announced.people),
+    'ticking a member announces a recomputed estimate');
+  const announcedBy = {};
+  announced.people.concat(announced.pets).forEach((m) => { announcedBy[m.name] = m; });
+  assert(announcedBy.Ada && announcedBy.Ada.restRefined === true,
+    'the crew record\'s height/age/sex reach the estimate (Ada refined)');
+  assert(announcedBy.Bo && announcedBy.Bo.restRefined === false,
+    'and a member who stated nothing keeps the flat rate');
+  assert(announcedBy.Ada.restCalPerKgHr < announcedBy.Bo.restCalPerKgHr,
+    'so the two equal-weight members are no longer interchangeable ('
+    + announcedBy.Ada.restCalPerKgHr + ' < ' + announcedBy.Bo.restCalPerKgHr + ')');
+  assert(announcedBy.Rex && announcedBy.Rex.restRefined === true && announcedBy.Bud.restRefined === false,
+    'and a pet\'s life stage rides its crew record too (puppy refined, stage-less flat)');
+
+  // "You" is refined from the PROFILE, in both modes. The sandbox keeps its own
+  // body weight as the what-if control, but there is no sandbox control for
+  // height/age/sex, so those ride the profile (see _profileStatureFields).
+  const profileTrip = mountCrewTrip({
+    td_user_profile: JSON.stringify({ name: 'Alex', weight: 82, height: 171, age: 41, sex: 'female' }),
+  });
+  profileTrip.select('nobody');
+  const soloResult = profileTrip.last();
+  assert(soloResult && soloResult.people[0] && soloResult.people[0].restRefined === true,
+    'the sandbox refines "You" from the profile stature');
+  // The exact arithmetic is pinned by the service suite (0.998 male / 0.793
+  // female for a 68 kg adult); what matters HERE is that the profile's numbers
+  // reached the estimate and moved it off the flat 1.0 baseline.
+  assert(soloResult.people[0].restCalPerKgHr > 0 && soloResult.people[0].restCalPerKgHr < 1,
+    'at her own rate, below the flat baseline (got ' + soloResult.people[0].restCalPerKgHr + ')');
+
+  // …and with no profile record at all, "You" stays on the flat rate.
+  assert(crewTrip.last().people[0].restRefined === false,
+    'no stated stature leaves "You" on the flat rate');
 })();
 
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');

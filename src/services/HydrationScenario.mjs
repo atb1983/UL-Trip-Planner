@@ -214,6 +214,11 @@ function normalizeScenario(draft) {
     intensity: _scenarioIntensityOf(draft.intensity),
     temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
     userWeight: clamp(toNumber(draft.userWeight, DEFAULTS.userWeight), 35, 200),
+    // The OPTIONAL resting-rate refinement for "You" — absent unless stated, and
+    // absent is a valid answer that keeps the flat rate (see `_humanRestRate`).
+    userHeight: _optionalNumber(draft.userHeight, OPTIONAL_FIELDS.height.min, OPTIONAL_FIELDS.height.max),
+    userAge: _optionalNumber(draft.userAge, OPTIONAL_FIELDS.age.min, OPTIONAL_FIELDS.age.max),
+    userSex: _optionalSex(draft.userSex),
     participants: Array.isArray(draft.participants) ? draft.participants : []
   };
 }
@@ -290,6 +295,83 @@ function _durationSplit(dur, durationHours, statedDays) {
 }
 
 /**
+ * The bounded ranges of the OPTIONAL personal fields, in ONE place.
+ *
+ * The Profile panel and the Crew editor render their number inputs from these
+ * and the engine clamps against them, so a form cannot offer a value the engine
+ * would clamp away — the two used to be free to drift apart.
+ */
+var OPTIONAL_FIELDS = {
+  height: { min: 50, max: 250 },
+  age: { min: 1, max: 120 }
+};
+
+/**
+ * A bounded number, or null when the field is absent or unusable.
+ *
+ * Optional PERSONAL fields (height, age) go through this rather than
+ * `toNumber` because "not stated" and "stated as zero" must stay
+ * distinguishable: `toNumber('', 0)` is 0, and a 0 cm / 0 year old would
+ * quietly enter a resting-rate equation.
+ */
+function _optionalNumber(value, min, max) {
+  if (value === undefined || value === null || value === '') return null;
+  var n = Number(value);
+  if (!isFinite(n)) return null;
+  return clamp(n, min, max);
+}
+
+/** The sex values the resting-rate model knows; anything else is "not stated". */
+function _optionalSex(value) {
+  return (value === 'male' || value === 'female') ? value : null;
+}
+
+/** One person's at-rest calorie rate (kcal/kg/hr) + whether it was refined. */
+function _humanRestRate(weight, source, human) {
+  var flat = toNumber(human && human.restCal, 0);
+  var model = (human && human.restModel) || null;
+  var mifflin = model && model.mifflin;
+  var fallback = { perKgHr: flat, refined: false };
+  if (!mifflin || !(weight > 0)) return fallback;
+  // ALL THREE inputs or none: a half-filled profile must not half-change an
+  // estimate, so a missing field falls back to the same flat rate as no data.
+  var height = _optionalNumber(source && source.height, OPTIONAL_FIELDS.height.min, OPTIONAL_FIELDS.height.max);
+  var age = _optionalNumber(source && source.age, OPTIONAL_FIELDS.age.min, OPTIONAL_FIELDS.age.max);
+  var sex = _optionalSex(source && source.sex);
+  if (height === null || age === null || !sex) return fallback;
+  // Mifflin-St Jeor is an ADULT equation. A child keeps the flat rate rather
+  // than being handed an adult equation's answer (see the config block).
+  if (age < toNumber(model.adultMinAge, 18)) return fallback;
+  var offset = mifflin.sexOffset && mifflin.sexOffset[sex];
+  if (typeof offset !== 'number' || !isFinite(offset)) return fallback;
+  var perDay = (toNumber(mifflin.weightCoef, 10) * weight)
+    + (toNumber(mifflin.heightCoef, 6.25) * height)
+    - (toNumber(mifflin.ageCoef, 5) * age)
+    + offset;
+  var perKgHr = perDay / toNumber(mifflin.hoursPerDay, 24) / weight;
+  if (!isFinite(perKgHr) || perKgHr <= 0) return fallback;
+  // Fail closed on a hand-edited or absurd answer: a rate outside the config's
+  // band is a typo, not a trip, so it falls back instead of scaling the pack.
+  var min = toNumber(model.minRestCalPerKgHr, 0.5);
+  var max = toNumber(model.maxRestCalPerKgHr, 1.6);
+  if (perKgHr < min || perKgHr > max) return fallback;
+  return { perKgHr: perKgHr, refined: true };
+}
+
+/** One dog's at-rest calorie rate (kcal/kg/hr) + whether it was refined. */
+function _dogRestRate(source, dog) {
+  var flat = toNumber(dog && dog.restCal, 0);
+  var factors = dog && dog.stageFactors;
+  if (!factors || typeof factors !== 'object') return { perKgHr: flat, refined: false };
+  var stage = source && source.lifeStage;
+  if (stage !== 'puppy' && stage !== 'adult' && stage !== 'senior') return { perKgHr: flat, refined: false };
+  var raw = factors[stage];
+  var factor = (raw === undefined || raw === null || raw === '') ? null : Number(raw);
+  if (factor === null || !isFinite(factor) || factor <= 0) return { perKgHr: flat, refined: false };
+  return { perKgHr: flat * factor, refined: true };
+}
+
+/**
  * Calculate a realistic outing, not a 24-hour hiking day.
  * Rates are ml/kg/hour and kcal/kg/hour. The output is deliberately bounded
  * at 12 hours and flags unusually high per-hour water requests instead of
@@ -315,18 +397,31 @@ function calculateScenario(input) {
   var split = _durationSplit(durationConfig, scenario.duration, _statedTripDays(input));
   var activeHours = split.activeHours;
   var restHours = split.restHours;
-  var people = [{ id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍' }];
+  var people = [{
+    id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍',
+    height: scenario.userHeight, age: scenario.userAge, sex: scenario.userSex
+  }];
   var pets = [];
   (scenario.participants || []).forEach(function (member) {
     if (!member || !member.selected) return;
+    var isPet = member.type === 'pet';
     var clean = {
       id: String(member.id || member.name || 'member'),
       name: String(member.name || 'Crew member'),
-      type: member.type === 'pet' ? 'pet' : 'person',
-      weight: clamp(toNumber(member.weight, member.type === 'pet' ? 25 : 68), 1, 300),
-      icon: member.icon || (member.type === 'pet' ? '🐾' : '🧍')
+      type: isPet ? 'pet' : 'person',
+      weight: clamp(toNumber(member.weight, isPet ? 25 : 68), 1, 300),
+      icon: member.icon || (isPet ? '🐾' : '🧍')
     };
-    if (clean.type === 'pet') pets.push(clean); else people.push(clean);
+    // Each member's OWN optional stats travel with them: a crew of four can
+    // answer these one at a time, and each keeps the flat rate until they do.
+    if (isPet) {
+      clean.lifeStage = member.lifeStage || null;
+    } else {
+      clean.height = _optionalNumber(member.height, OPTIONAL_FIELDS.height.min, OPTIONAL_FIELDS.height.max);
+      clean.age = _optionalNumber(member.age, OPTIONAL_FIELDS.age.min, OPTIONAL_FIELDS.age.max);
+      clean.sex = _optionalSex(member.sex);
+    }
+    if (isPet) pets.push(clean); else people.push(clean);
   });
 
   // Per MEMBER as well as per species: the card states what each person and each
@@ -335,8 +430,13 @@ function calculateScenario(input) {
   var humanWater = 0;
   var humanCalories = 0;
   people.forEach(function (member) {
+    var rest = _humanRestRate(member.weight, member, human);
     var w = ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
-    var c = (rates.hCR * intensity.multiplier * member.weight * activeHours) + (human.restCal * member.weight * restHours);
+    var c = (rates.hCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
+    // Which rate produced this member's figure, so a surface can say whether a
+    // number is the flat estimate or the refined one without re-deriving it.
+    member.restCalPerKgHr = Math.round(rest.perKgHr * 1000) / 1000;
+    member.restRefined = rest.refined;
     member.waterL = Math.round(w * 10) / 10;
     member.calories = Math.round(c);
     humanWater += w;
@@ -345,8 +445,11 @@ function calculateScenario(input) {
   var petWater = 0;
   var petCalories = 0;
   pets.forEach(function (member) {
+    var rest = _dogRestRate(member, dog);
     var pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
-    var pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (dog.restCal * member.weight * restHours);
+    var pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
+    member.restCalPerKgHr = Math.round(rest.perKgHr * 1000) / 1000;
+    member.restRefined = rest.refined;
     member.waterL = Math.round(pw * 10) / 10;
     member.calories = Math.round(pc);
     petWater += pw;
@@ -623,21 +726,35 @@ function _tempCToBand(tempC) {
 }
 
 /**
- * Read the user's profile body weight (td_user_profile.weight, kg — the
- * canonical weight picker in the Profile panel) or null when unset.
+ * The user's own body stats from the Profile panel (td_user_profile) — the
+ * canonical weight picker plus the OPTIONAL height / age / sex that unlock the
+ * refined resting rate.
+ *
+ * ONE reader for all four fields: they live in the same record, are written by
+ * the same form, and a trip estimate must not read weight from here and
+ * stature from somewhere else. `weight` keeps the historical contract (null
+ * when unset, bounded 35–200 kg); the optional three are null when unset and
+ * are bounded here so a hand-edited localStorage value cannot leave the module.
+ *
+ * Exported because BOTH consumers of "what is this user's body" need the same
+ * answer: the real-trip mapper below, and the planner's sandbox mode (which
+ * keeps its own weight as the what-if control but has no control for stature).
  */
-function _profileUserWeight() {
+function readProfileBody() {
+  var out = { weight: null, height: null, age: null, sex: null };
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
+    if (typeof window === 'undefined' || !window.localStorage) return out;
     var raw = window.localStorage.getItem('td_user_profile');
-    if (!raw) return null;
+    if (!raw) return out;
     var profile = JSON.parse(raw);
-    var w = profile && profile.weight;
-    if (w === undefined || w === null || w === '') return null;
-    var n = toNumber(w, 0);
-    return n > 0 ? clamp(n, 35, 200) : null;
-  } catch (_) { /* malformed profile — fall through */ }
-  return null;
+    if (!profile || typeof profile !== 'object') return out;
+    var n = toNumber(profile.weight, 0);
+    out.weight = n > 0 ? clamp(n, 35, 200) : null;
+    out.height = _optionalNumber(profile.height, OPTIONAL_FIELDS.height.min, OPTIONAL_FIELDS.height.max);
+    out.age = _optionalNumber(profile.age, OPTIONAL_FIELDS.age.min, OPTIONAL_FIELDS.age.max);
+    out.sex = _optionalSex(profile.sex);
+  } catch (_) { /* malformed profile — treat every field as unstated */ }
+  return out;
 }
 
 /**
@@ -679,13 +796,19 @@ function tripDraftScenario(draft, opts) {
   var intensity = _scenarioIntensityOf(effortGrade(draft));
   var tempC = resolveTripTempC(draft, opts);
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
-  var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);
+  var body = readProfileBody();
+  var userWeight = body.weight || toNumber(draft.userWeight, DEFAULTS.userWeight);
   var scenario = normalizeScenario({
     duration: durationHrs,
     activity: activity,
     intensity: intensity,
     temperature: temperature,
     userWeight: userWeight,
+    // Stated only when the profile states it; `normalizeScenario` keeps the
+    // null/absent distinction, and an absent value is the flat rate.
+    userHeight: body.height,
+    userAge: body.age,
+    userSex: body.sex,
     participants: draft.participants
   });
   // The resupply plan's two inputs ride the mapped scenario so EVERY existing
@@ -896,4 +1019,4 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };

@@ -55,10 +55,22 @@ const getUserLogicRules = z.tuple([]);
 // Crew roster — all persistence is user-scoped by the RPC domain handler.
 const crewMemberId = z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9_.:-]+$/);
 const crewMemberName = z.string().trim().min(1).max(160);
-const crewMemberProfile = z.object({
+// The OPTIONAL personal stats behind the hydration planner's refined resting
+// rate. Bounded like every other user value: they scale a trip's food and
+// water, so a hand-crafted payload must not be able to hand the engine a
+// 900 cm / 40 000 year-old member. Declared on the object (which stays
+// `.passthrough()` for the legacy crew fields the editor also writes) so the
+// values are validated rather than stored as sent.
+const crewMemberStature = {
+  height: z.number().min(50).max(250).optional(),
+  age: z.number().min(1).max(120).optional(),
+  sex: z.enum(['male', 'female']).optional(),
+  lifeStage: z.enum(['puppy', 'adult', 'senior']).optional(),
+};
+const crewMemberProfile = z.object(Object.assign({
   memberId: crewMemberId,
   name: crewMemberName,
-}).passthrough();
+}, crewMemberStature)).passthrough();
 const getCrewMembers = z.tuple([]);
 const saveCrewMember = z.tuple([crewMemberProfile]);
 const deleteCrewMember = z.tuple([crewMemberId]);

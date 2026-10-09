@@ -105,7 +105,37 @@
       "required": ["restWater", "restCal"],
       "properties": {
         "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
-        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 }
+        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 },
+        "restModel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mifflin", "adultMinAge", "minRestCalPerKgHr", "maxRestCalPerKgHr"],
+          "properties": {
+            "mifflin": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["weightCoef", "heightCoef", "ageCoef", "sexOffset", "hoursPerDay"],
+              "properties": {
+                "weightCoef": { "type": "number", "minimum": 0, "maximum": 100 },
+                "heightCoef": { "type": "number", "minimum": 0, "maximum": 100 },
+                "ageCoef":    { "type": "number", "minimum": 0, "maximum": 100 },
+                "sexOffset": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["male", "female"],
+                  "properties": {
+                    "male":   { "type": "number", "minimum": -500, "maximum": 500 },
+                    "female": { "type": "number", "minimum": -500, "maximum": 500 }
+                  }
+                },
+                "hoursPerDay": { "type": "number", "minimum": 1, "maximum": 24 }
+              }
+            },
+            "adultMinAge":        { "type": "number", "minimum": 0, "maximum": 120 },
+            "minRestCalPerKgHr":  { "type": "number", "minimum": 0, "maximum": 10 },
+            "maxRestCalPerKgHr":  { "type": "number", "minimum": 0, "maximum": 10 }
+          }
+        }
       }
     },
     "dog": {
@@ -114,7 +144,17 @@
       "required": ["restWater", "restCal"],
       "properties": {
         "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
-        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 }
+        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 },
+        "stageFactors": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 5 },
+          "required": ["puppy", "adult", "senior"],
+          "properties": {
+            "puppy":  { "type": "number", "minimum": 0, "maximum": 5 },
+            "adult":  { "type": "number", "minimum": 0, "maximum": 5 },
+            "senior": { "type": "number", "minimum": 0, "maximum": 5 }
+          }
+        }
       }
     },
     "consumables": {

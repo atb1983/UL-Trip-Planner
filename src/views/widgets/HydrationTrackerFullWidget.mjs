@@ -14,7 +14,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -96,14 +96,44 @@
     return members.filter(function (member) {
       return member && member.memberId !== '__self__' && member.isActive !== false;
     }).map(function (member) {
-      return {
+      var isPet = member.type === 'partner';
+      var clean = {
         id: String(member.memberId || member.name || Math.random()),
-        name: String(member.name || _t('widget.hydration.' + (member.type === 'partner' ? 'trailPartner' : 'crewMember'), member.type === 'partner' ? 'Trail partner' : 'Crew member')),
-        type: member.type === 'partner' ? 'pet' : 'person',
-        weight: clamp(toNumber(member.weight, member.type === 'partner' ? 25 : 68), 1, 300),
-        icon: member.type === 'partner' ? (member.emoji || '🐾') : (member.emoji || '🧍')
+        name: String(member.name || _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')),
+        type: isPet ? 'pet' : 'person',
+        weight: clamp(toNumber(member.weight, isPet ? 25 : 68), 1, 300),
+        icon: isPet ? (member.emoji || '🐾') : (member.emoji || '🧍')
       };
+      // The OPTIONAL per-member stats the Crew editor writes ride along so the
+      // planner can refine that member's resting rate. The engine bounds them
+      // (see _humanRestRate / _dogRestRate), so they pass through as recorded —
+      // an absent field is what keeps that member on the flat estimate.
+      if (isPet) {
+        clean.lifeStage = member.lifeStage || null;
+      } else {
+        clean.height = member.height;
+        clean.age = member.age;
+        clean.sex = member.sex;
+      }
+      return clean;
     });
+  }
+
+  /**
+   * The user's own stature from the Profile panel, shaped for the scenario.
+   *
+   * The sandbox's body WEIGHT stays the sandbox's own control (`_getDraft`),
+   * which is why only these three are merged: there is no sandbox control for
+   * height/age/sex, and a trip estimate for "You" has to use the same resting
+   * rate in the sandbox as it does on the real trip.
+   */
+  function _profileStatureFields() {
+    var body = readProfileBody();
+    var out = {};
+    if (body.height !== null) out.userHeight = body.height;
+    if (body.age !== null) out.userAge = body.age;
+    if (body.sex) out.userSex = body.sex;
+    return out;
   }
 
   function _isDemoMode() {
@@ -846,7 +876,7 @@
     // user-tweakable fields, so draft defaults still fill the rest.
     var scenario = inTrip
       ? tripDraftScenario(_getDraft(props), { weatherPrimary: true })
-      : normalizeScenario(Object.assign({}, _getDraft(props), _readScenarioState() || {}));
+      : normalizeScenario(Object.assign({}, _getDraft(props), _profileStatureFields(), _readScenarioState() || {}));
     var members = _readCrewMembers();
     if (!scenario.participants.length) {
       scenario.participants = members.map(function (member) { return Object.assign({}, member, { selected: false }); });
