@@ -48,6 +48,13 @@
 //
 //    8. Checklist weights divide food by consumables.kcalPerKg and multiply
 //       tabs by consumables.electrolyteUnitKg.
+//
+//    9. Packing math (PackingMath.mjs) turns the kcal target into a food WEIGHT
+//       and a fuel weight. It reads the block below, and every constant there
+//       is a HEURISTIC — the UI labels the outputs estimates. Free-dried food
+//       is energy-dense (so grams are low), and a boil's worth of gas varies by
+//       pot, burner and weather, which is why these are defaults a user can
+//       override rather than measurements.
 // =========================================================================
 
 {
@@ -152,5 +159,31 @@
   consumables: {
     kcalPerKg:          4000,   // kcal per kg of packed food
     electrolyteUnitKg:  0.005,  // kg per electrolyte tablet
+  },
+
+  // ---- PACKING MATH — food weight + fuel canister sizing -----------------
+  // Heuristics for "how heavy is the food, and which gas canister". Both are
+  // ESTIMATES and the UI says so: real figures depend on the exact meals, the
+  // pot, the burner and the weather, none of which the planner knows.
+  //
+  // `kcalPer100g` is the food's energy density as PACKED (freeze-dried), which
+  // is far denser than the food it reconstitutes into — that is the whole reason
+  // a 3,000 kcal day is a few hundred grams rather than a few kilos. 125
+  // kcal/100 g is a common freeze-dried figure (0.8 g of food per kcal);
+  // `kcalPerKg: 4000` above is the separate assumption for cooked/regular food
+  // in the checklist, so the two are deliberately NOT the same number.
+  packingMath: {
+    kcalPer100g:            125,   // kcal per 100 g of packed (freeze-dried) food
+    gramsPerKcal:           0.8,   // 1 / (kcalPer100g / 100) — kept explicit for readability
+    // A boil costs gas by TIME, not by litre: ~4 g for a 0.5 L pot. Two boils
+    // a day is the usual plan (morning + evening), more when it is cold.
+    fuelGramsPerBoil:       4,
+    defaultBoilsPerDay:     2,
+    // Canister sizes a user can actually buy. The answer is the smallest that
+    // holds the fuel with a little room, so nobody carries a 450 g can for two
+    // days of use.
+    canisterSizesGrams:     [100, 230, 450],
+    // Rounding: buy a little over the computed need, not a lot.
+    fuelHeadroomFraction:   0.1,
   },
 }
