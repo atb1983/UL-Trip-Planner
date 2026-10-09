@@ -22,9 +22,17 @@ Active Trip gear pane ordering (commit: Active Trip gear pane reads the checklis
 The split happens when `discoverVisiblePackNames` counts fewer packed rows than
 `gearPackChecklistProgress().packed`. Under MANUAL mode with stale hydration keys,
 the derived rows are not rendered in the Edit Modal list, so the footer sees fewer
-packed rows than the universe. The real fix (per TODO) is to make derived rows
-always drawn by the checklist list in the Edit Modal — not a footer-side
-reconciliation. This requires changes to the Edit Modal's render path to include
-derived hydration rows regardless of pack mode. DEFERRED — root cause is in the
-modal's `_gpMountEditModalCanvas` / `mountGearPackWidget` render path, not the
-footer.
+packed rows than the universe. FIXED: derived rows now match by normalized checklist
+name (not exact string) in `_gpMountEditModalCanvas`, so a row the list drew and the
+row the checklist carries render as the same thing even when spellings diverged.
+Remaining edge case: stale keys with different AMOUNTS (e.g. Water Carry 3.6L vs
+1.0L) still don't match — requires fuzzy matching or rendering ALL checklist items.
+
+## New: resupply planning (hydration + nutrition carry capacity)
+- HydrationScenario.calculateScenario now returns `resupply` with per-leg water/food
+  need, carry capacity, and resupply points needed.
+- HydrationTrackerWidget shows a warning pill when resupply is needed.
+- HydrationTrackerFullWidget shows a resupply plan section + carry capacity sliders.
+- i18n strings added (EN+ES) for resupply copies.
+- Trip dialer integration: warning CTA says "Plan stops in the trip dialer".
+  Full integration (waypoint resupply markers in Trip Dialer) is a follow-up.
