@@ -468,6 +468,13 @@
   <script type="module" src="/js/print-export.mjs"></script>
   <script type="module" src="/js/kml.mjs"></script>
   <script type="module" src="/js/gpx.mjs"></script>
+  <!-- Trip → calendar event (.ics + Google Calendar). ONE owner of the event
+       shape for both wiring points (the trip-detail subpanel button and the
+       Active Trip hero ⋯ menu), so one trip cannot produce two different
+       events. Loaded as a module SCRIPT like its siblings above — it is read
+       through window.TripCalendar at CALL time, so it imposes no include
+       order on either consumer. -->
+  <script type="module" src="/js/trip-calendar.mjs"></script>
   <!-- Shared guided route importer (window.RouteImporter) — the single
        source of truth for SavedRoutesPanel + MapPanel route-file imports. -->
   <script type="module" src="/js/route-importer.mjs"></script>

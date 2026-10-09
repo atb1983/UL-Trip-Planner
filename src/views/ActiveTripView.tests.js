@@ -2748,6 +2748,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
     ['data-i18n="at.outbox.pending"', 'outbox pill label'],
     ['data-i18n="at.hero.chips.loading"', 'collapsed-chips placeholder'],
     ['data-i18n="at.more.socialShare"', 'Social Share Card item'],
+    ['data-i18n="at.more.addToCalendar"', 'Add-to-calendar item'],
     ['data-i18n="at.more.exportPdf"', 'Export PDF item'],
     ['data-i18n="at.more.discard"', 'Discard Trip item'],
   ];
@@ -2760,7 +2761,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   // Icons carry their U+FE0F selector where the codepoint is text-default
   // (U+1F5D1 here) — bare, the platform is asked for a TEXT glyph and draws a
   // boxed hex code. `npm run audit:emoji-presentation` enforces this repo-wide.
-  const emojiPairs = [['social-share', '📲'], ['export-pdf', '📄']];
+  const emojiPairs = [['social-share', '📲'], ['add-to-calendar', '📅'], ['export-pdf', '📄']];
   for (const pair of emojiPairs) {
     const re = new RegExp('data-at-action="' + pair[0] + '"[^<]*' + pair[1] + '\\s*<span data-i18n=');
     tester.assert(re.test(hero), pair[0] + ' keeps its emoji outside the translated span');
@@ -2778,7 +2779,8 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
     'at.hero.moon.aria', 'at.hero.tools.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
-    'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.exportPdf', 'at.more.discard'];
+    'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.addToCalendar',
+    'at.more.exportPdf', 'at.more.discard'];
   for (const key of keys) {
     const values = [...dictSrc.matchAll(new RegExp("'" + key.replace(/\./g, '\\.') + "': '([^']*)'", 'g'))]
       .map((m) => m[1]);
@@ -12471,7 +12473,7 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
 
   var itemHandlers = {};
   var itemStubs = {};
-  ['social-share', 'export-pdf', 'discard'].forEach(function (a) {
+  ['social-share', 'add-to-calendar', 'export-pdf', 'discard'].forEach(function (a) {
     itemStubs[a] = {
       getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
       addEventListener: function (t, fn) { itemHandlers[a] = fn; },
@@ -12497,7 +12499,7 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
     contains: function () { return false; },
     querySelectorAll: function (sel) {
       if (sel === '.at-trip-more-item[data-at-action]') {
-        return ['social-share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+        return ['social-share', 'add-to-calendar', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
       }
       return [];
     },
@@ -12522,6 +12524,31 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
   sb.window.globalShowSharedModal = function (opts) { shareModalOpts = opts; };
   sb.window.globalCloseTopmostModal = function () { modalClosings++; };
   sb.window.atWireHeaderMore(canvas);
+
+  // Add to calendar → the ONE event-shape module (js/trip-calendar.mjs). The
+  // hero menu and the trip-detail subpanel both go through it, so one trip
+  // cannot produce two different events from two screens.
+  var calCalls = [];
+  sb.window.TripCalendar = {
+    canExport: function (trip) { return !!(trip && trip.startDate); },
+    addToCalendar: function (trip) { calCalls.push(trip); return 'google'; },
+  };
+  itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
+  tester.assert(calCalls.length === 1,
+    'the ⋯ menu Add-to-calendar item routes through window.TripCalendar');
+  tester.assert(calCalls[0] && calCalls[0].startDate === '2026-08-14T06:00',
+    'it hands the ACTIVE draft over (the module decides all-day vs timed from it)');
+  tester.assert(toasts.some(function (m) { return /calendar/i.test(m); }),
+    'the user is told the calendar is opening');
+
+  // A draft with no start must be refused, not exported with an invented date.
+  toasts.length = 0; calCalls.length = 0;
+  sb.window.TripCalendar.canExport = function () { return false; };
+  itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
+  tester.assert(calCalls.length === 0,
+    'a draft with no readable start is NOT exported (no fabricated date)');
+  tester.assert(toasts.some(function (m) { return /start date/i.test(m); }),
+    'it names the missing start date instead of silently doing nothing');
 
   // Export PDF → the shared trip-summary PDF helper gets (event, draft).
   var clickEv = { stopPropagation: function () {}, target: itemStubs['export-pdf'] };
