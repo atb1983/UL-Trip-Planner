@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "dd846128e45c03c0",
+      "dest": "46b4acea355a96bb",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -33,7 +33,7 @@
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
         "src/components/GearEditDialog.html": "d9e293f3f760ab66",
-        "src/components/GearItemDetail.mjs": "4b92b0f0809ffb45",
+        "src/components/GearItemDetail.mjs": "1b2f5fb2864ec3d8",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
         "src/components/HeroRing.mjs": "988ef424affe6d80",
@@ -59,7 +59,7 @@
         "src/components/TripCombinedPicker.mjs": "c940afbb9db6ae46",
         "src/components/TripCommonCard.html": "ccd2227b8d345f0e",
         "src/components/TripDatePicker.mjs": "d0fc58b9fdb9752b",
-        "src/components/TripDialerCompanionCard.mjs": "250c3493bc4da0c8",
+        "src/components/TripDialerCompanionCard.mjs": "ff2345fe332449f5",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
         "src/components/TripMapPreviewCard.mjs": "c0924e8af34223a7",
@@ -226,12 +226,12 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "9ecb273c1548f5f6",
+        "src/utils/ver.html": "39d9584f5ab55e0d",
         "src/views/ActiveTripView.html": "b4725cd2fb018e18",
         "src/views/ActiveTripView.mjs": "7e172767e2341712",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "19830530f8181448",
-        "src/views/DashboardView.mjs": "b1a2e03dc4840026",
+        "src/views/DashboardView.mjs": "dd072d61b2258aca",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "d121408b8136ef6e",
         "src/views/PackingView.html": "441112ead5402d17",
@@ -249,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "608c7681223099bc",
+      "dest": "a05cf42d9b694d0f",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "a8674f18599d3007",
+      "dest": "a8dfb4c2c0c7115c",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

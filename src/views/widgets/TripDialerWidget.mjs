@@ -103,6 +103,10 @@ var TP_CSS = ''
   // weather sky, map emerald, gear red, pitch forest, crew navy, celestial
   // violet, insights teal, notes slate.
   + '.tp-sug-box.tp-tint-sky   { --tp-sug-c:rgba(56,189,248,0.85); --tp-sug-mix:56,189,248; }'
+  // Amber is the ADVISORY plugin tint (optional/soft guidance), distinct from
+  // the tp-sug-warn hazard override below: an optional suggestion that carries
+  // no weather/threat claim wears amber, not the hazard red.
+  + '.tp-sug-box.tp-tint-amber { --tp-sug-c:rgba(245,158,11,0.85); --tp-sug-mix:245,158,11; }'
   + '.tp-sug-box.tp-tint-red   { --tp-sug-c:rgba(248,113,113,0.85); --tp-sug-mix:239,68,68; }'
   + '.tp-sug-box.tp-tint-forest{ --tp-sug-c:rgba(52,211,153,0.85); --tp-sug-mix:16,185,129; }'
   + '.tp-sug-box.tp-tint-navy  { --tp-sug-c:rgba(129,140,248,0.85); --tp-sug-mix:99,102,241; }'
@@ -3213,7 +3217,9 @@ function mountTripDialerWidget(slotEl, props) {
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
-        cls: 'tp-tint-red', icon: '🎒', id: 'tp-sug-gear',
+        // Optional guidance, not a hazard: amber, never the gear plugin's red
+        // (user request — "this is optional so it should be amber").
+        cls: 'tp-tint-amber', icon: '🎒', id: 'tp-sug-gear',
         title: _t(locale, 'dashboard.widget.tripDialer.titleGearPack', 'Gear Packing'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
@@ -3900,7 +3906,7 @@ function mountTripDialerWidget(slotEl, props) {
     var sunTxt = sunState.txt;
     var scen = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function' && typeof window.HydrationScenarioCalculator.calculate === 'function') ? window.HydrationScenarioCalculator.calculate(window.HydrationScenarioCalculator.tripDraftScenario(draft || {})) : null;
     var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
-    var resupplyNote = (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) ? '' : '<span class="tp-resupply-cell-title">' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyTitle', 'Resupply needed:')) + '</span> ' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyWarm', 'plan resupply stops in the trip dialer'));
+    var resupplyNote = (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) ? '' : '<span class="tp-resupply-cell-title">' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyTitle', 'Resupply needed:')) + '</span> ' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyWarm', 'tag resupply stops on the trip route card'));
     var resupplyLegMd = (!scen || !scen.resupply || !scen.resupply.legsNeedingResupply || !Array.isArray(scen.resupply.legsNeedingResupply) || scen.resupply.legsNeedingResupply.length === 0) ? null : scen.resupply.legsNeedingResupply;
     var resupplyMdRows = (resupplyLegMd && resupplyLegMd.length > 0) ? resupplyLegMd.map(function (leg) {
       var w = (typeof leg.waterShortfallL === 'number' && isFinite(leg.waterShortfallL)) ? (Math.round(leg.waterShortfallL * 10) / 10).toFixed(1) : '0.0';

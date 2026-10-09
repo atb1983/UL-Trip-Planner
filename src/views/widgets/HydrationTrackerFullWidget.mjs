@@ -684,7 +684,7 @@
     return '<div class="htfp-resupply" role="region" aria-label="' + _esc(_t('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
       '<div class="htfp-section-label"><span>&#9888;&#65039; ' + _esc(_t('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
       '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + _esc(l) + '</div>'; }).join('') + '</div>' +
-      '<div class="htfp-resupply-note">' + _esc(_t('widget.hydration.resupplyNote', 'Add resupply waypoints in the trip dialer where you can refill water and restock food.')) + '</div>' +
+      '<div class="htfp-resupply-note">' + _esc(_t('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.')) + '</div>' +
     '</div>';
   }
   }

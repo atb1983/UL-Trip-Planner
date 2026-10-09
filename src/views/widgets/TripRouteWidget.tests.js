@@ -12,6 +12,7 @@
  *   7. Mini preview (collapsed Everything-Else state)
  *   8. Empty state (no route) + designer CTA wiring
  *   9. Unmount cleanup (map teardown + slot cleared)
+ *  18. Resupply stops — the user tags their own restock points (the plan's input)
  *
  * Run: node src/views/widgets/TripRouteWidget.tests.js
  */
@@ -84,28 +85,53 @@ function createMockElement(tag, attrsMap) {
   const listeners = {};
   const attrs = Object.assign({}, attrsMap || {});
   const children = [];
+  // A REAL class list, backed by the element's own `class` attribute. The
+  // widget's in-place re-marks (the check-in pointer, the resupply tag) are
+  // class toggles, so a stub classList made those paths unobservable — a test
+  // could not tell "marked" from "never marked".
+  let cls = attrs['class'] != null ? String(attrs['class']) : '';
   const self = {
     tagName: (tag || 'div').toUpperCase(),
     style: {},
-    className: '',
     value: '',
     _innerHTML: '',
     parentNode: null,
     _els: {},
     _textContent: null,
+    get className() { return cls; },
+    set className(v) { cls = String(v); attrs['class'] = cls; },
     classList: {
-      add() {}, remove() {}, contains() { return false; }, toggle() {}
+      add(tok) { if (!self.classList.contains(tok)) cls += (cls ? ' ' : '') + tok; },
+      remove(tok) { cls = cls.split(/\s+/).filter((c) => c && c !== tok).join(' '); },
+      contains(tok) { return cls.split(/\s+/).indexOf(tok) !== -1; },
+      toggle(tok, force) {
+        const on = force === undefined ? !self.classList.contains(tok) : !!force;
+        if (on) self.classList.add(tok); else self.classList.remove(tok);
+        return on;
+      }
     },
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); },
+    // A re-render replaces the markup, so the parsed children go with it —
+    // otherwise an in-place mark would be asserted against the previous
+    // render's elements.
+    set innerHTML(v) { this._innerHTML = String(v); this._els = {}; },
     get textContent() {
       if (this._textContent !== null) return this._textContent;
       return this._innerHTML.replace(/<[^>]+>/g, '');
     },
     set textContent(v) { this._textContent = String(v); },
-    setAttribute(k, v) { attrs[k] = String(v); },
-    getAttribute(k) { return attrs[k] !== undefined ? attrs[k] : null; },
-    removeAttribute(k) { delete attrs[k]; },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+      if (k === 'class') cls = String(v);
+    },
+    getAttribute(k) {
+      if (k === 'class') return cls || null;
+      return attrs[k] !== undefined ? attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+      if (k === 'class') cls = '';
+    },
     addEventListener(type, fn) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(fn);
@@ -121,8 +147,16 @@ function createMockElement(tag, attrsMap) {
       return this._els[key];
     },
     querySelectorAll(sel) {
+      // The pill + chip rows are parsed from the LIVE markup on every call
+      // (never cached): both are re-rendered in place when a mark changes, and
+      // a cached list would keep reporting the previous render's elements.
       const key = selectorKey(sel);
-      if (!this._els[key]) this._els[key] = [elementFor(sel)];
+      if (!this._els[key]) {
+        const rendered = String(self._innerHTML || '');
+        this._els[key] = sel.indexOf('.tr-rs-chip') !== -1 ? chipList(rendered)
+          : sel.indexOf('.tr-wp-pill') !== -1 ? pillList(rendered)
+          : [elementFor(sel)];
+      }
       return this._els[key];
     }
   };
@@ -136,10 +170,35 @@ function createMockElement(tag, attrsMap) {
     const base = {};
     if (sel.indexOf('.tr-map-host') !== -1) base['data-test'] = 'map-host';
     if (sel.indexOf('#tr-empty-cta') !== -1) base.id = 'tr-empty-cta';
-    if (sel.indexOf('.tr-wp-pill') !== -1 && sel.indexOf('data-tr-wp') === -1) base['data-tr-wp'] = '0';
     return createMockElement('div', base);
   }
 }
+
+// One mock button per rendered element of that class, with the class +
+// aria-pressed the render put there — so a test can assert both the render AND
+// the in-place re-mark a click/event performs.
+function parseRendered(html, className) {
+  const out = [];
+  const tags = String(html || '').match(/<button\b[^>]*>/g) || [];
+  tags.forEach((tag) => {
+    const cls = tag.match(/class="([^"]*)"/);
+    if (!cls || cls[1].split(/\s+/).indexOf(className) === -1) return;
+    const attrs = { 'class': cls[1] };
+    const pressed = tag.match(/aria-pressed="(true|false)"/);
+    if (pressed) attrs['aria-pressed'] = pressed[1];
+    const current = tag.match(/aria-current="([^"]*)"/);
+    if (current) attrs['aria-current'] = current[1];
+    const wp = tag.match(/data-tr-wp="(\d+)"/);
+    if (wp) attrs['data-tr-wp'] = wp[1];
+    const rs = tag.match(/data-tr-rs="(\d+)"/);
+    if (rs) attrs['data-tr-rs'] = rs[1];
+    out.push(createMockElement('button', attrs));
+  });
+  return out;
+}
+
+const chipList = (html) => parseRendered(html, 'tr-rs-chip');
+const pillList = (html) => parseRendered(html, 'tr-wp-pill');
 
 // The REAL shared route helpers, bridged exactly as the shell loads them
 // (js/route-ui-helpers.mjs is an include that runs before any widget), so a
@@ -287,8 +346,12 @@ function fakeEventBus() {
 // state classes, so a whole-string indexOf would match the CSS instead. The
 // row is the last element in the populated body, so it ends at the row's own
 // last pill button.
+function bodyMarkup(html) {
+  return String(html || '').replace(/<style>[\s\S]*?<\/style>/g, '');
+}
+
 function pillMarkup(html) {
-  const body = html.replace(/<style>[\s\S]*?<\/style>/g, '');
+  const body = bodyMarkup(html);
   const i = body.indexOf('class="tr-wp-row"');
   const j = body.lastIndexOf('</button>');
   return (i === -1 || j === -1 || j < i) ? '' : body.slice(i, j + '</button>'.length);
@@ -1191,6 +1254,163 @@ const tester = new SimpleTester();
     slot2.querySelector('.tr-widget-root').trigger('click', { target: target(null), stopPropagation() {} });
     t.assert(mounted.length === 1 && mounted[0] === 'TripRouteFull',
       'without the shared opener it mounts the TripRouteFull panel directly');
+  });
+
+  // ── Resupply stops: the user's own plan ──────────────────────────────
+  // The card used to read a `props.resupplyLegs` that no caller ever passed,
+  // so its ⬡ badge never rendered — and the one branch that DID read a
+  // resupply value read an undeclared identifier, which threw in start-only
+  // mode. The stops are the USER'S now: they tag the waypoints they can
+  // restock at, and the hydration planner reads those tags as its leg
+  // boundaries, so this row is the input to the plan, not a decoration.
+  await tester.group('18. Resupply stops — the user tags their own restock points', (t) => {
+    // ── (a) The row, and what it deliberately does NOT offer ────────────
+    const g = checkinGlobals(null);
+    const L = fakeLeaflet();
+    const sb = runSandbox({ L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('class="tr-rs-row"') !== -1, 'the resupply row renders on a 3-waypoint route');
+    // Interior waypoints only: the trailhead is where the user sets out
+    // already loaded and the destination is where they end, so neither is a
+    // restock on the way (and a boundary there would be a zero-length leg).
+    const chips = chipList(html);
+    t.assert(chips.length === 1, 'one chip per INTERIOR waypoint (got ' + chips.length + ' for 3 waypoints)');
+    t.assert(chips[0].getAttribute('data-tr-rs') === '1', 'the chip points at waypoint index 1');
+    t.assert(chips[0].getAttribute('aria-pressed') === 'false', 'untagged chips start unpressed');
+    t.assert(html.indexOf('Toggle resupply stop at Canyon View') !== -1,
+      'the chip names the waypoint for assistive tech');
+    // Fewer than three waypoints → nothing to tag → no row at all.
+    const two = runSandbox({ L: fakeLeaflet(), localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins });
+    const slot2 = createMockElement('div');
+    two.sandbox.mountTripRouteWidget(slot2, {
+      routeData: {
+        routeId: 'r1', transportMode: 'walk',
+        waypoints: [{ lat: 40.1, lon: -3.1, name: 'Trailhead' }, { lat: 40.3, lon: -3.3, name: 'Summit' }]
+      }
+    });
+    // The widget inlines its own <style>, which NAMES every class it renders —
+    // so these read the markup with the style block out, or the CSS would
+    // satisfy the assertion on its own.
+    t.assert(bodyMarkup(slot2.innerHTML).indexOf('tr-rs-row') === -1,
+      'a 2-waypoint route has no interior waypoint, so no row is rendered');
+    // Store module absent (pre-boot / degraded env): no row rather than a row
+    // of buttons that cannot work.
+    const bare = runSandbox();
+    const slotB = createMockElement('div');
+    bare.sandbox.mountTripRouteWidget(slotB, { routeData: ROUTE_DATA });
+    t.assert(bodyMarkup(slotB.innerHTML).indexOf('tr-rs-chip') === -1,
+      'with no resupply store loaded the card renders no chips (not dead controls)');
+
+    // ── (b) A click writes through the REAL store and re-marks in place ─
+    const markersBefore = L._markers.length;
+    slot.querySelector('.tr-widget-root').trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
+      stopPropagation() {}
+    });
+    t.assert(JSON.stringify(g.WaypointCheckins.resupplyStopIds(g.localStorage, 'r1')) === JSON.stringify(['wp-1']),
+      'the click persisted the tag through the resupply store, under the route bucket');
+    // Read the SAME element objects the widget re-marked (the mock parses the
+    // markup once per render, like a live DOM): re-parsing the markup string
+    // here would assert against the pre-click render, not the marked row.
+    const chips2 = slot.querySelectorAll('.tr-rs-chip');
+    const pills2 = slot.querySelectorAll('.tr-wp-pill');
+    t.assert(chips2.length === 1 && chips2[0].getAttribute('aria-pressed') === 'true',
+      'the chip flipped to pressed');
+    t.assert(pills2[1].classList.contains('tr-wp-pill--resupply'),
+      'the tagged waypoint\'s pill carries the resupply mark');
+    t.assert(!pills2[0].classList.contains('tr-wp-pill--resupply') && !pills2[2].classList.contains('tr-wp-pill--resupply'),
+      'the untagged pills are left alone');
+    t.assert(L._markers.length === markersBefore,
+      'the tag re-marks IN PLACE — it does not re-render (no Leaflet re-boot)');
+
+    // The badge is the pill's own `::after`: a span baked into the markup
+    // could only be added by a full re-render, so a tag toggled in place
+    // would leave the chip row and the pills contradicting each other.
+    t.assert(/\.tr-wp-pill--resupply \.tr-wp-ico::after\{content:"⬡"/.test(widgetSrc),
+      'the ⬡ is pure CSS on the tagged pill, so the in-place toggle owns it');
+    t.assert(pillMarkup(slot.innerHTML).indexOf('tr-wp-ico-resupply') === -1,
+      'no badge span is baked into the pill markup (it would outlive the untoggle)');
+
+    // ── (c) The store is ONE flat list shared by every trip on the browser,
+    // so untagging here must not evict another trip's tags.
+    const g1 = checkinGlobals(null);
+    const sb1 = runSandbox({ localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
+    const slot1 = createMockElement('div');
+    sb1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
+    g1.WaypointCheckins.saveResupplyStops(
+      [{ routeKey: 'r1', wpId: 'wp-1' }, { routeKey: 'other-trip', wpId: 'wp-1' }], g1.localStorage);
+    sb1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
+    slot1.querySelector('.tr-widget-root').trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
+      stopPropagation() {}
+    });
+    t.assert(g1.WaypointCheckins.resupplyStopIds(g1.localStorage, 'r1').length === 0,
+      'untagging this route\'s stop removes it');
+    t.assert(g1.WaypointCheckins.resupplyStopIds(g1.localStorage, 'other-trip').length === 1,
+      '…and another trip\'s tag for the SAME waypoint id survives (one flat store)');
+
+    // ── (d) A stop tagged on ANOTHER surface marks this card ────────────
+    const g2 = checkinGlobals(null);
+    const bus = fakeEventBus();
+    const L2 = fakeLeaflet();
+    const sb2 = runSandbox({
+      L: L2, localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins,
+      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
+      dispatchEvent: bus.dispatchEvent
+    });
+    const slot4 = createMockElement('div');
+    slot4.setAttribute('data-widget-state', 'expanded');
+    sb2.sandbox.mountTripRouteWidget(slot4, { routeData: ROUTE_DATA });
+    t.assert(bus._count(g2.WaypointCheckins.RESUPPLY_EVENT) === 1,
+      'the card listens for the resupply store\'s announcement');
+    g2.WaypointCheckins.saveResupplyStops([{ routeKey: 'r1', wpId: 'wp-1' }], g2.localStorage);
+    bus.dispatchEvent({ type: g2.WaypointCheckins.RESUPPLY_EVENT });
+    t.assert(slot4.querySelectorAll('.tr-wp-pill')[1].classList.contains('tr-wp-pill--resupply'),
+      'a stop tagged in the hydration planner marks this card too');
+    sb2.sandbox.unmountTripRouteWidget(slot4);
+    t.assert(bus._count(g2.WaypointCheckins.RESUPPLY_EVENT) === 0,
+      'unmount removes the resupply listener (no leak)');
+
+    // ── (e) The per-route cap is a real refusal, told to the user ───────
+    const g3 = checkinGlobals(null);
+    let list = [];
+    for (let i = 0; i < g3.WaypointCheckins.RESUPPLY_MAX; i++) {
+      list = g3.WaypointCheckins.toggleResupplyStop(list, 'r1', 'wp-x' + i);
+    }
+    g3.WaypointCheckins.saveResupplyStops(list, g3.localStorage);
+    var toasts = [];
+    const sb3 = runSandbox({
+      localStorage: g3.localStorage, WaypointCheckins: g3.WaypointCheckins,
+      globalShowToast: (msg) => { toasts.push(msg); }
+    });
+    const slot5 = createMockElement('div');
+    sb3.sandbox.mountTripRouteWidget(slot5, { routeData: ROUTE_DATA });
+    sb3.sandbox.mountTripRouteWidget(slot5, { routeData: ROUTE_DATA });
+    slot5.querySelector('.tr-widget-root').trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
+      stopPropagation() {}
+    });
+    t.assert(g3.WaypointCheckins.resupplyStopIds(g3.localStorage, 'r1').length === g3.WaypointCheckins.RESUPPLY_MAX,
+      'the cap refused the new tag (nothing written past the cap)');
+    t.assert(toasts.length === 1 && /Too many resupply stops/.test(toasts[0]),
+      'the refusal is told to the user — a chip that silently does nothing reads as broken');
+
+    // ── (f) The start-only card renders at all (it used to throw) ───────
+    const one = checkinGlobals(null);
+    const sb4 = runSandbox({ localStorage: one.localStorage, WaypointCheckins: one.WaypointCheckins });
+    const slot6 = createMockElement('div');
+    slot6.setAttribute('data-widget-state', 'expanded');
+    let threw = null;
+    try {
+      sb4.sandbox.mountTripRouteWidget(slot6, {
+        routeData: { routeId: 'r1', transportMode: 'walk', waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }] }
+      });
+    } catch (e) { threw = e; }
+    t.assert(!threw, 'start-only mode renders without throwing (was a ReferenceError)');
+    t.assert(slot6.innerHTML.indexOf('class="tr-startonly"') !== -1, 'the start-only block renders');
   });
 
   process.exit(tester.report() ? 0 : 1);

@@ -1686,6 +1686,10 @@
       // it: it is what is actually read after the migration, so a sign-out that
       // missed it would hand the next account the previous user's custom activity.
       'td_custom_activity', 'customActivityName', 'customIntensity',
+      // the user's own resupply plan (js/waypoint-checkins.mjs owns the key):
+      // which waypoints they tagged as restock points. Wiped here for the same
+      // reason as the rest — a leftover tag would key the next account's plan.
+      'td_resupply_stops',
       // transient auth/login flags + the shared API cache
       'show_dashboard_on_load', 'td_signed_in_once', 'has_seen_welcome_message', '__app_cache'
     ];

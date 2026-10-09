@@ -1,16 +1,31 @@
 /**
- * js/waypoint-checkins.mjs — Waypoint check-in records + real pace (PR-TF.9)
- * =========================================================================
- * Versioned storage for waypoint check-ins (`td_wp_checkins`) and a thin
- * bridge to PaceEngine.checkInPace so the readers that show pace (the Trip
- * Route card's current-waypoint row — the one check-in surface since the
- * Waypoint Check-In widget was merged into it) report the REAL on-trail pace
- * instead of the old hardcoded demo "12 Min Ahead".
+ * js/waypoint-checkins.mjs — per-waypoint user state: check-ins + resupply stops
+ * =============================================================================
+ * ONE owner for the state a ROUTE keeps per WAYPOINT:
  *
- * Records are route-scoped (routeKey) so check-ins from one trip never
- * pollute another. A check-in only contributes pace once it carries a
- * timestamp AND coordinates — entries without lat/lon (e.g. demo/default
- * waypoints) are stored but never fabricate pace data.
+ *   1. Check-in records (`td_wp_checkins`, PR-TF.9) + a thin bridge to
+ *      PaceEngine.checkInPace, so the readers that show pace (the Trip Route
+ *      card's current-waypoint row — the one check-in surface since the
+ *      Waypoint Check-In widget was merged into it) report the REAL on-trail
+ *      pace instead of the old hardcoded demo "12 Min Ahead".
+ *   2. Resupply stops (`td_resupply_stops`): which waypoints the user has
+ *      TAGGED as places they can restock water/food. The resupply PLAN used to
+ *      be app-guessed — HydrationScenario split the trip into fixed legs and
+ *      told the user a leg needed resupply — and the surfaces that showed it
+ *      said so in their own copy ("Add resupply waypoints in the trip
+ *      dialer"). This is that seam: the user's tags are the plan's input, and
+ *      every surface (Trip Dialer, Trip Route card, hydration planner, Gear
+ *      Pack rows) reads the same answer.
+ *
+ * BOTH stores are route-scoped (routeKey) so one trip never pollutes another,
+ * and both are keyed by the SAME canonical waypoint id (`waypointId`) — a
+ * tagged stop and a check-in are the same waypoint by the same rule.
+ *
+ * Resupply-stop shape (one flat list, exactly like check-ins):
+ *   td_resupply_stops = [ { routeKey: 'default', wpId: 'wp-2' }, ... ]
+ * The key is registered as USER-OWNED in js/trip-dialed-storage.mjs (and its
+ * Login.html mirror) so a sign-out on a shared browser does not hand the next
+ * account the last user's plan.
  *
  * GAS include-pipeline safe (no ESM statements): attaches `window.WaypointCheckins`
  * and mirrors the public API for Node tests via the `module.exports` guard.
@@ -96,6 +111,267 @@
     }
     if (!rec.wpId) return list;
     return list.concat([rec]).slice(-MAX);
+  }
+
+  // ── Resupply stops ────────────────────────────────────────────────────
+  //
+  // The user's own resupply plan: which waypoints they can restock at. One
+  // route-scoped list, keyed by the canonical waypoint id, mirroring the
+  // check-in store above (same shape, same store seam, same announcing rule so
+  // every reader re-reads instead of waiting for a remount).
+  //
+  // A stop is only USED as a leg boundary when it sits BETWEEN the trip's
+  // first and last waypoint: tagging the trailhead or the destination is not a
+  // restock point on the way, and `resupplyStopFractions` refuses to invent a
+  // zero-length leg from one.
+
+  var RESUPPLY_KEY = 'td_resupply_stops';
+  // Per route. A plan with more than this many stops is not a plan — it is a
+  // cap so a hand-edited/corrupt store cannot make the plan math iterate
+  // without bound.
+  var RESUPPLY_MAX = 20;
+  // Announced on every write so the Trip Dialer pips, the Trip Route card and
+  // the hydration planner re-read the store (same contract as EVENT above).
+  var RESUPPLY_EVENT = 'td:resupply-stops';
+
+  /** A stored resupply record is valid when it names a waypoint. */
+  function _validStop(rec) {
+    return !!rec && typeof rec === 'object'
+      && typeof rec.wpId === 'string' && rec.wpId.length > 0;
+  }
+
+  /** The route bucket a record belongs to; a missing key is the 'default' bucket. */
+  function _stopRouteKey(rec) {
+    return String(rec && rec.routeKey != null ? rec.routeKey : 'default');
+  }
+
+  /** Read + validate stored resupply stops (malformed/missing → []).
+   *  `routeKey` filters to one route's tags (string-compared, so a routeId
+   *  persisted as a number still matches the string the readers derive). */
+  function loadResupplyStops(store, routeKey) {
+    var raw = null;
+    try { raw = store ? store.getItem(RESUPPLY_KEY) : null; } catch (_) { raw = null; }
+    var arr = [];
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (_) { arr = []; }
+    }
+    arr = arr.filter(_validStop);
+    if (routeKey != null) {
+      var wanted = String(routeKey);
+      arr = arr.filter(function (e) { return _stopRouteKey(e) === wanted; });
+    }
+    return arr;
+  }
+
+  /** Announce a resupply-stop write so every reader can re-read the store. */
+  function announceResupply() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent(RESUPPLY_EVENT));
+      }
+    } catch (_) { /* no window events (Node tests) — non-fatal */ }
+  }
+
+  /**
+   * Persist the whole stop list and announce the write.
+   *
+   * Deliberately does NOT filter: validation belongs to the READ
+   * (`loadResupplyStops`, which drops what it cannot use) and a write that
+   * pruned would delete records the reader only hides — which is exactly what
+   * `rekeyResupplyStops` must not do, since a migration may only touch
+   * `routeKey`. Same contract as `saveCheckins` above.
+   */
+  function saveResupplyStops(list, store) {
+    if (!store) return;
+    if (!Array.isArray(list)) list = [];
+    try {
+      store.setItem(RESUPPLY_KEY, JSON.stringify(list));
+    } catch (_) { /* storage full/blocked — non-fatal */ }
+    announceResupply();
+  }
+
+  /**
+   * Tag/untag ONE waypoint as a resupply stop (returns a NEW list).
+   * Pure — the caller persists it through saveResupplyStops. A new tag is
+   * refused once that route already holds RESUPPLY_MAX stops (the cap is per
+   * route, not global: the store is shared by every trip on the browser).
+   */
+  function toggleResupplyStop(list, routeKey, wpId) {
+    if (!Array.isArray(list)) list = [];
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var id = String(wpId == null ? '' : wpId);
+    if (!id) return list;
+    var next = [];
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!_validStop(e)) continue;
+      if (_stopRouteKey(e) === key && e.wpId === id) { found = true; continue; }
+      next.push(e);
+    }
+    if (found) return next;
+    var onRoute = 0;
+    for (var j = 0; j < next.length; j++) {
+      if (_stopRouteKey(next[j]) === key) onRoute++;
+    }
+    if (onRoute >= RESUPPLY_MAX) return list;
+    return next.concat([{ routeKey: key, wpId: id }]);
+  }
+
+  /** Is this waypoint (on this route) tagged as a resupply stop? */
+  function isResupplyStop(list, routeKey, wpId) {
+    if (!Array.isArray(list)) return false;
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var id = String(wpId == null ? '' : wpId);
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (_validStop(e) && _stopRouteKey(e) === key && e.wpId === id) return true;
+    }
+    return false;
+  }
+
+  /** The tagged waypoint ids for one route (strings; [] when none). */
+  function resupplyStopIds(store, routeKey) {
+    var list = loadResupplyStops(store);
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (_stopRouteKey(list[i]) === key) out.push(list[i].wpId);
+    }
+    return out;
+  }
+
+  /**
+   * Map a route's tagged stops onto LEG BOUNDARIES for the resupply plan.
+   *
+   * Returns `[{ index, wpId, fraction }]` sorted ascending by `fraction`,
+   * where `fraction` is the share of the ROUTE the stop sits at (0..1).
+   *
+   * Fractions come from the route's OWN cumulative distance when the stats
+   * carry per-waypoint legs (`RouteUiHelpers.computeRouteStats(...).legs`) — a
+   * stop two thirds of the way along a 30 km route is fraction 0.67, not
+   * 2/3-of-the-waypoint-count — and fall back to an even split by waypoint
+   * index when the route has no measurable legs (a name-only manual chain has
+   * no distances to weight by, and an empty answer would silently drop the
+   * user's plan).
+   *
+   * Only INTERIOR waypoints qualify: a tag on the first or last point is not a
+   * restock in the middle of the walk, and admitting one would create a
+   * zero-length leg (a "leg" the user cannot carry anything for).
+   */
+  function resupplyStopFractions(waypoints, stopIds, stats) {
+    var wps = Array.isArray(waypoints) ? waypoints : [];
+    var n = wps.length;
+    if (n < 3 || !Array.isArray(stopIds) || !stopIds.length) return [];
+    var want = {};
+    for (var s = 0; s < stopIds.length; s++) want[String(stopIds[s])] = true;
+    var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : null;
+    var totalKm = (legs && legs.length >= n && typeof legs[n - 1] === 'number' && legs[n - 1] > 0)
+      ? legs[n - 1] : null;
+    var out = [];
+    for (var i = 1; i < n - 1; i++) {
+      var id = waypointId(wps[i], i);
+      if (!want[id]) continue;
+      var fraction = totalKm
+        ? (typeof legs[i] === 'number' ? legs[i] / totalKm : null)
+        : i / (n - 1);
+      if (fraction == null || !isFinite(fraction) || fraction <= 0 || fraction >= 1) continue;
+      out.push({ index: i, wpId: id, fraction: Math.round(fraction * 1000) / 1000 });
+    }
+    out.sort(function (a, b) { return a.fraction - b.fraction; });
+    return out.slice(0, RESUPPLY_MAX);
+  }
+
+  /**
+   * The whole resupply plan input for one trip draft, resolved through the
+   * SHARED route bridge so the dialer, the route card and the planner cannot
+   * describe different routes:
+   *
+   *   { routeKey, ids, waypoints, stops: [{ index, wpId, fraction }] }
+   *
+   * `stops` is exactly what HydrationScenario.calculateScenario consumes as
+   * `resupplyStops`. Callers that only need to render tags use `ids`.
+   * `store` is injectable for tests; it defaults to localStorage.
+   */
+  function resupplyPlanFor(draft, store) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    var RH = (typeof window !== 'undefined' && window.RouteUiHelpers) ? window.RouteUiHelpers : null;
+    var route = null;
+    var waypoints = [];
+    try {
+      if (RH && typeof RH.resolveActiveRoute === 'function') route = RH.resolveActiveRoute(draft);
+    } catch (_) { route = null; }
+    if (route && Array.isArray(route.waypoints)) waypoints = route.waypoints;
+    else {
+      try {
+        if (RH && typeof RH.readActiveRouteWaypoints === 'function') {
+          waypoints = RH.readActiveRouteWaypoints(draft) || [];
+        }
+      } catch (_) { waypoints = []; }
+    }
+    var routeKey = 'default';
+    try {
+      if (RH && typeof RH.activeRouteKey === 'function') routeKey = RH.activeRouteKey(draft);
+      else if (draft && draft.routeId) routeKey = String(draft.routeId);
+    } catch (_) { routeKey = 'default'; }
+    var stats = null;
+    try {
+      if (RH && typeof RH.computeRouteStats === 'function') {
+        stats = RH.computeRouteStats(route || { waypoints: waypoints });
+      }
+    } catch (_) { stats = null; }
+    var ids = resupplyStopIds(st, routeKey);
+    return {
+      routeKey: routeKey,
+      ids: ids,
+      waypoints: waypoints,
+      stops: resupplyStopFractions(waypoints, ids, stats)
+    };
+  }
+
+  /**
+   * Move every tagged resupply stop from ONE route bucket to another (returns
+   * how many moved) — the resupply half of `rekeyCheckins`, and needed for the
+   * same case: a trip whose route association is dropped by the residue
+   * reconcile reads a different `routeKey` afterwards, so tags left in the old
+   * bucket would be invisible (still on the device) and the user's plan would
+   * read as gone.
+   *
+   * Rewrites from the RAW stored array (not through loadResupplyStops, which
+   * filters) so a record this API would reject survives the migration — only
+   * `routeKey` is touched.
+   *
+   * @param {string} fromKey the bucket being vacated
+   * @param {string} toKey the bucket the trip reads now
+   * @param {Storage} [store] storage override (tests); defaults to localStorage
+   * @returns {number} how many records moved (0 = nothing written)
+   */
+  function rekeyResupplyStops(fromKey, toKey, store) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st || fromKey == null || toKey == null) return 0;
+    if (String(fromKey) === String(toKey)) return 0;
+    var arr = null;
+    try {
+      var raw = st.getItem(RESUPPLY_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (!Array.isArray(parsed)) return 0;
+      arr = parsed;
+    } catch (_) { return 0; }
+    var moved = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i];
+      if (e && typeof e === 'object' && String(e.routeKey) === String(fromKey)) {
+        e.routeKey = String(toKey);
+        moved++;
+      }
+    }
+    if (!moved) return 0;
+    saveResupplyStops(arr, st);
+    return moved;
   }
 
   /**
@@ -231,6 +507,20 @@
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,
     rekeyCheckins: rekeyCheckins,
+    // Resupply stops — the user's own plan (see the header): the raw store…
+    RESUPPLY_KEY: RESUPPLY_KEY,
+    RESUPPLY_MAX: RESUPPLY_MAX,
+    RESUPPLY_EVENT: RESUPPLY_EVENT,
+    loadResupplyStops: loadResupplyStops,
+    saveResupplyStops: saveResupplyStops,
+    toggleResupplyStop: toggleResupplyStop,
+    isResupplyStop: isResupplyStop,
+    resupplyStopIds: resupplyStopIds,
+    // …and the two readers built on it: the leg-boundary derivation the plan
+    // math consumes, and the whole per-trip lookup the surfaces render from.
+    resupplyStopFractions: resupplyStopFractions,
+    resupplyPlanFor: resupplyPlanFor,
+    rekeyResupplyStops: rekeyResupplyStops,
   };
 
   if (typeof window !== 'undefined') {

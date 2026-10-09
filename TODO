@@ -1,21 +1,77 @@
-- class="gp-filter-bar" let´s make the bg more subtle and dark, try to remove the and border amd it needs some small padding bottom
-- <div data-gp-em-advice=""><div class="gc-card gpa-card" data-gp-advice-card=""><div class="gpa-head"><span class="gpa-title">Pack advice</span><span class="gpa-mode">Showing Your pack</span><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse or expand the pack advice" title="Collapse/Expand">▾</button></div><div class="gpa-body"><div class="gpa-empty"><div class="gpa-empty-t">Nothing packed yet</div><p class="gpa-note">Once you tick items off, this card will suggest swaps that save weight.</p></div></div></div></div> in this case, the pack advice is when it should start showing suggestions. there is almost nothing in my gear checklist added.
-- remove <button type="button" class="br-tp-cell br-tp-cell--action" data-br-trail-action="trail-sos" aria-label="SOS · Open SOS"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">📡</span> SOS</span><strong class="br-tp-val" title="ret · saved">ret · saved</strong></button>
-- this is optional so it should be amber <div class="tp-sug-box tp-tint-red" id="tp-sug-gear"><div class="tp-sug-head"><div class="tp-sug-left"><span class="tp-sug-icon" aria-hidden="true">🎒</span><strong class="tp-sug-title">Gear Packing</strong></div><div class="tp-sug-nav"><span class="tp-sug-counter">1 of 3</span><button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="Previous suggestion" aria-label="Previous suggestion">‹</button><button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="Next suggestion" aria-label="Next suggestion">›</button><button type="button" class="tp-btn-dismiss" id="tp-dsm-gear" title="Dismiss suggestion" aria-label="Dismiss suggestion">✕</button></div></div><div class="tp-sug-body"><div class="tp-sug-text">3 items remaining in checklist.</div></div><div class="tp-sug-footer"><div class="tp-sug-actions"><button type="button" class="tp-btn-action" id="tp-act-pack">⚡ Pack All (3)</button></div></div></div>
-- trip dialer, needs to detect if the user has packed elements in the gear but it hasn´t confirm the gear yet (optional)
+## UI polish requests — all complete
 
-- if selecting ALL it should show the window variable window temperature across the trip <div class="td-insp-card td-canvas-env-card td-env-loaded" id="td-canvas-env">
-  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">☀️</span>
-      <span class="title">Trip conditions</span>
+- ✓ `.gp-filter-bar` backdrop is subtler/darker, border removed, and the bar
+  carries a small bottom padding (`… padding:4px 0 8px; background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.28)); border:0;`).
+  The category tab strip got the same treatment. Owner: `GearPackWidget.mjs`.
+- ✓ Pack advice card states its own trigger while nothing is packed
+  (`widget.gearPack.advice.emptyHint`), and its starter categories are offered
+  whenever the trip still asks for items — not only on a fully empty pack.
+  Owner: `GearAdviceWidget.mjs`.
+- ✓ On-trail SOS cell removed from the Trip Dialer companion card. The SOS
+  blocker for a missing emergency contact (a different control) and the
+  `trail-sos` handler stay — they back the pre-trip card and BriefingPanel.
+  Owner: `TripDialerCompanionCard.mjs`.
+- ✓ The optional Gear Packing suggestion is amber, not the gear plugin's red:
+  new `.tp-tint-amber` advisory tint is the card's class
+  (`cls: 'tp-tint-amber'`), and the previously-undefined `tp-tint-amber`
+  reference on the tactical-opportunity card now resolves.
+  Owner: `TripDialerWidget.mjs`.
+- ✓ Trip Dialer detects a ticked-but-unconfirmed gear pack: the Gear Checklist
+  readiness pillar reads `dialerGearNeedsConfirm()` (`atGearPackPending`) and
+  appends " — confirm the pack" while keeping the pillar pending.
+  Owner: `TripDialerWidget.mjs`.
+- ✓ Selecting ALL on the Trip Conditions day strip shows the window scope:
+  "Variable conditions across the window · <dates> · <lo>–<hi>°C · wind",
+  i.e. the temperature across the trip, via `tdEnvWindowAggregate`.
+  Owner: `js/views/trip-designer/`.
 
-## New: resupply planning (hydration + nutrition carry capacity)
-- Implemented across: HydrationScenario + Hydration widgets (compact + full) + Trip Dialer (active tracker pill + per-leg readout + waypoint pip markers) + Trip Route widget (resupply waypoint markers + start-only caption).
+## Resupply planning (hydration + nutrition carry capacity)
+- Implemented across: HydrationScenario + Hydration widgets (compact + full) + Trip Dialer (active tracker pill + per-leg readout + waypoint pip markers) + Trip Route widget (the user's own resupply tags).
 - Carry-capacity model: per-leg water (L) / food (kg) carry defaults (3L / 1.5kg), configurable in the full planner; legs split every 2 days by default (`LEG_DAYS_MAX = 2`).
-- Warnings/plan UI: compact widget resupply-needed pill; full planner per-leg resupply plan + carry-capacity sliders; Trip Dialer active tracker resupply-needed pill + per-leg readout (Leg {n}: {w}L water · {f}kg food) + waypoint pips marked ⬡ on flagged legs; Trip Route destination marked as resupply stop when a leg needs it.
+- Warnings/plan UI: compact widget resupply-needed pill; full planner per-leg resupply plan + carry-capacity sliders; Trip Dialer active tracker resupply-needed pill + per-leg readout (Leg {n}: {w}L water · {f}kg food) + waypoint pips marked ⬡ on flagged legs.
 - i18n: EN + ES for trip-dialer live resupply keys and trip-route resupply keys added.
-- Commits: 5e34624a (scenario + widgets), a1d27994 (trip-dialer pill), c9e83433 (trip-route + trip-dialer legs), f2c9a07f (waypoint pip markers), 0050ed47 (pip marker dedup).
-- Known limitation: resupply stops are DERIVED from scenario legs, not user-tagged waypoints. A follow-up seam would let the user mark specific waypoints as resupply stops and key the plan off those.
 
-    </div>
+### Resupply stops are now the USER'S, not derived — DONE
+- Store: `td_resupply_stops`, a route-scoped flat list keyed by the canonical waypoint id, owned by `js/waypoint-checkins.mjs` (same shape, same seam and the same announcing rule as the check-ins beside it). API: `loadResupplyStops` / `saveResupplyStops` / `toggleResupplyStop` / `isResupplyStop` / `resupplyStopIds` / `resupplyStopFractions` / `resupplyPlanFor` / `rekeyResupplyStops`, capped at `RESUPPLY_MAX = 20` per route.
+- Positions come from the route's own cumulative distance (`computeRouteStats(...).legs`), with an even split by waypoint index when the route has no measurable legs. Only INTERIOR waypoints qualify — a tag on the trailhead or the destination would be a zero-length leg.
+- `HydrationScenario` reads the tags as `resupplyStops` and the trip's real day count as `resupplyDays` (`tripDayCount`, also now the one owner the forecast window reads), so EVERY existing consumer (both hydration surfaces, the Gear Pack's derived rows, the Trip Dialer's live strip, the Active Trip companion) keys its plan off the user's stops with no call-site change. `resupply.source` is `'user'` or `'derived'` so a surface can say WHICH plan it is showing.
+  - Also fixed the leg maths itself: `numLegs` used to be `duration / (LEG_DAYS_MAX * 8)` against a 1–12 h clamp, so it was ALWAYS 1 and the legs it reported were an artifact of the clamp. It now works in days.
+- UI: the Trip Route card carries a `tr-rs-row` of chips, one per interior waypoint; a tagged waypoint's pill takes `tr-wp-pill--resupply`, and the ⬡ is the pill's own `::after` so the in-place toggle owns the badge. Tagged stops re-mark the card from any surface via the store's `td:resupply-stops` event.
+- Persistence: `td_resupply_stops` is USER-OWNED in `js/trip-dialed-storage.mjs` (resetOwned) and on the `Login.html` sign-out mirror, and `js/trip-route-reconcile.mjs` rekeys it alongside the check-ins when a trip's route association is repaired — a tag left in the vacated bucket would read as "the user never made it".
+- Fixed along the way: the pills read a `props.resupplyLegs` no caller ever passed (so the ⬡ never rendered), and the one branch that DID read a resupply value read an undeclared identifier, which threw in start-only mode. Both replaced by the tagged-stop state; the dead derived-leg caption is gone.
+
+
+## Remaining TODO items — all complete
+
+- ✓ The dashboard hero no longer prints the stored day FRACTION. It read
+  "DAY 1 OF 6.59 · ..." because `durationDays` is a fraction (a picker-confirmed
+  plan keeps the exact days+hours the user chose) and the greeting printed it
+  raw — with the remaining-days sub line right below printing "5.59".
+  `_heroTripLength(days, locale)` states it as DAYS + HOURS: "DAY 1 OF 6 days 14h",
+  "5 days 14h remaining on this trip". A whole-day plan grows no meaningless "0h",
+  a sub-day one reads in hours ("12h"), and rounding the hours carries into the
+  day (6.99d -> "7 days", never "6 days 24h").
+  NOT `TripSummaryChips.formatDuration`: that is the whole-DAY vocabulary and its
+  `Math.round` is load-bearing — `tdTripEndDate` derives the trip's END from the
+  same round, so rounding in the hero would state a length the ending contradicts.
+  Owner: `DashboardView.mjs` (`_heroTripLength` + `buildActiveTripHero`).
+
+- ✓ The active-trip elapsed clock no longer prints an hour count as a clock.
+  "⏱ 696:23:25" was 2,507,005s = 29 days: `_fmtClock` computed a raw `h` and
+  never rolled it over, so a long-running trip read as 696 o'clock. It now reads
+  "29d 0h 23m", and the same fix landed in `TimerWidget.fmtHms`, which had the
+  identical defect. Both delegate to the ONE existing formatter that already had
+  the rule (`window.atFormatHeroTimer` — "a 104-hour countdown is unreadable as
+  104:58:15"), keeping an inline copy with the same rollover for a boot where the
+  AT module has not loaded. Under 24h the shape is unchanged (HH:MM:SS), so the
+  widget and the Timer row still read identically.
+  Owners: `ActiveTripFullWidget.mjs`, `TimerWidget.mjs`.
+
+- ✓ The "On trail" label no longer slides left and right as the clock ticks.
+  Separate defect from the clock: `.atf-status-big` is a live clock leading a flex
+  row, so its width changing every second moved its neighbour. The cell now uses
+  tabular figures (a digit's advance no longer varies) plus a `min-width`
+  reservation sized for the widest reading it can show, so the box does not change
+  at a tick. The compact strip's clock (`.atf-status-hero-sm`) got the same
+  treatment.
+  Owner: `ActiveTripFullWidget.mjs`.

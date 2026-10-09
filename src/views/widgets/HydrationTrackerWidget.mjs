@@ -640,7 +640,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     return '<div class="ht-resupply-warn" role="alert">' +
       '<span aria-hidden="true">&#9888;&#65039;</span>' +
       '<span class="ht-resupply-txt">' + _t('widget.hydration.resupplyLabel', 'Resupply needed:') + ' ' + parts.join(' · ') +
-        ' <span class="ht-resupply-cta">' + _t('widget.hydration.resupplyCta', 'Plan stops in the trip dialer') + '</span>' +
+        ' <span class="ht-resupply-cta">' + _t('widget.hydration.resupplyCta', 'Plan stops on the trip route') + '</span>' +
       '</span>' +
     '</div>';
   }
