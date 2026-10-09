@@ -311,7 +311,7 @@ State: problem + user/operational impact; scope + non-goals; files changed; data
  ### 9.7 Dashboard i18n deduplication
  - **Flat catalog wins:** 699 nested entries moved to flat catalog; 161 duplicates deleted; 37 disagreements resolved by keeping the text the route in use renders.
  - **Rotation unbinding:** Hero sub-quote rotation deliberately deletes `data-i18n` so walker cannot clobber rotated quote.
- - **Duplicate-home gate:** `scripts/audit-i18n-dict-parse.mjs` now has duplicate-home rule (added by PR-SEP-24) wired into `check:gates`.
+ - **Duplicate-home gate:** `scripts/audit-i18n-dict-parse.mjs` Check 11 flags a key with more than one home inside a locale block (`duplicate-home`), scoped per block so the legitimate en/es pairing is never a finding. Wired into `check:gates` + `check:all` via `npm run audit:i18n-dict-parse`.
  
  ---
  

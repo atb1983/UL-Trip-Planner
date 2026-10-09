@@ -496,6 +496,59 @@ export async function auditI18nDict() {
     }
   }
 
+  // ------------------------------------------------------------------
+  // Check 11: one HOME per key per locale block.
+  //
+  // A repeated key inside one `en:`/`es:` block is valid JavaScript and
+  // renders "correctly" — the LAST home silently wins, so the earlier one is
+  // dead text nobody can reach or edit. Nothing above detects it: the file
+  // parses, the mirror matches, the braces balance, the charcount is fine,
+  // and a value-based en/es comparison sees equal key SETS. It is invisible
+  // to every gate until someone edits the shadowed copy and wonders why
+  // nothing changed.
+  //
+  // 28 such shadowed homes existed at HEAD (14 keys x 2 locale blocks:
+  // `lunar.illuminated`, `widget.score.loading`, `widget.map.loadingLocation`,
+  // `widget.title.lunarPhase`, `dashboard.widget.lunar.*`,
+  // `panel.celestial.groupAll`, `panel.sky.{sun,moon}`), ~1.5K chars. Worse,
+  // six of them DISAGREED with their twin — `panel.sky.sun` shipped both
+  // 'Sun' and '☀️ Sun', `widget.title.lunarPhase` both 'Fase lunar' and
+  // 'Fase Lunar' — so which copy the app showed depended on file order.
+  //
+  // SCOPED PER BLOCK on purpose: every key legitimately appears once in `en`
+  // and once in `es`, so a whole-file count would report all 5709 as
+  // duplicates. The block is located by its `en:` / `es:` header line.
+  //
+  // Key syntax mirrors Check 9's extractor (a quoted flat key at the start of
+  // an entry) so the two agree on what counts as a key.
+  // ------------------------------------------------------------------
+  const KEY_LINE_RE = /^\s*'([A-Za-z0-9_.]+)':/;
+  const lines = srcText.split(/\r?\n/);
+  const enStart = lines.findIndex((l) => /^\s*en:\s*\{/.test(l));
+  const esStart = lines.findIndex((l) => /^\s*es:\s*\{/.test(l));
+  if (enStart === -1 || esStart === -1 || esStart < enStart) {
+    findings.push({
+      kind: 'locale-blocks',
+      message: `could not locate the en:/es: locale block headers (en at line ${enStart + 1}, es at line ${esStart + 1}) — the duplicate-home check below cannot scope itself.`,
+    });
+  } else {
+    const blocks = [['en', enStart, esStart], ['es', esStart, lines.length]];
+    for (const [locale, from, to] of blocks) {
+      const seen = new Map();
+      for (let i = from; i < to; i++) {
+        const m = KEY_LINE_RE.exec(lines[i]);
+        if (!m) continue;
+        const key = m[1];
+        const first = seen.get(key);
+        if (first === undefined) { seen.set(key, i); continue; }
+        findings.push({
+          kind: 'duplicate-home',
+          message: `'${key}' has more than one home in the ${locale} block: line ${first + 1} is shadowed by line ${i + 1}. JavaScript keeps the LAST, so the earlier copy is unreachable dead text — and if the two values differ, which one the app shows depends on file order. Keep the intended copy and delete the other.`,
+        });
+      }
+    }
+  }
+
   return findings;
 }
 
