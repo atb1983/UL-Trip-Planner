@@ -56,6 +56,9 @@
     "js/map-router.mjs": [
       "MapRouter"
     ],
+    "js/trip-calendar.mjs": [
+      "TripCalendar"
+    ],
     "js/offline-cache.mjs": [
       "OfflineCache"
     ],
@@ -1371,6 +1374,7 @@
       "__tdLastWeatherData",
       "__tdWeatherService",
       "atActiveTripOverdue",
+      "atAddTripToCalendar",
       "atAggregateWeather",
       "atAllMovableSlots",
       "atApplyStepWidgetLayout",

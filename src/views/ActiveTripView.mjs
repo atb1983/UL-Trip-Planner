@@ -1020,6 +1020,7 @@ var AT_HERO_TEMPLATE = `
              assignment never wipes the emoji (same pattern as the category
              pills and the Wrap-hub cards). -->
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 <span data-i18n="at.more.socialShare">Social Share Card</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">📅 <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
@@ -6298,6 +6299,53 @@ function atUpdateCanvasTools() {
 // no plain "Share the trip text" item.
 
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
+
+/**
+ * Add the active trip to the user's calendar (⋯ menu), through js/
+ * trip-calendar.mjs — the same module the trip-detail subpanel's button uses,
+ * so one trip cannot produce two different events from two screens.
+ *
+ * The draft is read leniently (`atReadTripDraft() || atReadRawTripDraft()`):
+ * a trip the user is still finishing may lack the fields `atReadTripDraft`'s
+ * strict gate requires, and the calendar only needs `startDate` — refusing to
+ * offer the button for a trip that has a perfectly good date would be a worse
+ * lie than exporting it.
+ *
+ * A trip with no readable start says so rather than inventing one.
+ */
+function atAddTripToCalendar() {
+  var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+  var TC = (typeof window !== 'undefined') ? window.TripCalendar : null;
+  function toast(msg, kind) {
+    try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind); } catch (_) {}
+  }
+  function t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var loc = (typeof window.globalDetectLocale === 'function') ? window.globalDetectLocale() : 'en';
+        return window.i18nDict[key][loc] || window.i18nDict[key].en || fallback;
+      }
+    } catch (_) { /* fall back */ }
+    return fallback;
+  }
+  if (!TC || typeof TC.addToCalendar !== 'function') {
+    toast(t('at.more.calendarFailed', 'Could not open your calendar'), 'error');
+    return;
+  }
+  if (!TC.canExport(draft)) {
+    toast(t('at.more.calendarNoDate', 'Set a start date to add this trip to your calendar'), 'warning');
+    return;
+  }
+  var how = TC.addToCalendar(draft);
+  if (!how) {
+    toast(t('at.more.calendarFailed', 'Could not open your calendar'), 'error');
+    return;
+  }
+  toast(how === 'ics'
+    ? t('at.more.calendarSaved', '📅 Calendar event downloaded')
+    : t('at.more.calendarOpened', '📅 Opening your calendar…'), 'success');
+}
+
 // Social Share Card (item 14): renders the app-styled adventure card from the
 // active trip's draft + last API result via the generateSocialShareHtml RPC
 // (JournalService), then shows it in the shared modal inside a sandboxed
@@ -6401,6 +6449,14 @@ function atWireHeaderMore(canvas) {
       if (action === 'social-share') {
         try {
           atShowSocialShareCard();
+        } catch (_) {}
+      } else if (action === 'add-to-calendar') {
+        // The SAME module the trip-detail panel uses, so a trip cannot get two
+        // different calendar events from two screens. It decides the all-day /
+        // timed shape from the draft's own start string — a date-only start is
+        // an all-day block, never a fabricated midnight departure.
+        try {
+          atAddTripToCalendar();
         } catch (_) {}
       } else if (action === 'export-pdf') {
         try {
@@ -14883,6 +14939,9 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeroBpw = atHydrateHeroBpw;
   window.atHydrateHeroTools = atHydrateHeroTools;
   window.atGearPackedRatio = atGearPackedRatio;
+  // ⋯ menu → calendar (js/trip-calendar.mjs owns the event shape) — exported
+  // for tests.
+  window.atAddTripToCalendar = atAddTripToCalendar;
 
   // Build a rich export report for the PDF/download path. The raw draft
   // alone is thin — this enriches it with computed score + sub-scores,

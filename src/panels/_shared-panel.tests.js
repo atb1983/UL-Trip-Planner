@@ -48,8 +48,10 @@ const win = loadSharedPanel();
 const S = win._sharedPanel;
 
 // Replan button fake — assigned inside the openTripDetail block below,
-// consumed by the replan block after it.
+// consumed by the replan block after it. The calendar button fake follows the
+// same shape for the same reason (its handler is invoked from the next block).
 let fakeReplanBtn = null;
+let fakeCalBtn = null;
 
 // ─── buildTripDetailHtml: single source of truth for trip details ─────
 // Renders ONLY the fields present on the trip object — no dummy data, no
@@ -166,8 +168,14 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   const captured = {};
   const fakeBtn = { addEventListener(type, fn) { this._fn = fn; } };
   fakeReplanBtn = { addEventListener(type, fn) { this._fn = fn; } };
+  fakeCalBtn = { addEventListener(type, fn) { this._fn = fn; } };
   const fakeOverlay = {
-    querySelector(sel) { return sel === '.trip-detail-share' ? fakeBtn : (sel === '.trip-detail-replan' ? fakeReplanBtn : null); },
+    querySelector(sel) {
+      if (sel === '.trip-detail-share') return fakeBtn;
+      if (sel === '.trip-detail-replan') return fakeReplanBtn;
+      if (sel === '.trip-detail-calendar') return fakeCalBtn;
+      return null;
+    },
   };
   const inspector = {
     openSubPanel(panelId, opts) { captured.panelId = panelId; captured.opts = opts; return fakeOverlay; },
@@ -181,6 +189,70 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.strictEqual(typeof fakeBtn._fn, 'function', 'Share button gets a click handler');
   assert.ok(captured.opts.props.html.includes('trip-detail-replan'), 'subpanel body includes the Replan action');
   assert.strictEqual(typeof fakeReplanBtn._fn, 'function', 'Replan button gets a click handler');
+  // Calendar button: same subpanel, one OWNER for the event shape (the button
+  // must exist and be wired, or the trip-detail surface has no export at all).
+  assert.ok(captured.opts.props.html.includes('trip-detail-calendar'),
+    'subpanel body includes the Add-to-calendar action');
+  assert.strictEqual(typeof fakeCalBtn._fn, 'function', 'Add-to-calendar button gets a click handler');
+}
+
+// ─── Add to calendar: routes through js/trip-calendar.mjs, and refuses ──
+// The handler is invoked through the fake calendar button wired above. The
+// assertions are on the CONTRACT the wiring must honour (one owner for the
+// event shape; never invent a date), not on the ICS text itself — that is
+// js/trip-calendar.tests.js's job.
+{
+  const calls = [];
+  const toasts = [];
+  win.TripCalendar = {
+    canExport: (trip) => !!(trip && trip.startDate),
+    addToCalendar: (trip) => { calls.push(trip); return 'google'; },
+  };
+  win.globalShowToast = (msg) => { toasts.push(msg); };
+
+  // The handler closes over the trip openTripDetail was called with (the
+  // button is per-subpanel, exactly like Share/Replan). The trip opened above
+  // states no startDate, so the module correctly REFUSES it — re-open the
+  // subpanel with a dated trip so the success path can be reached.
+  // The trip opened above states no startDate, and the module refuses it —
+  // that refusal is the honesty rule, so pin it before re-opening with a date.
+  calls.length = 0; toasts.length = 0;
+  fakeCalBtn._fn();
+  assert.strictEqual(calls.length, 0, 'a trip with no start date is NOT exported');
+  assert.ok(toasts.some((m) => /start date/i.test(m)),
+    'it names the missing start date rather than exporting a guess');
+  calls.length = 0; toasts.length = 0;
+
+  let datedBtn = null;
+  win.globalRightInspector = {
+    openSubPanel: () => ({
+      querySelector(sel) {
+        if (sel === '.trip-detail-calendar') return datedBtn = { addEventListener(t, f) { this._fn = f; } };
+        return null;
+      },
+    }),
+  };
+  S.openTripDetail({ name: 'Ronda Traverse', startDate: '2026-08-23', durationDays: 3 });
+  assert.strictEqual(typeof datedBtn._fn, 'function', 'the dated trip gets its own calendar handler');
+  datedBtn._fn();
+  assert.strictEqual(calls.length, 1, 'the click reaches window.TripCalendar.addToCalendar');
+  assert.strictEqual(calls[0].startDate, '2026-08-23',
+    'the trip itself is handed over — the module owns the date shape, not the button');
+  assert.ok(toasts.some((m) => /calendar/i.test(m)), 'the user is told the calendar is opening');
+
+  // A trip with no start must say so rather than export a made-up date.
+  calls.length = 0; toasts.length = 0;
+  win.TripCalendar.canExport = () => false;
+  datedBtn._fn();
+  assert.strictEqual(calls.length, 0, 'a trip with no readable start is NOT exported');
+  assert.ok(toasts.some((m) => /start date/i.test(m)), 'it explains the start date is what is missing');
+
+  // The module absent (partial boot) reports failure instead of throwing.
+  toasts.length = 0;
+  delete win.TripCalendar;
+  datedBtn._fn();
+  assert.ok(toasts.some((m) => /could not/i.test(m)), 'a missing module is reported, not swallowed');
+  assert.ok(toasts.every((m) => !/error/i.test(m) || /could not/i.test(m)), 'no crash surfaced as a silent success');
 }
 
 // ─── Replan: seeds mission params + unlocks + opens the designer ──────

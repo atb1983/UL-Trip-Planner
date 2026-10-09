@@ -1401,6 +1401,43 @@ function _tripDetailNum(trip, keys) {
   }
 
   /**
+   * Add a trip to the user's calendar, through the ONE module that owns the
+   * event shape (js/trip-calendar.mjs).
+   *
+   * The trip-detail button and the Active Trip hero ⋯ menu must not each build
+   * an event: a date-only trip would become a fabricated midnight start in one
+   * and an honest all-day block in the other, and the user would have no idea
+   * which one their calendar received.
+   *
+   * Refuses (with an honest toast) when the trip states no readable start —
+   * adding a made-up date is worse than adding nothing.
+   */
+  function _tripDetailCalendar(trip) {
+    if (!trip || typeof window === 'undefined') return;
+    var TC = window.TripCalendar;
+    var t = typeof window.tdResolveBadgeText === 'function' ? window.tdResolveBadgeText : function (k, f) { return f; };
+    function toast(msg, kind) {
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind); } catch (_) {}
+    }
+    if (!TC || typeof TC.addToCalendar !== 'function') {
+      toast(t('panel.history.calendarFailed', 'Could not open your calendar'), 'error');
+      return;
+    }
+    if (!TC.canExport(trip)) {
+      toast(t('panel.history.calendarNoDate', 'Set a start date to add this trip to your calendar'), 'warning');
+      return;
+    }
+    var how = TC.addToCalendar(trip);
+    if (!how) {
+      toast(t('panel.history.calendarFailed', 'Could not open your calendar'), 'error');
+      return;
+    }
+    toast(how === 'ics'
+      ? t('panel.history.calendarSaved', '📅 Calendar event downloaded')
+      : t('panel.history.calendarOpened', '📅 Opening your calendar…'), 'success');
+  }
+
+  /**
    * Open the shared trip-detail subpanel for a trip object.
    * No-op (returns null) when globalRightInspector is unavailable.
    */
@@ -1479,6 +1516,7 @@ function _tripDetailNum(trip, keys) {
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     html += '<div class="trip-detail-actions">'
+      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to calendar') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Replan Trip') + '</button>'
       + '</div>';
@@ -1493,6 +1531,10 @@ function _tripDetailNum(trip, keys) {
       var shareBtn = overlay.querySelector('.trip-detail-share');
       if (shareBtn) {
         shareBtn.addEventListener('click', function () { _tripDetailShare(trip); });
+      }
+      var calBtn = overlay.querySelector('.trip-detail-calendar');
+      if (calBtn) {
+        calBtn.addEventListener('click', function () { _tripDetailCalendar(trip); });
       }
       var replanBtn = overlay.querySelector('.trip-detail-replan');
       if (replanBtn) {

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e101500083574bb7",
+      "dest": "582b0a2617b21e91",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -152,7 +152,7 @@
         "src/panels/WeatherConfigPanel.mjs": "6dfa07e055ecb5a0",
         "src/panels/WidgetPanel.css": "5ad0f9eca47487be",
         "src/panels/WidgetPanel.mjs": "c009400f662dd4de",
-        "src/panels/_shared-panel.mjs": "134de25b7439331c",
+        "src/panels/_shared-panel.mjs": "a615ddabbc00a2df",
         "src/presenters/PluginsPresenter.js": "b7f5630c58137a51",
         "src/repositories/AchievementRepository.mjs": "e86327ccc7033041",
         "src/repositories/UserStatsRepository.mjs": "3fa59e9e7704479d",
@@ -226,9 +226,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "914338164ad5654e",
+        "src/utils/ver.html": "814204268ae09f34",
         "src/views/ActiveTripView.html": "b4725cd2fb018e18",
-        "src/views/ActiveTripView.mjs": "7e172767e2341712",
+        "src/views/ActiveTripView.mjs": "46c6b55fea4cc864",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "19830530f8181448",
         "src/views/DashboardView.mjs": "dd072d61b2258aca",
@@ -238,7 +238,7 @@
         "src/views/TripDesignerView.html": "504ee4c6a19d906a",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "d22cc5c0c68437aa",
-        "src/views/index-shell.html": "9bff08e4ed14c4ff",
+        "src/views/index-shell.html": "709ec050b7eba2c5",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "c76958a29c2a4feb",
         "src/widgets/widget-catalogue.mjs": "2e1e5a9ffa73ee68",
@@ -249,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "acb3b1cee4a2ddb6",
+      "dest": "f795198c29a5ab0f",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "3b78bdce1cfc86aa",
+      "dest": "0b8e64dc74bd46cf",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
