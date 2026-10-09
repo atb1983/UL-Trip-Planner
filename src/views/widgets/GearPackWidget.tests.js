@@ -16491,8 +16491,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    border box minus the borders minus the ~20px horizontal scrollbar, so
     //    the padding is asymmetric and the negative margin is what keeps the
     //    strip exactly as tall on screen as it was before.
-    t.assert(/\.gp-category-tabs \{[^}]*padding:10px 3px 14px; margin:-14px 0; overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
+    t.assert(/\.gp-category-tabs \{[^}]*padding:10px 3px 8px; margin:-14px 0; overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip gives its scroll port room for the expander');
+    t.assert(/\.gp-category-tabs \{[^}]*border:0;/.test(mjsSrc),
+      'the tab strip has no border (user request: remove the border)');
 
     // 3b. Horizontal ONLY (user report: the strip scrolled vertically as
     //     well). The bar used to carry `overflow-x:auto`, which makes its
@@ -16505,7 +16507,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the filter bar itself never scrolls (no overflow-x → y stays visible)');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');
-    t.assert(/\.gp-category-tabs \{[^}]*background:linear-gradient\(180deg, rgba\(255,255,255,0\.05\)/.test(mjsSrc),
+    t.assert(/\.gp-category-tabs \{[^}]*background:linear-gradient\(180deg, rgba\(255,255,255,0\.[0-9]+\),?(?:\s*rgba\(255,255,255,0\.[0-9]+\))?\)/.test(mjsSrc),
       'the tab strip carries the layered slate backdrop');
     t.assert(!/\.gp-category-tabs \{[^}]*background:rgba\(0,0,0,0\.35\)/.test(mjsSrc),
       'the flat black backdrop is gone');

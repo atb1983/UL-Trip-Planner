@@ -705,8 +705,6 @@ function _renderOnTrailCard(params, phase) {
     cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialerCompanion.cellNow', 'Now', weatherVal);
   }
   cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
-  cells += trailCell(TRAIL_ACTIONS.sos, '📡', 'dashboard.widget.tripDialerCompanion.radarSos', 'SOS', sosVal);
-
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
