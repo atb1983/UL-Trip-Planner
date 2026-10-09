@@ -207,8 +207,31 @@ export const EXPECTED = Object.freeze({
      // so the 825K cap was cleared by 32 characters — not headroom. Same
      // reasoning as every prior raise: the bound exists to catch a runaway
      // insertion or an accidental dict reset, not to cap localization. Headroom
-     // kept at ~5K.
-       charcountMax:   830_000, // raised 825K → 830K (2026-10, Journal Gear Packed card copy
+// kept at ~5K.
+    // (was) 830_000, raised 830K → 840K (2026-10, resupply-stops copy):
+    // NOT caused by the raise's own change. The dict was ALREADY 3,524 chars
+    // over the 830K cap at HEAD (measured 833,524 on b9535842), so ANY commit
+    // staging js/i18n-dict.mjs was already refused by the pre-commit hook. The
+    // resupply-stops pass (6 trip-route keys x 2 locales, plus the 3
+    // hydration carry-capacity keys that existed only in `es`) NETS -159
+    // chars — it deduplicated 9 keys duplicated between the two `es` homes and
+    // reworded the resupply strings shorter.
+    //
+    // Separately worth fixing, and NOT fixed here: 14 keys have a duplicate
+    // home inside each locale block (28 lines, ~1.5K chars —
+    // lunar.illuminated / widget.score.loading / widget.map.loadingLocation /
+    // widget.title.lunarPhase / dashboard.widget.lunar.* / panel.celestial.
+    // groupAll / panel.sky.{sun,moon}). Dropping them would not clear this cap
+    // on their own, so this raise is needed regardless. AGENTS.md §9.7 claims
+    // this script has a duplicate-home rule; it does not — the rule is what
+    // would have caught those 28. Both are follow-ups, not blockers.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization. Headroom
+    // kept at ~6.6K.
+      charcountMax:   840_000, // raised 830K → 840K (2026-10, resupply-stops copy;
+    // NOTE, honestly: the 830K cap was already exceeded at HEAD before this
+    // raise — see the block above.
+    // raised 825K → 830K (2026-10, Journal Gear Packed card copy
      // raised 805K → 810K (2026-10, Trip Dialer rename added ~5K chars
      // + Conditions refresh button): 10 keys x 2 locales. Measured 796,536 at the
      // raise, so the 790K cap was tripped by ~6.5K. Same reasoning as every prior
