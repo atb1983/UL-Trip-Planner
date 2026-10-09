@@ -247,6 +247,21 @@
 .cv2-form-textarea:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
 .cv2-form-textarea::placeholder{color:var(--text-tertiary,#64748b);font-size:13px}
 .cv2-form-slider{width:100%;accent-color:var(--accent,#06b6d4);height:6px;border-radius:3px}
+/* OPTIONAL "better estimates" disclosure — collapsed by default. Scoped to
+   .cv2-form-optional so nothing here leaks into the global cascade. */
+.cv2-form-optional{margin-bottom:16px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(255,255,255,0.03)}
+.cv2-form-optional summary{padding:10px 14px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px}
+.cv2-form-optional summary::-webkit-details-marker{display:none}
+.cv2-form-optional summary::before{content:'\25B8';font-size:10px;color:var(--accent,#06b6d4);transition:transform 0.15s}
+.cv2-form-optional[open] summary::before{transform:rotate(90deg)}
+.cv2-form-optional summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;border-radius:8px}
+.cv2-form-optional-body{padding:0 14px 4px}
+.cv2-form-hint{margin:0 0 12px;font-size:11px;line-height:1.45;color:var(--text-tertiary,#64748b)}
+.cv2-form-select{width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:12px 14px;color:var(--text-primary,#f8fafc);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;cursor:pointer;transition:border-color 0.15s,box-shadow 0.15s}
+.cv2-form-select:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
+.cv2-form-inline{display:flex;align-items:center;gap:8px}
+.cv2-form-inline .cv2-form-input{flex:1;min-width:0}
+.cv2-form-unit{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--text-tertiary,#64748b)}
 .cv2-form-slider--purple{accent-color:#a78bfa}
 /* padding:0 16px overrides the legacy unscoped `_forms.css`
    `input, select, button { padding: 20px }` leak that squeezed the

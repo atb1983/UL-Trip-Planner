@@ -53,8 +53,21 @@ const NUTRITION_CONFIG = {
     tripEdgeDayActiveHrs: 8
   },
   electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-  human: { restWater: 0.6, restCal: 1 },
-  dog: { restWater: 0.9, restCal: 1.6 },
+  // The at-rest baselines as the fixture ships them, including the two OPTIONAL
+  // refinement blocks. Declaring them here is what proves the fallback: none of
+  // the pre-existing assertions in this file state a height/age/sex or a life
+  // stage, so every one of them still has to produce the flat-rate numbers.
+  human: {
+    restWater: 0.6,
+    restCal: 1,
+    restModel: {
+      mifflin: { weightCoef: 10, heightCoef: 6.25, ageCoef: 5, sexOffset: { male: 5, female: -161 }, hoursPerDay: 24 },
+      adultMinAge: 18,
+      minRestCalPerKgHr: 0.5,
+      maxRestCalPerKgHr: 1.6
+    }
+  },
+  dog: { restWater: 0.9, restCal: 1.6, stageFactors: { puppy: 1.5, adult: 1.0, senior: 0.85 } },
   consumables: { kcalPerKg: 4000 }
 };
 
@@ -647,6 +660,160 @@ function assert(condition, message) {
   assert(plan.resupply.source === 'user' && plan.resupply.numLegs === 2,
     'so the plain calculate() call is already keyed off the user\'s stops');
 })();
+
+// ── OPTIONAL resting-rate refinement ────────────────────────────────────────
+// Height + age + sex on a person, a life stage on a dog. Every field is
+// optional on purpose: an unanswered question must keep the flat estimate, and
+// these tests pin BOTH halves of that — the refined rate when the data is
+// there, and byte-identical flat numbers when it is not.
+(function optionalRestModelRefinesRestOnly() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const calc = sandbox.calculateScenario;
+  // A multi-day trip is where the rest term lives at all: a single outing caps
+  // its walking at 10h and reports no rest hours, so the resting rate has
+  // nothing to scale.
+  const trip = { duration: 24, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68, resupplyDays: 3 };
+
+  const flat = calc(trip);
+  assert(flat.people[0].restCalPerKgHr === 1 && flat.people[0].restRefined === false,
+    'no stature stated → the flat 1.0 kcal/kg/hr rest rate');
+
+  // Mifflin-St Jeor for 68 kg / 175 cm / 30 y male = 1629 kcal/day
+  // → 1629 / 24 / 68 = 0.998 kcal/kg/hr.
+  const male = calc(Object.assign({}, trip, { userHeight: 175, userAge: 30, userSex: 'male' }));
+  assert(Math.abs(male.people[0].restCalPerKgHr - 0.998) < 0.002 && male.people[0].restRefined === true,
+    'a stated adult male refines to his Mifflin-St Jeor rate (got ' + male.people[0].restCalPerKgHr + ')');
+
+  // …and 68 kg / 160 cm / 45 y female = 1294 kcal/day → 0.793 kcal/kg/hr, ~21%
+  // below the flat rate. This is the case the refinement exists for.
+  const female = calc(Object.assign({}, trip, { userHeight: 160, userAge: 45, userSex: 'female' }));
+  assert(Math.abs(female.people[0].restCalPerKgHr - 0.793) < 0.002 && female.people[0].restRefined === true,
+    'a stated adult female refines to her Mifflin-St Jeor rate (got ' + female.people[0].restCalPerKgHr + ')');
+  assert(female.humanCalories < flat.humanCalories,
+    'and her trip carries fewer calories than the flat estimate (' + female.humanCalories + ' < ' + flat.humanCalories + ')');
+
+  // Water is NOT refined: no published equation ties sweat to stature, and the
+  // active term is already the trip's own intensity.
+  assert(female.humanWater === flat.humanWater,
+    'the refinement moves calories only — water at rest is unchanged');
+
+  // Partial data must not half-change an estimate.
+  const noSex = calc(Object.assign({}, trip, { userHeight: 175, userAge: 30 }));
+  const noAge = calc(Object.assign({}, trip, { userHeight: 175, userSex: 'male' }));
+  const noHeight = calc(Object.assign({}, trip, { userAge: 30, userSex: 'male' }));
+  assert(noSex.people[0].restRefined === false && noAge.people[0].restRefined === false && noHeight.people[0].restRefined === false,
+    'height + age + sex are all-or-nothing');
+
+  // Mifflin-St Jeor is validated on ADULTS. A child keeps the flat rate rather
+  // than being handed an adult equation's answer.
+  const child = calc(Object.assign({}, trip, { userHeight: 140, userAge: 12, userSex: 'male' }));
+  assert(child.people[0].restRefined === false && child.people[0].restCalPerKgHr === 1,
+    'an under-18 person keeps the flat rate');
+
+  // Fail closed on input that computes to an implausible rate: a 35 kg, 250 cm
+  // 18-year-old male lands at 2.18 kcal/kg/hr, well outside the band, so the
+  // flat rate stands rather than scaling the trip by a hand-edited combination.
+  const absurd = calc(Object.assign({}, trip, { userWeight: 35, userHeight: 250, userAge: 18, userSex: 'male' }));
+  assert(absurd.people[0].restRefined === false,
+    'a rate outside min/maxRestCalPerKgHr falls back to the flat rate');
+
+  // The band must not swallow the plausible extremes: 68 kg / 250 cm / 120 y
+  // female is 0.91 kcal/kg/hr, inside it, and stays refined.
+  const tall = calc(Object.assign({}, trip, { userHeight: 250, userAge: 120, userSex: 'female' }));
+  assert(tall.people[0].restRefined === true,
+    'an in-band extreme still refines rather than being clamped to the flat rate');
+  const junk = calc(Object.assign({}, trip, { userHeight: 'tall', userAge: 'old', userSex: 'unspecified' }));
+  assert(junk.people[0].restRefined === false, 'unusable stature values fall back rather than throwing');
+
+  // The bounds are stated ONCE and the forms render from them.
+  assert(sandbox.OPTIONAL_FIELDS.height.min === 50 && sandbox.OPTIONAL_FIELDS.height.max === 250
+    && sandbox.OPTIONAL_FIELDS.age.min === 1 && sandbox.OPTIONAL_FIELDS.age.max === 120,
+    'OPTIONAL_FIELDS publishes the bounded height/age ranges');
+})();
+
+(function optionalRestModelPerMemberAndPets() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const calc = sandbox.calculateScenario;
+  const trip = {
+    duration: 24, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68, resupplyDays: 3,
+    participants: [
+      { id: 'a', name: 'Ada', type: 'person', weight: 80, selected: true, height: 160, age: 45, sex: 'female' },
+      { id: 'b', name: 'Bo', type: 'person', weight: 80, selected: true },
+      { id: 'd', name: 'Rex', type: 'pet', weight: 25, selected: true, lifeStage: 'puppy' },
+      { id: 'e', name: 'Meg', type: 'pet', weight: 25, selected: true, lifeStage: 'senior' },
+      { id: 'f', name: 'Bud', type: 'pet', weight: 25, selected: true }
+    ]
+  };
+  const r = calc(trip);
+  const byName = {};
+  r.people.concat(r.pets).forEach((m) => { byName[m.name] = m; });
+
+  // Each member answers for themselves: two people of the SAME weight, one with
+  // a stated stature, are no longer assumed to rest at the same rate.
+  assert(byName.Ada.restRefined === true && byName.Bo.restRefined === false,
+    'one crew member can be refined while another keeps the flat rate');
+  assert(byName.Ada.restCalPerKgHr < byName.Bo.restCalPerKgHr,
+    'the refined member rests lower than the flat-rate member at equal weight');
+  assert(byName.Ada.calories < byName.Bo.calories,
+    'and their own figures differ (' + byName.Ada.calories + ' vs ' + byName.Bo.calories + ')');
+
+  // A life stage is a multiplier on the SAME baseline, so a dog with no stage
+  // is exactly what this engine produced before stages existed.
+  assert(byName.Bud.restRefined === false && byName.Bud.restCalPerKgHr === 1.6,
+    'a dog with no stated life stage keeps the flat 1.6 kcal/kg/hr');
+  assert(Math.abs(byName.Rex.restCalPerKgHr - 2.4) < 0.001 && byName.Rex.restRefined === true,
+    'a puppy rests at 1.5× the baseline (got ' + byName.Rex.restCalPerKgHr + ')');
+  assert(Math.abs(byName.Meg.restCalPerKgHr - 1.36) < 0.001 && byName.Meg.restRefined === true,
+    'a senior rests at 0.85× the baseline (got ' + byName.Meg.restCalPerKgHr + ')');
+  assert(byName.Rex.calories > byName.Bud.calories && byName.Meg.calories < byName.Bud.calories,
+    'and the stage moves that dog\'s own calorie figure in the right direction');
+
+  // An unknown stage is not a stage.
+  const weird = calc(Object.assign({}, trip, { participants: [{ id: 'z', name: 'Zip', type: 'pet', weight: 20, selected: true, lifeStage: 'vampire' }] }));
+  assert(weird.pets[0].restRefined === false && weird.pets[0].restCalPerKgHr === 1.6,
+    'an unknown life stage falls back to the flat rate');
+})();
+
+(function profileBodyReader() {
+  let stored = JSON.stringify({ weight: 82, height: 180, age: 41, sex: 'female' });
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => stored } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const body = sandbox.readProfileBody();
+  assert(body.weight === 82 && body.height === 180 && body.age === 41 && body.sex === 'female',
+    'reads the whole body record from the profile');
+
+  // Weight-only profile (every user today): the optional three are null, and
+  // null is what keeps the flat rate.
+  stored = JSON.stringify({ name: 'Alex', weight: 82 });
+  const weightOnly = sandbox.readProfileBody();
+  assert(weightOnly.weight === 82 && weightOnly.height === null && weightOnly.age === null && weightOnly.sex === null,
+    'a weight-only profile states nothing about stature');
+
+  stored = JSON.stringify({ height: 9999, age: -4, sex: 'other' });
+  const bounded = sandbox.readProfileBody();
+  assert(bounded.height === 250 && bounded.age === 1 && bounded.sex === null && bounded.weight === null,
+    'hand-edited profile values are bounded, and an unknown sex is "not stated"');
+
+  stored = 'not json{';
+  const broken = sandbox.readProfileBody();
+  assert(broken.weight === null && broken.height === null,
+    'a malformed profile reads as "nothing stated" instead of throwing');
+
+  // The real-trip mapper carries all four onto the scenario.
+  stored = JSON.stringify({ weight: 82, height: 180, age: 41, sex: 'female' });
+  const mapped = sandbox.tripDraftScenario({ activity: 'hike', durationDays: 2 });
+  assert(mapped.userWeight === 82 && mapped.userHeight === 180 && mapped.userAge === 41 && mapped.userSex === 'female',
+    'tripDraftScenario carries the profile stature onto the scenario');
+});
 
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

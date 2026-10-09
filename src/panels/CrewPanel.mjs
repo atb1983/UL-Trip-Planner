@@ -185,6 +185,53 @@
   // back to the legacy range slider if the picker isn't loaded (defensive).
   // Returns the full form-field HTML so callers can keep their label/wire
   // contract (edit-weight-val mirrors the readout for a11y tests).
+  /**
+   * The OPTIONAL refinement fields from the edit form, bounded.
+   *
+   * A person answers height + age + sex, an animal answers a life stage. Blank
+   * is a valid answer for every one of them — it means "not stated", and the
+   * planner then keeps its standard resting rate for that member (see
+   * `_humanRestRate` / `_dogRestRate` in src/services/HydrationScenario.mjs,
+   * whose OPTIONAL_FIELDS these min/max attributes mirror).
+   *
+   * A TYPED value that cannot be used is reported instead of silently dropped:
+   * `invalid` carries the message for the caller to surface, and the caller
+   * must not save.
+   *
+   * @param {boolean} isPet — which field set the form is showing
+   * @returns {{height:(number|string), age:(number|string), sex:string, lifeStage:string, invalid:string}}
+   */
+  function _readCrewStatureForm(isPet) {
+    var blank = { height: '', age: '', sex: '', lifeStage: '', invalid: '' };
+    if (isPet) {
+      var stageEl = document.getElementById('edit-life-stage');
+      var stage = stageEl ? String(stageEl.value) : '';
+      blank.lifeStage = (stage === 'puppy' || stage === 'adult' || stage === 'senior') ? stage : '';
+      return blank;
+    }
+    var out = { height: '', age: '', sex: '', lifeStage: '', invalid: '' };
+    var fields = [
+      { id: 'edit-height', key: 'height', message: _t('panel.profile.heightRange', 'Height must be between 50 and 250 cm') },
+      { id: 'edit-age', key: 'age', message: _t('panel.profile.ageRange', 'Age must be between 1 and 120') }
+    ];
+    for (var i = 0; i < fields.length; i++) {
+      var el = document.getElementById(fields[i].id);
+      if (!el) continue;
+      var raw = String(el.value == null ? '' : el.value).trim();
+      if (!raw) continue;
+      var n = parseFloat(raw);
+      var min = parseFloat(el.min);
+      var max = parseFloat(el.max);
+      if (isNaN(n) || !(n >= min && n <= max)) {
+        return { height: '', age: '', sex: '', lifeStage: '', invalid: fields[i].message };
+      }
+      out[fields[i].key] = n;
+    }
+    var sexEl = document.getElementById('edit-sex');
+    if (sexEl && (sexEl.value === 'male' || sexEl.value === 'female')) out.sex = sexEl.value;
+    return out;
+  }
+
   function _buildWeightControl(weightKg) {
     var w = (parseFloat(weightKg) > 0) ? parseFloat(weightKg) : 75;
     var label = '<label class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + '</label>';
@@ -292,7 +339,9 @@
     // into a separate, out-of-sync identity. Reads window.__userIdentity /
     // currentUser first (auth cache), then the persisted td_user_profile for
     // fields the cache doesn't carry (body weight). Falls back to 'You'.
-    var out = { name: '', avatarUrl: '', weight: null, email: '' };
+    // height / age / sex are the OPTIONAL hydration-refinement fields (see the
+    // "Better estimates" disclosure in the edit form), null when unstated.
+    var out = { name: '', avatarUrl: '', weight: null, email: '', height: null, age: null, sex: '' };
     try {
       if (typeof window === 'undefined') return { name: 'You', avatarUrl: '', weight: null, email: '' };
       // window.currentUser is retired (PR-A4); canonical identity is window.__userIdentity
@@ -313,6 +362,11 @@
             var w = parseFloat(parsed.weight);
             if (!isNaN(w) && w > 0) out.weight = w;
           }
+          var ph = parseFloat(parsed.height);
+          if (!isNaN(ph) && ph >= 50 && ph <= 250) out.height = ph;
+          var pa = parseFloat(parsed.age);
+          if (!isNaN(pa) && pa >= 1 && pa <= 120) out.age = pa;
+          if (parsed.sex === 'male' || parsed.sex === 'female') out.sex = parsed.sex;
         }
       }
     } catch (_) {}
@@ -392,6 +446,11 @@
     if (prof.email) self.email = prof.email;
     self.imgUrl = prof.avatarUrl || '';
     if (prof.weight != null) self.weight = prof.weight;
+    // The leader's optional stature mirrors the profile too, so the "You" row
+    // and the Profile panel are one record rather than two that drift.
+    if (prof.height != null) self.height = prof.height;
+    if (prof.age != null) self.age = prof.age;
+    if (prof.sex) self.sex = prof.sex;
     return members;
   }
 
@@ -924,6 +983,40 @@
       '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
         '<div class="cv2-form-field">' + _buildWeightControlPet(m.weight || 25) + '</div>' +
       '</div>' +
+
+      // OPTIONAL refinement for the hydration planner's resting rate: a life
+      // stage for an animal, height + age + sex for a person. Collapsed by
+      // default — a plain <details>, so the disclosure is keyboard- and
+      // screen-reader-native — and every field is answerable with "nothing",
+      // which leaves that member's estimate exactly as it is today.
+      '<details class="cv2-form-optional" id="edit-optional-section">' +
+        '<summary>' + _t('panel.crew.betterTitle', 'Better estimates (optional)') + '</summary>' +
+        '<div class="cv2-form-optional-body">' +
+          '<p class="cv2-form-hint">' + (isPet
+            ? _t('panel.crew.petBetterHint', 'A life stage changes how much food and water the planner packs for this animal. No answer keeps the standard estimate.')
+            : _t('panel.crew.personBetterHint', 'Height, age and sex let the planner use this person\u2019s own resting rate instead of an average. No answer keeps the standard estimate.')) + '</p>' +
+          (isPet
+            ? '<div class="cv2-form-field"><label class="cv2-form-label" for="edit-life-stage">' + _t('panel.crew.lifeStage', 'Life stage') + '</label>' +
+              '<select id="edit-life-stage" class="cv2-form-select">' +
+                '<option value=""' + (m.lifeStage ? '' : ' selected') + '>' + _esc(_t('panel.crew.lifeStageUnset', 'Not stated')) + '</option>' +
+                '<option value="puppy"' + (m.lifeStage === 'puppy' ? ' selected' : '') + '>' + _esc(_t('panel.crew.lifeStagePuppy', 'Puppy')) + '</option>' +
+                '<option value="adult"' + (m.lifeStage === 'adult' ? ' selected' : '') + '>' + _esc(_t('panel.crew.lifeStageAdult', 'Adult')) + '</option>' +
+                '<option value="senior"' + (m.lifeStage === 'senior' ? ' selected' : '') + '>' + _esc(_t('panel.crew.lifeStageSenior', 'Senior')) + '</option>' +
+              '</select></div>'
+            : '<div class="cv2-form-field"><label class="cv2-form-label" for="edit-height">' + _t('panel.profile.height', 'Height') + '</label>' +
+                '<div class="cv2-form-inline"><input type="number" id="edit-height" class="cv2-form-input" min="50" max="250" step="1" inputmode="numeric" value="' + _escAttr(m.height == null ? '' : m.height) + '" placeholder="' + _escAttr(_t('panel.profile.heightPlaceholder', 'e.g. 175')) + '">' +
+                '<span class="cv2-form-unit">' + _t('panel.profile.cm', 'cm') + '</span></div></div>' +
+              '<div class="cv2-form-field"><label class="cv2-form-label" for="edit-age">' + _t('panel.profile.age', 'Age') + '</label>' +
+                '<div class="cv2-form-inline"><input type="number" id="edit-age" class="cv2-form-input" min="1" max="120" step="1" inputmode="numeric" value="' + _escAttr(m.age == null ? '' : m.age) + '" placeholder="' + _escAttr(_t('panel.profile.agePlaceholder', 'e.g. 35')) + '">' +
+                '<span class="cv2-form-unit">' + _t('panel.profile.years', 'years') + '</span></div></div>' +
+              '<div class="cv2-form-field"><label class="cv2-form-label" for="edit-sex">' + _t('panel.profile.sex', 'Sex') + '</label>' +
+                '<select id="edit-sex" class="cv2-form-select">' +
+                  '<option value=""' + (m.sex ? '' : ' selected') + '>' + _esc(_t('panel.profile.sexUnset', 'Not stated')) + '</option>' +
+                  '<option value="female"' + (m.sex === 'female' ? ' selected' : '') + '>' + _esc(_t('panel.profile.sexFemale', 'Female')) + '</option>' +
+                  '<option value="male"' + (m.sex === 'male' ? ' selected' : '') + '>' + _esc(_t('panel.profile.sexMale', 'Male')) + '</option>' +
+                '</select></div>') +
+        '</div>' +
+      '</details>' +
 
       // Notes
       '<div id="edit-notes-section">' +
@@ -1577,6 +1670,12 @@
           return;
         }
 
+        var stature = _readCrewStatureForm(currentType === 'partner');
+        if (stature.invalid) {
+          if (window.globalShowToast) window.globalShowToast(stature.invalid, 'error');
+          return;
+        }
+
         var saved = {
           // Keep the original ID for edits, including after a Human↔Pet
           // type switch. Only new members receive a generated ID.
@@ -1593,6 +1692,12 @@
             return _readCrewWeightKg();
           })(),
           petSize: currentType === 'partner' ? _derivePetSize(_readCrewPetWeightKg()) : '',
+          // OPTIONAL hydration-refinement fields; '' = not stated, which keeps
+          // this member on the standard resting rate.
+          height: stature.height,
+          age: stature.age,
+          sex: stature.sex,
+          lifeStage: stature.lifeStage,
           notes: notesEl ? notesEl.value.trim() : '',
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true),
           sortOrder: editSortOrder != null ? editSortOrder : _allMembers.length
@@ -1639,6 +1744,11 @@
               if (saved.name) _prof.name = saved.name;
               if (saved.imgUrl) _prof.avatarUrl = saved.imgUrl;
               if (saved.weight != null) _prof.weight = saved.weight;
+              // The leader IS the user profile: assigning (rather than only
+              // setting when present) keeps clearing a field working here too.
+              _prof.height = saved.height;
+              _prof.age = saved.age;
+              _prof.sex = saved.sex;
               window.localStorage.setItem('td_user_profile', JSON.stringify(_prof));
             } catch (_) {}
             if (typeof window.globalRefreshTopbarData === 'function') {

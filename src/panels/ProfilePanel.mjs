@@ -49,6 +49,13 @@
       email: '',
       bio: '',
       weight: 68, // body weight in kg (default matches the mission planner)
+      // OPTIONAL stature — '' when unstated. Only the hydration planner reads
+      // these, and only to refine its RESTING energy term; the bounds live in
+      // the engine's OPTIONAL_FIELDS (src/services/HydrationScenario.mjs), which
+      // the form's min/max attributes mirror.
+      height: '',
+      age: '',
+      sex: '',
       emergencyName: '',
       emergencyPhone: '',
       level: _t('panel.profile.explorer', 'Explorer'),
@@ -88,6 +95,11 @@
             if (parsed.bio) out.bio = String(parsed.bio);
             var w = parseFloat(parsed.weight);
             if (!isNaN(w) && w > 0) out.weight = w;
+            var h = parseFloat(parsed.height);
+            if (!isNaN(h) && h >= 50 && h <= 250) out.height = h;
+            var a = parseFloat(parsed.age);
+            if (!isNaN(a) && a >= 1 && a <= 120) out.age = a;
+            if (parsed.sex === 'male' || parsed.sex === 'female') out.sex = parsed.sex;
             if (parsed.emergencyName) out.emergencyName = String(parsed.emergencyName);
             if (parsed.emergencyPhone) out.emergencyPhone = String(parsed.emergencyPhone);
             if (parsed.level) out.level = String(parsed.level);
@@ -456,6 +468,28 @@
           + weightControlHtml
           + '<label class="prof-edit-hint">' + _t('panel.profile.weightHint', 'Used for hydration & nutrition estimates') + '</label>'
           + '</div>'
+          // OPTIONAL, and collapsed by default: a plain <details> so it is a
+          // real disclosure (keyboard + screen-reader semantics come free) and
+          // so the three fields cost nothing to anyone who does not want them.
+          // An unanswered field is a valid answer — the planner keeps its
+          // average resting rate — which is exactly what the hint promises.
+          + '<details class="prof-edit-optional">'
+          + '<summary>' + _t('panel.profile.betterTitle', 'Better estimates (optional)') + '</summary>'
+          + '<div class="prof-edit-optional-body">'
+          + '<p class="prof-edit-hint">' + _t('panel.profile.betterHint', 'Height, age and sex let the planner use your own resting rate instead of an average. Leave them blank and your estimates stay as they are.') + '</p>'
+          + '<div class="prof-edit-field"><label for="prof-edit-height">' + _t('panel.profile.height', 'Height') + '</label>'
+          + '<div class="prof-edit-inline"><input type="number" id="prof-edit-height" class="prof-edit-input" min="50" max="250" step="1" inputmode="numeric" value="' + _esc(p.height) + '" placeholder="' + _escAttr(_t('panel.profile.heightPlaceholder', 'e.g. 175')) + '">'
+          + '<span class="prof-edit-unit">' + _t('panel.profile.cm', 'cm') + '</span></div></div>'
+          + '<div class="prof-edit-field"><label for="prof-edit-age">' + _t('panel.profile.age', 'Age') + '</label>'
+          + '<div class="prof-edit-inline"><input type="number" id="prof-edit-age" class="prof-edit-input" min="1" max="120" step="1" inputmode="numeric" value="' + _esc(p.age) + '" placeholder="' + _escAttr(_t('panel.profile.agePlaceholder', 'e.g. 35')) + '">'
+          + '<span class="prof-edit-unit">' + _t('panel.profile.years', 'years') + '</span></div></div>'
+          + '<div class="prof-edit-field"><label for="prof-edit-sex">' + _t('panel.profile.sex', 'Sex') + '</label>'
+          + '<select id="prof-edit-sex" class="prof-edit-input">'
+          + '<option value=""' + (p.sex ? '' : ' selected') + '>' + _esc(_t('panel.profile.sexUnset', 'Not stated')) + '</option>'
+          + '<option value="female"' + (p.sex === 'female' ? ' selected' : '') + '>' + _esc(_t('panel.profile.sexFemale', 'Female')) + '</option>'
+          + '<option value="male"' + (p.sex === 'male' ? ' selected' : '') + '>' + _esc(_t('panel.profile.sexMale', 'Male')) + '</option>'
+          + '</select></div>'
+          + '</div></details>'
           + '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
           + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
           + '</div>'
@@ -487,6 +521,21 @@
           } catch (_) { weightApi = null; }
           var saveBtn = document.getElementById('prof-edit-save');
           if (saveBtn) {
+            // '' → not stated, which is a VALID answer (the planner then keeps
+            // its average resting rate). Anything typed must parse inside the
+            // input's own min/max, or null tells the caller to keep the panel
+            // open and say which field is wrong instead of silently dropping
+            // the value the user just entered.
+            function _readOptionalNumber(id) {
+              var el = document.getElementById(id);
+              if (!el) return '';
+              var raw = String(el.value == null ? '' : el.value).trim();
+              if (!raw) return '';
+              var n = parseFloat(raw);
+              var min = parseFloat(el.min);
+              var max = parseFloat(el.max);
+              return (!isNaN(n) && n >= min && n <= max) ? n : null;
+            }
             saveBtn.addEventListener('click', function () {
               var newName = (document.getElementById('prof-edit-name') || {}).value || '';
               var newEmail = (document.getElementById('prof-edit-email') || {}).value || '';
@@ -496,6 +545,22 @@
               if (newName.trim()) {
                 if (errEl) { errEl.style.display = 'none'; }
                 if (nameInput) nameInput.removeAttribute('aria-invalid');
+                var heightNum = _readOptionalNumber('prof-edit-height');
+                var ageNum = _readOptionalNumber('prof-edit-age');
+                var sexEl = document.getElementById('prof-edit-sex');
+                var sexVal = (sexEl && (sexEl.value === 'male' || sexEl.value === 'female')) ? sexEl.value : '';
+                if (heightNum === null || ageNum === null) {
+                  var badId = heightNum === null ? 'prof-edit-height' : 'prof-edit-age';
+                  var badEl = document.getElementById(badId);
+                  if (badEl) badEl.setAttribute('aria-invalid', 'true');
+                  if (errEl) {
+                    errEl.textContent = '⚠️ ' + (heightNum === null
+                      ? _t('panel.profile.heightRange', 'Height must be between 50 and 250 cm')
+                      : _t('panel.profile.ageRange', 'Age must be between 1 and 120'));
+                    errEl.style.display = 'block';
+                  }
+                  return;
+                }
                 // Show loading state on save button
                 saveBtn.disabled = true;
                 saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
@@ -514,7 +579,12 @@
                     if (!isNaN(wfv) && wfv >= 35 && wfv <= 200) weightKg = wfv;
                   }
                 } catch (_) { /* keep the previous weight */ }
-                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, avatarUrl: newAvatar, weight: weightKg });
+                _saveProfile({
+                  name: newName.trim(), email: newEmail, bio: newBio, avatarUrl: newAvatar, weight: weightKg,
+                  // The optional stature rides the SAME merge, so a blank field
+                  // clears it — an unanswered question is a real answer.
+                  height: heightNum, age: ageNum, sex: sexVal
+                });
                 if (typeof window.globalDestroyTripWeightPicker === 'function') {
                   try { window.globalDestroyTripWeightPicker('prof-edit-weight'); } catch (_) { }
                 }

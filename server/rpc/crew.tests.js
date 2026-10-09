@@ -100,6 +100,44 @@ async function run() {
   assert.equal(pup.imageUrl, pup.imgUrl, 'DTO mirrors imgUrl into the legacy imageUrl field');
   assert.equal(pup.petSize, 'large', 'DTO preserves petSize across save → get');
 
+  // OPTIONAL personal stats for the hydration planner's refined resting rate.
+  // Two things have to hold: the save schema BOUNDS them (they scale a trip's
+  // food and water, so a hand-crafted payload must not reach the engine), and
+  // the DTO must carry them back — it is an allowlist projection, so a field
+  // missing from it silently disappears for signed-in users only.
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([
+    { memberId: 'p-1', name: 'Ada', height: 165, age: 41, sex: 'female', lifeStage: 'adult' },
+  ]).success, true, 'in-range stature and life stage are accepted');
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', height: 900 }]).success, false, 'height is bounded');
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', height: '165' }]).success, false, 'height must be a number');
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', age: 0 }]).success, false, 'age is bounded');
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', sex: 'other' }]).success, false, 'sex is an enum');
+  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', lifeStage: 'vampire' }]).success, false, 'lifeStage is an enum');
+
+  await handler.execute('saveCrewMember', [{
+    memberId: 'ada-1', name: 'Ada', type: 'explorer', height: 165, age: 41, sex: 'female',
+  }], 'user-a');
+  await handler.execute('saveCrewMember', [{
+    memberId: 'rex-1', name: 'Rex', type: 'partner', lifeStage: 'puppy',
+  }], 'user-a');
+  await handler.execute('saveCrewMember', [
+    { memberId: 'bo-1', name: 'Bo', type: 'explorer' },
+  ], 'user-a');
+  const withStats = await handler.execute('getCrewMembers', [], 'user-a');
+  const ada = withStats.find((member) => member.memberId === 'ada-1');
+  const rex = withStats.find((member) => member.memberId === 'rex-1');
+  const bo = withStats.find((member) => member.memberId === 'bo-1');
+  assert.equal(ada.height, 165, 'DTO preserves height across save → get');
+  assert.equal(ada.age, 41, 'DTO preserves age across save → get');
+  assert.equal(ada.sex, 'female', 'DTO preserves sex across save → get');
+  assert.equal(rex.lifeStage, 'puppy', 'DTO preserves a pet life stage across save → get');
+  // A member who stated nothing reports the client's "not stated" value, so the
+  // planner's flat-rate fallback engages instead of seeing an undefined rate.
+  assert.equal(bo.height, '', 'height reports "" when unstated');
+  assert.equal(bo.age, '', 'age reports "" when unstated');
+  assert.equal(bo.sex, '', 'sex reports "" when unstated');
+  assert.equal(bo.lifeStage, '', 'lifeStage reports "" when unstated');
+
   const reordered = await handler.execute('reorderCrewMembers', [['explorer-1', 'explorer-2']], 'user-a');
   assert.deepEqual(reordered, { success: true, persisted: true, count: 2 });
   assert.equal(docs.get('user-a:explorer-1').sortOrder, 0);

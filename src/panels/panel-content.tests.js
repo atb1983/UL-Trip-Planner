@@ -777,6 +777,58 @@ async function runTests() {
         'CrewPanel has NO getContent (intentionally mount-only — InspectorSlot shows the placeholder)');
     }
 
+    // Crew + Profile edit forms: the OPTIONAL hydration-refinement fields.
+    // Height + age + sex (a person) and a life stage (an animal) are collected
+    // in a collapsed <details>, bounded, and saved as '' when unstated so the
+    // planner keeps its standard resting rate. These are form-GENERATION
+    // contracts (the panel is mount-only and has no DOM harness here); the
+    // arithmetic they feed is covered by src/services/HydrationScenario.tests.js
+    // and the crew-record → estimate path by the widget suite.
+    {
+      const crewSrc = readSrc(path.join(__dirname, 'CrewPanel.mjs'), 'utf8');
+      const crewPanelCss = readSrc(path.join(__dirname, 'CrewPanel.css'), 'utf8');
+      const profSrc = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+
+      ['crew', 'profile'].forEach((which) => {
+        const body = which === 'crew' ? crewSrc : profSrc;
+        const idPrefix = which === 'crew' ? 'edit' : 'prof-edit';
+        t.assert(body.indexOf('<details') !== -1
+          && new RegExp('class="[^"]*' + (which === 'crew' ? 'cv2-form-optional' : 'prof-edit-optional') + '"').test(body),
+          which + ': the optional fields live in a collapsed <details> disclosure');
+        t.assert(new RegExp('id="' + idPrefix + '-height"[^>]*min="50"[^>]*max="250"').test(body),
+          which + ': height is bounded 50–250 (mirrors the engine\'s OPTIONAL_FIELDS)');
+        t.assert(new RegExp('id="' + idPrefix + '-age"[^>]*min="1"[^>]*max="120"').test(body),
+          which + ': age is bounded 1–120 (mirrors the engine\'s OPTIONAL_FIELDS)');
+      });
+
+      // The pet branch answers with a life stage, not a stature.
+      t.assert(/<select id="edit-life-stage"/.test(crewSrc)
+        && /value="puppy"/.test(crewSrc) && /value="adult"/.test(crewSrc) && /value="senior"/.test(crewSrc),
+        'crew: a pet answers with a life stage (puppy / adult / senior) on the crew record');
+
+      // A TYPED value the engine cannot use is reported, never silently kept —
+      // and a blank one is saved as "not stated", which is what keeps the
+      // member on the flat rate.
+      t.assert(crewSrc.indexOf('_readCrewStatureForm') !== -1
+        && crewSrc.indexOf('stature.invalid') !== -1,
+        'crew: an out-of-range stature is surfaced and blocks the save');
+      t.assert(profSrc.indexOf('height: heightNum') !== -1
+        && profSrc.indexOf('age: ageNum') !== -1 && profSrc.indexOf('sex: sexVal') !== -1,
+        'profile: the trust saves the same three optional fields');
+
+      // The leader IS the user profile: editing "You" in the crew editor must
+      // write the stature through to the profile, or the two records drift.
+      t.assert(/_prof\.height = saved\.height/.test(crewSrc) && /_prof\.sex = saved\.sex/.test(crewSrc),
+        'crew: the self member writes its stature through to td_user_profile');
+      t.assert(/if \(prof\.height != null\) self\.height = prof\.height/.test(crewSrc),
+        'crew: and reads it back from the profile when the roster loads');
+
+      // Disclosure styling stays class-scoped (one global cascade).
+      t.assert(/\.cv2-form-optional summary\{/.test(crewPanelCss)
+        && /\.cv2-form-optional summary:focus-visible/.test(crewPanelCss),
+        'crew: the disclosure is styled class-scoped, with a visible focus ring');
+    }
+
     // Crew hero pill row: never clips invisibly — bounded to the container
     // (max-width:100%) with horizontal scroll when the single row can't fit,
     // and the narrow-width media query wraps gracefully instead of scrolling.
