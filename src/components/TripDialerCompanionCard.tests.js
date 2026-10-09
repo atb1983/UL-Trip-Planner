@@ -616,7 +616,9 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
     'the destructive start-date repair is never offered while the trip is running');
   assert.match(active, /data-br-trail-action="trail-weather"/);
   assert.match(active, /data-br-trail-action="trail-water"/);
-  assert.match(active, /data-br-trail-action="trail-sos"/);
+  assert.doesNotMatch(active, /data-br-trail-action="trail-sos"/);
+  assert.match(active, /data-br-trail-action="trail-weather"/);
+  assert.match(active, /data-br-trail-action="trail-water"/);
   const wrap = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'wrap', departs: 'done' });
   assert.match(wrap, /Completed/);
   assert.doesNotMatch(wrap, /to review/);

@@ -1,38 +1,21 @@
- not loading the user name or avatar
+- class="gp-filter-bar" let´s make the bg more subtle and dark, try to remove the and border amd it needs some small padding bottom
+- <div data-gp-em-advice=""><div class="gc-card gpa-card" data-gp-advice-card=""><div class="gpa-head"><span class="gpa-title">Pack advice</span><span class="gpa-mode">Showing Your pack</span><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse or expand the pack advice" title="Collapse/Expand">▾</button></div><div class="gpa-body"><div class="gpa-empty"><div class="gpa-empty-t">Nothing packed yet</div><p class="gpa-note">Once you tick items off, this card will suggest swaps that save weight.</p></div></div></div></div> in this case, the pack advice is when it should start showing suggestions. there is almost nothing in my gear checklist added.
+- remove <button type="button" class="br-tp-cell br-tp-cell--action" data-br-trail-action="trail-sos" aria-label="SOS · Open SOS"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">📡</span> SOS</span><strong class="br-tp-val" title="ret · saved">ret · saved</strong></button>
+- this is optional so it should be amber <div class="tp-sug-box tp-tint-red" id="tp-sug-gear"><div class="tp-sug-head"><div class="tp-sug-left"><span class="tp-sug-icon" aria-hidden="true">🎒</span><strong class="tp-sug-title">Gear Packing</strong></div><div class="tp-sug-nav"><span class="tp-sug-counter">1 of 3</span><button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="Previous suggestion" aria-label="Previous suggestion">‹</button><button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="Next suggestion" aria-label="Next suggestion">›</button><button type="button" class="tp-btn-dismiss" id="tp-dsm-gear" title="Dismiss suggestion" aria-label="Dismiss suggestion">✕</button></div></div><div class="tp-sug-body"><div class="tp-sug-text">3 items remaining in checklist.</div></div><div class="tp-sug-footer"><div class="tp-sug-actions"><button type="button" class="tp-btn-action" id="tp-act-pack">⚡ Pack All (3)</button></div></div></div>
+- trip dialer, needs to detect if the user has packed elements in the gear but it hasn´t confirm the gear yet (optional)
 
-
-
-Active Trip gear pane ordering (commit: Active Trip gear pane reads the checklist's category order, one group per category)
-- the atf gear pane is not sorted in the order we have it in the gear checklist with the category and subcategory order
-
- Dead weight list (commit: Dead weight rows show the item's own icon and a read-only popover)
-- gear checklist->dead weight list doesn't show the right icons for the items. just default ones
-- gear checklist->dead weight list clicking on an item shows the + add to pack button — hide it (and the full details buttons)
-
- Edit Pack header buttons + item popover (commit: Item popover states its Counts-As; Edit Pack header buttons renamed)
-✓ gear item detail popover (gop-chip-pop) now shows the item type: worn / carry / consumable (via countsAsPill in _buildQaDetailHtml metaHtml + gid-badge-counts-as CSS in GearItemDetail)
-
-✓ gp-filter-bar styling (designed slate pill backdrop + scroll-port height fix, pinned in GearPackWidget.tests.js audit 9.1q)
-✓ Reduced .gp-category-tabs padding from 20px 3px 30px / margin:-22px 0 to 10px 3px 14px / margin:-14px 0 — tighter, still scroll-port grown for 44px expander
-
-— the packed consumables (auto elements coming from the hidratation widget) aren't counted in the gear pack badge counters or CTA
-  <div class="gw-progress-card">… "31 of 31 Packed (100%)" … "Unpack all 34" … "Confirm gear packed (31/31)"</div>
-
-## Notes on "packed consumables aren't counted"
-The split happens when `discoverVisiblePackNames` counts fewer packed rows than
-`gearPackChecklistProgress().packed`. Under MANUAL mode with stale hydration keys,
-the derived rows are not rendered in the Edit Modal list, so the footer sees fewer
-packed rows than the universe. FIXED: derived rows now match by normalized checklist
-name (not exact string) in `_gpMountEditModalCanvas`, so a row the list drew and the
-row the checklist carries render as the same thing even when spellings diverged.
-Remaining edge case: stale keys with different AMOUNTS (e.g. Water Carry 3.6L vs
-1.0L) still don't match — requires fuzzy matching or rendering ALL checklist items.
+- if selecting ALL it should show the window variable window temperature across the trip <div class="td-insp-card td-canvas-env-card td-env-loaded" id="td-canvas-env">
+  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">☀️</span>
+      <span class="title">Trip conditions</span>
 
 ## New: resupply planning (hydration + nutrition carry capacity)
-- HydrationScenario.calculateScenario now returns `resupply` with per-leg water/food
-  need, carry capacity, and resupply points needed.
-- HydrationTrackerWidget shows a warning pill when resupply is needed.
-- HydrationTrackerFullWidget shows a resupply plan section + carry capacity sliders.
-- i18n strings added (EN+ES) for resupply copies.
-- Trip dialer integration: warning CTA says "Plan stops in the trip dialer".
-  Full integration (waypoint resupply markers in Trip Dialer) is a follow-up.
+- Implemented across: HydrationScenario + Hydration widgets (compact + full) + Trip Dialer (active tracker pill + per-leg readout + waypoint pip markers) + Trip Route widget (resupply waypoint markers + start-only caption).
+- Carry-capacity model: per-leg water (L) / food (kg) carry defaults (3L / 1.5kg), configurable in the full planner; legs split every 2 days by default (`LEG_DAYS_MAX = 2`).
+- Warnings/plan UI: compact widget resupply-needed pill; full planner per-leg resupply plan + carry-capacity sliders; Trip Dialer active tracker resupply-needed pill + per-leg readout (Leg {n}: {w}L water · {f}kg food) + waypoint pips marked ⬡ on flagged legs; Trip Route destination marked as resupply stop when a leg needs it.
+- i18n: EN + ES for trip-dialer live resupply keys and trip-route resupply keys added.
+- Commits: 5e34624a (scenario + widgets), a1d27994 (trip-dialer pill), c9e83433 (trip-route + trip-dialer legs), f2c9a07f (waypoint pip markers), 0050ed47 (pip marker dedup).
+- Known limitation: resupply stops are DERIVED from scenario legs, not user-tagged waypoints. A follow-up seam would let the user mark specific waypoints as resupply stops and key the plan off those.
+
+    </div>

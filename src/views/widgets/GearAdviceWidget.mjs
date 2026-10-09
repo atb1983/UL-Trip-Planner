@@ -818,7 +818,7 @@ function _gpaBodyHtml(m) {
     body = starters || (m.needsForecast ? _forecastNeededHtml() : ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
-        'Once you tick items off, this card will suggest swaps that save weight.')) + '</p>'
+        'The pack advice shows once you add gear to this trip.')) + '</p>'
       + '</div>'));
   } else if (m.needsForecast) {
     // The delta, the mode note and the two mode-dependent actions are all
