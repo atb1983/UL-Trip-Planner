@@ -359,5 +359,114 @@ function assert(condition, message) {
     'the owner still reports "nothing stated" as null, and leaves the default to the caller');
 })();
 
+// ── The resupply plan is the USER'S ──────────────────────────────────────────
+// It used to be app-guessed: legs came from the scenario's active HOURS divided
+// by LEG_DAYS_MAX * 8 (16) against a 1–12 h clamp, so numLegs was always 1 and
+// the "legs" the plan reported were an artifact of the clamp. The plan is now
+// keyed off the user's tagged waypoints (js/waypoint-checkins.mjs) and works in
+// DAYS, with the derived even split kept as the fallback.
+(function resupplyPlanIsKeyedOffTaggedStops() {
+  function sandboxWith(opts) {
+    opts = opts || {};
+    const win = {
+      NUTRITION_CONFIG,
+      localStorage: { getItem: () => null, setItem: () => {} },
+      WaypointCheckins: opts.store || undefined,
+    };
+    const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    loadScenario(sb);
+    return sb;
+  }
+  const empty = sandboxWith();
+
+  // tripDayCount — the ONE day-count owner the resupply legs and the weather
+  // window both read.
+  assert(empty.tripDayCount({ nights: 2 }) === 3, 'nights+1 days (got ' + empty.tripDayCount({ nights: 2 }) + ')');
+  assert(empty.tripDayCount({ durationSource: 'overnight' }) === 2, 'an overnight trip is 2 days');
+  assert(empty.tripDayCount({ durationDays: 3 }) === 3, 'durationDays is honoured');
+  assert(empty.tripDayCount({ durationHours: 30 }) === 2, 'hour-only drafts round up to days');
+  assert(empty.tripDayCount({}) === 0, 'a draft with no length states 0, not a guess');
+
+  // A long hard hot outing: ~3.65 L of water a DAY, so ONE day already exceeds
+  // the 3 L carry capacity and a 2-day leg must be flagged.
+  const TRIP = { duration: 12, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80 };
+  const derived = empty.calculateScenario(Object.assign({}, TRIP, { resupplyDays: 2 }));
+  assert(derived.resupply.source === 'derived', 'no tags → the plan is the app-derived one');
+  assert(derived.resupply.days === 2, 'the plan works in days (got ' + derived.resupply.days + ')');
+  assert(derived.resupply.numLegs === 1, '2 days at LEG_DAYS_MAX=2 is one derived leg');
+  assert(derived.resupply.totalResupplyPoints === 1, 'the derived day-long leg exceeds capacity');
+  assert(derived.resupply.stops.length === 0, 'a derived plan reports no user stops');
+
+  // Two tagged stops → three legs, boundaries exactly at the tags.
+  const tagged = empty.calculateScenario(Object.assign({}, TRIP, {
+    resupplyDays: 2,
+    resupplyStops: [{ fraction: 0.25, wpId: 'wp-1' }, { fraction: 0.5, wpId: 'wp-2' }],
+  }));
+  assert(tagged.resupply.source === 'user', 'tagged stops make the plan the user\'s');
+  assert(tagged.resupply.numLegs === 3, 'two stops split the trip into three legs');
+  assert(tagged.resupply.stops.length === 2 && tagged.resupply.stops[1].wpId === 'wp-2',
+    'the plan carries the tagged waypoint ids');
+  assert(tagged.resupply.legsNeedingResupply.length === 1
+    && tagged.resupply.legsNeedingResupply[0].leg === 3
+    && tagged.resupply.legsNeedingResupply[0].days === 1,
+    'only the leg whose own day length exceeds what can be carried is flagged (got '
+    + JSON.stringify(tagged.resupply.legsNeedingResupply) + ')');
+
+  // Unsorted input is ordered; near-duplicates collapse; junk is dropped.
+  const messy = empty.calculateScenario(Object.assign({}, TRIP, {
+    resupplyDays: 2,
+    resupplyStops: [0.8, 0.4, 0.4005, 0, 1, -0.2, 1.5, 'x', null, undefined],
+  }));
+  assert(messy.resupply.numLegs === 3,
+    'only finite interior fractions survive, ordered and de-duplicated (legs ' + messy.resupply.numLegs + ')');
+  assert(messy.resupply.stops[0].fraction === 0.4 && messy.resupply.stops[1].fraction === 0.8,
+    'boundaries are sorted ascending');
+
+  // A plain-number list is accepted too (the scenario vocabulary the widgets map to).
+  const numeric = empty.calculateScenario(Object.assign({}, TRIP, { resupplyDays: 2, resupplyStops: [0.5] }));
+  assert(numeric.resupply.numLegs === 2 && numeric.resupply.source === 'user',
+    'raw fractions are accepted as stops');
+
+  // Without an explicit day count the plan falls back to the mapped hours at the
+  // same 8 h/day divisor tripDraftScenario inverts (12 h → 2 days → one leg).
+  assert(empty.calculateScenario(Object.assign({}, TRIP)).resupply.days === 2,
+    'an hours-only input still yields a day count');
+})();
+
+// tripDraftScenario hands the resupply plan its two inputs (the trip's real day
+// count and the user's tagged stops) so every existing consumer keys its plan
+// off them without a call-site change.
+(function tripDraftCarriesTheResupplyInputs() {
+  const stops = [{ fraction: 0.5, wpId: 'wp-1', index: 1 }];
+  const win = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    WaypointCheckins: {
+      RESUPPLY_KEY: 'td_resupply_stops',
+      resupplyPlanFor: () => ({ routeKey: 'default', ids: ['wp-1'], waypoints: [], stops: stops }),
+    },
+  };
+  // The raw-key gate in front of the lookup: a device with no stored tags skips
+  // the (route-resolving) plan lookup entirely.
+  win.localStorage.getItem = (k) => (k === 'td_resupply_stops' ? '[]' : null);
+  const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  const untagged = sb.tripDraftScenario({ durationDays: 2, activity: 'hike' });
+  assert(Array.isArray(untagged.resupplyStops) && untagged.resupplyStops.length === 0,
+    'an empty tag store contributes no stops');
+  assert(untagged.resupplyDays === 2, 'the mapped scenario still states the trip day count');
+
+  win.localStorage.getItem = (k) => (k === 'td_resupply_stops' ? '[{"routeKey":"default","wpId":"wp-1"}]' : null);
+  const taggedDraft = sb.tripDraftScenario({ durationDays: 2, activity: 'hike' });
+  assert(taggedDraft.resupplyStops.length === 1 && taggedDraft.resupplyStops[0].fraction === 0.5,
+    'stored tags ride the mapped scenario');
+  const plan = sb.calculateScenario(taggedDraft);
+  assert(plan.resupply.source === 'user' && plan.resupply.numLegs === 2,
+    'so the plain calculate() call is already keyed off the user\'s stops');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

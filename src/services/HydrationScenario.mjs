@@ -34,10 +34,18 @@ var DEFAULTS = {
 var DEFAULT_WATER_CARRY_L = 3;
 var DEFAULT_FOOD_CARRY_KG = 1.5;
 
-// A leg is "long" when its need exceeds carry capacity. We split a multi-day
-// trip into legs of up to `LEG_DAYS_MAX` days between resupply points, then
+// A leg is "long" when its need exceeds carry capacity. With no user-tagged
+// resupply stops we split the trip into legs of up to `LEG_DAYS_MAX` days, then
 // check each leg against the carry capacity. A 1-day trip is a single leg.
+// With tagged stops the legs are the segments BETWEEN them and this constant is
+// not consulted at all — the plan is then the user's, not the app's.
 var LEG_DAYS_MAX = 2;
+
+// How many tagged resupply stops one trip's plan will honour. Mirrors the
+// store's own per-route cap (js/waypoint-checkins.mjs RESUPPLY_MAX): a plan
+// past this is not a plan, and the cap keeps a hand-edited scenario from
+// making the leg loop iterate without bound.
+var MAX_RESUPPLY_STOPS = 20;
 
 var ACTIVITIES = {
   walk:  { label: 'Walk', icon: '🚶', profile: 'low' },
@@ -81,6 +89,102 @@ function toNumber(value, fallback) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * The trip's real DAY count, from the draft — the unit the resupply plan works
+ * in. `durationSource: 'overnight'` is a single night (2 days); explicit
+ * `nights` wins over `durationDays` (one more day than nights); an hours-only
+ * draft rounds up. Returns 0 when the draft states nothing, which lets callers
+ * tell "no answer" from "one day" — the resupply math falls back to the
+ * scenario's own hours in that case rather than inventing a trip length.
+ */
+function tripDayCount(draft) {
+  if (!draft) return 0;
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
+  var nights = Math.round(Number(draft.nights) || 0);
+  if (nights > 0) return nights + 1;
+  var days = Number(draft.durationDays) || 0;
+  if (days > 0) return Math.max(1, Math.ceil(days));
+  var hrs = Number(draft.durationHours) || 0;
+  if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
+  return 0;
+}
+
+/**
+ * Bound the plan's own day count. An explicit `resupplyDays` on the input wins;
+ * otherwise the scenario's hours at the SAME 8 h/day divisor `tripDraftScenario`
+ * uses to build them, so an hours-built scenario keeps the leg count it had.
+ */
+function _resupplyDayCount(input, scenario) {
+  var explicit = toNumber(input && input.resupplyDays, 0);
+  if (explicit > 0) return clamp(Math.round(explicit), 1, 60);
+  return clamp(Math.max(1, Math.round(scenario.duration / 8)), 1, 60);
+}
+
+/**
+ * Bound + order the user's tagged resupply stops: the leg boundaries of their
+ * own plan.
+ *
+ * Accepts raw fractions (`[0.4, 0.75]`) or the store's records
+ * (`[{ fraction, wpId, index }]` — see js/waypoint-checkins.mjs
+ * `resupplyStopFractions`), keeps only finite values strictly inside (0, 1),
+ * collapses near-duplicates, sorts ascending and caps the list. Two stops
+ * within half a percent of the route are the same stop — the boundary they
+ * describe is one stop, and two zero-length legs either side of it would make
+ * the plan report a leg the user cannot carry anything for. A malformed or
+ * absent list yields [] — the derived split — never a throw: persisted drafts
+ * and scenario objects can be hand-edited.
+ */
+function _normalizeResupplyStops(raw) {
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var entry = raw[i];
+    var fraction = (entry && typeof entry === 'object') ? Number(entry.fraction) : Number(entry);
+    if (!isFinite(fraction) || fraction <= 0 || fraction >= 1) continue;
+    var rounded = Math.round(fraction * 1000) / 1000;
+    var dup = false;
+    for (var j = 0; j < out.length; j++) {
+      if (Math.abs(out[j].fraction - rounded) < 0.005) { dup = true; break; }
+    }
+    if (dup) continue;
+    var rec = { fraction: rounded };
+    if (entry && typeof entry === 'object') {
+      if (entry.wpId != null && String(entry.wpId)) rec.wpId = String(entry.wpId);
+      if (typeof entry.index === 'number' && isFinite(entry.index)) rec.index = Math.round(entry.index);
+    }
+    out.push(rec);
+  }
+  out.sort(function (a, b) { return a.fraction - b.fraction; });
+  return out.slice(0, MAX_RESUPPLY_STOPS);
+}
+
+/**
+ * The trip's tagged resupply stops, through the store that owns them
+ * (js/waypoint-checkins.mjs → `resupplyPlanFor`, which resolves the route and
+ * weights each stop by its position along it).
+ *
+ * Read as a guarded BRIDGE, like this module's other window reads, because the
+ * store is a classic include and this module is ESM; an absent bridge (Node
+ * tests, partial bootstrap) or a device with no tags answers [] and the plan
+ * falls back to the derived legs exactly as it did before. The cheap raw-key
+ * gate in front of the lookup matters: the real lookup resolves a route and
+ * computes its per-waypoint stats, and `tripDraftScenario` runs on every render
+ * of several widgets.
+ */
+function _bridgeResupplyStops(draft) {
+  try {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!WC || typeof WC.resupplyPlanFor !== 'function') return [];
+    var store = (typeof window !== 'undefined') ? window.localStorage : null;
+    var raw = null;
+    try { raw = store ? store.getItem(WC.RESUPPLY_KEY || 'td_resupply_stops') : null; } catch (_) { raw = null; }
+    if (!raw || raw === '[]') return [];
+    var plan = WC.resupplyPlanFor(draft);
+    return (plan && Array.isArray(plan.stops)) ? plan.stops : [];
+  } catch (_) { /* no store — the derived plan stands */ }
+  return [];
 }
 
 function _nutritionConfig() {
@@ -190,22 +294,48 @@ function calculateScenario(input) {
   var perPersonWaterRate = humanWater / people.length / scenario.duration;
   var warning = perPersonWaterRate > 1 ? 'This scenario is demanding: spread fluids steadily and follow local heat, altitude, and medical guidance.' : '';
 
-  // Resupply planning: break the trip into legs and flag where the user must
-  // gather more water / food. A leg's need is `totalNeed / numLegs` (even split
-  // — a simpler model than terrain-based pacing, and good enough for planning).
-  // When a leg's need exceeds carry capacity, that leg needs a resupply point.
-  var numLegs = Math.max(1, Math.ceil(scenario.duration / (LEG_DAYS_MAX * 8)));
-  var waterPerLeg = totalWater / numLegs;
-  var foodPerLeg = totalCalories / numLegs / (Number(consumables.kcalPerKg) || 4000);
+  // Resupply planning: the trip's legs and where the user must gather more
+  // water / food along them.
+  //
+  // KEYED OFF THE USER'S OWN STOPS when they have tagged any
+  // (`input.resupplyStops`, attached by tripDraftScenario from
+  // js/waypoint-checkins.mjs): each tagged waypoint ENDS a leg, and a leg is
+  // flagged when the food/water it needs exceeds what can be CARRIED out of the
+  // previous stop — which is the question a real plan answers ("can I get from
+  // here to the next town on what is on my back?"). With no tags the trip
+  // splits into even legs of at most LEG_DAYS_MAX days, as before.
+  //
+  // The unit is DAYS, and it used to be the scenario's active HOURS divided by
+  // `LEG_DAYS_MAX * 8` (16) against a 1–12 h clamp: `numLegs` was therefore
+  // ALWAYS 1, and the leg boundaries this plan reported were an artifact of the
+  // clamp rather than anything about the trip. Days come from the draft
+  // (`tripDayCount`) or from an explicit `resupplyDays`.
+  var tripDays = _resupplyDayCount(input, scenario);
+  var userStops = _normalizeResupplyStops(input && input.resupplyStops);
+  var boundaries = [0];
+  var numLegs;
+  if (userStops.length) {
+    for (var ui = 0; ui < userStops.length; ui++) boundaries.push(userStops[ui].fraction);
+    boundaries.push(1);
+    numLegs = boundaries.length - 1;
+  } else {
+    numLegs = Math.max(1, Math.ceil(tripDays / LEG_DAYS_MAX));
+    for (var bi = 1; bi < numLegs; bi++) boundaries.push(bi / numLegs);
+    boundaries.push(1);
+  }
+  var waterPerDay = totalWater / tripDays;
+  var foodPerDay = foodKg / tripDays;
   var waterCarryCap = toNumber(input && input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L);
   var foodCarryCap = toNumber(input && input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG);
   var resupplyLegs = [];
   for (var li = 0; li < numLegs; li++) {
-    var needWater = waterPerLeg * (li === numLegs - 1 ? (scenario.duration % (LEG_DAYS_MAX * 8) || LEG_DAYS_MAX * 8) / (LEG_DAYS_MAX * 8) : 1);
-    var needFood = foodPerLeg * (li === numLegs - 1 ? (scenario.duration % (LEG_DAYS_MAX * 8) || LEG_DAYS_MAX * 8) / (LEG_DAYS_MAX * 8) : 1);
+    var legDays = tripDays * (boundaries[li + 1] - boundaries[li]);
+    var needWater = waterPerDay * legDays;
+    var needFood = foodPerDay * legDays;
     if (needWater > waterCarryCap || needFood > foodCarryCap) {
       resupplyLegs.push({
         leg: li + 1,
+        days: Math.round(legDays * 10) / 10,
         waterNeededL: Math.round(needWater * 10) / 10,
         foodNeededKg: Math.round(needFood * 100) / 100,
         waterShortfallL: Math.round(Math.max(0, needWater - waterCarryCap) * 10) / 10,
@@ -213,6 +343,8 @@ function calculateScenario(input) {
       });
     }
   }
+  var waterPerLeg = totalWater / numLegs;
+  var foodPerLeg = foodKg / numLegs;
 
   return {
     scenario: scenario,
@@ -235,6 +367,17 @@ function calculateScenario(input) {
     warning: warning,
     resupply: {
       numLegs: numLegs,
+      days: tripDays,
+      // 'user' when the legs are the user's own tagged stops, 'derived' when
+      // the app split the trip itself. Surfaces read it to say WHICH plan they
+      // are showing instead of presenting the fallback as the user's choice.
+      source: userStops.length ? 'user' : 'derived',
+      stops: userStops.map(function (s) {
+        var out = { fraction: s.fraction };
+        if (s.wpId) out.wpId = s.wpId;
+        if (typeof s.index === 'number') out.index = s.index;
+        return out;
+      }),
       waterPerLegL: Math.round(waterPerLeg * 10) / 10,
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
       waterCarryCapacityL: Math.round(waterCarryCap * 10) / 10,
@@ -270,24 +413,6 @@ function _worstDayHigh(days) {
     if (hi == null || v > hi) hi = v;
   }
   return hi;
-}
-
-/**
- * How many forecast days this trip actually covers — the same window
- * GearPackCore reads, so both scan the same rows instead of one spanning a
- * 7-day forecast for a 1-day trip (which would size water for a week-long
- * heatwave the user will never walk in).
- */
-function _tripForecastDayCount(draft) {
-  if (!draft) return 0;
-  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
-  var nights = Math.round(Number(draft.nights) || 0);
-  if (nights > 0) return nights + 1;
-  var days = Number(draft.durationDays) || 0;
-  if (days > 0) return Math.max(1, Math.ceil(days));
-  var hrs = Number(draft.durationHours) || 0;
-  if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
-  return 0;
 }
 
 /**
@@ -337,7 +462,7 @@ function resolveTripWorstHourC(draft) {
         ? data.days
         : ((data && Array.isArray(data.daily) && data.daily.length) ? data.daily : null);
       if (days) {
-        var wanted = _tripForecastDayCount(draft);
+        var wanted = tripDayCount(draft);
         var limit = (wanted > 0 && wanted < days.length) ? wanted : days.length;
         var hi = _worstDayHigh(days.slice(0, limit));
         if (hi != null) return hi;
@@ -471,7 +596,7 @@ function tripDraftScenario(draft, opts) {
   var tempC = resolveTripTempC(draft, opts);
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
   var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);
-  return normalizeScenario({
+  var scenario = normalizeScenario({
     duration: durationHrs,
     activity: activity,
     intensity: intensity,
@@ -479,6 +604,21 @@ function tripDraftScenario(draft, opts) {
     userWeight: userWeight,
     participants: draft.participants
   });
+  // The resupply plan's two inputs ride the mapped scenario so EVERY existing
+  // consumer (both hydration surfaces, the Gear Pack's derived rows, the Trip
+  // Dialer's live strip, the Active Trip companion) keys its plan off the
+  // user's own tagged stops with no call-site change:
+  //   • `resupplyStops` — the tagged waypoints' position along the route
+  //     (js/waypoint-checkins.mjs owns the tags and the position rule);
+  //   • `resupplyDays` — the trip's real day count. The mapped `duration` is
+  //     HOURS clamped to 12, so it cannot tell a 2-day trip from a half-day
+  //     one, and the leg maths needs days.
+  // Neither is part of the normalized scenario vocabulary (both are read from
+  // the raw input by calculateScenario), so the scenario shape stays what it
+  // was; a draft with no tags leaves them empty and the plan derives its own.
+  scenario.resupplyDays = tripDayCount(draft);
+  scenario.resupplyStops = _bridgeResupplyStops(draft);
+  return scenario;
 }
 
 /**
@@ -593,4 +733,4 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, deriveHydrationRows, resolveTripTempC, resolveTripWorstHourC, resupplySummary, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };

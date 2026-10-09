@@ -256,7 +256,15 @@ export function reconcileTripRouteAssociation(opts) {
   // gone). The store's owner does the surgery (`WaypointCheckins.rekeyCheckins`),
   // best-effort like everything else here.
   let checkinsMoved;
-  if (assocStale) checkinsMoved = _rekeyCheckins(win, verdict.routeId, activeRouteKey(cleaned));
+  let stopsMoved;
+  if (assocStale) {
+    checkinsMoved = _rekeyCheckins(win, verdict.routeId, activeRouteKey(cleaned));
+    // Resupply stops are route-scoped by the SAME key and are the INPUT to the
+    // plan the user reads, so they move with the association for the same
+    // reason check-ins do: left behind, the trip's tags look like they were
+    // never made and the plan silently reverts to the app's derived legs.
+    stopsMoved = _rekeyResupplyStops(win, verdict.routeId, activeRouteKey(cleaned));
+  }
 
   const sync = repaired ? _pushCleanedDraft(win, cleaned) : 'none';
 
@@ -276,6 +284,7 @@ export function reconcileTripRouteAssociation(opts) {
     inlineReason: inlineVerdict.reason,
     inlineName: inlineVerdict.name,
     checkinsMoved: checkinsMoved,
+    stopsMoved: stopsMoved,
     sync: sync
   };
 }
@@ -290,6 +299,19 @@ function _rekeyCheckins(win, fromKey, toKey) {
     const C = win.WaypointCheckins;
     if (!C || typeof C.rekeyCheckins !== 'function') return 0;
     return C.rekeyCheckins(fromKey, toKey, win.localStorage) || 0;
+  } catch (_) { return 0; }
+}
+
+/**
+ * The resupply half of the same surgery (tagged stops ride the route key with
+ * the check-ins). Best-effort: a window whose store predates the API moves
+ * nothing rather than failing the reconcile.
+ */
+function _rekeyResupplyStops(win, fromKey, toKey) {
+  try {
+    const C = win.WaypointCheckins;
+    if (!C || typeof C.rekeyResupplyStops !== 'function') return 0;
+    return C.rekeyResupplyStops(fromKey, toKey, win.localStorage) || 0;
   } catch (_) { return 0; }
 }
 

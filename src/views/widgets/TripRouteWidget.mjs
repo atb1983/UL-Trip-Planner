@@ -103,8 +103,23 @@
     + '.tr-wp-pill--done{border-color:rgba(16,185,129,0.35)}'
     + '.tr-wp-pill--resupply{border-color:rgba(251,191,36,0.45);background:rgba(251,191,36,0.1);color:#fde68a}'
     + '.tr-wp-pill--resupply .tr-wp-type{color:#fbbf24}'
-    + '.tr-wp-pill--resupply .tr-wp-ico::after{content:""}'
-    + '.tr-wp-ico-resupply{font-size:9px;padding:0 2px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-weight:800;line-height:1}'
+    // The ⬡ is PURE CSS on the tagged pill rather than a span baked into the
+    // markup: a tag is toggled in place (class + aria only, the same contract
+    // the check-in marks use), and a badge the toggle could not add or remove
+    // would contradict the chip row until the next full render.
+    + '.tr-wp-pill--resupply .tr-wp-ico::after{content:"⬡";margin-left:3px;padding:0 3px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-size:9px;font-weight:800;line-height:1.1}'
+    // Resupply-stop toggle row (the user's own plan). One chip per INTERIOR
+    // waypoint; the tagged chip is amber, the same colour the pill carries.
+    + '.tr-rs-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:1px 0 2px}'
+    + '.tr-rs-cap{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+    + '.tr-rs-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;width:auto;margin:0;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.4 Inter,sans-serif;cursor:pointer}'
+    + '.tr-rs-chip:hover{background:rgba(255,255,255,.08)}'
+    + '.tr-rs-chip[aria-pressed="true"]{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.45);color:#fde68a}'
+    + '.tr-rs-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-rs-hint{font-size:9px;color:var(--text-tertiary,#64748b)}'
+    // The same mark inside a Leaflet popup, which has no `.tr-wp-pill`
+    // ancestor for the pill's `::after` badge to attach to.
+    + '.tr-rs-badge-note{display:inline-block;font-size:10px;font-weight:800;color:#fbbf24;opacity:.95}'
     + '.tr-wp-pill--done .tr-wp-type::after{content:" ✓";color:var(--success,#10b981)}'
     + '.tr-wp-pill--current{border-color:rgba(6,182,212,0.55);background:rgba(6,182,212,0.12);color:#e0f7ff}'
     + '.tr-wp-pill--current .tr-wp-type{color:var(--accent,#06b6d4)}'
@@ -330,6 +345,76 @@
     if (!WC || typeof WC.loadCheckins !== 'function') return null;
     try { return WC.loadCheckins(window.localStorage, _routeKey(data)) || []; }
     catch (_) { return []; }
+  }
+
+  // ── Resupply stops (the user's own plan) ───────────────────────────────
+  //
+  // Which waypoints this trip can restock water/food at. Route-scoped by the
+  // SAME `_routeKey` bucket as the check-ins and keyed by the same canonical
+  // waypoint id, because a tagged stop and a check-in are the same waypoint by
+  // the same rule. The tags themselves — and the rule that turns them into leg
+  // boundaries — are owned by js/waypoint-checkins.mjs; the hydration planner
+  // reads them from there, so tagging here changes the actual resupply maths
+  // instead of decorating the card.
+  //
+  // It replaces the derived `props.resupplyLegs` the pills used to read: no
+  // caller ever passed that prop (the route data does not carry one), so the
+  // badge never rendered — and the one branch that DID read a resupply value
+  // read an undeclared identifier, which threw in start-only mode.
+  function _resupplyTags(data) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!WC || typeof WC.loadResupplyStops !== 'function') return null;
+    var list = [];
+    try { list = WC.loadResupplyStops(window.localStorage, _routeKey(data)) || []; } catch (_) { list = []; }
+    var byId = {};
+    var ids = [];
+    for (var i = 0; i < list.length; i++) {
+      var id = (list[i] && list[i].wpId != null) ? String(list[i].wpId) : '';
+      if (!id || byId[id]) continue;
+      byId[id] = true;
+      ids.push(id);
+    }
+    return { byId: byId, ids: ids, count: ids.length };
+  }
+
+  /**
+   * Tag/untag one waypoint as a resupply stop.
+   *
+   * Reads and writes the WHOLE list (every route bucket), because the store is
+   * one flat array shared by every trip on the browser: filtering to this
+   * route's records and writing that back would delete the other trips' tags.
+   * Returns false when nothing was written — the module is absent, the index is
+   * out of range, or the store refused a NEW tag at its per-route cap (an
+   * untoggle at the cap still succeeds, so the caller can tell the user the
+   * difference).
+   */
+  function _toggleResupplyStop(data, idx) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!WC || typeof WC.toggleResupplyStop !== 'function'
+        || typeof WC.saveResupplyStops !== 'function') return false;
+    var wps = (data && data.waypoints) || [];
+    if (idx < 0 || idx >= wps.length) return false;
+    var id = _wpId(WC, wps[idx], idx);
+    if (!id) return false;
+    var list = [];
+    try { list = WC.loadResupplyStops(window.localStorage) || []; } catch (_) { list = []; }
+    var next;
+    try { next = WC.toggleResupplyStop(list, _routeKey(data), id); } catch (_) { return false; }
+    // The store returns the SAME array when it refuses to add (the cap). An
+    // untoggle always builds a new one, so identity here means "no change".
+    if (next === list) { _resupplyCapToast(); return false; }
+    WC.saveResupplyStops(next, window.localStorage);
+    return true;
+  }
+
+  /** The per-route stop cap is a real refusal the user has to be told about —
+   *  a chip that silently does nothing reads as a broken control. */
+  function _resupplyCapToast() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('⚠️ ' + _t('widget.tripRoute.resupplyCapToast', 'Too many resupply stops on this route'), 'warning');
+      }
+    } catch (_) { /* no toast seam — the chip simply does not move */ }
   }
 
   // Real pace only: PaceEngine needs TWO timestamped check-ins that carry
@@ -668,26 +753,30 @@
       + '</div>';
   }
 
-  function _wpPillHtml(wp, i, total, state, props) {
+  function _wpPillHtml(wp, i, total, state, tags) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     var ico = type === 'start' ? '📍' : (type === 'dest' ? '🏁' : '🔹');
     var jumpAria = _t('widget.tripRoute.jumpAria', 'Jump to {name}').replace('{name}', _wpLabel(wp) || String(i + 1));
-    var resupplyLegs = (typeof props !== 'undefined' && props && props.resupplyLegs) || null;
-    var resupplyBadge = (type === 'dest' && resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0 && i + 1 <= resupplyLegs.length) ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '';
     // Check-in state, baked at render so it survives a re-render and can be
     // toggled in place (classes + aria-current) when the pointer moves.
     var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
     var done = !!(state && state.passed[id]);
     var current = !!(state && state.currentId != null && state.currentId === id);
-    var resupplyAria = resupplyBadge ? ' · ' + _esc(_t('widget.tripRoute.resupplyAria', 'resupply stop for leg {n}').replace('{n}', (i + 1))) : '';
-    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '') + (resupplyBadge ? ' tr-wp-pill--resupply' : '');
+    // Resupply: the pill is marked when THIS waypoint is one of the stops the
+    // user tagged (the ⬡ itself is the pill's own `::after`, so a tag toggled in
+    // place can add and remove the badge — a span baked into this markup could
+    // only ever be added by a full re-render).
+    var tagged = !!(tags && tags.byId && tags.byId[id]);
+    var resupplyAria = tagged ? ' · ' + _t('widget.tripRoute.resupplyStopAria', 'resupply stop') : '';
+    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '') + (tagged ? ' tr-wp-pill--resupply' : '');
+    var ariaLabel = jumpAria + (resupplyAria ? ' · ' + resupplyAria : '');
     return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="false"'
       + (current ? ' aria-current="step"' : '')
-      + ' aria-label="' + _esc(jumpAria + resupplyAria) + '">'
-      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + resupplyBadge + '</span>'
+      + ' aria-label="' + _esc(ariaLabel) + '">'
+      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
       + '<span class="tr-wp-txt">'
       + '<span class="tr-wp-type">' + _esc(typeLabel) + '</span>'
       + '<span class="tr-wp-name">' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</span>'
@@ -696,18 +785,23 @@
       + '</button>';
   }
 
-  function _popupHtml(wp, i, total, stats, state, props) {
+  function _popupHtml(wp, i, total, stats, state, tags) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     // Waypoint elevation (the retired check-in card listed it per waypoint).
     var elev = _fmtElev(wp.elev != null ? wp.elev : wp.z);
-    var resupplyLegs = (typeof props !== 'undefined' && props && props.resupplyLegs) || null;
-    var resupplyBadge = (type === 'dest' && resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0 && i + 1 <= resupplyLegs.length) ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '';
     var extra = '';
     // Check-in state — the same pointer the pills mark.
     var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
+    // The popup is its own context (Leaflet's own container, no `.tr-wp-pill`
+    // ancestor), so the tagged waypoint names itself here rather than inheriting
+    // the pill's `::after` badge.
+    var tagged = !!(tags && tags.byId && tags.byId[id]);
+    if (tagged) {
+      extra += '<br><span class="tr-rs-badge-note">⬡ ' + _esc(_t('widget.tripRoute.resupplyStopAria', 'resupply stop')) + '</span>';
+    }
     if (state && state.currentId != null && state.currentId === id) {
       extra += '<br><span style="font-size:10px;opacity:0.85">📍 ' + _esc(_t('widget.tripRoute.here', 'You are here')) + '</span>';
     } else if (state && state.passed[id]) {
@@ -725,7 +819,6 @@
       extra += '<br><span style="font-size:10px;opacity:0.75">' + _esc(kmTxt + ' along route' + durTxt) + '</span>';
     }
     return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong>'
-      + (resupplyBadge ? '<span class="tr-wp-ico-resupply" aria-hidden="true" title="' + _esc(_t('widget.tripRoute.resupplyForLeg', 'resupply stop for leg {n}').replace('{n}', (i + 1))) + '">⬡</span>' : '')
       + '<br><span style="font-size:10px;opacity:0.75">'
       + _esc(typeLabel + (elev !== '--' ? ' · ⛰️ ' + elev : '')) + '</span>' + extra;
   }
@@ -759,13 +852,44 @@
       : '';
   }
 
+  /**
+   * The resupply-stop toggle row — the user tagging where they can restock.
+   *
+   * One chip per INTERIOR waypoint (index 1..n-2): the trailhead is where the
+   * user sets out with what they carry and the destination is where they end, so
+   * neither is a resupply stop on the way (the store's boundary derivation
+   * refuses both for the same reason — a leg with nothing in front of it is not
+   * a leg). Under three waypoints there is nothing to tag, so no row.
+   */
+  function _resupplyRowHtml(data, tags) {
+    var wps = (data && data.waypoints) || [];
+    // null = the store module is absent (pre-boot / sandbox): render nothing
+    // rather than a row whose buttons cannot work.
+    if (!tags || wps.length < 3) return '';
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var chips = '';
+    for (var i = 1; i < wps.length - 1; i++) {
+      var on = !!tags.byId[_wpId(WC, wps[i], i)];
+      var label = _wpLabel(wps[i]) || ('#' + (i + 1));
+      chips += '<button type="button" class="tr-rs-chip" data-tr-rs="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
+        + ' aria-label="' + _esc(_t('widget.tripRoute.resupplyToggleAria', 'Toggle resupply stop at {name}').replace('{name}', label)) + '">'
+        + '⬡ ' + _esc(label) + '</button>';
+    }
+    return '<div class="tr-rs-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.resupplyRow', 'Resupply stops')) + '">'
+      + '<span class="tr-rs-cap">' + _esc(_t('widget.tripRoute.resupplyCap', 'Resupply')) + '</span>'
+      + chips
+      + '<span class="tr-rs-hint">' + _esc(_t('widget.tripRoute.resupplyHint', 'Tag where you can restock water + food')) + '</span>'
+      + '</div>';
+  }
+
   function _buildBody(slotEl, data, opts, state) {
     opts = opts || {};
     var stats = _computeStats(data);
     var name = _routeName(data);
     var pills = '';
     var wps = data.waypoints || [];
-    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state, data);
+    var tags = _resupplyTags(data);
+    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state, tags);
     var mode = _modeMeta(data.transportMode);
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
@@ -785,8 +909,6 @@
         + '<span class="tr-startonly-lbl">📍 ' + _esc(_t('widget.tripRoute.startOnly', 'Trip start')) + '</span>'
         + '<span class="tr-startonly-name">' + _esc(startLabel) + '</span>'
         + '<span class="tr-startonly-desc">' + _esc(_t('widget.tripRoute.startOnlyDesc', 'Set a destination to calculate and display the full route.')) + '</span>'
-        + (!!resupplyLegs && Array.isArray(resupplyLegs) && resupplyLegs.length > 0
-            ? '<span class="tr-startonly-note">' + _esc(_t('widget.tripRoute.resupplyCaption', 'Plan resupply stops for the legs this route covers.')) + '</span>' : '')
         + '</div>';
     }
     var mapPlaceholder = '';
@@ -807,8 +929,9 @@
       // right place to read that location.
       + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
+      + (opts.startOnly ? '' : _resupplyRowHtml(data, tags))
       + '</div>';
-    return { body: body, name: name, stats: stats };
+    return { body: body, name: name, stats: stats, tags: tags };
   }
 
   function _renderPopulated(slotEl, props, data, opts) {
@@ -844,6 +967,7 @@
     );
     _wire(slotEl, props, data, opts);
     _wireCheckinSync(slotEl, data);
+    _wireResupplySync(slotEl, data);
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
     // decide — a card that is about to collapse must not boot Leaflet.
@@ -1007,6 +1131,7 @@
       // one place the walked track was invisible. Fallback keeps the widget
       // self-contained before the bridge is loaded.
       var checkState = _checkinState(data);
+      var resupplyTags = _resupplyTags(data);
       var coveredEndIdx = _coveredEndIndex(data, lineLatLngs, checkState);
       var track = null;
       var poly = null;
@@ -1031,7 +1156,7 @@
           icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent)),
           riseOnHover: true
         }).addTo(map);
-        m.bindPopup(_popupHtml(wps[i], i, wps.length, stats, checkState), { closeButton: false });
+        m.bindPopup(_popupHtml(wps[i], i, wps.length, stats, checkState, resupplyTags), { closeButton: false });
         m.on('click', function (idx) {
           return function () { _setActivePill(slotEl, idx); };
         }(i));
@@ -1075,7 +1200,7 @@
           host._trMarkers[mi].setIcon(window.L.divIcon(_markerIconOpts(mi, wps.length,
             !!(restate && restate.passed[rid]),
             !!(restate && restate.currentId != null && restate.currentId === rid))));
-          host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate), { closeButton: false });
+          host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate, _resupplyTags(data)), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
         if (lineLatLngs.length >= 2) {
@@ -1224,6 +1349,7 @@
     if (!slotEl) return;
     _watchExpand(slotEl, data, opts);
     _wireCheckin(slotEl, data);
+    _wireResupply(slotEl, data);
     _wireCardTap(slotEl);
     var pillRow = slotEl.querySelector('.tr-wp-row');
     if (pillRow) {
@@ -1264,6 +1390,61 @@
       if (!_recordCheckin(data, idx)) return;
       _applyCheckinMarks(slotEl, data);
     });
+  }
+
+  // The resupply chips, delegated off the widget root for the same reason as
+  // the check-in: the row's state changes IN PLACE (aria-pressed + the pill
+  // classes), so a full re-render would tear down and re-boot Leaflet on every
+  // tag. Delegating off the root also means a re-render never orphans a chip's
+  // handler.
+  function _wireResupply(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var root = slotEl.querySelector('.tr-widget-root');
+    if (!root || root.__trResupplyWired || typeof root.addEventListener !== 'function') return;
+    root.__trResupplyWired = true;
+    root.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var chip = (t && typeof t.closest === 'function') ? t.closest('[data-tr-rs]') : null;
+      if (!chip) return;
+      var idx = Number(chip.getAttribute('data-tr-rs'));
+      if (isNaN(idx)) return;
+      // A chip is a control inside the card: it must not also open the full
+      // panel (the whole-card tap handler ignores real buttons by tag, but a
+      // delegated row here is reached before that check).
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (!_toggleResupplyStop(data, idx)) return;
+      _applyResupplyMarks(slotEl, data);
+    });
+  }
+
+  /**
+   * Re-mark the resupply chips + pills from the store as it is NOW, in place.
+   *
+   * Both surfaces read the SAME saved records (never a local guess), and the
+   * pill badge is the pill's own `::after`, so one class toggle adds and
+   * removes it. The row itself is only rendered when the route has an interior
+   * waypoint, so an absent row is a no-op rather than something to rebuild.
+   */
+  function _applyResupplyMarks(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var tags = _resupplyTags(data);
+    if (!tags) return;
+    var wps = (data && data.waypoints) || [];
+    if (!wps.length) return;
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var chips = slotEl.querySelectorAll('.tr-rs-chip');
+    for (var c = 0; c < chips.length; c++) {
+      var ci = Number(chips[c].getAttribute && chips[c].getAttribute('data-tr-rs'));
+      if (isNaN(ci) || !chips[c].setAttribute) continue;
+      chips[c].setAttribute('aria-pressed',
+        (ci >= 0 && ci < wps.length && tags.byId[_wpId(WC, wps[ci], ci)]) ? 'true' : 'false');
+    }
+    var pills = slotEl.querySelectorAll('.tr-wp-pill');
+    for (var i = 0; i < pills.length && i < wps.length; i++) {
+      var p = pills[i];
+      if (!p || !p.classList || typeof p.classList.toggle !== 'function') continue;
+      p.classList.toggle('tr-wp-pill--resupply', !!tags.byId[_wpId(WC, wps[i], i)]);
+    }
   }
 
   // The announcement the check-ins store fires on every write (its own
@@ -1319,7 +1500,7 @@
           // "Checked in · 10:42"), so leaving the render-time text would let
           // the marker contradict the pills and the row after a check-in.
           if (typeof host._trMarkers[m].bindPopup === 'function') {
-            host._trMarkers[m].bindPopup(_popupHtml(wps[m], m, wps.length, stats, state), { closeButton: false });
+            host._trMarkers[m].bindPopup(_popupHtml(wps[m], m, wps.length, stats, state, _resupplyTags(data)), { closeButton: false });
           }
         } catch (_) { /* marker gone / Leaflet partial — the pills still moved */ }
       }
@@ -1341,6 +1522,28 @@
     };
     slotEl.__trCheckinHandler = slot;
     try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trCheckinHandler = null; }
+  }
+
+  // The resupply store's own announcement (its constant when loaded, so a
+  // rename there cannot silently unsync this) — a stop tagged in the hydration
+  // planner or on another surface has to mark this card too, or the card
+  // contradicts the plan it is supposed to be the input for.
+  function _resupplyEventName() {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    return (WC && WC.RESUPPLY_EVENT) ? WC.RESUPPLY_EVENT : 'td:resupply-stops';
+  }
+
+  function _wireResupplySync(slotEl, data) {
+    if (!slotEl) return;
+    if (slotEl.__trResupplyHandler) { slotEl.__trResupplyHandler.data = data; return; }
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    var event = _resupplyEventName();
+    var slot = { event: event, data: data, fn: null };
+    slot.fn = function () {
+      try { _applyResupplyMarks(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
+    };
+    slotEl.__trResupplyHandler = slot;
+    try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trResupplyHandler = null; }
   }
 
   // ── Mount / unmount / refresh ─────────────────────────────────────
@@ -1381,6 +1584,11 @@
       try { window.removeEventListener(slotEl.__trCheckinHandler.event, slotEl.__trCheckinHandler.fn); } catch (_) {}
     }
     slotEl.__trCheckinHandler = null;
+    if (slotEl.__trResupplyHandler && typeof window !== 'undefined'
+        && typeof window.removeEventListener === 'function') {
+      try { window.removeEventListener(slotEl.__trResupplyHandler.event, slotEl.__trResupplyHandler.fn); } catch (_) {}
+    }
+    slotEl.__trResupplyHandler = null;
     var pillRow = slotEl.querySelector && slotEl.querySelector('.tr-wp-row');
     if (pillRow) pillRow.__trWired = false;
     if (typeof window !== 'undefined' && window.PluginEventBus &&

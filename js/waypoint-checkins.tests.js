@@ -11,15 +11,44 @@ const vm = require('vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, 'waypoint-checkins.mjs'), 'utf8');
 
+/**
+ * Load the module against one `window`.
+ *
+ * Runs in THIS realm (`runInThisContext`) rather than a fresh vm context on
+ * purpose: the API returns arrays (tag ids, derived leg boundaries) and a
+ * value built in another realm fails `assert.deepStrictEqual` on the Array
+ * prototype alone, which turns every list assertion into a realm test. The
+ * globals the module reads are stubbed and restored around the run.
+ */
+function loadWith(win) {
+  const prevWin = globalThis.window;
+  const prevModule = globalThis.module;
+  const mod = { exports: {} };
+  globalThis.window = win;
+  globalThis.module = mod;
+  try {
+    vm.runInThisContext(SRC, { filename: 'waypoint-checkins.mjs' });
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevModule === undefined) delete globalThis.module; else globalThis.module = prevModule;
+  }
+  return mod.exports;
+}
+
 function load(store) {
-  const sandbox = {
-    window: { localStorage: store || { getItem: () => null, setItem() {}, removeItem() {} } },
+  return loadWith({
+    localStorage: store || { getItem: () => null, setItem() {}, removeItem() {} },
     console,
-  };
-  sandbox.module = { exports: {} };
-  vm.createContext(sandbox);
-  vm.runInContext(SRC, sandbox, { filename: 'waypoint-checkins.mjs' });
-  return sandbox.module.exports;
+  });
+}
+
+/** Run `fn` with `win` installed as the module's `window` (see loadWith). */
+function withWindow(win, fn) {
+  const prev = globalThis.window;
+  globalThis.window = win;
+  try { return fn(); } finally {
+    if (prev === undefined) delete globalThis.window; else globalThis.window = prev;
+  }
 }
 
 let passed = 0;
@@ -208,11 +237,175 @@ t('rekeyCheckins preserves records it would not itself accept', () => {
   assert.strictEqual(WC.rekeyCheckins('r1', 'default', broken), 0, 'a malformed store is left alone');
 });
 
+// ── Resupply stops: the user's own plan ─────────────────────────────────────
+// Which waypoints a trip can restock at. Route-scoped and keyed by the SAME
+// canonical waypoint id as the check-ins above, because a tagged stop and a
+// check-in are the same waypoint by the same rule.
+
+const RS1 = { routeKey: 'r1', wpId: 'wp-1' };
+const RS2 = { routeKey: 'r1', wpId: 'wp-2' };
+const RS3 = { routeKey: 'r2', wpId: 'wp-1' };
+
+t('toggleResupplyStop tags/untags ONE waypoint, route-scoped', () => {
+  let list = WC.toggleResupplyStop([], 'r1', 'wp-1');
+  assert.deepStrictEqual(list, [{ routeKey: 'r1', wpId: 'wp-1' }]);
+  // Same waypoint on ANOTHER trip is a different tag — it survives.
+  list = WC.toggleResupplyStop(list, 'r2', 'wp-1');
+  assert.strictEqual(list.length, 2);
+  list = WC.toggleResupplyStop(list, 'r1', 'wp-1');
+  assert.strictEqual(list.length, 1, 'toggling off removes only that trip\u2019s tag');
+  assert.deepStrictEqual(list[0], { routeKey: 'r2', wpId: 'wp-1' });
+  // Junk never enters the store, and a missing route key is the default bucket.
+  assert.strictEqual(WC.toggleResupplyStop([], 'r1', '').length, 0, 'empty wpId → no tag');
+  assert.strictEqual(WC.toggleResupplyStop([], 'r1', null).length, 0, 'null wpId → no tag');
+  assert.strictEqual(WC.toggleResupplyStop(null, 'r1', 'wp-1').length, 1, 'null list → starts fresh');
+  assert.deepStrictEqual(WC.toggleResupplyStop([], null, 'wp-1'), [{ routeKey: 'default', wpId: 'wp-1' }],
+    'a missing route key is the default bucket');
+});
+
+t('resupply stops round-trip through the store, scoped by route', () => {
+  const store = fakeStore();
+  WC.saveResupplyStops([RS1, RS2, RS3], store);
+  assert.strictEqual(WC.loadResupplyStops(store).length, 3);
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'r1'), ['wp-1', 'wp-2']);
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'r2'), ['wp-1']);
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'nope'), []);
+  assert.strictEqual(WC.isResupplyStop(WC.loadResupplyStops(store), 'r1', 'wp-2'), true);
+  assert.strictEqual(WC.isResupplyStop(WC.loadResupplyStops(store), 'r2', 'wp-2'), false,
+    'another trip\u2019s tag is not this trip\u2019s');
+  // A routeId persisted as a number still matches the string readers derive.
+  store.setItem(WC.RESUPPLY_KEY, JSON.stringify([{ routeKey: 7, wpId: 'wp-9' }]));
+  assert.deepStrictEqual(WC.resupplyStopIds(store, '7'), ['wp-9']);
+  assert.strictEqual(WC.isResupplyStop(WC.loadResupplyStops(store), 7, 'wp-9'), true);
+  // Malformed / missing storage → no tags, never a throw.
+  store.setItem(WC.RESUPPLY_KEY, '{not json');
+  assert.strictEqual(WC.loadResupplyStops(store).length, 0);
+  store.setItem(WC.RESUPPLY_KEY, JSON.stringify([{ nope: true }, RS1]));
+  assert.strictEqual(WC.loadResupplyStops(store).length, 1, 'invalid records dropped');
+  store.setItem(WC.RESUPPLY_KEY, null);
+  assert.strictEqual(WC.loadResupplyStops(store).length, 0, 'missing → []');
+  assert.strictEqual(WC.loadResupplyStops(null).length, 0, 'null store → []');
+});
+
+t('the per-route tag cap is enforced and does not disturb other trips', () => {
+  const store = fakeStore();
+  let list = [];
+  for (let i = 0; i < WC.RESUPPLY_MAX + 5; i++) list = WC.toggleResupplyStop(list, 'r1', 'wp-' + i);
+  assert.strictEqual(list.length, WC.RESUPPLY_MAX, 'capped at RESUPPLY_MAX per route');
+  // Another trip can still tag its own first stop.
+  const other = WC.toggleResupplyStop(list, 'r2', 'wp-x');
+  assert.strictEqual(other.length, WC.RESUPPLY_MAX + 1);
+  // …and at the cap an OFF-toggle still works (the tag the user already made).
+  assert.strictEqual(WC.toggleResupplyStop(list, 'r1', 'wp-0').length, WC.RESUPPLY_MAX - 1);
+  WC.saveResupplyStops(list, store);
+  assert.strictEqual(WC.resupplyStopIds(store, 'r1').length, WC.RESUPPLY_MAX);
+});
+
+t('resupplyStopFractions maps tags onto leg boundaries (distance-weighted)', () => {
+  const wps = [
+    { id: 'start' }, { id: 'mid' }, { id: 'far' }, { id: 'dest' },
+  ];
+  // 30 km route, stops at 6 km and 20 km → fractions 0.2 and 0.667.
+  const stats = { legs: [0, 6, 20, 30] };
+  const fr = WC.resupplyStopFractions(wps, ['mid', 'far'], stats);
+  assert.strictEqual(fr.length, 2);
+  assert.strictEqual(fr[0].index, 1);
+  assert.strictEqual(fr[0].wpId, 'mid');
+  assert.strictEqual(fr[0].fraction, 0.2);
+  assert.strictEqual(fr[1].fraction, 0.667, 'two thirds of the DISTANCE, not of the waypoint count');
+  // Ascending by position, regardless of the order the tags arrive in.
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['far', 'mid'], stats).map((s) => s.index), [1, 2]);
+  // Ids fall back to wp-<index> like every other waypoint read.
+  const noIds = WC.resupplyStopFractions([{ name: 'A' }, { name: 'B' }, { name: 'C' }], ['wp-1'], null);
+  assert.strictEqual(noIds.length, 1);
+  assert.strictEqual(noIds[0].wpId, 'wp-1');
+});
+
+t('resupplyStopFractions refuses boundaries it cannot honour', () => {
+  const wps = [{ id: 'start' }, { id: 'mid' }, { id: 'dest' }];
+  // A tag on the FIRST or LAST point is not a restock in the middle of the walk:
+  // admitting one would create a zero-length leg the user cannot carry for.
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['start', 'dest'], { legs: [0, 5, 10] }), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['start'], null), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['dest'], null), []);
+  // No route to place a stop on (fewer than 3 points) → no boundary.
+  assert.deepStrictEqual(WC.resupplyStopFractions([{ id: 'a' }, { id: 'b' }], ['a'], null), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions([], ['a'], null), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions(null, ['a'], null), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, null, null), []);
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['mid'], null).map((s) => s.fraction), [0.5],
+    'no measurable legs → an even split by waypoint index, never an empty plan');
+  // A route whose legs carry no distance (all zero) must not divide by zero.
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['mid'], { legs: [0, 0, 0] }).map((s) => s.fraction), [0.5]);
+  assert.deepStrictEqual(WC.resupplyStopFractions(wps, ['mid'], { legs: 'nope' }).map((s) => s.fraction), [0.5]);
+});
+
+t('resupplyPlanFor resolves routeKey, tags and boundaries in ONE lookup', () => {
+  const store = fakeStore();
+  WC.saveResupplyStops([{ routeKey: 'trip-9', wpId: 'b' }], store);
+  const win = {
+    localStorage: store,
+    RouteUiHelpers: {
+      activeRouteKey: (draft) => String(draft.routeId),
+      resolveActiveRoute: () => ({
+        waypoints: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+        distance: 20,
+      }),
+      computeRouteStats: (route) => ({ legs: [0, 7, 14], dist: route.distance }),
+    },
+  };
+  // The API resolves `window` at CALL time (browser truth), so the window has
+  // to be in place while it is called — not only while the module is evaluated.
+  const api = loadWith(win);
+  const plan = withWindow(win, () => api.resupplyPlanFor({ routeId: 'trip-9' }));
+  assert.strictEqual(plan.routeKey, 'trip-9');
+  assert.deepStrictEqual(plan.ids, ['b']);
+  assert.strictEqual(plan.waypoints.length, 3);
+  assert.strictEqual(plan.stops.length, 1);
+  assert.strictEqual(plan.stops[0].wpId, 'b');
+  assert.strictEqual(plan.stops[0].fraction, 0.5);
+  // A window with no route bridge at all: still the right bucket, no boundaries.
+  const bare = loadWith({ localStorage: store });
+  const bareplan = withWindow({ localStorage: store }, () => bare.resupplyPlanFor({ routeId: 'trip-9' }));
+  assert.strictEqual(bareplan.routeKey, 'trip-9');
+  assert.deepStrictEqual(bareplan.stops, []);
+  assert.strictEqual(withWindow({}, () => bare.resupplyPlanFor(null)).routeKey, 'default',
+    'no draft → default bucket');
+});
+
+t('rekeyResupplyStops moves ONE bucket and nothing else', () => {
+  const store = fakeStore();
+  WC.saveResupplyStops([RS1, RS2, RS3], store);
+  const moved = WC.rekeyResupplyStops('r1', 'default', store);
+  assert.strictEqual(moved, 2, 'both tags of the vacated bucket moved');
+  const after = JSON.parse(store.getItem(WC.RESUPPLY_KEY));
+  assert.deepStrictEqual(after.map((e) => e.routeKey), ['default', 'default', 'r2'],
+    'only the named bucket changed (another trip\u2019s tags are untouched)');
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'default'), ['wp-1', 'wp-2']);
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'r1'), [], 'nothing left behind');
+  // No-ops.
+  assert.strictEqual(WC.rekeyResupplyStops('r1', 'default', store), 0, 'no match → 0');
+  assert.strictEqual(WC.rekeyResupplyStops('r2', 'r2', store), 0, 'same key → nothing to do');
+  assert.strictEqual(WC.rekeyResupplyStops(null, 'default', store), 0, 'missing key → no-op');
+  assert.strictEqual(WC.rekeyResupplyStops('r2', null, store), 0, 'missing target → no-op');
+  assert.strictEqual(WC.rekeyResupplyStops('r2', 'x', null), 0, 'no store → no-op, never a throw');
+  const broken = fakeStore();
+  broken.setItem(WC.RESUPPLY_KEY, '{not json');
+  assert.strictEqual(WC.rekeyResupplyStops('r2', 'x', broken), 0, 'a malformed store is left alone');
+  // A record the API would reject still moves — the pass may only touch routeKey.
+  const junk = fakeStore();
+  junk.setItem(WC.RESUPPLY_KEY, JSON.stringify([{ routeKey: 'r1' }, 'not-an-object']));
+  assert.strictEqual(WC.rekeyResupplyStops('r1', 'default', junk), 1);
+  assert.strictEqual(JSON.parse(junk.getItem(WC.RESUPPLY_KEY)).length, 2, 'nothing dropped');
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');
   assert.ok(!/^\s*export\s+/m.test(SRC), 'no ESM exports');
   assert.strictEqual(WC.STORAGE_KEY, 'td_wp_checkins');
+  assert.strictEqual(WC.RESUPPLY_KEY, 'td_resupply_stops');
+  assert.ok(WC.RESUPPLY_MAX >= 1, 'the stop cap is exposed for the plan math');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

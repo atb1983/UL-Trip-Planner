@@ -3543,8 +3543,9 @@ async function runTests() {
       return JSON.stringify(rules.filter(function (r) { return r !== keep; }));
     };
 
-    // (a) Gear Packing → gearManager (red tint). Hazard weather_shift is
-    //     dismissed so only gear renders; weather data still present.
+    // (a) Gear Packing → amber advisory tint (optional guidance, NOT the gear
+    //     plugin's red). Hazard weather_shift is dismissed so only gear renders;
+    //     weather data still present.
     const gearSlot = mountSingle({
       td_shell_designer_draft: base(),
       td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
@@ -3552,8 +3553,10 @@ async function runTests() {
       td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
     }, weatherDataWithRainAt8());
     const gearCls = classForId(gearSlot, 'tp-sug-gear');
-    t.assert(gearCls.indexOf('tp-tint-red') !== -1,
-      'gear packing card carries the gearManager red tint (tp-tint-red)');
+    t.assert(gearCls.indexOf('tp-tint-amber') !== -1,
+      'gear packing card carries the amber advisory tint (tp-tint-amber)');
+    t.assert(gearCls.indexOf('tp-tint-red') === -1,
+      'gear packing card is NOT the gear plugin red tint (optional, not a hazard)');
     t.assert(gearCls.indexOf('tp-tint-sky') === -1 && gearCls.indexOf('tp-sug-warn') === -1,
       'gear packing card is NOT weather-tinted nor hazard-warned');
 
@@ -3595,7 +3598,9 @@ async function runTests() {
     // (e) All plugin tint CSS classes are defined with hue + mix vars.
     t.assert(/tp-tint-red\s*\{[^}]*--tp-sug-mix:239,68,68/.test(mjsSrc),
       'gear red tint class declares the red accent + mix vars');
-    ['slate', 'navy', 'violet', 'emerald', 'forest', 'teal', 'sky', 'red']
+    t.assert(/\.tp-tint-amber\s*\{[^}]*--tp-sug-mix:245,158,11/.test(mjsSrc),
+      'amber advisory tint class declares the amber accent + mix vars');
+    ['slate', 'navy', 'violet', 'emerald', 'forest', 'teal', 'sky', 'red', 'amber']
       .forEach(function (tn) {
         var re = new RegExp('\\.tp-tint-' + tn + '\\s*\\{')
           .test(mjsSrc);

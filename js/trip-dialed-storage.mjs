@@ -184,6 +184,12 @@
     'td_custom_activity',
     'customActivityName',
     'customIntensity',
+    // the user's own resupply plan: which waypoints they tagged as restock
+    // points (js/waypoint-checkins.mjs owns the key). It is the input to the
+    // resupply plan every surface reads, so leaving it behind would hand the
+    // next account the previous user's stops — and, worse, silently key THEIR
+    // plan off them on a shared browser.
+    'td_resupply_stops',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',
