@@ -501,13 +501,34 @@ function _fmtCountdown(secs) {
   return m + 'm';
 }
 
-// HH:MM:SS clock — the SAME format the Timer widget's #ov-timer uses, so
-// the live status hero and the timer row read identically and tick together
-// (user report: the hero showed "2h 16m" while the timer row showed
-// "02:17:31", and the hero only refreshed every 30s).
+// Elapsed/countdown clock — plain HH:MM:SS under 24h, and "4d 8h 58m" past
+// it. The SAME format the Timer widget's #ov-timer uses, so the live status
+// hero and the timer row read identically and tick together (user report: the
+// hero showed "2h 16m" while the timer row showed "02:17:31", and the hero
+// only refreshed every 30s).
+//
+// The day rollover is NOT optional: `h` is a raw hour count, so a trip left
+// running for 29 days printed "696:23:25" — an hour figure read as a clock
+// (user report). The Active Trip hero's own timer already rolls over
+// (`atFormatHeroTimer`: "a 104-hour countdown is unreadable as 104:58:15"),
+// so this widget asks THAT formatter first and the two surfaces cannot
+// disagree about a long trip. The inline copy is the same rule, for a boot
+// where the AT module has not loaded — deliberately identical to
+// `atFormatHeroTimer`, not a second opinion.
 function _fmtClock(secs) {
   if (secs == null || isNaN(secs) || secs < 0) return '';
   secs = Math.floor(secs);
+  try {
+    if (typeof window !== 'undefined' && typeof window.atFormatHeroTimer === 'function') {
+      return window.atFormatHeroTimer(secs);
+    }
+  } catch (_) { /* AT module partial — use the inline copy */ }
+  var d = Math.floor(secs / 86400);
+  if (d > 0) {
+    var dh = Math.floor((secs % 86400) / 3600);
+    var dm = Math.floor((secs % 3600) / 60);
+    return d + 'd ' + dh + 'h ' + dm + 'm';
+  }
   var h = Math.floor(secs / 3600);
   var m = Math.floor((secs % 3600) / 60);
   var s = secs % 60;
@@ -924,7 +945,17 @@ function _injectActiveTripStyles() {
     // itinerary meta; live shows elapsed time, next waypoint, route and
     // hydration summaries — the widget reads as a real mission status.
     '.atf-status-hero { display:flex; align-items:center; gap:14px; flex-wrap:nowrap; }' +
-    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:18px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; flex-shrink:0; }' +
+    // The hero is a flex row whose first cell is a LIVE clock, so its width
+    // changes every second. Two properties keep "On trail" still instead of
+    // sliding left and right as the digits tick (user report):
+    //   • tabular-nums — every digit occupies the same advance, so 03:12:09 →
+    //     03:12:10 does not reflow the row;
+    //   • a min-width sized for the WIDEST reading this cell can show, so the
+    //     reserved box does not change when the format flips between the
+    //     HH:MM:SS clock and the "4d 8h 58m" day form past 24h.
+    // min-width is a reservation, not a cap: a longer reading still grows the
+    // cell (and would still move the label), it just never does so at a tick.
+    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:18px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; flex-shrink:0; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; min-width:132px; }' +
     '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; white-space:nowrap; }' +
     '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
     '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:138px; max-width:208px; }' +
@@ -953,7 +984,10 @@ function _injectActiveTripStyles() {
     '.atf-status-next-elev-lbl { font-size:9px; color:var(--text-secondary, #94a3b8); font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }' +
     // Compact card status strip (one glanceable line under the head).
     '.atf-status--compact { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid rgba(6, 182, 212, 0.28); border-radius:10px; background:rgba(6, 182, 212, 0.08); margin-bottom:10px; }' +
-    '.atf-status-hero-sm { font-family:var(--font-mono, monospace); font-weight:850; font-size:12px; color:#a5f3fc; display:flex; align-items:center; gap:6px; white-space:nowrap; }' +
+    // Same reservation as .atf-status-big (see the note there): the compact strip
+    // is also a flex row led by a live clock, so its next-stop clause must not
+    // slide as the digits tick or when the format rolls past 24h.
+    '.atf-status-hero-sm { font-family:var(--font-mono, monospace); font-weight:850; font-size:12px; color:#a5f3fc; display:flex; align-items:center; gap:6px; white-space:nowrap; font-variant-numeric:tabular-nums; min-width:96px; }' +
     '.atf-status-sub-sm { font-size:10px; color:var(--text-secondary, #94a3b8); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }' +
 
     // Completed-state header badge (violet — same family as the briefing

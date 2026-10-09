@@ -1033,6 +1033,80 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'active compact: status strip keeps the one-line next waypoint (no merged row there)');
   });
 
+  // User report: the live hero read "⏱ 696:23:25" and the "On trail" label
+  // slid left and right as the clock ticked. Two separate defects:
+  //   • the hour count was never rolled over into days, so a 29-day trip
+  //     printed 696 as if it were a clock hour;
+  //   • the cell is a live clock in a flex row, so its width changing every
+  //     second moved its neighbour.
+  await tester.group('trip status: the elapsed clock rolls over into days, and the label stays put', (t) => {
+    const mjs = fs.readFileSync(path.join(WIDGET_DIR, 'ActiveTripFullWidget.mjs'), 'utf8');
+
+    // 696:23:25 was the reported reading — pin it as the exact elapsed value
+    // so the regression cannot come back under a different trip length.
+    const REPORTED = (696 * 3600) + (23 * 60) + 25;   // 2,507,005s ≈ 29.02 days
+    const AT_FORMATTER = stripEsm(fs.readFileSync(path.join(WIDGET_DIR, '..', 'ActiveTripView.mjs'), 'utf8'));
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(AT_FORMATTER, sb.sandbox);
+    const atFmt = sb.sandbox.window.atFormatHeroTimer;
+    t.assert(typeof atFmt === 'function', 'the Active Trip hero timer formatter is reachable');
+    if (typeof atFmt !== 'function') return;
+
+    t.assert(atFmt(REPORTED) === '29d 0h 23m',
+      'the reported 696:23:25 reading is 29 days and now reads "29d 0h 23m" (got: ' + atFmt(REPORTED) + ')');
+    t.assert(atFmt(REPORTED).indexOf('696') === -1, 'no 3-digit hour ever reaches the hero');
+    // Below 24h the clock shape is unchanged — the widget and the Timer row
+    // must keep reading identically (the reason this format exists at all).
+    t.assert(/^\d\d:\d\d:\d\d$/.test(atFmt(3 * 3600 + 12 * 60)),
+      'under 24h it is still HH:MM:SS (got: ' + atFmt(3 * 3600 + 12 * 60) + ')');
+    t.assert(atFmt(86400) === '1d 0h 0m', 'the rollover happens at exactly 24h');
+
+    // Both affected widgets route through that ONE formatter, so the hero,
+    // the Timer card and this widget cannot disagree about a long trip.
+    t.assert(/window\.atFormatHeroTimer/.test(mjs),
+      'ActiveTripFullWidget asks the shared AT timer formatter first');
+    const timerSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TimerWidget.mjs'), 'utf8');
+    t.assert(/window\.atFormatHeroTimer/.test(timerSrc),
+      'TimerWidget asks the same formatter — the two clocks cannot drift');
+    // Each also keeps an inline copy for a boot where the AT module has NOT
+    // loaded, so THAT path must carry the rollover too or the bug returns in
+    // it. Asserted against the clock functions themselves (not the file, where
+    // an unrelated countdown's 86400 would satisfy a bare substring check).
+    // Brace-balanced extraction: a regex body cannot be captured with a lazy
+    // `\n\}` match (the function's own closing brace ends it, not the next
+    // line's), so walk the braces from the declaration instead.
+    function clockBody(src, fnName) {
+      const start = src.indexOf('function ' + fnName);
+      if (start === -1) return '';
+      const open = src.indexOf('{', start);
+      let depth = 0;
+      for (let i = open; i < src.length; i++) {
+        if (src[i] === '{') depth++;
+        else if (src[i] === '}' && --depth === 0) return src.slice(open, i);
+      }
+      return '';
+    }
+    const atfClock = clockBody(mjs, '_fmtClock');
+    const timerClock = clockBody(timerSrc, 'fmtHms');
+    t.assert(atfClock.length > 0 && timerClock.length > 0, 'both clock functions were located for inspection');
+    t.assert(/86400/.test(atfClock),
+      'ActiveTripFullWidget\'s inline clock fallback keeps the day rollover');
+    t.assert(/86400/.test(timerClock),
+      'TimerWidget\'s inline clock fallback keeps the day rollover');
+    // The broken shape itself: an unbounded `h` with no day branch. (Asserted
+    // positively below via the CSS reservation, not by pattern-matching this.)
+    // The label-jitter fix: the flex cell that leads the row must not resize
+    // on a tick, or its neighbour slides.
+    const bigRule = (mjs.match(/\.atf-status-big \{[^}]*\}/) || [''])[0];
+    t.assert(/font-variant-numeric:tabular-nums/.test(bigRule),
+      'the clock uses tabular figures so digit width does not change (got: ' + bigRule + ')');
+    t.assert(/min-width:\d+px/.test(bigRule),
+      'the clock cell reserves the widest reading it can show (got: ' + bigRule + ')');
+    const smRule = (mjs.match(/\.atf-status-hero-sm \{[^}]*\}/) || [''])[0];
+    t.assert(/min-width:\d+px/.test(smRule) && /tabular-nums/.test(smRule),
+      'the compact strip\'s clock reserves its width too (got: ' + smRule + ')');
+  });
+
   // User report: the Next Waypoint gauge read "—" on a routed trip. A
   // CALCULATED route stores coordinates — and a height on each geometry vertex —
   // but no height per waypoint, so the panel's own field was empty while the

@@ -2724,6 +2724,56 @@ async function runTests() {
     t.assert(/6h trip/.test(g.sub), 'sub shows "⏱️ 6h trip" (got: ' + g.sub + ')');
   });
 
+  // User report: the heading read "DAY 1 OF 6.59 · LEISURELY WALK IN CIUDAD
+  // REAL". `durationDays` is a stored FRACTION (a picker-confirmed plan keeps
+  // the exact days+hours the user chose), and the greeting printed it raw —
+  // with the remaining-days sub line right below it printing the same
+  // fraction minus a day.
+  await tester.group('buildActiveTripHero: a fractional trip length reads as days + hours', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const heroFn = sb.sandbox.window.buildActiveTripHero || sb.sandbox.buildActiveTripHero;
+    const lenFn = sb.sandbox.window._heroTripLength || sb.sandbox._heroTripLength;
+    t.assert(typeof heroFn === 'function', 'buildActiveTripHero reachable from the vm sandbox');
+    t.assert(typeof lenFn === 'function', '_heroTripLength reachable from the vm sandbox');
+    if (typeof heroFn !== 'function' || typeof lenFn !== 'function') return;
+
+    // The reported case: 6.59 days = 6 days 14h.
+    t.assert(lenFn(6.59, 'en') === '6 days 14h', '6.59d → "6 days 14h" (got: ' + lenFn(6.59, 'en') + ')');
+    t.assert(lenFn(6.59, 'es') === '6 días 14h', 'es: "6 días 14h" (got: ' + lenFn(6.59, 'es') + ')');
+
+    // NO surface may print the stored fraction.
+    t.assert(lenFn(6.59, 'en').indexOf('6.59') === -1, 'the raw fraction never reaches copy');
+
+    // A whole-day plan grows no meaningless "0h".
+    t.assert(lenFn(5, 'en') === '5 days', 'a whole-day length stays "5 days" (got: ' + lenFn(5, 'en') + ')');
+    t.assert(lenFn(1, 'en') === '1 day', 'singular day (got: ' + lenFn(1, 'en') + ')');
+    t.assert(lenFn(1, 'es') === '1 día', 'es singular (got: ' + lenFn(1, 'es') + ')');
+    // Half a day is hours alone — the "hours below a day" rule formatDuration uses.
+    t.assert(lenFn(0.5, 'en') === '12h', '0.5d → "12h" (got: ' + lenFn(0.5, 'en') + ')');
+    // Rounding the hours must carry into the day, never print "6 days 24h".
+    t.assert(lenFn(6.99, 'en') === '7 days', '6.99d carries to "7 days", not "6 days 24h" (got: ' + lenFn(6.99, 'en') + ')');
+    // Absent / non-positive lengths say nothing rather than "0 days".
+    [0, -1, NaN, undefined, null, 'x'].forEach(function (v) {
+      t.assert(lenFn(v, 'en') === '', 'a non-length states nothing (got: ' + JSON.stringify(lenFn(v, 'en')) + ')');
+    });
+
+    // The greeting itself: day 1 of a 6.59-day trip.
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const g = heroFn({ startDate: today.toISOString(), durationDays: 6.59, activity: 'Hike' }, 'en');
+    t.assert(/DAY 1 OF 6 days 14h/.test(g.greeting),
+      'the heading reads "DAY 1 OF 6 days 14h" (got: ' + g.greeting + ')');
+    t.assert(g.greeting.indexOf('6.59') === -1, 'the heading never shows the raw fraction (got: ' + g.greeting + ')');
+    // The sub line is the same quantity one day in, so it must not contradict.
+    t.assert(/5 days 14h/.test(g.sub) && g.sub.indexOf('5.59') === -1,
+      'the remaining-days sub reads "5 days 14h", not "5.59" (got: ' + g.sub + ')');
+
+    // Spanish parity for the heading.
+    const gEs = heroFn({ startDate: today.toISOString(), durationDays: 6.59, activity: 'Hike' }, 'es');
+    t.assert(/DÍA 1 DE 6 días 14h/.test(gEs.greeting),
+      'es: "DÍA 1 DE 6 días 14h" (got: ' + gEs.greeting + ')');
+  });
+
   await tester.group('DashboardView source: the legacy hero chips are gone for good', (t) => {
     // Both the legacy "Active trip" chip and the legacy active-duration chip
     // were deleted from the hero when the canonical TripSummaryChips row took
