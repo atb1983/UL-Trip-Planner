@@ -246,7 +246,7 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~1.7K.
-      charcountMax:   844_000, // raised 842K → 844K (2026-10, hydration carry-limit copy;
+      charcountMax:   846_000, // raised 844K → 846K (2026-10, journal all-days text export + i18n parity growth);
     // NOTE, honestly: the 842K cap was cleared by 260 chars there — see the block
     // above.
     // raised 825K → 830K (2026-10, Journal Gear Packed card copy
