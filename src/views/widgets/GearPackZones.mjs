@@ -127,6 +127,10 @@ export const LAYER_TO_ZONE = Object.freeze({
   // `nav` rather than a second answer to it — the map and the phone are two
   // different things a trip can pack, and this table maps a ROLE to a place.
   nav: 'lid', phone: 'lid', first: 'lid', light: 'lid', repair: 'lid', sun: 'lid',
+  // Eyewear lives with the sunscreen it protects you alongside of — sunglasses
+  // and cream are the same reach-for-it pocket, not two places (the role is
+  // separate because the ITEMS are; see GearKit.LAYER_LABELS.eyewear).
+  eyewear: 'lid',
   // outside — strapped to the body rather than packed in it. A groundsheet is
   // the class whose PLACE is the outside of the bag: flat, wet and dirty, the
   // first thing out at camp and the last thing in.
@@ -253,7 +257,7 @@ export const PACK_SHAPE = Object.freeze({
   phone: 'block',
   // nest — drops into the gaps the blocks leave
   accessory: 'nest', shell: 'nest', first: 'nest', light: 'nest', nav: 'nest',
-  sun: 'nest', repair: 'nest', active: 'nest', gloves: 'nest', filter: 'nest',
+  sun: 'nest', eyewear: 'nest', repair: 'nest', active: 'nest', gloves: 'nest', filter: 'nest',
   stakes: 'nest', bottle: 'nest'
 });
 

@@ -14792,8 +14792,21 @@ async function runTests() {
       const names = sugNames(slot);
       t.assert(names.indexOf('Dog Booties') !== -1 && names.indexOf('Dog Fleece Jacket') !== -1,
         'Companion cold suggests dog gear (got: ' + names + ')');
-      t.assert(names.indexOf('Dog Sleeping Pad') !== -1 || names.indexOf('Dog Blanket') !== -1,
-        'Companion suggests dog-sleep gear too (got: ' + names + ')');
+      // INVERTED DELIBERATELY. With the simulator OFF the panel reasons about a
+      // DAY fastpack (`_simShape()`), and the day shape trims the `dog-sleep`
+      // role out of Companion — a pet comes on a day hike, but nothing sleeps
+      // out (user report: "we recommend sleep pad for a pet companion even if
+      // the trip is not overnight"). This assertion used to demand the pad; the
+      // night case is pinned below, where the simulator makes the trip a night
+      // out and the pad must come back.
+      t.assert(names.indexOf('Dog Sleeping Pad') === -1 && names.indexOf('Dog Blanket') === -1,
+        'Companion in the day projection suggests no dog-sleep gear (got: ' + names + ')');
+      t.assert(names.indexOf('Dog Booties') !== -1 && names.indexOf('Dog Fleece Jacket') !== -1,
+        '…and the rest of the pet kit survives the trim (got: ' + names + ')');
+      // The night-out half of this rule is pinned where the rule lives —
+      // GearKit.tests.js asserts `suggestFor('Companion', …, 'overnight')` still
+      // returns the pet's bed, and that the day projection requires none. The
+      // panel is a projection of that answer, so it does not restate it.
     }
 
     // 2. Shelter kit checklist fills the active condition's one shelter

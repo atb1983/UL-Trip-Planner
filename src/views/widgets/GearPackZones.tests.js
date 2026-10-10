@@ -46,7 +46,7 @@ test('the table is keyed on LAYERS[].cls, never on the label vocabulary', () => 
   const clsKeys = new Set(['active', 'insulation', 'shell', 'bottom', 'socks', 'shoes', 'gloves',
     'pad', 'bag', 'tent', 'accessory', 'carry', 'dog', 'dog-sleep', 'top', 'tarp', 'bivy',
     'ground', 'stakes', 'stove', 'winter-fuel', 'cookware', 'filter', 'bottle', 'food',
-    'nav', 'phone', 'first', 'light', 'repair', 'sun', 'other']);
+    'nav', 'phone', 'first', 'light', 'repair', 'sun', 'eyewear', 'other']);
   const unknown = Object.keys(LAYER_TO_ZONE).filter(k => !clsKeys.has(k));
   assert.deepEqual(unknown, [], 'every key must be a real LAYERS[].cls value');
 });
@@ -56,7 +56,7 @@ test('every layer class that means something resolves to a zone', () => {
   // resolve to the default instead. Named here so adding a layer to
   // GearPackCore.LAYERS forces a decision here rather than silently defaulting.
   const mustResolve = ['bag', 'pad', 'tent', 'stove', 'cookware', 'filter', 'bottle', 'food',
-    'nav', 'first', 'light', 'repair', 'sun', 'shell', 'insulation', 'active', 'gloves',
+    'nav', 'first', 'light', 'repair', 'sun', 'eyewear', 'shell', 'insulation', 'active', 'gloves',
     'shoes', 'socks', 'dog', 'dog-sleep', 'tarp', 'bivy', 'ground', 'stakes', 'winter-fuel'];
   const unresolved = mustResolve.filter(l => !isPackZone(assignPackZone({ layer: l })));
   assert.deepEqual(unresolved, [], 'these layers must all resolve to a declared zone');
@@ -76,7 +76,7 @@ test('the derivation step places the load-bearing gear where it goes', () => {
   // you reach for while moving". Reachable is not a place. The map, the phone,
   // the first aid kit, the headlamp, the repair kit and the sunscreen go in the
   // LID POCKET; the crown keeps the clothing you shed and put back on.
-  ['nav', 'phone', 'first', 'light', 'repair', 'sun'].forEach((l) => {
+  ['nav', 'phone', 'first', 'light', 'repair', 'sun', 'eyewear'].forEach((l) => {
     assert.equal(assignPackZone({ layer: l }), 'lid', l + ' lives in the lid pocket');
   });
   assert.equal(assignPackZone({ layer: 'ground' }), 'outside');  // the flat, wet thing that straps outside
@@ -301,7 +301,7 @@ test('PACK_SHAPE covers EXACTLY the layers LAYER_TO_ZONE covers', () => {
   const shapes = Object.keys(PACK_SHAPE).sort();
   assert.deepEqual(shapes, zones,
     'a layer in one table and not the other is a silent fall-through');
-  assert.equal(shapes.length, 28, 'the class vocabulary is 28 layers');
+  assert.equal(shapes.length, 29, 'the class vocabulary is 29 layers (the newest being `eyewear`)');
 });
 
 test('every declared shape is one of the three, and the ids match', () => {
