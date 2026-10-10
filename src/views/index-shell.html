@@ -399,6 +399,14 @@
   <script type="module" src="/js/plugin-event-bus.mjs"></script>
   <script type="module" src="/js/cached-rpc.mjs"></script>
   <script type="module" src="/js/offline-outbox.mjs"></script>
+  <!-- PR-15: glance-mode density dial. Same data-layer module pattern as its
+       neighbours — an IIFE that attaches ONE documented window bridge
+       (window.GlanceMode, owner of td_glance_mode) with no load-time DOM work
+       beyond the deferred re-apply, so it needs no include() entry and adds no
+       classic executable script (see AGENTS.md §4.6). It drives the canonical
+       WidgetRegistry.setWidgetState seam, and DashboardView /
+       ActiveTripView re-assert it after every arrange. -->
+  <script type="module" src="/js/glance-mode.mjs"></script>
   <!-- Network bandwidth monitor (WindowNetworkMonitorService.mjs) — the
        documented window.NetworkMonitor singleton bridge (docs/app-feature-handbook.md
        §2). Loads as a real module script (its own module instance, like the

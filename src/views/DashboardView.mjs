@@ -1527,6 +1527,9 @@ function globalArrangeDashboardWidgets() {
         }
       }
     } catch (_) { /* best-effort */ }
+    // PR-15: the deferred re-apply is also a mount pass (async widgets land
+    // after the arrange), so the glance dial re-asserts here too.
+    _applyGlanceMode();
   };
   // Run once synchronously so the initial paint is already compact
   // (async widgets re-render after this; the deferred passes re-apply).
@@ -1536,6 +1539,25 @@ function globalArrangeDashboardWidgets() {
 
   // Refresh canvas tools to reflect current widget visibility.
   try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
+
+  // PR-15: the glance-mode density dial is a VIEW-level override, so it is
+  // re-asserted last — after the mini re-applies above, which only ever
+  // collapse (they never force a card open), and after the mounts, so a card
+  // that lands on a later pass cannot escape the dial. Idempotent: a slot
+  // already collapsed keeps the state it was REMEMBERED with.
+  _applyGlanceMode();
+}
+
+// PR-15 — collapse every governed card when the glance-mode dial is on.
+// One owner (window.GlanceMode, js/glance-mode.mjs) and one consumer here +
+// in ActiveTripView: a best-effort call that must never break an arrange.
+function _applyGlanceMode() {
+  try {
+    if (typeof window !== 'undefined' && window.GlanceMode &&
+        typeof window.GlanceMode.apply === 'function') {
+      window.GlanceMode.apply();
+    }
+  } catch (_) { /* best-effort — density is never worth an arrange failure */ }
 }
 
 /**
