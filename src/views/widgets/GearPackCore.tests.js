@@ -1197,6 +1197,63 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('_detectMissingMandatory: a stated UV index asks for EYE protection (its own role)', (t) => {
+    // User request: recommend sunglasses as sun protection. The pack's forecast
+    // context already carries the trip's worst UV index (`uvi`, from the same
+    // weather report the UV badge is drawn from), and the engine turns a stated
+    // reading at or above its sunscreen threshold into a required `eyewear` role.
+    // The role is the point: it is NOT the sunscreen role, so a pair of
+    // sunglasses neither answers for sunscreen nor needs to.
+    const { api: win } = buildCore();
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    // A mid-temp, dry, calm day: nothing but the UV index makes this an
+    // eye-protection trip, so a finding here can only come from the reading.
+    const calm = { tempHigh: 16, tempLow: 9, rain: 0, precip: '0%', windKmh: 4 };
+    const uvDay = Object.assign({}, calm, { uvi: 7 });
+    const rows = win._detectMissingMandatory(items, uvDay, { activity: 'hiking' });
+    const eyewear = rows.filter((r) => r._layer && r._layer.cls === 'eyewear');
+    t.assert(eyewear.length === 1,
+      'a UVI 7 day asks for exactly one eye-protection row (got ' + eyewear.length + ')');
+    t.assert(/sunglass/i.test(String(eyewear[0] && (eyewear[0].name || eyewear[0]._name))),
+      'the eye-protection row names sunglasses (got ' + (eyewear[0] && (eyewear[0].name || eyewear[0]._name)) + ')');
+    t.assert(rows.some((r) => r._layer && r._layer.cls === 'sun'),
+      'the sunscreen requirement is still there beside it — the two roles are separate');
+    // No reading, no role: the temperature alone never invents the requirement,
+    // which is what keeps the engine's `thermal.hotTempC: advisory` declaration
+    // honest (a warm band already answers its own sun hat).
+    t.assert(!win._detectMissingMandatory(items, calm, { activity: 'hiking' })
+      .some((r) => r._layer && r._layer.cls === 'eyewear'),
+    'a forecast that states no UV index asks for no eye protection');
+    t.assert(!win._detectMissingMandatory(items, Object.assign({}, calm, { uvi: 3 }), { activity: 'hiking' })
+      .some((r) => r._layer && r._layer.cls === 'eyewear'),
+    'a sub-threshold UV index asks for no eye protection');
+    // …and the coverage half, which is what stops the row being offered to
+    // someone who already owns a pair. Sunglasses are filed under the taxonomy's
+    // Sun Protection sub, so this is also the check that the pack does not read
+    // "owned sunglasses" as "owns sunscreen".
+    const ownedSunnies = items.concat([{
+      name: 'Sunglasses', category: 'Essentials \uD83E\uDDED',
+      subcategory: 'Essentials \uD83E\uDDED>Sun Protection', weight: 30,
+    }]);
+    const withSunnies = win._detectMissingMandatory(ownedSunnies, uvDay, { activity: 'hiking' });
+    t.assert(!withSunnies.some((r) => r._layer && r._layer.cls === 'eyewear'),
+      'an owned pair of sunglasses covers the eye-protection role');
+    t.assert(withSunnies.some((r) => r._layer && r._layer.cls === 'sun'),
+      '…and does NOT cover the sunscreen role — one item, one role');
+    const ownedCream = items.concat([{
+      name: 'Sunscreen SPF50', category: 'Essentials \uD83E\uDDED',
+      subcategory: 'Essentials \uD83E\uDDED>Sun Protection', weight: 50,
+    }]);
+    t.assert(win._detectMissingMandatory(ownedCream, uvDay, { activity: 'hiking' })
+      .some((r) => r._layer && r._layer.cls === 'eyewear'),
+    'an owned sunscreen does NOT cover eye protection — the reverse direction');
+  });
+
   await tester.group('_detectMissingMandatory: trip SHAPE adds the overnight static layer', (t) => {
     // A warm DAY answers with the five-item walking kit. A warm NIGHT out is a
     // different question — the cool evening needs one insulation layer, and it

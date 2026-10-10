@@ -215,10 +215,33 @@ function triggerThresholds() {
     // forecast that states no UVI at all (see triggerBadges) — it is a
     // temperature proxy, and a 23 °C downpour under cloud was never a UV claim.
     sunC: 20,
-    // The UV INDEX the engine’s own sunscreen rule uses, read from the fixture
-    // rather than restated: weatherTriggers.thresholds.uv.sunscreenMinUvi.
-    sunUvi: (th && th.uv && Number(th.uv.sunscreenMinUvi)) || 6
+    // The UV INDEX the engine’s own sunscreen rule uses, read by PATH from the
+    // fixture rather than restated — the same reader the other wired thresholds
+    // use, because this one is wired too now (it feeds the Essentials eyewear
+    // role: see `sunProtectionFires` and triggerDispositions).
+    sunUvi: weatherThreshold('uv.sunscreenMinUvi', 6)
   };
+}
+
+// Does the SUN-PROTECTION condition fire for this payload? ONE owner, because
+// two surfaces make two different claims from the same rule: the UV BADGE (a
+// visible statement about the trip) and the `eyewear` ROLE (a layer the trip is
+// required to carry — see requiredLayersForBand).
+//
+// The rule is the fixture's own UV threshold: a payload that STATES a UV index
+// at or above `uv.sunscreenMinUvi` is a sun-protection trip. The temperature
+// fallback (`sunC`, a badge-only constant) survives for a payload that states
+// no UVI anywhere — widening is never narrowing, and a warm day still earns the
+// sun hat it always did. A caller that passes no `tempHigh` gets the UV reading
+// ONLY: the requirement ladder is claiming a gear ROLE, which is a stronger
+// claim than a badge, and heat alone must not move it (that is what keeps the
+// fixture's `thermal.hotTempC: advisory` declaration honest).
+function sunProtectionFires(uvi, tempHigh) {
+  var TH = triggerThresholds();
+  var u = parseFloat(uvi);
+  if (!isNaN(u)) return u >= TH.sunUvi;
+  var t = parseFloat(tempHigh);
+  return !isNaN(t) && t >= TH.sunC;
 }
 
 function _grades() {
@@ -339,7 +362,7 @@ function triggerBadges(r, opts) {
   // shipped): with no reading in hand a warm day still earns the sun hat it always
   // did. Widening is never narrowing — a UVI can only add the badge, never remove it.
   var uvi = parseFloat(r.uvi);
-  var sunFires = !isNaN(uvi) ? (uvi >= TH.sunUvi) : (!isNaN(tHigh) && tHigh >= TH.sunC);
+  var sunFires = sunProtectionFires(r.uvi, r.tempHigh);
   if (sunFires) cond('&#128374;&#65039;', 'gear.trigger.uv', 'UV',
     isNaN(uvi) ? t('gear.trigger.sunProtection', 'Sun protection') : 'UVI ' + Math.round(uvi), '#fcd34d');
   if (!isNaN(wind) && wind >= TH.windKmh) cond('&#128168;', 'gear.trigger.windy', 'Windy', Math.round(wind) + ' km/h', _windBadgeColor(wind) || '#fcd34d');
@@ -634,13 +657,18 @@ var LAYER_LABELS = {
   filter: 'Filter',
   bottle: 'Bottle',
   food: 'Food',
-  // Essentials.
+  // Essentials. The sunscreen role and the EYE-protection role are two
+  // layers, not one, for the same reason `nav` and `phone` are: both are
+  // distinct physical items and a surface projects ONE item per
+  // (category, layer) — a shared layer would have made sunglasses and
+  // sunscreen compete for a single slot, and only one could ever be advised.
   nav: 'Navigation',
   phone: 'Phone',
   first: 'First Aid',
   light: 'Headlamp',
   repair: 'Repair',
   sun: 'Sun Protection',
+  eyewear: 'Eyewear',
   // Companion / carry / fallback.
   dog: 'Dog Gear',
   'dog-sleep': 'Dog Sleep',
@@ -721,7 +749,15 @@ var LAYER_CLASSIFIER = {
     first: ['first aid', 'fak', 'medical', 'bandages', 'blister', 'tweezers', 'meds', 'antiseptic'],
     light: ['headlamp', 'lamp', 'light', 'torch', 'lantern', 'batteries'],
     repair: ['repair', 'tape', 'patch', 'sewing', 'cord', 'tenacious tape', 'duct tape'],
-    sun: ['sun', 'sunscreen', 'sunglasses', 'lip balm', 'sun protection'],
+    // EYE protection comes BEFORE the `sun` list, and that order is the whole
+    // rule: `classifierLayer` walks these keys in insertion order, the `sun`
+    // list opens with the bare token 'sun', and 'sunglasses'.indexOf('sun') is
+    // 0 — so sunglasses would be claimed by the sunscreen role and the pack
+    // would stop asking for sunscreen the moment the user owned a pair.
+    // 'sunglasses' deliberately appears in ONE list (this one); it used to sit
+    // in both.
+    eyewear: ['sunglasses', 'sunglass', 'eye protection', 'glacier glasses', 'goggles'],
+    sun: ['sun', 'sunscreen', 'lip balm', 'sun protection'],
     power: ['power bank', 'battery', 'cable', 'solar', 'charger', 'cord'],
     hygiene: ['trowel', 'wipes', 'soap', 'bidet', 'sanitizer', 'toothbrush', 'toothpaste', 'toilet paper']
   },
@@ -961,7 +997,7 @@ var TYPICAL_LAYER_ESTIMATE = {
   carry: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
-  light: 60, repair: 45, sun: 50, other: 100, phone: 220
+  light: 60, repair: 45, sun: 50, eyewear: 30, other: 100, phone: 220
 };
 
 // '150 g' / '1.1 kg' → grams. Same rule the pack's _parseGrams applies, so a
@@ -1079,7 +1115,19 @@ function layerFor(item, catKey) {
     if (token.indexOf('first aid') >= 0 || token.indexOf('fak') >= 0 || token.indexOf('medic') >= 0) return 'first';
     if (token.indexOf('headlamp') >= 0 || token.indexOf('lamp') >= 0 || token.indexOf('light') >= 0) return 'light';
     if (token.indexOf('repair') >= 0 || token.indexOf('tape') >= 0 || token.indexOf('patch') >= 0) return 'repair';
-    if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('sunglasses') >= 0 || token.indexOf('hat') >= 0) return 'sun';
+    // Eye protection is its OWN role (see LAYER_LABELS), answered before the
+    // `sun` line below — which used to swallow 'sunglasses' into the sunscreen
+    // role and let a pair of sunglasses cover the sunscreen requirement, so the
+    // pack stopped asking for sunscreen. The order is the whole rule:
+    // 'sunglasses' contains 'sun'.
+    //
+    // The NAME is checked as well as the subcategory token, because the taxonomy
+    // files a sun item under the SAME 'Sun Protection' sub an eyewear item gets
+    // (GearTaxonomy's Essentials subs are frozen), so a pair of sunglasses saved
+    // with sub 'Sun Protection' is only distinguishable by its name.
+    if (token.indexOf('sunglass') >= 0 || token.indexOf('eyewear') >= 0 ||
+        name.indexOf('sunglass') >= 0 || name.indexOf('eye protection') >= 0 || name.indexOf('goggles') >= 0) return 'eyewear';
+    if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('hat') >= 0) return 'sun';
     return classifierLayer(catKey, token, name);
   }
   return classifierLayer(catKey, token, name) || 'Other';
@@ -1352,7 +1400,17 @@ var STRATEGY_SHAPE_POLICY = {
     // itself is gone with the row: `shapeTrimmedLayers` had no other user for
     // `cookActivities`, and a mechanism nothing declares is a mechanism that
     // silently stops working.
-    'Cook & Hydration': { excludeLayers: ['stove', 'winter-fuel', 'cookware'] }
+    'Cook & Hydration': { excludeLayers: ['stove', 'winter-fuel', 'cookware'] },
+    // The pet's bed goes with the human's: a day trip has no night in it, so
+    // the Companion category keeps the harness, the leash and the bowl and
+    // loses the sleep pad (user report: "we recommend sleep pad for a pet
+    // companion even if the trip is not overnight"). Sleep's OWN category is
+    // excluded outright for that trip; Companion is not, so the same statement
+    // has to be made about the one role inside it that only a night needs. A
+    // TRIM and not an overnight `addLayers` row, for the reason the headlamp is
+    // one: a shape ADD is skipped in Ultralight, so the add spelling would have
+    // dropped the pad from an Ultralight night out as well.
+    'Companion': { excludeLayers: ['dog-sleep'] }
   },
   overnight: {
     'Clothing': { addLayers: ['static'] },
@@ -1630,7 +1688,7 @@ function weatherSeverity(raw, tempLow) {
 // override with subtly different triggers). rain/snow force the shell (+
 // gloves + headwear at freezing-cold bands); wind forces the shell through
 // mild bands. Non-Clothing categories are weather-independent (base spec).
-function requiredLayersForBand(catKey, tempKey, weather) {
+function requiredLayersForBand(catKey, tempKey, weather, uvi) {
   var base = requiredLayers(catKey, tempKey);
   var req = base.req.slice();
   var reasons = {};
@@ -1651,6 +1709,34 @@ function requiredLayersForBand(catKey, tempKey, weather) {
       if (req.indexOf('shell') === -1) { req.push('shell'); reasons['shell'] = 'weather'; }
     }
   }
+  // ── Sun protection: the EYE-protection role ───────────────────────────
+  // `uv.sunscreenMinUvi` used to be declared advisory-only, on the grounds that
+  // "the sunscreen ROLE is unconditional (Essentials base), so a UV trigger
+  // cannot change coverage". That is true of the sunscreen role and false of
+  // what a UVI-8 day actually asks you to carry: the engine had no gear answer
+  // for EYE protection at all, while the app's own UV advice already told the
+  // user to wear some ("Sunscreen and eye protection recommended"). So the
+  // threshold now feeds the LADDER with a second Essentials role, `eyewear`,
+  // required exactly while the sun condition fires on a STATED UV index — see
+  // sunProtectionFires, which owns that rule for the badge as well.
+  //
+  // Deliberately not the temperature fallback: heat alone must not add a role,
+  // which is what keeps the fixture's `thermal.hotTempC: advisory` declaration
+  // true (a warm band already resolves its own sun hat and sun hoodie). And
+  // deliberately its own role rather than a second item in `sun`: a surface
+  // projects ONE item per (category, layer), so a shared layer would make
+  // sunglasses and sunscreen compete for one slot.
+  //
+  // The reading arrives in one of two accepted spellings, exactly like
+  // `normWeather`'s own: as its own argument (`strategyPlan`'s `opts.uvi` — the
+  // explicit field the Gear Pack hands over) or on the structured forecast the
+  // catalog half already receives (`{ rainPercent, windKmh, uvi }`). They are the
+  // same reading; a caller that states it once must not have to state it twice.
+  var sunUvi = uvi != null && uvi !== '' ? uvi
+    : (weather != null && typeof weather === 'object' ? weather.uvi : null);
+  if (catKey === 'Essentials' && sunProtectionFires(sunUvi, null)) {
+    if (req.indexOf('eyewear') === -1) { req.push('eyewear'); reasons['eyewear'] = 'weather'; }
+  }
   return { req: req, anyOf: base.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
 
@@ -1664,13 +1750,16 @@ function strategyCategoryPolicy(mode, catKey) {
 // replaces stove/fuel with cold-soak cookware), and the trip SHAPE may add
 // the roles a night out needs beyond the temperature ladder (overnight adds
 // one static insulation layer — never to Ultralight, never to a day trip).
-function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) {
+function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, uvi) {
   // See `_projMemo` for why this is cached and why the copy-out matters.
   // `activity` is part of the key even though the ladder does not consult it
   // today: it is an argument of this function, and a cache keyed on less than
   // the full signature is a cache that answers a question nobody asked.
+  // `uvi` is an input for the same reason — a UV-8 trip and a UV-2 trip ask for
+  // different roles, so a key that omitted the reading would hand one of them
+  // the other's answer.
   var memoKey = catKey + '|' + tempKey + '|' + weatherKey(weather) + '|' + mode + '|'
-    + shape + '|' + activity;
+    + shape + '|' + activity + '|' + readingKey(uvi);
   var memoHit = _projMemo.req[memoKey];
   if (memoHit !== undefined) {
     return {
@@ -1682,7 +1771,7 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
       optionalTiers: memoHit.optionalTiers || {}
     };
   }
-  var base = requiredLayersForBand(catKey, tempKey, weather);
+  var base = requiredLayersForBand(catKey, tempKey, weather, uvi);
   var m = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(m, catKey);
   var req = base.req.slice();
@@ -1840,10 +1929,24 @@ var _projMemo = { suggest: {}, req: {} };
 function weatherKey(weather) {
   if (weather == null || weather === '') return '';
   if (typeof weather === 'object') {
-    return '{' + String(weather.rainPercent != null ? weather.rainPercent : weather.rain)
-      + ',' + String(weather.windKmh != null ? weather.windKmh : weather.wind) + '}';
+    var rain = weather.rainPercent != null ? weather.rainPercent : weather.rain;
+    var wind = weather.windKmh != null ? weather.windKmh : weather.wind;
+    // The UV index is part of a structured forecast too, and it selects a
+    // catalog row (the eye-protection entry — see `sunOnly` in `suggestFor`),
+    // so a key that dropped it would hand a UVI-8 trip the UVI-2 catalog.
+    var uv = weather.uvi != null && weather.uvi !== '' ? weather.uvi : null;
+    return '{' + String(rain) + ',' + String(wind) + (uv == null ? '' : ',' + String(uv)) + '}';
   }
   return String(weather);
+}
+
+// A numeric READING as a memo-key field. `''` for absent and for a blank string
+// alike, so an untouched UV box and a deleted one are the same question (the
+// same rule `readingOrNull` applies one level up in `strategyPlan`).
+function readingKey(v) {
+  if (v == null) return '';
+  if (typeof v === 'string' && v.trim() === '') return '';
+  return String(v);
 }
 
 // `opts.completeCatalog` is the ONE opt-out from the category-level shape
@@ -1914,6 +2017,15 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
     // and without the exemption the rule would evict the very entry the two
     // severity rules above just promoted.
     if (weatherToken === 'wind' && item.layer === 'shell' && !item.preferWind && !item.severeOnly) continue;
+    // THE SUN GATE — the catalog half of the `eyewear` role. A catalog row can
+    // be offered only while the sun condition fires (see sunProtectionFires),
+    // which is what keeps sunglasses off a mild trip's list: the row is
+    // `temp: ['any']`, so without this it would be offered in every band of
+    // every trip. It reads the STRUCTURED forecast's own UV index, and a
+    // token-only caller (the optimizer's simulator) states none — so no UV
+    // reading, no eyewear row, which is the same fail-closed direction the
+    // ladder takes.
+    if (item.sunOnly && !sunProtectionFires(weather != null && typeof weather === 'object' ? weather.uvi : null, null)) continue;
     if (policy) {
       if (policy.excludeLayers && policy.excludeLayers.indexOf(item.layer) !== -1) continue;
       var picks = policy.suggestionPicks && policy.suggestionPicks[item.layer];
@@ -1983,6 +2095,12 @@ function strategyPlan(mode, opts) {
   // the only vocabulary they speak.
   var rawWeather = opts.weather != null ? opts.weather : (opts.rain != null ? opts.rain : '');
   var weather = normWeather(rawWeather, tempLow);
+  // The trip's WORST UV index, when the forecast states one (`opts.uvi`) — the
+  // same reading the pack's UV badge is drawn from, and the one input the
+  // `eyewear` role needs. A trip whose forecast states no UV index simply has no
+  // eyewear role: see `sunProtectionFires` for why heat does not stand in for
+  // the reading at LADDER level.
+  var uvi = readingOrNull(opts.uvi);
   var categories = {};
   // The PLANNED set is the ladder's own key set — a category a surface shows
   // is a category the plan answers for, so a hardcoded list here was a THIRD
@@ -2009,7 +2127,7 @@ function strategyPlan(mode, opts) {
       // trip (no shell) while the token beside it said 'rain'. The catalog
       // still needs the raw value, because `weatherSeverity` has to compare
       // the forecast's own numbers against the critical thresholds.
-      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey, actKey),
+      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey, actKey, uvi),
       suggestions: suggestFor(category, tempKey, actKey, m, shapeKey, rawWeather)
     };
   }
@@ -2566,7 +2684,13 @@ var SUGGEST = {
     // kept its gate when the pack moved to its own category.
     { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
-    { name: 'Sunscreen',        icon: '🕶️', layer: 'sun', wt: '50 g', temp: ['any'], act: ['any'] }
+    // The sunscreen row wore the 🕶️ emoji, which is the EYE-protection icon:
+    // one row claiming to be the other item. Each role now carries its own icon,
+    // and `eyewear` is a LADDER-fed role (see requiredLayersForBand) — it is
+    // offered exactly while the trip's forecast states a sun-protection UV
+    // index, so a mild trip is not advised to pack sunglasses.
+    { name: 'Sunscreen',        icon: '🧴', layer: 'sun',     wt: '50 g', temp: ['any'], act: ['any'] },
+    { name: 'Sunglasses',       icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Other': [
     { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },

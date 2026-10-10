@@ -13,7 +13,7 @@
 {
   _meta: {
     name: "Gear Optimizer Recommendation Engine & Weather Triggers Specification",
-    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy + strategyShapePolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers. weatherTriggers.triggerDispositions declares, per threshold, whether it feeds the required-layer ladder, the suggestion catalog, or the advisory surface alone; GearKit.tests.js enforces that every threshold and every recommendation trigger is declared, and behaviour-verifies the declared effect.",
+    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy + strategyShapePolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization and its UV threshold feeding the Essentials eye-protection role (`eyewear`, declared as a ladder feed below). Insect advisories do not silently become required layers. weatherTriggers.triggerDispositions declares, per threshold, whether it feeds the required-layer ladder, the suggestion catalog, or the advisory surface alone; GearKit.tests.js enforces that every threshold and every recommendation trigger is declared, and behaviour-verifies the declared effect.",
     schemaVersion: "2.3.0",
     consumedBy: [
       "src/services/GearKit.mjs",
@@ -291,7 +291,17 @@
       first: ["first aid", "fak", "medical", "bandages", "blister", "tweezers", "meds", "antiseptic"],
       light: ["headlamp", "lamp", "light", "torch", "lantern", "batteries"],
       repair: ["repair", "tape", "patch", "sewing", "cord", "tenacious tape", "duct tape"],
-      sun: ["sun", "sunscreen", "sunglasses", "lip balm", "sun protection"],
+      // Sunscreen and EYE protection are separate roles in both consumers
+    // (GearKit.LAYER_LABELS.eyewear + GearPackCore's own LAYERS map), so
+    // 'sunglasses' belongs to `eyewear` and nowhere else — it used to sit in the
+    // `sun` list too, which meant an owned pair of sunglasses satisfied the
+    // SUNSCREEN requirement and the pack stopped asking for sunscreen.
+    //
+    // `eyewear` comes BEFORE `sun` on purpose: the classifier walks these keys in
+    // insertion order, the `sun` list opens with the bare token 'sun', and
+    // 'sunglasses'.indexOf('sun') is 0 — so the order IS the precedence.
+    eyewear: ["sunglasses", "sunglass", "eye protection", "glacier glasses", "goggles"],
+    sun: ["sun", "sunscreen", "lip balm", "sun protection"],
       power: ["power bank", "battery", "cable", "solar", "charger", "cord"],
       hygiene: ["trowel", "wipes", "soap", "bidet", "sanitizer", "toothbrush", "toothpaste", "toilet paper"],
     },
@@ -442,6 +452,17 @@
       // Ultralight night out as well.
       "Essentials": { excludeLayers: ["light"] },
       "Cook & Hydration": { excludeLayers: ["stove", "winter-fuel", "cookware"] },
+      // The pet's bed goes with the human's: a day trip has no night in it, so
+      // the Companion category keeps the harness, the leash and the bowl and
+      // loses the sleep pad (user report: "we recommend sleep pad for a pet
+      // companion even if the trip is not overnight"). Sleep's own category is
+      // `exclude`d for that trip; Companion is NOT — a pet comes along on a day
+      // hike — so the same statement has to be made about the one role inside it
+      // that only a night needs. A trim rather than an overnight `addLayers`
+      // row, for the same reason the headlamp is one: shape ADDs are skipped in
+      // Ultralight, so the add spelling would have dropped the pad from an
+      // Ultralight night out too.
+      "Companion": { excludeLayers: ["dog-sleep"] },
     },
     overnight: {
       "Clothing": { addLayers: ["static"] },
@@ -579,8 +600,8 @@
         why: "Heat needs no extra gear, and 30C is already covered: Sun Protection is an unconditional Essentials base role at EVERY band, the Sun Hoody is the gt18-range12_15 catalog pick for the active layer, and the headwear role already resolves to a sun hat. A heat 'requirement' could only ever be a second copy of what the band already asks for.",
       },
       "uv.sunscreenMinUvi": {
-        feeds: "advisory",
-        why: "UVI 6+ reinforces the sunscreen advice. The sunscreen ROLE is unconditional (Essentials base), so a UV trigger cannot change coverage.",
+        feeds: "ladder",
+        why: "UVI 6+ adds the Essentials EYE-protection role (`eyewear`) through GearKit.requiredLayersForBand/requiredLayersForMode, and offers the sun-gated `suggest-sunglasses` catalog row through GearKit.suggestFor. The sunscreen ROLE stays unconditional (Essentials base) — a UV trigger adds a role, it never removes or moves one, and it fires only on a STATED UV index: heat alone adds no layer, which is what keeps thermal.hotTempC advisory.",
       },
       "insects.bugs.tempMinC": {
         feeds: "advisory",
@@ -2166,6 +2187,23 @@
         activities: ["any"],
         isMust: true,
         description: "Broad-spectrum sweat-resistant UV protection for high-elevation ridge travel.",
+      },
+      {
+        id: "suggest-sunglasses",
+        name: "Sunglasses (UV400 / Cat 3-4)",
+        icon: "🕶️",
+        layer: "eyewear",
+        weightGrams: 30,
+        weightDisplay: "30 g",
+        tempBands: ["any"],
+        activities: ["any"],
+        isMust: false,
+        // The `sunOnly` flag is the catalog half of the eyewear role: the row is
+        // band-independent (`tempBands: ["any"]`), so without a gate it would be
+        // offered in every band of every trip. GearKit.suggestFor skips it
+        // unless the forecast STATES a UV index at or above uv.sunscreenMinUvi.
+        sunOnly: true,
+        description: "UV400 eye protection for high UV index days — snow, water and high-elevation glare double the exposure a bare forecast suggests.",
       },
       {
         id: "suggest-powerbank",
