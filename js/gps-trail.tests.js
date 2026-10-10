@@ -11,16 +11,16 @@ const vm = require('vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, 'gps-trail.mjs'), 'utf8');
 
-function load() {
+function load(extraWindow) {
   const store = new Map();
   const sandbox = {
-    window: {
+    window: Object.assign({
       localStorage: {
         getItem: (k) => (store.has(k) ? store.get(k) : null),
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: (k) => store.delete(k),
       },
-    },
+    }, extraWindow || {}),
     Date,
     JSON,
     Math,
@@ -28,7 +28,7 @@ function load() {
   };
   vm.createContext(sandbox);
   vm.runInContext(SRC.replace(/export\s*\{[^}]*\};?/, ''), sandbox, { filename: 'gps-trail.mjs' });
-  return { GT: sandbox.window.GpsTrail, store };
+  return { GT: sandbox.window.GpsTrail, store, sandbox };
 }
 
 let passed = 0;
@@ -214,7 +214,90 @@ t('window.GpsTrail bridge exposes the full API', () => {
   assert.strictEqual(typeof GT.routeDistanceM, 'function');
   assert.strictEqual(typeof GT.nearestRouteKm, 'function');
   assert.strictEqual(typeof GT.positionAlongRouteKm, 'function');
+  assert.strictEqual(typeof GT.buildTrackGpx, 'function');
+  assert.strictEqual(typeof GT.exportTrackGpx, 'function');
   assert.strictEqual(GT.STORAGE_KEY, 'td_gps_breadcrumbs');
+});
+
+// ── Recorded-track GPX export ─────────────────────────────────────────
+// The recorder could draw a trail but never export one. The document is built
+// by the shared mapLeaflet builder (here a recorder stub) so a recorded track
+// leaves the app in the same format as a planned route.
+function loadForExport() {
+  const gpxCalls = [];
+  const files = [];
+  const toasts = [];
+  const env = load({
+    globalT: (k, fb) => {
+      const dict = {
+        'panel.map.gpsTrailExportName': '{name} — rastro grabado',
+        'panel.map.gpsTrailExportDefaultName': 'Rastro grabado',
+      };
+      return dict[k] || fb || k;
+    },
+    globalShowToast: (m, type) => toasts.push({ m, type }),
+    mapLeaflet: {
+      buildGpx: (o) => { gpxCalls.push(o); return '<gpx/>'; },
+      downloadTextFile: (o) => { files.push(o); },
+    },
+  });
+  env.GT.appendFix({ t: 1, lat: 40.0, lon: -3.0, accuracy: 5 });
+  env.GT.appendFix({ t: 60000, lat: 40.02, lon: -3.02, accuracy: 6 });
+  env.GT.appendFix({ t: 120000, lat: 40.04, lon: -3.04, accuracy: 4 });
+  return Object.assign({ gpxCalls, files, toasts }, env);
+}
+
+t('buildTrackGpx: the stored fixes become a GPX <trk> (as a track, not waypoints)', () => {
+  const { GT: g, gpxCalls } = loadForExport();
+  assert.strictEqual(g.getFixes().length, 3, 'three fixes were recorded');
+  assert.strictEqual(g.buildTrackGpx({ name: 'Ridge Walk' }), '<gpx/>');
+  const opts = gpxCalls[0];
+  assert.ok(Array.isArray(opts.track) && opts.track.length === 3, 'fixes are passed as the track');
+  assert.strictEqual(opts.waypoints, undefined, 'never as waypoints (that would drop the geometry)');
+  assert.strictEqual(opts.track[2].lat, 40.04, 'every fix reaches the track in order');
+  assert.strictEqual(opts.name, 'Ridge Walk — rastro grabado',
+    'the document names the trip and says it is the recording (localized via the dict)');
+  assert.strictEqual(g.buildTrackGpx({ fixes: [] }), null, 'an explicit empty fix list builds no document');
+  assert.strictEqual(g.buildTrackGpx({}), '<gpx/>', 'no name → the generic recorded-trail name');
+  assert.strictEqual(gpxCalls[1].name, 'Rastro grabado', '...whose text comes from the dict');
+});
+
+t('exportTrackGpx: downloads the tracked GPX once, with an honest subject name', () => {
+  const { GT: g, files, toasts } = loadForExport();
+  assert.strictEqual(g.exportTrackGpx({ name: 'Ridge Walk' }), true, 'the export reports success');
+  assert.strictEqual(files.length, 1, 'exactly one download');
+  assert.strictEqual(files[0].filename, 'ridge-walk-recorded.gpx', 'named after the trip, slugged');
+  assert.strictEqual(files[0].text, '<gpx/>', '...carrying the built document');
+  assert.strictEqual(toasts.length, 1, 'exactly one toast');
+  assert.strictEqual(toasts[0].type, 'success', '...a success toast');
+});
+
+t('exportTrackGpx: nothing recorded is refused, never written as an empty file', () => {
+  const { GT: g, files, toasts } = loadForExport();
+  g.clearFixes();
+  assert.strictEqual(g.buildTrackGpx({ name: 'X' }), null, 'no fixes → no document');
+  assert.strictEqual(g.exportTrackGpx({ name: 'X' }), false, '...and the export refuses');
+  assert.strictEqual(files.length, 0, '...with no download attempted');
+  assert.strictEqual(toasts.length, 1, '...one honest toast');
+  assert.strictEqual(toasts[0].type, 'warn', '...a warning, not a fake success');
+});
+
+t('exportTrackGpx: no map builder is a no-op, and a long trail is capped', () => {
+  const bare = load();
+  bare.GT.appendFix({ t: 1, lat: 40.0, lon: -3.0 });
+  assert.strictEqual(bare.GT.buildTrackGpx({ name: 'X' }), null, 'no mapLeaflet → no document');
+  assert.strictEqual(bare.GT.exportTrackGpx({ name: 'X' }), false, '...and the export refuses (no crash)');
+
+  const many = loadForExport();
+  const total = many.GT.MAX_EXPORT_FIXES + 25;
+  many.store.set('td_gps_breadcrumbs', JSON.stringify(
+    Array.from({ length: total }, (_, n) => ({ t: n, lat: 40 + n / 10000, lon: -3 }))
+  ));
+  many.GT.buildTrackGpx({ name: 'Long' });
+  const capped = many.gpxCalls[many.gpxCalls.length - 1].track;
+  assert.strictEqual(capped.length, many.GT.MAX_EXPORT_FIXES, 'a long trail is capped');
+  assert.strictEqual(capped[capped.length - 1].lat, 40 + (total - 1) / 10000,
+    '...keeping the NEWEST fixes (the end of the walk)');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

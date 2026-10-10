@@ -15929,6 +15929,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
       gear: mkWrapCard(), journal: mkWrapCard(), badges: mkWrapCard(), export: mkWrapCard(),
       badgeGear: mkWrapBadge(), badgeJournal: mkWrapBadge(), badgeBadges: mkWrapBadge(),
       gpx: { classList: mkWrapClassList() },
+      trail: { classList: mkWrapClassList() },
       progressFill: { style: {} },
       progressBar: { setAttribute: function () {} },
     };
@@ -15945,6 +15946,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
         if (sel === '#at-wrap-badge-journal') return cards.badgeJournal;
         if (sel === '#at-wrap-badge-badges') return cards.badgeBadges;
         if (sel === '#at-wrap-export-gpx') return cards.gpx;
+        if (sel === '#at-wrap-export-trail') return cards.trail;
         if (sel === '#at-wrap-progress-fill') return cards.progressFill;
         if (sel === '.at-wrap-progress-bar-bg') return cards.progressBar;
         return null;
@@ -16185,7 +16187,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     var exportPopoverEl = {
       hidden: true,
       querySelector: function () { return null; },
-      querySelectorAll: function () { return [itemEl('pdf'), itemEl('gpx'), itemEl('card')]; },
+      querySelectorAll: function () { return [itemEl('pdf'), itemEl('gpx'), itemEl('trail'), itemEl('card')]; },
       contains: function () { return false; },
     };
     var wireHub = {
@@ -16278,6 +16280,60 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     'GPX is named after the ACTIVE trip, not the newest archived one (got ' + (gpxDownloads[0] && gpxDownloads[0].filename) + ')');
   tester.assert(gpxBuilds.length === 1 && /Live Ridge Walk/.test(String(gpxBuilds[0].name)),
     'the GPX track inside the file is named after the ACTIVE trip too (got ' + (gpxBuilds[0] && gpxBuilds[0].name) + ')');
+
+  // Recorded Track item (plan item E): the breadcrumb the map's GPS recorder
+  // captured during the trip exports as a GPX track through the SAME shared
+  // RouteExporter seam the route GPX uses, and — like PDF/GPX/Card above — it
+  // is named after the trip the hub is showing.
+  const trailWin = makeDefaultSandboxWindow();
+  trailWin.localStorage.setItem('trip_dialed_pastLogs_cache',
+    JSON.stringify([{ title: 'Old Glacier Trek', origin: 'Old Lake', missionParams: {} }]));
+  trailWin.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ tripName: 'Live Ridge Walk', origin: 'Trail', activity: 'hike', startDate: '2026-08-14T06:00' }));
+  const trailCalls = [];
+  trailWin.GpsTrail = {
+    getFixes: function () { return [{ t: 1, lat: 40, lon: -3 }]; },
+    exportTrackGpx: function (o) { trailCalls.push(o); return true; },
+  };
+  const sbT = runOrchestratorInSandbox(trailWin);
+  const expT = makeExportHubMocks(sbT);
+  expT.itemClicks['trail']({ target: null });
+  tester.assert(trailCalls.length === 1 && /Live Ridge Walk/.test(String(trailCalls[0] && trailCalls[0].name)),
+    'Recorded Track exports the active trip\'s trail through the GpsTrail engine (got ' + (trailCalls[0] && trailCalls[0].name) + ')');
+
+  // The item is a CAPABILITY, not a task: it stays hidden until a trail has
+  // actually been recorded (td_gps_breadcrumbs), so the hub never offers an
+  // export with nothing in it.
+  const sbTrailOff = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const offTrailCards = mkWrapCards();
+  sbTrailOff.window.atClearActiveTripState();
+  sbTrailOff.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  sbTrailOff.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(offTrailCards), {}));
+  tester.assert(offTrailCards.trail.classList.contains('at-wrap-export-item-hidden'),
+    'no recorded trail → the Recorded Track item is hidden');
+
+  const sbTrailOn = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sbTrailOn.window.GpsTrail = { getFixes: function () { return [{ t: 1, lat: 40.0, lon: -3.0, accuracy: 5 }]; } };
+  const onTrailCards = mkWrapCards();
+  sbTrailOn.window.atClearActiveTripState();
+  sbTrailOn.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  sbTrailOn.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(onTrailCards), {}));
+  tester.assert(!onTrailCards.trail.classList.contains('at-wrap-export-item-hidden'),
+    'a recorded trail reveals the Recorded Track item');
+
+  const atSrcTrail = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(atSrcTrail.indexOf('data-at-wrap-export="trail"') !== -1
+    && atSrcTrail.indexOf('id="at-wrap-export-trail"') !== -1,
+    'the export popover carries the Recorded Track item');
+  tester.assert(/function atRecordedTrailCount\s*\(/.test(atSrcTrail)
+    && /window\.GpsTrail\.getFixes\(\)/.test(atSrcTrail),
+    'the hub asks the GpsTrail store whether a trail exists (no second reader of the key)');
+  tester.assert(/gt\.exportTrackGpx\(\{ name: trip\.name/.test(atSrcTrail),
+    'the trail export goes through the GpsTrail engine, not a view-local GPX writer');
+  tester.assert(/else if \(kind === 'trail'\) _wrapExportTrail\(\);/.test(atSrcTrail),
+    'the popover dispatch routes the trail item to _wrapExportTrail');
 
   // Social Card item draws a canvas and downloads a PNG (canvas stubbed).
   // NOTE: the orchestrator sandbox reads document via __document__, so the
