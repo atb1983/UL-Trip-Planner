@@ -451,7 +451,10 @@ globalThis.tdWireRangePicker = function tdWireRangePicker(canvasEl) {
     canvasEl._tdInlineDocClick = function (ev) {
       var target = ev && ev.target;
       var inside = target && typeof target.closest === 'function'
-        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill');
+        // #td-elevation-pill joins the two existing pills: an outside click that
+        // keeps the gain popover open would leave a fixed-position panel
+        // hovering over the form with no way to dismiss it.
+        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill, #td-elevation-pill');
       if (inside) return;
       tdCloseAllInlinePopovers(canvasEl);
     };

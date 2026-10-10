@@ -505,6 +505,52 @@ globalThis.DETAILS_TEMPLATE = `
             <div id="td-inline-distance-host"></div>
           </div>
         </div>
+        <!-- Elevation gain (user request): the optional third Details field,
+             the same pill → popover pattern as the distance beside it, backed
+             by the canonical TripElevationPicker. It writes the EXISTING
+             "ascent" draft key (metres) — the key a calculated route already
+             fills — so a typed gain and a routed gain are one value, never two. -->
+        <div class="td-details-group">
+          <label class="td-field-label" data-i18n="designer.details.elevation">Elevation gain</label>
+          <button type="button" class="td-detail-pill" id="td-elevation-pill"
+                  aria-haspopup="dialog" aria-expanded="false">
+            <!-- EMPTY by design and filled at mount: UL_ICONS is published by
+                 the classic UiKit include, and the designer is an ESM module,
+                 so a glyph resolved while this template literal is built
+                 could bake in a pre-UIKit "no icon" forever. The mountain is a
+                 U+26F0 pictograph with Emoji_Presentation=No, which is why it
+                 is inline SVG rather than an emoji (audit:emoji-presentation):
+                 a text-default codepoint falls through the whole font chain and
+                 renders as the OS last-resort box. -->
+            <span class="td-detail-pill-ico" id="td-elevation-pill-ico" aria-hidden="true"></span>
+            <span class="td-detail-pill-val" id="td-elevation-pill-val">No elevation set</span>
+          </button>
+          <div class="td-inline-picker" id="td-inline-elevation-picker" role="dialog" aria-label="Elevation gain" data-i18n-aria-label="designer.details.elevation" hidden>
+            <div id="td-inline-elevation-host"></div>
+          </div>
+        </div>
+      </div>
+      <!-- ✨ Triggers moved here from the sticky deploy bar (user request):
+           the questions the gear checklist answers for this trip belong beside
+           the optional numbers that drive it, not on the deploy bar where they
+           competed with Reset for the trailing edge. The popover is still
+           absolutely placed against .td-triggers-wrap, so only the anchor
+           moved. -->
+      <div class="td-details-group td-details-triggers">
+        <div class="td-detail-pill-row">
+          <span class="td-triggers-wrap">
+            <button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"
+              aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"
+              title="What is driving this trip" data-i18n-title="designer.triggers.title"
+              data-i18n="designer.triggers.btn">✨ Triggers</button>
+            <div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>
+          </span>
+        </div>
+        <!-- The SAME condition pills the gear checklist's forecast strip shows,
+             rendered from the canonical GearKit owner (triggerBadges /
+             triggerBadgesHtml) rather than a second copy of the thresholds —
+             see tdRefreshDetailConditions (triggers.mjs). -->
+        <div class="td-fc-strip" id="td-detail-conditions" aria-label="Conditions" data-i18n-aria-label="designer.env.band.conditions"></div>
       </div>
       <div class="td-details-group">
         <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
@@ -1198,13 +1244,12 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +
-            '<span class="td-triggers-wrap">' +
-              '<button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"' +
-                ' aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"' +
-                ' title="What is driving this trip" data-i18n-title="designer.triggers.title"' +
-                ' data-i18n="designer.triggers.btn">✨ Triggers</button>' +
-              '<div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>' +
-            '</span>' +
+            // The ✨ Triggers control moved into the Details section (user
+            // request): it answers "what is driving this trip", which is the
+            // same question the optional numbers beside it answer, and on this
+            // bar it sat in the trailing edge next to Reset. Its popover
+            // (id="td-triggers-pop") and its wiring (triggers.mjs, by id) are
+            // unchanged — only the anchor moved.
             '<div class="td-sticky-actions">' +
               '<button type="button" class="td-sticky-reset" id="td-btn-reset" data-i18n="designer.action.reset" data-i18n-aria-label="designer.action.reset">↺ Reset</button>' +
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
@@ -1318,6 +1363,11 @@ globalThis.FORECAST_LOCATION_STABILITY_MS = 900;
 globalThis._tdRangeOverlay = { restore: null, anchorHandler: null };
 globalThis._tdRecTipOverlay = { restore: null };
 globalThis._tdDistOverlay = { restore: null, anchorHandler: null };
+// The elevation popover gets its OWN overlay record: `tdAnchorPopoverOver` /
+// `tdRestoreOverlayPopover` key the portal snapshot + scroll/resize handler off
+// the record, so sharing the distance one would make restoring the distance
+// popover also rip the elevation one out of <body> (and vice versa).
+globalThis._tdElevOverlay = { restore: null, anchorHandler: null };
 globalThis.tdStateStore = _createTdStateStore();
 globalThis.TD_ROUTE_ACTIVITY_META = {
   hiking:  { ico: '🥾', label: 'Hike' },

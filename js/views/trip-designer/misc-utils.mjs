@@ -228,6 +228,19 @@ globalThis.tdSetDistanceValue = function tdSetDistanceValue(canvasEl, km) {
     canvasEl._tdDistanceApi.setValue(typeof km === 'number' ? km : 0);
   }
   tdRefreshDetailPillLabels(canvasEl);
+};
+
+/* Programmatic elevation-gain setter — the twin of tdSetDistanceValue, used
+   by the draft-restore and form-clear paths. `m` is METRES. NaN/undefined is
+   normalised to 0 (the picker's floor, "a flat walk") rather than left to
+   become a string in the range input. */
+globalThis.tdSetAscentValue = function tdSetAscentValue(canvasEl, m) {
+  if (!canvasEl) return;
+  var v = (typeof m === 'number' && isFinite(m) && m >= 0) ? m : 0;
+  if (canvasEl._tdElevationApi && typeof canvasEl._tdElevationApi.setValue === 'function') {
+    canvasEl._tdElevationApi.setValue(v);
+  }
+  tdRefreshDetailPillLabels(canvasEl);
 };;
 
 globalThis.tdCountdownLabel = function tdCountdownLabel(iso) {

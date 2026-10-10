@@ -472,3 +472,91 @@ globalThis.tdUnwireTriggers = function tdUnwireTriggers() {
     _tdTriggersCleanup = null;
   }
 };
+
+/* ── Details section: the condition pills ────────────────────────────────
+ *
+ * The Details section now shows the SAME condition pills the gear
+ * checklist's forecast strip shows (user request), so the user can see what
+ * will drive the pack BEFORE opening the pack.
+ *
+ * It renders from `GearKit.triggerBadges` / `GearKit.triggerBadgesHtml` — the
+ * one owner of the thresholds, the icon set, the colour grading and the order
+ * (Min → Activity → Max → triggers). A second copy of those rules here is
+ * exactly how the two strips would come to disagree about what counts as
+ * "Cold" or whether a 33 °C day drops the Max Temp pill.
+ *
+ * The DESIGNER's own activity pill rides alongside, because `triggerBadges`
+ * deliberately does not know about the trip's activity (the gear pack adds it
+ * separately for the same reason).
+ *
+ * No weather read yet? The shape-only pills (Overnight / Not overnight / Quick
+ * Trip) still fire — they are facts about the plan, not the forecast — and the
+ * strip says so with its own empty-state rather than rendering an empty box.
+ */
+globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl, state) {
+  if (!rootEl || typeof rootEl.querySelector !== 'function') return;
+  var strip = rootEl.querySelector('#td-detail-conditions');
+  if (!strip) return;
+  if (!state) state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (!state) return;
+
+  var GK = (typeof window !== 'undefined' && window.GearKit) || null;
+  if (!GK || typeof GK.triggerBadges !== 'function') { strip.innerHTML = ''; return; }
+
+  var esc = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) {
+    return String(s == null ? '' : s);
+  };
+
+  var durationDays = Number(state.durationDays);
+  var durationHours = Number(state.durationHours);
+  var overnight = state.durationSource === 'overnight' || state.tripType === 'overnight';
+  var hours = (!isFinite(durationHours) || durationHours <= 0) && isFinite(durationDays) && durationDays > 0
+    ? durationDays * 24
+    : durationHours;
+  var quick = isFinite(hours) && hours > 0 && hours <= 6;
+  var nights = Math.max(1, Math.ceil(isFinite(durationDays) && durationDays > 0 ? durationDays : 1) - 1);
+
+  // The designer has no live weather read of its own — it is the FORM, and the
+  // forecast arrives on the Active Trip. So these are the plan-shape inputs the
+  // gear pack feeds from the trip, and nothing else; the strip is honest that
+  // it is describing the plan rather than pretending to be a forecast.
+  var badges = GK.triggerBadges({}, {
+    overnight: overnight,
+    shapeKnown: true,
+    quickTrip: quick,
+    nightsText: nights + (nights === 1 ? ' night' : ' nights'),
+    hasWeather: false
+  });
+
+  var html = GK.triggerBadgesHtml(badges, 'td-fc') || '';
+  var act = String(state.activity || '');
+  if (act && act !== 'any') {
+    var custom = (act === 'custom' && state.customActivityName)
+      ? String(state.customActivityName).trim() : '';
+    var meta = (typeof GK.actMeta === 'function') ? GK.actMeta(act) : null;
+    var icon = custom ? '&#9999;&#65039;' : ((meta && meta.icon) || '&#128205;');
+    var label = custom || (meta && meta.label) || act;
+    var color = (meta && meta.color) || '';
+    var tint = color ? ' style="background:' + tdHexToRgba(color, 0.10) + ';border-color:' + tdHexToRgba(color, 0.30) + ';"' : '';
+    var vStyle = color ? ' style="color:' + esc(color) + ';"' : '';
+    html += '<div class="td-fc-pill"' + tint + '>'
+      + '<span class="td-fc-ico" aria-hidden="true">' + icon + '</span>'
+      + '<span class="td-fc-l">Activity</span>'
+      + '<span class="td-fc-v"' + vStyle + '>' + esc(label) + '</span>'
+      + '</div>';
+  }
+
+  if (!html) { strip.innerHTML = ''; return; }
+  strip.innerHTML = '<div class="td-fc-strip">' + html + '</div>';
+};
+
+/** '#06b6d4' + alpha → 'rgba(...)'. Same local helper the gear strip uses. */
+function tdHexToRgba(hex, alpha) {
+  var h = String(hex || '').replace('#', '');
+  if (h.length !== 6) return '';
+  var r = parseInt(h.substring(0, 2), 16);
+  var g = parseInt(h.substring(2, 4), 16);
+  var b = parseInt(h.substring(4, 6), 16);
+  if (isNaN(r) || isNaN(g) || isNaN(b)) return '';
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+}

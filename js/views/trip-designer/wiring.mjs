@@ -964,6 +964,30 @@ globalThis.tdWireDetailPills = function tdWireDetailPills(canvasEl) {
       tdToggleDetailPopover(canvasEl);
     });
   }
+  // Elevation gain (user request) — the same pill → popover contract as the
+  // distance beside it, and mutually exclusive with it (tdOpenElevationPopover
+  // closes the distance popover, and tdOpenDetailPopover closes this one), so
+  // two fixed-position panels can never stack over each other.
+  var elevPill = canvasEl.querySelector('#td-elevation-pill');
+  if (elevPill) {
+    elevPill.addEventListener('click', function () {
+      tdToggleElevationPopover(canvasEl);
+    });
+  }
+  // Fill the ⛰️ pill icon with the UL_ICONS mountain SVG, at MOUNT time rather
+  // than while the template literal is built: the designer is an ESM module
+  // and the classic UiKit include that publishes `globalIconSpan` is not
+  // guaranteed to have run when the template is evaluated. Filled once — a
+  // re-wire must not wipe a glyph the first one drew.
+  var elevIco = canvasEl.querySelector('#td-elevation-pill-ico');
+  if (elevIco && !elevIco.innerHTML
+      && typeof window !== 'undefined' && typeof window.globalIconSpan === 'function') {
+    try { elevIco.innerHTML = window.globalIconSpan('svgMountain', 'td-detail-pill-svg'); } catch (_) {}
+  }
+  // The ✨ Triggers control moved into this section (user request). Its wiring
+  // is the one in triggers.mjs (by id); it is called from here as well as from
+  // the summary refresh so it is live the moment the section renders.
+  if (typeof tdWireTriggers === 'function') tdWireTriggers(canvasEl);
 };;
 
 globalThis.tdWireDetails = function tdWireDetails(canvasEl) {

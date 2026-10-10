@@ -1090,6 +1090,62 @@ globalThis.tdSeedInlineDetailPicker = function tdSeedInlineDetailPicker(canvasEl
   api.setValue(typeof st.distance === 'number' ? st.distance : 0);
 };
 
+/* Elevation gain — the Details section's third optional field (user request).
+   The exact sibling of the distance pair above: same pill → popover pattern,
+   same activity-aware presets, same "Confirm is authoritative" contract. It
+   writes the EXISTING `ascent` state key in METRES — the key a calculated
+   route already fills (map.mjs) and the key the draft already carries
+   (wiring.mjs) — so a typed gain and a routed gain are one value with one
+   reader rather than two numbers that can disagree. */
+globalThis.tdMountInlineElevationPicker = function tdMountInlineElevationPicker(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-inline-elevation-host');
+  if (!host) return;
+  var state = tdGetState() || {};
+  var activity = state.activity || '';
+  var mountedAct = host.getAttribute && host.getAttribute('data-activity');
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') {
+    if (mountedAct === activity) return;
+    if (canvasEl._tdElevationApi && typeof canvasEl._tdElevationApi.destroy === 'function') {
+      try { canvasEl._tdElevationApi.destroy(); } catch (_) {}
+    }
+    host.removeAttribute('data-mounted');
+  }
+
+  var initial = (typeof state.ascent === 'number' && isFinite(state.ascent)) ? state.ascent : 0;
+  if (typeof window.globalGetTripElevationPickerHtml === 'function') {
+    host.innerHTML = window.globalGetTripElevationPickerHtml({
+      prefix: 'td-inline-elev', label: 'Elevation gain',
+      value: initial, activity: activity
+    });
+  }
+  if (typeof window.globalInitTripElevationPicker === 'function') {
+    canvasEl._tdElevationApi = window.globalInitTripElevationPicker('td-inline-elev', {
+      onChange: function () {}, // popover mode — Confirm is authoritative
+      onConfirm: function (m) {
+        var s2 = tdGetState();
+        // 0 is a REAL answer (a flat walk), so it is written as 0 rather than
+        // treated as "unset" — that is what keeps a deliberate flat trip from
+        // reading as blank next time.
+        s2.ascent = (typeof m === 'number' && isFinite(m)) ? m : 0;
+        tdCloseElevationPopover(canvasEl);
+        tdRefreshDetailPillLabels(canvasEl);
+        tdScheduleInspectorRefresh(canvasEl);
+      },
+      onCancel: function () { tdCloseElevationPopover(canvasEl); }
+    }, { initial: initial, activity: activity });
+    host.setAttribute('data-mounted', '1');
+    host.setAttribute('data-activity', activity);
+  }
+};
+
+globalThis.tdSeedInlineElevationPicker = function tdSeedInlineElevationPicker(canvasEl) {
+  var api = canvasEl && canvasEl._tdElevationApi;
+  if (!api || typeof api.setValue !== 'function') return;
+  var st = tdGetState() || {};
+  api.setValue((typeof st.ascent === 'number' && isFinite(st.ascent)) ? st.ascent : 0);
+};
+
 globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;

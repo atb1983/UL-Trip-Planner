@@ -244,15 +244,29 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   }
   if (!root || typeof root.querySelector !== 'function') return;
   var state = tdGetState();
-  var distPill = root.querySelector('#td-distance-pill-val');
-  if (!distPill) return;
   // ONE distance reading for this pill AND the Trip Summary row
   // (tdTripDistanceLabel, form.mjs): the trip's own distance first, then the
   // manual chain. Private copies of that rule are how the two surfaces ended up
   // quoting different kilometres for one trip.
-  var label = (typeof tdTripDistanceLabel === 'function')
-    ? tdTripDistanceLabel(state) : '';
-  distPill.textContent = label || 'No distance set';
+  var distPill = root.querySelector('#td-distance-pill-val');
+  if (distPill) {
+    var label = (typeof tdTripDistanceLabel === 'function')
+      ? tdTripDistanceLabel(state) : '';
+    distPill.textContent = label || 'No distance set';
+  }
+  // The ⛰️ elevation pill is refreshed by the SAME pass, through the same
+  // canvas-resolving rule — it used to be gated behind `if (!distPill) return`,
+  // which would have coupled two unrelated optional fields to each other.
+  var elevPill = root.querySelector('#td-elevation-pill-val');
+  if (elevPill) {
+    var elevLabel = (typeof tdTripAscentLabel === 'function')
+      ? tdTripAscentLabel(state) : '';
+    elevPill.textContent = elevLabel || 'No elevation set';
+  }
+  // The condition strip shares the pass because it reads the SAME state the
+  // pills do: a trip whose activity or duration just changed would otherwise
+  // show pills that no longer describe it.
+  if (typeof tdRefreshDetailConditions === 'function') tdRefreshDetailConditions(root, state);
 };
 
 globalThis.tdSetField = function tdSetField(canvasEl, field, value) {
