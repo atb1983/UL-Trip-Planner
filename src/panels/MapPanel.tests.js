@@ -920,8 +920,9 @@ async function runTests() {
   ] });
   t.assert(plainSlot._innerHTML.indexOf('data-action="gps-trail"') === -1
     && plainSlot._innerHTML.indexOf('data-action="gps-trail-clear"') === -1
+    && plainSlot._innerHTML.indexOf('data-action="export-trail"') === -1
     && plainSlot._innerHTML.indexOf('mp-dev-badge') === -1,
-    'non-dev users never see the GPS trail toggle, clear action, or DEV badge');
+    'non-dev users never see the GPS trail toggle, clear action, trail export, or DEV badge');
   plainWin.MapPanel.unmount();
   // Now a DEV mount: both items render, the toggle carries the badge.
   var trailWin = loadMapPanel({ globalIsUserDeveloper: function () { return true; } });
@@ -939,6 +940,21 @@ async function runTests() {
     'More menu offers the GPS trail toggle with a DEV badge (dev users)');
   t.assert(trailMore.indexOf('data-action="gps-trail-clear"') !== -1,
     'Clear trail action returned to the More menu (Types popover was removed)');
+  // The recorded breadcrumb had no way OUT of the app (plan item E): the
+  // recorder filled td_gps_breadcrumbs and nothing could export it. Same DEV
+  // + editor gate as the recorder — an export offered without one would be a
+  // permanently empty item.
+  var mpSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(trailSlot._innerHTML.indexOf('data-action="export-trail"') !== -1
+    && trailSlot._innerHTML.indexOf('id="mp-more-trail-export"') !== -1,
+    'the More menu exports the recorded GPS trail');
+  t.assert(/case 'export-trail':\s*_exportRecordedTrail\(\);/.test(mpSrc)
+    && /window\.GpsTrail\.exportTrackGpx\(\{ name: _currentRouteForExport\(\)\.name \}\)/.test(mpSrc),
+    'the item dispatches to the GpsTrail engine\'s trail export (no panel-local GPX code)');
+  var trailI18n = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  t.assert(/'panel\.map\.gpsTrailExport': '📍 Export trail'/.test(trailI18n)
+    && /'panel\.map\.gpsTrailExport': '📍 Exportar rastro'/.test(trailI18n),
+    'gpsTrailExport i18n key in EN + ES');
   t.assert(trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') === -1
     && trailSlot._innerHTML.indexOf('mp-overlay-pill') === -1,
     'the Types filter pill + popover are fully removed from the header');

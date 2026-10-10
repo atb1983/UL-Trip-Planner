@@ -11,9 +11,13 @@
  *   - isOffTrail: distance-from-route threshold check.
  *   - trailStats: totals over a fix list (distance traveled, max deviation,
  *     on-route fraction).
+ *   - buildTrackGpx / exportTrackGpx: the recorded trail as a GPX track (the
+ *     export was the missing half — the document is written by the shared
+ *     mapLeaflet builder, the same one the route export uses).
  *
  * The map rendering + recording control live in mapLeaflet / MapPanel; this
- * module owns the math and the storage so both are testable in plain Node.
+ * module owns the math, the storage and the export so all three are testable
+ * in plain Node.
  * Exposed as ESM named exports AND `window.GpsTrail` (classic bridge, same
  * pattern as BarometricTrend).
  */
@@ -298,9 +302,97 @@ function clearFixes() {
   _write([]);
 }
 
+// ── Recorded-track export (GPX) ───────────────────────────────────────
+// The EXPORT half of the recorder: a recorded trail could be drawn on the map
+// but not taken out of the app. The document is written by the shared
+// mapLeaflet builder — the SAME one the route export uses — so a recorded track
+// and a planned route leave in one format, from one place. Reached from the map
+// More menu and the Active Trip wrap-up export hub (which only ask this module,
+// the owner of td_gps_breadcrumbs, whether a trail exists).
+var MAX_EXPORT_FIXES = 10000;
+
+/** i18n through the app bridge; falls back to English (no dialog dependency). */
+function _t(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+  } catch (_) { /* fall through */ }
+  return fallback || key;
+}
+
+function _toast(msg, type) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(msg, type || 'info');
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+function _mapLeaflet() {
+  return (typeof window !== 'undefined' && window.mapLeaflet) || null;
+}
+
+/**
+ * GPX document name for a recorded trail: "<trip> — recorded trail". The
+ * `{name}` substitution happens here because the dict lookup does not
+ * interpolate, and the trip's own noun must survive translation.
+ */
+function recordedTrackName(name) {
+  if (!name) return _t('panel.map.gpsTrailExportDefaultName', 'Recorded trail');
+  return String(_t('panel.map.gpsTrailExportName', '{name} — recorded trail'))
+    .replace('{name}', String(name));
+}
+
+/**
+ * The recorded trail as a GPX document, or null when nothing was recorded.
+ * opts: { name?, fixes? } — `fixes` defaults to the stored trail. Passed to
+ * the builder as `track` (not `waypoints`): the breadcrumb IS the geometry, so
+ * buildGpx writes one <trkpt> per fix. Only the newest MAX_EXPORT_FIXES are
+ * written so a long trip still yields a file a GPS device can open.
+ */
+function buildTrackGpx(opts) {
+  opts = opts || {};
+  var m = _mapLeaflet();
+  if (!m || typeof m.buildGpx !== 'function') return null;
+  var fixes = Array.isArray(opts.fixes) ? opts.fixes : getFixes();
+  if (!fixes.length) return null;
+  var track = fixes.length > MAX_EXPORT_FIXES
+    ? fixes.slice(fixes.length - MAX_EXPORT_FIXES) : fixes;
+  return m.buildGpx({ name: recordedTrackName(opts.name), track: track });
+}
+
+/**
+ * Build + download the recorded trail. Returns true when bytes were handed
+ * over; an empty trail is refused with an honest toast rather than written as
+ * an empty (or "null") file.
+ */
+function exportTrackGpx(opts) {
+  opts = opts || {};
+  if (!getFixes().length) {
+    _toast(_t('panel.map.gpsTrailExportEmpty', 'No recorded trail to export'), 'warn');
+    return false;
+  }
+  var gpx = buildTrackGpx(opts);
+  var m = _mapLeaflet();
+  if (!gpx || !m || typeof m.downloadTextFile !== 'function') {
+    _toast(_t('panel.map.gpsTrailExportUnavailable', 'Trail export unavailable. Please update the app.'), 'warn');
+    return false;
+  }
+  var slug = String(opts.name || 'recorded-track').replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '').toLowerCase() || 'recorded-track';
+  m.downloadTextFile({ filename: slug + '-recorded.gpx', text: gpx });
+  _toast(_t('panel.map.gpsTrailExported', '📍 Recorded trail exported'), 'success');
+  return true;
+}
+
 var GpsTrail = {
   STORAGE_KEY: STORAGE_KEY,
   MAX_FIXES: MAX_FIXES,
+  MAX_EXPORT_FIXES: MAX_EXPORT_FIXES,
+  buildTrackGpx: buildTrackGpx,
+  exportTrackGpx: exportTrackGpx,
+  recordedTrackName: recordedTrackName,
   MIN_DIST_M: MIN_DIST_M,
   MIN_MS: MIN_MS,
   haversineM: haversineM,
@@ -333,4 +425,6 @@ export {
   appendFix,
   getFixes,
   clearFixes,
+  buildTrackGpx,
+  exportTrackGpx,
 };

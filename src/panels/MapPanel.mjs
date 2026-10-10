@@ -1834,6 +1834,10 @@ import {
       // open-elsewhere links, which read.
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
+      // The recorded breadcrumb as a GPX track. Same DEV+editor gate as the
+      // recorder above it: only that toggle puts fixes in td_gps_breadcrumbs,
+      // so an export offered without it would be a permanently empty item.
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport">📍 Export trail</div>' : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
       // Divider between the route-owning actions and the "open elsewhere"
@@ -5576,6 +5580,9 @@ import {
         case 'gps-trail-clear':
           _clearGpsTrailAction();
           break;
+        case 'export-trail':
+          _exportRecordedTrail();
+          break;
       }
     }
 
@@ -5695,6 +5702,20 @@ import {
       if (typeof window.globalShowToast === 'function') {
         window.globalShowToast(_t('panel.map.gpsTrailCleared', '🧹 GPS trail cleared'), 'info');
       }
+    }
+
+    // More → 📍 Export trail: the recorded breadcrumb as a GPX track. The
+    // document + download live in the GpsTrail engine (the owner of
+    // td_gps_breadcrumbs, and the same call the Active Trip wrap-up hub makes),
+    // so this panel only supplies the route's own name and never touches the
+    // GPX format itself.
+    function _exportRecordedTrail() {
+      if (typeof window === 'undefined' || !window.GpsTrail
+          || typeof window.GpsTrail.exportTrackGpx !== 'function') {
+        _toast(_t('panel.map.gpsTrailExportUnavailable', 'Trail export unavailable. Please update the app.'), 'warn');
+        return;
+      }
+      window.GpsTrail.exportTrackGpx({ name: _currentRouteForExport().name });
     }
 
     function _setTrailToggleItem(hostEl, on) {

@@ -1279,6 +1279,11 @@ var AT_HERO_TEMPLATE = `
           <span class="at-wrap-export-txt" data-i18n="wrapHub.export.gpx">GPX Track</span>
           <em class="at-wrap-export-sub" data-i18n="wrapHub.export.gpxSub">Route waypoints for GPS / navigation</em>
         </button>
+        <button type="button" class="at-wrap-export-item at-wrap-export-item-hidden" data-at-wrap-export="trail" role="menuitem" id="at-wrap-export-trail">
+          <span class="at-wrap-export-ico" aria-hidden="true">🥾</span>
+          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.trail">Recorded Track</span>
+          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.trailSub">Your recorded GPS breadcrumb as GPX</em>
+        </button>
         <button type="button" class="at-wrap-export-item" data-at-wrap-export="card" role="menuitem">
           <span class="at-wrap-export-ico" aria-hidden="true">🖼️</span>
           <span class="at-wrap-export-txt" data-i18n="wrapHub.export.card">Social Card</span>
@@ -8220,6 +8225,21 @@ function atWrapHasRoute() {
   return atWrapTripRouteWaypoints().length > 0;
 }
 
+// Recorded GPS breadcrumbs (the map's 📍 GPS trail recorder fills the one
+// store `td_gps_breadcrumbs`, owned by js/gps-trail.mjs). The wrap-up hub only
+// asks WHETHER a trail exists — the GPX itself is built and downloaded by that
+// engine — so the menu never offers an export with nothing in it.
+function atRecordedTrailCount() {
+  try {
+    if (typeof window !== 'undefined' && window.GpsTrail &&
+        typeof window.GpsTrail.getFixes === 'function') {
+      var fixes = window.GpsTrail.getFixes();
+      return Array.isArray(fixes) ? fixes.length : 0;
+    }
+  } catch (_) {}
+  return 0;
+}
+
 // Earned / total milestone counts from the canonical AchievementRepository
 // (defensive: no repo in a test sandbox / pre-load → 0 / 0).
 function atWrapMilestoneStats() {
@@ -8391,6 +8411,17 @@ function atHydrateWrapHub(canvas) {
       gpxExportItem.classList.add('at-wrap-export-item-hidden');
     }
   }
+  // Recorded Track — the SAME capability rule (offer it only when there is
+  // something to export). The trail deliberately outlives the route: a hike
+  // recorded without a planned route still exports its breadcrumb.
+  var trailExportItem = wrapHub.querySelector('#at-wrap-export-trail');
+  if (trailExportItem) {
+    if (atRecordedTrailCount() > 0) {
+      trailExportItem.classList.remove('at-wrap-export-item-hidden');
+    } else {
+      trailExportItem.classList.add('at-wrap-export-item-hidden');
+    }
+  }
   readyCount++;
   // "tasks done" (user request): the old "N / M Ready" didn't say WHICH
   // cards were ready — the per-card ✓ badges now answer that, and this
@@ -8533,6 +8564,27 @@ function atWireWrapHub(canvas) {
     }
   }
 
+  // Recorded Track — the breadcrumb the map's GPS recorder captured during
+  // the trip. The document + the download live in the GpsTrail engine (the
+  // owner of td_gps_breadcrumbs, and the same call the map's ⋮ menu makes), so
+  // this only supplies the subject: the file is named after the trip this hub
+  // is showing. Hidden by atHydrateWrapHub when no trail was recorded, so this
+  // fires only on a trail that exists (or on the rare
+  // clear-between-render-and-click race, which the engine reports honestly).
+  function _wrapExportTrail() {
+    try {
+      var gt = (typeof window !== 'undefined') ? window.GpsTrail : null;
+      if (!gt || typeof gt.exportTrackGpx !== 'function') {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_atT('wrapHub.export.trailUnavailable', 'Trail export unavailable. Please update the app.'), 'warn');
+        }
+        return;
+      }
+      var trip = atResolveTripSummaryDraft() || {};
+      gt.exportTrackGpx({ name: trip.name || trip.title || trip.tripName || trip.origin || '' });
+    } catch (_) {}
+  }
+
   // Social Card — a shareable PNG summary image drawn to a canvas (no
   // external screenshot dependency). Trip name, emoji, and the key stats
   // are painted onto a branded card and downloaded as "<trip>-card.png".
@@ -8644,6 +8696,7 @@ function atWireWrapHub(canvas) {
             var kind = item.getAttribute('data-at-wrap-export');
             if (kind === 'pdf') _wrapExportPdf(ev);
             else if (kind === 'gpx') _wrapExportGpx();
+            else if (kind === 'trail') _wrapExportTrail();
             else if (kind === 'card') _wrapExportCard();
           });
         })(exportItems[ei]);
