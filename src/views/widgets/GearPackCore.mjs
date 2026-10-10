@@ -3300,7 +3300,18 @@ function _scanTripTemps(dayArr, draft) {
   // honest "~N g" estimate and whether the layer is worn or carried so the
   // missing row reads like a real pack row (user report: missing rows showed
   // neither grams nor worn/carry).
-  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+  // `insulation` (the Clothing STATIC layer: fleece / puffy / midlayer / camp
+  // layer) is deliberately NOT in this table (user request: "STATIC clothing
+  // should be marked as CARRY by default"). It used to be, so every garment
+  // the engine files as the static role defaulted to Worn and the pack's base
+  // weight described a jacket as if it were on the user's back. Static
+  // clothing is the layer you add when you stop, which is exactly a thing you
+  // CARRY; a row that should ride on the body still says so — the stored
+  // `td_gear_worn_state` choice or the item's own `weightType` are both read
+  // BEFORE this table (`_countsAs` / `_rowCountsAs`), so the default moves and
+  // the overrides do not. The engine's name vocabulary agrees: `wornRoleByName`
+  // answers only for socks / shoes / gloves.
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, shell: 1, accessory: 1 };
 
   // THE ESTIMATE IS ASKED OF THE ENGINE. This module used to carry its own
   // `TYPICAL_LAYER_WEIGHTS` — a 31-key duplicate of `GearKit`'s
@@ -3810,8 +3821,14 @@ function _scanTripTemps(dayArr, draft) {
   // written to end.
 
   /** Layer classes that are WORN whatever the item is called — a shell is worn
-   *  because of what it is, not what it says. */
-  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+   *  because of what it is, not what it says.
+   *
+   *  `insulation` (Clothing's STATIC layer) is NOT here: static clothing
+   *  defaults to CARRY (user request), so the default matches what the layer
+   *  is for — the thing you add when you stop. An explicit stored choice or the
+   *  item's own `weightType` still wins, because both are read before this
+   *  table. */
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, shell: 1, accessory: 1 };
 
   /** Is this layer a WORN one? `WORN_LAYER_CLS` alone was not enough, and the
    *  NAME is asked first: the engine's role vocabulary ("Wool Socks for Trail

@@ -4503,21 +4503,34 @@ async function runTests() {
     const staticOpen = staticName ? openTagFor(html, 'data-gp-missing', staticName) : '';
     t.assert(!!staticName,
       'the overnight at 0 °C really does render a Static (insulation) recommendation row — not vacuous');
-    t.assert(/class="gp-item[^"]*\bis-worn\b/.test(staticOpen),
-      'a NOT-IN-CLOSET Static recommendation carries is-worn on the ROW (it never did, whatever the item)');
+    // INVERTED DELIBERATELY: Static clothing is now CARRY by default (user
+    // request: "STATIC clothing should be marked as CARRY by default"), so a
+    // Static recommendation must NOT be painted worn. What has not changed is
+    // that the row carries exactly ONE Counts-As and the pill states it — the
+    // bug this group was written for was the row and the pill disagreeing.
+    t.assert(!/class="gp-item[^"]*\bis-worn\b/.test(staticOpen),
+      'a NOT-IN-CLOSET Static recommendation is CARRY by default (not is-worn)');
     t.assert(staticOpen.indexOf('gp-item-missing') !== -1,
       '…without losing its NOT-IN-CLOSET tint — the row class keeps BOTH facts');
-    t.assert(html.indexOf('Counts As: Worn — click to change') !== -1,
-      '…and the pill still states the Worn Counts-As it always did (one answer, two surfaces)');
+    // Read the pill INSIDE this row's own slice — a document-wide string match
+    // would be satisfied by any other carried row on the page.
+    const staticRowAt = html.indexOf('data-gp-missing="' + staticName + '"');
+    const staticSlice = staticRowAt === -1 ? '' : html.slice(staticRowAt, staticRowAt + 1500);
+    const pillAt = staticSlice.indexOf('Counts As:');
+    const pillTitle = pillAt === -1 ? '(no Counts-As pill in this row)' : staticSlice.slice(pillAt, pillAt + 40);
+    t.assert(pillTitle.indexOf('Counts As: Carried in pack') === 0,
+      '…and the pill states the carry Counts-As the row was painted with (got: ' + pillTitle + ')');
 
     // The pill is the user's override channel and it still wins: an explicit
-    // Carry is a STORED choice, and a stored choice outranks the layer guess.
-    sb.storage['td_gear_worn_state'] = JSON.stringify({ [staticName]: 'carry' });
+    // Worn is a STORED choice, and a stored choice outranks the default — this
+    // is now the direction that proves something: the layer says carry, the user
+    // says worn, and the row must follow the user.
+    sb.storage['td_gear_worn_state'] = JSON.stringify({ [staticName]: 'worn' });
     const slot2 = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot2);
     const forcedOpen = openTagFor(slot2._innerHTML, 'data-gp-missing', staticName);
-    t.assert(forcedOpen !== '' && !/\bis-worn\b/.test(forcedOpen),
-      'an explicit Carry override is honoured on a recommendation row too — the row follows the pill, not the layer');
+    t.assert(forcedOpen !== '' && /\bis-worn\b/.test(forcedOpen),
+      'an explicit Worn override is honoured on a Static recommendation row — the row follows the pill, not the layer');
   });
 
   // The counter and the list are the same collection — the bug this pins
@@ -16084,10 +16097,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(blind.carryWt === 940,
       'the service alone still counts every declared-nothing item as carry (450+150+40+240+60)');
     const through = GLC.computePackWeightSummary(rows, packed, { resolveCountsAs: sb.sandbox._rowCountsAs });
-    t.assert(through.wornWt === 640,
-      'routed through the pack classifier, the three garments (450+150+40) are WORN weight');
+    // Static clothing is CARRY by default now (user request), so the puffy is
+    // bucketed as carried while the garments that are still worn (an Active
+    // layer and socks — both answered by the engine's name vocabulary and by
+    // `WORN_LAYER_CLS`) stay worn. The classifier did not change; one layer's
+    // default did.
+    t.assert(through.wornWt === 190,
+      'routed through the pack classifier, the Active layer and the socks (150+40) are WORN weight (got ' + through.wornWt + ')');
     t.assert(through.consWt === 240, 'the meal is consumed either way');
-    t.assert(through.carryWt === 60, 'only the stakes are left in carry');
+    t.assert(through.carryWt === 510,
+      'the Static puffy plus the stakes (450+60) are carry — nothing is left silently unaccounted (got ' + through.carryWt + ')');
     t.assert(through.totalWt === blind.totalWt,
       'and no weight is lost or invented — this was a bucketing defect, never a total');
 
@@ -16111,11 +16130,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       ['Tarp', 700], ['Solar Panel', 600], ['Groundsheet', 300],
       ['Stove', 120], ['Water Filter', 90], ['First Aid Kit', 90], ['Titanium Stakes', 60],
     ];
-    const wornRows = [['Expedition Down Parka', 1000], ['Merino Base', 150]];
+    // The worn rows must be garments that are STILL worn under the current
+    // default: a Static garment is carry now, so a fixture built on one could
+    // not tell a filter that skips worn rows from one that does not — the
+    // heaviest row has to be genuinely worn for the check to mean anything.
+    const wornRows = [['Merino Base Layer', 1000], ['Ankle Liner Socks', 40]];
     const advRows = [
       ...carryRows.map(([name, weight]) => ({ name, weight, category: 'X' })),
       ...wornRows.map(([name, weight]) => ({
-        name, weight, category: 'Clothing', subcategory: 'Clothing 🧥>Static',
+        name, weight, category: 'Clothing',
+        subcategory: name === 'Ankle Liner Socks' ? 'Clothing 🧥>Socks' : 'Clothing 🧥>Active Layer',
       })),
     ];
     const advPacked = {};
@@ -16124,16 +16148,18 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(advSum.carryWt > 4500,
       'precondition (a): carried weight exceeds the 4.5 kg base target, so the '
         + 'heaviest-carry advice can render (got ' + advSum.carryWt + ' g)');
-    t.assert(advRows.reduce((m, r) => (r.weight > m.weight ? r : m)).name === 'Expedition Down Parka',
-      'precondition (b): the heaviest row in the list is the WORN parka');
+    t.assert(advRows.reduce((m, r) => (r.weight > m.weight ? r : m)).name === 'Merino Base Layer',
+      'precondition (b): the heaviest row in the list is a WORN garment');
 
     const advisory = sb.sandbox._buildBackpackAdvisory(advRows, advPacked);
     t.assert(advisory.indexOf('Heaviest carry:') !== -1,
       'the heaviest-carry advice actually rendered (the fixture reached it)');
-    t.assert(advisory.indexOf('Expedition Down Parka') === -1,
+    // ONE assertion here, where the old fixture needed two: both garments used
+    // to be interchangeable worn rows, so the same check ran twice. The
+    // "declares nothing and is worn" case is the socks row, and the summary
+    // assertions above already prove it buckets as worn.
+    t.assert(advisory.indexOf('Merino Base Layer') === -1,
       '…and it never names a WORN garment as the thing to swap out');
-    t.assert(advisory.indexOf('Merino Base') === -1,
-      '…nor any other garment that declares nothing but is worn');
     t.assert(advisory.indexOf('>Tent<') !== -1 || advisory.indexOf('Tent') !== -1,
       '…and still names the heaviest thing genuinely IN the sack');
   });
