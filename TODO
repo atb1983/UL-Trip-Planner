@@ -169,3 +169,7 @@ In scope: anything from the evolve/jf/jf-doc-gen PR that this branch must close
 **Commit message:** `fix(gear): recommend sunglasses under UV and stop pet sleep pad on day trips`.
 
 Co-Authored-By: Solar Pro4 <solar-pro4@upstage.ai>
+
+### Prior TODO
+
+This session's edits lifted only the two items that landed in this commit into "Done this session" and removed them from the in-progress list. The prior TODO's item block stays intact: the PR-18 item is still commented-out there, and the STATIC line is annotated as done in this session's commit 492198e9.
