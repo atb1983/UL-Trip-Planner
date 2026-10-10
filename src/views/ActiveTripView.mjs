@@ -15259,7 +15259,39 @@ if (typeof window !== 'undefined') {
         if (cs.completedAt) report.completedAt = cs.completedAt;
       }
     } catch (_) {}
-    try { report.journal = atReadJournalNotes(); } catch (_) {}
+    // C7: the report's journal is the FULL structured journal, not just the
+    // quick-notes list. This report is the plain-report fallback — the branch
+    // that runs when the composed trip-pack bridge is missing — and it used to
+    // carry only the Latest Note entries, so a multi-day trip exported a PDF
+    // with none of its day moments, ratings or reflections. The payload is the
+    // ONE the composed pack itself builds (`_jfJournalPdfPayload`, exposed as a
+    // bridge by the journal widget), so the fallback pages and the composed
+    // pages can never disagree about the journal. The quick notes are the
+    // user's own words and ride along under their own key, never dropped.
+    try {
+      var _jState = null;
+      if (typeof window !== 'undefined' && window.JournalService &&
+          typeof window.JournalService.readJournalState === 'function') {
+        _jState = window.JournalService.readJournalState();
+      } else if (typeof window !== 'undefined' && window.localStorage) {
+        var _jRaw = window.localStorage.getItem(AT_JOURNAL_KEY);
+        if (_jRaw) _jState = JSON.parse(_jRaw);
+      }
+      if (_jState && typeof _jState === 'object' && !Array.isArray(_jState) &&
+          typeof window._jfJournalPdfPayload === 'function') {
+        var _jPayload = window._jfJournalPdfPayload(_jState, draft);
+        if (_jPayload && typeof _jPayload === 'object') {
+          _jPayload.quickNotes = atReadJournalNotes();
+          report.journal = _jPayload;
+        } else {
+          report.journal = atReadJournalNotes();
+        }
+      } else {
+        report.journal = atReadJournalNotes();
+      }
+    } catch (_) {
+      try { report.journal = atReadJournalNotes(); } catch (_) {}
+    }
     try {
       if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
         var rawGear = window.appDataStore.getGearList();

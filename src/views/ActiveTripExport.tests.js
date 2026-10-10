@@ -169,6 +169,72 @@ group('atBuildExportReport: pitch only when the guide was shown', (t) => {
   t.assert(reportB && reportB.pitch && reportB.pitch.score === 90, 'live export includes pitch once the guide is shown');
 });
 
+// ── C7: the plain-report fallback carries the FULL structured journal ─────
+group('atBuildExportReport: the report journal is the structured journal, not just quick notes', (t) => {
+  const draft = { origin: 'Yosemite', originName: 'Yosemite', activity: 'hike', durationDays: 2, intensity: 'mod' };
+  const journalState = {
+    tripName: 'Ridge Traverse',
+    days: { D0: { moments: [{ text: 'Summit at dawn' }], notes: 'Cold night' } },
+  };
+
+  // (a) With the journal widget's payload bridge present, the report carries
+  //     the SAME payload the composed pack builds, plus the quick notes.
+  const sb = buildSandbox({
+    __lsStore: {
+      td_shell_designer_draft: JSON.stringify(draft),
+      td_active_trip_journal: JSON.stringify(journalState),
+      td_active_trip_journal_notes: JSON.stringify([{ text: 'saw a fox' }]),
+    },
+    JournalService: { readJournalState: function () { return journalState; } },
+    _jfJournalPdfPayload: function (state, trip) {
+      return {
+        tripName: state.tripName,
+        days: [{ title: 'Day 1', moments: (state.days.D0 && state.days.D0.moments) || [], notes: state.days.D0.notes }],
+        origin: trip && trip.origin,
+      };
+    },
+  });
+  const report = sb.window.atBuildExportReport();
+  t.assert(report && report.journal && typeof report.journal === 'object' && !Array.isArray(report.journal),
+    'the report journal is the structured payload, not the quick-notes array');
+  t.assert(report.journal && report.journal.tripName === 'Ridge Traverse', 'the payload carries the journal name');
+  t.assert(report.journal && Array.isArray(report.journal.days) && report.journal.days.length === 1
+    && report.journal.days[0].moments[0].text === 'Summit at dawn',
+    'the fallback page carries the day moments (they used to be absent from the plain report)');
+  t.assert(report.journal && Array.isArray(report.journal.quickNotes)
+    && report.journal.quickNotes[0].text === 'saw a fox',
+    'the quick notes ride along under their own key — the user\u2019s own words are never dropped');
+
+  // (b) No payload bridge (journal widget never loaded) → the previous
+  //     behaviour stands rather than throwing.
+  const sb2 = buildSandbox({
+    __lsStore: {
+      td_shell_designer_draft: JSON.stringify(draft),
+      td_active_trip_journal_notes: JSON.stringify([{ text: 'solo note' }]),
+    },
+  });
+  const report2 = sb2.window.atBuildExportReport();
+  t.assert(Array.isArray(report2.journal) && report2.journal[0].text === 'solo note',
+    'without the bridge the report journal degrades to the quick-notes list');
+
+  // (c) A corrupt journal key must not break the report.
+  const sb3 = buildSandbox({
+    __lsStore: {
+      td_shell_designer_draft: JSON.stringify(draft),
+      td_active_trip_journal: '{not json',
+      td_active_trip_journal_notes: JSON.stringify([{ text: 'kept' }]),
+    },
+    JournalService: { readJournalState: function () { throw new Error('boom'); } },
+    _jfJournalPdfPayload: function () { return { days: [] }; },
+  });
+  let threw = null;
+  let report3 = null;
+  try { report3 = sb3.window.atBuildExportReport(); } catch (e) { threw = e; }
+  t.assert(threw === null, 'a throwing journal service does not break the export report');
+  t.assert(report3 && Array.isArray(report3.journal) && report3.journal[0].text === 'kept',
+    'a failed journal read falls back to the quick notes');
+});
+
 // ── The Export PDF subject (user report: "active trip -> export PDF it is
 // showing data and a trip from older trips! instead of the active trip") ────
 // globalDownloadTripSummary (src/utils/GlobalPdf.html) composes the report
