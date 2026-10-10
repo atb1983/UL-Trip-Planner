@@ -2449,6 +2449,92 @@ function _scanTripTemps(dayArr, draft) {
   // absent key is not user data - a user who has ever picked a mode is
   // unaffected on every device. The legacy `'balanced'` spelling still resolves
   // to `'recommended'`, because a STORED value is a choice whatever its spelling.
+
+  // ── Manual-mode packing template (PR-C) ─────────────────────────────────
+  // One owner for the two template keys, same rule as the rest of the pack's
+  // persistence: no surface reads or writes `td_gear_pack_template` or
+  // `td_gear_pack_template_autoload` directly. The template is a saved MANUAL
+  // checklist (names only) that can auto-load the next time the user enters
+  // manual mode. Names only, never packed state — a fresh trip packs fresh.
+  var GP_TEMPLATE_KEY = 'td_gear_pack_template';
+  var GP_TEMPLATE_AUTOLOAD_KEY = 'td_gear_pack_template_autoload';
+
+  // Return the saved template as an array of checklist names, or [] when there
+  // is none / it is malformed. Stored as a JSON array of item names (the same
+  // identifiers written by _checklistKeyFor), so a reload can re-create each
+  // row through the owner seam without re-deriving a spelling.
+  function _readGearPackTemplate() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GP_TEMPLATE_KEY);
+      if (raw === null || raw === undefined || raw === '') return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (n) { return typeof n === 'string' && n.length > 0; });
+    } catch (_) { return []; }
+  }
+
+  // Persist the current manual checklist as the saved template (names only).
+  // The input is the checklist map the pack already owns; the saved value is
+  // the ordered list of present keys, not their packed state.
+  function _writeGearPackTemplate(checklistMap) {
+    var names = _templateNamesFromChecklist(checklistMap);
+    try { if (window.localStorage) window.localStorage.setItem(GP_TEMPLATE_KEY, JSON.stringify(names)); } catch (_) {}
+  }
+
+  // The ordered list of present checklist keys (normalized spelling as stored),
+  // used by both the Save Template write and the autoload reader.
+  function _templateNamesFromChecklist(checklistMap) {
+    var out = [];
+    var map = checklistMap || {};
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      var norm = _normGearName(k);
+      if (!norm) continue;
+      out.push(k);
+    }
+    return out;
+  }
+
+  // Read the "load this template next time I enter manual" flag. Absent or
+  // unrecognised means yes (the default the plan specifies).
+  function _readGearPackTemplateAutoload() {
+    try {
+      var v = window.localStorage && window.localStorage.getItem(GP_TEMPLATE_AUTOLOAD_KEY);
+      return v === '0' ? false : true;
+    } catch (_) { return true; }
+  }
+
+  // Write the autoload preference. Only '0' and '1' are persisted; anything
+  // else is ignored rather than normalised into a third state.
+  function _writeGearPackTemplateAutoload(on) {
+    var v = on === true || on === '1' ? '1' : (on === false || on === '0' ? '0' : null);
+    if (v === null) return;
+    try { if (window.localStorage) window.localStorage.setItem(GP_TEMPLATE_AUTOLOAD_KEY, v); } catch (_) {}
+  }
+
+  // Apply a saved template into the live checklist through the owner seam. Each
+  // name is written with _checklistKeyFor so the pack keeps one spelling per
+  // item; a name that already exists is left untouched (presence, not overwriting
+  // the user's current tick state). Returns the number of names that became new
+  // checklist entries.
+  function _applyGearPackTemplate(checklistMap) {
+    var template = _readGearPackTemplate();
+    if (!template.length) return 0;
+    var added = 0;
+    for (var i = 0; i < template.length; i++) {
+      var name = template[i];
+      if (!name) continue;
+      var key = _checklistKeyFor(checklistMap, name);
+      if (!key) continue;
+      if (Object.prototype.hasOwnProperty.call(checklistMap, key)) continue;
+      checklistMap[key] = false;
+      added++;
+    }
+    return added;
+  }
+
   function _gearMode() {
     var mode = 'manual';
     try {
@@ -5967,4 +6053,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
