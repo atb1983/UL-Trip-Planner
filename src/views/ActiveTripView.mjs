@@ -10815,24 +10815,44 @@ function atHydrateChipsHint(canvas, draft) {
 // These helpers deliberately read the existing Gear Pack and Journal
 // persistence seams. They are status shortcuts only: no tool interaction
 // changes tripState or the three-phase roadmap.
+// The ONE read of the structured journal behind the hero Journal chip. The
+// chip's entry count and its completion % are two halves of one claim ("N
+// moments · P%" describes the structured log), so both are read here in a
+// single pass and derived from the SAME state (audit C1: the count used to
+// prefer the quick-notes list — a separate key the completion model never
+// saw — so the chip could read "3 moments · 5%"). Returns null when the
+// service is unavailable (older bundle / pre-load race).
+function _atJournalRead() {
+  try {
+    var svc = window.JournalService;
+    if (!(svc && typeof svc.readJournalState === 'function')) return null;
+    var state = svc.readJournalState() || {};
+    var days = state.days && typeof state.days === 'object' ? state.days : {};
+    var count = 0;
+    for (var dayKey in days) {
+      if (!Object.prototype.hasOwnProperty.call(days, dayKey)) continue;
+      var day = days[dayKey] || {};
+      if (Array.isArray(day.moments)) count += day.moments.length;
+      if (typeof day.notes === 'string' && day.notes.trim()) count++;
+    }
+    var pct = null;
+    if (typeof svc.journalCompletion === 'function') {
+      var enabled = (typeof window.atIsPluginEnabled === 'function')
+        ? window.atIsPluginEnabled
+        : function () { return true; };
+      var completion = svc.journalCompletion(state, enabled);
+      pct = completion ? completion.pct : null;
+    }
+    return { count: count, pct: pct };
+  } catch (_) { return null; }
+}
+
 function atJournalEntryCount() {
+  var read = _atJournalRead();
+  if (read && read.count > 0) return read.count;
   var notes = atReadJournalNotes();
   if (Array.isArray(notes) && notes.length) return notes.length;
-  try {
-    if (window.JournalService && typeof window.JournalService.readJournalState === 'function') {
-      var state = window.JournalService.readJournalState() || {};
-      var days = state.days && typeof state.days === 'object' ? state.days : {};
-      var count = 0;
-      for (var dayKey in days) {
-        if (!Object.prototype.hasOwnProperty.call(days, dayKey)) continue;
-        var day = days[dayKey] || {};
-        if (Array.isArray(day.moments)) count += day.moments.length;
-        if (typeof day.notes === 'string' && day.notes.trim()) count++;
-      }
-      return count;
-    }
-  } catch (_) {}
-  return 0;
+  return read ? read.count : 0;
 }
 
 // Journal completion % across the trip's journal days (user request): the
@@ -10845,17 +10865,12 @@ function atJournalEntryCount() {
 // logged (audit 2026-09 J3). Returns null when there is no journal state / no
 // days, so callers can fall back to count-only text.
 function atJournalCompletionPct() {
-  try {
-    var svc = window.JournalService;
-    if (!(svc && typeof svc.readJournalState === 'function')) return null;
-    var state = svc.readJournalState() || {};
-    if (typeof svc.journalCompletion !== 'function') return null;
-    var enabled = (typeof window.atIsPluginEnabled === 'function')
-      ? window.atIsPluginEnabled
-      : function () { return true; };
-    var completion = svc.journalCompletion(state, enabled);
-    return completion ? completion.pct : null;
-  } catch (_) { return null; }
+  var read = _atJournalRead();
+  // The % is withheld unless the count above IS the structured one: when the
+  // chip fell back to the quick-notes list (a day-less key), a completion %
+  // would be a claim about a record those notes are not part of.
+  if (!read || !read.count) return null;
+  return read.pct;
 }
 
 // Combined hero chip status line: moment count + completion %. Kept in one
@@ -13673,6 +13688,18 @@ function atClearPitchGuideShown() {
 function atComposeArchiveEntry(draftOrEntry, result) {
   try {
     var logEntry = null;
+    // C5: the user's LIVE name for this trip — typed on the designer's "Name
+    // this trip" field (never the auto-generated placeholder). The journal
+    // embed further down yields to it: the journal's own tripName is a
+    // snapshot taken when the journal first hydrated (often auto-seeded from an
+    // EARLIER draft), so letting it win renamed a trip the user had just named
+    // — the archived title disagreed with the hero they were looking at.
+    var _liveUserName = '';
+    if (!(arguments.length < 2 && !!(draftOrEntry && draftOrEntry.missionParams)) &&
+        draftOrEntry && typeof draftOrEntry === 'object' &&
+        draftOrEntry.tripName && !draftOrEntry.tripNameAuto) {
+      _liveUserName = String(draftOrEntry.tripName);
+    }
     // A single object that already carries missionParams = pre-built
     // JournalView log entry → use it VERBATIM so the legacy rich fields
     // (title/desc/ratings/notes) and its timestamp survive. Two-arg calls
@@ -13760,11 +13787,11 @@ function atComposeArchiveEntry(draftOrEntry, result) {
             logEntry.days = jState.days;
           }
           logEntry.journal = jState;
-          // The user's own trip name (journal tripName) is authoritative for
-          // display: it overrides the origin-derived fallback title so Trip
-          // History / Trip Details / a future PDF export show the name the
-          // user gave the trip, not the origin town.
-          if (jState.tripName) { logEntry.title = jState.tripName; logEntry.name = jState.tripName; }
+          // The journal's tripName is a FALLBACK, not an override (C5): it is
+          // the name the journal was hydrated with, so it stands in for the
+          // origin-derived placeholder — but a name the user has typed on the
+          // live draft outranks it (see _liveUserName above).
+          if (jState.tripName && !_liveUserName) { logEntry.title = jState.tripName; logEntry.name = jState.tripName; }
           if (jState.tripPhotoUrl && !logEntry.photoUrl && !logEntry.coverPhoto) logEntry.photoUrl = jState.tripPhotoUrl;
           if (jState.tripDesc && !logEntry.desc) logEntry.desc = jState.tripDesc;
         }

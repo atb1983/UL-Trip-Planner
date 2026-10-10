@@ -15189,8 +15189,30 @@ tester.group('Group 41-E — hero Journal chip: one line, state in the accessibl
   sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
   tester.assert(cap3.journalStatus === undefined,
     'with journal state: still one line (got: ' + cap3.journalStatus + ')');
-  tester.assert(String(cap3.journalAria || '').indexOf('2 moments · 50%') !== -1,
-    'aria-label mirrors the visible count + completion %');
+  // C1: the count is the STRUCTURED journal's count, not the quick-notes list —
+  // the two halves of "N moments · P%" must describe the same record. Two quick
+  // notes + one structured moment now reads "1 moment · 50%" (it used to read
+  // "2 moments · 50%", a count the completion model had never seen).
+  tester.assert(String(cap3.journalAria || '').indexOf('1 moment · 50%') !== -1,
+    'aria-label mirrors one structured count + completion % (got: ' + cap3.journalAria + ')');
+  tester.assert(String(cap3.journalAria || '').indexOf('2 moments') === -1,
+    'the quick-notes count no longer leaks into the chip when the journal has content');
+
+  // 3b. The % is WITHHELD when the count had to fall back to the day-less
+  //     quick notes: a completion number there would be a claim about a record
+  //     those notes are not part of.
+  const cap3b = {};
+  const sb3b = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb3b.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb3b.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  sb3b.window.JournalService = {
+    readJournalState: function () { return { days: { D0: {} } }; },
+    journalCompletion: function () { return { done: 0, total: 10, pct: 0 }; },
+  };
+  sb3b.window.atHydrateHeroTools(makeJournalCanvas(cap3b));
+  tester.assert(String(cap3b.journalAria || '').indexOf('2 moments') !== -1
+    && String(cap3b.journalAria || '').indexOf('%') === -1,
+    'a quick-notes-only chip keeps its count but claims no completion % (got: ' + cap3b.journalAria + ')');
 
   // 4. A JournalService WITHOUT the new contract (older bundle / pre-load
   //    race) must degrade to count-only text, never crash or invent a %.

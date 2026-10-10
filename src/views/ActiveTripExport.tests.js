@@ -318,5 +318,41 @@ group('globalDownloadTripSummary: the whole PDF describes ONE trip — the one b
   t.assert(threwEmpty === null, 'no trip at all \u2192 the handler returns instead of throwing (' + (threwEmpty && threwEmpty.message) + ')');
 });
 
+// ── C5: the archived title yields to the name the user just typed ────────
+group('atComposeArchiveEntry: the live draft name outranks the journal snapshot', (t) => {
+  // (a) The user typed a name; the journal still carries an older one (it was
+  //     hydrated from an earlier draft). The typed name must win.
+  const sb = buildSandbox({
+    __lsStore: {
+      td_active_trip_journal: JSON.stringify({ tripName: 'Stale Journal Name', days: { D0: { notes: 'x' } } }),
+    },
+  });
+  const entry = sb.window.atComposeArchiveEntry({ origin: 'Yosemite', activity: 'hike', tripName: 'My Real Trip' }, {});
+  t.assert(entry && entry.title === 'My Real Trip',
+    'the draft name titles the archive (got ' + (entry && entry.title) + ')');
+
+  // (b) No user name on the draft → the journal name is the honest fallback.
+  const sb2 = buildSandbox({
+    __lsStore: {
+      td_active_trip_journal: JSON.stringify({ tripName: 'Journal Name', days: { D0: { notes: 'x' } } }),
+    },
+  });
+  const entry2 = sb2.window.atComposeArchiveEntry({ origin: 'Yosemite', activity: 'hike' }, {});
+  t.assert(entry2 && entry2.title === 'Journal Name',
+    'with no draft name the journal name still supplies the title (got ' + (entry2 && entry2.title) + ')');
+
+  // (c) The AUTO-generated placeholder is not a user name: the journal name
+  //     still outranks it.
+  const sb3 = buildSandbox({
+    __lsStore: {
+      td_active_trip_journal: JSON.stringify({ tripName: 'Journal Name', days: { D0: { notes: 'x' } } }),
+    },
+  });
+  const entry3 = sb3.window.atComposeArchiveEntry(
+    { origin: 'Yosemite', activity: 'hike', tripName: 'Leisurely Walk Weekend', tripNameAuto: true }, {});
+  t.assert(entry3 && entry3.title === 'Journal Name',
+    'the auto-generated placeholder never counts as the user\u2019s name (got ' + (entry3 && entry3.title) + ')');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);
