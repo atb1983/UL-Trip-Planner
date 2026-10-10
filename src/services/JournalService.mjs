@@ -553,7 +553,10 @@ function readTripStartRaw(trip) {
  * @param {string} [locale]  'en' | 'es'; defaults to the app's persisted locale
  * @returns {string}
  */
-function dayDateLabel(dayKey, startRaw, locale) {
+// The date a stored day key lands on, or null when the trip has no readable
+// start. ONE parse + offset for both the user-facing 'Sat 19' label and the
+// ISO filename form, so they can never drift apart.
+function _dayDateObject(dayKey, startRaw) {
   var idx = parseInt(String(dayKey == null ? '' : dayKey).replace(/[^0-9]/g, ''), 10);
   var ms = NaN;
   if (typeof startRaw === 'number') ms = startRaw;
@@ -562,9 +565,32 @@ function dayDateLabel(dayKey, startRaw, locale) {
     // Epoch milliseconds arrive as a bare digit string (archived startTs).
     ms = /^\d{10,}$/.test(s) ? Number(s) : Date.parse(s);
   }
-  if (isNaN(idx) || isNaN(ms)) return '';
+  if (isNaN(idx) || isNaN(ms)) return null;
   var d = new Date(ms + idx * 86400000);
-  if (isNaN(d.getTime())) return '';
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * The calendar date of a stored day key as '2026-07-14' — the machine-readable
+ * sibling of dayDateLabel, used where a label would not do (export
+ * filenames). Local time, matching the label's own day arithmetic, so a trip
+ * that starts 'Sat 19' also names its file with the 19th. Returns '' when the
+ * trip has no readable start (no fabricated date).
+ * @param {string} dayKey   'D0' | 'D1' | …
+ * @param {string|number} startRaw  the trip start (ISO string, epoch ms)
+ * @returns {string}
+ */
+function dayDateISO(dayKey, startRaw) {
+  var d = _dayDateObject(dayKey, startRaw);
+  if (!d) return '';
+  var mo = d.getMonth() + 1;
+  var da = d.getDate();
+  return d.getFullYear() + '-' + (mo < 10 ? '0' : '') + mo + '-' + (da < 10 ? '0' : '') + da;
+}
+
+function dayDateLabel(dayKey, startRaw, locale) {
+  var d = _dayDateObject(dayKey, startRaw);
+  if (!d) return '';
   var lang = locale;
   if (lang !== 'en' && lang !== 'es') {
     lang = 'en';
@@ -1115,6 +1141,7 @@ if (typeof window !== 'undefined') {
     // implementation for the day nav and the PDF.
     readTripStartRaw: readTripStartRaw,
     dayDateLabel: dayDateLabel,
+    dayDateISO: dayDateISO,
     journalCompletion: journalCompletion,
     generateSocialShareHtml: generateSocialShareHtml,
     STORAGE_KEY: STORAGE_KEY,
@@ -1137,6 +1164,7 @@ export {
   claimPrefilledValues,
   readTripStartRaw,
   dayDateLabel,
+  dayDateISO,
   journalCompletion,
   generateSocialShareHtml,
   STORAGE_KEY,

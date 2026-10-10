@@ -126,6 +126,28 @@ function buildMockSlot(overrides) {
   return slot;
 }
 
+// Capture what a text export would download: the widget builds the blob and
+// clicks an <a download>, so the sandbox needs its own Blob/URL/document.body
+// and a recording anchor.
+function installTextDownloadCapture(sb) {
+  const cap = { text: null, filename: null, clicks: 0 };
+  sb.document.body = { appendChild: function () {}, removeChild: function () {} };
+  // The anchor is where the filename lands (`a.download = …`), so the stub
+  // records it as it is set and counts the click that starts the download.
+  sb.document.createElement = function () {
+    const a = { setAttribute: function () {}, click: function () { cap.clicks++; } };
+    Object.defineProperty(a, 'download', {
+      set: function (v) { cap.filename = v; },
+      get: function () { return cap.filename; },
+    });
+    return a;
+  };
+  sb.Blob = function (parts) { cap.text = parts.join(''); };
+  sb.URL = { createObjectURL: function () { return 'blob:journal'; }, revokeObjectURL: function () {} };
+  sb.setTimeout = function (fn) { try { fn(); } catch (_) {} return 0; };
+  return cap;
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const doc = {
@@ -1292,6 +1314,105 @@ async function runTests() {
       'live state maps tripDesc into the payload');
     t.assert(capturedLive && capturedLive.photo === 'https://img.example.com/e.jpg',
       'live state maps tripPhotoUrl into the payload');
+  });
+
+  await tester.group('plain-text journal export: every day in one file, trip+range filename', (t) => {
+    // User report: the text fallback exported only the day being viewed, so a
+    // 3-day journal downloaded one day. Both export sites now go through the
+    // ONE all-days serializer with a filename built from the trip's own name
+    // and date range (audit 2026-09 J9).
+    const sb = buildSandbox({ localStorage: {}, globals: { globalIsPluginEnabled: function () { return true; } } });
+    const svc = loadService(sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const cap = installTextDownloadCapture(sb);
+    const trip = {
+      name: 'Sierra High Route',
+      startDate: '2026-07-14T07:00',
+      days: {
+        D0: { mood: 'Great', rating: 4, notes: 'Summit at dawn', tags: ['ridge'], moments: [{ time: '06:40', text: 'First light on the ridge' }] },
+        D1: { mood: 'Tired', rating: 3, notes: 'Long traverse', hazards: ['Loose scree'] },
+        D2: { mood: 'Stoked', rating: 5, notes: 'Glacier lake swim' },
+      },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'edit', trip: trip });
+    slot._listeners['#jf-export-btn:click']();
+
+    t.assert(cap.filename === 'journal-sierra-high-route-2026-07-14-to-2026-07-16.txt',
+      'filename carries the slugged trip name + day date range (got ' + cap.filename + ')');
+    t.assert(cap.text.indexOf('Trip Journal — Sierra High Route') !== -1,
+      'text header carries the trip name');
+    t.assert(cap.text.indexOf('Dates: 2026-07-14 – 2026-07-16') !== -1,
+      'text header carries the date range');
+    t.assert(cap.text.indexOf('── Day 1') !== -1 && cap.text.indexOf('── Day 2') !== -1
+      && cap.text.indexOf('── Day 3') !== -1,
+      'all three day blocks render, not just the viewed day');
+    t.assert(cap.text.indexOf('── Day 1 · ' + svc.dayDateLabel('D0', '2026-07-14T07:00')) !== -1,
+      'day blocks carry the same date seam as the day nav');
+    t.assert(cap.text.indexOf('Summit at dawn') !== -1 && cap.text.indexOf('Long traverse') !== -1
+      && cap.text.indexOf('Glacier lake swim') !== -1,
+      'every day\'s notes are in the file');
+    t.assert(cap.text.indexOf('Hazards:') !== -1 && cap.text.indexOf('Loose scree') !== -1,
+      'a day\'s hazards survive the text export');
+    t.assert(cap.text.indexOf('::D0') === -1 && cap.text.indexOf('::D2') === -1,
+      'the retired per-day header names are gone');
+
+    // The companion (plain) mount exports the LIVE journal through the same
+    // serializer: no trip object, so the name comes from the journal state.
+    const sb2 = buildSandbox({
+      localStorage: {
+        td_active_trip_journal: JSON.stringify({
+          tripName: 'Evening Loop', activeDay: 'D0',
+          days: { D0: { mood: 'Chill', notes: 'River path' }, D1: { mood: 'Wet', notes: 'Rain started' } },
+        }),
+      },
+      globals: { globalIsPluginEnabled: function () { return true; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const cap2 = installTextDownloadCapture(sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalFull(slot2, {});
+    slot2._listeners['#jf-export-btn:click']();
+    t.assert(cap2.filename === 'journal-evening-loop.txt',
+      'a trip with no readable start drops the date segment (got ' + cap2.filename + ')');
+    t.assert(cap2.text.indexOf('River path') !== -1 && cap2.text.indexOf('Rain started') !== -1,
+      'the companion export carries both days');
+
+    // An unnamed trip downloads under the honest generic name — never a
+    // fabricated place (audit 2026-09 J9 / C5).
+    const sb3 = buildSandbox({
+      localStorage: {
+        td_active_trip_journal: JSON.stringify({ activeDay: 'D0', days: { D0: { notes: 'Nameless wander' } } }),
+      },
+      globals: { globalIsPluginEnabled: function () { return true; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb3);
+    const cap3 = installTextDownloadCapture(sb3);
+    const slot3 = buildMockSlot();
+    sb3.window.mountJournalFull(slot3, {});
+    slot3._listeners['#jf-export-btn:click']();
+    t.assert(cap3.filename === 'journal.txt',
+      'the unnamed-trip filename is the generic one (got ' + cap3.filename + ')');
+    t.assert(cap3.text.indexOf('Sierra High Route') === -1,
+      'no hardcoded placeholder title leaks into the export');
+
+    // A journal with no day content refuses to download an empty shell.
+    const toasts = [];
+    const sb4 = buildSandbox({
+      localStorage: { td_active_trip_journal: JSON.stringify({ activeDay: 'D0', days: { D0: {} } }) },
+      globals: {
+        globalIsPluginEnabled: function () { return true; },
+        globalShowToast: function (msg) { toasts.push(msg); },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb4);
+    const cap4 = installTextDownloadCapture(sb4);
+    const slot4 = buildMockSlot();
+    sb4.window.mountJournalFull(slot4, {});
+    slot4._listeners['#jf-export-btn:click']();
+    t.assert(cap4.clicks === 0, 'an empty journal downloads nothing');
+    t.assert(toasts.length === 1 && /Nothing to export/.test(toasts[0]),
+      'an empty journal says so instead of silently downloading nothing');
   });
 
   await tester.group('trip details: Export PDF + Delete Trip actions (history right panel)', (t) => {

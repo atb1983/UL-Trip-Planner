@@ -459,16 +459,17 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   }
 
   // Wire Export Journal — full-journal PDF via the shared print feature
-  // (js/print-export.mjs), with the legacy per-day text download as the
-  // fallback when the print window can't open.
+  // (js/print-export.mjs), with the plain-text download as the fallback when
+  // the print window can't open. The text is the WHOLE journal (every day),
+  // through the one serializer both export sites share.
   var editExportBtn = slotEl.querySelector('#jf-export-btn');
   if (editExportBtn && editExportBtn.addEventListener) {
     editExportBtn.addEventListener('click', function () {
       // Pass the archived trip through when present so the PDF header can
       // carry its real name / description / cover photo / tags / pitch.
-      if (!_jfExportJournalPdf(state, props && (props.trip || props.tripObj || null))) {
-        var text = _exportJournalTextFull(state, activeDayKey);
-        _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+      var exportTrip = props && (props.trip || props.tripObj || null);
+      if (!_jfExportJournalPdf(state, exportTrip)) {
+        _jfDownloadJournalText(state, exportTrip);
       }
     });
   }
@@ -2532,15 +2533,16 @@ function mountJournalFull(slotEl, props) {
     }
 
     // Export journal — full-journal PDF via the shared print feature
-    // (js/print-export.mjs); text download stays as the fallback.
+    // (js/print-export.mjs); the plain-text download stays as the fallback and
+    // carries the WHOLE journal (every day), through the same serializer the
+    // edit-modal export uses.
     var exportBtn = slotEl.querySelector('#jf-export-btn');
     if (exportBtn && exportBtn.addEventListener) {
       exportBtn.addEventListener('click', function () {
         // Pass the archived trip through when present so the PDF header can
         // carry its real name / description / cover photo / tags / pitch.
         if (!_jfExportJournalPdf(state, _histTrip)) {
-          var text = _exportJournalTextFull(state, activeDayKey);
-          _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+          _jfDownloadJournalText(state, _histTrip);
         }
       });
     }
@@ -2572,19 +2574,53 @@ function _jfJournalDayTitle(key) {
   return String(key || 'Day');
 }
 
-function _jfJournalPdfPayload(state, trip) {
-  var daysSrc = null;
-  var nameSrc = '';
+// The ONE resolver for a journal render (PDF payload and plain-text export):
+// which day map to read, what the trip is called, the trip start the day
+// labels offset from, and the day keys in calendar order. Archived Trip
+// Details carry their own days + name; the live journal surfaces read the
+// journal state. Extracted so the two exports can never disagree about which
+// days exist or what the record is titled.
+function _jfJournalDaySource(state, trip) {
   var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
+  var days = null;
+  var name = '';
   if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
-    daysSrc = trip.days;
+    days = trip.days;
     // Archived entries store the user's name in title/name (journal tripName
     // wins at archive time); fall back to activity / place label.
-    nameSrc = String(trip.title || trip.name || trip.tripName || trip.activity || trip.locationName || mp.activity || '');
+    name = String(trip.title || trip.name || trip.tripName || trip.activity || trip.locationName || mp.activity || '');
   } else if (state && state.days && typeof state.days === 'object') {
-    daysSrc = state.days;
-    nameSrc = String((state && state.tripName) || '');
+    days = state.days;
+    name = String((state && state.tripName) || '');
   }
+  var startRaw = '';
+  try {
+    if (window.JournalService && typeof window.JournalService.readTripStartRaw === 'function') {
+      startRaw = window.JournalService.readTripStartRaw(trip);
+    }
+  } catch (_) { startRaw = ''; }
+  var keys = [];
+  if (days) {
+    keys = Object.keys(days);
+    keys.sort(function (a, b) {
+      var na = parseInt(String(a).replace(/^D/, ''), 10);
+      var nb = parseInt(String(b).replace(/^D/, ''), 10);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a) < String(b) ? -1 : (String(a) > String(b) ? 1 : 0);
+    });
+  }
+  return { days: days || {}, name: name, startRaw: startRaw, keys: keys };
+}
+
+function _jfJournalPdfPayload(state, trip) {
+  // mp: the plan snapshot the archived entry embeds (missionParams), else the
+  // entry itself — still read here for the pitch snapshot below.
+  var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
+  var src = _jfJournalDaySource(state, trip);
+  var daysSrc = src.days;
+  var nameSrc = src.name;
+  var keys = src.keys;
+  var startRaw = src.startRaw;
   // Trip-level metadata for the PDF header (user request): the real trip
   // name, its description, the cover photo link, trip tags, and the pitch &
   // camp snapshot (archived trip.pitch / missionParams.pitch — score +
@@ -2620,23 +2656,7 @@ function _jfJournalPdfPayload(state, trip) {
   // the same rule one level down.
   var pitchOn = _jfPluginEnabled('pitch');
   var gearOn = _jfPluginEnabled('gearManager');
-  var startRaw = '';
-  try {
-    if (window.JournalService && typeof window.JournalService.readTripStartRaw === 'function') {
-      startRaw = window.JournalService.readTripStartRaw(trip);
-    }
-  } catch (_) { startRaw = ''; }
 
-  var keys = [];
-  if (daysSrc) {
-    keys = Object.keys(daysSrc);
-    keys.sort(function (a, b) {
-      var na = parseInt(String(a).replace(/^D/, ''), 10);
-      var nb = parseInt(String(b).replace(/^D/, ''), 10);
-      if (!isNaN(na) && !isNaN(nb)) return na - nb;
-      return String(a) < String(b) ? -1 : (String(a) > String(b) ? 1 : 0);
-    });
-  }
   var days = [];
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
@@ -2925,11 +2945,65 @@ function _jfExportJournalPdf(state, trip) {
   return false;
 }
 
-function _exportJournalTextFull(state, activeDayKey) {
-  var d = state.days && state.days[activeDayKey];
-  if (!d) return '';
+// The ONE plain-text journal serializer, shared by both text export sites (the
+// full editor and the Edit Journal modal). It renders EVERY day the journal
+// holds, not just the day the user happens to be looking at: "Export journal"
+// means the record, and a user report on the earlier per-day body was that the
+// 4 days they had logged came out as one. Day blocks come from the same
+// `_jfJournalDaySource` resolver the PDF payload reads, so text and PDF can
+// never disagree about which days exist or what the trip is called.
+//
+// Returns '' when the journal has no readable day content at all; the caller
+// falls back to nothing rather than downloading an empty shell.
+function _exportJournalTextFull(state, trip) {
+  var src = _jfJournalDaySource(state, trip);
   var lines = [];
-  lines.push('Trip Journal — ' + (state.tripName || 'Trip Journal') + ' :: ' + activeDayKey);
+  var name = src.name || 'Trip Journal';
+  lines.push('Trip Journal — ' + name);
+  var range = _jfJournalDateRange(src.keys, src.startRaw);
+  if (range) lines.push('Dates: ' + range);
+  var desc = (trip && (trip.desc || trip.description)) || (state && state.tripDesc) || '';
+  if (desc) lines.push('Description: ' + desc);
+  var body = [];
+  for (var i = 0; i < src.keys.length; i++) {
+    var block = _jfJournalTextDay(src.days[src.keys[i]], src.keys[i], src.startRaw);
+    if (block) body.push(block);
+  }
+  if (!body.length) return '';
+  lines.push('');
+  lines.push(body.join('\n'));
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// Does a day hold anything worth exporting? A never-touched day is an object
+// with a few empty keys, and an export that lists it would claim the user
+// logged something they didn't. Same field set the PDF's own day guard uses,
+// plus the per-plugin note fields.
+function _jfDayHasContent(d) {
+  if (!d || typeof d !== 'object') return false;
+  if (d.mood || d.notes || d.title) return true;
+  var nums = [d.rating, d.distance, d.elevation, d.movingTime, d.sleep, d.energy, d.actualWeight];
+  for (var i = 0; i < nums.length; i++) {
+    if (_formatNumber(nums[i]) !== null) return true;
+  }
+  var lists = [d.moments, d.tags, d.hazards, d.links];
+  for (var j = 0; j < lists.length; j++) {
+    if (Array.isArray(lists[j]) && lists[j].length) return true;
+  }
+  var noteFields = [d.crewNotes, d.gearNotes, d.weatherNotes, d.hydrationNotes, d.pitchNotes];
+  for (var k = 0; k < noteFields.length; k++) {
+    if (noteFields[k]) return true;
+  }
+  return false;
+}
+
+// One day's plain-text block ('' when the day holds nothing). The date comes
+// from the SAME seam the day nav / PDF pill reads.
+function _jfJournalTextDay(d, dayKey, startRaw) {
+  if (!_jfDayHasContent(d)) return '';
+  var lines = [];
+  var dateMeta = _jfDayDateMeta(dayKey, startRaw);
+  lines.push('── ' + _jfJournalDayTitle(dayKey) + (dateMeta ? ' · ' + dateMeta : '') + ' ──');
   lines.push('Mood: ' + (d.mood || '-'));
   lines.push('Rating: ' + (Number(d.rating) || '-') + ' / 5');
   lines.push('Distance: ' + _formatUnit(d.distance, 'km', '-'));
@@ -2943,11 +3017,74 @@ function _exportJournalTextFull(state, activeDayKey) {
     lines.push('Moments:');
     d.moments.forEach(function(m){ lines.push('  - ' + (m.time || '') + ' ' + (m.icon || '') + ' ' + (m.text || '')); });
   }
+  if (Array.isArray(d.hazards) && d.hazards.length > 0) {
+    lines.push('Hazards:');
+    d.hazards.forEach(function(h){ lines.push('  - 🚩 ' + h); });
+  }
   if (Array.isArray(d.tags) && d.tags.length > 0) {
     lines.push('Tags:');
     d.tags.forEach(function(t){ lines.push('  - #' + t); });
   }
   return lines.join('\n') + '\n';
+}
+
+// The first and last calendar date a set of day keys spans, as '2026-07-14' /
+// '2026-07-14 – 2026-07-18'. '' when the trip carries no readable start (never
+// a fabricated date). Uses JournalService.dayDateISO so the arithmetic stays in
+// the one place the day labels already live.
+function _jfJournalDateSpan(keys, startRaw) {
+  if (!keys || !keys.length || !startRaw) return null;
+  try {
+    if (typeof window === 'undefined' || !window.JournalService ||
+        typeof window.JournalService.dayDateISO !== 'function') return null;
+    var first = window.JournalService.dayDateISO(keys[0], startRaw);
+    var last = window.JournalService.dayDateISO(keys[keys.length - 1], startRaw);
+    if (!first) return null;
+    return { first: first, last: last || first };
+  } catch (_) { return null; }
+}
+
+function _jfJournalDateRange(keys, startRaw) {
+  var span = _jfJournalDateSpan(keys, startRaw);
+  if (!span) return '';
+  return span.first === span.last ? span.first : (span.first + ' – ' + span.last);
+}
+
+// The download filename for a text export: the trip's own name, slugged, plus
+// its date range when one is readable — 'journal-sierra-high-route-2026-07-14
+// -to-2026-07-18.txt'. No invented name and no invented date: an unnamed trip
+// downloads as 'journal-export.txt' rather than a placeholder title.
+function _jfJournalTextFilename(state, trip) {
+  var src = _jfJournalDaySource(state, trip);
+  var slug = _jfSlug(src.name);
+  var parts = ['journal'];
+  if (slug) parts.push(slug);
+  var span = _jfJournalDateSpan(src.keys, src.startRaw);
+  if (span) parts.push(span.first === span.last ? span.first : (span.first + '-to-' + span.last));
+  return parts.join('-') + '.txt';
+}
+
+// The one text-export side effect: serialize every day and hand the blob to
+// the browser under a trip+range filename. A journal with nothing in it says so
+// instead of downloading an empty shell.
+function _jfDownloadJournalText(state, trip) {
+  var text = _exportJournalTextFull(state, trip);
+  if (!text) {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_jfTT('Nothing to export yet — log a day first.',
+          'Aún no hay nada que exportar — registra un día primero.'), 'info');
+      }
+    } catch (_) { /* toast is best-effort */ }
+    return;
+  }
+  _downloadTextBlob(text, _jfJournalTextFilename(state, trip));
+}
+
+function _jfSlug(v) {
+  var s = String(v == null ? '' : v).toLowerCase();
+  s = s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.length > 60 ? s.slice(0, 60).replace(/-+$/, '') : s;
 }
 
 function _downloadTextBlob(text, filename) {

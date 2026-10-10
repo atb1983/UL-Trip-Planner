@@ -277,6 +277,8 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
     claimPrefilledValues,
     journalCompletion,
     countSectionsNeedingAttention,
+    dayDateISO,
+    dayDateLabel,
     JOURNAL_SECTIONS
   } = await import('./JournalService.mjs');
 
@@ -523,6 +525,16 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
 
       assert.strictEqual(journalCompletion({ days: {} }, null), null, 'no days -> null');
       assert.strictEqual(journalCompletion({}, null), null, 'no state.days -> null');
+    });
+
+    await t.test('J9: one day-date seam answers in label and ISO form', function () {
+      var start = '2026-07-14T07:00';
+      assert.strictEqual(dayDateISO('D0', start), '2026-07-14', 'first day is the start date');
+      assert.strictEqual(dayDateISO('D2', start), '2026-07-16', 'day index offsets by whole days');
+      assert.strictEqual(dayDateLabel('D0', start, 'en'), 'Tue 14', 'the label reads the same day');
+      assert.strictEqual(dayDateISO('D1', Date.parse(start)), '2026-07-15', 'epoch-ms archive starts work');
+      assert.strictEqual(dayDateISO('D0', ''), '', 'no readable start -> no fabricated date');
+      assert.strictEqual(dayDateLabel('D0', '', 'en'), '', 'the label stays blank too');
     });
   } finally {
     global.window = prevWindow;
