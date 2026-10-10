@@ -246,7 +246,16 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~1.7K.
-      charcountMax:   846_000, // raised 844K → 846K (2026-10, journal all-days text export + i18n parity growth);
+      charcountMax:   848_000, // raised 846K → 848K (2026-10, PR-15 glance-mode density dial);
+    // the ⚙ Customize popover's new density switch needed its label and the
+    // one-line hint that explains it (dashboard.customize.glance /
+    // dashboard.customize.glanceHint, 2 keys x 2 locales). Measured 846,242 at
+    // the raise, so the 846K cap was cleared by only 242 characters — the
+    // previous raise's headroom was consumed by the very next feature again.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization. Headroom
+    // kept at ~1.8K.
+    // (was) 846_000, raised 844K → 846K (2026-10, journal all-days text export + i18n parity growth);
     // NOTE, honestly: the 842K cap was cleared by 260 chars there — see the block
     // above.
     // raised 825K → 830K (2026-10, Journal Gear Packed card copy
