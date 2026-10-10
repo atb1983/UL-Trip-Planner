@@ -791,26 +791,43 @@ function readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
-// Mark every planned item packed, THROUGH THE OWNER (changed 2026-09-29). This
-// widget is window-attached by contract: it carries NO `import` statements (a
-// test in its own suite enforces that, and the include pipeline strips ESM if
-// one appears), so it reaches GearPackCore through the ALREADY-ALLOWLISTED
-// `window.gearPackChecklistProgress` bridge rather than a new global. The write
-// goes to `gearPackChecklistProgress.setPacked(name)` → the Core seam's `set`
-// primitive, which sets the packed flag WITHOUT flipping it (a bulk "mark these
-// packed" that toggled would UNPACK rows it was applied to twice), keeps the
-// used-state and the ghost map in step, and announces `td:gear-closet-changed`,
-// which is what GearPackCore turns into the confirmation invalidation. Before
-// this the function persisted the checklist key itself and fired that event by
-// hand: the invalidation worked, but the key shape had two authors. It still
-// READS the live checklist to discover which rows the user is packing, healing
-// the legacy array shape to the canonical { name: true } map (the same rule
-// GearPackCore applies). Returns whether anything was actually packed, so
-// callers never claim a pack that did not happen (a fresh trip with no
-// checklist has nothing to mark).
+// Mark every row of the pack packed, THROUGH THE OWNER (changed 2026-09-29; bulk
+// seam added 2026-10-10). This widget is window-attached by contract: it carries
+// NO `import` statements (a test in its own suite enforces that, and the include
+// pipeline strips ESM if one appears), so it reaches the pack's writer through
+// the ALREADY-ALLOWLISTED `window.gearPackChecklistProgress` bridge rather than
+// a new global.
+//
+// The BULK seam is `gearPackChecklistProgress.packAll()` — the pack's own
+// `packAll` mutation over the rows the pack LIST draws: the checklist plus the
+// plan-derived consumables (Water Carry / Food Rations / Electrolyte Tabs) that
+// the hydration engine adds to the list. Reading `td_gear_checklist` and marking
+// each key (what this function used to do) could only reach the checklist, so
+// the three derived rows — which are NOT in it until they are packed — stayed
+// unpacked behind a button that says "Pack All" (user report: it "doesn't
+// include the consumables added automatically due to the hydration widget").
+// The bridge returns the Core seam's own result, and `null` when there is no
+// row to pack at all, so callers never claim a pack that did not happen.
+//
+// The per-name loop below stays as the FALLBACK for a document where the pack's
+// bridge has not been published yet (an isolated harness, or an early boot
+// before GearPackWidget's module block runs): it heals the legacy array shape to
+// the canonical { name: true } map (the same rule GearPackCore applies) and
+// writes through `setPacked` — the Core seam's `set` primitive, which sets the
+// packed flag WITHOUT flipping it (a bulk "mark these packed" that toggled would
+// UNPACK rows it was applied to twice), keeps the used-state and the ghost map
+// in step, and announces `td:gear-closet-changed`, which is what GearPackCore
+// turns into the confirmation invalidation.
 function markAllGearPacked() {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (typeof window === 'undefined') return false;
+    var bridgeEarly = window.gearPackChecklistProgress || null;
+    if (bridgeEarly && typeof bridgeEarly.packAll === 'function') {
+      var bulk = null;
+      try { bulk = bridgeEarly.packAll(); } catch (_) { bulk = null; }
+      return !!(bulk && (bulk.changed || bulk.count > 0));
+    }
+    if (!window.localStorage) return false;
     var raw = window.localStorage.getItem('td_gear_checklist');
     if (!raw) return false;
     var parsed = JSON.parse(raw);

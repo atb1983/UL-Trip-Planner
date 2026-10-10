@@ -3711,6 +3711,72 @@ async function runTests() {
       'an empty checklist claims no pack (no "All items marked as packed!")');
   });
 
+  await tester.group('gear-pack action delegates the bulk to the pack owner (the bridge covers the derived consumables)', (t) => {
+    // User report: "pack all, it doesn't include the consumables (added
+    // automatically due to the hydration widget)". Marking the CHECKLIST key by
+    // key can only reach rows that are already in it, and the plan-derived
+    // consumables (Water Carry / Food Rations / Electrolyte Tabs) are not in it
+    // until they are packed — so the button packed half the rows on screen. The
+    // pack owner publishes the bulk seam (`gearPackChecklistProgress.packAll`),
+    // which writes over the same rows its own footer packs; the dialer delegates
+    // to it instead of authoring the checklist (ONE writer).
+    const allSug = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
+      'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
+      'celestial_event'];
+    const mkLs = (store) => ({
+      _store: store,
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+    const baseStore = () => ({
+      td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString() }),
+      td_gear_checklist: JSON.stringify({ Tent: true, Stove: false, Rope: false }),
+      td_guide_dismissed_suggestions: JSON.stringify(allSug),
+    });
+
+    const lsDelegated = mkLs(baseStore());
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsDelegated } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const toasts = [];
+    sb.sandbox.window.showToast = function (m) { toasts.push(m); };
+    let bulkCalls = 0;
+    sb.sandbox.window.gearPackChecklistProgress.packAll = function () {
+      bulkCalls++;
+      return { changed: true, count: 6 };
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    const packBtn = slot.querySelector('#tp-act-wn-pack');
+    t.assert(packBtn && packBtn._handlers && packBtn._handlers.click && packBtn._handlers.click.length > 0,
+      'precondition: Pack All is wired');
+    packBtn._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(bulkCalls === 1,
+      'Pack All delegates to the pack owner\u2019s bulk seam exactly once (got ' + bulkCalls + ')');
+    const stored = JSON.parse(lsDelegated.getItem('td_gear_checklist'));
+    t.assert(stored.Stove === false && stored.Rope === false,
+      'the dialer no longer writes the checklist itself — the owner\u2019s seam is the ONE writer');
+    t.assert(toasts.some(function (m) { return /marked as packed/i.test(m); }),
+      'the pack is announced from the seam\u2019s own result');
+
+    // Honest answer when the owner has nothing to pack: the seam answers null and
+    // no pack is claimed (the same contract the fallback path has).
+    const lsNone = mkLs(baseStore());
+    const sbNone = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsNone } });
+    vm.runInContext(stripEsm(mjsSrc), sbNone.sandbox);
+    const noneToasts = [];
+    sbNone.sandbox.window.showToast = function (m) { noneToasts.push(m); };
+    sbNone.sandbox.window.gearPackChecklistProgress.packAll = function () { return null; };
+    const slotNone = buildMockSlot();
+    sbNone.sandbox.window.mountTripDialerWidget(slotNone, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    const noneBtn = slotNone.querySelector('#tp-act-wn-pack');
+    if (noneBtn && noneBtn._handlers && noneBtn._handlers.click && noneBtn._handlers.click.length) {
+      noneBtn._handlers.click[0]({ stopPropagation: function () {} });
+    }
+    t.assert(!noneToasts.some(function (m) { return /marked as packed/i.test(m); }),
+      'a null answer from the owner claims no pack');
+  });
+
   await tester.group('What\'s next? hint is color-neutral (app flow, no plugin/hazard tint)', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {

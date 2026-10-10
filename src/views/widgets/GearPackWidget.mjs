@@ -7654,6 +7654,57 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     window.gearPackChecklistProgress.setPacked = function (name) {
       try { return gearPackChecklistMutation('set', { name: name, packed: true }); } catch (_) { return null; }
     };
+    // The BULK half of the same bridge. `setPacked` is per-NAME, so the only
+    // list a caller outside this module can mark is the CHECKLIST — and the
+    // plan-derived consumables (Water Carry / Food Rations / Electrolyte Tabs)
+    // are not IN it until they are packed: the planner owns them and the list
+    // RENDERS them. So a checklist-scoped bulk write packed 3 of the 6 rows on
+    // screen and left the three the hydration engine added unpacked (user
+    // report: "pack all, it doesn't include the consumables added automatically
+    // due to the hydration widget").
+    //
+    // This is the pack's own bulk action instead — the same `packAll` mutation
+    // the Edit Pack footer and the advice card call — over the SAME rows the
+    // list draws: the checklist the user has, plus the plan-derived rows while
+    // the PLAN owns the list (AUTO). In MANUAL the user owns the list, so a
+    // derived row that is not in the checklist is not on screen either and
+    // stays out (the render rule in `mountGearPackWidget`).
+    //
+    // A property on the existing bridge, not a new `window.*`: the name is
+    // already allowlisted, so the namespace gate is unchanged, and there is
+    // still exactly one writer of `td_gear_checklist`.
+    window.gearPackChecklistProgress.packAll = function () {
+      try {
+        var names = [];
+        var ghostMeta = {};
+        var map = _getPackedState() || {};
+        for (var nk in map) {
+          if (Object.prototype.hasOwnProperty.call(map, nk) && nk) names.push(nk);
+        }
+        if (_readHydrationPackMode() !== 'MANUAL') {
+          var rows = deriveHydrationRows(_gpHydResult(), _tGp) || [];
+          for (var hr = 0; hr < rows.length; hr++) {
+            var hname = rows[hr] && rows[hr].name;
+            if (!hname) continue;
+            // The derived flag travels with the row so the mutation cannot
+            // GHOST it. The mount publishes the same fact for the rows it drew
+            // (`_setRenderedExtraRows` → `_renderedExtraMeta`), but this seam has
+            // to be true without a mount as well: a ghost for a plan-derived row
+            // renders the row a second time as a purple NOT-IN-CLOSET placeholder
+            // (the duplicate the Core notes describe), and the pack on a surface
+            // that never mounted the checklist card would carry one.
+            ghostMeta[hname] = { derived: true };
+            if (names.indexOf(hname) === -1) names.push(hname);
+          }
+        }
+        // An EMPTY target list must not fall through to the mutation's
+        // no-names branch: that branch packs the whole gear universe and
+        // reports `changed` even when nothing was there to pack. `null` is the
+        // honest answer the caller reads as "nothing packed".
+        if (!names.length) return null;
+        return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
+      } catch (_) { return null; }
+    };
     // A FRESH trip's pack reset, in ONE call, for the two fresh-trip resets that
     // used to name each gear key themselves (the designer's and the Active
     // Trip's). Owner-side, so "what a new trip must not inherit" has one author.
