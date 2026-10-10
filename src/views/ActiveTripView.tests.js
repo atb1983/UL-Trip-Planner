@@ -5143,15 +5143,19 @@ tester.group('Group 24-J — wind advisory: canonical 40 threshold, trip-window 
   tester.assert(!advC.some(function (a) { return /wind/i.test(String(a.title)); }),
     'a gust on a day outside the trip never warns THIS trip (got ' + JSON.stringify(advC.map(function (a) { return a.title; })) + ')');
 
-  // (d) Review-dialog score copy: it opens only for serious hazards, so it
+  // (d) Review-dialog score copy: it opens over a listed hazard set, so it
   // must never claim "No major concerns" next to a 39° heatwave — the sub
-  // points at the hazards instead.
+  // points at the hazards instead. It says "hazards", never "serious
+  // hazards": the same list also serves an all-MED review (user request),
+  // where the word overstates the tier.
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const reviewBlock = atSrc.split('function atReviewHazards()')[1].split('function atShowConfirmDialog')[0];
   tester.assert(reviewBlock.indexOf("'Strong readiness. No major concerns.'") === -1,
-    'review dialog never claims “Strong readiness. No major concerns.” while listing serious hazards');
-  tester.assert(reviewBlock.indexOf('serious hazards above need your attention before you start') !== -1,
+    'review dialog never claims “Strong readiness. No major concerns.” while listing hazards');
+  tester.assert(reviewBlock.indexOf('hazards above need your attention before you start') !== -1,
     'review dialog points at the listed hazards instead of claiming a clean bill');
+  tester.assert(reviewBlock.indexOf('serious hazards above') === -1,
+    'review dialog score sub never calls the listed rows "serious hazards" (an all-MED list would overstate it)');
 });
 
 // ─── Group 24-B: NEXT/confirm deploy button state machine ──────────────
@@ -14857,6 +14861,74 @@ tester.group('Group 40b4 — multi-day hazards group under per-day headers', fun
   const windIdx = opts.items.indexOf(firstWind[0]);
   const rainIdx = opts.items.indexOf(firstRain[0]);
   tester.assert(windIdx < rainIdx, 'day 1 hazard lists before day 2 hazard');
+});
+
+// ─── Group 40b5: dialog tone + copy follow the WORST listed tier ─────
+// User request: a review whose rows were ALL amber MED chips still opened
+// the RED danger card under a "Review serious hazards" heading, so the
+// chrome contradicted every badge in the list. The tone and the wording
+// are derived from the final item list, so they cannot disagree with it.
+tester.group('Group 40b5 — review dialog is amber + drops "serious" when every row is MED', function () {
+  function openDialog(win, days, opts) {
+    const captured = [];
+    win.globalShowConfirmDialogV2 = function (o) { captured.push(o); };
+    win.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 20, wind: 5, rain: 0, uvi: 2 }, days: days }; },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-09-10T09:00', intensity: 'mod', crew: 'solo', durationDays: 1 }));
+    if (opts && opts.unpackedGear) {
+      // atGearPackPending needs pre-deploy + !packedComplete + gearManager on
+      // + a non-empty CLOSET (atGearPackedRatio().total is the closet's size).
+      sb.window.localStorage.setItem('td_active_trip_confirm_state',
+        JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy' }));
+      sb.window.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Sleep bag' }]));
+      sb.window.localStorage.setItem('td_gear_checklist', JSON.stringify({}));
+    }
+    sb.window.atReviewHazards();
+    return captured.length ? captured[0] : null;
+  }
+  // Warm + still + dry: the only in-window advisory is High UV, which the
+  // derivation tags `med`. Every rendered row is therefore MED.
+  const day = function (d) {
+    return { dt: Math.floor(new Date(2026, 8, d, 12).getTime() / 1000), peak: { temp: 24, wind: 8, rain: 0, uvi: 9 } };
+  };
+  const mild = openDialog(makeDefaultSandboxWindow(), [day(10)]);
+  const sevOf = function (it) { return it.severity || ''; };
+  const realRows = (mild && mild.items || []).filter(function (it) { return !it.dayHeader; });
+  tester.assert(!!mild && realRows.length >= 1 && realRows.every(function (it) { return sevOf(it) !== 'high'; }),
+    'fixture really is MED-only, no HIGH row sneaks in (got '
+      + JSON.stringify(realRows.map(function (it) { return sevOf(it) + ':' + it.title; })) + ')');
+  tester.assert(!!mild && mild.type === 'warning',
+    'an all-MED review uses the amber warning theme, not the red danger theme (got "' + (mild && mild.type) + '")');
+  tester.assert(!!mild && /Review hazards/i.test(mild.title || '') && !/serious/i.test(mild.title || ''),
+    'the all-MED dialog drops "serious" from its title (got "' + (mild && mild.title) + '")');
+  tester.assert(!!mild && mild.messageHtml && !/serious hazards above/i.test(mild.messageHtml),
+    'the all-MED score sub never calls its rows "serious hazards" (got "' + ((mild && mild.messageHtml) || '').slice(0, 200) + '")');
+
+  // (b) The gear row carries NO severity, so an unconfirmed pack beside
+  // MED-only hazards must still read amber — a pending pack row is not a
+  // reason to escalate a MED list to the red card.
+  const mildGear = openDialog(makeDefaultSandboxWindow(), [day(10)], { unpackedGear: true });
+  const gearRow = (mildGear && mildGear.items || []).filter(function (it) { return /Gear pack not confirmed/.test(it.title || ''); });
+  tester.assert(gearRow.length === 1 && !gearRow[0].severity,
+    'the unconfirmed-pack row is present and carries NO severity (got ' + JSON.stringify(gearRow.map(function (it) { return sevOf(it); })) + ')');
+  tester.assert(!!mildGear && mildGear.type === 'warning',
+    'an unconfirmed pack beside MED-only hazards still reads amber (got "' + (mildGear && mildGear.type) + '")');
+  tester.assert(!!mildGear && /Gear/i.test(mildGear.confirmLabel || ''),
+    'an unconfirmed pack still names the gear step (got "' + (mildGear && mildGear.confirmLabel) + '")');
+
+  // (c) A HIGH row in the list flips BOTH the tone and the wording back —
+  // the derivation is one rule, not a special case for "no high seen".
+  const windy = openDialog(makeDefaultSandboxWindow(), [{
+    dt: Math.floor(new Date(2026, 8, 10, 12).getTime() / 1000),
+    peak: { temp: 24, wind: 45, rain: 0, uvi: 9 },
+  }]);
+  tester.assert(!!windy && windy.type === 'danger',
+    'a list containing a HIGH row uses the red danger theme (got "' + (windy && windy.type) + '")');
+  tester.assert(!!windy && /Review serious hazards/i.test(windy.title || ''),
+    'a list containing a HIGH row keeps the serious-hazards title (got "' + (windy && windy.title) + '")');
 });
 
 // ─── Group 39: tdTrailLaunched persists across reloads ───────────────

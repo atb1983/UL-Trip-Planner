@@ -3644,6 +3644,26 @@ async function runTests() {
       'bulk: buttons are scoped to their group via data-notif-group-action');
     t.assert(reskinNotificationsSrc.indexOf('globalSetNotificationPref(key, desired)') !== -1,
       'bulk: each flipped switch persists through globalSetNotificationPref');
+    // User request: the bulk row is right-aligned and each action carries its
+    // own icon + tint, so the pair stops reading as two identical neutral
+    // buttons hanging off the left gutter.
+    const notifPanelCss = readSrc(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+    t.assert(/\.notif-cfg-group-actions\s*\{[^}]*justify-content:\s*flex-end/s.test(notifPanelCss),
+      'bulk: the per-group actions row is right-aligned');
+    t.assert(/\.notif-cfg-group-actions \.notif-cfg-group-action:first-child\s*\{\s*margin-left:\s*auto/s.test(notifPanelCss),
+      'bulk: the first action pushes the pair to the trailing edge');
+    t.assert(/\.notif-cfg-group-action--all\s*\{[^}]*border-color/s.test(notifPanelCss)
+      && /\.notif-cfg-group-action--none\s*\{[^}]*border-color/s.test(notifPanelCss),
+      'bulk: each action carries its own tint');
+    t.assert(reskinNotificationsSrc.indexOf('_notifIcon(\'svgCheck\')') !== -1
+      && reskinNotificationsSrc.indexOf('_notifIcon(\'svgX\')') !== -1,
+      'bulk: both actions render a UL_ICONS glyph through the _notifIcon seam');
+    // The glyph is decorative: it must stay aria-hidden so the accessible
+    // name is the plain label text, never "Select all" + an icon's alt.
+    t.assert(reskinNotificationsSrc.indexOf('<span class="notif-cfg-group-action-lbl">') !== -1,
+      'bulk: the label is wrapped so the icon cannot leak into the accessible name');
+    t.assert(reskinNotificationsSrc.indexOf('notif-cfg-group-action-lbl">\' + _t(') !== -1,
+      'bulk: the label span carries the translated copy');
     // User request: the PRO/CORE tier badge is removed from plugin headers
     // (the CORE chip added noise) — assert no tier span survives.
     t.assert(reskinNotificationsSrc.indexOf('notif-cfg-tier') === -1,

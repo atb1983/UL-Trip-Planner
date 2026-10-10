@@ -1654,8 +1654,8 @@ var AT_CANVAS_TEMPLATE =
         AT_SECONDARY_GRID_TEMPLATE +
       '</div>' +
     '</div>' +
-    '<div class="at-canvas-side" id="at-canvas-side">' +
-      '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
+    '<aside class="at-canvas-side" id="at-canvas-side" aria-label="Side panel">' +
+      '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*).
       '<div class="at-side-panel at-side-briefing">' +
@@ -1718,8 +1718,8 @@ var AT_CANVAS_TEMPLATE =
           '<div id="at-side-hydration-content"></div>' +
         '</div>' +
       '</div>' +
-    '</div>' +
-    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> Briefing</button>' +
+    '</aside>' +
+    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
   '</div>' +
   '</div>';
 
@@ -5231,9 +5231,7 @@ function atWireJournalSidebar() {
 // The right sidebar (Briefing / Active Trip / Journal / Gear) can be
 // collapsed to a 1-column layout. State is persisted in localStorage
 // so the user's preference survives reloads. Default: expanded.
-var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';
-
-function atWireSideCollapse(canvas) {
+var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';function atWireSideCollapse(canvas) {
   if (!canvas) return;
   var grid = canvas.querySelector('#at-canvas-grid');
   var collapseBtn = canvas.querySelector('#at-side-collapse-btn');
@@ -5243,8 +5241,12 @@ function atWireSideCollapse(canvas) {
   var applyState = function (collapsed) {
     grid.classList.toggle('side-collapsed', collapsed);
     collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    collapseBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    // State only — the label + tooltip live in the dict and are walk-able;
+    // mount must not overwrite them with a hard-coded English string.
     expandTab.hidden = !collapsed;
+    if (typeof window !== 'undefined' && window.i18nDict && typeof window.i18nDict['at.sidebar.collapse'] === 'string') {
+      collapseBtn.setAttribute('title', collapsed ? window.i18nDict['at.sidebar.expand'] : window.i18nDict['at.sidebar.collapse']);
+    }
   };
 
   // Hydrate from localStorage (default: expanded = false)
@@ -13213,14 +13215,16 @@ function atReviewHazards() {
     }
     if (typeof _scN === 'number' && isFinite(_scN)) {
       var _scV = _scN >= 80 ? _atT('widget.score.verdict.great', 'Well dialed') : (_scN >= 60 ? _atT('widget.score.verdict.ok', 'Some caution needed') : _atT('widget.score.verdict.tough', 'Challenging conditions'));
-      // This dialog only opens when serious (red) hazards are listed, so the
+      // The dialog lists hazards the user is about to acknowledge, so the
       // advice must never claim "No major concerns" next to a 39° heatwave
       // (user report: 83/100 “Well dialed — Strong readiness. No major
       // concerns.” while acknowledging a heatwave walk is contradictory).
       // The verdict still reads overall readiness, but the sub points AT the
-      // hazards the user is about to acknowledge.
-      var _scS = _scN >= 80 ? _atT('at.score.dialog.great', 'Strong readiness overall \u2014 but the serious hazards above need your attention before you start.')
-        : (_scN >= 60 ? _atT('at.score.dialog.ok', 'Mostly ready \u2014 but the serious hazards above need your attention before you start.')
+      // hazards above. It says "hazards", never "serious hazards": this list
+      // also serves an all-MED review, where the word overstates the tier
+      // (the per-row HIGH/MED badges are what carry severity).
+      var _scS = _scN >= 80 ? _atT('at.score.dialog.great', 'Strong readiness overall \u2014 but the hazards above need your attention before you start.')
+        : (_scN >= 60 ? _atT('at.score.dialog.ok', 'Mostly ready \u2014 but the hazards above need your attention before you start.')
         : _atT('at.score.dialog.tough', 'Consider postponing or adjusting the route.'));
       // Double <br>s give the score block real breathing room (user
       // request) — the paragraph, the score line and the advice read as
@@ -13303,15 +13307,33 @@ function atReviewHazards() {
       items = _grouped;
     }
   } catch (_) { /* grouping is best-effort — flat list stays valid */ }
+  // Worst tier present in the FINAL list. Computed last so it describes what
+  // the dialog actually renders: the advisory loop above is the only thing
+  // that can mark a row 'high'; the gear row (`atGearPackCautionText`) and
+  // the day headers it inserts carry no severity field and so never count.
+  // An empty list keeps the red default via the fallback rows above, which
+  // are built at 'high'.
+  var _hasHigh = false;
+  for (var _ti = 0; _ti < items.length; _ti++) {
+    if (items[_ti] && items[_ti].severity === 'high') { _hasHigh = true; break; }
+  }
   var shown = atShowConfirmDialog({
-    title: _atT('at.score.dialog.title', 'Review serious hazards'),
+    // Tone follows the WORST hazard actually listed, not a hard-coded
+    // 'danger' (user request: a dialog whose every row was an amber MED chip
+    // still rendered the red card and called its rows "serious"). The gear row
+    // and the day headers carry NO severity, so they can never escalate the
+    // tone on their own — only a real `high` advisory can. Scanned AFTER the
+    // fallback + day-grouping blocks so it sees the list the dialog will show.
+    title: _hasHigh
+      ? _atT('at.score.dialog.title', 'Review serious hazards')
+      : _atT('at.score.dialog.titleMild', 'Review hazards'),
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
     confirmLabel: _hasGearRow
       ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
       : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
-    type: 'danger',
+    type: _hasHigh ? 'danger' : 'warning',
     // The accept label names the NEXT step: with the gear row in the list
     // it reads "Acknowledge & Review Gear", so confirming must acknowledge
     // AND take the user to the gear checklist (the same route the footer
@@ -13331,7 +13353,11 @@ function atReviewHazards() {
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {
-    try { window.globalShowToast(_atT('at.score.dialog.toast', 'Review serious hazards before starting.')); } catch (_) {}
+    try {
+      window.globalShowToast(_hasHigh
+        ? _atT('at.score.dialog.toast', 'Review serious hazards before starting.')
+        : _atT('at.score.dialog.toastMild', 'Review hazards before starting.'));
+    } catch (_) {}
   }
 }
 

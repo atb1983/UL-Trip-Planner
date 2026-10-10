@@ -1056,11 +1056,24 @@ function applyGearPackAdviceStarters(group) {
 /**
  * Pack every item on the checklist — the complete-list state's single write.
  *
- * It goes through the SAME `packAll` the Edit Pack footer's bulk write uses, so
- * there is one write with two callers rather than a second path that could
- * disagree about ghosts, worn layers or Counts-As. The snapshot is taken FIRST,
- * exactly like the card's other bulk writes: this is the one write that can move
- * dozens of rows, and the one-shot Undo has to exist before the first of them.
+ * It delegates to the pack's OWN bulk Pack All seam
+ * (`window.gearPackChecklistProgress.packAll`) — the same owner the Edit Pack
+ * footer writes through — so there is one write with three callers rather than
+ * a second path that could disagree about which rows a "pack them all" covers.
+ *
+ * WHY the delegation and not a direct `gearPackChecklistMutation('packAll')`:
+ * called with no `names`, that mutation takes its no-names branch, which unions
+ * the WHOLE owned gear closet (`_gearUniverse`) rather than the trip's list. The
+ * user report was exactly that — "this packs the whole gear closet! instead of
+ * the elements added to the gear checklist" — and it shipped behind a doc
+ * comment claiming this function "goes through the SAME packAll the Edit Pack
+ * footer's bulk write uses". The bridge answers the checklist ∪ the plan-derived
+ * rows the pack card lists, and returns `null` rather than falling through to
+ * that branch, so an empty target can never widen into the closet.
+ *
+ * The snapshot is taken FIRST, exactly like the card's other bulk writes: this
+ * is the one write that can move dozens of rows, and the one-shot Undo has to
+ * exist before the first of them.
  *
  * @returns {number} how many rows the write added.
  */
@@ -1068,8 +1081,11 @@ function packAllGearFromAdvice() {
   try { _setPackPreApply(); } catch (_) {}
   var n = 0;
   try {
-    var result = gearPackChecklistMutation('packAll', {});
-    n = (result && Number(result.count)) || 0;
+    var bridge = (typeof window !== 'undefined' && window.gearPackChecklistProgress) || null;
+    if (bridge && typeof bridge.packAll === 'function') {
+      var result = bridge.packAll();
+      n = (result && Number(result.count)) || 0;
+    }
   } catch (_) { n = 0; }
   try {
     if (window.globalShowToast) {
