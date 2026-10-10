@@ -68,12 +68,70 @@ globalThis.tdScrollToMissingSection = function tdScrollToMissingSection(first) {
 globalThis.tdFieldFilled = function tdFieldFilled(state, field) {
   if (!state || !field) return false;
   var v = state[field];
+  // "Is there a start?" has ONE owner: tdOriginLabel — the same resolver the
+  // sticky gate, the Trip Summary's 📍 row and the hero chips read. Testing
+  // `!!state.origin` alone called a NAME-shaped start (originName + coords,
+  // the shape the home/GPS paths persist) unfilled, so the required-field
+  // counter — and now the name list printed beside it — could demand a start
+  // point the summary directly above it was already displaying.
+  if (field === 'origin') return !!tdOriginLabel(state);
   if (field === 'durationDays') return typeof v === 'number' && v >= DURATION_MIN;
   if (field === 'startDate') return !!v && !tdWhenStartIsPast(state);
   if (field === 'activity' && v === 'custom') {
     return !!(state.customActivityName || '').trim();
   }
   return !!v;
+};
+
+/**
+ * The DISPLAY NAME of one required field ("starting point", "start date", …).
+ *
+ * The `fields` table is local to this function on purpose: a module-level
+ * table would be a new undocumented global, and the mapping is read a handful
+ * of times per refresh (never in a loop over the form), so the literal costs
+ * nothing. Every entry pairs the i18n key with its English literal, because
+ * `tdResolveBadgeText` falls back to the literal when the bridge dict is
+ * absent (sandbox / pre-i18n mount) — never to the raw key.
+ */
+globalThis.tdRequiredFieldLabel = function tdRequiredFieldLabel(field) {
+  var fields = {
+    origin:       { key: 'designer.req.field.origin',       en: 'starting point' },
+    activity:     { key: 'designer.req.field.activity',     en: 'activity' },
+    crew:         { key: 'designer.req.field.crew',         en: 'crew' },
+    startDate:    { key: 'designer.req.field.startDate',    en: 'start date' },
+    durationDays: { key: 'designer.req.field.durationDays', en: 'duration' }
+  };
+  var entry = fields[field];
+  if (!entry) return '';
+  return tdResolveBadgeText(entry.key, entry.en);
+};
+
+/**
+ * The display names of every required field still unfilled — so a surface can
+ * NAME what is missing instead of only counting it (the sticky deploy bar's
+ * hint: "2 of 5 required fields to go — missing: activity, crew").
+ *
+ * Deliberately derived from the SAME pair the counter reads —
+ * `tdGetActiveRequiredFields()` filtered by `tdFieldFilled()` — rather than
+ * from `tdMissingRequiredFields()`. Those two answer "is it filled?" with
+ * near-copies of the rule (flash.mjs vs this file), and a name list built from
+ * the other copy could disagree with the number printed beside it (the exact
+ * class of bug the required-field counter already suffered: a section badge
+ * reading `✓ Set` under a counter reading `4/5`). One list in, one list out.
+ *
+ * plugin-disabled fields (crew / activity) are already gone from
+ * `tdGetActiveRequiredFields()`, so they can never be named.
+ */
+globalThis.tdMissingRequiredFieldLabels = function tdMissingRequiredFieldLabels(state) {
+  if (!state) return [];
+  var out = [];
+  var fields = tdGetActiveRequiredFields();
+  for (var i = 0; i < fields.length; i++) {
+    if (tdFieldFilled(state, fields[i])) continue;
+    var label = tdRequiredFieldLabel(fields[i]);
+    if (label && out.indexOf(label) === -1) out.push(label);
+  }
+  return out;
 };
 
 globalThis.tdRequiredComplete = function tdRequiredComplete(state) {
