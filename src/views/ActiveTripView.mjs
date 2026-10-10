@@ -5346,6 +5346,17 @@ function atSlotPluginHidden(slotId, vis) {
   // plugin toggle is the single gate (catalogue + registry meta pluginId
   // 'insights'). With the plugin off the slot clears; the user can still
   // hide it via Customize (vis[slotId] === false handled by callers).
+  // RETIRED SLOT: the separate Trip Summary ov-card (`slot-debrief-at`) left the
+  // Active Trip when the trip summary card itself took over the finished step's
+  // recap (user requests 2026-10: the `jf-card journal-full-widget
+  // jf-summary-view` card in the focus canvas "even if the journal plugin is
+  // disabled", and "remove <div id=slot-debrief-at …>"). It is `true` here —
+  // forced hidden in EVERY pass — because the layout pass is not the only writer:
+  // a persisted Customize toggle (`td_widget_visibility['slot-debrief-at'] ===
+  // true`) outranks a step's hidden list, and that is exactly the state that
+  // would resurrect the removed card on the one step it was removed from. ONE
+  // owner for the rule, so the layout, arrange and filter passes cannot disagree.
+  if (slotId === 'slot-debrief-at') return true;
   if (slotId === 'slot-score-at') return !atIsPluginEnabled('insights');
   if (slotId === 'slot-gearpack-at') return !atIsPluginEnabled('gearManager');
   if (slotId === 'slot-water-radar-at') return !atMapPluginEnabled();
@@ -5474,7 +5485,13 @@ function globalArrangeActiveTripWidgets(layoutStep) {
         }
         continue;
       }
-      if (vis[id] === false) slot.style.display = 'none';
+      // A FORCED-hidden slot never reveals, whatever the user pinned: the
+      // retired Trip Summary ov-card and a disabled owning plugin are one rule
+      // (`atSlotPluginHidden`), and it has to be asked BEFORE the generic pins
+      // below — an explicit `true` here would otherwise resurrect the card the
+      // step removed (the pin outranks the step's hidden list by design).
+      if (atSlotPluginHidden(id, vis)) slot.style.display = 'none';
+      else if (vis[id] === false) slot.style.display = 'none';
       else if (vis[id] === true) slot.style.display = '';
     }
     // 2) Re-apply the shared order — this view's slots in persisted order
@@ -5555,28 +5572,28 @@ var AT_STEP_FOCUS_SLOTS = {
   'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-water-radar-at'],
   'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at'],
   // User request (2026-09): on the finished Summary step the Focus section
-  // shows the trip's RECAP. User request (2026-10): that recap must not depend
-  // on the Journal widget — the finished step used to mount the full Trip
-  // Journal summary as its ONLY card, so with the journal plugin disabled (or
-  // its widget hidden) the Focus section rendered EMPTY on a finished trip,
-  // which is the step's whole reason to exist. The dedicated Trip Summary card
-  // (`slot-debrief-at` → DebriefWidget, "Trip Summary") owns the step now: it
-  // reads the archived trip and has no plugin of its own. The detailed journal
-  // recap follows it for users who keep the journal plugin on (see step 5 of
-  // atApplyStepWidgetLayout, which mounts it only when the plugin is enabled).
-  'summary': ['slot-debrief-at', 'slot-journal-at']
+  // shows the trip's RECAP. User request (2026-10): that recap is the Trip
+  // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
+  // which renders the `jf-card journal-full-widget jf-summary-view` markup —
+  // and it must render "even if the journal plugin is disabled": the card is a
+  // READ-ONLY recap of the trip on screen, not the journaling tool, so the
+  // plugin's enabled flag does not decide whether the finished step has a card.
+  // The separate Trip Summary ov-card (`slot-debrief-at` → DebriefWidget) was
+  // retired from this step (user request: "remove <div id=slot-debrief-at …>")
+  // — ONE recap, not two cards saying the same thing.
+  'summary': ['slot-journal-at']
 };
 
 // Step → the slots that step REQUIRES — the step exists to show them, so a
 // persisted visibility toggle, the template-hidden default, or an owning-plugin
 // gate must not blank them. Exactly one entry today: the finished trip's Trip
-// Summary card, which is template-hidden (`_atTemplateHiddenSlots`) because it
-// only makes sense post-trip, and which a user who collapsed/hid it while on a
-// live step would otherwise lose at exactly the moment it becomes the point of
-// the screen (user report 2026-10: the finished Focus section rendered empty).
+// Summary card (`slot-journal-at` in summary mode), which a user who
+// collapsed/hid it while on a live step — or any plugin pass that blanks its
+// slot — would otherwise lose at exactly the moment it becomes the point of the
+// screen (user report 2026-10: the finished Focus section rendered empty).
 // Ordinary steps are untouched: every other slot keeps the existing rules.
 var AT_STEP_REQUIRED_SLOTS = {
-  'summary': ['slot-debrief-at']
+  'summary': ['slot-journal-at']
 };
 
 // True when `slotId` is required by `step`. ONE owner for the rule — the three
@@ -5635,17 +5652,17 @@ var AT_STEP_HIDDEN_SLOTS = {
   'ontrail': ['slot-debrief-at', 'slot-journal-at'],
   'trail': ['slot-debrief-at', 'slot-journal-at'],
   // Trip Prep is a planning card for the pre-deploy / live journey. On the
-  // completed Summary step the Debrief owns the recap and the draft is
+  // completed Summary step the recap owns the step and the draft is
   // torn down at finish, so TripDialer (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
   // Trip Route is the same scope (pre-deploy / live planning surface).
   // User request (2026-09): on the finished Summary step only the recap
   // renders — every other movable slot is hidden (the gear/notes/planning
   // widgets all leave the step). User request (2026-10): `slot-debrief-at`
-  // left this list — the dedicated Trip Summary card is the step's REQUIRED
-  // Focus card (AT_STEP_REQUIRED_SLOTS), and the finished step had been left
-  // with no card at all whenever its journal-owned recap could not render.
-  'summary': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+  // joined this list — the separate Trip Summary ov-card is retired in favour
+  // of the summary card itself (see AT_STEP_FOCUS_SLOTS), so it must not be
+  // re-parented into the Everything-Else grid either.
+  'summary': ['slot-debrief-at', 'slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
     'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-lunar-at',
     'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
@@ -5827,10 +5844,11 @@ function atAllMovableSlots() {
   }
   // Hidden-list slots are still movable: a slot that only ever appears in a
   // step's HIDDEN list (e.g. slot-debrief-at, which left the summary Focus
-  // list when the finished step became journal-only) must be demoted out of
-  // the Focus grid and display:none on every step — otherwise it stays in
-  // the template position and corrupts the Focus order of the other steps
-  // (user request 2026-09: Trip Prep leads the Focus grid).
+  // list when the separate Trip Summary ov-card was retired in favour of the
+  // summary card itself) must be demoted out of the Focus grid and
+  // display:none on every step — otherwise it stays in the template position
+  // and corrupts the Focus order of the other steps (user request 2026-09:
+  // Trip Prep leads the Focus grid).
   for (var k3 in AT_STEP_HIDDEN_SLOTS) {
     var h = AT_STEP_HIDDEN_SLOTS[k3] || [];
     for (var hj = 0; hj < h.length; hj++) {
@@ -5924,57 +5942,55 @@ function atApplyStepWidgetLayout(canvas, step) {
   }
 
   // 5. The finished trip's recap (user requests 2026-09 + 2026-10). The step's
-  //    REQUIRED card is the dedicated Trip Summary (`slot-debrief-at` →
-  //    DebriefWidget) mounted by the widget profile — it reads the archived
-  //    trip and owns no plugin, so it renders whatever the user's plugins are.
-  //    Two things still need doing here, because both are applied ABOVE this
-  //    pass and the list order alone cannot undo them:
-  //      a. the summary slot's display — the template ships it hidden
-  //         (`_atTemplateHiddenSlots`) and a plugin/visibility pass may have
-  //         set display:none on it. Required ⇒ visible, and the registry's
+  //    REQUIRED card is the Trip Summary (`slot-journal-at` mounted with
+  //    `mode:'summary'`), which renders the `jf-card journal-full-widget
+  //    jf-summary-view` markup — user request: "we need class="jf-card
+  //    journal-full-widget jf-summary-view" in the active trip → focus canvas
+  //    when the trip is finished, EVEN IF THE JOURNAL PLUGIN IS DISABLED". So
+  //    the plugin's enabled flag is deliberately NOT consulted here: the recap
+  //    is a read-only statement about the trip on screen, not the journaling
+  //    tool, and the card itself already drops the Journal tab and the per-day
+  //    journal sections when the plugin is off (`_mountJournalFullSummary`).
+  //    The old dedicated Debrief ov-card is gone from this step, so an empty
+  //    Focus section is the failure mode this block exists to prevent.
+  //    Two things need doing here, because both are applied ABOVE this pass:
+  //      a. the recap slot's display — a plugin/visibility pass may have set
+  //         display:none on it. Required ⇒ visible, and the registry's
   //         "unavailable" marker is cleared so nothing re-hides it later.
-  //      b. the DETAILED journal recap — only for users who keep the journal
-  //         plugin ON. That surface belongs to the plugin, so a disabled
-  //         plugin must not get a journal card on the finished step; it must
-  //         equally not be what the step depends on (that is (a)).
+  //      b. the mount — the slot is in the at-complete profile, but a lazily
+  //         registered widget, or a profile pass that ran before the module
+  //         landed, would leave the step's required card an empty tile. Mount
+  //         it through the same public seam the registry uses.
   if (activeStep === 'summary') {
-    var dSlot = canvas.querySelector('#slot-debrief-at');
-    if (dSlot) {
-      if (dSlot.style) dSlot.style.display = '';
-      if (typeof dSlot.removeAttribute === 'function') dSlot.removeAttribute('data-widget-unavailable');
-      // Safety net: the widget profile is what mounts the summary card (the
-      // slot is in the at-complete profile). If that mount did not happen — a
-      // lazily-registered widget the registry scored `missing`, or a profile
-      // pass that ran before the module landed — the step's required card would
-      // be an empty tile. Mount it through the same public seam the registry
-      // uses, so the finished step is never blank.
-      var hasDebriefCard = false;
-      try { hasDebriefCard = !!(dSlot.querySelector && dSlot.querySelector(':scope > .widget')); } catch (_) {}
-      if (!hasDebriefCard && typeof window !== 'undefined' && typeof window.mountDebriefWidget === 'function') {
-        try { window.mountDebriefWidget(dSlot, {}); } catch (_) {}
-      }
-    }
-    var jSlotOnSummary = canvas.querySelector('#slot-journal-at');
-    if (!atIsPluginEnabled('journal') && jSlotOnSummary && jSlotOnSummary.style) {
-      // The recap is the journal plugin's surface, so with the plugin off this
-      // slot stays empty — hide it here rather than relying on the registry's
-      // plugin gate, which runs in a different pass (and not at all in a
-      // headless harness). The step's card is the Trip Summary above.
-      jSlotOnSummary.style.display = 'none';
-    }
-    if (atIsPluginEnabled('journal')) {
-      var jSlot = canvas.querySelector('#slot-journal-at');
-      if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
+    var jSlot = canvas.querySelector('#slot-journal-at');
+    if (jSlot) {
+      if (jSlot.style) jSlot.style.display = '';
+      if (typeof jSlot.removeAttribute === 'function') jSlot.removeAttribute('data-widget-unavailable');
+      // The check is for the SUMMARY card (`.jf-card`), not "something is in the
+      // slot": the widget catalogue registers slot-journal-at as the compact
+      // Journal widget (`data-widget="Journal"`, pluginId 'journal'), so with the
+      // plugin ON the registry mounts THAT into this slot on an earlier pass. The
+      // step's card is the summary, so a compact journal card is replaced here —
+      // the same "summary wins on the finished step" behaviour this block always
+      // had, now without the plugin flag deciding it.
+      var hasRecap = false;
+      try { hasRecap = !!(jSlot.querySelector && jSlot.querySelector(':scope > .jf-card')); } catch (_) {}
+      if (!hasRecap && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
         try {
           // The trip this view is on (live draft → newest archived entry), never
           // the archived one by preference: the same rule the details opener and
           // the exports follow, so the summary step recaps the trip on screen.
-          var _jfsTrip = atResolveTripSummaryDraft() || null;
-          var _jfsProps = { mode: 'summary', readOnly: true, summary: true };
-          if (_jfsTrip) _jfsProps.trip = _jfsTrip;
+          // `trip` is also what keeps the card rendering with the journal plugin
+          // OFF — `mountJournalFull` blanks a plugin-gated mount that has no trip
+          // of its own, and the finished step's subject is always a trip.
+          var _jfsTrip = atResolveTripSummaryDraft() || {};
+          var _jfsProps = { mode: 'summary', readOnly: true, summary: true, trip: _jfsTrip };
           window.mountJournalFull(jSlot, _jfsProps);
         } catch (_) {}
-      } else if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
+      } else if (!hasRecap && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
+        // The summary module has not landed (early boot / partial bundle): the
+        // compact journal card is the only recap available. Still better than an
+        // empty required card, and it is what this step mounted before.
         try { window.mountJournalWidget(jSlot, { mode: 'summary', readOnly: true }); } catch (_) {}
       }
     }
@@ -6130,9 +6146,12 @@ var _atCatMeta = {
 // filter bar must never reveal them — only a persisted visibility override
 // (applied by globalArrangeActiveTripWidgets via Customize) can show them.
 // EXCEPTION: a slot the ACTIVE STEP requires (atSlotRequiredByStep) is always
-// shown — the finished trip's Trip Summary card is template-hidden precisely
-// because it only makes sense post-trip, so the rule that hides it everywhere
-// else must not hide it on the one step that exists to show it.
+// shown. `slot-debrief-at` is the template-hidden one today — the retired Trip
+// Summary ov-card — and the finished step's required recap is `slot-journal-at`
+// (the summary card): the exception keeps a step that DECLARES a slot as its
+// card from having that declaration overruled by a template/persisted default,
+// which is the same rule that keeps a user-hidden recap from blanking the
+// finished step.
 var _atTemplateHiddenSlots = { 'slot-map-at': true, 'slot-debrief-at': true };
 
 function _atReadWidgetVisibility() {
