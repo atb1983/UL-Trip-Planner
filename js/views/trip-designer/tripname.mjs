@@ -96,28 +96,28 @@ globalThis.tdAutoGenerateTripName = function tdAutoGenerateTripName(canvasEl, st
     // "Scenic Hike to Summit Ridge"
     parts.push(actName, 'to', destShort);
   } else if (actName && originShort) {
-    // "Scenic Hike in Yosemite"
+    // act + in + origin, e.g. "Hike in Barcelona"
     parts.push(actName, 'in', originShort);
   } else if (durLabel && destShort) {
-    // "Weekend in Summit Ridge"
+    // dur + in + dest, e.g. "Weekend in Summit Ridge"
     parts.push(durLabel, 'in', destShort);
   } else if (durLabel && originShort) {
-    // "Weekend in Yosemite"
+    // dur + in + origin, e.g. "Weekend in Barcelona"
     parts.push(durLabel, 'in', originShort);
   } else if (actName && durLabel) {
-    // "Scenic Hike Day Trip"
+    // act + dur, e.g. "Hike Day Trip"
     parts.push(actName, durLabel);
   } else if (actName) {
-    // "Scenic Hike"
+    // act only, e.g. "Hike"
     parts.push(actName);
   } else if (destShort) {
-    // "Summit Ridge Adventure"
+    // dest + Adventure, e.g. "Summit Ridge Adventure"
     parts.push(destShort, 'Adventure');
   } else if (originShort) {
-    // "Yosemite Adventure"
+    // origin + Adventure, e.g. "Barcelona Adventure"
     parts.push(originShort, 'Adventure');
   } else if (durLabel) {
-    // "Day Trip"
+    // dur only, e.g. "Day Trip"
     parts.push(durLabel);
   } else {
     parts.push('My', 'Adventure');
