@@ -994,7 +994,7 @@
     // cachedRpc method → row (method names are the registry's — see the
     // cachedRpc('…') call sites). Anything unmatched lands in "Other".
     var groups = [
-      { re: /^(getCurrentWeather|getWeatherForecast|getDailyForecast16|getAirPollution)$/, ico: '🌦', key: 'preferences.offlineCache.weather', fb: 'Weather & forecasts' },
+      { re: /^(getCurrentWeather|getWeatherForecast|getDailyForecast16|getAirPollution)$/, ico: '🌦️', key: 'preferences.offlineCache.weather', fb: 'Weather & forecasts' },
       { re: /^(getAstroEventsData|getLunarForecastData|getStarlinkData)$/, ico: '🌌', key: 'preferences.offlineCache.astro', fb: 'Astronomy & sky' },
       { re: /^(getFavoritePlaces|reverseGeocode|getIpLocation|validateLocation)$/, ico: '📍', key: 'preferences.offlineCache.places', fb: 'Places & location' },
       { re: /^getTripDraft$/, ico: '🧭', key: 'preferences.offlineCache.trips', fb: 'Trips & drafts' },
@@ -1030,7 +1030,7 @@
     var otherEntries = stats ? stats.entries - bucketEntries : 0;
     var otherBytes = stats ? stats.bytes - bucketBytes : 0;
     if (otherEntries > 0) {
-      rowsHtml += _row('🗄',
+      rowsHtml += _row('🗄️',
         '<span data-i18n="preferences.offlineCache.other">Other API data</span>',
         _esc(otherEntries + ' · ' + _fmtBytes(otherBytes)));
     }
@@ -1041,7 +1041,7 @@
     // Map tiles: measured async AFTER open (Cache Storage is promise-only) —
     // the row renders with a placeholder the init below swaps for real
     // numbers (and re-measures after a clear).
-    rowsHtml += _row('🗺',
+    rowsHtml += _row('🗺️',
       '<span data-i18n="preferences.offlineCache.tiles">Map tiles</span>',
       '<span data-offline-tiles-meta data-i18n="preferences.offlineCache.measuring">Measuring…</span>');
     return '<div class="pref-offline-cache">'
