@@ -16487,6 +16487,54 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + (fb ? fb[1] : 'none') + ')');
   });
 
+  await tester.group('sound: a pack action ticks, and confirming the pack is the save you hear (master plan §A)', (t) => {
+    // The sounds belong to NotificationCenter (the AudioContext + master-toggle
+    // owner); the pack only ASKS for them. The tick fires when a row ENDS
+    // packed — un-ticking is not a pack — and the confirm is the save.
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const sounds = [];
+    sb.sandbox.window.NotificationCenter = {
+      playSound: function (type) { sounds.push(type); return true; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
+      'precondition: a row is on screen to tick');
+
+    const cbTarget = {
+      closest(sel) {
+        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.0L' : null }) };
+        return null;
+      },
+    };
+    slot._card.fire('click', { target: cbTarget });
+    t.assert(sounds.indexOf('click') !== -1,
+      'ticking a row plays the pack tick (got ' + JSON.stringify(sounds) + ')');
+
+    // The same row is packed now, so the next click UN-packs it: a tick there
+    // would claim a pack that did not happen.
+    const before = sounds.length;
+    slot._card.fire('click', { target: cbTarget });
+    t.assert(sounds.length === before,
+      'un-ticking a row is not a pack, so it makes no sound (got ' + JSON.stringify(sounds) + ')');
+
+    // The confirm path is the modal adapter's (`onConfirm`), anchored the same
+    // way the existing confirm group anchors it — a bare /onConfirm/ would match
+    // the duplicate-name dialog's block and assert nothing about the pack.
+    const src = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    const anchor = src.indexOf('if (window.globalFinishPacking');
+    const adapterStart = src.lastIndexOf('onConfirm: function () {', anchor);
+    const adapter = src.slice(adapterStart, src.indexOf('\n      },', anchor));
+    t.assert(adapterStart > 0 && adapter.indexOf('_gpPlaySound') !== -1,
+      'the pack-modal onConfirm asks for a sound (a silent miss here would assert nothing)');
+    t.assert(adapter.indexOf("_gpPlaySound('success')") !== -1
+      && adapter.indexOf("_gpPlaySound('success')") < adapter.indexOf('if (window.globalFinishPacking'),
+      'confirming plays the save sound on EVERY write path (before the globalFinishPacking branch)');
+    t.assert(/window\.NotificationCenter[\s\S]{0,120}playSound/.test(src),
+      'the pack asks the AudioContext OWNER for its sounds — never a second audio implementation');
+  });
+
   await tester.group('a pack is recommended at every shape, sized to the trip', (t) => {
     const packOf = (draft, mode, gear) => {
       const sb = buildSandbox({

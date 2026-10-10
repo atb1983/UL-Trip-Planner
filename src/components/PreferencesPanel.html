@@ -1789,6 +1789,18 @@
     const sidebarEnabled = (typeof window.globalIsSidebarEnabled === 'function')
       ? window.globalIsSidebarEnabled()
       : localStorage.getItem('td_sidebar_enabled') !== 'false';
+    // Sound effects read through the OWNER (NotificationCenter, which also owns
+    // the AudioContext and the `td_sound_enabled` key). The raw-key fallback is
+    // only for the window before that include has loaded, and it keeps the same
+    // "absent = on" default.
+    let soundEnabled = true;
+    try {
+      if (window.NotificationCenter && typeof window.NotificationCenter.soundEnabled === 'function') {
+        soundEnabled = window.NotificationCenter.soundEnabled();
+      } else {
+        soundEnabled = localStorage.getItem('td_sound_enabled') !== '0';
+      }
+    } catch (_) { /* keep the default */ }
 
     const activitiesHtml = `
       <div class="pref-act-grid${activitiesPluginEnabled ? '' : ' is-disabled'}">
@@ -1901,6 +1913,16 @@
       // above keeps toggling offline support without opening the panel.
       chevron: true,
       wrapAttrs: 'data-offline-open-config="1" role="button" tabindex="0"'
+    })}
+          ${renderPrefTile({
+      icon: '🔔',
+      title: '<span data-i18n="preferences.sound.title">Sound effects</span>',
+      desc: '<span data-i18n="preferences.sound.desc">Play short sounds for notifications, trip start and finish, and packing. Turning this off silences every app sound.</span>',
+      // The switch writes through NotificationCenter.setSoundEnabled (the ONE
+      // owner of the AudioContext + td_sound_enabled) — the panel never touches
+      // that key itself, so "what a sound is" and "is sound on" have one author.
+      control: '<button type="button" role="switch" data-pref-key="soundEffects" aria-checked="'
+        + (soundEnabled ? 'true' : 'false') + '" class="pref-switch" aria-label="Sound effects"></button>'
     })}
           ${renderPrefTile({
       icon: '📌',
@@ -3698,6 +3720,26 @@
         flashSaved(root, btn);
       });
     });
+
+    // Sound effects toggle — wires to NotificationCenter.setSoundEnabled, the
+    // owner of the AudioContext and its `td_sound_enabled` key. Turning it ON
+    // plays one confirmation sound (so the user hears what they just enabled);
+    // turning it OFF is silent by definition.
+    var soundCb = root.querySelector('button[data-pref-key="soundEffects"]');
+    if (soundCb) {
+      soundCb.addEventListener('click', function () {
+        var desired = soundCb.getAttribute('aria-checked') !== 'true';
+        soundCb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        var NC = (typeof window !== 'undefined') ? window.NotificationCenter : null;
+        if (NC && typeof NC.setSoundEnabled === 'function') {
+          try { NC.setSoundEnabled(desired); } catch (_) {}
+        }
+        if (desired && NC && typeof NC.playSound === 'function') {
+          try { NC.playSound('success'); } catch (_) {}
+        }
+        flashSaved(root, soundCb);
+      });
+    }
 
     // Offline Support toggle — wires to NetworkMonitor.setMode({ allowOfflineSupport }).
     var offlineCb = root.querySelector('button[data-pref-key="allowOfflineSupport"]');

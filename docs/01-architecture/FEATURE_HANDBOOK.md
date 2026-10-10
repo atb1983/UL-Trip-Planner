@@ -87,6 +87,11 @@ Preferences is the configuration hub for:
 - Extensions/plugin enablement and tier status.
 - API-key configuration through masked provider status and the API Keys panel.
 - Notifications and notification types.
+- Sound effects (on by default): one master toggle for every app sound — the
+  notification chime, the trip start/finish fanfare, the packing tick and the
+  save/attention tones. The switch writes through `NotificationCenter`, which
+  owns the app's single `AudioContext` and the `td_sound_enabled` key; the
+  celebration confetti honors `prefers-reduced-motion` independently of it.
 - Sidebar visibility, labels, and auto-hide behavior.
 - Dedicated configuration cards for Inspiration, Activities, Network, and other extension-owned panels.
 

@@ -598,6 +598,25 @@ checkPresent(component, 'data-offline-tiles-meta', 'the tiles row carries the as
 checkAbsent(component, 'globalClearCache()',
   'cache clearing never routes through the factory-reset path');
 
+// Sound effects (master plan §A): the tile exists, its switch is keyed so the
+// panel can wire it, and the WRITE goes through the owner of the AudioContext
+// and of `td_sound_enabled` — never to that key directly.
+checkPresent(component, 'data-pref-key="soundEffects"', 'the sound-effects switch is rendered');
+checkPresent(component, 'data-i18n="preferences.sound.title"', 'the sound tile names itself through the dict');
+checkPresent(component, 'data-i18n="preferences.sound.desc"', 'the sound tile explains itself through the dict');
+checkPresent(component, 'NC.setSoundEnabled(desired)',
+  'the switch writes through NotificationCenter.setSoundEnabled (the key has ONE owner)');
+checkAbsent(component, "localStorage.setItem('td_sound_enabled'",
+  'the panel never writes td_sound_enabled itself');
+
+[
+  "'preferences.sound.title':",
+  "'preferences.sound.desc':"
+].forEach((marker) => {
+  checkPresent(englishDictionary, marker, 'English sound-effects translations');
+  checkPresent(spanishDictionary, marker, 'Spanish sound-effects translations');
+});
+
 [
   "'preferences.offlineCache.title':",
   "'preferences.offlineCache.weather':",

@@ -179,6 +179,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return calculateScenario(scen);
   }
 
+  // Sound effects go through the AudioContext owner (`window.NotificationCenter`,
+  // master plan §A). Best-effort by contract: the pack must never fail to pack
+  // because a sound could not play, and the master toggle is the user's — a
+  // muted app hears nothing, including these.
+  function _gpPlaySound(type) {
+    try {
+      if (typeof window !== 'undefined' && window.NotificationCenter &&
+          typeof window.NotificationCenter.playSound === 'function') {
+        return window.NotificationCenter.playSound(type);
+      }
+    } catch (_) { /* silent */ }
+    return false;
+  }
+
   // i18n lookup for widget strings (inline flat-key dict, EN/ES — AGENTS.md
   // §5.5). Falls back to the English string when the key or locale is absent.
   function _tGp(key, fallback) {
@@ -2905,6 +2919,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         } catch (_) {}
       },
       onConfirm: function () {
+        // Confirming the pack is a save the user should HEAR.
+        _gpPlaySound('success');
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
         } else {
@@ -5140,6 +5156,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             layerCls: matchItem && matchItem._layer && matchItem._layer.cls
           })
         });
+        // A pack ACTIONS answers with a tick: only when the row ENDED packed —
+        // an un-tick is not a pack, and the sound would be a lie.
+        if (toggleResult && toggleResult.checklist &&
+            toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true) {
+          _gpPlaySound('click');
+        }
         if (recCb && toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true && !matchIsCloset) {
           if (window.globalShowToast) {
             var ghostInfo = toggleResult.ghosts[itemName] || {};

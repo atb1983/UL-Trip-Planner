@@ -3680,6 +3680,15 @@ function atUpdateDeprecatedBanner(canvas) {
       if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
       if (warnEl.style) warnEl.style.display = 'flex';
+      // The attention sound is ONE per overdue episode: this function runs on
+      // every UI update, so an unguarded sound would repeat for as long as the
+      // banner stands. Leaving the state (or the trip finishing) re-arms it.
+      if (isOverdue && !_atOverdueSoundPlayed) {
+        _atOverdueSoundPlayed = true;
+        atPlaySound('warning');
+      } else if (!isOverdue) {
+        _atOverdueSoundPlayed = false;
+      }
       if (isDeprecated) {
         atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
         atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
@@ -3690,6 +3699,7 @@ function atUpdateDeprecatedBanner(canvas) {
         atSetBind(canvas, 'at-dep-warn-cta', 'Finish Trip →');
       }
     } else {
+      _atOverdueSoundPlayed = false;
       if (warnEl.style) warnEl.style.display = 'none';
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
@@ -13355,6 +13365,32 @@ function globalFinishPacking() {
 // The one gear exception (user request 2026-09): when a real pack exists
 // and is still UNCONFIRMED, starting asks ONCE through the shared review
 // dialog (which carries the gear row) — soft caution, never a hard gate.
+// ── Sound + celebration for the trip's two big moments ────────────────
+// ONE seam for both, so the choke points cannot invent their own sound names
+// or forget that the confetti is a decorative burst. The sound vocabulary and
+// the master toggle (`td_sound_enabled`) belong to `window.NotificationCenter`
+// (the AudioContext owner); confetti belongs to SystemController's own
+// `globalCreateConfetti`, which already honours prefers-reduced-motion. Both
+// helpers are best-effort: a host without Web Audio, a user who muted the app,
+// or a mid-flight teardown all end in silence — never in an error.
+var _atOverdueSoundPlayed = false;
+function atPlaySound(type) {
+  try {
+    if (typeof window !== 'undefined' && window.NotificationCenter &&
+        typeof window.NotificationCenter.playSound === 'function') {
+      return window.NotificationCenter.playSound(type);
+    }
+  } catch (_) { /* silent — a sound is never worth a broken UI update */ }
+  return false;
+}
+function atCelebrateTrip() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalCreateConfetti === 'function') {
+      window.globalCreateConfetti();
+    }
+  } catch (_) { /* decorative */ }
+}
+
 function globalDeployMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   if (tdTripConfirmState.tripState !== 'pre-deploy') return;
@@ -13375,6 +13411,10 @@ function globalDeployMission() {
   var _deployActive = function () {
     tdTripConfirmState.tripState = 'active';
     atSaveConfirmState();
+    // The trip's FIRST big moment: fanfare + confetti. Fired here (not at the
+    // button) because every START path runs through this one function.
+    atPlaySound('fanfare');
+    atCelebrateTrip();
     try {
       var deployStamp = String(Date.now());
       window.mission_deployed_at = deployStamp;
@@ -13986,6 +14026,11 @@ function globalFinishMission() {
   try {
     (globalThis.TripLifecycle || window.TripLifecycle).complete();
   } catch (_) {}
+  // The trip's SECOND big moment: fanfare + confetti. Fired after the
+  // completion stamp + teardown, so the celebration belongs to the finished
+  // trip rather than to a half-cleared state.
+  atPlaySound('fanfare');
+  atCelebrateTrip();
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);

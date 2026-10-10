@@ -33,6 +33,12 @@
  *                                                      visibilitychange.
  *   NotificationCenter.checkScheduledEvents()        // Internal due-event pass
  *
+ *   NotificationCenter.playSound(type)               // 'chime' | 'fanfare' |
+ *                                                      'click' | 'success' |
+ *                                                      'warning'
+ *   NotificationCenter.soundEnabled()               // master toggle (read)
+ *   NotificationCenter.setSoundEnabled(bool)        // master toggle (write)
+ *
  * Design notes
  * ------------
  *  - Permission model: Notifications are GRACEFUL — never block the user.
@@ -213,41 +219,138 @@
     } catch (_) { return ''; }
   }
 
-  // ── Chime sound (Web Audio API) ────────────────────────────────────
-  // Plays a short pleasant chime when a notification arrives. No external
-  // files needed — uses the AudioContext oscillator.
-  function _playChime() {
+  // ── Sound effects (Web Audio API) ──────────────────────────────────
+  // ONE AudioContext for the whole app, resumed on a user gesture, and ONE
+  // master toggle. The chime used to create a NEW AudioContext per
+  // notification and never call `resume()`: under the browser autoplay policy
+  // a freshly created context starts `suspended`, so the chime was silent
+  // unless the user had just interacted — the reported "no sound" bug. A
+  // singleton plus an explicit resume is what makes a sound audible at all.
+  //
+  // No external files: every sound is a short oscillator pattern. No new
+  // `window.*` either — the API hangs off the existing `window.NotificationCenter`
+  // façade (AGENTS.md §8), and this component OWNS the AudioContext, the sound
+  // vocabulary and the `td_sound_enabled` key (§4.3: one owner per persisted key).
+  var SOUND_KEY = 'td_sound_enabled';
+  // `t` = offset in seconds from the sound's start, `f` = frequency (Hz),
+  // `d` = duration (seconds). Named sounds so call sites say WHAT happened
+  // ("fanfare") rather than how it is synthesised.
+  var SOUND_RECIPES = {
+    // Notification arrival: ascending two-tone chime (C5 → E5).
+    chime:   [{ t: 0,    f: 523.25, d: 0.15 }, { t: 0.12, f: 659.25, d: 0.28 }],
+    // Trip start / finish: the "big moment" triad.
+    fanfare: [{ t: 0,    f: 523.25, d: 0.16 }, { t: 0.13, f: 659.25, d: 0.16 }, { t: 0.26, f: 783.99, d: 0.42 }],
+    // A pack action: one quiet tick.
+    click:   [{ t: 0,    f: 880,    d: 0.05 }],
+    // Gear confirmed / saved: two quick rising notes.
+    success: [{ t: 0,    f: 659.25, d: 0.10 }, { t: 0.09, f: 987.77, d: 0.22 }],
+    // Overdue / attention: a descending pair, deliberately not pretty.
+    warning: [{ t: 0,    f: 440,    d: 0.16 }, { t: 0.14, f: 349.23, d: 0.30 }]
+  };
+  var _audioCtx = null;
+  var _audioUnlockArmed = false;
+
+  // Master toggle. Absent key = ON (sound is opt-OUT), so an existing user
+  // keeps the chime they already had.
+  function _soundEnabled() {
     try {
-      if (typeof window === 'undefined') return;
+      if (typeof window === 'undefined' || !window.localStorage) return false;
+      return window.localStorage.getItem(SOUND_KEY) !== '0';
+    } catch (_) { return false; }
+  }
+
+  function _setSoundEnabled(on) {
+    var wanted = !!on;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SOUND_KEY, wanted ? '1' : '0');
+      }
+    } catch (_) { /* private mode — the in-memory answer below still holds */ }
+    return wanted;
+  }
+
+  function _getAudioCtx() {
+    if (_audioCtx) return _audioCtx;
+    try {
+      if (typeof window === 'undefined') return null;
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      var ctx = new AC();
-      // Two-tone ascending chime (C5 → E5)
-      var now = ctx.currentTime;
-      var gain = ctx.createGain();
-      gain.connect(ctx.destination);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      if (!AC) return null;
+      _audioCtx = new AC();
+    } catch (_) { _audioCtx = null; }
+    return _audioCtx;
+  }
 
-      var osc1 = ctx.createOscillator();
-      osc1.type = 'sine';
-      osc1.frequency.value = 523.25; // C5
-      osc1.connect(gain);
-      osc1.start(now);
-      osc1.stop(now + 0.15);
+  // A context created before any user gesture starts `suspended`, and only a
+  // gesture may resume it. So the first attempt resumes eagerly and, whatever
+  // it answers, ONE capture listener on the first pointer/key/touch resumes
+  // the singleton and then removes itself — after that every sound plays on
+  // its own. Failure is silent: a blocked context is not an error the user
+  // needs to hear about.
+  function _armAudioUnlock(ctx) {
+    if (!ctx || typeof ctx.resume !== 'function') return;
+    try { ctx.resume(); } catch (_) {}
+    if (_audioUnlockArmed) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    _audioUnlockArmed = true;
+    var onGesture = function () {
+      try { ctx.resume(); } catch (_) {}
+      try {
+        document.removeEventListener('pointerdown', onGesture, true);
+        document.removeEventListener('keydown', onGesture, true);
+        document.removeEventListener('touchstart', onGesture, true);
+      } catch (_) {}
+    };
+    try {
+      document.addEventListener('pointerdown', onGesture, true);
+      document.addEventListener('keydown', onGesture, true);
+      document.addEventListener('touchstart', onGesture, true);
+    } catch (_) { /* no document listeners in this host — sounds stay best-effort */ }
+  }
 
-      var osc2 = ctx.createOscillator();
-      osc2.type = 'sine';
-      osc2.frequency.value = 659.25; // E5
-      osc2.connect(gain);
-      osc2.start(now + 0.12);
-      osc2.stop(now + 0.4);
+  // The one player. Returns whether a sound was scheduled, so callers can stay
+  // honest about it. Failure modes are all silent no-ops: unknown type, toggle
+  // off, no Web Audio, a throwing host.
+  function _playSound(type) {
+    try {
+      if (!_soundEnabled()) return false;
+      var recipe = SOUND_RECIPES[type];
+      if (!recipe) return false;
+      var ctx = _getAudioCtx();
+      if (!ctx) return false;
+      _armAudioUnlock(ctx);
+      var schedule = function () {
+        var now = ctx.currentTime;
+        for (var i = 0; i < recipe.length; i++) {
+          var step = recipe[i];
+          var start = now + step.t;
+          var gain = ctx.createGain();
+          gain.connect(ctx.destination);
+          gain.gain.setValueAtTime(0.08, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + step.d);
+          var osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = step.f;
+          osc.connect(gain);
+          osc.start(start);
+          osc.stop(start + step.d);
+        }
+        return true;
+      };
+      // Schedule INSIDE the resume promise when the context is still
+      // suspended: `currentTime` does not advance while suspended, so tones
+      // scheduled before the resume would all pile up at the same instant.
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        try { ctx.resume().then(schedule, function () {}); return true; } catch (_) { /* fall through */ }
+      }
+      return schedule();
+    } catch (_) { return false; }
+  }
 
-      // Cleanup after 1s
-      setTimeout(function () {
-        try { ctx.close(); } catch (_) {}
-      }, 1000);
-    } catch (_) { /* AudioContext may not be available */ }
+  // Kept as the notification path's own name (a chime is what a notification
+  // sounds like); the implementation is the shared player, so the notification
+  // respects the master toggle like every other sound.
+  function _playChime() {
+    return _playSound('chime');
   }
 
   // Notification-type definitions. Keeping these in one place makes it
@@ -1377,6 +1480,17 @@
       window.localStorage.setItem('notif_migrated_v2', 'true');
     } catch (_) { /* best-effort */ }
   }
+
+  // ── Sound effects API ───────────────────────────────────────────────────
+  // `playSound(type)`: one of SOUND_RECIPES' names ('chime' | 'fanfare' |
+  // 'click' | 'success' | 'warning'). `soundEnabled()` / `setSoundEnabled(bool)`
+  // are the master toggle's read/write pair, persisted as `td_sound_enabled`
+  // ('0' = off; any other state, including absent, = on). Everything is a
+  // best-effort no-op when the toggle is off or Web Audio is missing.
+  NotificationCenter.playSound = function (type) { return _playSound(type); };
+  NotificationCenter.soundEnabled = function () { return _soundEnabled(); };
+  NotificationCenter.setSoundEnabled = function (on) { return _setSoundEnabled(on); };
+  NotificationCenter.soundTypes = function () { return Object.keys(SOUND_RECIPES); };
 
   // Expose for tests / inspection
   NotificationCenter._resolveTypeDef = _resolveTypeDef;
