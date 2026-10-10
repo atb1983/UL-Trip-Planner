@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1d1d9508ba96f475",
+      "dest": "8db3917298a2324c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -128,8 +128,8 @@
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
         "src/panels/NotificationFeedPanel.css": "391cc24dd722c6c9",
         "src/panels/NotificationFeedPanel.mjs": "b21fdeaa762d05d3",
-        "src/panels/NotificationsConfigPanel.css": "e1af31db87c53bc7",
-        "src/panels/NotificationsConfigPanel.mjs": "b6834ab90c1e1862",
+        "src/panels/NotificationsConfigPanel.css": "cf14f9035fcd8c29",
+        "src/panels/NotificationsConfigPanel.mjs": "952e2b16cc6018ad",
         "src/panels/PitchGuidePanel.css": "abf141e0a89e1b6b",
         "src/panels/PitchGuidePanel.mjs": "43d40fcf73d7d491",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
@@ -226,9 +226,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "85b09338b06a4b18",
+        "src/utils/ver.html": "c6c28905c9592a04",
         "src/views/ActiveTripView.html": "16d8013dac149c6e",
-        "src/views/ActiveTripView.mjs": "3e8fd754080a6424",
+        "src/views/ActiveTripView.mjs": "f94967cfbc64f84b",
         "src/views/DashboardCustomizeMenu.mjs": "41f3615b467ac52b",
         "src/views/DashboardView.html": "19830530f8181448",
         "src/views/DashboardView.mjs": "e416441e45c9b8b6",
@@ -249,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "fee83c841181936d",
+      "dest": "bc55d5de519d1d70",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "3daea7b7f500fa2c",
+      "dest": "1d8937d660652fba",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

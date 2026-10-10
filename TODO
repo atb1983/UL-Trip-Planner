@@ -5,15 +5,12 @@
 P1 — URL / server link / managed (drop this section when resolved, don't carry it forward)
 
 P1 (1 item)
-- [ ] gear: adapt the STATIC clothing to CARRY by default - https://www.notion.so/DL-TODO-adapt-the-STATIC-clothing-to-CARRY-by-default-b2ab8b46b8dc80f59fade7e8273f797589de1f63
+- [x] gear: adapt the STATIC clothing to CARRY by default - https://www.notion.so/DL-TODO-adapt-the-STATIC-clothing-to-CARRY-by-default-b2ab8b46b8dc80f59fade7e8273f797589de1f63
 
 ## In-progress
 
-- [ ] Gear: show WORN/CARRY/CONSUMABLE pills on item detail
 - [ ] Trip designer: move Triggers into the detail section + elevation-gain picker + condition pills
 - [ ] Bug: route pacing deduction (km/day vs trip length)
-- [ ] Bug: confirm dialog severity/colour/wording follows the highest severity
-- [ ] Bug: notification group buttons right-justified + icon/tint
 - [ ] Score/insight scope label (day-scoped vs trip-wide inputs)
 - [ ] Gear: give the Ultralight list, badge and Pack them all one shared subject
 
@@ -21,8 +18,16 @@ P1 (1 item)
 
 Removed items (categorize + archive these into docs/runbooks or closed-accepted when their last action lands — do not remove from the file until then).
 
+C4 — gear: show WORN/CARRY/CONSUMABLE pills on item detail — done: both pack popovers now render the counts-as pill through the shared `countsAsPill` owner.
+
+C5 — Bug: confirm dialog severity/colour/wording follows the highest severity — done: the tone and the title are derived from the final item list, so an all-MED review is amber and never says "serious".
+
+C6 — Bug: notification group buttons right-justified + icon/tint — done: the row is trailing-aligned and each action carries a UL_ICONS glyph and its own tint.
+
+C7 — Gear: "Pack them all" packed the whole gear closet — done: the advice card delegates to the same bulk Pack All owner the Edit Pack footer writes through, so all three callers pack the checklist (or the modal's drawn rows) and never fall through to the no-names whole-universe branch. NOTE: this fixed the WRITE, not the wider TODO:18 subject question above — the badge/list/button still describe the closet-inclusive universe, which is still open.
+
 C0 — characterize P1 (done: C1 should be folded into a tracked item; accept it, do not drop it)
-- gear: adapt the STATIC clothing to CARRY by default — characterization done; no fix written yet. The item *is* the accepted, actionable form of the request. If it can't be delivered unchanged (e.g. "static" is a category leaf that must remain in the optimizer matrix on the day the team hits this), rewrite the NOTION item to the narrowed agreement and leave the resulting honest state documented in `docs/runbooks/` (unused change recommendations live there for a reason).
+- gear: adapt the STATIC clothing to CARRY by default — shipped at e31e938b: `WORN_LAYER_CLS` omits the `insulation` layer, so Static clothing resolves to CARRY by default while an explicit `td_gear_worn_state` choice still wins. The NOTION item is closed, not narrowed: "Static" is a taxonomy leaf that remains in the optimizer matrix; only its default COUNTS-AS role changed.
 
 C1 — PR-18 committed; a few of its key assertions were non-vacuous in the committed form, so they survive as a regression set to protect against revert.
 

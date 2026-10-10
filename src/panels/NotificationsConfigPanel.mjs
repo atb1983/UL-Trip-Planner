@@ -44,6 +44,23 @@ var _t = function _t(key, fallback) {
   return fallback || key;
 }
 
+// Leading UL_ICONS glyph for the bulk-toggle buttons. Two reasons it is not a
+// bare emoji: the emoji-presentation audit forbids a pictograph alone in an
+// icon position (a text-default codepoint falls through the whole font chain
+// and renders as the OS last-resort box), and UL_ICONS glyphs inherit
+// `currentColor`, so each button's tint tints its own icon for free.
+// Same `var _x = function _x(...)` shape as `_t` — these panels are inlined
+// into ONE module-scoped script, where a bare `function` declaration would
+// collide with another panel's binding of the same name. A missing UL_ICONS
+// degrades to an empty (invisible) icon rather than throwing inside a render
+// loop; the label text is what names the control either way.
+var _notifIcon = function _notifIcon(name) {
+  if (typeof window === 'undefined' || !window.UL_ICONS) return '';
+  return window.globalIconSpan
+    ? window.globalIconSpan(name, 'notif-cfg-group-action-ico')
+    : '<span class="ul-ico notif-cfg-group-action-ico" aria-hidden="true">' + (window.UL_ICONS[name] || '') + '</span>';
+}
+
 // ── Fallback type map if the catalog hasn't loaded yet ────────────────
 var _FALLBACK_NOTIF_MAP = {
   'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',       icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.', tier: 'basic', defaultOn: true },
@@ -251,9 +268,16 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
       // below the plugin header so a whole group can be flipped in one tap.
       // Groups whose only types are not-yet-active (groupTotal 0) get no
       // buttons — there is nothing to flip yet.
+      // Right-aligned + icon-led (user request): the pair sits at the far
+      // edge of the row under the group header, and each action carries its
+      // UL_ICONS glyph (aria-hidden, so the accessible name stays the plain
+      // "Select all" / "Unselect all" text) plus its own tint, so the two
+      // no longer read as two identical neutral buttons.
       +   (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
-      +     '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action" data-notif-group-action="' + pid + '" data-notif-group-value="all">' + _t('notif.group.selectAll', 'Select all') + '</button>'
-      +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action" data-notif-group-action="' + pid + '" data-notif-group-value="none">' + _t('notif.group.unselectAll', 'Unselect all') + '</button>'
+      +     '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action notif-cfg-group-action--all" data-notif-group-action="' + pid + '" data-notif-group-value="all">'
+      +       _notifIcon('svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.selectAll', 'Select all') + '</span></button>'
+      +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--none" data-notif-group-action="' + pid + '" data-notif-group-value="none">'
+      +       _notifIcon('svgX') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.unselectAll', 'Unselect all') + '</span></button>'
       +   '</div>' : '')
 
     types.forEach(function (def) {

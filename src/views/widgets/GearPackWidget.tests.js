@@ -8380,6 +8380,24 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('row-more') === -1 && slot._innerHTML.indexOf('gp-row-more') === -1,
       'does not render a row More button');
     t.assert(slot._innerHTML.indexOf('gp-detail-pop') !== -1, 'renders detail popover per item');
+    // User request: the item DETAIL was missing the WORN / CARRY / CONSUMABLE
+    // pill the pack row itself already carries. Both popover families (the
+    // owned row and the recommendation row) must name the role, and both must
+    // read it from `countsAsPill` — the single owner of the three words — so
+    // the popover and its row cannot describe two different roles.
+    const popHtml = slot._innerHTML;
+    t.assert(popHtml.indexOf('gid-badge-counts-as') !== -1,
+      'the item detail popover carries the Counts-As pill');
+    t.assert(/gid-badge gid-badge-counts-as(?: is-worn| gp-worn-toggle--cons| gp-worn-toggle--carry)"/.test(popHtml),
+      'the Counts-As pill emits a countsAsPill class the shared popover stylesheet already styles');
+    t.assert(/gid-badge-counts-as[^>]*>.*?(Worn|Consumable|Carry)/.test(popHtml),
+      'the Counts-As pill prints one of the three role words');
+    t.assert(/gid-badge-counts-as[^>]*title="Counts As: /.test(popHtml),
+      'the Counts-As pill explains itself on hover');
+    t.assert(/gid-badge-cat/.test(popHtml) && /gid-badge-sub/.test(popHtml),
+      'the counts-as pill joins the category/subcategory badges, it does not replace them');
+    t.assert(!/gid-tax">\s*<\/div>/.test(popHtml),
+      'no popover renders an empty gid-tax row (the pill is never silently dropped)');
     t.assert(slot._innerHTML.indexOf('gp-swap-overlay') !== -1, 'renders swap drawer overlay');
     t.assert(slot._innerHTML.indexOf('data-gp-focus-qa') !== -1, 'renders group add-icon');
     t.assert(slot._innerHTML.indexOf('gp-pc--nw') === -1 && slot._innerHTML.indexOf('gp-pc-chip--warn') === -1,
@@ -12116,6 +12134,73 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbNone.sandbox);
     t.assert(sbNone.sandbox.window.gearPackChecklistProgress.packAll() === null,
       'an empty target list answers null (the caller never claims a pack that did not happen)');
+  });
+
+  await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
+    // User report: the Pack advice card's "Pack them all" packed the WHOLE gear
+    // closet "instead of the elements added to the gear checklist". The button
+    // called `gearPackChecklistMutation('packAll')` with no `names`, and that
+    // no-names branch unions `_gearUniverse` — which in AUTO mode contains the
+    // ENTIRE owned closet. Its own doc comment claimed it went through "the
+    // SAME packAll the Edit Pack footer's bulk write uses"; it did not.
+    //
+    // The fix is one owner of the subject: the modal's drawn rows while the
+    // modal is open, the checklist ∪ the plan-derived rows outside it, and an
+    // empty answer that can never widen into the closet.
+    const CLOSET = [
+      { name: 'Tent', weight: 1800 },
+      { name: 'Stove + Pot', weight: 320 },
+      { name: 'Down Quilt', weight: 650 },
+      { name: 'Trekking Poles', weight: 480 },
+    ];
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify(CLOSET),
+        // Only TWO of the four closet items are on this trip's checklist.
+        'td_gear_checklist': JSON.stringify({ Tent: false, 'Down Quilt': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
+    t.assert(res && res.changed === true, 'the bulk write still runs');
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(stored.Tent === true && stored['Down Quilt'] === true,
+      'the checklist rows the trip asks for are packed (got ' + JSON.stringify(Object.keys(stored)) + ')');
+    t.assert(stored['Stove + Pot'] === undefined,
+      'a closet item NOT on the checklist is NOT packed by Pack All');
+    t.assert(stored['Trekking Poles'] === undefined,
+      'no un-selected closet row is swept in either');
+
+    // The advice card must DELEGATE to that seam, never to the raw no-names
+    // mutation. Source-level, because the button lives in a different module
+    // (GearAdviceWidget) that reaches the pack through this bridge by contract.
+    const adviceSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'), 'utf8');
+    const packAllFn = adviceSrc.slice(
+      adviceSrc.indexOf('function packAllGearFromAdvice()'),
+      adviceSrc.indexOf('function packAllGearFromAdvice()') + 2200);
+    t.assert(/bridge\.packAll\(\)/.test(packAllFn),
+      'the advice card writes through the shared bulk Pack All seam');
+    t.assert(!/gearPackChecklistMutation\('packAll'/.test(packAllFn),
+      'the advice card no longer calls the no-names packAll branch (the whole-closet write)');
+    t.assert(/_setPackPreApply\(\)/.test(packAllFn),
+      'the delegated write still snapshots FIRST so the one-shot Undo exists');
+
+    // One owner: the footer's write and the bridge's write share a function, so
+    // "the footer's Pack All" and "Pack them all" cannot drift apart again.
+    const wSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf8');
+    t.assert((wSrc.match(/function _gpRunPackAll\(/g) || []).length === 1,
+      'there is exactly ONE bulk Pack All write implementation');
+    t.assert(/function _gpPackAllTargetNames\(\)/.test(wSrc),
+      'the Pack All subject has one owner');
+    const bridgeBody = wSrc.slice(wSrc.indexOf('window.gearPackChecklistProgress.packAll = function'));
+    t.assert(/_gpRunPackAll\(target\.names/.test(bridgeBody),
+      'the bulk bridge writes through that one owner');
+    const footerBody = wSrc.slice(wSrc.indexOf('onPackAll: function'));
+    t.assert(/_gpRunPackAll\(/.test(footerBody),
+      'the Edit Pack footer writes through that one owner');
+    // The empty answer must never be handed to the mutation as "no names".
+    t.assert(/if \(!target\.names\.length\) return null;/.test(bridgeBody),
+      'an empty target returns null instead of falling through to the whole-closet branch');
   });
 
   await tester.group('summary card survives secondary-grid mini collapse (widget-mini-preview present)', (t) => {

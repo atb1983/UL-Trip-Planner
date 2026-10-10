@@ -935,7 +935,13 @@ function discoverVisiblePackNames(footEl, norm, resolveName) {
   var resolve = typeof resolveName === 'function' ? resolveName : function (n) { return n; };
   try {
     var host = footEl && footEl.parentNode;
-    var main = host && host.querySelector ? host.querySelector('[data-gp-em-main]') : null;
+    // The argument may be the FOOTER (the caller that owns it) or the modal's
+    // main column itself — the pack's shared Pack All owner discovers the same
+    // rows from the other side, and two lookups for one list is one lookup too
+    // many.
+    var main = (footEl && footEl.getAttribute && footEl.getAttribute('data-gp-em-main') !== null)
+      ? footEl
+      : (host && host.querySelector ? host.querySelector('[data-gp-em-main]') : null);
     if (!main || !main.querySelectorAll) return names;
     // BOTH row shapes are list rows, and both are packable by clicking their
     // checkbox (`data-gp-cb-pack` on a "not in closet" row, `data-gp-cb` on an
@@ -1659,4 +1665,4 @@ function createGearPackEditModalController(adapter) {
   };
 }
 
-export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter };
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter, discoverVisiblePackNames };

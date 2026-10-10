@@ -1444,6 +1444,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
                   (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.10) + ';border-color:' + _hexA(m._layer && m._layer.color, 0.30) + ';">' + (LAYER_ICOS[m._layer && m._layer.cls] || '📦') + ' ' + _esc(mSubTxt) + '</span>' : '') +
+                  // Counts-As pill (user request: the item detail was missing the
+                  // WORN / CARRY / CONSUMABLE label). It answers the SAME fact the
+                  // row's own toggle answers — `mRowCountsAs` above, already
+                  // resolved through the one resolver — so the popover can never
+                  // describe a different role than the row it opens from. The
+                  // vocabulary is `countsAsPill`, the same owner the row pill and
+                  // the optimizer popover use, so the three cannot drift; the
+                  // `.gid-badge-counts-as` classes it emits are already styled in
+                  // the shared popover stylesheet.
+                  '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc('Counts As: ' + mPill.word) + '">' + mPill.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
                   '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || 'Auto-flagged') + '</span>' +
@@ -1605,6 +1615,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(gCatClr) + ';background:' + _hexA(gCatClr, 0.12) + ';border-color:' + _hexA(gCatClr, 0.35) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
                   (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(subTxt) + '</span>' : '') +
+                  // Counts-As pill (user request: the item detail was missing the
+                  // WORN / CARRY / CONSUMABLE label). `countsAsType` is the SAME
+                  // resolver the row's own pill uses two blocks up, so the popover
+                  // cannot describe a different role than the row it opens from,
+                  // and `countsAsPill` is the single owner of the three words.
+                  '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc('Counts As: ' + countsAsP.word) + '">' + countsAsP.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
                   (g.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +

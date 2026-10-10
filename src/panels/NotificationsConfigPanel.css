@@ -592,12 +592,20 @@
 /* Per-group bulk toggle row (user request): Select all / Unselect all
    below the plugin header. Small text buttons; the whole sub-section is
    pointer-events:none when the master switch is off, so no extra disabled
-   styling is needed here. */
+   styling is needed here.
+   Right-aligned (user request): the pair reads as one trailing control
+   cluster rather than floating against the left gutter under a header that
+   itself starts with the plugin icon. `margin-left:auto` on the FIRST child
+   does the pushing so a single child would still hug the right edge. */
 .notif-cfg-group-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   padding: 0 14px 8px;
+}
+.notif-cfg-group-actions .notif-cfg-group-action:first-child {
+  margin-left: auto;
 }
 .notif-cfg-group-actions .notif-cfg-group-action {
   min-height: 36px;
@@ -605,6 +613,35 @@
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
+  gap: 6px;
+}
+/* Each action carries its own tint (user request) so the pair stops reading
+   as two identical neutral buttons. The tint is a border + background wash
+   only — `--text-secondary` on the label is kept so contrast is unchanged,
+   and the UL_ICONS glyph inherits `currentColor` from the icon span. */
+.notif-cfg-group-action--all {
+  color: var(--success, #10b981);
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+.notif-cfg-group-action--all:hover {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.notif-cfg-group-action--none {
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.notif-cfg-group-action--none:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.notif-cfg-group-actions .notif-cfg-group-action-ico {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 .notif-cfg-group-actions .notif-cfg-group-action:focus-visible {
   outline: 2px solid rgba(6, 182, 212, 0.55);

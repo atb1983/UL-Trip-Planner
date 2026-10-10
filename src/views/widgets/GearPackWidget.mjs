@@ -47,7 +47,7 @@ import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdvi
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
-import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive } from '/js/widgets/GearPackEditModal.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
 import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMapWidget.mjs';
@@ -2814,8 +2814,133 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           _tGp('widget.gearpack.modal.summaryTitle', 'View pack summary'), reportsOff);
   }
 
+  /* ── ONE owner of "what Pack All packs" ────────────────────────────────────
+ *
+ * THREE callers used to answer this question three ways:
+ *
+ *   1. The Edit Pack FOOTER passes the modal's drawn rows
+ *      (`discoverVisiblePackNames` → `[data-gp-item], [data-gp-missing]`).
+ *   2. The bulk bridge (`gearPackChecklistProgress.packAll`) passes the
+ *      checklist ∪ the plan-derived hydration rows.
+ *   3. The Pack advice card passed NOTHING, so `gearPackChecklistMutation`
+ *      took its no-names branch — which unions the WHOLE owned gear closet
+ *      (`_gearUniverse`). User report: "this packs the whole gear closet!
+ *      instead of the elements added to the gear checklist". The card's own
+ *      doc comment claimed it went through "the SAME packAll the footer uses";
+ *      it did not, and that gap is the bug.
+ *
+ * One answer now. While the Edit Pack modal is open its list IS the subject
+ * (the footer is a caption for the list it sits under); outside it, the
+ * checklist the user has ∪ the plan-derived rows the pack card lists, which
+ * is what the bulk bridge already meant.
+ *
+ * It NEVER answers an empty list as "no names" — that is the branch that
+ * packs the whole universe. An empty answer comes back as `names: []` and every
+ * caller treats it as "nothing to pack", so the closet can only be reached by a
+ * caller that deliberately asks for it by name.
+ *
+ * Answers `{ names, derived }`: `derived` is the subset the hydration engine
+ * re-derives on every render, which `packAll` must never register a ghost for
+ * (see `_gpRunPackAll`). */
+function _gpPackAllTargetNames() {
+  var derived = [];
+  try {
+    if (_gearPackEditModalController.isOpen()) {
+      var main = _gearPackEditModalController.main();
+      var visible = main
+        ? discoverVisiblePackNames(main, _normGearName, _resolvePackNameForRow)
+        : [];
+      // An open modal with a non-empty list is the strongest statement of
+      // "the pack is these rows"; it wins over the storage-derived answer.
+      if (visible && visible.length) return { names: visible, derived: derived };
+    }
+  } catch (_) { /* fall through to the storage answer */ }
+  var names = [];
+  try {
+    var map = _getPackedState() || {};
+    for (var nk in map) {
+      if (Object.prototype.hasOwnProperty.call(map, nk) && nk) names.push(nk);
+    }
+  } catch (_) { return { names: [], derived: derived }; }
+  try {
+    if (_readHydrationPackMode() !== 'MANUAL') {
+      var rows = deriveHydrationRows(_gpHydResult(), _tGp) || [];
+      for (var hr = 0; hr < rows.length; hr++) {
+        var hname = rows[hr] && rows[hr].name;
+        if (!hname) continue;
+        derived.push(hname);
+        if (names.indexOf(hname) === -1) names.push(hname);
+      }
+    }
+  } catch (_) { /* the checklist alone is still a valid target */ }
+  return { names: names, derived: derived };
+}
+
+/* The one bulk PACK write. Ghost metadata is the Edit Pack modal's
+ * recommendation facts, exactly as before: without it a "not in closet" row
+ * packed by a bulk action vanishes on the next render. Shared so the footer's
+ * Pack All, the advice card's "Pack them all" and the bulk bridge cannot
+ * disagree about ghosts, worn layers or Counts-As.
+ *
+ * `opts.derivedNames` marks PLAN-DERIVED rows (the hydration engine's Water
+ * Carry / Food Rations / Electrolyte Tabs). They are re-derived on every
+ * render, so a ghost for one renders the row a SECOND time as a purple
+ * NOT-IN-CLOSET placeholder. The mount publishes the same fact for the rows
+ * it drew (`_setRenderedExtraRows` → `_renderedExtraMeta`), but that cannot be
+ * relied on here: this seam also runs without a mount, and a pack on a surface
+ * that never mounted the checklist card would carry the duplicate.
+ *
+ * Deliberately NO toast: each caller already owns its own confirmation
+ * wording (the footer and the advice card share the modal's words; the bulk
+ * bridge is silent so its non-modal caller can toast once). */
+function _gpRunPackAll(names, opts) {
+  if (!Array.isArray(names) || !names.length) return null;
+  // `opts.missingList` is the Edit Pack modal's recommendation rows — the only
+  // caller that HAS them passes them; the bulk bridge does not, and a row with
+  // no facts here simply gets no ghost (owned rows never needed one).
+  var missingList = (opts && opts.missingList) || [];
+  var ghostMeta = {};
+  for (var gi = 0; gi < missingList.length; gi++) {
+    var gm = missingList[gi];
+    if (!gm) continue;
+    var gname = gm._name || gm.name || gm.item;
+    if (!gname) continue;
+    if (gm._closetMatch) continue;
+    ghostMeta[gname] = {
+      // Same three facts the row's own checkbox records, resolved the
+      // same way. `category` and `sub` are the category pair (without the
+      // sub the seed cannot be reclassified, which is what filed every
+      // bulk-packed placeholder under Clothing); `countsAs` is the row's
+      // own Counts-As, without which Pack All reset every Worn and
+      // Consumable row to Carry. `_layer.cat` was read here too and is
+      // always undefined — LAYERS carries no `cat` — so the chain always
+      // landed on the 'Clothing' literal.
+      category: _statedCategory(gm),
+      sub: undefined,
+      weight: gm.wt != null ? gm.wt : gm.weight,
+      layer: gm._layer && gm._layer.cls,
+      must: gm._must === true,
+      rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true,
+      countsAs: _rowCountsAs(gname, gm, {
+        hasClosetMatch: false,
+        layerCls: gm._layer && gm._layer.cls
+      })
+    };
+  }
+  // The derived flag travels WITH the row rather than replacing the rest of
+  // its facts: a derived row can also be a recommendation, and dropping its
+  // category here would file the ghost under the Clothing canonical seed.
+  var derived = (opts && opts.derivedNames) || [];
+  for (var dv = 0; dv < derived.length; dv++) {
+    var dvName = derived[dv];
+    if (!dvName) continue;
+    ghostMeta[dvName] = Object.assign({ derived: true }, ghostMeta[dvName] || {});
+  }
+  return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
+}
+
   function _editModalFooterContext(mode, missingList) {
-    return {
+  return {
       mode: mode || 'edit',
       progress: gearPackChecklistProgress,
       packedKeys: function () { return _packedKeySet(_getPackedState()); },
@@ -2830,40 +2955,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       tFormat: _tGpFormat,
       icon: _gpModalIcon,
       onPackAll: function (visibleNames) {
-        // Describe the rows being packed that are NOT owned, so the core can
-        // register the same ghost the row's own checkbox would. A "not in
-        // closet" row whose name resolves to an OWNED match is deliberately
-        // absent: it is packed as the owned item, so it is not a ghost.
-        var ghostMeta = {};
-        for (var gi = 0; gi < (missingList || []).length; gi++) {
-          var gm = missingList[gi];
-          if (!gm) continue;
-          var gname = gm._name || gm.name || gm.item;
-          if (!gname) continue;
-          if (gm._closetMatch) continue;
-          ghostMeta[gname] = {
-            // Same three facts the row's own checkbox records, resolved the
-            // same way. `category` and `sub` are the category pair (without the
-            // sub the seed cannot be reclassified, which is what filed every
-            // bulk-packed placeholder under Clothing); `countsAs` is the row's
-            // own Counts-As, without which Pack All reset every Worn and
-            // Consumable row to Carry. `_layer.cat` was read here too and is
-            // always undefined — LAYERS carries no `cat` — so the chain always
-            // landed on the 'Clothing' literal.
-            category: _statedCategory(gm),
-            sub: undefined,
-            weight: gm.wt != null ? gm.wt : gm.weight,
-            layer: gm._layer && gm._layer.cls,
-            must: gm._must === true,
-            rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true,
-            countsAs: _rowCountsAs(gname, gm, {
-              hasClosetMatch: false,
-              layerCls: gm._layer && gm._layer.cls
-            })
-          };
-        }
-        var result = gearPackChecklistMutation('packAll', { names: visibleNames, ghostMeta: ghostMeta });
-        if (!result.count) {
+        // The modal discovered its own drawn rows; when it could not, fall back
+        // to the shared Pack All subject rather than to a bare no-names call
+        // (that branch packs the whole gear closet).
+        var result = _gpRunPackAll(Array.isArray(visibleNames) && visibleNames.length
+          ? visibleNames
+          : _gpPackAllTargetNames().names,
+        { missingList: missingList });
+        if (!result || !result.count) {
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '🎒 Pack All'), _tGp('widget.gearpack.modal.noItems', 'No items in your checklist yet.'));
           return;
         }
@@ -7697,34 +7796,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     // still exactly one writer of `td_gear_checklist`.
     window.gearPackChecklistProgress.packAll = function () {
       try {
-        var names = [];
-        var ghostMeta = {};
-        var map = _getPackedState() || {};
-        for (var nk in map) {
-          if (Object.prototype.hasOwnProperty.call(map, nk) && nk) names.push(nk);
-        }
-        if (_readHydrationPackMode() !== 'MANUAL') {
-          var rows = deriveHydrationRows(_gpHydResult(), _tGp) || [];
-          for (var hr = 0; hr < rows.length; hr++) {
-            var hname = rows[hr] && rows[hr].name;
-            if (!hname) continue;
-            // The derived flag travels with the row so the mutation cannot
-            // GHOST it. The mount publishes the same fact for the rows it drew
-            // (`_setRenderedExtraRows` → `_renderedExtraMeta`), but this seam has
-            // to be true without a mount as well: a ghost for a plan-derived row
-            // renders the row a second time as a purple NOT-IN-CLOSET placeholder
-            // (the duplicate the Core notes describe), and the pack on a surface
-            // that never mounted the checklist card would carry one.
-            ghostMeta[hname] = { derived: true };
-            if (names.indexOf(hname) === -1) names.push(hname);
-          }
-        }
-        // An EMPTY target list must not fall through to the mutation's
-        // no-names branch: that branch packs the whole gear universe and
-        // reports `changed` even when nothing was there to pack. `null` is the
-        // honest answer the caller reads as "nothing packed".
-        if (!names.length) return null;
-        return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
+        // ONE owner of the subject — the same `_gpRunPackAll` the Edit Pack
+        // footer and the advice card's "Pack them all" write through, so the
+        // three cannot pack different collections (user report: the advice
+        // card's button packed the whole gear closet).
+        //
+        // An EMPTY target list must not fall through to the mutation's no-names
+        // branch: that branch packs the whole gear universe and reports
+        // `changed` even when nothing was there to pack. `null` is the honest
+        // answer the caller reads as "nothing packed".
+        var target = _gpPackAllTargetNames();
+        if (!target.names.length) return null;
+        return _gpRunPackAll(target.names, { derivedNames: target.derived });
       } catch (_) { return null; }
     };
     // A FRESH trip's pack reset, in ONE call, for the two fresh-trip resets that
