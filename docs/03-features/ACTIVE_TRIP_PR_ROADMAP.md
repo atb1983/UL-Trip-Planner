@@ -8,6 +8,8 @@
 
 ## 1. Widget Inventory & Placement Per Step
 
+> **Authority note (2026-10, PR-16):** the tables below are the ORIGINAL 2026-08 inventory. The live layout is owned by `AT_STEP_FOCUS_SLOTS` / `AT_STEP_SECONDARY_SLOTS` / `AT_STEP_HIDDEN_SLOTS` in `src/views/ActiveTripView.mjs`, which have moved on where a later user request said so (e.g. Trip Prep leads every Focus list; Water Radar joins the pre-launch Focus grid; Gear Pack is an Everything-Else card on the pre-deploy/live steps). Where a row here and the code disagree, **the code tables win** — they are what ships, and `src/views/ActiveTripView.tests.js` Group 33-E/33-F pin both their membership and their per-phase ORDER. Also note `atResolveActiveStep` exposes only four reachable phases — `weather` (briefing), `ontrail`, `trail`, `summary`: the **`gear` step is retired** (gear is a tool, not a roadmap phase, so the `gear` key lays out the `weather` order) and the pre-launch **`start` key is an alias for `ontrail`**. Treat Step 2/Step 3 below as design intent for those cards, not as separate layouts that render.
+
 In Trip Dialed, the Active Trip workspace uses dynamic slot re-parenting:
 - **`🎯 Focus Section` (`#ov-focus-grid`)**: The primary 2-column grid showing widgets actionable *right now* for the current step.
 - **`📋 Everything Else Section` (`#ov-secondary-grid`)**: The collapsible secondary grid below Focus holding all remaining context widgets.

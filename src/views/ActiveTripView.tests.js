@@ -10518,6 +10518,145 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
   }
 });
 
+// ─── Group 33-F: trip-phase relevance ORDER (PR-16) ─────────────────────
+// A step's Focus list is not only a MEMBERSHIP rule — it is an ORDER: the card
+// that matters most for the phase leads the grid ("Relevance-sort widgets by
+// trip phase", PR-16, so "the most relevant sits at the top"). Group 33-E pins
+// membership (a Focus slot is not demoted); this group pins the resulting
+// Focus-grid ORDER against the step's own table, so a pass that appends by
+// code order instead of by relevance cannot quietly drop a lower-priority card
+// on top without a test going red. The table is parsed from the module under
+// test — a re-typed copy would agree with the bug it exists to catch.
+tester.group('Group 33-F — the Focus grid leads with the step\u2019s most relevant card', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  function table(name) {
+    const at = src.indexOf('var ' + name + ' = {');
+    tester.assert(at !== -1, name + ' is declared (the table the layout reads)');
+    const body = src.slice(at, src.indexOf('\n};', at));
+    const out = {};
+    const re = /'([A-Za-z0-9-]+)':\s*\[([^\]]*)\]/g;
+    let m;
+    while ((m = re.exec(body))) {
+      out[m[1]] = m[2].split(',')
+        .map(function (s) { return s.trim().replace(/^'|'$/g, ''); })
+        .filter(Boolean);
+    }
+    return out;
+  }
+  const FOCUS = table('AT_STEP_FOCUS_SLOTS');
+
+  function mkSlot(id) {
+    return {
+      id: id, parentNode: null, style: {},
+      _attrs: { 'data-widget': id.replace(/^slot-/, '').replace(/-at$/, '') },
+      getAttribute: function (n) { return this._attrs[n] != null ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      removeAttribute: function (n) { delete this._attrs[n]; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      addEventListener: function () {},
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < children.length; i++) if (children[i].id === m[1]) return children[i];
+        return null;
+      },
+    };
+  }
+  const TEMPLATE_IDS = [
+    'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
+    'slot-briefing-notes-at', 'slot-celestial-outlook-at',
+  ];
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const slotById = {};
+  TEMPLATE_IDS.forEach(function (id) {
+    const s = mkSlot(id);
+    slotById[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      return (m && slotById[m[1]]) ? slotById[m[1]] : null;
+    },
+  };
+  const sbWindow = makeDefaultSandboxWindow();
+  sbWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sb = runOrchestratorInSandbox(sbWindow);
+  function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
+
+  // The REACHABLE phase keys — atResolveActiveStep's vocabulary. The retired
+  // 'gear' step is deliberately a tool, not a roadmap phase (see the resolver),
+  // and the pre-launch 'start' key is an alias for the live phase, so those two
+  // rows are not separate live orders; the mapping is pinned below so a stale
+  // row cannot read as a layout that actually ships.
+  const REACHABLE = ['weather', 'ontrail', 'trail', 'summary'];
+  tester.assert(Object.keys(FOCUS).length >= 4, 'the Focus table parsed its steps (got ' + Object.keys(FOCUS).join(', ') + ')');
+  REACHABLE.forEach(function (step) {
+    tester.assert(!!FOCUS[step], step + ': the Focus table declares this reachable phase');
+    // No td_widget_order is seeded: this is the table-only path, which is the
+    // relevance order PR-16 describes (a user's explicit drag order applies on
+    // top of it through the arrange pass — pinned separately in Group 33).
+    sb.window.atApplyStepWidgetLayout(canvas, step);
+    const want = (FOCUS[step] || []).filter(function (id) { return !!slotById[id]; });
+    tester.assert(want.length > 0, step + ': the step has Focus slots in the template (got ' + want.join(', ') + ')');
+    const got = focusIds();
+    tester.assert(got.join(',') === want.join(','),
+      step + ': the Focus grid is ordered by trip-phase relevance — got [' + got.join(', ') + '], want [' + want.join(', ') + ']');
+    // The claim in one line: the phase's most relevant card leads the grid.
+    tester.assert(got[0] === want[0],
+      step + ': the most relevant card leads the Focus grid (got ' + got[0] + ', want ' + want[0] + ')');
+  });
+
+  // The retired keys resolve to a live phase instead of laying out a row that
+  // never ships: 'gear' is the briefing phase (gear is a tool), 'start' is the
+  // live phase. Pinned through the pass, not the source text.
+  [['gear', 'weather'], ['start', 'ontrail']].forEach(function (pair) {
+    sb.window.atApplyStepWidgetLayout(canvas, pair[0]);
+    const want = (FOCUS[pair[1]] || []).filter(function (id) { return !!slotById[id]; });
+    tester.assert(focusIds().join(',') === want.join(','),
+      "the retired '" + pair[0] + "' step lays out the " + pair[1] + ' order (got [' + focusIds().join(', ') + '])');
+  });
+
+  // Non-vacuity: a reversal of the ORDER (not the membership) must be
+  // detectable — otherwise the equality above would pass on any layout that
+  // merely keeps the right cards. `ontrail` has three Focus slots, so its
+  // expected order is not a single-card set that any order trivially satisfies.
+  const onto = (FOCUS['ontrail'] || []).filter(function (id) { return !!slotById[id]; });
+  tester.assert(onto.length >= 3, 'the on-trail step has at least three Focus slots to order (got ' + onto.length + ')');
+  tester.assert(onto[0] !== onto[2], 'the on-trail order has distinguishable ends (so a reversal is detectable)');
+});
+
 tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', function () {
   function mkSlot(id, name) {
     return {
