@@ -5050,6 +5050,11 @@ function atDerivePitches(draft) {
 // The shape is an array of { text, createdAt } objects; the latest entry is
 // rendered in the Latest Note card. atReadJournalNotes migrates any legacy
 // array left in the shared key on first read.
+//
+// Corruption tracking: when the notes key holds a value that cannot be
+// parsed as an array, we keep the raw value aside and surface a notice
+// (AT-D2) instead of silently returning []. The user can Reset to clear.
+var _atJournalCorrupt = null; // { raw: string } or null
 
 function atReadJournalNotes() {
   try {
@@ -5057,8 +5062,20 @@ function atReadJournalNotes() {
       // Canonical quick-notes key first.
       const raw = window.localStorage.getItem(AT_JOURNAL_NOTES_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            _atJournalCorrupt = null; // good data — clear any prior corruption
+            return parsed;
+          }
+        } catch (_) {
+          // Malformed JSON — surface corruption notice (AT-D2).
+          _atJournalCorrupt = { raw: raw };
+          return [];
+        }
+        //Parsed but not an array — corrupt shape.
+        _atJournalCorrupt = { raw: raw };
+        return [];
       }
       // Legacy migration: quick notes written before the key split live in
       // the SHARED key as an array. Move them to the notes key and free the
@@ -5067,24 +5084,36 @@ function atReadJournalNotes() {
       // object), so the move is unambiguous and lossless.
       const sharedRaw = window.localStorage.getItem(AT_JOURNAL_KEY);
       if (sharedRaw) {
-        const parsedShared = JSON.parse(sharedRaw);
-        if (Array.isArray(parsedShared)) {
-          window.localStorage.setItem(AT_JOURNAL_NOTES_KEY, sharedRaw);
-          window.localStorage.removeItem(AT_JOURNAL_KEY);
-          return parsedShared;
-        }
+        try {
+          const parsedShared = JSON.parse(sharedRaw);
+          if (Array.isArray(parsedShared)) {
+            window.localStorage.setItem(AT_JOURNAL_NOTES_KEY, sharedRaw);
+            window.localStorage.removeItem(AT_JOURNAL_KEY);
+            _atJournalCorrupt = null;
+            return parsedShared;
+          }
+        } catch (_) { /* legacy key also corrupt — fall through */ }
       }
     }
-  } catch (_) { /* malformed JSON or no localStorage — fall through */ }
+  } catch (_) { /* localStorage unavailable — fall through */ }
   return [];
 }
 
 function atWriteJournalNotes(notes) {
+  var wrote = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(AT_JOURNAL_NOTES_KEY, JSON.stringify(notes));
+      wrote = true;
     }
   } catch (_) { /* localStorage may be unavailable */ }
+  if (!wrote && typeof window !== 'undefined' && window.globalShowToast) {
+    try {
+      window.globalShowToast('\u26A0\uFE0F', _atT('at.journal.writeFailed', 'Note not saved — storage unavailable.'), { variant: 'error', duration: 4000 });
+    } catch (_) {}
+  }
+  // Clear corruption flag when we successfully write fresh data.
+  if (wrote) _atJournalCorrupt = null;
   try {
     var activeCanvas = document.getElementById('shell-canvas');
     if (activeCanvas) {
@@ -5105,12 +5134,40 @@ function atFormatJournalTime(iso) {
 }
 
 function atRenderLatestNote() {
+  // Check for read corruption before reading — the read itself clears the
+  // flag on success, so a good read after a bad one is handled here.
   const notes = atReadJournalNotes();
   const body = document.querySelector('[data-bind="at-latest-note-body"]');
   const time = document.querySelector('[data-bind="at-latest-note-time"]');
   if (!body) return;
+  if (_atJournalCorrupt) {
+    // Corrupted stored notes (AT-D2): show the notice with a Reset action.
+    body.innerHTML = '<div class="empty"><strong>' + _atT('at.journal.corrupt', 'Your saved notes couldn\'t be read.') + '</strong> ' +
+      _atT('at.journal.corruptMore', 'They may be from an older version of the app.') +
+      ' <button type="button" class="at-journal-reset-btn" data-at-journal-reset>' + _atT('at.journal.reset', 'Reset') + '</button></div>';
+    if (time) time.textContent = _atT('at.journal.corruptTime', 'Unreadable');
+    // Wire the Reset button.
+    const resetBtn = body.querySelector('[data-at-journal-reset]');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.removeItem(AT_JOURNAL_NOTES_KEY);
+          }
+        } catch (_) {}
+        _atJournalCorrupt = null;
+        atRenderLatestNote();
+        if (typeof window.globalShowToast === 'function') {
+          try {
+            window.globalShowToast('\u2705', _atT('at.journal.resetDone', 'Notes reset. You can start fresh.'), { variant: 'success', duration: 2500 });
+          } catch (_) {}
+        }
+      });
+    }
+    return;
+  }
   if (notes.length === 0) {
-    body.innerHTML = '<div class="empty"><strong>No notes yet.</strong> Add your first observation from the field above or use the <strong>📓 Journal</strong> panel later.</div>';
+    body.innerHTML = '<div class="empty"><strong>' + _atT('at.journal.emptyTitle', 'No notes yet.') + '</strong> ' + _atT('at.journal.emptyBody', 'Add your first observation from the field above or use the 📓 Journal panel later.') + '</div>';
     if (time) time.textContent = 'Today';
     return;
   }
@@ -7687,15 +7744,17 @@ function atHydrateDeployBtn(canvas) {
     if (redPending) {
       // Severe hazards always keep the review action on top — the pending
       // pack shows up as the amber gear row inside the review dialog.
-      if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONTINUE';
+      if (wxLabel) wxLabel.textContent = _atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE');
       if (wxIcon) wxIcon.textContent = '🚩';
     } else if (yellowOnly) {
       // A MED-only caution is the weather step's own soft confirmation; the
       // one-click CONFIRM & START TRIP is offered.
-      if (wxLabel) wxLabel.textContent = 'CONFIRM & START TRIP';
+      if (wxLabel) wxLabel.textContent = _atT('at.cta.confirmAndStart', 'CONFIRM & START TRIP');
       if (wxIcon) wxIcon.textContent = '✅';
     } else {
-      if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONTINUE' : 'CONFIRM & CONTINUE';
+      if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0
+        ? _atT('at.cta.reviewAdvisories', 'REVIEW ADVISORIES & CONTINUE')
+        : _atT('at.cta.confirmBriefing', 'CONFIRM & CONTINUE');
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
     }
     if (wxCta.classList) {
@@ -7716,14 +7775,14 @@ function atHydrateDeployBtn(canvas) {
     if (typeof wxCta.setAttribute === 'function') {
       var gearNote = gearPending ? (gearCaution.detail + ' ') : '';
       if (redPending) {
-        wxCta.setAttribute('aria-label', 'Review serious hazards and continue');
-        wxCta.setAttribute('title', 'Review the serious hazards and explicitly continue in one action' + (gearPending ? ' · gear pack also pending' : ''));
+        wxCta.setAttribute('aria-label', _atT('at.cta.reviewHazardsAria', 'Review serious hazards and continue'));
+        wxCta.setAttribute('title', _atT('at.cta.reviewHazardsTitle', 'Review the serious hazards and explicitly continue in one action') + (gearPending ? _atT('at.cta.gearPendingSuffix', ' — gear pack also pending') : ''));
       } else if (yellowOnly) {
-        wxCta.setAttribute('aria-label', 'Confirm the briefing and continue');
-        wxCta.setAttribute('title', gearNote + 'Confirm the conditions briefing and start your trip in one step');
+        wxCta.setAttribute('aria-label', _atT('at.cta.confirmBriefingAria', 'Confirm the briefing and continue'));
+        wxCta.setAttribute('title', gearNote + _atT('at.cta.confirmBriefingTitle', 'Confirm the conditions briefing and start your trip in one step'));
       } else {
-        wxCta.setAttribute('aria-label', 'Confirm and continue');
-        wxCta.setAttribute('title', gearNote + 'Confirm the current conditions briefing and continue');
+        wxCta.setAttribute('aria-label', _atT('at.cta.confirmAndContinue', 'Confirm and continue'));
+        wxCta.setAttribute('title', gearNote + _atT('at.cta.confirmBriefingTitleSimple', 'Confirm the current conditions briefing and continue'));
       }
     }
   }
@@ -7739,7 +7798,7 @@ function atHydrateDeployBtn(canvas) {
   var ackParts = [];
   if (warnCounts.high > 0) ackParts.push('🚩 ' + warnCounts.high + ' HIGH');
   if (warnCounts.med > 0) ackParts.push('⚠️ ' + warnCounts.med + ' MED');
-  var ackSummary = ackParts.length ? 'Acknowledged ' + ackParts.join(' · ') + ' advisories detected on route' : '';
+  var ackSummary = ackParts.length ? _atT('at.hint.acknowledged', 'Acknowledged {parts} advisories detected on route', { parts: ackParts.join(' · ') }) : '';
   if (hint) {
     // Gear-pack caution owns the hint when the weather step is otherwise
     // satisfied (scenario 1): the footer warns until the pack is confirmed
@@ -14821,7 +14880,7 @@ function atRoutePanelToSideInspector(panelName, options) {
       target.innerHTML = panel.getContent();
     }
   } catch (_) {
-    target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">Failed to load panel.</div>';
+    target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">' + _atT('at.panel.loadFailed', 'Failed to load panel.') + '</div>';
   }
   // Plugin credit (user request): sidebar-opened panels say at the bottom
   // which plugin provides the widget (mirrors the rail-sheet Full widgets).

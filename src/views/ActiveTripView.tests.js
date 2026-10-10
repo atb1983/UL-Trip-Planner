@@ -9504,6 +9504,60 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
   sandbox.window.atRenderLatestNote();
   tester.assertContains(bodyHtml[bodyHtml.length - 1] || '', 'No notes yet', 'empty state shown when no notes');
   tester.assertEq(timeWrites[timeWrites.length - 1], 'Today', 'empty state time shows Today');
+
+  // AT-D2: corrupt notes data surfaces a notice with Reset (not silent blank).
+  const sbCorrupt = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sbCorrupt.window.localStorage.setItem('td_active_trip_journal_notes', '{not valid json }')
+ ;
+  const corruptBodyHtml = [];
+  sbCorrupt.document.querySelector = function (sel) {
+    if (sel === '[data-bind="at-latest-note-body"]') {
+      return {
+        _html: '',
+        set innerHTML(v) { this._html = v; corruptBodyHtml.push(v); },
+        get innerHTML() { return this._html; },
+      };
+    }
+    return null;
+  };
+  sbCorrupt.window.atRenderLatestNote();
+  tester.assertContains(corruptBodyHtml[corruptBodyHtml.length - 1] || '',
+    'couldn\'t be read', 'corrupt notes surface a readable notice (AT-D2)');
+  tester.assertContains(corruptBodyHtml[corruptBodyHtml.length - 1] || '',
+    'Reset', 'corrupt notice offers a Reset action (AT-D2)');
+  // Reset clears the corrupt key and re-renders the empty state.
+  const resetBtn = corruptBodyHtml[corruptBodyHtml.length - 1].match(/data-at-journal-reset/);
+  tester.assert(resetBtn !== null, 'Reset button has the wire hook');
+  sbCorrupt.window.localStorage.removeItem('td_active_trip_journal_notes');
+  const afterResetHtml = [];
+  sbCorrupt.document.querySelector = function (sel) {
+    if (sel === '[data-bind="at-latest-note-body"]') {
+      return {
+        _html: '',
+        set innerHTML(v) { this._html = v; afterResetHtml.push(v); },
+        get innerHTML() { return this._html; },
+      };
+    }
+    return null;
+  };
+  sbCorrupt.window.atRenderLatestNote();
+  tester.assertContains(afterResetHtml[afterResetHtml.length - 1] || '',
+    'No notes yet', 'after Reset the empty state returns');
+
+  // AT-D2: write failure surfaces a toast (best-effort — we probe the
+  // setItem throw path by injecting a failing localStorage).
+  const sbWriteFail = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const toastCalls = [];
+  sbWriteFail.window.globalShowToast = function (icon, msg, opts) { toastCalls.push({ icon, msg, opts }); };
+  sbWriteFail.window.localStorage = {
+    getItem: function () { return null; },
+    setItem: function () { throw new Error('quota exceeded'); },
+    removeItem: function () {},
+  };
+  sbWriteFail.window.atWriteJournalNotes([{ text: 'should fail', createdAt: '2026-08-14T10:00:00.000Z' }]);
+  tester.assert(toastCalls.length > 0,
+    'write failure produces a toast (AT-D2)');
+  tester.assertContains(toastCalls[toastCalls.length - 1].msg, 'not saved', 'write-failure toast says note not saved');
 });
 
 // ─── Group 29: End-to-end journal wiring in deployed mode ───────────────────

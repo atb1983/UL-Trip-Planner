@@ -121,6 +121,27 @@ globalThis.tdRestoreDuration = function tdRestoreDuration(canvasEl, draft, days)
   return len;
 };
 
+// ── Corrupt-draft handler (TD-D2) ──────────────────────────────────────────
+// One shared handler for when a draft read surfaces corrupt/malformed data.
+// Used by all three read sites: tdLoadMostRecentDraft, tdHydrateInspirationDraft,
+// and tdHydrateEditDraft. Shows an honest error toast and lets the user Reset
+// to start fresh — never silently mounts a blank form that looks like a fresh
+// trip when the user had a real draft they expected to see.
+function _tdHandleCorruptDraft(canvasEl, context) {
+  var msg = (typeof tdResolveBadgeText === 'function')
+    ? tdResolveBadgeText('designer.draft.corrupt', 'Failed to load draft (it may be corrupt).')
+    : 'Failed to load draft (it may be corrupt).';
+  var sub = (typeof tdResolveBadgeText === 'function')
+    ? tdResolveBadgeText('designer.draft.corruptSub', 'Tap Reset to start fresh.')
+    : 'Tap Reset to start fresh.';
+  if (typeof window !== 'undefined' && window.globalShowToast &&
+      typeof window.globalShowToast === 'function') {
+    try {
+      window.globalShowToast(msg, context + ' — ' + sub, { variant: 'error', duration: 6000 });
+    } catch (_) {}
+  }
+}
+
 globalThis.resetDraft = function resetDraft(canvasEl) {
   if (!canvasEl) return;
   if (typeof window !== 'undefined') window.__tdIsMounted = false;
@@ -341,9 +362,7 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
       window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
     }
   } catch (_) {
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Failed to load draft (it may be corrupt).', 'error');
-    }
+    _tdHandleCorruptDraft(canvasEl, 'Failed to load draft');
   }
 };
 
@@ -352,7 +371,10 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
   if (!raw) return;
   var draft;
-  try { draft = JSON.parse(raw); } catch (_) { return; }
+  try { draft = JSON.parse(raw); } catch (_) {
+    _tdHandleCorruptDraft(canvasEl, 'Failed to load inspiration draft');
+    return;
+  }
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
 
@@ -422,7 +444,10 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     return;
   }
   var draft;
-  try { draft = JSON.parse(raw); } catch (_) { return; }
+  try { draft = JSON.parse(raw); } catch (_) {
+    _tdHandleCorruptDraft(canvasEl, 'Failed to load trip for editing');
+    return;
+  }
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
 

@@ -5473,6 +5473,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Saved on this device — will upload when you reconnect',
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
+    'designer.save.storageFailed': 'Not saved — storage full. Free up space and try again.',
+    'designer.save.serverFailed': 'Saved locally, but your trip could not sync to the server. It will upload when you reconnect.',
+    'designer.draft.corrupt': 'Failed to load draft (it may be corrupt).',
+    'designer.draft.corruptSub': 'Tap Reset to start fresh.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pending upload',
     'designer.action.nextStepsHint': 'Next step: brief the weather and confirm the forecast',
@@ -6373,6 +6377,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.caution': '{n} caution advisories — you can start now, or review them first.',
     'at.hint.reviewConditions': 'Review conditions, then continue.',
     'at.hint.acknowledged': 'Acknowledged {parts} advisories detected on route',
+    'at.cta.confirmAndContinue': 'CONFIRM & CONTINUE',
+    'at.cta.confirmBriefingTitleSimple': 'Confirm the current conditions briefing and continue',
+    'at.cta.gearPendingSuffix': ' — gear pack also pending',
+    'at.panel.loadFailed': 'Failed to load panel.',
     'at.roadmap.endsAt': 'Ends at {name}',
     // The hero's roadmap vocabulary (step titles, state lines, the advisory
     // badge's accessible name). It was English-only, so a Spanish user read a
@@ -6460,6 +6468,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.triggers.ariaLabel': 'Trip triggers',
     'at.journal.emptyTitle': 'No notes yet.',
     'at.journal.emptyBody': 'Add your first observation from the field above or use the Journal panel later.',
+    'at.journal.corrupt': 'Your saved notes couldn\'t be read.',
+    'at.journal.corruptMore': 'They may be from an older version of the app.',
+    'at.journal.corruptTime': 'Unreadable',
+    'at.journal.reset': 'Reset',
+    'at.journal.resetDone': 'Notes reset. You can start fresh.',
+    'at.journal.writeFailed': 'Note not saved — storage unavailable.',
     'at.journal.today': 'Today',
     // The gear reminder sits in the SAME footer row as the warning pill above
     // and already carries its own "(optional)" — the gear CTA never did, so a
@@ -11709,6 +11723,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
     'designer.save.quota': 'Guardado solo en este dispositivo: no hay suficiente espacio para encolar la subida. Libera espacio y guarda de nuevo para sincronizar.',
+    'designer.save.storageFailed': 'No se guardó — almacenamiento lleno. Libera espacio e intenta de nuevo.',
+    'designer.save.serverFailed': 'Guardado localmente, pero no se pudo sincronizar con el servidor. Se subirá al reconectar.',
+    'designer.draft.corrupt': 'Error al cargar el borrador (puede estar corrupto).',
+    'designer.draft.corruptSub': 'Toca Restablecer para empezar de nuevo.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pendiente de subir',
     'designer.action.nextStepsHint': 'Siguiente paso: revisar el tiempo y confirmar el pronóstico',
@@ -12425,6 +12443,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.caution': '{n} avisos de precaución — puedes iniciar ahora o revisarlos primero.',
     'at.hint.reviewConditions': 'Revisa las condiciones, luego continúa.',
     'at.hint.acknowledged': 'Avisos {parts} reconocidos detectados en la ruta',
+    'at.cta.confirmAndContinue': 'CONFIRMAR Y CONTINUAR',
+    'at.cta.confirmBriefingTitleSimple': 'Confirma el briefing de condiciones actual y continúa',
+    'at.cta.gearPendingSuffix': ' — equipo también pendiente',
+    'at.panel.loadFailed': 'Error al cargar el panel.',
     'at.roadmap.endsAt': 'Termina en {name}',
     'at.roadmap.briefTitle': 'Briefing — revisa los avisos meteorológicos',
     'at.roadmap.onTrailTitle': 'En ruta — controla el viaje y anota el progreso',
@@ -12499,6 +12521,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.triggers.ariaLabel': 'Desencadenantes del viaje',
     'at.journal.emptyTitle': 'Sin notas aún.',
     'at.journal.emptyBody': 'Añade tu primera observación del campo arriba o usa el panel de Diario más tarde.',
+    'at.journal.corrupt': 'No se pudieron leer tus notas guardadas.',
+    'at.journal.corruptMore': 'Puede que sean de una versión anterior de la app.',
+    'at.journal.corruptTime': 'No legible',
+    'at.journal.reset': 'Restablecer',
+    'at.journal.resetDone': 'Notas restablecidas. Puedes empezar de nuevo.',
+    'at.journal.writeFailed': 'Nota no guardada — almacenamiento no disponible.',
     'at.journal.today': 'Hoy',
     'at.cta.reviewGearOptional': 'Revisar equipo (opcional)',
     'at.cta.reviewPackProgressOptional': 'Revisar equipo ({p}/{t}) (opcional)',
