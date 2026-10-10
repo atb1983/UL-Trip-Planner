@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5b73500c5f17343c",
+      "dest": "6cbe19f94443e4d9",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -50,7 +50,7 @@
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
         "src/components/PluginCatalog.generated.html": "0b4407034c8c86bc",
         "src/components/PluginsManager.html": "ce56cdd7aa5ee159",
-        "src/components/PreferencesPanel.html": "5945c1a9f6ce44fb",
+        "src/components/PreferencesPanel.html": "715b5e45ca485e3c",
         "src/components/RecentLocations.html": "b361ae5cdb22c625",
         "src/components/SetLocationPicker.css": "651d043f0cf41a60",
         "src/components/SetLocationPicker.mjs": "1408a0650f118b3e",
@@ -226,9 +226,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "d247cde2fec4afca",
-        "src/views/ActiveTripView.html": "b4725cd2fb018e18",
-        "src/views/ActiveTripView.mjs": "b173b0adb633d59b",
+        "src/utils/ver.html": "d8b04175d1ef5ba0",
+        "src/views/ActiveTripView.html": "16d8013dac149c6e",
+        "src/views/ActiveTripView.mjs": "1d1eab5af51d7f99",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "19830530f8181448",
         "src/views/DashboardView.mjs": "dd072d61b2258aca",
@@ -249,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e09927501ec9330b",
+      "dest": "16349277d0def7a6",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "b3bd6030b586c425",
+      "dest": "4ffdb2f94261d3df",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
