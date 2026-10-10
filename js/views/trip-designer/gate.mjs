@@ -160,6 +160,79 @@ function _tdWireSpotlightObserver(canvasEl) {
   observer.observe(canvasEl, { childList: true, subtree: true });
 }
 
+// ── Auto-dismiss, PAUSED while the user is engaged ───────────────────
+// The badge is on a timer, and a timer that hides the thing you are reading
+// — or pointing at, or tabbed onto — is the classic helpful-chrome bug. Hover
+// and focus pause it; leaving re-arms a fresh window. Re-arming is NOT a show:
+// TD_GATE_HINT_MAX_SHOWS counts arms (mount / Reset), so a paused read must
+// not burn one of a new user's two.
+function _tdGateHintTargets(canvasEl) {
+  return [canvasEl.querySelector('#td-gate-hint'), canvasEl.querySelector('#td-presets-banner')].filter(Boolean);
+}
+function _tdArmDismissTimer(canvasEl) {
+  if (canvasEl._tdGateHintTimer) {
+    try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
+  }
+  canvasEl._tdGateHintTimer = setTimeout(function () {
+    canvasEl._tdGateHintTimer = null;
+    var h = canvasEl.querySelector('#td-gate-hint');
+    if (h && h.classList && h.isConnected !== false) h.classList.add('td-gate-hint-out');
+    _tdSpotlightHide();
+  }, TD_GATE_HINT_DISMISS_MS);
+}
+function _tdWireGateHintPause(canvasEl) {
+  if (canvasEl._tdGateHintUnwire) {
+    try { canvasEl._tdGateHintUnwire(); } catch (_) {}
+    canvasEl._tdGateHintUnwire = null;
+  }
+  var targets = _tdGateHintTargets(canvasEl);
+  if (!targets.length) return;
+  var paused = false;
+  function pause() {
+    if (paused) return;
+    paused = true;
+    if (canvasEl._tdGateHintTimer) {
+      try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
+      canvasEl._tdGateHintTimer = null;
+    }
+  }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    // Only a still-live badge re-arms: a hint that was already dismissed (or
+    // retired by the show cap) must not be resurrected by the pointer leaving.
+    var h = canvasEl.querySelector('#td-gate-hint');
+    if (!h || !h.classList || h.classList.contains('td-gate-hint-out')) return;
+    _tdArmDismissTimer(canvasEl);
+  }
+  var wired = [];
+  for (var i = 0; i < targets.length; i++) {
+    var t = targets[i];
+    if (!t || typeof t.addEventListener !== 'function') continue;
+    t.addEventListener('mouseenter', pause);
+    t.addEventListener('mouseleave', resume);
+    t.addEventListener('focusin', pause);
+    t.addEventListener('focusout', resume);
+    wired.push({ el: t, pause: pause, resume: resume });
+  }
+  if (!wired.length) return;
+  canvasEl._tdGateHintUnwire = function () {
+    for (var j = 0; j < wired.length; j++) {
+      var w = wired[j];
+      if (typeof w.el.removeEventListener !== 'function') continue;
+      w.el.removeEventListener('mouseenter', w.pause);
+      w.el.removeEventListener('mouseleave', w.resume);
+      w.el.removeEventListener('focusin', w.pause);
+      w.el.removeEventListener('focusout', w.resume);
+    }
+  };
+}
+
+/**
+ * Arm the '👇 Start here' gate badge: show it, arm the auto-dismiss timer, and
+ * wire the hover/focus pause. A hint that removes itself while it is being
+ * read (or while the keyboard is on it) is the bug the pause exists for.
+ */
 globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
   if (!canvasEl) return;
   var hint = canvasEl.querySelector('#td-gate-hint');
@@ -187,12 +260,8 @@ globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
   // Reset); the dismiss timer + the mutation observer take it down.
   _tdSpotlightShow(canvasEl);
   _tdWireSpotlightObserver(canvasEl);
-  canvasEl._tdGateHintTimer = setTimeout(function () {
-    canvasEl._tdGateHintTimer = null;
-    var h = canvasEl.querySelector('#td-gate-hint');
-    if (h && h.classList && h.isConnected !== false) h.classList.add('td-gate-hint-out');
-    _tdSpotlightHide();
-  }, TD_GATE_HINT_DISMISS_MS);
+  _tdWireGateHintPause(canvasEl);
+  _tdArmDismissTimer(canvasEl);
 };;
 
 globalThis.tdSetActive = function tdSetActive(el, active, attr) {
