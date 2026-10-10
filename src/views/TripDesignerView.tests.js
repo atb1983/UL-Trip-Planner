@@ -1639,6 +1639,173 @@ async function runTests() {
     }
   });
 
+  // Group 5c (PR-18) — Mandatory-field polish: the sticky hint NAMES the
+  // outstanding required fields instead of only counting them, and the locked
+  // CREATE TRIP CTA points at that hint (aria-describedby). Covers: the list and
+  // the count being the same measurement, one name per missing FIELD (two
+  // outstanding When fields are two names, never one section name), the unnamed
+  // custom activity and a past start both named, a name-resolved start not asked
+  // for twice, a plugin-disabled field never named, the gate sentence left
+  // alone, the aria-describedby lifecycle, and the ES rendering.
+  await tester.group('sticky hint names the missing required fields + CTA aria-describedby (PR-18)', async (t) => {
+    const i18n = minimalI18nDict();
+    Object.assign(i18n, {
+      'designer.req.field.origin': { en: 'starting point', es: 'punto de partida' },
+      'designer.req.field.activity': { en: 'activity', es: 'actividad' },
+      'designer.req.field.crew': { en: 'crew', es: 'equipo' },
+      'designer.req.field.startDate': { en: 'start date', es: 'fecha de inicio' },
+      'designer.req.field.durationDays': { en: 'duration', es: 'duración' },
+      'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
+      'designer.sticky.hint': { en: '{done} of {total} required fields to go', es: '{done} de {total} campos obligatorios pendientes' },
+      'designer.sticky.missing': { en: ' — missing: {fields}', es: ' — falta: {fields}' },
+      'designer.sticky.ready': { en: 'All set — launch your trip', es: 'Todo listo — lanza tu viaje' },
+    });
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const hint = sb.canvas.querySelector('#td-sticky-hint');
+    const cta = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    const refresh = function () { sb.sandbox.tdRefreshCompletion(sb.canvas, st); };
+    const names = function () { return sb.sandbox.tdMissingRequiredFieldLabels(st); };
+    // The sentence the bar OUGHT to show, derived from the same two reads the
+    // hint itself uses. Asserting against this IS the assertion that the two
+    // agree, and it survives a change to the mount's seeded defaults.
+    const expectedHint = function () {
+      const total = sb.sandbox.tdGetActiveRequiredFields().length;
+      const done = sb.sandbox.tdRequiredComplete(st);
+      const missing = names();
+      return done + ' of ' + total + ' required fields to go'
+        + (missing.length ? ' — missing: ' + missing.join(', ') : '');
+    };
+
+    // (a) The gate sentence is NOT a field list — nothing is missing yet, the
+    //     trip simply cannot start without a starting point.
+    t.assert(hint.textContent.indexOf('starting point') !== -1 &&
+      hint.textContent.indexOf('missing:') === -1,
+      'gate state keeps its own sentence, no missing-field list (got: ' + hint.textContent + ')');
+
+    const chip = sb.canvas.querySelector('[data-preset="custom"]');
+    if (chip) { (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    refresh();
+
+    const active = sb.sandbox.tdGetActiveRequiredFields();
+    const allLabels = active.map(function (f) { return sb.sandbox.tdRequiredFieldLabel(f); });
+
+    // (b) Baseline: the missing fields are NAMED beside the count, every name
+    //     comes from the ACTIVE required set, none repeats, and the number of
+    //     names is the same measurement as the number in front of them.
+    t.assert(hint.textContent === expectedHint(),
+      'baseline: the hint names the missing fields beside the count (got: ' + hint.textContent + ')');
+    t.assert(hint.textContent.indexOf('starting point') !== -1 &&
+      hint.textContent.indexOf('activity') !== -1,
+      'baseline: an unfilled start and activity are both named (got: ' + hint.textContent + ')');
+    t.assert(names().length === active.length - sb.sandbox.tdRequiredComplete(st),
+      'name count equals the outstanding field count (names ' + names().length +
+        ', outstanding ' + (active.length - sb.sandbox.tdRequiredComplete(st)) + ')');
+    t.assert(names().every(function (n) { return allLabels.indexOf(n) !== -1; }),
+      'every name comes from the ACTIVE required set (got: ' + names().join(', ') + ')');
+
+    // (c) Complete: the list retires entirely, the bar flips to its ready line
+    //     and the description comes off with it.
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    refresh();
+    t.assert(hint.textContent === 'All set — launch your trip' && hint.classList.contains('ready'),
+      'all required set: the hint flips to the ready line (got: ' + hint.textContent + ')');
+    t.assert(cta.getAttribute('aria-describedby') === null,
+      'complete trip: aria-describedby is dropped (got ' + String(cta.getAttribute('aria-describedby')) + ')');
+
+    // (d) An unnamed CUSTOM activity is not an answer (tdFieldFilled), so the
+    //     field stays on the list until it has a real name.
+    st.activity = 'custom';
+    st.customActivityName = '';
+    refresh();
+    t.assert(names().join(',') === 'activity' && hint.textContent === expectedHint(),
+      'an unnamed custom activity stays on the list (got: ' + hint.textContent + ')');
+    st.customActivityName = 'Sunrise scramble';
+    refresh();
+    t.assert(hint.textContent === 'All set — launch your trip',
+      'naming the custom activity retires it from the list (got: ' + hint.textContent + ')');
+
+    // (e) TWO outstanding fields inside ONE section are named twice over, not
+    //     collapsed to the section: "When" would hide that the duration is
+    //     missing too, and would disagree with the count in front of it.
+    st.startDate = '';
+    st.durationDays = 0;
+    refresh();
+    t.assert(names().join(',') === 'start date,duration' && hint.textContent === expectedHint(),
+      'both missing When fields are named (got: ' + hint.textContent + ')');
+    t.assert(!/\b(Where|What|Who|When)\b/.test(hint.textContent),
+      'the list names fields, not the Where/What/Who/When sections (got: ' + hint.textContent + ')');
+
+    // (f) A start date in the PAST is not an answer either — and that one case
+    //     keeps the CTA TAPPABLE (pressing it explains why), so this is the
+    //     state where the description matters most.
+    st.startDate = new Date(Date.now() - 86400000).toISOString();
+    st.durationDays = 4;
+    refresh();
+    t.assert(names().join(',') === 'start date' && hint.textContent === expectedHint(),
+      'a past start date is named (got: ' + hint.textContent + ')');
+    t.assert(cta.disabled === false && cta.getAttribute('aria-describedby') === 'td-sticky-hint',
+      'the tappable-but-blocked CTA still points at the hint');
+    t.assert(sb.canvas.querySelector('#td-sticky-hint') !== null,
+      'the element the CTA names is the hint on the same canvas');
+
+    // (g) A NAME-resolved start is a start — the same owner the gate, the Trip
+    //     Summary row and the hero chips read (tdOriginLabel). Counting it as
+    //     missing is how the bar asked for a start point the summary directly
+    //     above it was already displaying (user report).
+    const sbName = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbName.win.localStorage.setItem('plugin_adventureTeam', 'true');
+    runDesigner(sbName);
+    sbName.sandbox.window.globalMountTripDesignerView(sbName.canvas);
+    const stName = sbName.sandbox.window.__tripDesignerState;
+    const chipName = sbName.canvas.querySelector('[data-preset="custom"]');
+    if (chipName) { (chipName._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    stName.originName = 'My Location';
+    stName.originLat = 36.60;
+    stName.originLon = -118.06;
+    sbName.sandbox.tdRefreshCompletion(sbName.canvas, stName);
+    const hintName = sbName.canvas.querySelector('#td-sticky-hint');
+    t.assert(sbName.sandbox.tdFieldFilled(stName, 'origin') === true,
+      'a name-resolved start FILLS the origin field (one owner: tdOriginLabel)');
+    t.assert(hintName.textContent.indexOf('starting point') === -1,
+      'a name-resolved start is never named as missing (got: ' + hintName.textContent + ')');
+
+    // (h) A plugin-disabled field is unnameable: with Adventure Team off, crew
+    //     is not a required field, so the bar must not name it (naming it would
+    //     also make the list disagree with the /4 count beside it).
+    const sbOff = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbOff.win.localStorage.setItem('plugin_adventureTeam', 'false');
+    runDesigner(sbOff);
+    sbOff.sandbox.window.globalMountTripDesignerView(sbOff.canvas);
+    const stOff = sbOff.sandbox.window.__tripDesignerState;
+    const chipOff = sbOff.canvas.querySelector('[data-preset="custom"]');
+    if (chipOff) { (chipOff._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    sbOff.sandbox.tdRefreshCompletion(sbOff.canvas, stOff);
+    const hintOff = sbOff.canvas.querySelector('#td-sticky-hint');
+    const namesOff = sbOff.sandbox.tdMissingRequiredFieldLabels(stOff);
+    const activeOff = sbOff.sandbox.tdGetActiveRequiredFields();
+    const labelsOff = activeOff.map(function (f) { return sbOff.sandbox.tdRequiredFieldLabel(f); });
+    t.assert(namesOff.indexOf('crew') === -1 &&
+      namesOff.every(function (n) { return labelsOff.indexOf(n) !== -1; }),
+      'adventureTeam off: crew is unnameable and every name is an ACTIVE field (got: ' + namesOff.join(', ') + ')');
+    t.assert(hintOff.textContent.indexOf('of 4 required fields to go') !== -1,
+      'adventureTeam off: the count says /4 (got: ' + hintOff.textContent + ')');
+
+    // (i) The whole sentence is localized — a Spanish list must not be glued to
+    //     an English count.
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    const esExpected = sb.sandbox.tdRequiredComplete(st) + ' de 5 campos obligatorios pendientes — falta: '
+      + names().join(', ');
+    refresh();
+    t.assert(hint.textContent === esExpected &&
+      hint.textContent.indexOf('campos obligatorios pendientes — falta:') !== -1,
+      'ES renders the count and the named fields together (got: ' + hint.textContent + ')');
+    sb.sandbox.window.__tripDesignerLocale = 'en';
+  });
+
   // Group 6 — Activity / crew / forecast click wiring.
   await tester.group('activity + crew + forecast clicks update state + completion chips', (t) => {
     const i18n = minimalI18nDict();

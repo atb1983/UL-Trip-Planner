@@ -21,21 +21,18 @@ globalThis.tdRequiredSectionForField = function tdRequiredSectionForField(field)
   return null;
 };
 
+// The missing-field list the section attention pass and the "Next — fill …"
+// callout both walk. It DELEGATES to tdFieldFilled (required.mjs) instead of
+// re-testing the fields here: the two copies agreed on most fields but not on
+// `origin` (this one read `!!state[f]`, so a name-shaped start counted as
+// missing), which is exactly how a section badge could read `✓ Set` while the
+// counter above it still counted the field. One rule, one answer.
 globalThis.tdMissingRequiredFields = function tdMissingRequiredFields(state) {
   var missing = [];
   if (!state) return missing;
   var req = tdGetActiveRequiredFields();
   for (var i = 0; i < req.length; i++) {
-    var f = req[i];
-    var v = state[f];
-    var filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : !!v;
-    if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
-      filled = false;
-    }
-    if (f === 'startDate' && tdWhenStartIsPast(state)) {
-      filled = false;
-    }
-    if (!filled) missing.push(f);
+    if (!tdFieldFilled(state, req[i])) missing.push(req[i]);
   }
   return missing;
 };

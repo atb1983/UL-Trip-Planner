@@ -351,6 +351,23 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
     if (stickyBtn) {
       if (tappable) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
       else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
+      // The hint below IS this CTA's explanation, so the button names it
+      // (TD-M1) — while the trip is still incomplete. That deliberately
+      // includes the one TAPPABLE blocked case (only a past start
+      // outstanding), where pressing the button raises the past-start toast:
+      // the hint still says a required field is missing, and that is exactly
+      // the sentence a screen-reader user needs before pressing. Once every
+      // required field is set the hint flips to the ready line, which
+      // DESCRIBES the button instead of explaining it, so the reference is
+      // dropped rather than left pointing at a celebratory string.
+      //
+      // Scope note: the strip's own #td-btn-create is NOT pointed at this
+      // live region. It sits beside the progress label that already states
+      // the count, and a second control referencing the same region only
+      // duplicates the announcement (the sticky bar is the always-visible
+      // CTA the hint belongs to).
+      if (allDone) stickyBtn.removeAttribute('aria-describedby');
+      else stickyBtn.setAttribute('aria-describedby', 'td-sticky-hint');
     }
     // Sticky-bar progress hint — explains the locked state so the bar
     // reads as intentional launch chrome (polish: it was invisible while
@@ -377,11 +394,27 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
         // Preset-first: no starting point yet — guide the first decision.
         hint = tdResolveBadgeText('designer.sticky.gate', 'Pick a starting point to begin');
       } else {
-        hint = allDone
-          ? tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip')
-          : tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
-              .replace('{done}', String(complete))
-              .replace('{total}', String(total));
+        if (allDone) {
+          hint = tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip');
+        } else {
+          hint = tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
+            .replace('{done}', String(complete))
+            .replace('{total}', String(total));
+          // NAME the outstanding fields, not just their number (TD-M1):
+          // "2 of 5 required fields to go" answered "why is CREATE TRIP
+          // locked?" with a score. The names come from the same pair the
+          // count does — tdGetActiveRequiredFields() filtered by
+          // tdFieldFilled — so the list can never disagree with the number
+          // printed in front of it, and a name is never repeated (a missing
+          // start date AND duration are two fields in one When section; the
+          // list names two, not one section twice).
+          var missingNames = (typeof tdMissingRequiredFieldLabels === 'function')
+            ? tdMissingRequiredFieldLabels(state) : [];
+          if (missingNames.length) {
+            hint += tdI18nFmt('designer.sticky.missing', ' — missing: {fields}',
+              { fields: missingNames.join(', ') });
+          }
+        }
       }
       // Idempotent write — avoids pointless live-region churn + DOM
       // mutations when the refresh runs on every form change.
