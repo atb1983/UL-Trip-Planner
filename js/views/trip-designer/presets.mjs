@@ -269,6 +269,38 @@ globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
   });
 };
 
+/**
+ * Personalize a suggestion's SHAPE from the user's trip history — the ONE rule
+ * behind both adaptive surfaces (the quick preset chips and Surprise Me).
+ *
+ * The archetype supplies duration + distance; the user's average trip length
+ * tunes the duration (tdTuneSuggestionDuration — the When section's own rule)
+ * and the archetype's per-day pace scales the distance with it, so a
+ * suggestion stays internally consistent (a 2d/8km walk tuned to 3 days reads
+ * 12km, not 8km). A stored route's own distance — an actual measurement — wins
+ * over both.
+ *
+ * Reads `sug.destDistance` (the destination's measured length, 0 when its
+ * source carries none). A null `history` leaves the archetype figures as they
+ * are. Mutates and returns the suggestion.
+ */
+globalThis.tdTuneSuggestionShape = function tdTuneSuggestionShape(sug, history) {
+  if (!sug) return sug;
+  var tunedDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0)
+    ? tdTuneSuggestionDuration(sug.durationDays, history.avgDuration)
+    : sug.durationDays;
+  if (typeof sug.destDistance === 'number' && sug.destDistance > 0) {
+    sug.distance = tdRoundDistanceKm(sug.destDistance);
+  } else if (tunedDur !== sug.durationDays) {
+    // Scale the archetype distance with the tuned duration (the per-day pace
+    // of the original figures).
+    var pace = sug.durationDays > 0 ? sug.distance / sug.durationDays : 0;
+    sug.distance = pace > 0 ? tdRoundDistanceKm(tunedDur * pace) : sug.distance;
+  }
+  sug.durationDays = tunedDur;
+  return sug;
+};
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
   var container = canvasEl.querySelector('#td-suggested-presets');
@@ -338,35 +370,62 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     return;
   }
 
-  // Reorder by relevance: the user's top activity comes first.
+  // Relevance order (user request): the user's most-used activities come
+  // first, weighted by trip-count frequency from trip history — the more often
+  // an activity has been taken, the higher its chips sit. Within one activity
+  // the archetype order is kept (challenge → scenic → expedition), and every
+  // zero-history activity keeps its place after the weighted ones — so with no
+  // history the row is exactly the archetype order it always was.
   var history = tdReadTripHistory();
+  var actCounts = (history && history.activityCounts) ? history.activityCounts : null;
+  var archetypeOrder = {};
+  for (var ao = 0; ao < suggestions.length; ao++) archetypeOrder[suggestions[ao].id] = ao;
+  function _suggCount(s) {
+    return (actCounts && typeof actCounts[s.activity] === 'number') ? actCounts[s.activity] : 0;
+  }
   var favActivity = (history && history.topActivity) || '';
-  if (favActivity) {
-    suggestions.sort(function (a, b) {
-      var aMatch = (a.activity === favActivity) ? 0 : 1;
-      var bMatch = (b.activity === favActivity) ? 0 : 1;
-      return aMatch - bMatch;
-    });
+  suggestions.sort(function (a, b) {
+    var byFreq = _suggCount(b) - _suggCount(a);
+    if (byFreq !== 0) return byFreq;
+    // Equal frequency: the user's own top activity leads, then the order the
+    // archetypes were authored in.
+    var aFav = (favActivity && a.activity === favActivity) ? 0 : 1;
+    var bFav = (favActivity && b.activity === favActivity) ? 0 : 1;
+    if (aFav !== bFav) return aFav - bFav;
+    return archetypeOrder[a.id] - archetypeOrder[b.id];
+  });
+  // Per-activity cap (user request): one activity must not fill the whole row,
+  // so an activity trip history has actually weighted keeps at most 2 chips in
+  // the row's leading block — its remaining chips are DEMOTED to the end rather
+  // than dropped, so no shape (a 5-day expedition, say) is ever lost. The cap is
+  // deliberately not applied to a row holding a single activity (the plugin-off
+  // hiking-only row keeps every hike archetype) nor to an activity with no trip
+  // history (the unweighted default row is untouched).
+  var rowActivities = {};
+  for (var ra = 0; ra < suggestions.length; ra++) rowActivities[suggestions[ra].activity] = true;
+  if (Object.keys(rowActivities).length > 1) {
+    var leading = [];
+    var demoted = [];
+    var perActivity = {};
+    for (var rc = 0; rc < suggestions.length; rc++) {
+      var rowChip = suggestions[rc];
+      var used = perActivity[rowChip.activity] || 0;
+      if (used >= 2 && _suggCount(rowChip) > 0) { demoted.push(rowChip); continue; }
+      perActivity[rowChip.activity] = used + 1;
+      leading.push(rowChip);
+    }
+    suggestions = leading.concat(demoted);
   }
 
-  // Personalize the chips with the user's saved context (user request):
-  // destinations come from saved routes first, then favourite places,
-  // falling back to each chip's archetype destination; durations are nudged
-  // toward the user's average trip length; the user's common crew replaces
-  // the hardcoded crews; and each description is regenerated from the
-  // values that actually land on the chip. With no history, routes, or
-  // favourites every chip renders exactly as before.
-  var destPool = [];
-  var savedRoutes = tdReadSavedSuggestionRoutes();
-  for (var r = 0; r < savedRoutes.length; r++) destPool.push(savedRoutes[r]);
-  var favouriteNames = tdReadFavouriteSuggestionNames();
-  for (var f = 0; f < favouriteNames.length && destPool.length < suggestions.length; f++) {
-    var dup = false;
-    for (var d = 0; d < destPool.length; d++) {
-      if (destPool[d].name === favouriteNames[f]) { dup = true; break; }
-    }
-    if (!dup) destPool.push({ name: favouriteNames[f], distance: 0 });
-  }
+  // Personalize the chips with the user's saved context (user request): every
+  // destination comes from the ONE stored-place pool (saved routes → favourite
+  // places → discovered places); durations are nudged toward the user's average
+  // trip length and the distance follows the archetype's own per-day pace; the
+  // user's common crew replaces the hardcoded crews; and each description is
+  // regenerated from the values that actually land on the chip. With no
+  // history, routes, favourites or discoveries every chip renders exactly as
+  // before — the pool simply has nothing to offer.
+  var destPool = tdReadSuggestionDestinationPool();
   var personalCrew = (history && history.topCrew && history.topCrew !== 'solo') ? history.topCrew : null;
   for (var si = 0; si < suggestions.length; si++) {
     var sug = suggestions[si];
@@ -375,20 +434,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // placeholder (user request: no fake destinations in suggested presets).
     var destPick = destPool[si] || null;
     sug.dest = destPick ? destPick.name : '';
-    var tunedDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0)
-      ? tdTuneSuggestionDuration(sug.durationDays, history.avgDuration)
-      : sug.durationDays;
-    if (destPick && destPick.distance > 0) {
-      // The saved route's own distance wins over the archetype figure.
-      sug.distance = tdRoundDistanceKm(destPick.distance);
-    } else if (tunedDur !== sug.durationDays) {
-      // Scale the archetype distance with the tuned duration so the chip
-      // stays internally consistent (per-day pace of the original figures).
-      var pace = sug.durationDays > 0 ? sug.distance / sug.durationDays : 0;
-      sug.distance = pace > 0 ? tdRoundDistanceKm(tunedDur * pace) : sug.distance;
-    }
+    sug.destDistance = destPick ? destPick.distance : 0;
+    tdTuneSuggestionShape(sug, history);
     if (personalCrew) sug.crew = personalCrew;
-    sug.durationDays = tunedDur;
     if (sug.activity === 'custom') {
       // The custom-activity chip keeps the user's activity name in its
       // description (tdSuggestedChipDesc would collapse it to 'Custom').

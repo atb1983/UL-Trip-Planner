@@ -132,8 +132,76 @@ globalThis.tdReadTripHistory = function tdReadTripHistory() {
     for (var c in crewCounts) {
       if (crewCounts[c] > topCrewCount) { topCrew = c; topCrewCount = crewCounts[c]; }
     }
-    return { topActivity: topActivity, avgDuration: avgDuration || 2, topCrew: topCrew || 'solo', tripCount: logs.length };
+    // `activityCounts` is the frequency map the adaptive suggestions weight
+    // by (the quick preset chips' ORDER and Surprise Me's activity pick);
+    // topActivity/topActivityCount are the single-winner summary of it.
+    return { topActivity: topActivity, topActivityCount: topActCount, activityCounts: actCounts, avgDuration: avgDuration || 2, topCrew: topCrew || 'solo', topCrewCount: topCrewCount, crewCounts: crewCounts, tripCount: logs.length };
   } catch (_) { return null; }
+};;
+
+/**
+ * Discovery place names — the third source of the adaptive suggestions'
+ * destination pool (after saved routes and favourite places). The feed's own
+ * store, `td_discovery_places`, is owned by the Discovery panel and holds
+ * `{ name, category, lat, lon, … }` rows; only the names are of interest here,
+ * and a junk/waypoint label is never offered as a destination.
+ */
+globalThis.tdReadDiscoverySuggestionNames = function tdReadDiscoverySuggestionNames() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    var raw = window.localStorage.getItem('td_discovery_places');
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    var names = [];
+    for (var i = 0; i < arr.length; i++) {
+      var p = arr[i];
+      var name = (p && typeof p.name === 'string') ? p.name.trim() : '';
+      if (!name) continue;
+      if (typeof tdIsJunkWaypointName === 'function' && tdIsJunkWaypointName(name)) continue;
+      if (names.indexOf(name) >= 0) continue;
+      names.push(name);
+    }
+    return names;
+  } catch (_) { return []; }
+};;
+
+/**
+ * The ONE destination pool behind the adaptive suggestions (the quick preset
+ * chips and Surprise Me alike): saved routes first — they carry a measured
+ * distance, so a suggestion that lands on one can state the real length —
+ * then favourite places, then discovered places. Deduped by name
+ * (case-insensitively) and junk-filtered by the same rule the pool's sources
+ * use. Every entry is a REAL place the user has stored: there is deliberately
+ * no placeholder, because both surfaces only pre-fill the form with the user's
+ * own data — a suggestion with no place left in the pool simply carries no
+ * destination.
+ *
+ * `distance` is 0 when the source has none (favourites and discoveries are
+ * names, not routes), which the shape tuner reads as "scale from the
+ * archetype's own pace".
+ */
+globalThis.tdReadSuggestionDestinationPool = function tdReadSuggestionDestinationPool() {
+  var pool = [];
+  var seen = {};
+  function _push(name, distance) {
+    var n = (typeof name === 'string') ? name.trim() : '';
+    if (!n) return;
+    if (typeof tdIsJunkWaypointName === 'function' && tdIsJunkWaypointName(n)) return;
+    var key = n.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    pool.push({ name: n, distance: (typeof distance === 'number' && distance > 0) ? distance : 0 });
+  }
+  var routes = (typeof tdReadSavedSuggestionRoutes === 'function') ? tdReadSavedSuggestionRoutes() : [];
+  for (var r = 0; r < routes.length; r++) {
+    _push(routes[r] && routes[r].name, routes[r] && routes[r].distance);
+  }
+  var favourites = (typeof tdReadFavouriteSuggestionNames === 'function') ? tdReadFavouriteSuggestionNames() : [];
+  for (var f = 0; f < favourites.length; f++) _push(favourites[f], 0);
+  var discovered = (typeof tdReadDiscoverySuggestionNames === 'function') ? tdReadDiscoverySuggestionNames() : [];
+  for (var d = 0; d < discovered.length; d++) _push(discovered[d], 0);
+  return pool;
 };;
 
 globalThis.tdInlineHostHidden = function tdInlineHostHidden(canvasEl, id) {

@@ -2607,12 +2607,14 @@ async function runTests() {
       'custom click expands Details too (approved: all sections expand)');
   });
 
-  // Group 12b — Surprise Me activity MIX (user request): the generated trip
-  // mostly keeps the preset's own activity; only ~1 in 4 surprises reuses
-  // the user's most-used activity from trip history (no longer 100%).
+  // Group 12b — Surprise Me activity WEIGHTING (user request): the activity is
+  // picked by the user's trip-count frequency, with the mood's own archetype
+  // activity keeping a residual weight of 1 (so a long history can never make
+  // the chosen mood meaningless) and activities the user cannot take excluded
+  // outright. Replaces the old flat ~1-in-4 favourite dice roll.
   // Drives the real modal flow: ai chip → __tdOpenSurpriseModal → stubbed
   // globalShowSharedModal overlay → option click → Generate → state.
-  await tester.group('Surprise Me: activity mix — mostly preset activity, occasionally history favorite', async (t) => {
+  await tester.group('Surprise Me: activity weighted by trip-count frequency + mood residual', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     // The generate handler resolves the canvas via document.getElementById('tripdesigner-view').
@@ -2675,15 +2677,145 @@ async function runTests() {
       return sb.sandbox.window.__tripDesignerState;
     };
 
-    // (a) rand ≥ 0.25 → keep the preset's own activity (walk), ignore history favorite.
-    const stA = runSurprise(0.9);
+    // The draw is ONE weighted roll over the candidate pool. For the relaxing-
+    // weekend mood (archetype walk) with hike×3 + cycle×1 history the weights
+    // are walk 1 (the mood's residual), hike 3, cycle 1 — and run is not even a
+    // candidate: no history and no residual. Total weight 5 → roll = rand × 5.
+    const stA = runSurprise(0);        // roll 0    → walk (first candidate)
     t.assert(stA && stA.activity === 'walk',
-      'rand>=0.25: Surprise keeps preset activity walk, does NOT force history favorite (got: ' + (stA && stA.activity) + ')');
+      'roll 0: the mood archetype walk wins its band (got: ' + (stA && stA.activity) + ')');
 
-    // (b) rand < 0.25 → occasionally nod to the most-used activity from history (hike).
-    const stB = runSurprise(0.1);
+    const stB = runSurprise(0.5);      // roll 2.5  → hike (weight 3)
     t.assert(stB && stB.activity === 'hike',
-      'rand<0.25: Surprise occasionally reuses history favorite hike (got: ' + (stB && stB.activity) + ')');
+      'roll 2.5: the user most-taken activity hike wins the draw (got: ' + (stB && stB.activity) + ')');
+
+    const stC = runSurprise(0.99);     // roll 4.95 → cycle (weight 1)
+    t.assert(stC && stC.activity === 'cycle',
+      'roll 4.95: a lesser-used activity is still possible (got: ' + (stC && stC.activity) + ')');
+  });
+
+  // Group 12c — Surprise Me personalization (user request): the destination is
+  // drawn from the ONE stored-place pool (saved routes → favourite places →
+  // discovered places) and stays EMPTY when the pool is — the old mood
+  // placeholders are gone; the trip name is generated from the trip's own
+  // activity + destination; the duration/distance come from the user's own
+  // pace; and the start time is the app's safest-departure rule (sunrise + the
+  // activity's buffer, pulled earlier when the forecast is hot) rather than a
+  // second hand-rolled weekday rule.
+  await tester.group('Surprise Me: destination from stored places, generated name, safest-departure start', async (t) => {
+    const i18n = minimalI18nDict();
+    const makeHarness = (seedFn) => {
+      const s = buildSandbox({ overrides: { i18nDict: i18n } });
+      if (seedFn) seedFn(s);
+      // The generate handler resolves the canvas via document.getElementById('tripdesigner-view').
+      s.sandbox.document.getElementById = function (id) {
+        return (id === 'shell-canvas' || id === 'tripdesigner-view') ? s.canvas : null;
+      };
+      const mkBtn = (preset) => ({
+        _preset: preset, _clickHandlers: {}, style: {},
+        addEventListener(type, fn) {
+          (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn);
+        },
+        getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
+        setAttribute() {},
+        classList: {
+          _set: {},
+          add(c) { this._set[c] = true; },
+          remove(c) { delete this._set[c]; },
+          toggle(c, on) {
+            const enable = (on !== undefined) ? !!on : !this._set[c];
+            if (enable) this._set[c] = true; else delete this._set[c];
+            return enable;
+          },
+          contains(c) { return !!this._set[c]; },
+        },
+      });
+      let opts, genBtn;
+      // A fresh overlay per open, so click handlers never accumulate.
+      s.sandbox.window.globalShowSharedModal = function () {
+        opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(mkBtn);
+        genBtn = mkBtn('__gen__');
+        return {
+          querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
+          querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
+        };
+      };
+      runDesigner(s);
+      s.sandbox.window.globalMountTripDesignerView(s.canvas);
+      return {
+        sb: s,
+        generate(rand, moodIndex) {
+          // Control Math.random inside the vm: ONE roll picks the activity,
+          // the next picks the destination.
+          s.sandbox.Math = Object.create(Math);
+          s.sandbox.Math.random = function () { return rand; };
+          const aiChip = s.canvas.querySelector('[data-preset="ai"]');
+          (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+          (opts[moodIndex || 0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+          (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+          return s.sandbox.window.__tripDesignerState;
+        },
+      };
+    };
+
+    // (a) No stored places at all: the destination stays EMPTY (the app never
+    //     invents a place), and the start comes from the safest-departure rule.
+    const hA = makeHarness(null);
+    let recSaw = null;
+    hA.sb.sandbox.tdRecommendedStartInfo = function (st) {
+      // Capture the FIRST ask — the Surprise Me generate path (later repaints
+      // may re-ask for the When summary).
+      if (!recSaw) recSaw = st;
+      return { iso: '2030-06-01T06:30:00.000Z', reason: 'test' };
+    };
+    const stA = hA.generate(0.99);
+    t.assert(stA && stA.destination === '',
+      'no stored places → destination stays EMPTY, no invented place (got: ' + (stA && stA.destination) + ')');
+    t.assert(stA && !!stA.tripName && stA.tripName.indexOf('Trailhead') < 0,
+      'no invented place in the name either (got: ' + (stA && stA.tripName) + ')');
+    // tdGetState() hands out a Proxy over the raw store object, so the ask is
+    // checked by the trip it described rather than by identity.
+    t.assert(stA && stA.startDate === '2030-06-01T06:30:00.000Z' && recSaw && recSaw.activity === 'walk',
+      'the safest-departure rule supplies the start time for THIS trip (got: ' + (stA && stA.startDate) + ')');
+
+    // (b) A saved route, a favourite and a discovered place form the pool; two
+    //     hike trips (avg 4 days) weight the activity draw.
+    const hB = makeHarness((s) => {
+      s.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
+        { id: 'r1', name: 'River Loop', distance: 42 }
+      ]));
+      s.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+        { id: 'f1', name: 'Alpine Meadow' }
+      ]));
+      s.sandbox.window.localStorage.setItem('td_discovery_places', JSON.stringify([
+        { name: 'Blue Pool', category: 'Water' }
+      ]));
+      s.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+        { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex' } },
+        { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex' } }
+      ]));
+    });
+    // roll 0 → the first candidate band (the mood's walk) and the first pool
+    // entry (the saved route). avgDuration 4 tunes the mood's 2 days to 3, and
+    // the route's own 42km wins over the archetype distance (rounded to 40).
+    const stB = hB.generate(0);
+    t.assert(stB && stB.activity === 'walk',
+      'roll 0: the mood archetype walk is still a candidate (got: ' + (stB && stB.activity) + ')');
+    t.assert(stB && stB.destination === 'River Loop',
+      'the saved route is the Surprise Me destination (got: ' + (stB && stB.destination) + ')');
+    t.assert(stB && stB.tripName && stB.tripName.indexOf('River Loop') >= 0,
+      'the name is generated from the trip own activity + destination (got: ' + (stB && stB.tripName) + ')');
+    t.assert(stB && stB.durationDays === 3 && stB.distance === 40,
+      'duration tuned by the user average + distance from the route measurement (got: '
+        + (stB && stB.durationDays) + 'd / ' + (stB && stB.distance) + 'km)');
+
+    // A weighted draw can land on the history activity, and the destination
+    // follows the pool wherever the roll points (here the discovered place).
+    const stC = hB.generate(0.9);
+    t.assert(stC && stC.activity === 'hike',
+      'a weighted draw can land on the history activity (got: ' + (stC && stC.activity) + ')');
+    t.assert(stC && stC.destination === 'Blue Pool',
+      'the pool covers discoveries too (got: ' + (stC && stC.destination) + ')');
   });
 
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
@@ -3719,9 +3851,12 @@ async function runTests() {
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chips = (container && container._children) || [];
     t.assert(chips.length === 6, '6 suggested chips render with personalization data present');
-    // Chips sort with the user's top activity (hike) first: challenge,
-    // scenic, expedition, then relax/trailrun/biketour. Pool order: River
-    // Loop, Ridge Ramble, Alpine Meadow — chips past the pool keep no dest.
+    // Chips sort with the user's trip-count order (hike×3) first: the two
+    // leading hike archetypes challenge + scenic, then the other activities,
+    // and the third hike shape (expedition) DEMOTED to the end — the
+    // per-activity cap keeps one activity from filling the row without ever
+    // dropping a shape. Pool order: River Loop, Ridge Ramble, Alpine Meadow —
+    // chips past the pool keep no dest.
     const byId = {};
     chips.forEach(function (c) {
       const id = c.getAttribute && c.getAttribute('data-suggested');
@@ -3749,17 +3884,17 @@ async function runTests() {
       t.assert(desc === 'Hike · 4d · 30km',
         'scenic chip: second route distance applied (got: ' + desc + ')');
     }
-    // expedition (chip 2): favourite 'Alpine Meadow' has no distance →
-    // distance scaled from the archetype pace (50km/5d = 10 → 6d = 60km).
+    // expedition (now the demoted third hike chip, past the pool's 3 entries):
+    // no destination, distance scaled from the archetype pace
+    // (50km/5d = 10 → 6d = 60km).
     const expedition = byId['expedition'];
     if (expedition) {
       const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
       t.assert(desc === 'Hike · 6d · 60km',
         'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
     }
-    // relax (walk): base 2d/8km → tuned 3d; pool exhausted → destination
-    // stays EMPTY (no fake place, user request); distance scaled by the
-    // 4km/d pace → 12 → rounded 10.
+    // relax (walk): base 2d/8km → tuned 3d; the favourite place is the pool's
+    // next unused entry; distance scaled by the 4km/d pace → 12 → rounded 10.
     const relax = byId['relax'];
     t.assert(relax, 'relax chip rendered');
     if (relax) {
@@ -3776,8 +3911,8 @@ async function runTests() {
         'relax click: tuned duration 3d applied (history avg 4 days)');
       t.assert(st && st.crew === 'alex,sam',
         'relax click: common crew alex,sam swapped in (got: ' + (st && st.crew) + ')');
-      t.assert(st && !st.destination,
-        'relax click: pool exhausted → no fake destination (got: ' + (st && st.destination) + ')');
+      t.assert(st && st.destination === 'Alpine Meadow',
+        'relax click: the favourite place is the next pool entry (got: ' + (st && st.destination) + ')');
     }
     // challenge click: the saved route becomes the destination.
     sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
@@ -3810,6 +3945,14 @@ async function runTests() {
       const id = c.getAttribute && c.getAttribute('data-suggested');
       if (id) byId[id] = c;
     });
+    // No history at all → the row is the authored archetype order, every chip
+    // included (the per-activity cap only trims an activity history WEIGHTED).
+    const idsInOrder = chips.map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsInOrder.join(',') === 'relax,challenge,scenic,expedition,trailrun,biketour',
+      'no history: every archetype keeps its chip in the authored order (got: ' + idsInOrder.join(',') + ')');
+
     // No history → no reorder; no crew swap; duration stays 2d. The route
     // supplies the destination + distance (42 → rounded 40).
     const relax = byId['relax'];
@@ -3823,6 +3966,90 @@ async function runTests() {
       t.assert(st && st.destination === 'River Loop' && st.durationDays === 2,
         'relax click without history: route dest + archetype 2d duration (got: ' +
           (st && st.destination) + ' · ' + (st && st.durationDays) + ')');
+    }
+  });
+
+  // Group 23a5 — Relevance ORDER + the per-activity cap (user request): the row
+  // leads with the activities the user actually takes (trip-count frequency),
+  // and an activity trip history has weighted keeps at most 2 chips in that
+  // leading block — its remaining chips are DEMOTED to the end rather than
+  // dropped, so no shape is lost.
+  await tester.group('suggested chips: frequency order + per-activity cap demotes, never drops', async (t) => {
+    const i18n = minimalI18nDict();
+    const rowIds = (sb) => {
+      const container = sb.canvas.querySelector('#td-suggested-presets');
+      return ((container && container._children) || []).map(function (c) {
+        return c.getAttribute && c.getAttribute('data-suggested');
+      }).filter(Boolean);
+    };
+    const mountWithHistory = async (activity, rows) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      const logs = [];
+      for (let i = 0; i < rows; i++) {
+        logs.push({ missionParams: { activity: activity, durationDays: 2, crew: 'solo' } });
+      }
+      sb.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs));
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      await new Promise(function (r) { setTimeout(r, 10); });
+      return rowIds(sb);
+    };
+
+    // (a) Cycle-heavy history: the cycle archetype leads, and every archetype
+    //     still renders (its activity has only one chip to begin with).
+    const idsA = await mountWithHistory('cycle', 3);
+    t.assert(idsA[0] === 'biketour',
+      'cycle-heavy history: the cycle archetype leads the row (got: ' + idsA.join(',') + ')');
+    t.assert(idsA.length === 6,
+      'cycle-heavy history: every archetype still renders (got ' + idsA.length + ')');
+
+    // (b) Hike-heavy history: two hike chips lead, the other activities
+    //     follow, and the third hike shape is demoted — never dropped.
+    const idsB = await mountWithHistory('hike', 3);
+    t.assert(idsB.join(',') === 'challenge,scenic,relax,trailrun,biketour,expedition',
+      'hike-heavy history: 2 hike chips lead, the third is demoted, none dropped (got: ' + idsB.join(',') + ')');
+  });
+
+  // Group 23a6 — Discovered places complete the destination pool (user
+  // request): the pool is saved routes → favourite places → discovered places,
+  // deduped by name and junk-filtered (a 'Waypoint 1 → Waypoint 2' label is
+  // never offered as a destination).
+  await tester.group('suggested chips: discovered places complete the destination pool', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_discovery_places', JSON.stringify([
+      { name: 'Blue Pool', category: 'Water' },
+      { name: 'Waypoint 1 → Waypoint 2', category: 'Other' },
+      { name: 'Blue Pool', category: 'Other' },
+      { name: 'Echo Ridge', category: 'Viewpoint' }
+    ]));
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chips = (container && container._children) || [];
+    const byId = {};
+    chips.forEach(function (c) {
+      const id = c.getAttribute && c.getAttribute('data-suggested');
+      if (id) byId[id] = c;
+    });
+    const relax = byId['relax'];
+    t.assert(relax, 'relax chip rendered with a discovery-only pool');
+    if (relax) {
+      (relax._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      const st = sb.sandbox.window.__tripDesignerState;
+      t.assert(st && st.destination === 'Blue Pool',
+        'a discovered place becomes the destination (got: ' + (st && st.destination) + ')');
+    }
+    // The next chip gets the next REAL place: the duplicate 'Blue Pool' row
+    // collapses and the junk waypoint label is skipped entirely.
+    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
+    const challenge = byId['challenge'];
+    if (challenge) {
+      (challenge._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      const st2 = sb.sandbox.window.__tripDesignerState;
+      t.assert(st2 && st2.destination === 'Echo Ridge',
+        'the next real place follows (junk + duplicates skipped) (got: ' + (st2 && st2.destination) + ')');
     }
   });
 
