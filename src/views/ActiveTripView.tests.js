@@ -11240,6 +11240,99 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     'after confirming (gp-confirm-wrap path) the gear CTA + its warning are gone');
 });
 
+// ─── Group 33-C4: pre-deploy weather/hazard CTA localizes (AT-D1 regression) ──
+// The confirm-weather CTA's label/aria-label/title are written at runtime by
+// atHydrateDeployBtn through _atT (not hardcoded English). This group asserts
+// that under locale="es" the CTA label is Spanish — no raw-English CTA label
+// leaks on the pre-deploy hero. The HTML template's [data-i18n] hook on the
+// label span is a walker fallback only; the authoritative path is _atT in JS.
+tester.group('Group 33-C5 — pre-deploy weather/hazard CTA localizes under locale="es" (AT-D1)', function () {
+  // Regression for AT-D1: the pre-deploy weather/hazard CTA label (and its
+  // aria-label / title siblings) are written by atHydrateDeployBtn through
+  // _atT, never as a raw English literal. This group asserts that _atT
+  // resolves every wxCta key to Spanish under locale="es" — i.e. no
+  // raw-English CTA label can leak on the pre-deploy hero for a Spanish user.
+  //
+  // These keys + Spanish values are the SAME entries the canonical bridge
+  // dict (js/i18n-dict.mjs) already carries — we restate the ones
+  // atHydrateDeployBtn / _atT touch so the sandbox is self-contained.
+  const esI18n = {
+    'at.cta.reviewHazards': { en: 'REVIEW HAZARDS & CONTINUE', es: 'REVISAR PELIGROS Y CONTINUAR' },
+    'at.cta.reviewHazardsAria': { en: 'Review serious hazards and continue', es: 'Revisar peligros graves y continuar' },
+    'at.cta.reviewHazardsTitle': { en: 'Review the serious hazards and explicitly continue in one action', es: 'Revisa los peligros graves y continúa explícitamente en una acción' },
+    'at.cta.confirmAndStart': { en: 'CONFIRM & START TRIP', es: 'CONFIRMAR E INICIAR TRIP' },
+    'at.cta.reviewAdvisories': { en: 'REVIEW ADVISORIES & CONTINUE', es: 'REVISAR AVISOS Y CONTINUAR' },
+    'at.cta.confirmBriefing': { en: 'CONFIRM & CONTINUE', es: 'CONFIRMAR Y CONTINUAR' },
+    'at.cta.confirmBriefingAria': { en: 'Confirm the briefing and continue', es: 'Confirmar el briefing y continuar' },
+    'at.cta.confirmBriefingTitle': { en: 'Confirm the conditions briefing and start your trip in one step', es: 'Confirma el briefing de condiciones e inicia tu viaje en un paso' },
+    'at.cta.confirmAndContinue': { en: 'CONFIRM & CONTINUE', es: 'CONFIRMAR Y CONTINUAR' },
+    'at.cta.confirmBriefingTitleSimple': { en: 'Confirm the current conditions briefing and continue', es: 'Confirma el briefing de condiciones actual y continúa' },
+    'at.cta.gearPendingSuffix': { en: ' — gear pack also pending', es: ' — equipo también pendiente' },
+    'at.cta.startTrip': { en: 'START TRIP (DEPART ON TRAIL)', es: 'INICIAR TRIP (SALIR EN TRAIL)' },
+    'at.cta.startTripAria': { en: 'Start the trip', es: 'Iniciar el viaje' },
+    'at.cta.finishTripWrap': { en: 'FINISH TRIP & VIEW WRAP', es: 'FINALIZAR VIAJE Y VER CIERRE' },
+    'at.cta.finishTripWrapAria': { en: 'Finish trip and view wrap', es: 'Finaliza el viaje y ver el cierre' }
+  };
+  const sandboxWindow = {
+    localStorage: {
+      getItem: function (k) { return k === 'td_locale' ? 'es' : null; },
+      setItem: function () {},
+      removeItem: function () {}
+    },
+    i18nDict: esI18n,
+    __lsStore: { td_locale: 'es' },
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    globalShowPanel: function () { return false; }
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  // _atT is module-scoped (var _atT in the vm context), not assigned to
+  // window — access it directly off the context object the harness returns.
+  const _atT = sandbox._atT;
+  tester.assert(typeof _atT === 'function', '_atT reachable from the vm context');
+
+  // _atT reads atGetLocale() → localStorage.td_locale (set to 'es' above).
+  tester.assertEq(_atT('at.cta.confirmBriefing', 'CONFIRM & CONTINUE'), 'CONFIRMAR Y CONTINUAR',
+    'locale=es: _atT resolves confirmBriefing to Spanish (not the English fallback)');
+  tester.assertEq(_atT('at.cta.confirmAndStart', 'CONFIRM & START TRIP'), 'CONFIRMAR E INICIAR TRIP',
+    'locale=es: _atT resolves confirmAndStart to Spanish');
+  tester.assertEq(_atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE'), 'REVISAR PELIGROS Y CONTINUAR',
+    'locale=es: _atT resolves reviewHazards to Spanish');
+  tester.assertEq(_atT('at.cta.reviewAdvisories', 'REVIEW ADVISORIES & CONTINUE'), 'REVISAR AVISOS Y CONTINUAR',
+    'locale=es: _atT resolves reviewAdvisories to Spanish');
+  tester.assertEq(_atT('at.cta.confirmAndContinue', 'CONFIRM & CONTINUE'), 'CONFIRMAR Y CONTINUAR',
+    'locale=es: _atT resolves confirmAndContinue to Spanish');
+  tester.assertEq(_atT('at.cta.reviewHazardsAria', 'Review serious hazards and continue'), 'Revisar peligros graves y continuar',
+    'locale=es: _atT resolves reviewHazardsAria to Spanish');
+  tester.assertEq(_atT('at.cta.reviewHazardsTitle', 'Review the serious hazards and explicitly continue in one action'), 'Revisa los peligros graves y continúa explícitamente en una acción',
+    'locale=es: _atT resolves reviewHazardsTitle to Spanish');
+  tester.assertEq(_atT('at.cta.confirmBriefingTitle', 'Confirm the conditions briefing and start your trip in one step'), 'Confirma el briefing de condiciones e inicia tu viaje en un paso',
+    'locale=es: _atT resolves confirmBriefingTitle to Spanish');
+  tester.assertEq(_atT('at.cta.confirmBriefingTitleSimple', 'Confirm the current conditions briefing and continue'), 'Confirma el briefing de condiciones actual y continúa',
+    'locale=es: _atT resolves confirmBriefingTitleSimple to Spanish');
+  tester.assertEq(_atT('at.cta.gearPendingSuffix', ' — gear pack also pending'), ' — equipo también pendiente',
+    'locale=es: _atT resolves gearPendingSuffix to Spanish');
+
+  // The deploy-row primary CTA (START TRIP / FINISH TRIP) is also written
+  // through _atT by atHydrateDeployBtn — verify those keys localize too.
+  tester.assertEq(_atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)'), 'INICIAR TRIP (SALIR EN TRAIL)',
+    'locale=es: _atT resolves startTrip to Spanish');
+  tester.assertEq(_atT('at.cta.finishTripWrap', 'FINISH TRIP & VIEW WRAP'), 'FINALIZAR VIAJE Y VER CIERRE',
+    'locale=es: _atT resolves finishTripWrap to Spanish');
+
+  // Negative assertions: under locale="es", _atT must NEVER return the
+  // raw English fallback for any wxCta key that has a Spanish entry.
+  tester.assert(_atT('at.cta.confirmBriefing', 'CONFIRM & CONTINUE') !== 'CONFIRM & CONTINUE',
+    'locale=es: _atT does NOT leak the English confirmBriefing fallback');
+  tester.assert(_atT('at.cta.confirmAndStart', 'CONFIRM & START TRIP') !== 'CONFIRM & START TRIP',
+    'locale=es: _atT does NOT leak the English confirmAndStart fallback');
+  tester.assert(_atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE') !== 'REVIEW HAZARDS & CONTINUE',
+    'locale=es: _atT does NOT leak the English reviewHazards fallback');
+  tester.assert(_atT('at.cta.confirmBriefing', 'CONFIRM CONDITIONS BRIEFING') !== 'CONFIRM CONDITIONS BRIEFING',
+    'locale=es: _atT does NOT leak the old hardcoded HTML fallback CONFIRM CONDITIONS BRIEFING');
+});
+
 // ─── Group 24-D10b: confirming gear DISMISSES the gear checklist panel ──
 // User request: "when confirmed gear we should close the gear checklist panel".
 // The panel has no close button, so its visibility is owned by the panel router
