@@ -10177,6 +10177,163 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
 // carry from the trailhead) instead of sitting collapsed in Everything
 // Else. On the finished Summary step it demotes back to the secondary grid
 // (only Debrief + Today lead the recap Focus).
+// ─── Group 33-D: step default disclosure (PR-14) ────────────────────────
+// The step layout owns the DEFAULT disclosure: on every step only that step's
+// Focus widgets open EXPANDED, and every card demoted to the Everything-Else
+// grid is a MINI (one-line) summary the user can expand on demand. Pinned here
+// through the REAL WidgetRegistry rather than a stub, because the collapsed
+// state has to live on the slot (so a widget re-render cannot lose it) and the
+// registry is the only writer allowed to set it.
+tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; the rest are one-line summaries', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, parentNode: null, style: {},
+      _attrs: { 'data-widget': name },
+      getAttribute: function (n) { return this._attrs[n] != null ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      removeAttribute: function (n) { delete this._attrs[n]; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      addEventListener: function () {},
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      // Step 6 reads the grid through this selector — the mock must answer it
+      // with the real children or the rule under test never runs.
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < children.length; i++) if (children[i].id === m[1]) return children[i];
+        return null;
+      },
+    };
+  }
+  const TEMPLATE_IDS = [
+    'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
+    'slot-briefing-notes-at', 'slot-celestial-outlook-at',
+  ];
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const slotById = {};
+  TEMPLATE_IDS.forEach(function (id) {
+    const s = mkSlot(id, id.replace(/^slot-/, '').replace(/-at$/, ''));
+    slotById[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      return (m && slotById[m[1]]) ? slotById[m[1]] : null;
+    },
+  };
+  const sbWindow = makeDefaultSandboxWindow();
+  sbWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sb = runOrchestratorInSandbox(sbWindow);
+  // The REAL registry: it is the one writer of the widget state, and the test
+  // is that the step layout drives it correctly.
+  const regSrc = fs.readFileSync(__dirname + '/widgets/WidgetRegistry.mjs', 'utf8');
+  vm.runInContext(regSrc.replace(/^\s*export\s+/gm, ''), sb);
+  tester.assert(typeof sb.window.WidgetRegistry === 'object' && typeof sb.window.WidgetRegistry.setWidgetState === 'function',
+    'the real WidgetRegistry is loaded (the collapse path under test)');
+
+  function slotState(id) { return slotById[id].getAttribute('data-widget-state'); }
+  function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
+  function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
+  function layout(step) { sb.window.atApplyStepWidgetLayout(canvas, step); }
+  function assertFocusExpanded(t, step) {
+    focusIds().forEach(function (id) {
+      t.assert(slotState(id) !== 'mini', step + ': Focus card ' + id + ' opens expanded (got ' + slotState(id) + ')');
+    });
+  }
+  function assertSecMini(t, step) {
+    secIds().forEach(function (id) {
+      t.assert(slotState(id) === 'mini', step + ': Everything-Else card ' + id + ' is a one-line summary (got ' + slotState(id) + ')');
+    });
+  }
+
+  // 1. On-trail: the step's own Focus list stays put and opens expanded; every
+  //    other card is demoted AND collapsed.
+  layout('ontrail');
+  tester.assert(focusIds().indexOf('slot-trip-route-at') !== -1,
+    'on-trail: the step\u2019s Trip Route card is in Focus');
+  tester.assert(focusIds().indexOf('slot-weather-at') === -1 && secIds().indexOf('slot-weather-at') !== -1,
+    'on-trail: the weather card is demoted to Everything Else, not left in Focus');
+  tester.assert(focusIds().length < TEMPLATE_IDS.length,
+    'on-trail: not every template card stays in the Focus grid');
+  assertFocusExpanded(tester, 'on-trail');
+  assertSecMini(tester, 'on-trail');
+
+  // 2. A card that moves between the grids takes the NEW grid's state — the
+  //    default is recomputed per step, never inherited from the last step.
+  //    (The retired 'gear' step is deliberately not reachable through
+  //    atResolveActiveStep: gear is a tool, not a roadmap phase — see the
+  //    three-phase resolver. The reachable pairs are briefing ↔ on-trail.)
+  layout('weather');
+  tester.assert(focusIds().indexOf('slot-insights-at') !== -1, 'briefing step: Insights is a Focus card');
+  tester.assert(slotState('slot-insights-at') !== 'mini', 'briefing step: the Insights card opens expanded');
+  tester.assert(secIds().indexOf('slot-trip-route-at') !== -1, 'briefing step: Trip Route is in Everything Else');
+  tester.assert(slotState('slot-trip-route-at') === 'mini', 'briefing step: the Trip Route card is a one-line summary');
+
+  layout('ontrail');
+  tester.assert(secIds().indexOf('slot-insights-at') !== -1, 'on-trail: the Insights card is demoted');
+  tester.assert(slotState('slot-insights-at') === 'mini',
+    'on-trail: the demoted card collapses instead of keeping its expanded state');
+  tester.assert(focusIds().indexOf('slot-trip-route-at') !== -1, 'on-trail: Trip Route is a Focus card');
+  tester.assert(slotState('slot-trip-route-at') !== 'mini',
+    'on-trail: the promoted card expands instead of keeping its mini state');
+
+  // 3. Idempotent: re-running the layout for the same step changes nothing
+  //    (the mount pass and the confirm-state pass both run it).
+  const before = focusIds().concat(secIds())
+    .map(function (id) { return id + ':' + slotState(id); }).join('|');
+  layout('ontrail');
+  tester.assert(focusIds().concat(secIds())
+    .map(function (id) { return id + ':' + slotState(id); }).join('|') === before,
+    're-running the step layout leaves every card in the same state');
+
+  // 4. Expandable on demand: the registry's expand path clears the mini state
+  //    on the slot after the layout collapsed it (the ⋯ menu's Expand calls
+  //    exactly this seam — see WidgetActionMenu.tests.js).
+  tester.assert(slotState('slot-weather-at') === 'mini', 'precondition: the weather card is collapsed');
+  sb.window.WidgetRegistry.setWidgetState(slotById['slot-weather-at'], 'expanded');
+  tester.assert(slotState('slot-weather-at') === 'expanded',
+    'the card expands on demand through the registry seam');
+
+  // 5. Finished step: only the trip recap is in Focus (and it is expanded —
+  //    the whole point of the step), everything else is demoted.
+  layout('summary');
+  tester.assert(focusIds().length === 1 && focusIds()[0] === 'slot-journal-at',
+    'summary step: the trip recap is the only Focus card (got ' + focusIds().join(', ') + ')');
+  tester.assert(slotState('slot-journal-at') !== 'mini', 'summary step: the recap opens expanded');
+  tester.assert(slotState('slot-weather-at') === 'mini', 'summary step: the demoted cards stay one-line summaries');
+});
+
 tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', function () {
   function mkSlot(id, name) {
     return {

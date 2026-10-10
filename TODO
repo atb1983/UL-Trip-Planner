@@ -121,11 +121,13 @@ Validation: Group 12c green (the safest-departure rule is proven through a stub)
 Phase D — Density reduction (less intimidating)
 Builds on the existing toolkit (hero hover-minimization, expandable briefing cards, section collapse, persisted state). The hero hover-minimization is already implemented (Part 6) — no work.
 
-⬜ PR-14 — Phase-aware default disclosure (Active Trip)
-Files: src/views/ActiveTripView.mjs (AT_STEP_FOCUS_SLOTS :5567, atApplyStepWidgetLayout).
-Changes: default to expanding only the current step's Focus widgets; collapse Secondary / other-step widgets to one-line summaries (expandable on demand). Shows only what is relevant now.
-Validation: manual + a test that non-focus widgets render collapsed per step; npm run audit:uikit.
-Commit: feat(active-trip): default each step to its focus widgets, collapse the rest
+✅ PR-14 — Phase-aware default disclosure (Active Trip)
+Files: src/views/ActiveTripView.mjs (AT_STEP_FOCUS_SLOTS :5624, atApplyStepWidgetLayout step 6 "Collapse/expand rule" :6071).
+Changes: the step layout ALREADY opens only the current step's Focus widgets and collapses every demoted card to a one-line summary — step 6 drives WidgetRegistry.setWidgetState: Focus grid → 'expanded', Everything-Else grid → 'mini' (header + .widget-mini-preview, body hidden), and the ⋯ menu's Expand is the on-demand way back. No source change was needed, so this entry is coverage, not a rewrite. What the PR never had was any regression test at all, so it now has both levels:
+- src/views/ActiveTripView.tests.js Group 33-D (38 assertions) drives atApplyStepWidgetLayout against the REAL WidgetRegistry: per reachable step every Focus card is not mini and every Everything-Else card is mini; a card that moves between the grids takes the NEW grid's state; the pass is idempotent; the registry's expand seam still works after a collapse it caused; the finished step keeps exactly its recap in Focus, expanded.
+- e2e/active-trip-default-disclosure.spec.mjs (3 tests) boots the built app on a live trip through the real shell: Focus expanded / Everything Else mini with the section mounting collapsed, expanding the SECTION does not expand its cards (per-widget summary), and a collapsed card keeps its header + one-line preview + ⋯ while its body is hidden — then ⋯ → Expand restores the full card.
+Validation: unit 2228/1 (the 1 is the pre-existing Group 27 mock gap, reproduced on the pre-session commit), spec 3/3 against the served build, audit:uikit PASS, eslint clean. Non-vacuity MEASURED, not assumed: neutralizing the collapse at the registry seam leaves 0 of 15 mounted Everything-Else cards mini, and dropping the wrapper's mini state flips the preview row off — both assertion sets fail without the behaviour they pin.
+Commit: test(active-trip): pin the step default disclosure (focus expanded, the rest collapsed)
 ❌ PR-15 — Glance-mode density dial (dashboard + Active Trip) — NOT DONE
 Files: dashboard + ActiveTripView.html/.mjs, a persisted preference key.
 Status: NO glance-mode density toggle found anywhere — no user-controlled persisted toggle that shrinks every card to a one-line summary. The hero hint pattern exists (atHydrateChipsHint at :10770) but is not extended to all cards. Gap: no persisted glance-mode toggle.
