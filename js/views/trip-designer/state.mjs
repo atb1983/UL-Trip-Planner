@@ -1256,7 +1256,11 @@ globalThis.DURATION_MAX = 7;
 globalThis.DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 globalThis.tdEditModeActive = false;
 globalThis.TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
-globalThis.SURPRISE_FAVORITE_CHANCE = 0.25;
+// SURPRISE_FAVORITE_CHANCE is gone: Surprise Me weighted the user's favourite
+// activity by a flat ~1-in-4 dice roll, which is now the frequency weighting in
+// ai-modal.mjs (the activity they actually take most often is the likeliest
+// pick, with the mood's archetype keeping a residual weight). Nothing read the
+// chance any more, so it is retired rather than left as a knob that does nothing.
 // The activity → effort grade table MOVED to js/services/EffortGrade.mjs
 // (ACTIVITY_GRADE): it was a private copy here plus another in
 // conditions.mjs, and the Active Trip's hero badge and hydration graded the
