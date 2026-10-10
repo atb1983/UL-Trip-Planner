@@ -26,13 +26,18 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done & committed.
 Phase 0 — Verify the existing PR-AT.1–5 (feature-completion roadmap)
 These shipped in the 2026-08-14 roadmap; the surfaces exist in source. Verify each against source, then mark ✅ or file the gap.
 
-⬜ PR-AT.1 — Stepper widget layout & elevation slot — AT_STEP_FOCUS_SLOTS (6 steps) + slot-elevation-at exist (ActiveTripView.mjs:5567). Verify elevation slot is mounted in the trail-step Focus. Validation: ActiveTripView.tests.js.
-⬜ PR-AT.2 — Sidebar rail ↔ stepper bidirectional sync — atRoutePanelToSideInspector + TAB_TO_STEP exist (:14562,14572). Verify rail-tab click re-syncs the stepper. Validation: manual + .3phase suite.
-⬜ PR-AT.3 — In-mission trail tracking (Step 4) — timer/hydration/elevation widgets exist. Verify timer start persists across reload (mission_deployed_at). Validation: widget unit tests.
-⬜ PR-AT.4 — Debrief & archive pipeline (Step 5) — atComposeArchiveEntry + atArchiveCompletedTrip exist (:13614,13931). Verify archive writes mission_history_logs + trip_dialed_pastLogs_cache and tears down AT_ACTIVE_TRIP_KEYS. Validation: ActiveTripExport.tests.js.
-⬜ PR-AT.5 — Responsive polish, a11y & PDF/Share — export exists (globalDownloadTripSummary). Verify <900px inspector reflow + stepper arrow-key nav. Validation: npm run audit:uikit.
+✅ PR-AT.1 — Stepper widget layout & elevation slot (verified against source 2026-10-10).
+Verified: AT_STEP_FOCUS_SLOTS (ActiveTripView.mjs:5624) carries the 6 steps weather/gear/start/ontrail/trail/summary, the elevation slot is MOUNTED (#slot-elevation-at, :1526) and sits in the start step's Focus (:5637) plus the on-trail/secondary maps (:5684-5705). Validation: ActiveTripView.tests.js green.
+✅ PR-AT.2 — Sidebar rail ↔ stepper bidirectional sync (verified against source 2026-10-10).
+Verified: atRoutePanelToSideInspector (:14621, exposed at :15147) is the router the rail consumes (src/shell/InspectorSlot.mjs:1208) and TAB_TO_STEP still maps the rail tabs to the steps; the ActiveTripFullWidget companion routes through the same function rather than a second path.
+✅ PR-AT.3 — In-mission trail tracking (Step 4) (verified against source 2026-10-10).
+Verified: the timer hydrates its start from mission_deployed_at (:3336) and the key is healed/registered as an active-trip key (:5840-5857), so a reload resumes the same elapsed time; the timer/hydration/elevation widgets are in the trail steps' slots.
+✅ PR-AT.4 — Debrief & archive pipeline (Step 5) (verified against source 2026-10-10).
+Verified: atArchiveCompletedTrip writes mission_history_logs and trip_dialed_pastLogs_cache (capped at 100) and then removes every AT_ACTIVE_TRIP_KEYS entry; the two history keys are deliberately NOT in that teardown list (the comment at :55 says so), which is what makes history survive the trip end.
+✅ PR-AT.5 — Responsive polish, a11y & PDF/Share (verified against source 2026-10-10).
+Verified: globalDownloadTripSummary exists; the ≤900px inspector/footer reflow rules are present (ActiveTripView.html:5854+); the stepper handles ArrowLeft/ArrowRight (:7459-7468). Validation: npm run audit:uikit PASSED (run this session).
 Phase A — Defects (correctness — fix first)
-⬜ PR-1 — AT-D1: localize the pre-deploy weather/hazard CTA
+✅ PR-1 — AT-D1: localize the pre-deploy weather/hazard CTA (done in 5a8ebdfa + 22466a04)
 Files: src/views/ActiveTripView.mjs (:7690,7695,7698,7719-7726,7742,5113,14824), i18n dict.
 Changes: route every wxCta label/aria/title + footer ackSummary + journal empty state + panel error through _atT with en+es entries.
 Validation: regression test first — assert no raw-English CTA label on the pre-deploy hero under locale="es"; npm run audit:i18n-parity.
@@ -82,32 +87,32 @@ Commit: docs(journal): mark J3 fixed and replace the Sierra High Route filename 
 Phase C — Surprise Me & quick presets: fully dynamic (TOP-PRIORITY FEATURE)
 Keep the archetype/mood skeletons; deepen every field with user data. Pack weight stays the archetype figure (a per-trip-type recommendation). See Part 5 for the full design.
 
-✅ PR-10 — Data readers: activity frequency + discovery names (done — uncommitted)
+✅ PR-10 — Data readers: activity frequency + discovery names (done & committed in 74cea08d)
 Files: js/views/trip-designer/misc-utils.mjs (tdReadTripHistory).
 Status: tdReadTripHistory EXISTS but activityCounts NOT found in misc-utils.mjs (grep returned empty) — the TODO says it already computes {activity: count} at :112-127 but that map is not returned. No tdReadDiscoverySuggestionNames() found. Gap: activityCounts not exposed; no discovery-names reader.
 Validation: not run — still needs implementation.
-Commit: feat(designer): expose activity frequency and discovery place names for presets (uncommitted working tree)
+Commit: feat(designer): expose activity frequency and discovery place names for presets (74cea08d)
 Session result: implemented + validated — tdReadTripHistory returns activityCounts (plus topActivityCount/crewCounts/topCrewCount); tdReadDiscoverySuggestionNames() reads td_discovery_places deduped + junk-filtered; tdReadSuggestionDestinationPool() is the ONE pool both adaptive surfaces share (saved routes → favourites → discoveries). Validation: TripDesignerView.tests.js Group 23a6.
-✅ PR-11 — Activity-preference weighting (quick presets + Surprise Me) (done — uncommitted)
+✅ PR-11 — Activity-preference weighting (quick presets + Surprise Me) (done & committed in 74cea08d)
 Files: js/views/trip-designer/presets.mjs (:292-399), ai-modal.mjs (:120-159).
 Status: tdActivityAvailable/tdLoadCustomActivity/tdFirstAvailableActivity ARE used (presets.mjs :308/317-320, ai-modal.mjs :145/157-158) but activityCounts WEIGHTING is NOT found (grep returned empty). The fixed per-mood activity + topActivity mix appears intact. Gap: no activityCounts-based weighting; no per-activity cap of 2 chips; 'custom' rendering its name needs verification.
 Validation: not run — still needs implementation.
-Commit: feat(designer): weight preset and Surprise Me activities by user preference (uncommitted working tree)
+Commit: feat(designer): weight preset and Surprise Me activities by user preference (74cea08d)
 Session result: implemented + validated — the convoluted reorder block is replaced by ONE frequency-weighted sort (counts desc → the user's top activity → archetype order); Surprise Me picks its activity with a weighted random draw over the available pool, the mood's archetype keeping a residual weight of 1 (tdActivityAvailable hard-filters; 'custom' is a first-class pool member hydrated through tdLoadCustomActivity). The retired flat ~1-in-4 dice roll (SURPRISE_FAVORITE_CHANCE) and its global are gone.
 DECISION (differs from this entry): the per-activity cap of 2 chips is implemented as a DEMOTION, not a drop — an activity trip history weighted keeps at most 2 chips in the row's leading block and its extra chips move to the END, so no shape (the 5-day expedition) is lost; the cap is skipped for a single-activity row (plugin-off hike-only) and for an activity with no history (the default row is untouched). Say the word if a hard drop is wanted instead.
 Validation: Groups 12b (weighted draw), 23a5 (frequency order + cap demotion), 23a4 (no-history row unchanged).
-✅ PR-12 — Stored-location destinations (quick presets + Surprise Me) (done — uncommitted)
+✅ PR-12 — Stored-location destinations (quick presets + Surprise Me) (done & committed in 74cea08d)
 Files: js/views/trip-designer/presets.mjs (:353), ai-modal.mjs (:121-124).
 Status: destination pool from saved routes → favourites → discovery EXISTS (presets.mjs :353 reads as the spec). BUT the US fallback is STILL PRESENT in ai-modal.mjs :121-124: 'weekend-relax': homeOrigin || 'Yosemite Valley', 'peak-challenge': homeOrigin || 'Mt Whitney', 'scenic-views': homeOrigin || 'Lake Tahoe', 'multi-day': homeOrigin || 'PCT Section J'. Gap: remove US fallback; empty destination when pool empty.
 Validation: not run — still needs implementation.
-Commit: feat(designer): draw preset and Surprise Me destinations from stored locations (uncommitted working tree)
+Commit: feat(designer): draw preset and Surprise Me destinations from stored locations (74cea08d)
 Session result: implemented + validated — the mood's hardcoded placeholders ('Trailhead Vista', 'Summit Base Camp', 'Overlook Point', 'Section Trailhead') and the per-mood home-name fallback are gone; both surfaces draw from tdReadSuggestionDestinationPool() (Surprise Me random, the chips in pool order) and leave the destination EMPTY when the pool is — the app never invents a place. The chosen label is then handed to tdPlaceNamedTripPoints so the trip chain carries real coordinates, and an empty pool clears the field instead of leaving the last trip's place in the form.
 Validation: Group 23a6 (discovery destinations) + Group 12c (a: empty pool, b/c: route/favourite/discovery picks).
-✅ PR-13 — Surprise Me dynamic fields: duration/distance, name, weather-aware start (done — uncommitted)
+✅ PR-13 — Surprise Me dynamic fields: duration/distance, name, weather-aware start (done & committed in 74cea08d)
 Files: js/views/trip-designer/presets.mjs (:378-386), ai-modal.mjs (:126-174).
 Status: avgDuration + tdTuneSuggestionDuration + per-day pace EXISTS in presets.mjs :378-386. BUT personalized trip name (activity + destination) NOT found in ai-modal.mjs; tdRecommendedStartInfo/tdApplyStartISO NOT found in ai-modal.mjs. Gap: name + weather-aware start missing.
 Validation: not run — still needs implementation.
-Commit: feat(designer): derive Surprise Me duration, name, and start from user data and weather (uncommitted working tree)
+Commit: feat(designer): derive Surprise Me duration, name, and start from user data and weather (74cea08d)
 Session result: implemented + validated — ONE shared shape tuner (tdTuneSuggestionShape: avgDuration tunes the duration, the archetype pace scales the distance, a saved route's measured distance wins) now serves both surfaces; the trip name comes from the canonical tdAutoGenerateTripName (activity + destination), with the mood label only as fallback; the start is the mood's weekday shape refined by tdRecommendedStartInfo (sunrise + the activity's own buffer, earlier when the forecast is hot).
 Validation: Group 12c green (the safest-departure rule is proven through a stub).
 Phase D — Density reduction (less intimidating)
