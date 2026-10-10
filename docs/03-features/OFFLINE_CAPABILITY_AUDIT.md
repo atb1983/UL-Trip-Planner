@@ -1,223 +1,188 @@
-# Offline capability audit — 2026-09
+# Offline Capability Audit — 2026-10
 
-**Question this answers:** "does the app work offline?" — one question that the
-repo could only answer per-surface. This is the measured answer, the ONE rule
-that makes the data half true, and the gaps that remain open on purpose.
+**Question this answers:** "does the app work offline?" — one measured answer for the whole app, replacing per-surface uncertainty.
 
-> The inline comments that cite `offline-app proposal §N` refer to
-> `docs/offline-app-proposal.md`, which was removed in `be065f71` ("Remove
-> implemented offline proposals") along with `offline-map-caching-proposal.md`.
-> This document is the current reference for that contract; prefer citing it.
+> The inline comments that cite `offline-app proposal §N` refer to removed proposal docs (`docs/offline-app-proposal.md`, `offline-map-caching-proposal.md`, removed in `be065f71`). This document is the current reference; prefer citing it.
 
-**Re-measure with:** `node .freebuff/offline-app-audit.cjs` (headless Chromium
-against the built `public/` via `e2e/harness.mjs`; a normal online visit, then
-the network is cut and the page reloaded).
+**Re-measure with:** `node .freebuff/offline-app-audit.cjs` (headless Chromium against built `public/` via `e2e/harness.mjs`; normal online visit → cut network → reload).
 
 ---
 
-## 1. What already worked (before this change)
+## 1. What Works (Measured)
 
-| Layer | Mechanism | State |
-|---|---|---|
-| App shell + modules + styles | `src/sw.js` service worker, `precachesShellDocument`, measured dev-vs-production module list (`js/offline-cache.mjs`) | works — the shell boots offline with every module it needs |
-| Leaflet tiles | tile cache + `OfflineMapAction` warm | works (per-area, user-initiated) |
-| RPC reads on the ~10 `cachedRpc` surfaces | `js/cached-rpc.mjs` TTL store | works |
-| Offline writes | `js/offline-outbox.mjs` (queued + replayed on reconnect), wired by the trip designer for `trip.save` | works where wired |
-| Identity, units, theme | identity snapshot + versioned local storage | works |
-
-**The gap the audit found:** every surface that calls `window.API.rpc` directly
-— which is most of them (trips, crew, gear, logic rules, POIs, favourites,
-profile stats) — `throw`s while offline. After an online visit the shell booted
-and the dashboard mounted, and then the cards rendered with **no data at all**.
-
-| measured on the built app | before | after |
-|---|---|---|
-| successful online reads stored by `API.rpc` | **0** (7 read, 7 discarded) | **7** |
-| `API.rpc('getCrewMembers')` offline | `OFFLINE` error | resolves (`array`) + `stale-data` |
-| `API.rpc('getTripDraft')` offline | `OFFLINE` error | resolves (`object`) + `stale-data` |
-| store user-scoped on an offline boot | **false** | **true** |
-| `API.rpc('saveTripDraft')` offline | rejected `OFFLINE` | rejected `OFFLINE` (unchanged) |
+| Layer | Mechanism | State | PR / Commit |
+|-------|-----------|-------|-------------|
+| **App shell + modules + styles** | `src/sw.js` service worker, `precachesShellDocument`, `precacheShellModules`, measured dev-vs-production module list (`js/offline-cache.mjs` `SHELL_MODULE_PATHS`) | ✅ works — shell boots offline with every module | `c8f14ea5` (proposal), `dae7b393` (RPC cache policy), `7fb07139` (stale-data hints), `9086fa3e` (Cached data sub-panel), `952a9c47` (SW cache version bump) |
+| **Leaflet tiles** | tile cache (cache-first + background fill) + `OfflineMapAction` warm | ✅ works (per-area, user-initiated; zoom window auto-fit via `js/offline-readiness.mjs`) | `f82ac76a` (proposal), `307c5210` (page-owned download job), `f66712ea` (store tiles from page), `ddfef05b` (register SW at `/sw.js`) |
+| **RPC reads (37 declared methods)** | `js/cached-rpc.mjs` TTL store + `js/rpc-cache-policy.mjs` table | ✅ works — all user-private reads cached under per-user scope | `dae7b393` (one RPC cache policy, scoped offline), `7fb07139` (stale-data hints, per-user scoped cache) |
+| **Non-RPC boot endpoints (6)** | `js/api-endpoint-policy.mjs` + `apiGet` in `js/api.service.mjs` | ✅ works — 0 failed requests on offline boot | `cba723cc` (stop offline boot from firing /api reads it cannot complete) |
+| **Offline writes** | `js/offline-outbox.mjs` (IndexedDB + localStorage fallback, idempotency keys, Background Sync relay) | ✅ works — queued: `trip.save`, `mission.save`, `crew.save`, `crew.delete`, `crew.reorder` | `63813cb6` (durable outbox — save trips offline), `7fb07139` (outbox mission.save + metered guard), `5ae7cf3e` (Background Sync), `b29b726d` (offline add/edit queued, D6), `cc7e350d` (offline refused delete, D10), `d8ab948b` (crew write refused = reported, not announced saved) |
+| **Identity, units, theme** | identity snapshot (`td_identity_snapshot`) + versioned local storage (`TripDialedStorage`) | ✅ works | `43683c63` (offline mode — identity snapshot + non-blocking banner) |
+| **Offline readiness verdict** | `js/offline-readiness.mjs` — measured forecast age, tile coverage, trip data | ✅ works — single verdict seam for all surfaces | `f7238c5c` (readiness blocker names remedy), `5cb13995` (gear-optimizer readiness card) |
 
 ---
 
-## 2. The ONE policy table
+## 2. The ONE Policy Table (RPC)
 
-`js/rpc-cache-policy.mjs` is the single declaration of which RPC methods may be
-cached and under whose identity. Both cache paths read it:
+`js/rpc-cache-policy.mjs` — single declaration for **both** cache paths:
+- `js/cached-rpc.mjs` — TTL/dedup wrapper (permissive default for undeclared)
+- `js/api.service.mjs` (`API.rpc`) — **strictly fail-closed**: only declared methods stored/served offline
 
-- `js/cached-rpc.mjs` — the TTL/dedup wrapper (permissive by default, keeps its
-  `DEFAULT_TTL` for undeclared methods);
-- `js/api.service.mjs` (`API.rpc`) — the raw path ~180 call sites use. Its
-  cache-through is **strictly fail-closed**: only a declared method is stored on
-  success and served after a connection failure.
+**Rule:** a method belongs here **only if**:
+1. **READ-ONLY** (no `save`, `add`, `delete`, `update`, `import`, `set`, `reset`, `copy`, `toggle`, `reorder`, `seed`, `bulk`, `edit`)
+2. **No secrets** — payload is user's own data or public location/weather data
+3. **User-owned** → `private: true` + `scope: 'user'` (per-user scope hash, `AppCache.scopeToUser`)
 
-A method may be declared only if it is read-only, carries no secret, and — when
-it is the user's own data — is `private: true` + `scope: 'user'`.
+**Declared methods (37):**
+- **Public/location-based** (11): `getCurrentWeather`, `getWeatherForecast`, `getAirPollution`, `getDailyForecast16`, `getAstroEventsData`, `getStarlinkData`, `reverseGeocode`, `getIpLocation`, `getLunarForecastData`, `searchUnsplash`, `validateLocation`
+- **Shared catalogue** (1): `getGearLibraryFull`
+- **User-private** (25): `getFavoritePlaces`/`getFavouritePlaces`, `getLastMissionState`, `getMissionState`, `hasUserGearData`, `getGearData`, `getAllGearHtml`, `getCategoryValuesServer`, `getSleepLogicData`, `getClothingLogicData`, `getUserLogicRules`, `getCrewMembers`, `getUserProfileStats`, `getPluginTiers`, `getEnrichedRecentLocations`, `listPois`, `getGearItems`, `getTripDraft`
 
-**Ordering rule that matters:** the network always wins. The store is written
-only after a successful response, and read only after a failure the wrapper
-classifies as a CONNECTION failure (`OFFLINE`/`NETWORK`/monitor-offline). An
-HTTP answer, a validation error or a server error never reaches the store, so a
-failed mutation can never resolve from cache and look successful. `TIMEOUT` is
-deliberately excluded — the server is reachable, just slow.
+**NOT_CACHEABLE** (7, with reasons): `getImportProgress`, `getSheetUrl`, `getInspirationData`, `getAdventureNarrative`, `getShortAdventureNarrative`, `getWeatherSources`
 
-**`NOT_CACHEABLE` is the review gate, not a parking lot.**
-`js/rpc-cache-policy.tests.js` cross-checks the table against the server
-allowlist (`server/rpc-schemas.js`): a new read-shaped method fails the suite
-until it is declared or explicitly excluded with a sentence saying why.
+**Enforcement:** `js/rpc-cache-policy.tests.js` cross-checks against server allowlist (`server/rpc-schemas.js`) — new read-shaped method fails until declared or excluded. **PR:** `dae7b393`
 
 ---
 
-## 3. Per-user scoping — the half that made the store unreachable
+## 3. Per-User Scoping — The Half That Made It Work
 
-Private entries live under a per-user scope hash (`AppCache.scopeToUser(email)`)
-so a user switch or sign-out can never serve one account's rows to another.
+Private entries live under `AppCache.scopeToUser(email)` (stable hash, no PII in keys).
 
-**The bug:** `scopeToUser` is memory-only, and it was called from exactly one
-place — the `/api/auth/check` **success** path. Offline there is no such pass,
-so the store stayed unscoped (`isUserScoped() === false`) and every private read
-was refused by the policy gate: the shell booted fine onto empty cards.
+**The bug (fixed):** `scopeToUser` was called only from `/api/auth/check` **success** path. Offline = no pass = unscoped store = all private reads refused.
 
-The offline identity-snapshot branch in `src/controllers/ModalsController.html`
-now scopes the store from the snapshot's own email. Two details are load-bearing:
+**Fix (two load-bearing details):**
+1. Reads snapshot **outside** `if (!window.__userIdentity)` guard — scope doesn't depend on identity mirror
+2. Runs only when `!AppCache.isUserScoped()`, and `scopeToUser('')` refuses empty email — fail-closed
 
-- it reads the snapshot **outside** the `if (!window.__userIdentity)` guard, so
-  the scope does not depend on who already set the identity mirror;
-- it runs only when `!AppCache.isUserScoped()`, and `scopeToUser('')` refuses an
-  empty identity — so a snapshot without an email leaves the store fail-closed.
-
-Sign-out wipes the snapshot and resets the scope, so a shared device still cannot
-hand one account's data to the next.
+Sign-out wipes snapshot + resets scope → shared device safe. **PR:** `43683c63` (identity snapshot), `dae7b393` (scoped offline)
 
 ---
 
-## 4. The endpoint half — same policy shape, different transport
+## 4. The Endpoint Half (Non-RPC `/api/*`)
 
-§2/§3 closed `/api/rpc`. The app's OTHER reads do not travel over it, and they
-had no offline path at all: `/api/auth/check`, `/api/auth/csrf`,
-`/api/auth/preferences`, `/api/auth/api-key-status`, `/api/health` and
-`/api/user/profile-stats` were read with a bare `fetch()` from ~15 call sites.
-They degraded gracefully — identity from the snapshot, preferences from local
-storage — but every attempt still surfaced as a browser-level network error, and
-that noise (plus one `console.error` per failed identity read) is what made an
-offline boot look broken while it was in fact working.
+`js/api-endpoint-policy.mjs` — companion table for reads NOT over `/api/rpc`.
 
-`js/api-endpoint-policy.mjs` is the RPC table's companion: an endpoint is
-declared with one of three offline behaviours, and the shared GET helper
-(`apiGet` in `js/api.service.mjs`) enforces it, so a call site declares nothing
-and decides nothing.
+**Three behaviours:**
+| Behaviour | What helper does offline | Declared endpoints |
+|-----------|-------------------------|-------------------|
+| `cache` | Stores response on success; serves last-known copy after connection failure + announces `stale-data` event with real age | `/api/auth/preferences`, `/api/auth/api-key-status` |
+| `silent` | **No request at all** — rejects with tagged `OFFLINE` error (`.offline = true`), caller's local fallback answers | `/api/auth/check`, `/api/auth/csrf`, `/api/health`, `/api/user/profile-stats` |
+| `live` | Never short-circuited — failure IS the answer | `/api/health/live` (OfflineGate probe) |
 
-| behaviour | what the helper does offline | declared in the table |
-|---|---|---|
-| `cache` | stores the response on success; serves the last-known copy after a connection failure and announces it on `PluginEventBus('cached-rpc','stale-data')` with the entry's real age | `/api/auth/preferences`, `/api/auth/api-key-status` |
-| `silent` | makes NO request at all and rejects with an `OFFLINE` error tagged `.offline = true`, so the caller's own local fallback answers | `/api/auth/check`, `/api/auth/csrf`, `/api/health`, `/api/user/profile-stats` |
-| `live` | never short-circuited — its failure IS the answer | `/api/health/live` (the OfflineGate reachability probe) |
+**Why each:**
+- **Identity (`check`) = silent** — offline identity snapshot is the ONE store; HTTP copy = drift
+- **Health = silent** — `{db:true}` cached offline would paint badge green while offline; monitor owns paint
+- **CSRF = silent** — no server to accept mutation; Origin/Referer check still guards browser requests
+- **Preferences + API-key status = cache** — user's own settings, masked status map (never credentials); localStorage mirror = reconciliation source
+- **Profile-stats = silent** — no server route; component falls back to `API.rpc('getUserProfileStats')` (declared cacheable)
 
-Why each endpoint got the behaviour it did, because these are judgement calls
-and not a default:
+**Measured (`.freebuff/offline-app-audit.cjs`):**
+| Metric | Before | After |
+|--------|--------|-------|
+| Failed requests on offline boot | `{api: 5}` | `{}` |
+| Declared boot reads attempted | 5 (`check`×3, `health`×2) | **0** |
+| Console errors on that boot | 5 (incl. `Failed to fetch user info`) | **0** |
+| Endpoint copies stored by normal visit | none | `/api/auth/preferences`, `/api/auth/api-key-status` |
 
-- **Identity is `silent`, never cached.** The offline identity snapshot
-  (`td_identity_snapshot`) is the app's ONE offline identity store; an HTTP copy
-  of `/api/auth/check` would be a second identity cache, refreshed by a
-different code path, which is the drift the snapshot exists to prevent.
-- **Health is `silent`, never cached.** The body is `{db:true|false}`, so serving
-  a stored `{db:true}` offline would paint the connection badge GREEN while the
-  app is offline — the badge's job is to say what is true NOW, and the monitor
-  already owns that. This one matters twice: the footer polls it every 15s.
-- **The CSRF token is `silent`** — offline there is no server to accept the
-  mutation the token would protect, and the server's same-origin Origin/Referer
-  check (AGENTS §3.3) still guards browser requests.
-- **Preferences and the API-key status map are `cache`** and `private: true`:
-  they are the user's own settings and a masked status map (never a credential —
-  `server/api-keys-dto.js`), and being able to read them offline is what stops
-  every saved provider key from reporting "Missing" on a dead connection. Both
-  are also mirrored to localStorage, so a cached copy is a reconciliation
-  source, never the only copy.
-- **`/api/user/profile-stats` is `silent`** because it has no server route: the
-  component falls back to `API.rpc('getUserProfileStats')`, which IS a declared
-  cacheable RPC read, so the data still renders offline through the path that
-  actually holds it.
-
-Fail-closed in every other direction, exactly like the RPC path: an HTTP answer
-always rejects (the network works, the request failed), a timeout is not a
-connection failure, only a connection failure reaches the store, a private
-endpoint is stored/served only under an active per-user scope, and an UNDECLARED
-path is not gated at all — it is attempted and its failure propagates unchanged.
-`apiGet` is GET-only by construction (there is no method argument), so it can
-never be used to make a write look successful offline; the write half of these
-endpoints keeps a bare `fetch` and stays fail-closed.
-
-Measured on the built app (`.freebuff/offline-app-audit.cjs`, network cut, page
-reloaded):
-
-| | before | after |
-|---|---|---|
-| failed requests on an offline boot | `{api: 5}` | `{}` |
-| declared boot reads attempted | 5 (`check` ×3, `health` ×2) | **0** |
-| console errors on that boot | 5, incl. `Failed to fetch user info: TypeError` | **0** |
-| endpoint copies stored by a normal visit | none | `/api/auth/preferences`, `/api/auth/api-key-status` |
-| `/api/auth/preferences` read offline | fails, untagged | served from cache (correct body) + `stale-data` |
-| `/api/auth/check` · `/api/health` read offline | fail, untagged | rejected with the tagged `OFFLINE` error, no request |
-
-One ordering detail worth knowing, because it looks like a bug and is not: the
-FIRST signed-in boot reads `/api/auth/api-key-status` before identity has scoped
-the store, so that read is (correctly) refused a place. A later boot — the state
-an ordinary session reaches — stores it, and the probe therefore measures the
-prep read explicitly rather than assuming boot order.
+**PR:** `cba723cc`
 
 ---
 
-## 5. Still open (deliberate)
+## 5. Offline Write Queue (`js/offline-outbox.mjs`)
 
-1. **Writes are fail-closed, not queued, outside the outbox.** Only two
-   mutations are queued for replay — `trip.save` (the designer's save, and the
-   association reconcile) and `mission.save` (deploy / finish). Every other
-   mutation rejects offline, which is honest, but the user loses the edit; the
-   surfaces that also mirror locally (preferences, widget layout) keep the change
-   on the device and simply do not sync it.
-2. **The stale banner is per-surface.** `PluginEventBus('cached-rpc',
-   'stale-data')` fires with the entry's real age (and names the `endpoint` as
-   well as the `method`); not every consumer renders it yet, so "this is the
-   last-known copy" is usually visible only in the cache log.
-3. **TTL is not a purge.** The store is TTL-driven on read; a mutation does not
-   invalidate an entry. The `invalidation` field on each policy names the
-   mutation that *should* purge it — the follow-up is a mutation-aware purge.
-4. **The offline identity is device-historic, not time-limited — and it is
-   written in exactly one place.** The snapshot (`td_identity_snapshot`,
-   metadata only: id/email/displayName/tier) is recorded on a SUCCESSFUL
-   `/api/auth/check`, so a device that has never completed an online auth check
-   has no identity offline, and with no identity there is no per-user scope, so
-   every private read is refused (fail-closed, but the app reads as empty). It
-   carries a `savedAt` that nothing enforces: no expiry, no refresh path, and it
-   is wiped only by the sign-out `resetOwned()` sweep. Judged acceptable because
-   the snapshot holds no credential and the session itself is the real gate, but
-   it does mean "the app works offline" is conditioned on a prior online boot on
-   THAT device.
+**Supported kinds (5):**
+- `trip.save` → `saveTripDraft` (designer save + association reconcile)
+- `mission.save` → `saveMissionState` (deploy/finish)
+- `crew.save` → `saveCrewMember`
+- `crew.delete` → `deleteCrewMember`
+- `crew.reorder` → `reorderCrewMembers`
+
+**Design:**
+- **Storage:** IndexedDB (`tripdialed.outbox` / `items`) primary, localStorage fallback (private mode)
+- **Idempotency:** client-generated `idempotencyKey` (`trip.save::active` — server upserts by `{userId, draftKey}`)
+- **Replay:** `flush()` sequential through `window.API.rpc` (allowlisted), self-wired to `ConnectionMonitor.onChange('online')` + boot + Background Sync (`td-outbox-flush` tag)
+- **Cleanup:** `clear()` on sign-out — user data never survives logout
+- **Quota handling:** emits `PluginEventBus('offline-outbox','quota-error')` — surfaces can toast "not enough storage"
+- **Metered warning:** emits `metered-flush` when replay occurs on `saveData` or `2g`/`slow-2g`
+
+**PRs:** `63813cb6` (durable outbox), `7fb07139` (mission.save + metered guard), `5ae7cf3e` (Background Sync), `b29b726d` (D6), `cc7e350d` (D10), `d8ab948b` (crew writes)
 
 ---
 
-## 6. Enforcement
+## 6. Service Worker (`src/sw.js`)
 
-- `js/rpc-cache-policy.tests.js` — the table's shape, fail-closed helpers, the
-  server-allowlist cross-check, the structural pin that both cache paths import
-  the ONE table, and the offline-boot scoping rule (verified to fail with
-  `ModalsController.html` reverted).
-- `js/api.service.tests.js` — `API.rpc` cache-through end to end (stored on
-  success, served on a connection failure, a write never served, private reads
-  refused while unscoped) AND the `apiGet` contract for the non-RPC endpoints:
-  the silent short-circuit (no request at all), a cached copy served with its
-  stale event, HTTP/timeout never masked, an undeclared path ungated, a `live`
-  probe never gated, and the private-scope refusal (verified to fail by
-  disabling the helper's short-circuit — the group's own assertions catch it).
-- `js/api-endpoint-policy.tests.js` — the endpoint table's shape and every
-  exclusion's reason, and the call-site cross-check that walks every
-  `fetch('/api/...')` in the repo: a path must be declared in
-  `ENDPOINT_POLICIES` or excluded in `NOT_OFFLINE_SAFE` with a reason, and a
-  declared path must still have a live call site (so the table cannot drift into
-  a description of endpoints that no longer exist).
-- `js/cached-rpc.tests.js` — the wrapper's own contract on the shared table.
-- `.freebuff/offline-app-audit.cjs` — the real thing: boot straight, module
-  cache straight, `/api/rpc` reads served with the network cut, and (new) a
-  per-endpoint tally of what an offline boot ATTEMPTS plus the three `apiGet`
-  behaviours read out of the page.
-- `AGENTS.md` §8 records the contract for future changes.
+**Strategies (all TOTAL — never reject `respondWith`):**
+- `/api/*` → **network-only** (never cached)
+- Tiles (OSM, OpenTopoMap, Esri, Open-Meteo, RainViewer) → **cache-first + background fill** (verified `image/*` before store, rebuilt as `Response` type `default` for no-cors `<img>`)
+- Static assets (`/js`, `/styles`, `/vendor`, `/fragments`, `/assets`, `/img`) → **stale-while-revalidate**
+- Shell modules (`/src/utils/Config.mjs`, `Theme.mjs`, `WeatherGrades.mjs`) → **static** but **ONLY outside dev** (probe `/@vite/client` at install; dev modules = live, never cached)
+- Shell document (`/`) → **network-first** (offline reload boots app)
+- Backdrop artwork (`/assets/svg/wallpaper 2.svg`) → precached at install
+
+**Background Sync:** relays `td-outbox-flush` → posts message to client → page runs `OfflineOutbox.flush()`
+
+**Push plumbing:** `push` + `notificationclick` handlers (server provider pending)
+
+**PRs:** `c8f14ea5` (proposal), `dae7b393` (RPC cache policy), `ddfef05b` (register SW at `/sw.js`), `f66712ea` (store tiles from page), `952a9c47` (SW cache version bump)
+
+---
+
+## 7. Offline Readiness Verdict (`js/offline-readiness.mjs`)
+
+**Single measured answer** for "will this trip's important info be there with no signal?"
+
+**Exports:**
+- `readForecast(params)` → `{ state: 'saved'|'outdated'|'none', ts, ageMs, ttlMs, data }` — measured from **store entry** (not fetch wall-clock)
+- `readTripData()` → `{ routes, pois, saved }` — local-first count (routes + POIs)
+- `fitZoomWindow(bbox)` → `{ minZoom, maxZoom, fitZoom }` — "zoom to fit" policy (area-sized, not fixed 12–16)
+- `estimateArea(bbox)` → `{ tiles, bytes, tooLarge, minZoom, maxZoom, fitZoom }` — priced at fit window
+- `readMapArea(bbox)` → `{ state: 'ready'|'partial'|'missing'|'unknown'|'empty', tiles, bytes, cached, missing, missingBytes }` — REAL SW tile coverage
+- `verdict({ forecast, map })` → `{ level: 'ready'|'partial'|'none'|'empty', missing: [], outdated }` — single seam for all surfaces
+
+**Key fixes vs. old surfaces:**
+- Forecast age = store timestamp (`_storeTs` preferred over `_fetchedAt`) — cache hits don't read "updated just now"
+- Map area = fit zoom window (long trip priced at 7–12, not 12–16 → 11 MB not 1.7 GB)
+- Coverage = per-tile counts from SW, priced same way as estimate
+
+**PRs:** `f7238c5c` (readiness blocker names remedy), `5cb13995` (gear-optimizer readiness card)
+
+---
+
+## 8. Still Open (Deliberate)
+
+| Gap | Status | Rationale |
+|-----|--------|-----------|
+| **Writes fail-closed outside outbox** | Open | Only 5 mutations queued. Other mutations reject offline; surfaces mirroring locally (preferences, widget layout) keep change on device, don't sync. |
+| **Stale banner per-surface** | Partial | `PluginEventBus('cached-rpc','stale-data')` fires with real age + method/endpoint; not every consumer renders it yet. |
+| **TTL = not a purge** | Open | Store is TTL-driven on read; mutation does not invalidate. `invalidation` field documents what *should* purge — mutation-aware purge is follow-up. |
+| **Offline identity = device-historic, no expiry** | Accepted | Snapshot (`td_identity_snapshot`) recorded on successful `/api/auth/check`. Device with no prior online auth has no identity offline → private reads refused (fail-closed, app reads empty). No expiry, no refresh path, wiped only on sign-out. |
+| **Comprehensive plugin capability classification** | In progress | `plugin-surfaces.json5` supports `offlineCapability` (`offline-ready`, `cached-readonly`, `queued-edits`, `connection-required`, `demo`); Preferences consumes it where declared. Existing entries need full classification. |
+| **Cold-start offline boot** | Open | App should open a prepared trip offline without waiting for network-dependent boot work. |
+
+---
+
+## 9. Enforcement (Gates)
+
+| Test / Tool | What It Guards | PR / Commit |
+|-------------|----------------|-------------|
+| `js/rpc-cache-policy.tests.js` | Table shape, fail-closed helpers, server-allowlist cross-check, offline-boot scoping rule (fails with `ModalsController.html` reverted) | `dae7b393` |
+| `js/api.service.tests.js` | `API.rpc` cache-through end-to-end + `apiGet` contract (silent short-circuit, cached copy + stale event, HTTP/timeout never masked, undeclared path ungated, `live` probe never gated, private-scope refusal) | `dae7b393`, `cba723cc` |
+| `js/api-endpoint-policy.tests.js` | Endpoint table shape + exclusion reasons + **call-site cross-check** (every `fetch('/api/...')` in repo must be declared or excluded) | `cba723cc` |
+| `js/cached-rpc.tests.js` | Wrapper contract on shared table | `dae7b393` |
+| `js/offline-cache.tests.js` | SW classifier logic + `SHELL_MODULE_PATHS` vs `vite.config.mjs` mirror | `c8f14ea5`, `dae7b393` |
+| `.freebuff/offline-app-audit.cjs` | Real offline boot: module cache, `/api/rpc` reads served, per-endpoint attempt tally | `1e7d5304`, `da109695` |
+| `AGENTS.md §8` | Contract recorded for future changes | — |
+
+---
+
+## 10. Quick Verification Checklist
+
+After any change touching offline paths:
+
+- [ ] `npm test` passes (all offline-related test suites)
+- [ ] `node .freebuff/offline-app-audit.cjs` → 0 failed requests, 0 console errors on offline boot
+- [ ] New RPC read method → declared in `js/rpc-cache-policy.mjs` (or explicitly in `NOT_CACHEABLE`)
+- [ ] New `/api/*` GET endpoint → declared in `js/api-endpoint-policy.mjs` (or `NOT_OFFLINE_SAFE`)
+- [ ] New mutation → added to `OfflineOutbox.KIND_METHODS` if it should queue offline
+- [ ] New tile host → added to `js/offline-cache.mjs` `TILE_HOST_PATTERNS` (test fails if missing)
+- [ ] New shell module → added to `SHELL_MODULE_PATHS` (test cross-checks `vite.config.mjs`)
