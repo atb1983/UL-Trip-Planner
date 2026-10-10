@@ -647,6 +647,24 @@ async function runTests() {
       'briefing tab renders the archived lunar phase + illumination');
   });
 
+  await tester.group('summary hero: an unnamed trip is never titled with a made-up place', (t) => {
+    // Audit C1 / J9: the hero fell back to a hardcoded 'Sierra High Route', so a
+    // trip the user never named read as a route they may never have walked. The
+    // fallback is now the generic journal title.
+    const sb = buildSandbox({
+      localStorage: {
+        td_active_trip_journal: JSON.stringify({ activeDay: 'D0', days: { D0: { notes: 'Quiet ridge walk' } } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true });
+    t.assert(slot._innerHTML.indexOf('Sierra High Route') === -1,
+      'no hardcoded place name leaks into the summary hero');
+    t.assert(slot._innerHTML.indexOf('Trip Journal') !== -1,
+      'the honest generic title stands in for the missing name');
+  });
+
   await tester.group('mountJournalFull: mode === edit renders editable form with save & cancel', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);

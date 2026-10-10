@@ -1721,7 +1721,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
   // Raw coordinate strings are not trip names — prefer the activity label
   // ("Hike") when one exists, else show the formatted 2-decimal coords.
-  var tripNameRaw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
+  // The fallback is the generic journal title, never a made-up place: a
+  // hardcoded 'Sierra High Route' used to title a trip the user never named
+  // after a location the user may never have visited (audit C1 / J9).
+  var tripNameRaw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || state.tripName || _jfTT('Trip Journal', 'Diario del viaje');
   var tripNameCoords = _jfCoordLabel(tripNameRaw);
   var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
