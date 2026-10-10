@@ -16,8 +16,15 @@
  * re-applied by the WidgetRegistry's own re-render watcher (a widget's mount()
  * replaces the wrapper inside its slot), so the assertion has to be made
  * against the mounted DOM the user actually sees. The unit-level rule is
- * pinned in ActiveTripView.tests.js Group 33-D; this spec proves the composed
- * result on the served build, through the real shell.
+ * pinned in ActiveTripView.tests.js Group 33-D/33-E; this spec proves the
+ * composed result on the served build, through the real shell.
+ *
+ * TWO THINGS KEEP IT STABLE UNDER A FULL-SUITE RUN (it timed out otherwise):
+ *   1. Readiness is a MOUNTED card in the secondary grid, not a fixed sleep.
+ *   2. Clicks use measured raw pointer input (see clickCentre). `locator.click()`
+ *      re-checks actionability, and these cards are re-rendered by the registry
+ *      (mount + watcher), so on a loaded machine the click can starve for the
+ *      whole test budget while the page is perfectly healthy.
  */
 
 import { test, expect } from '@playwright/test';
@@ -40,8 +47,8 @@ async function dismissOverlays(page) {
 
 /**
  * Boot the shell as the harness's logged-in demo user on a LIVE trip, so the
- * canvas resolves to the on-trail step (its Focus list is Trip Dialer + Gear
- * Pack + Trip Route + Water Radar, and everything else is demoted).
+ * canvas resolves to the on-trail step (its Focus widgets are the ones the
+ * step's own table keeps, and everything else is demoted).
  */
 async function openLiveTrip(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -62,44 +69,80 @@ async function openLiveTrip(page) {
     }
   }, isoFromNow(-1));
   await page.waitForSelector('#ov-focus-grid [data-widget]', { timeout: 25_000 });
-  // Let the widgets mount inside the (already collapsed) slots and the
-  // registry's re-render watcher re-assert the state.
-  await page.waitForTimeout(3000);
+  // The layout collapses each Everything-Else slot before its widget mounts
+  // (and the registry re-asserts the state when mount() replaces the wrapper),
+  // so "the section is on screen and settled" is a MOUNTED card in that grid —
+  // a fixed sleep was slower AND still racy here.
+  await page.waitForFunction(() => {
+    const grid = document.getElementById('ov-secondary-grid');
+    return !!(grid && grid.querySelector('[data-widget] .widget'));
+  }, null, { timeout: 25_000 });
   await dismissOverlays(page);
+}
+
+/**
+ * Click an element's centre with REAL pointer input, measured first.
+ *
+ * `locator.click()` gates on actionability, and every one of these targets is
+ * re-rendered by the widget registry (a mount replaces the wrapper; the
+ * registry's watcher re-asserts the collapsed state), so under a full-suite run
+ * the click could starve for the entire 30s test budget on a healthy page. The
+ * sibling browser spec (widget-expand-button) takes this same measured-pointer
+ * route for the same reason. `behavior: 'instant'` is required: the shell sets
+ * smooth scrolling, and a default `scrollIntoView` returns BEFORE the scroll
+ * settles, so the rect would be measured at the old position.
+ */
+async function clickCentre(page, selector) {
+  const box = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.round(r.left + r.width / 2),
+      y: Math.round(r.top + r.height / 2),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+    };
+  }, selector);
+  if (!box || box.w <= 0 || box.h <= 0) throw new Error('no clickable box for ' + selector);
+  await page.mouse.click(box.x, box.y);
+  return box;
 }
 
 /**
  * One card, described by what the user gets rather than by the implementation:
  * is the header there, is the one-line preview row shown, is the full body
  * hidden, and is the ⋯ (the way back out of the collapsed state) present.
+ * Installed in the page so a whole grid can be read in ONE round trip.
  */
-async function readCard(page, slotId) {
-  return page.evaluate((id) => {
-    const el = document.getElementById(id);
-    if (!el) return null;
-    const wrapper = el.querySelector('.widget, [class*="widget"]');
-    const header = el.querySelector('.w-h');
-    const preview = el.querySelector('.widget-mini-preview');
-    // Everything that is neither the header nor the preview row is the card's
-    // real body — the part a one-line summary must not be showing.
-    const body = wrapper
-      ? Array.from(wrapper.children).filter(
-          (c) => !c.classList.contains('w-h') && !c.classList.contains('widget-mini-preview'))
-      : [];
-    return {
-      slot: id,
-      mounted: !!wrapper,
-      state: el.getAttribute('data-widget-state'),
-      hasTrigger: !!el.querySelector('.wam-trigger'),
-      headerText: header ? String(header.textContent || '').trim() : null,
-      headerShown: !!header && getComputedStyle(header).display !== 'none',
-      previewShown: !!preview && getComputedStyle(preview).display !== 'none',
-      // A card whose body is empty trivially passes "body hidden" — only cards
-      // that HAVE a body can prove it was hidden.
-      bodyCount: body.length,
-      bodyShown: body.some((c) => getComputedStyle(c).display !== 'none' && !c.hasAttribute('data-widget-state-hidden')),
+async function installCardProbe(page) {
+  await page.evaluate(() => {
+    window.__pr14Card = function (el) {
+      const wrapper = el.querySelector('.widget, [class*="widget"]');
+      const header = el.querySelector('.w-h');
+      const preview = el.querySelector('.widget-mini-preview');
+      // Everything that is neither the header nor the preview row is the card's
+      // real body — the part a one-line summary must not be showing.
+      const body = wrapper
+        ? Array.from(wrapper.children).filter(
+            (c) => !c.classList.contains('w-h') && !c.classList.contains('widget-mini-preview'))
+        : [];
+      return {
+        slot: el.id,
+        mounted: !!wrapper,
+        state: el.getAttribute('data-widget-state'),
+        hasTrigger: !!el.querySelector('.wam-trigger'),
+        headerText: header ? String(header.textContent || '').trim() : null,
+        headerShown: !!header && getComputedStyle(header).display !== 'none',
+        previewShown: !!preview && getComputedStyle(preview).display !== 'none',
+        // A card with no body trivially passes "body hidden" — only a card that
+        // HAS a body can prove it was hidden.
+        bodyCount: body.length,
+        bodyShown: body.some((c) => getComputedStyle(c).display !== 'none' && !c.hasAttribute('data-widget-state-hidden')),
+      };
     };
-  }, slotId);
+  });
 }
 
 /** Every card in a grid with the state the user actually gets. */
@@ -120,6 +163,24 @@ async function readGrid(page, gridId) {
   }, gridId);
 }
 
+/** Every VISIBLE card of a grid, read in one round trip. */
+async function readVisibleCards(page, gridId) {
+  return page.evaluate((id) => {
+    const grid = document.getElementById(id);
+    if (!grid) return [];
+    return Array.from(grid.querySelectorAll('[data-widget]'))
+      .filter((el) => el.offsetWidth || el.offsetHeight)
+      .map((el) => window.__pr14Card(el));
+  }, gridId);
+}
+
+async function readCard(page, slotId) {
+  return page.evaluate((id) => {
+    const el = document.getElementById(id);
+    return el ? window.__pr14Card(el) : null;
+  }, slotId);
+}
+
 async function readSection(page) {
   return page.evaluate(() => {
     const sec = document.getElementById('ov-secondary-section');
@@ -129,6 +190,15 @@ async function readSection(page) {
       aria: head ? head.getAttribute('aria-expanded') : null,
     };
   });
+}
+
+/** Expand the Everything-Else section and wait for the state, not a sleep. */
+async function expandEverythingElse(page) {
+  await clickCentre(page, '#ov-secondary-head');
+  await page.waitForFunction(() => {
+    const sec = document.getElementById('ov-secondary-section');
+    return !!sec && !sec.classList.contains('collapsed');
+  }, null, { timeout: 10_000 });
 }
 
 test.describe('Active Trip default disclosure (PR-14)', () => {
@@ -165,14 +235,12 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
 
   test('expanding the section does not expand its cards (the summary is per widget)', async ({ page }) => {
     await openLiveTrip(page);
-    await dismissOverlays(page);
 
     const before = await readSection(page);
     expect(before.collapsed, 'Everything Else mounts collapsed').toBe(true);
     expect(before.aria).toBe('false');
 
-    await page.locator('#ov-secondary-head').click();
-    await page.waitForTimeout(600);
+    await expandEverythingElse(page);
 
     const after = await readSection(page);
     expect(after.collapsed, 'the section expands on the click').toBe(false);
@@ -188,18 +256,13 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
 
   test('a collapsed card is a usable one-line summary, and its ⋯ expands it again', async ({ page }) => {
     await openLiveTrip(page);
-    await dismissOverlays(page);
+    await installCardProbe(page);
     // Reveal the grid: a collapsed SECTION gives its cards a zero box, so
     // nothing about their content can be measured until it is open.
-    await page.locator('#ov-secondary-head').click();
-    await page.waitForTimeout(600);
+    await expandEverythingElse(page);
 
-    const slots = (await readGrid(page, 'ov-secondary-grid'))
-      .filter((c) => c.visible).map((c) => c.slot);
-    expect(slots.length, 'the Everything-Else grid has mounted cards').toBeGreaterThan(0);
-
-    const cards = [];
-    for (const slot of slots) cards.push(await readCard(page, slot));
+    const cards = await readVisibleCards(page, 'ov-secondary-grid');
+    expect(cards.length, 'the Everything-Else grid has mounted cards').toBeGreaterThan(0);
     const mounted = cards.filter((c) => c.mounted && c.bodyCount > 0);
     expect(mounted.length, 'at least one collapsed card has a real body to hide').toBeGreaterThan(0);
 
@@ -207,7 +270,7 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
       // "One-line summary" means the header still names the card and a preview
       // row is on screen, while the full body is hidden. A card that lost its
       // mini state renders blank (the wrapper is replaced on every re-render),
-      // which is the failure these three assertions exist to catch.
+      // which is the failure these assertions exist to catch.
       expect(card.headerShown, `card ${card.slot} keeps its header`).toBe(true);
       expect(card.headerText, `card ${card.slot} still names itself when collapsed`).toBeTruthy();
       expect(card.previewShown, `card ${card.slot} shows its one-line preview`).toBe(true);
@@ -220,9 +283,13 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
     // The way back out, through the control the user actually has: ⋯ → Expand.
     const target = mounted[0].slot;
     expect(mounted[0].state).toBe('mini');
-    await page.locator(`#${target} .wam-trigger`).click();
-    await page.locator(`#${target} .wam-menu [data-wam-lbl="toggle"]`).click();
-    await page.waitForTimeout(500);
+    await clickCentre(page, `#${target} .wam-trigger`);
+    await page.waitForSelector(`#${target} .wam-menu [data-wam-lbl="toggle"]`, { state: 'visible', timeout: 10_000 });
+    await clickCentre(page, `#${target} .wam-menu [data-wam-lbl="toggle"]`);
+    await page.waitForFunction((slot) => {
+      const el = document.getElementById(slot);
+      return !!el && el.getAttribute('data-widget-state') === 'expanded';
+    }, target, { timeout: 10_000 });
 
     const expanded = await readCard(page, target);
     expect(expanded.state, 'the ⋯ Expand action leaves the collapsed state').toBe('expanded');
