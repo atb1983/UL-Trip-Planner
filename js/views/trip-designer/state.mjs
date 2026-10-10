@@ -1215,8 +1215,24 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
       '</div>' +
-      '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
-        '<button type="button" class="td-side-collapse-btn" id="td-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><span class="td-side-collapse-arrow" aria-hidden="true">›</span></button>' +
+      /* The side panel carries an id so the two controls that show/hide it can
+         point at it with aria-controls (the Active Trip side panel does the
+         same: `id="at-canvas-side"`). A disclosure toggle that names the region
+         it owns is what lets a screen reader say WHO collapsed, not just that
+         something did. */
+      '<aside class="td-canvas-side" id="td-canvas-side" aria-label="Trip preview side panel">' +
+        /* Collapse control. role/native button + aria-expanded carry the STATE;
+           aria-controls names the region. The accessible name + tooltip resolve
+           through the dict (designer.side.collapse), not a hard-coded English
+           string — mount.mjs used to overwrite `title` with the literal
+           "Collapse sidebar"/"Expand sidebar" at every state change, which
+           clobbered the dict value on a locale switch; it no longer writes any
+           label, so the i18n walker stays the single owner of the copy.
+           NOT a 44px touch target on purpose — this is the dense desktop rail:
+           the control is a 28px pointer affordance AND is `display: none`
+           below 1180px (see the .td-side-collapse-btn rule in
+           TripDesignerView.html, where the exception is documented). */
+        '<button type="button" class="td-side-collapse-btn" id="td-side-collapse-btn" aria-controls="td-canvas-side" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="designer.side.collapse" data-i18n-title="designer.side.collapse" aria-expanded="true"><span class="td-side-collapse-arrow" aria-hidden="true">›</span></button>' +
         /* Pre-flight breadcrumbs: a compact 3-step indicator above the
            Trip Summary card so the user sees the forward path (Plan →
            Brief → Depart) before clicking CREATE TRIP. Step 2 reads Brief
@@ -1244,7 +1260,13 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
         OFFLINE_READINESS_TEMPLATE +
       '</aside>' +
-      '<button type="button" class="td-side-expand-tab" id="td-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="td-side-expand-arrow" aria-hidden="true">‹</span> Preview</button>' +
+      /* Expand tab — the collapsed state's control, so it is the one that must
+         be reachable when the rail is gone (it is `display: none` above 1180px
+         only, where it has no job). Same disclosure contract as the collapse
+         button: aria-controls names the region, aria-expanded its state (false —
+         the panel is down), and the visible "Preview" label gets its own span so
+         data-i18n rewrites text without eating the arrow glyph. */
+      '<button type="button" class="td-side-expand-tab" id="td-side-expand-tab" aria-controls="td-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="designer.side.expand" data-i18n-title="designer.side.expand" aria-expanded="false" hidden><span class="td-side-expand-arrow" aria-hidden="true">‹</span> <span data-i18n="designer.side.previewTab">Preview</span></button>' +
     '</div>' +
   '</div>' +
   ROUTE_PICKER_CANVAS_TEMPLATE +

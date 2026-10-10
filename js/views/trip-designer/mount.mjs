@@ -181,10 +181,20 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     var expandTab = canvasEl.querySelector('#td-side-expand-tab');
     if (!grid || !collapseBtn || !expandTab) return;
     var STORAGE_KEY = 'td_designer_side_collapsed';
+    // The mount only moves STATE. It deliberately writes NO label: the visible
+    // one and the accessible name resolve from the dict hooks on the markup
+    // (designer.side.collapse / designer.side.expand), and this pass used to
+    // overwrite `title` with a hard-coded English string on every state change,
+    // clobbering the translation the i18n walker had just applied. `aria-expanded`
+    // is the state channel — the collapse button keeps one stable name
+    // ("Collapse sidebar") whether the rail is up or down, and the expand tab is
+    // the control that appears once it is down.
     var applyState = function (collapsed) {
       grid.classList.toggle('side-collapsed', collapsed);
       collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      collapseBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      // The expand tab's own aria-expanded stays the static "false" it ships
+      // with: whenever it is VISIBLE the panel is down, so its value never
+      // needs to move (and it is hidden in the other state).
       expandTab.hidden = !collapsed;
     };
     var stored = null;
