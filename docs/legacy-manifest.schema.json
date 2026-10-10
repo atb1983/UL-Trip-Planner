@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tripdialed.local/schemas/legacy-manifest.schema.json",
+  "title": "Trip Dialed legacy migration manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "generated", "description", "dispositions", "entries", "patterns", "generatedMappings", "removed"],
+  "properties": {
+    "$schema": { "type": "string", "minLength": 1 },
+    "generated": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "dispositions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/activeEntry" } },
+    "patterns": { "type": "array", "items": { "$ref": "#/$defs/pattern" } },
+    "generatedMappings": { "type": "array", "items": { "$ref": "#/$defs/generatedMapping" } },
+    "removed": { "type": "array", "items": { "$ref": "#/$defs/removedEntry" } }
+  },
+  "$defs": {
+    "path": { "type": "string", "minLength": 1 },
+    "risk": { "enum": ["low", "medium", "high", "critical"] },
+    "nonEmptyStringArray": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "activeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "disposition", "owner", "description", "callers", "replacement", "risk", "removalCondition", "phase"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "disposition": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "callers": { "$ref": "#/$defs/nonEmptyStringArray" },
+        "replacement": { "type": "string", "minLength": 1 },
+        "risk": { "$ref": "#/$defs/risk" },
+        "removalCondition": { "type": "string", "minLength": 1 },
+        "phase": { "type": "string", "minLength": 1 }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "owner", "replacement", "risk", "removalCondition", "phase"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "replacement": { "type": "string", "minLength": 1 },
+        "risk": { "$ref": "#/$defs/risk" },
+        "removalCondition": { "type": "string", "minLength": 1 },
+        "phase": { "type": "string", "minLength": 1 }
+      }
+    },
+    "generatedMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "output", "kind", "owner", "verification"],
+      "properties": {
+        "source": { "$ref": "#/$defs/path" },
+        "output": { "$ref": "#/$defs/path" },
+        "kind": { "enum": ["bundle", "fragment", "style"] },
+        "owner": { "type": "string", "minLength": 1 },
+        "verification": { "type": "string", "minLength": 1 }
+      }
+    },
+    "removedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "disposition", "removedIn", "note"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "disposition": { "type": "string", "minLength": 1 },
+        "removedIn": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

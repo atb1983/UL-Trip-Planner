@@ -1,0 +1,502 @@
+{
+  "$schema": "./legacy-manifest.schema.json",
+  "generated": "2026-08-03",
+  "description": "Machine-readable inventory of every legacy file, pattern, and bridge in the repository. Each entry has an owner, runtime callers, replacement target, risk level, and removal condition. This manifest is Two retired fragment pairs (logic-tuner, all-gear-manager) were removed from `generatedMappings` because no builder emits them any more — a declared pair nothing produces is a blind spot, not a pass. This manifest is consumed by CI to detect new legacy growth (undocumented files matching legacy patterns).",
+  "dispositions": {
+    "retain": "Active compatibility infrastructure — freeze new behavior, wrap behind adapters, measure usage.",
+    "migrate": "Transitional god file or active legacy surface — split by responsibility, extract one seam at a time.",
+    "archive": "Repository artifact (backup, old test snapshot) — delete after caller verification.",
+    "generated": "Generated output — never edit directly; regenerate from source.",
+    "canonical": "Current source of truth — retain as the authoritative implementation; no replacement is required.",
+    "pattern": "Legacy pattern (not a file) — track as migration debt with owner and removal condition.",
+    "decomposed": "God file split into focused modules — removed after extraction; source moved to its canonical ESM location."
+  },
+  "entries": [
+    {
+      "path": "server/build-legacy-pipeline.js",
+      "disposition": "retain",
+      "owner": "Build system",
+      "description": "Resolves GAS-style includes, emits public/ fragments, strips ESM for classic scripts.",
+      "callers": [
+        "npm run build:legacy",
+        "development server"
+      ],
+      "replacement": "Standard module/build boundary (incremental)",
+      "risk": "medium",
+      "removalCondition": "All GAS-style includes migrated to standard imports; Vite handles all bundling.",
+      "phase": "R4"
+    },
+    {
+      "path": "server/legacy/template-strip-helpers.mjs",
+      "disposition": "retain",
+      "owner": "Build system / security",
+      "description": "Shared by legacy build pipeline and comment/include safety checks.",
+      "callers": [
+        "server/build-legacy-pipeline.js",
+        "scripts/audit-script-html-comments.mjs"
+      ],
+      "replacement": "None — retain as infrastructure; keep parser depth-aware and security-reviewed.",
+      "risk": "low",
+      "removalCondition": "Legacy include pipeline fully retired.",
+      "phase": "R4"
+    },
+    {
+      "path": "server/legacy/render-template.mjs",
+      "disposition": "retain",
+      "owner": "Build system / security",
+      "description": "Legacy template evaluator with deny-list expression guard. Moved under server/legacy/ in PR-R1.4.",
+      "callers": [
+        "server/server.js",
+        "server/build-legacy-pipeline.js"
+      ],
+      "replacement": "Trusted build-time template resolution only; request-time paths migrated to standard rendering.",
+      "risk": "medium",
+      "removalCondition": "Template-driven pages converted to standard view rendering.",
+      "phase": "R4"
+    },
+    {
+      "path": "server/config-loader.mjs",
+      "disposition": "retain",
+      "owner": "Build system",
+      "description": "Uses non-executing JSON5 parser (json5-subset.mjs) for fixture loading.",
+      "callers": [
+        "server/server.js",
+        "npm test",
+        "fixture consumers"
+      ],
+      "replacement": "None needed — already uses safe parser.",
+      "risk": "low",
+      "removalCondition": "N/A — retains as safe config infrastructure.",
+      "phase": "N/A"
+    },
+    {
+      "path": "src/legacy/AllGearManagerComponent.mjs",
+      "disposition": "migrate",
+      "owner": "Gear domain",
+      "description": "Server-side gear manager bridge; registered at the compatibility map and invoked from server/server.js.",
+      "callers": [
+        "server/server.js (compatibility map)",
+        "gear RPC handlers"
+      ],
+      "replacement": "Gear presenter/service with thin adapter for remaining callers.",
+      "risk": "high",
+      "removalCondition": "All callers migrated to modern gear store/presenter; adapter removed after parity verification.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/legacy/ApiKeyManager.mjs",
+      "disposition": "migrate",
+      "owner": "Preferences / API-key domain (PR-A3)",
+      "description": "Backward-compat shim: showModal() closes top modal and opens Preferences at the API Keys section; returns a Promise resolved true when the masked status DTO shows a configured key (raw keys never read from a browser global). Served at /ApiKeyManager.js and included in index-shell.",
+      "callers": [
+        "src/controllers/DashboardController.html (Add Key flow)",
+        "server/server.js (/ApiKeyManager.js route)",
+        "src/views/index-shell.html (include)"
+      ],
+      "replacement": "Direct Preferences panel mount; remove the window.ApiKeyManager bridge after callers migrate.",
+      "risk": "medium",
+      "removalCondition": "All showModal() callers migrated to globalOpenPreferencesModal('apikeys') + Promise-free handling; the /ApiKeyManager.js route and include removed.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/legacy/Component_Inspiration.mjs",
+      "disposition": "migrate",
+      "owner": "Inspiration domain",
+      "description": "Active inspiration component with dedicated test; loaded by server.js and build pipeline.",
+      "callers": [
+        "server/server.js",
+        "build pipeline",
+        "src/components/inspirationWidget.js"
+      ],
+      "replacement": "Modern inspiration service/widget; ownership reconciled between Component_Inspiration and inspirationWidget.",
+      "risk": "medium",
+      "removalCondition": "All callers migrated; modern inspiration owner has parity coverage.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/components/MapView.html",
+      "disposition": "migrate",
+      "owner": "Map domain",
+      "description": "Full-screen map fragment. PR-A7: registers its DOM implementation with mapLeaflet; MapService.open is the named module surface. Canonical MapPanel exists for panel-context maps.",
+      "callers": [
+        "MapService.open (MapPanel, SavedRoutesPanel, DiscoveryPanel, InsightCard, SetLocationPicker, LocationInput, ModalsController)"
+      ],
+      "replacement": "MapPanel with compatibility wrapper; telemetry/tests on wrapper.",
+      "risk": "high",
+      "removalCondition": "Singleton modal + renderers folded into a named map module; fragment deleted.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/utils/UiRenderers.html",
+      "disposition": "retain",
+      "owner": "UI infrastructure",
+      "description": "Legacy modal fallbacks and global modal shims for compatibility callers.",
+      "callers": [
+        "Legacy modal consumers"
+      ],
+      "replacement": "Shared-modal subsystem with usage detection.",
+      "risk": "low",
+      "removalCondition": "Active callers migrated to shared-modal; dead overlay markup removed.",
+      "phase": "R4.2"
+    },
+    {
+      "path": "src/utils/GlobalCore.html",
+      "disposition": "retain",
+      "owner": "UI infrastructure",
+      "description": "Legacy global utilities and modal shims.",
+      "callers": [
+        "Multiple legacy consumers"
+      ],
+      "replacement": "Shared-modal + module-based utilities.",
+      "risk": "low",
+      "removalCondition": "Active callers migrated; dead code removed.",
+      "phase": "R4"
+    },
+    {
+      "path": "src/styles/Styles.html",
+      "disposition": "migrate",
+      "owner": "Design system",
+      "description": "Generated/style entrypoint (~9,200 lines). Edit partials under src/styles/styles/; regenerate via sync:styles.",
+      "callers": [
+        "src/views/index-shell.html (include)"
+      ],
+      "replacement": "Continue partial extraction; do not hand-edit generated sections.",
+      "risk": "medium",
+      "removalCondition": "All styles extracted to partials; Styles.html is composition-only.",
+      "phase": "R4.3"
+    },
+    {
+      "path": "src/components/PreferencesPanel.html",
+      "disposition": "migrate",
+      "owner": "Preferences domain",
+      "description": "~5,900-line legacy preferences surface. PreferencesPanel.mjs is the canonical target.",
+      "callers": [
+        "Shell mount system",
+        "globalOpenPreferencesModal"
+      ],
+      "replacement": "Move settings state/API calls into store/service; keep thin legacy bridge.",
+      "risk": "medium",
+      "removalCondition": "PreferencesPanel.mjs is the sole canonical path.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/views/ActiveTripView.html",
+      "disposition": "migrate",
+      "owner": "Active Trip domain",
+      "description": "~5,100-line legacy HTML + ~2,900-line ESM pair. One migration surface.",
+      "callers": [
+        "Shell mount system"
+      ],
+      "replacement": "Extract panels/services; remove duplicate HTML/JS after parity tests.",
+      "risk": "high",
+      "removalCondition": "Pair migrated to modern panel architecture; legacy HTML retired.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/views/ActiveTripView.mjs",
+      "disposition": "migrate",
+      "owner": "Active Trip domain",
+      "description": "~2,900-line ESM companion to ActiveTripView.html.",
+      "callers": [
+        "Shell mount system"
+      ],
+      "replacement": "Extract panels/services alongside HTML companion.",
+      "risk": "high",
+      "removalCondition": "Pair migrated to modern panel architecture.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/views/TripDesignerView.html",
+      "disposition": "migrate",
+      "owner": "Trip Designer domain",
+      "description": "~5,000-line include/template boundary for trip designer.",
+      "callers": [
+        "Shell mount system"
+      ],
+      "replacement": "Orchestration moves into ESM view; no second designer boot path.",
+      "risk": "high",
+      "removalCondition": "ESM view is the sole orchestration path.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "server/server.js",
+      "disposition": "migrate",
+      "owner": "Server infrastructure",
+      "description": "~4,400-line server entrypoint owning too many layers.",
+      "callers": [
+        "npm start",
+        "deployment"
+      ],
+      "replacement": "Decompose by bootstrap, auth, API, RPC, services, and repositories (Phase R2).",
+      "risk": "high",
+      "removalCondition": "Thin entrypoint with layered architecture.",
+      "phase": "R2"
+    },
+    {
+      "path": "src/controllers/ModalsController.html",
+      "disposition": "migrate",
+      "owner": "Modal infrastructure",
+      "description": "~4,150-line modal controller. Shared-modal subsystem is the canonical target.",
+      "callers": [
+        "Shell include",
+        "globalShowSharedModal consumers"
+      ],
+      "replacement": "Extract route-independent modal services and shared dialog adapters.",
+      "risk": "medium",
+      "removalCondition": "Only compatibility wiring remains in HTML controller.",
+      "phase": "R4.2"
+    },
+    {
+      "path": "src/components/AllGearManager.html",
+      "disposition": "migrate",
+      "owner": "Gear domain",
+      "description": "~3,300-line legacy gear surface. gearLibraryStore/gearImporter/gearValidator extracted.",
+      "callers": [
+        "Shell include",
+        "global* gear callers"
+      ],
+      "replacement": "Canonical gear panels with store/service; retire after callers migrated.",
+      "risk": "high",
+      "removalCondition": "All global* callers migrated to canonical gear panels.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/views/DialogSavedLocation.html",
+      "disposition": "migrate",
+      "owner": "Location domain",
+      "description": "~3,500-line location/map dialog. LocationCoordinator + MapPanel are canonical.",
+      "callers": [
+        "Shell include",
+        "legacy location consumers"
+      ],
+      "replacement": "Migrate to LocationCoordinator, MapPanel, and shared-modal.",
+      "risk": "medium",
+      "removalCondition": "iframe/global fallbacks removed after coverage.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/components/WidgetsPanel.html",
+      "disposition": "migrate",
+      "owner": "Widget domain",
+      "description": "~2,800-line widget orchestration around extracted catalogue/renderer/persistence modules.",
+      "callers": [
+        "Shell include"
+      ],
+      "replacement": "Finish extraction; no new widget business logic added here.",
+      "risk": "medium",
+      "removalCondition": "Thin orchestrator only; all business logic in extracted modules.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/panels/FavouritesPanel.mjs",
+      "disposition": "migrate",
+      "owner": "Favourites domain",
+      "description": "~2,700-line panel — state → render → UI wiring → thin index extraction needed.",
+      "callers": [
+        "InspectorSlot"
+      ],
+      "replacement": "Follow god-file-decomposition-plan.md.",
+      "risk": "medium",
+      "removalCondition": "Extracted modules have one responsibility each.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/panels/DiscoveryPanel.mjs",
+      "disposition": "migrate",
+      "owner": "Discovery domain",
+      "description": "~2,000-line panel — state → render → UI wiring → thin index extraction needed.",
+      "callers": [
+        "InspectorSlot"
+      ],
+      "replacement": "Follow god-file-decomposition-plan.md.",
+      "risk": "medium",
+      "removalCondition": "Extracted modules have one responsibility each.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "src/panels/GearOptimizerPanel.mjs",
+      "disposition": "migrate",
+      "owner": "Gear Optimizer domain",
+      "description": "~1,500-line panel — state → render → UI wiring → thin index extraction needed.",
+      "callers": [
+        "InspectorSlot"
+      ],
+      "replacement": "Follow god-file-decomposition-plan.md.",
+      "risk": "medium",
+      "removalCondition": "Extracted modules have one responsibility each.",
+      "phase": "R3.4"
+    },
+    {
+      "path": "fixtures/loader-tips-content.mjs",
+      "disposition": "canonical",
+      "owner": "Content domain",
+      "description": "Canonical source for loading-screen tip rotation data. Migrated from src/legacy/ in PR-R3.7.",
+      "callers": [
+        "server/server.js (compatibility map)"
+      ],
+      "replacement": "None — canonical source.",
+      "risk": "low",
+      "removalCondition": "N/A — canonical fixture.",
+      "phase": "N/A"
+    }
+  ],
+  "generatedMappings": [
+    {
+      "source": "src/views/index-shell.html",
+      "output": "public/index.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/views/Landing.html",
+      "output": "public/landing.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/controllers/ModalsController.html",
+      "output": "public/modals.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/views/EnvironmentView.html",
+      "output": "public/environment.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/components/ImportDialog.html",
+      "output": "public/import-dialog.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/components/MapView.html",
+      "output": "public/fragments/map-view.html",
+      "kind": "fragment",
+      "owner": "Build system",
+      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
+    }
+  ],
+  "patterns": [
+    {
+      "id": "window-bridge",
+      "description": "window.* bridges and inline event handlers used by classic included HTML.",
+      "owner": "src/shell/TripDialedBridge.mjs (containment)",
+      "replacement": "TripDialed.register() for shell-owned globals; imports for new modules.",
+      "risk": "medium",
+      "removalCondition": "All globals listed in TRIP_DIALED_MANIFEST; no ad hoc window.* = in feature code.",
+      "phase": "R3.2 (containment), R4.x (removal)"
+    },
+    {
+      "id": "globalOpenMapView",
+      "description": "Deprecated alias for MapService.open (PR-A7 slice 2). No active callers; retained only for the legacy DialogSavedLocation surface.",
+      "owner": "Map domain (src/components/MapView.html)",
+      "replacement": "window.MapService.open (named map module; mapLeaflet.openMap deep interface)",
+      "risk": "medium",
+      "removalCondition": "DialogSavedLocation.html + savedLocationView.js removed; delete the deprecated alias.",
+      "phase": "R3.7"
+    },
+    {
+      "id": "last_active_tab",
+      "description": "Legacy active-tab persistence key.",
+      "owner": "Navigation domain (RailMounts.mjs)",
+      "replacement": "Canonical active-tab storage in rail state.",
+      "risk": "low",
+      "removalCondition": "Migrated to canonical rail state key with migration test.",
+      "phase": "R3.1"
+    },
+    {
+      "id": "td_widget_visibility",
+      "description": "Widget visibility key with multiple direct localStorage consumers.",
+      "owner": "Widget domain (src/widgets/widget-persistence.mjs)",
+      "replacement": "Canonical persistence adapter (src/widgets/persistence.mjs target).",
+      "risk": "medium",
+      "removalCondition": "All consumers route through the canonical adapter.",
+      "phase": "R3.1"
+    },
+    {
+      "id": "include-order-dependency",
+      "description": "src/views/index-shell.html include-order dependencies between modules.",
+      "owner": "Build system",
+      "replacement": "ESM imports where build permits; explicit boot contracts otherwise.",
+      "risk": "medium",
+      "removalCondition": "No behavior depends on incidental include order without a test.",
+      "phase": "R4"
+    },
+    {
+      "id": "server-context-global",
+      "description": "Mutable per-request context.currentUser / globalThis.currentUser in server/server.js.",
+      "owner": "Server infrastructure",
+      "replacement": "Immutable request/user context passed explicitly through RPC handlers, services, and repositories.",
+      "risk": "critical",
+      "removalCondition": "Per-request globals removed; concurrent isolation tests pass.",
+      "phase": "R2"
+    },
+    {
+      "id": "native-dialogs",
+      "description": "Native alert(), confirm(), prompt() calls in legacy code.",
+      "owner": "UI infrastructure",
+      "replacement": "Toast, shared confirmation dialog, validated modal form.",
+      "risk": "medium",
+      "removalCondition": "No native dialog calls in active production paths.",
+      "phase": "R4.2"
+    }
+  ],
+  "removed": [
+    {
+      "path": "src/legacy/loader-tips-content.mjs",
+      "disposition": "archive",
+      "removedIn": "PR-R3.7",
+      "note": "Deprecated adapter removed after server/server.js and fixture tests were verified against fixtures/loader-tips-content.mjs."
+    },
+    {
+      "path": "src/components/WidgetsPanel.html.bak",
+      "disposition": "archive",
+      "removedIn": "PR-R3.6",
+      "note": "Backup of widget panel; deleted after reference verification."
+    },
+    {
+      "path": "src/panels/GearOptimizerPanel.mjs.bak",
+      "disposition": "archive",
+      "removedIn": "PR-R3.6",
+      "note": "Backup of optimizer panel; deleted after reference verification."
+    },
+    {
+      "path": "src/views/ActiveTripView.tests.js.backup2",
+      "disposition": "archive",
+      "removedIn": "PR-R3.6",
+      "note": "Backup test file; deleted after verifying no unique assertions."
+    },
+    {
+      "path": "src/views/ActiveTripView.tests.js.backup3",
+      "disposition": "archive",
+      "removedIn": "PR-R3.6",
+      "note": "Backup test file; deleted after verifying no unique assertions."
+    },
+    {
+      "path": "src/views/TripDesignerView.mjs",
+      "disposition": "decomposed",
+      "removedIn": "trip-designer-decomposition-2026-08",
+      "note": "God file split into js/views/trip-designer/ ESM modules (state.mjs + 16 helpers; misc.mjs further split into 12). index-shell.html now imports mount.mjs; legacy include removed. Tests 1279/0."
+    },
+    {
+      "path": "src/panels/QuickMapPanel.mjs",
+      "disposition": "migrate",
+      "removedIn": "map-preview-consistency-2026-09",
+      "note": "Retired as its own surface: `globalThis.QuickMapPanel` had no live caller and it duplicated the map/tile/overlay vocabulary (its own TILE_IDS/TILE_LABELS/_createTileLayer, a private L.map instance, no mp_activeTile persistence). Every capability it offered already exists canonically — read-only single-place/route viewing via openReadOnlyLocationsMap + the MapPanel viewer, click-to-place a point via the MapPanel editor's draft pin and SetLocationPicker, and the basemap picker via createBaseLayer/activeTileId. Companion QuickMapPanel.css, the two index-shell.html includes, its `quickmap.*` i18n keys (EN+ES) and its window-namespace baseline row were removed with it. See docs/map-preview-consistency-audit-2026-09.md 6.5."
+    },
+    {
+      "path": "src/components/logicTuner/logicTuner.html",
+      "disposition": "decomposed",
+      "removedIn": "PR-SEP-85",
+      "note": "The Logic Tuner fragment was retired (the modal was removed; rule cells are served by the Gear Edit dialog), its source was deleted and the builders no longer declare the public/fragments/logic-tuner.html pair. The entry is recorded here rather than left in `entries`, because a declared legacy path that no longer exists is not an inventory. Its bulk-delete defect class stays covered by src/views/DialogSavedLocation.bulk-delete.tests.js and the retirement is pinned by js/api.service.tests.js."
+    }
+  ]
+}
