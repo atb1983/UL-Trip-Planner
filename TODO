@@ -1,0 +1,224 @@
+Documents
+1
+1791605626815-active-trip-consistency-audit.md
+Trip Designer + Active Trip — Unified Plan & PR Breakdown
+Context
+One consolidated, implementation-ready plan for the two features. It merges the full review findings (Parts 1–6 below) with a PR-by-PR breakdown that unifies the existing PR-AT.1–5 roadmap (docs/03-features/ACTIVE_TRIP_PR_ROADMAP.md, 2026-08-14) and every finding from this review.
+
+How to use this plan (for the implementing agent):
+
+Work top to bottom, one PR at a time. Each PR is a single, discrete, committable unit.
+Before starting a PR: read its files + the referenced finding; write its regression test first where noted; run its validation.
+When a PR passes: flip its status ⬜ → ✅, commit with the given message, and move to the next. Do not batch PRs.
+A PR that fails validation is not done — fix it or report the failure honestly; do not mark ✅.
+Pre-existing working-tree changes (not mine): TODO modified, proposal/styles/theme.css deleted — leave untouched.
+Density-reduction ideas (refined):
+
+To build: (1) phase-aware default disclosure, (2) glance-mode density dial, (3) relevance-sort widgets by trip phase — see Phase D.
+Dropped (do not re-propose): auto-collapse empty widgets — the app does not render empty cards, so there is no "wall of empty cards" to kill; essentials-only profile — the basic tier already provides the essentials-only surface.
+PR Implementation Checklist
+Status legend: ⬜ not started · 🔄 in progress · ✅ done & committed.
+
+Phase 0 — Verify the existing PR-AT.1–5 (feature-completion roadmap)
+These shipped in the 2026-08-14 roadmap; the surfaces exist in source. Verify each against source, then mark ✅ or file the gap.
+
+⬜ PR-AT.1 — Stepper widget layout & elevation slot — AT_STEP_FOCUS_SLOTS (6 steps) + slot-elevation-at exist (ActiveTripView.mjs:5567). Verify elevation slot is mounted in the trail-step Focus. Validation: ActiveTripView.tests.js.
+⬜ PR-AT.2 — Sidebar rail ↔ stepper bidirectional sync — atRoutePanelToSideInspector + TAB_TO_STEP exist (:14562,14572). Verify rail-tab click re-syncs the stepper. Validation: manual + .3phase suite.
+⬜ PR-AT.3 — In-mission trail tracking (Step 4) — timer/hydration/elevation widgets exist. Verify timer start persists across reload (mission_deployed_at). Validation: widget unit tests.
+⬜ PR-AT.4 — Debrief & archive pipeline (Step 5) — atComposeArchiveEntry + atArchiveCompletedTrip exist (:13614,13931). Verify archive writes mission_history_logs + trip_dialed_pastLogs_cache and tears down AT_ACTIVE_TRIP_KEYS. Validation: ActiveTripExport.tests.js.
+⬜ PR-AT.5 — Responsive polish, a11y & PDF/Share — export exists (globalDownloadTripSummary). Verify <900px inspector reflow + stepper arrow-key nav. Validation: npm run audit:uikit.
+Phase A — Defects (correctness — fix first)
+⬜ PR-1 — AT-D1: localize the pre-deploy weather/hazard CTA
+Files: src/views/ActiveTripView.mjs (:7690,7695,7698,7719-7726,7742,5113,14824), i18n dict.
+Changes: route every wxCta label/aria/title + footer ackSummary + journal empty state + panel error through _atT with en+es entries.
+Validation: regression test first — assert no raw-English CTA label on the pre-deploy hero under locale="es"; npm run audit:i18n-parity.
+Commit: fix(active-trip): localize pre-deploy weather/hazard CTA and footer ack line
+⬜ PR-2 — AT-D2: journal quick-notes corruption notice + write-failure toast
+Files: src/views/ActiveTripView.mjs (:5054-5094).
+Changes: on read corruption, keep the raw value aside + surface "Your saved notes couldn't be read" (offer Reset); on setItem failure, toast "Note not saved — storage unavailable".
+Validation: test first — corrupt td_active_trip_journal_notes → notice; write failure → toast.
+Commit: fix(active-trip): surface journal quick-notes corruption and write failures
+⬜ PR-3 — TD-D1: honest create/save path
+Files: js/views/trip-designer/wiring.mjs (:250,263,290,292).
+Changes: track local setItem success; on failure show a distinct "Not saved — storage full" warning and do not flip to deployed; surface server-RPC failure (currently .catch(function(){})).
+Validation: test first — quota failure → warning toast, no mode flip; server-RPC failure → surfaced.
+Commit: fix(designer): make trip create/save report storage and server failures honestly
+⬜ PR-4 — TD-D2: one shared corrupt-draft handler
+Files: js/views/trip-designer/mount.mjs (:528), draft.mjs (:343,425).
+Changes: extract one corrupt-draft handler (toast "Failed to load draft (it may be corrupt)" + offer Reset); use it at all three read sites (mount deferred init, edit, resume).
+Validation: test first — corrupt draft at each site → toast, not silent blank/fresh form.
+Commit: fix(designer): unify corrupt-trip-draft handling across mount, edit, and resume
+Phase B — Consistency (storage / show / export)
+⬜ PR-5 — J9: one all-days text serializer for both text exports
+Files: src/views/widgets/JournalFullWidget.mjs (:470-471 _exportJournalTextFull, and the full-panel text export).
+Changes: one shared all-days serializer (the PDF payload _jfJournalPdfPayload already proves all-days data is available); name the file by trip title + date range, not a raw day key (journal-D0.txt); align the Hazards block across both entry points.
+Validation: test first — a 5-day trip exports all 5 days as text; filename is the trip title + range.
+Commit: fix(journal): export all journal days as text with a sensible filename
+⬜ PR-6 — J10: remove the dead PDF RPCs
+Files: server/rpc/journal.js (:72), server/rpc-schemas.js (:276), the RPC allowlist, scripts/window-namespace-repo-baseline.json (:1385).
+Changes: remove exportJournalOnlyPdf / exportMissionPdf from the allowlist, schemas, and handler (they return {skipped:true}; no caller remains).
+Validation: test first — assert the methods are gone from the allowlist + schemas; npm run audit:window-namespace.
+Commit: refactor(rpc): remove dead exportJournalOnlyPdf/exportMissionPdf RPCs
+⬜ PR-7 — C7: populate report.journal with the full structured journal
+Files: src/views/ActiveTripView.mjs (:15203).
+Changes: set report.journal to the full structured journal state (the same payload _jfExportTripPackPdf consumes), so the plain-report fallback (PrintExport.openTripReport) contains all days' moments — not just quick notes.
+Validation: test first — the plain-report fallback contains all days' moments.
+Commit: fix(active-trip): include the full structured journal in the export report
+⬜ PR-8 — C5 + C1: archive title + hero journal chip consistency
+Files: src/views/ActiveTripView.mjs (:13708 archive title; :10759,10788 hero chip).
+Changes: (C5) archive title prefers the live draft.tripName, falling back to jState.tripName only when absent; (C1) compute the hero journal chip count and % from the same source (the structured journal).
+Validation: test first — hero and Trip History show the same title; chip count and % agree.
+Commit: fix(active-trip): agree on trip title and journal chip across hero and archive
+⬜ PR-9 — Doc-rot: update JOURNAL_SURFACE_AUDIT + honest filename fallback
+Files: docs/03-features/JOURNAL_SURFACE_AUDIT.md (J3 row), src/views/widgets/JournalFullWidget.mjs (:1723).
+Changes: mark the J3 AT-chip row "fixed" (the code now uses JournalService.journalCompletion with plugin gates, :10783-10786); replace the hardcoded 'Sierra High Route' export-filename fallback with an honest one.
+Validation: doc review; no test.
+Commit: docs(journal): mark J3 fixed and replace the Sierra High Route filename fallback
+Phase C — Surprise Me & quick presets: fully dynamic (TOP-PRIORITY FEATURE)
+Keep the archetype/mood skeletons; deepen every field with user data. Pack weight stays the archetype figure (a per-trip-type recommendation). See Part 5 for the full design.
+
+⬜ PR-10 — Data readers: activity frequency + discovery names
+Files: js/views/trip-designer/misc-utils.mjs (tdReadTripHistory, :104-135), a new discovery-names reader (over nearby_discovery_cache + td_discovery_places).
+Changes: extend tdReadTripHistory to also return activityCounts (the {activity: count} map it already computes at :112-127); add tdReadDiscoverySuggestionNames() (deduped names, tolerating an empty/missing cache).
+Validation: unit tests for both readers.
+Commit: feat(designer): expose activity frequency and discovery place names for presets
+⬜ PR-11 — Activity-preference weighting (quick presets + Surprise Me)
+Files: js/views/trip-designer/presets.mjs (:292-399), ai-modal.mjs (:120-159).
+Changes: weight the activity pick by activityCounts (hard-filtered by tdActivityAvailable; per-activity cap of 2 chips; zero-history residual weight; no-history → tdFirstAvailableActivity()). 'custom' is a first-class pool member rendered via tdLoadCustomActivity().name (never the literal "Custom"); plugin-OFF yields a hike-only pool (tdActivityAvailable returns true only for 'hike', activity.mjs:60). Replaces the fixed per-mood activity and the 1-in-4 topActivity mix.
+Validation: test first — frequent activity lands on more chips / is the likelier Surprise Me pick; disabled activity dropped; custom renders its name; plugin-OFF → hike-only; no-history → default archetypes.
+Commit: feat(designer): weight preset and Surprise Me activities by user preference
+⬜ PR-12 — Stored-location destinations (quick presets + Surprise Me)
+Files: js/views/trip-designer/presets.mjs (:359-369), ai-modal.mjs (:120-133).
+Changes: build the destination pool saved routes → favourites → discovery (reuse the presets.mjs:359-369 pool build); Surprise Me picks one at random; remove the US fallback (Yosemite/Mt Whitney/Tahoe/PCT) and the generic destinations; leave the destination empty when the pool is empty; origin stays the home location ('My Location' fallback).
+Validation: test first — populated pool → destination drawn from saved routes/favourites/discovery; empty pool → empty destination, no US fallback.
+Commit: feat(designer): draw preset and Surprise Me destinations from stored locations
+⬜ PR-13 — Surprise Me dynamic fields: duration/distance, name, weather-aware start
+Files: js/views/trip-designer/ai-modal.mjs (:126-174).
+Changes: (c) duration from avgDuration (tuned via tdTuneSuggestionDuration), distance scaled by the mood's per-day pace (presets.mjs:381-389 pattern); (d) personalized trip name (activity + destination); (e) start date via tdRecommendedStartInfo(state) (sunrise + weather + activity-effort, activity.mjs:250) applied through tdApplyStartISO (starting.mjs:257).
+Validation: test first — Surprise Me start is weather-aware (hot ≥28° → reduced buffer); name reflects activity + destination.
+Commit: feat(designer): derive Surprise Me duration, name, and start from user data and weather
+Phase D — Density reduction (less intimidating)
+Builds on the existing toolkit (hero hover-minimization, expandable briefing cards, section collapse, persisted state). The hero hover-minimization is already implemented (Part 6) — no work.
+
+⬜ PR-14 — Phase-aware default disclosure (Active Trip)
+Files: src/views/ActiveTripView.mjs (AT_STEP_FOCUS_SLOTS :5567, atApplyStepWidgetLayout).
+Changes: default to expanding only the current step's Focus widgets; collapse Secondary / other-step widgets to one-line summaries (expandable on demand). Shows only what is relevant now.
+Validation: manual + a test that non-focus widgets render collapsed per step; npm run audit:uikit.
+Commit: feat(active-trip): default each step to its focus widgets, collapse the rest
+⬜ PR-15 — Glance-mode density dial (dashboard + Active Trip)
+Files: dashboard + ActiveTripView.html/.mjs, a persisted preference key.
+Changes: a user-controlled, persisted toggle that shrinks every card to a one-line summary (like the hero hint), expandable on demand. Extends the hero-hint pattern to all cards.
+Validation: manual + a11y check (keyboard expand/collapse, aria-expanded); npm run audit:uikit.
+Commit: feat(shell): add a persisted glance-mode density toggle for cards
+⬜ PR-16 — Relevance-sort widgets by trip phase
+Files: src/views/ActiveTripView.mjs (Focus/Secondary ordering), dashboard widget ordering.
+Changes: order widgets by trip-state relevance (pre-deploy: weather/gear/hazards first; on-trail: timer/hydration/journal first) so the most relevant sits at the top.
+Validation: manual; confirm the order matches ACTIVE_TRIP_PR_ROADMAP.md §1 per step.
+Commit: feat(active-trip): sort focus widgets by trip-phase relevance
+Phase E — Trip Designer UX polish
+⬜ PR-17 — TD-S1–S3: sidebar collapse toggle
+Files: js/views/trip-designer/state.mjs (:1219), TripDesignerView.html, mount.mjs.
+Changes: 44px touch target (or a documented dense-rail exception); a visible label mirroring the expand tab ("Preview ›"); aria-controls + an id on the <aside>; align wording to "Preview".
+Validation: a11y check (keyboard, aria-expanded/aria-controls, 44px target); npm run audit:uikit.
+Commit: fix(designer): make the sidebar collapse toggle accessible and labelled
+⬜ PR-18 — TD-M1–M2: mandatory-field polish
+Files: js/views/trip-designer/inspector.mjs (:179-203), the sticky hint.
+Changes: name the missing fields in the sticky hint (or its title); make the disabled CTA self-explain via aria-describedby → the sticky hint (or a title naming the first missing field).
+Validation: a11y check (screen-reader announces the missing fields); manual.
+Commit: fix(designer): name missing required fields in the sticky hint and CTA
+⬜ PR-19 — TD seam hygiene + ease-of-use
+Files: js/views/trip-designer/mount.mjs (:785 ConditionsPreview._readDraft, :262 GPS denial), store.mjs (:38 _emit), state.mjs (:105 gate-hint timer).
+Changes: ConditionsPreview._readDraft → tdDraftKey() (not the literal td_shell_designer_draft); _emit listener errors → the sanctioned Logger seam; pause the 4.8s gate-hint auto-dismiss on focus/hover; add a GPS-denial note ("Couldn't get your location — set the start point manually").
+Validation: npm run audit:console; manual.
+Commit: fix(designer): route draft reads through the seam, log listener errors, pause gate hint
+Phase F — Active Trip UX
+⬜ PR-20 — AT-U3: demote the ATF gear tab to a companion → CTA
+Files: src/views/ActiveTripView.mjs (ATF gear tab), the Route-tab companion pattern.
+Changes: the ATF gear tab duplicates the canvas Gear Pack widget (both have inline pack toggles, item groups, weight maths) — demote it to a companion → CTA like the Route tab, not a second editor.
+Validation: manual; confirm no duplicate gear-editing surface.
+Commit: refactor(active-trip): demote the ATF gear tab to a companion CTA
+⬜ PR-21 — AT-U1/E1: simplify the deploy CTA state machine
+Files: src/views/ActiveTripView.mjs (:7497-7729 deploy CTA).
+Changes: the 6-state morph (Review hazards → Confirm forecast → Ready to start → START TRIP → FINISH TRIP → EXPEDITION COMPLETED) — split into a stable primary label + a contextual secondary sub-label (or fewer morphing states), so the action is predictable.
+Validation: manual + a11y (stable label, aria-live for state changes).
+Commit: fix(active-trip): stabilize the deploy CTA label with a contextual sub-label
+⬜ PR-22 — AT-U2: surface the "⋯ more" actions
+Files: src/views/ActiveTripView.mjs (:1016-1017 at-trip-more).
+Changes: the "⋯ more" menu is a hidden action surface — surface its contents in an accessible way (documented menu items, or promote the key actions).
+Validation: a11y check (menu keyboard nav, aria-haspopup/aria-expanded).
+Commit: fix(active-trip): make the trip options menu contents discoverable
+Phase G — Functionality backlog
+⬜ PR-23 — TD: stop reordering + in-progress safety net + activity-aware advice + progress checklist + offline-plan mode
+Files: js/views/trip-designer/wiring.mjs (:456-466), draft.mjs, when.mjs (:719), location.mjs (:1047).
+Changes: stop reordering (drag or up/down buttons — buttons are the accessible default); an in-progress safety net (session-scoped autosave or a beforeunload guard when the form has content — distinct from the disabled persistent draft); activity-aware advice TODOs; a persistent progress checklist (required/optional/unavailable-offline); an explicit "offline plan" mode.
+Validation: manual + tests for reordering and the safety net.
+Commit: feat(designer): stop reordering, in-progress safety net, and activity-aware advice
+⬜ PR-24 — AT: F1–F4 field essentials, stale/source labels, offline note/check-in, mobile layouts
+Files: src/views/ActiveTripView.mjs/.html.
+Changes: a "field essentials" profile (route/weather/water/safety/emergency pinned); a consistent stale/offline timestamp + source label on every card; a one-tap "save field note / check-in offline" confirmation with sync status; landscape phone layouts, glove-friendly controls, sleep-resume recovery.
+Validation: manual + responsive checks (320/375px).
+Commit: feat(active-trip): field-essentials profile, stale/source labels, offline check-in
+Phase H — Architecture
+⬜ PR-25 — AT-A1: begin the god-file extraction
+Files: src/views/ActiveTripView.mjs (15,389 lines).
+Changes: follow the documented extraction sequence (state/data → pure renderers → event wiring → thin mount), TripDesigner-style (js/views/trip-designer/, 37 modules). Natural first seam: the confirmation state machine (highest cohesion, most test coverage). Update STACK_STRUCTURE_AUDIT.md's stale "8,656" count.
+Validation: npm test (all 217 groups + .3phase + Export) green after each extraction slice.
+Commit: refactor(active-trip): extract the confirmation state machine from the god file
+⬜ PR-26 — AT-A2: route real-I/O catch (_) guards through the Logger seam
+Files: src/views/ActiveTripView.mjs (562 catch (_) blocks).
+Changes: for the guards that protect real I/O (localStorage, RPC, DOM queries), log via the sanctioned Logger seam (src/utils/Logger.mjs) so a swallowed failure is observable. Leave purely-defensive guards as-is.
+Validation: npm run audit:console + npm run lint.
+Commit: refactor(active-trip): log real-I/O catch guards through the Logger seam
+Documented direction (not scheduled — no PR yet)
+Plugin-export registry (Part 3): each plugin registers { id, order, gate, buildPage(trip) → {title, html, css?} | null }; _jfExportTripPackPdf becomes a thin gatherer over the registry. Migrate the 4 existing hardcoded pages (journal/gear/pitch/loadMap) first (no behavior change), then add celestial + insights. Weather stays a core Conditions section. Decisions to resolve before building: registry shape, gating (enabled + "shown during trip"), page order, the tripExport allowlist.
+Findings reference (the "why" — condensed)
+Part 1 — Trip Designer
+Mandatory fields (Q1): strong — one rule (tdFieldFilled, required.mjs:68) drives every surface (hero ring, per-field chips, section badges, sticky hint, next-step callout, CTA disabled). Polish: M1 the sticky hint states the count, not the names (the names live in the presets banner, which collapses after the first pick); M2 the disabled CTA doesn't self-explain.
+Sidebar toggle (Q2): expand tab is clear (44px, visible "‹ Preview"); collapse button is not — S1 28×28px (below the 44px floor), S2 icon-only (asymmetric with the labelled expand), S3 no aria-controls + "sidebar"/"Preview" vocabulary mismatch.
+Defects: D1 create can toast "Trip saved!" when local setItem failed then flip to deployed (wiring.mjs:250,263,290,292); D2 corrupt-draft handling inconsistent (mount.mjs:528, draft.mjs:425 silent vs :343 toast).
+Functionality: no stop reordering; activity-aware advice stubbed (when.mjs:719, location.mjs:1047); no in-progress safety net (auto-save deliberately off, no beforeunload/sessionStorage recovery); handbook suggestions (progress checklist, route-geometry distinction, offline-plan mode).
+Ease of use: #6 Surprise Me dummy US fallbacks + generic destinations (see Phase C); #7 gate-hint 4.8s auto-dismiss; #8 silent GPS denial.
+Architecture/hygiene: #9 ConditionsPreview._readDraft hardcodes the draft key (mount.mjs:785); #10 _emit swallows listener errors (store.mjs:38); #11 legacy global-bridge dependence (inherited).
+Part 2 — Active Trip
+Strengths: hazard fingerprinting (atHazardsNeedAcknowledgement :12916); stale-state cleanup (atDeriveTripState :3282); finish-trip preview via the same mountJournalFull surface; overdue detection informational-only; widget profile re-mount; thorough unmount; all console usage sanctioned; gear-pack ownership respected (:4668).
+Defects: D1 the pre-deploy wxCta is hardcoded English (:7690,7695,7698,7719-7726,7742,5113,14824) while the sibling deploy button IS localized — audit:i18n-parity never catches hardcoded strings; D2 silent journal-notes data loss (:5054-5094).
+Architecture: A1 15.4k-line god file (largest decomposition candidate; STACK_STRUCTURE_AUDIT.md's "8,656" is stale by ~2×); A2 562 catch (_) blocks.
+UX (flow audit): U1 deploy button is a 6-state state machine; U2 "⋯ more" is a hidden action surface; U3 gear pack has 4 surfaces with redundancy (ATF tab duplicates the canvas widget); U4 panel-routing two-personality (the Journal's three-surface split is the correct reference); E1 two CTAs in the pre-deploy hero.
+Functionality (handbook §2.4): F1 field-essentials profile; F2 stale/offline source labels; F3 offline note/check-in; F4 mobile layouts.
+Part 3 — Storage / show / export consistency
+Storing (correct, deliberate splits): structured journal td_active_trip_journal; quick notes td_active_trip_journal_notes; draft td_shell_designer_draft; confirm state tdTripConfirmState (timestamps survive teardown); gear td_gear_checklist+td_gear_used_state (GearPackCore-owned); archive mission_history_logs + trip_dialed_pastLogs_cache (capped 100), embedding the full journal + quickNotes + lunar + pitch (atComposeArchiveEntry :13614).
+Showing (mostly correct): briefing sidebar yields to the canonical Notes widget (:3957-3976); summary step Focus = only slot-journal-at (:5567); TAB_TO_STEP = {briefing:weather, active:ontrail, summary:summary} (:14572).
+Exporting: the PDF is complete and consistent (J8 fixed — journal pages render from the full jState via _jfExportTripPackPdf, GlobalPdf.html:238-263); the text export is broken (J9 — active-day-only).
+Findings: J9 (HIGH) active-day-only text exports that disagree; J10 (MED) dead PDF RPCs; C7 (MED) report.journal quick-notes-only (plain-report fallback misses structured moments); C5 (LOW-MED) archive title can diverge from the hero; C1 (LOW) hero chip count vs % from different sources; C6 (LOW) 6 internal steps vs 3 user-facing phases; minor 'Sierra High Route' filename fallback.
+Fixed (verify + close): J8 export-subject; J3 AT-chip half (code fixed :10783-10786, doc stale).
+Part 4 — Trip History / Trip Details
+Display — complete: Trip Details (_openDetail, TripHistoryFullWidget.mjs:206) opens the journal summary panel with the full archive entry, which embeds identity, stats, gear, weather, briefing, the full per-day journal, quick notes, lunar, pitch (gated on td_pitch_guide_shown), and hazards.
+Persistence — LOCAL-ONLY (the J7 gap): the archive is written only to localStorage (mission_history_logs + trip_dialed_pastLogs_cache); atArchiveCompletedTrip (:13931) makes no server call. The server persists only the active draft (trip_drafts) and mission lock state (mission_states). A server-side history path exists as dead code (TripLogsRepository uninstantiated; client /trip-logs API methods; README-documented route; trip_logs Mongo index) but the route is not mounted and the repository not wired. Decision (user, 2026-10-10): accept local-only and document it — clearing browser data / a new device loses all trip history; the active draft syncs, the history does not. (If revisited: instantiate TripLogsRepository, mount /api/trip-logs with authN+authZ + CSRF/origin + bounded payload, write the archive on finish, reconcile the td_trip_logs mirror.)
+Part 5 — Surprise Me & quick presets: fully dynamic (design)
+Decisions (RESOLVED): keep the archetype/mood skeletons, deepen personalization; keep the archetype packWeight; Surprise Me destination from stored locations, empty when the pool is empty, US fallback removed.
+Data sources: stored locations (saved routes tdReadSavedSuggestionRoutes, favourites tdReadFavouriteSuggestionNames, discovery nearby_discovery_cache+td_discovery_places, POIs); trip history (tdReadTripHistory → topActivity/avgDuration/topCrew/tripCount — extend to return activityCounts); activity prefs (tdActivityAvailable/tdLoadCustomActivity/tdFirstAvailableActivity); home origin (tdGetAvailableUserLocation); weather/activity-aware start (tdRecommendedStartInfo, activity.mjs:250).
+Activity-preference weighting (both surfaces): weight by activityCounts, hard-filtered by tdActivityAvailable; per-activity cap of 2 chips; zero-history residual weight; no-history → tdFirstAvailableActivity(). Edge cases: 'custom' is a first-class pool member rendered via tdLoadCustomActivity().name; plugin-OFF → hike-only pool (activity.mjs:60); empty pool → tdFirstAvailableActivity().
+Quick presets: archetype supplies the shape + mood; activity/distance/packWeight/name derived from the assigned activity.
+Surprise Me: destination from the stored-locations pool (random pick; the mood does not filter the destination — stored locations carry no elevation/terrain metadata); duration/distance from avgDuration + per-day pace; personalized name; weather/activity-aware start.
+Ownership/gating (RESOLVED — leave as is): quick presets stay a core Trip Designer feature — always shown, not plugin-gated, not renamed (do NOT rename to "activity trip dialer" — it collides with the Trip Dialer mission-control widget and risks confusion with the Discovery plugin). The three are complementary: Trip Dialer = readiness/shape agent; Discovery = where-to-go inspiration; quick presets = designer form-templates that draw destinations FROM discovery/favourites.
+Part 6 — Hero hover-minimization (ALREADY IMPLEMENTED, not lost)
+The plan doc 1791549887985-active-trip-hero-rest-minimization.md was overwritten, but the feature survived in source — implemented in BOTH heroes.
+Active Trip (ActiveTripView.mjs:891-1092; CSS ActiveTripView.html:5458-5590): at rest = icon, title, start badge, outbox pill, description, telemetry capsule (moon/weather/timer/demo badge), SOS chip (always visible — safety), score ring, ⋯ menu, compact hint; on hover/focus-within = the summary chip row fades in (merged pills: when-pair, activity-dist-pair). Both share one grid cell; only opacity animates — no layout shift. Touch always shows chips; reduced-motion transition:none.
+Trip Designer (TripDesignerView.html:3100-3243): at rest = title, subtitle, completion ring, sticky deploy CTA, quick-actions, status strip, compact hint; on hover/focus-within = the chip row fades in over a reserved 22px row. Touch always shows chips.
+Assessment: a good idea, well-implemented — identity + live state + safety + score + actions always visible; secondary summary chips hover-revealed. The SOS chip is deliberately always-visible (:1006-1010). Keyboard/touch/reduced-motion covered. Recommendation: leave as is.
+Validation (combined)
+node scripts/ai-validate.mjs <changed file/dir> (real path required).
+npm test — designer suite (TripDesignerView.tests.js, 200 groups) + Active Trip suites (ActiveTripView.tests.js 217 groups + .3phase + Export) + JournalFullWidget/print-export suites. Write each PR's regression test before its fix.
+npm run audit:i18n-parity (en+es for every new dict key) — note it does not catch hardcoded strings, so AT-D1 needs a dedicated test.
+npm run lint + npm run audit:console (only console.warn/error allowed; use Logger).
+npm run check:mirror-pairs + npm run build if either *.html is touched.
+npm run audit:window-namespace (J10 removal touches the global allowlist baseline).
+npm run audit:uikit (Phase D density work + Phase E/F a11y).
+Accessibility re-check: TD S1–S3, M1–M2; AT U1–U4, the two-CTA pre-deploy hero, Phase D expand/collapse.
+Open questions (implementation-time)
+AT-D1 scope: localize only the wxCta + two empty/error strings, or sweep the whole file for remaining hardcoded user-facing strings in the same pass? (Recommend the sweep.)
+AT-A1 sequencing: extract the confirmation state machine first (highest cohesion) or the hero hydration (largest surface)? (Recommend the state machine.)
+TD in-progress safety net: persist across sessions or only survive tab-close? (The disabled auto-save was a deliberate "fresh start" request — confirm the boundary.)
+TD stop reordering: drag-and-drop or discrete up/down buttons? (Buttons are the accessible default.)
+C5: is the journal tripName user-editable, or only seeded from the draft? (Grep found no journal-side editor — likely seed-only, making C5 a rename-after-seed edge case.)
+J9 fix scope: keep two entry points (widget button + full-panel button) sharing one serializer, or collapse to one button? (Recommend shared serializer, keep both entry points.)

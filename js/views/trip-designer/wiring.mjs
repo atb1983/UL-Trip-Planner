@@ -247,7 +247,14 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           draft[_tdSk + 'Name'] = state[_tdSk + 'Name'] || '';
           draft[_tdSk + 'PointType'] = state[_tdSk + 'PointType'] || '';
         }
-        window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+        // Track local save success so we can fail honestly (TD-D1): if
+        // setItem throws (quota exceeded, private mode) we must not flip
+        // to deployed and must tell the user.
+        var _tdLocalSaveOk = false;
+        try {
+          window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+          _tdLocalSaveOk = true;
+        } catch (_) { /* quota / storage failure — flagged below */ }
         // Phase 136 — persist trip to MongoDB for cross-device sync. Offline
         // (offline-app proposal §3.2): queue the save in the durable outbox
         // so it uploads when the connection returns instead of silently
@@ -259,8 +266,16 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           : (typeof navigator === 'undefined' || navigator.onLine !== false);
         var _tdOfflineSave = false;
         var _tdQuotaSave = false;
+        var _tdServerFailed = false;
         if (_tdOnline) {
-          try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
+          // Surface server-RPC failure honestly (TD-D1): the .catch(function(){})
+          // below used to swallow it. Track the failure so the toast can say
+          // so, but never block on it — the local draft is the critical path.
+          if (window.API && typeof window.API.rpc === 'function') {
+            window.API.rpc('saveTripDraft', 'active', draft).catch(function () {
+              _tdServerFailed = true;
+            });
+          }
           // Keep the per-user scoped cache's getTripDraft copy FRESH so a
           // fresh device can render the trip offline (offline-app §4.2).
           // AppCache.put embeds the active user-scope hash in the key
@@ -289,7 +304,19 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         }
       } catch (_) { /* quota exceeded — non-critical */ }
     }
-    // Show success toast if available.
+    // Show honest toast (TD-D1): the local save is the critical path — if
+    // it failed the trip did NOT persist and we must not flip to deployed.
+    if (!_tdLocalSaveOk) {
+      if (typeof window !== 'undefined' && window.globalShowToast &&
+          typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(tdResolveBadgeText('designer.save.storageFailed',
+            'Not saved — storage full. Free up space and try again.'), 'error');
+        } catch (_) {}
+      }
+      return; // do NOT flip to deployed — nothing was saved
+    }
+    // Show success / status toast if available.
     if (typeof window !== 'undefined' && window.globalShowToast &&
         typeof window.globalShowToast === 'function') {
       try {
@@ -312,6 +339,12 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // user is never misled into thinking it synced.
           window.globalShowToast(tdResolveBadgeText('designer.save.offline',
             'Saved on this device — will upload when you reconnect'), 'info');
+        } else if (_tdServerFailed) {
+          // Server sync failed but local save succeeded (TD-D1): the trip
+          // is on this device but did not reach the server. Distinct copy
+          // so the user is never misled into thinking it synced.
+          window.globalShowToast(tdResolveBadgeText('designer.save.serverFailed',
+            'Saved locally, but your trip could not sync to the server. It will upload when you reconnect.'), 'warning');
         } else {
           var deployMsg = tdResolveBadgeText('designer.deploy.toast',
             'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
