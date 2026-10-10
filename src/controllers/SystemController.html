@@ -591,6 +591,15 @@
   window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
 
   function globalCreateConfetti() {
+    // Accessibility gate (AGENTS.md §5.2): the burst is decorative motion, so a
+    // user who asked for reduced motion gets none. Guarded at the ONE owner of
+    // the burst, so every caller (trip start/finish, the completed-tab
+    // celebration, preferences previews) inherits the same rule instead of
+    // remembering it.
+    try {
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    } catch (_) { /* matchMedia unavailable — the burst is decorative either way */ }
     const container = document.getElementById('confetti-container');
     if (!container) return;
     for (let i = 0; i < 50; i++) {

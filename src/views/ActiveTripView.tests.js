@@ -6576,6 +6576,88 @@ tester.group('Group 24-D2 — deploy stays on the Trail step (activetrip panel, 
   tester.assert(cs && cs.tripState === 'active', 'deploy still flips the trip state to active');
 });
 
+// ─── Group 24-D2b: the trip's big moments make a sound (master plan §A) ──────
+// Start/finish play the fanfare + fire the confetti burst through ONE seam, and
+// an overdue trip gets ONE attention sound however many UI updates run. The
+// sounds belong to NotificationCenter (the AudioContext owner) and the burst to
+// SystemController's globalCreateConfetti, so the harnesses here are spies: what
+// this group pins is the WIRING at the choke points.
+tester.group('Group 24-D2b — start/finish celebrate, and an overdue trip warns once (master plan §A)', function () {
+  function makeMoment() {
+    const w = makeDefaultSandboxWindow();
+    const banner = {
+      style: {}, textContent: '',
+      removeAttribute() {}, setAttribute() {},
+    };
+    w.__document__ = {
+      getElementById: function () { return { querySelector: function () { return null; } }; },
+      querySelector: function () { return null; },
+    };
+    const sb = runOrchestratorInSandbox(w);
+    const sounds = [];
+    let bursts = 0;
+    sb.window.NotificationCenter = { playSound: function (type) { sounds.push(type); return true; } };
+    sb.window.globalCreateConfetti = function () { bursts++; };
+    sb.window.globalShowPanel = function () {};
+    sb.window.globalUpdateTripUI = function () {};
+    sb.window.globalShowToast = function () {};
+    // The hero banner's canvas: the overdue pass reads + fills this element.
+    const canvas = {
+      querySelector: function (sel) {
+        return sel === '#at-ov-hero-deprecated' ? banner : { textContent: '' };
+      },
+    };
+    return { sb: sb, sounds: sounds, bursts: function () { return bursts; }, canvas: canvas };
+  }
+
+  // (a) START TRIP → fanfare + confetti, through the deploy choke point.
+  const a = makeMoment();
+  a.sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  a.sb.window.globalDeployMission();
+  tester.assert(a.sounds.indexOf('fanfare') !== -1,
+    'starting the trip plays the fanfare (got ' + JSON.stringify(a.sounds) + ')');
+  tester.assert(a.bursts() === 1, 'and fires the confetti burst once (got ' + a.bursts() + ')');
+
+  // (b) FINISH TRIP → the same celebration, after the teardown.
+  const b = makeMoment();
+  b.sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  b.sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() - 86400000).toISOString(), durationDays: 1,
+  }));
+  b.sb.window.globalFinishMission();
+  tester.assert(b.sounds.indexOf('fanfare') !== -1,
+    'finishing the trip plays the fanfare (got ' + JSON.stringify(b.sounds) + ')');
+  tester.assert(b.bursts() === 1, 'and celebrates once (got ' + b.bursts() + ')');
+
+  // (c) OVERDUE → ONE warning, however many UI updates re-run the banner pass.
+  const c = makeMoment();
+  c.sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  c.sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike',
+    startDate: new Date(Date.now() - 3 * 86400000).toISOString(), durationDays: 1,
+  }));
+  tester.assert(c.sb.atActiveTripOverdue() === true, 'precondition: the seeded trip is overdue');
+  c.sb.atUpdateDeprecatedBanner(c.canvas);
+  c.sb.atUpdateDeprecatedBanner(c.canvas);
+  c.sb.atUpdateDeprecatedBanner(c.canvas);
+  tester.assert(c.sounds.filter(function (s) { return s === 'warning'; }).length === 1,
+    'three overdue banner passes play the warning ONCE (got ' + JSON.stringify(c.sounds) + ')');
+  tester.assert(c.bursts() === 0, 'and an overdue trip is not a celebration (no confetti)');
+
+  // (d) The seam is best-effort: missing effects owners must not throw.
+  const d = makeMoment();
+  d.sb.window.NotificationCenter = null;
+  d.sb.window.globalCreateConfetti = undefined;
+  let threw = false;
+  try { d.sb.atPlaySound('fanfare'); d.sb.atCelebrateTrip(); } catch (_) { threw = true; }
+  tester.assert(!threw, 'no sound owner / no confetti owner is a silent no-op, not an error');
+  tester.assert(d.sb.atPlaySound('fanfare') === false,
+    'the sound seam answers false when nothing can play');
+});
+
 // ─── Group 24-D3: live trip → FINISH TRIP CTA in the deploy row + Started chip ──
 // Production contract (journal is a TOOL, never a gate — user request): a
 // live trip shows FINISH TRIP & VIEW SUMMARY directly; the purple LOG MY
