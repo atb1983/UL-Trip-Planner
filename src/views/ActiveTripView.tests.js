@@ -10315,18 +10315,19 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'summary click from Brief is forward-locked (never opens the summary panel)');
   sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
-  // User request (2026-10): the finished step's card is the DEDICATED Trip
-  // Summary (`slot-debrief-at` → DebriefWidget, which owns no plugin and reads
-  // the archived trip) — it leads Focus, and the detailed journal recap follows
-  // it for users who keep the journal plugin on. The step used to render the
-  // journal recap as its ONLY card, which left the finished Focus section empty
-  // whenever the journal plugin was disabled (user report).
-  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.indexOf('slot-journal-at') !== -1 && sf.length === 2,
-    'summary step: the Trip Summary card + the journal recap are the Focus cards (got ' + JSON.stringify(sf) + ')');
-  tester.assert(sf[0] === 'slot-debrief-at',
-    'summary step: the dedicated Trip Summary LEADS Focus (the step never depends on the journal card)');
-  tester.assert(slots['slot-debrief-at'].style.display !== 'none',
-    'summary step: the Trip Summary card is visible although the template ships it hidden');
+  // User request (2026-10): the finished step's card IS the Trip Summary —
+  // `slot-journal-at` mounted with `mode:'summary'`, which renders the
+  // `jf-card journal-full-widget jf-summary-view` markup — and it renders
+  // whether or not the journal plugin is enabled (the card is a read-only recap
+  // of the trip on screen, not the journaling tool). The separate Trip Summary
+  // ov-card (`slot-debrief-at` → DebriefWidget) is retired from this step: ONE
+  // recap, not two cards stating the same thing.
+  tester.assert(sf.length === 1 && sf[0] === 'slot-journal-at',
+    'summary step: the trip summary card is the only Focus card (got ' + JSON.stringify(sf) + ')');
+  tester.assert(slots['slot-journal-at'].style.display !== 'none',
+    'summary step: the summary slot is visible (nothing may blank the step\u2019s required card)');
+  tester.assert(slots['slot-debrief-at'].style.display === 'none',
+    'summary step: the retired Trip Summary ov-card never renders on the step');
   // User request: the debrief state is a POST-TRIP recap — every other
   // widget leaves the summary step (no planning widgets, no GearPack/Notes
   // cards under Everything Else).
@@ -10336,9 +10337,12 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
       'summary step: ' + id + ' display:none (only the recap cards render)');
   });
   tester.assert(secIds().indexOf('slot-journal-at') === -1,
-    'summary step: journal slot is NOT in the secondary grid (it owns Focus)');
-  tester.assert(slots['slot-journal-at'].style.display !== 'none',
-    'summary step: journal recap slot visible in Focus (journal plugin on in this harness)');
+    'summary step: summary slot is NOT in the secondary grid (it owns Focus)');
+  // The retired ov-card slot is still a movable slot, so the demote pass may
+  // park it in the secondary grid — parked HIDDEN, which is what matters: the
+  // step must not render it anywhere.
+  tester.assert(slots['slot-debrief-at'].style.display === 'none',
+    'summary step: the retired ov-card slot stays hidden wherever the layout parks it');
 
   // START step: tapping the start stepper chip navigates to the activetrip
   // panel without launching or showing a dialog — the trip only starts when
@@ -10519,49 +10523,66 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   }
 
   // (a) The reported configuration: finished trip, journal plugin OFF. The
-  //     dedicated summary card must be visible and own the Focus grid, and the
-  //     journal recap must NOT be mounted (the surface belongs to the plugin).
+  //     trip summary card is the step's card, so it must be VISIBLE, own the
+  //     Focus grid, and be MOUNTED — the plugin flag no longer decides whether
+  //     the finished step has a recap at all.
   var off = stateFor({ journalPlugin: false });
-  tester.assert(off.w.slots['slot-debrief-at'].style.display !== 'none',
-    'journal plugin off: the finished step still shows the Trip Summary card');
-  tester.assert(off.w.focusGrid._children[0] && off.w.focusGrid._children[0].id === 'slot-debrief-at',
-    'journal plugin off: the Trip Summary card leads the focus grid (got '
+  tester.assert(off.w.slots['slot-journal-at'].style.display !== 'none',
+    'journal plugin off: the finished step still shows the trip summary card');
+  tester.assert(off.w.focusGrid._children[0] && off.w.focusGrid._children[0].id === 'slot-journal-at',
+    'journal plugin off: the summary card leads the focus grid (got '
       + JSON.stringify(off.w.focusGrid._children.map(function (s) { return s.id; })) + ')');
-  var otherVisible = off.w.focusGrid._children.filter(function (s) { return s.id !== 'slot-debrief-at' && s.style.display !== 'none'; });
+  var otherVisible = off.w.focusGrid._children.filter(function (s) { return s.id !== 'slot-journal-at' && s.style.display !== 'none'; });
   tester.assert(otherVisible.length === 0,
     'journal plugin off: every other focus slot is hidden — the finished step shows the summary card only (got '
       + JSON.stringify(otherVisible.map(function (s) { return s.id; })) + ')');
-  tester.assert(off.recapMounts.length === 0,
-    'journal plugin off: no journal recap is mounted into the finished step');
+  tester.assert(off.recapMounts[0] === 'full',
+    'journal plugin off: the summary card IS mounted (the recap is not the journal tool\u2019s surface any more, got '
+      + JSON.stringify(off.recapMounts) + ')');
+  tester.assert(off.w.slots['slot-debrief-at'].style.display === 'none',
+    'journal plugin off: the retired Trip Summary ov-card is not part of the step');
 
-  // (b) Same trip, journal plugin ON → the detailed recap follows the summary.
+  // (b) Same trip, journal plugin ON → the SAME card, mounted once.
   var on = stateFor({});
-  tester.assert(on.recapMounts[0] === 'full',
-    'journal plugin on: the FULL journal recap is mounted into the finished step (got ' + JSON.stringify(on.recapMounts) + ')');
+  tester.assert(on.recapMounts[0] === 'full' && on.recapMounts.length === 1,
+    'journal plugin on: the summary card is mounted exactly once (got ' + JSON.stringify(on.recapMounts) + ')');
   tester.assert(on.w.slots['slot-journal-at'].style.display !== 'none',
-    'journal plugin on: the recap slot stays visible next to the summary card');
+    'journal plugin on: the summary slot stays visible');
 
   // (c) A stale hide toggle from the live steps (⋯ → Hide widget writes
-  //     td_widget_visibility) must not blank the step — the summary card is
-  //     required, the journal recap is not.
-  var stale = stateFor({ visibility: { 'slot-debrief-at': false, 'slot-journal-at': false } });
-  tester.assert(stale.w.slots['slot-debrief-at'].style.display !== 'none',
-    'stale hide toggle: the required Trip Summary card is still shown');
-  tester.assert(stale.w.slots['slot-journal-at'].style.display === 'none',
-    'stale hide toggle: the OPTIONAL recap card still honours the user hide (the rule is not weakened for ordinary slots)');
+  //     td_widget_visibility) must not blank the step — the summary card the
+  //     step declares is required; an ordinary slot still honours the hide.
+  var stale = stateFor({ journalPlugin: false, visibility: { 'slot-journal-at': false } });
+  tester.assert(stale.w.slots['slot-journal-at'].style.display !== 'none',
+    'stale hide toggle: the required summary card is still shown');
+  // The opposite pin is the state that would resurrect the RETIRED card: a
+  // Customize → show on a live step writes `td_widget_visibility[slot] = true`,
+  // and an explicit `true` outranks a step's hidden list — so the retired
+  // ov-card is force-hidden by its own rule rather than by the step list.
+  var pinned = stateFor({ visibility: { 'slot-debrief-at': true } });
+  tester.assert(pinned.w.slots['slot-debrief-at'].style.display === 'none',
+    'a pinned (Customize → show) ov-card still never renders on the finished step');
+  var hiddenTimer = stateFor({ visibility: { 'slot-timer-at': false } }, 'ontrail');
+  tester.assert(hiddenTimer.w.slots['slot-timer-at'].style.display === 'none',
+    'an ordinary slot still honours the user hide (the rule is not weakened for every slot)');
+  var shownTimer = stateFor({}, 'ontrail');
+  tester.assert(shownTimer.w.slots['slot-timer-at'].style.display !== 'none',
+    '…and that same slot is visible without the hide — so the assertion above measures the hide');
 
   // (d) The arrange pass runs AFTER the widget profile mounts (it is what left
   //     the slot hidden in the report), so the same guarantees must hold there.
-  var arranged = stateFor({ journalPlugin: false, visibility: { 'slot-debrief-at': false } });
+  var arranged = stateFor({ journalPlugin: false, visibility: { 'slot-journal-at': false } });
   arranged.w.sandbox.window.globalArrangeActiveTripWidgets('summary');
-  tester.assert(arranged.w.slots['slot-debrief-at'].style.display !== 'none',
-    'arrange pass: the required Trip Summary card survives the visibility/order pass');
+  tester.assert(arranged.w.slots['slot-journal-at'].style.display !== 'none',
+    'arrange pass: the required summary card survives the visibility/order pass');
 
-  // (e) Live steps keep the existing rule — the debrief slot stays hidden on
-  //     the pre-deploy/live steps unless the user explicitly enabled it.
+  // (e) Live steps keep the existing rule — the recap slot (and the retired
+  //     ov-card slot) stay hidden on the pre-deploy/live steps.
   var live = stateFor({}, 'ontrail');
+  tester.assert(live.w.slots['slot-journal-at'].style.display === 'none',
+    'live step: the recap slot stays hidden (required-slot rule is scoped to the finished step)');
   tester.assert(live.w.slots['slot-debrief-at'].style.display === 'none',
-    'live step: the template-hidden Trip Summary card stays hidden (required-slot rule is scoped to the finished step)');
+    'live step: the template-hidden Trip Summary ov-card stays hidden');
 
   // (f) The card's own mount is grid-independent: if the widget profile did not
   //     mount it (no registry in this harness mirrors a lazily-mounted widget),
@@ -10569,14 +10590,14 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   //     empty tile on the one step that exists to show a recap is the bug.
   var fallback = buildWorld({ journalPlugin: false });
   var directMounts = [];
-  fallback.sandbox.window.mountDebriefWidget = function (slotEl) {
+  fallback.sandbox.window.mountJournalFull = function (slotEl) {
     directMounts.push('summary');
-    slotEl.innerHTML = '<div class="ov-card widget">Trip Summary</div>';
+    slotEl.innerHTML = '<div class="jf-card journal-full-widget jf-summary-view">Trip Summary</div>';
   };
   fallback.sandbox.window.atApplyStepWidgetLayout(fallback.canvas, 'summary');
   tester.assert(directMounts.length === 1,
-    'the finished step mounts the Trip Summary card itself when the profile did not (got ' + directMounts.length + ')');
-  tester.assert(fallback.slots['slot-debrief-at'].innerHTML.indexOf('Trip Summary') !== -1,
+    'the finished step mounts the summary card itself when the profile did not (got ' + directMounts.length + ')');
+  tester.assert(fallback.slots['slot-journal-at'].innerHTML.indexOf('jf-summary-view') !== -1,
     'the direct mount lands in the required slot');
 
   // …and it does NOT re-mount over a card that is already there (the seam is a
@@ -10584,9 +10605,9 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   // first pass mounted and leaves it alone. The mock slot reports its child the
   // way a real slot does — non-empty innerHTML means the card is in it.
   var secondPassMounts = 0;
-  fallback.sandbox.window.mountDebriefWidget = function () { secondPassMounts++; };
-  fallback.slots['slot-debrief-at'].querySelector = function (sel) {
-    return sel === ':scope > .widget' && this.innerHTML ? { className: 'ov-card widget' } : null;
+  fallback.sandbox.window.mountJournalFull = function () { secondPassMounts++; };
+  fallback.slots['slot-journal-at'].querySelector = function (sel) {
+    return sel === ':scope > .jf-card' && this.innerHTML ? { className: 'jf-card' } : null;
   };
   fallback.sandbox.window.atApplyStepWidgetLayout(fallback.canvas, 'summary');
   tester.assert(secondPassMounts === 0,
