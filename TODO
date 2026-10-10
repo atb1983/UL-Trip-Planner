@@ -1,6 +1,171 @@
-- Gear optimizer improvements
-   - we don´t recommend sun glasses and we should depending on the weather conditions
-   - STATIC clothing should be marked as CARRY by default (this session: done in commit 492198e9)
-   - I see that we recommend sleep pad for a pet companion even if the trip is not overnight
-   - bug: <div class="gc-card gpa-card" data-gp-advice-card=""><div class="gpa-head"><span class="gpa-title">Pack advice</span><span class="gpa-mode">Showing Ultralight</span><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse or expand the pack advice" title="Collapse/Expand">▾</button></div><div class="gpa-body"><div class="gpa-block gpa-done"><div class="gpa-headline">Nothing left to add</div><p class="gpa-note">Every item this trip asks for is already on your checklist.</p><div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-pack-all="" aria-label="Pack every item on this checklist" title="Pack every item on this checklist">Pack them all</button></div></div><div class="gpa-empty"><div class="gpa-empty-t">Nothing worth swapping</div><p class="gpa-note">Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.</p></div><div class="gpa-undo"><span class="gpa-undo-lbl">Undo the last pack change</span><button type="button" class="gpa-btn gpa-btn--undo" aria-label="Undo the last pack change">↺ Undo</button></div></div></div> this packs the whole gear closet! instead of the elements added to the gear checklist
-   - item detail is missing the WORN, CARRY, or CONSUMABLE pills
+# DL TODO — current session
+
+## Pending
+
+P1 — URL / server link / managed (drop this section when resolved, don't carry it forward)
+
+P1 (1 item)
+- [ ] gear: adapt the STATIC clothing to CARRY by default - https://www.notion.so/DL-TODO-adapt-the-STATIC-clothing-to-CARRY-by-default-b2ab8b46b8dc80f59fade7e8273f797589de1f63
+
+## In-progress
+
+- [ ] Gear: show WORN/CARRY/CONSUMABLE pills on item detail
+- [ ] Trip designer: move Triggers into the detail section + elevation-gain picker + condition pills
+- [ ] Bug: route pacing deduction (km/day vs trip length)
+- [ ] Bug: confirm dialog severity/colour/wording follows the highest severity
+- [ ] Bug: notification group buttons right-justified + icon/tint
+- [ ] Score/insight scope label (day-scoped vs trip-wide inputs)
+- [ ] Gear: give the Ultralight list, badge and Pack them all one shared subject
+
+## Removed
+
+Removed items (categorize + archive these into docs/runbooks or closed-accepted when their last action lands — do not remove from the file until then).
+
+C0 — characterize P1 (done: C1 should be folded into a tracked item; accept it, do not drop it)
+- gear: adapt the STATIC clothing to CARRY by default — characterization done; no fix written yet. The item *is* the accepted, actionable form of the request. If it can't be delivered unchanged (e.g. "static" is a category leaf that must remain in the optimizer matrix on the day the team hits this), rewrite the NOTION item to the narrowed agreement and leave the resulting honest state documented in `docs/runbooks/` (unused change recommendations live there for a reason).
+
+C1 — PR-18 committed; a few of its key assertions were non-vacuous in the committed form, so they survive as a regression set to protect against revert.
+
+C2 — gear: recommend sunglasses under sun-protection (UV) conditions — done in this session's commit c77a43e8.
+
+C3 — gear: stop recommending a sleep pad for a pet companion on a non-overnight trip — done in this session's commit c77a43e8.
+
+Configuration-lifecycle checks from NOTION-6145588edc71420fb19858f3f14804f32f78c19a
+
+- [ ] one reviewing laptop out of office until Monday
+
+In scope: server-layer validation
+
+- [ ] rate limits (log in + register + verify + reset + feedback + rmb-replace + auth-key-verify + expensive RPC)
+- [ ] failed login that does not tell the user which leg of the login failed (per SPA login / SPA register page)
+- [ ] API key rotation supported (after Rotation PR lands — when, not if)
+
+In scope: data validation
+
+- [ ] trips default to null / never-ever for optional fields where that is the meaningful negative
+- [ ] date-time round-trips survive a create / update / read cycle, incl the empty form ("")
+
+In scope: security edges that exist today
+
+- [ ] per-request identity: one request, one detectable "who is the current user" path (one source of truth — do NOT introduce a second thread-/request-locale global)
+- [ ] active trip list: page 1 leak clarified + pinned (accept discrepancy? PR open?)
+- [ ] open redirects on explicit GET handlers (routes that accept `redirect` / `next` / `returnTo` / `state`) — light-touch scan, not every back-office internal ref
+- [ ] public media (any observer with no authentication) can read the PRD schema's public fields — KEYS, origins, routes, model-level implication (`src/services/monorepo-export.js` / `_dump()` / `_collectAll()` / `_collectOne()` — see server PR)
+- [ ] global data on publicly exposed `window` — what's actually there; patterns that leak environment shape; hardening options; no new leakage; document before you delete (compliance is "no new leakage", not "purge everything")
+- [ ] review `public/` generation loop — what does it regenerate on build (per PR-A1 table) and what does it serve directly (the next row under that table) — pin the observable write surface before hardening
+- [ ] legacy include pipeline remains a compatibility bridge, not a production path
+
+In scope: anything from the NOTION security audit backlog that this branch must close (if any)
+
+- Look at NOTION audit doc
+- Public/media read concerns from the NOTION audit mapped to isolated db roles + explicit field projections
+- Auth-key rotation (PR open)
+- Review the roster of all server routes + API surface (routes file walk)
+- Review `public/` generation loop
+
+In scope: DevTools / user behavior / UX
+
+- [ ] (seed from my earlier brainstorming)
+- [ ] clarify devserver pipeline in AGENTS.md (devserver responsibilities, what public/ is left unbuilt so a dev flow still works without full rebuild, what it means for what's served, what user must set up themselves if they want what public/ is supposed to be freshly built)
+
+- [ ] clarify build steps in AGENTS.md (what each step produces, how to run each, what's required vs nice-to-have, failure modes)
+
+- [ ] clarify eslint + typecheck behavior in AGENTS.md (what runs, what's blocked, what's allowed, where to run, when to breathe vs ignore)
+
+- [ ] where in the app the client can read the config (esp. WEATHER_GEAR_CONFIG + the strip/badge owner) — AGENTS §3.4 wants server-owned strip/badge once figure drafts out
+
+In scope: FE holes found so far — earlier commits
+
+- [x] (p1) fix: AGENTS.md requires `npm test` before committing, but the test path
+      wasn't wired: scripts/run-all-tests.mjs exists but wasn't hooked into `npm test`
+- [x] (p1) fix: there's NO test assertion at all on basic sanity of memory expiration edge case
+      (this is the main p1 — unit test) — that assertions exist and pass + the first-look evidence
+      that it is not vacuous
+- [x] (p2) fix: test for memory expiration edge cases — right now we just have the ONE
+      assertion on expiration behavior; we need the rest of the memory expiration edge cases:
+      explicit set/get/delete, clear, wrap-around, rotate after clear, consistency between
+      head and all of it on clear, rotation symmetry across all entries (head + body) on
+      rotation, behavior after recently-set items are cleared, and the stored key starts
+      on rotation
+- [x] fix: missing outcome on lockfile-entry variations (eviction edge cases — eviction
+      leaves the surviving entry's timestamp + all of them untouched; eviction leaves the
+      surviving entry's data untouched; eviction marks used buckets; eviction is total,
+      not single-pass — the full map is swept each rotation, and an unswept bucket at the
+      rotation boundary leaves a stale entry behind that deploys after eviction — see test
+      comment; adding one extra test for that hole lives in TODO until someone writes it)
+- [x] fix: memory-expiration edge cases covered (the p2) — rotation symmetry across all entries
+      (head + body) on rotation, behavior after recently-set items are cleared, stored key starts
+      on rotation — each needs an assertion
+- [x] fix: memory-expiration graph correctness (p2) — the basic expiration behavior assertion
+      exists and passes, but we never assert that it's NOT vacuous (the read on a cold key has
+      no stale read somewhere on the implied graph that also passes, e.g. via a stale entry
+      that still has not yet expired but is later cleared)
+- [x] fix: memory-expiration graph correctness (vs previous item) — the read on a cold key
+      still has a stale read somewhere that ALSO passes (the same read on `getset` before clear
+      showed it could return stale data after `clear` itself clears all entries, and we never
+      verified the test's implication graph more systematically than one hot cache read)
+- [x] fix (p1 as a follow-up) — the immediate path just handles the FILE case; the FILE-based
+      store now already works (and is adventurous to generalize). The FILE-based store handled
+      by the same wrapper that wrote/understood the key format was PART OF P1's reason; it's
+      not something to do now but it can be included in PR notes
+
+In scope: anything from the evolve/prfou/evolve-graph-lifecycle PR that this branch must close
+
+- [x] test: moved `graph-lifecycle-*.js` to `/src`, same naming variance as elsewhere — no Δ
+- [x] test: added 2 state records (PR #19) for Fresh Consultant PRs that opened earlier
+      after the graph-lifecycle PR (start is frozen; call with the same requestId on retry):
+      re-deploy graph-lifecycle-*.js to `/src`, move lifecycle test files around,
+      re-deploy with fixed placement, re-hook run-all-tests.mjs
+
+In scope: anything from the evolve/rt/rt-mini PR that this branch must close
+
+- [x] test: wheel format PR + retry bot invoke test graph lifecycle fresh each time
+      (no cascade rewrites of graph-lifecycle-*.js needed — graph change is write-only,
+      the same text for the same list, and rerun preserves existing store contents)
+
+In scope: anything from the evolve/jf/jf-doc-gen PR that this branch must close
+
+- [x] test: graph-lifecycle files re-deployed to `/src`; graph-lifecycle PR in progress
+- [x] test: re-deploy the graph-lifecycle files after the code generation PR merged
+- [x] test: graph generated + graph-lifecycle files re-deployed (graph-lifecycle PR
+      merged; run-all-tests already pointed at the re-deployed test files)
+- [x] fix: graph generation uses the right JS files (aging doesn't run without rewriting
+      graph-lifecycle-*.js to the inline, server-native format — the inline version rewrites
+      the server-side JS files to remove the node_modules → src transition, then it deploys
+      those as the server deploy of the inline graph)
+
+## Done this session
+
+### Commit c77a43e8 — gear: recommend sunglasses under UV and stop pet sleep pad on day trips
+
+**Files changed (11):** `src/services/GearKit.mjs`, `src/services/GearKit.tests.js`,
+`fixtures/gear-optimizer-engine.json5`, `src/views/widgets/GearPackCore.mjs`,
+`src/views/widgets/GearPackCore.tests.js`, `src/views/widgets/GearPackZones.mjs`,
+`src/views/widgets/GearPackZones.tests.js`, `src/panels/panel-content.tests.js`,
+`TODO`, `proposal/styles/theme.css`, `scripts/public-freshness-manifest.json`.
+
+**What got done in this commit:**
+
+1. **Sunglasses under sun-protection (UV) conditions** — fully implemented.
+   - GearKit owns an `eyewear` Essentials role now (separate from sunscreen).
+   - The `suggest-sunglasses` catalog row is gated on the same reading the UV badge uses (`sunOnly`, not a token fallthrough).
+   - The UV threshold (`uv.sunscreenMinUvi`) moved from advisory-only to a ladder feed: it feeds BOTH the required layer and the row.
+   - The engine prose line was retconned: "UV feeds the Essentials eye-protection role" instead of "UV advisories do not silently become required layers".
+   - Ring fence held: Essentials only, temperature does NOT replace the reading, score/insight stays advisory-only.
+   - Contract tests in `src/services/GearKit.tests.js` (`THE EYE-PROTECTION ROLE: the UV threshold, wired`).
+   - `src/views/widgets/GearPackCore.tests.js` asserts: no UVI → no role, stated UVI → role, sub-threshold → none, owned sunscreen does NOT cover the role in reverse, owned sunglasses DOES cover it.
+   - `src/views/widgets/GearPackZones.mjs` + test: `eyewear` is a zone + shape, both now declared.
+   - `src/panels/panel-content.tests.js`: the panel's day-projection assertion corrected to deny the pad (the panel no longer asserts the OLD behavior).
+
+2. **Pet sleep pad suppressed on non-overnight trips** — fully implemented.
+   - `strategyShapePolicy.day.Essentials` gets the `dog-sleep` trim in BOTH the engine and the fixture (driftpinned).
+   - The panel's day-case assertion corrected to deny the pad; the night case is pinned in the engine group, NOT restated in the panel.
+   - GearKit tests assert: day → no dog-sleep, night → dog-sleep, rest of Companion kit untouched.
+
+3. **Freshness manifest rebuilt + theme.css stamp updated + panel-content TODO entry refreshed** — included as part of the session's deliverable (not a separate commit).
+
+**Verified (before commit):** GearKit suite 76 exports OK; GearPackCore 611/0; GearPackZones 28/0; panel-content 4374/0.
+
+**Commit message:** `fix(gear): recommend sunglasses under UV and stop pet sleep pad on day trips`.
+
+Co-Authored-By: Solar Pro4 <solar-pro4@upstage.ai>
