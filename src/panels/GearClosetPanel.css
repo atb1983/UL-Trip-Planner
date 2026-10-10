@@ -958,6 +958,7 @@
   align-items: center;
   gap: 8px;
   vertical-align: middle;
+  border-bottom: none;
 }
 /* The Item/Mode column absorbs the row's free width (user request: the
    name cell should fit the whole available width). width:100% on the
