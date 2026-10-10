@@ -239,6 +239,10 @@ The `es` parameter is unreachable on every path. Its one call site is `_jfTT('Yo
 
 Both write only the **active day** and title the file with the raw day key (`':: ' + activeDayKey` → ":: D0"), so a five-day trip exported as text silently contains one day and a zero-based key the user has never seen. They also disagree on content: the widget's includes a Hazards block, the full panel's does not. Since the full panel is the surface that also owns the PDF export, the two text paths should collapse into one shared serializer — the PDF payload already proves the data is available for all days.
 
+**Fixed** (2026-10-10) in `JournalFullWidget`, the surface that owns both text downloads (the editor and the Edit Journal modal): one all-days serializer renders every day the journal holds, humanized day headings plus the `Sat 19` date pill, hazards included, and every day's notes/moments/tags. It reads the same day source, name and start resolver as the PDF payload (`_jfJournalDaySource`), so text and PDF cannot disagree about which days exist. The download is named from the trip's own name and its day date range (`journal-sierra-high-route-2026-07-14-to-2026-07-16.txt`) through the new `JournalService.dayDateISO`; an unnamed trip gets `journal.txt` and an empty journal says so instead of downloading an empty shell.
+
+`JournalWidget._exportJournalText` (the inline per-day Edit Log card) still writes its own single-day body; it is a different, deliberately narrow affordance, and it keeps the Hazards block the full panel's old copy lacked.
+
 ### J10 — the PDF RPCs are stubs presented as a feature
 
 `exportJournalOnlyPdf` and `exportMissionPdf` are in the RPC allowlist and schemas (`server/rpc-schemas.js:276`) with precise tuple validation, and the domain handler returns a Phase-32 no-op envelope. **No caller remains** — `PrintExport` replaced them — so the allowlist entry, the schema and the handler branch are three places that describe a capability the product does not have.
@@ -250,9 +254,11 @@ Both write only the **active day** and title the file with the raw day key (`'::
 ### Consistent
 
 - Key ownership: the journal owns `td_active_trip_journal`; AT owns `td_active_trip_journal_notes`; the split is deliberate and documented.
-- The AT's hero chip reads the journal through the canonical service (`atJournalCompletionPct:9902` → `JournalService.readJournalState`).
+- The AT's hero chip reads the journal through the canonical service: ONE read (`_atJournalRead` → `JournalService.readJournalState`) supplies both the entry count and the completion % (`journalCompletion`), so its two halves can never describe different records (2026-10-10).
+- The archived title agrees with the hero: `atComposeArchiveEntry` prefers the live draft's own `tripName` and treats the journal's `tripName` as a fallback, so a trip the user named is never renamed by the journal snapshot (2026-10-10).
 - Trip identity comes from the canonical draft key `td_shell_designer_draft` (`_readTripDraftForJournal:214`), the same key the designer and AT write.
 - The archive is composed before teardown and embeds `days`, `quickNotes`, hazards/advisories, lunar phase and the pitch snapshot, so Trip History / Trip Details / the PDF always have the journal.
+- `atBuildExportReport` hands the plain-report fallback the FULL structured journal through the journal widget's own payload bridge (`_jfJournalPdfPayload`), with the quick notes alongside, so the fallback carries the same days (moments, notes, ratings) the composed pack does.
 - Freshness: `JournalService` fetches the forecast **once** per hydration and indexes per day (`_journalDailyForecast`), so mapping N days never fires N provider calls.
 
 ### Not consistent
@@ -261,16 +267,15 @@ Both write only the **active day** and title the file with the raw day key (`'::
 
 | Surface | Function | Denominator | Includes |
 |---|---|---|---|
-| Dashboard widget TOC | inline `done` per section at each render site (`:1021-1029`, `:1529`) | 10 (gated sections removed from the DOM) | per-site ad-hoc predicates |
-| Full panel | `_evaluateSectionsStatus:170` | **7–10** (plugin-filtered) | actual min/max temp, plannedWeight, protein/foodKg/hydrationNotes; **no title** |
-| Active Trip hero chip | `countSectionsNeedingAttention:468` | **hardcoded 10** | title; ignores actual min/max temp, plannedWeight, protein/foodKg/hydrationNotes |
+| Dashboard widget TOC | inline `done` per section at each render site (`:1021-1029`, `:1529`) | 10 (gated sections removed from the DOM) | per-site ad-hoc predicates — the widget renders its own per-section state from the same `JOURNAL_SECTIONS` model |
+| Full panel | `_evaluateSectionsStatus:170` | **7–10** (plugin-filtered) | delegates to `JournalService.sectionStatusForDay` |
+| Active Trip hero chip | **fixed** — `atJournalCompletionPct` | plugin-filtered | delegates to `JournalService.journalCompletion` |
 
-Two visible consequences:
+The two visible consequences are **fixed** (2026-10-10): the AT hero chip now calls the canonical `JournalService.journalCompletion` with the same plugin predicate the panel uses, so the chip and the panel badge agree; and because the denominator is the plugin-filtered section list rather than a literal 10, a trip with the pitch plugin off can reach 100% in the chip exactly as the panel does.
 
-1. The full panel badge (`status.completedCount + '/' + status.total + ' logged'`, `:1959`) and the AT chip percentage are computed from different rule sets, so the same day reports two different states of completeness on two screens the user can have open at once.
-2. Because the AT divides by a hardcoded **10** while the panel's denominator shrinks with the plugin set, **a trip with the pitch plugin off can never reach 100% in the AT hero chip** — the panel would say "9/9 logged" while the chip caps below 100%.
+The count half of the chip was a second, separate source — the quick-notes list under `td_active_trip_journal_notes` — so the chip could read "3 moments · 5%": three entries the completion model had never seen (audit class C1). Both halves now come from ONE read of the structured journal (`_atJournalRead`), and the % is withheld when the count had to fall back to the day-less quick notes, so the chip never claims a completion number for a record those notes are not part of.
 
-The AT's own comment calls `countSectionsNeedingAttention` a "mirror" of the panel's count. It is not; it is a different rule set with a fixed denominator.
+The AT's own comment called `countSectionsNeedingAttention` a "mirror" of the panel's count. It was not — that was a different rule set with a fixed denominator, which is what the fix above removed.
 
 **J7 — a finished trip is never persisted to the server.**
 
@@ -316,7 +321,7 @@ Neither is a live regression — both are reachable, and the legacy wizard still
 | **J6** | A third private i18n dictionary, invisible to the canonical dict and tooling | i18n | Open — J4 made it *work*; unifying it into the canonical dict is follow-up |
 | **J7** | Four dead `TripLogsRepository` (sync) reads; `trip_logs` has no live writer or reader — trip history is localStorage-only | **Persistence gap** | Open — needs the product decision (see §11.5) |
 | **J8** | `JournalView.html` is a parallel journal on a different key and model; `journalRepo` a third store | Legacy fork | Open — deferred |
-| **J9** | Both text exports cover only the active day and disagree on hazards; titles use raw `D0` keys | Export | Open — deferred |
+| **J9** | Both text exports cover only the active day and disagree on hazards; titles use raw `D0` keys | Export | **Fixed** — one all-days serializer in the full panel, hazards included, trip+range filename; see §13 |
 | **J10** | `exportJournalOnlyPdf` / `exportMissionPdf` are allowlisted RPC stubs with no caller | Dead surface | **Fixed** — the three descriptions were removed together, see §13 |
 | **J11** | `td_trips` / `td_trip_logs` / `td_past_trips` are read by five consumers and written by nothing | Dead keys | Open — blocked on J8 |
 | **J12** | `sec1Toc…sec10Toc` key names contradict render order (`sec3Toc` renders first); a second hardcoded `keyMap` in `_journalApplyEditorTweaks` | Naming hazard | Partly fixed — the TOC now derives order from the model; the dict key names and the `_journalApplyEditorTweaks` map remain |
@@ -405,16 +410,21 @@ PR-A8, and that block's prose counts its own stubs. Removing two lines from it
 would rewrite a legacy comment block for no behavioural gain; they are recorded
 here as the only remaining mentions.
 
-### J9 remains open
+### J9 fixed (2026-10-10)
 
-The two text serializers (`JournalWidget._exportJournalText`,
-`JournalFullWidget._exportJournalTextFull`) are untouched: they still export the
-active day only, they still disagree on the Hazards block, and the file is still
-titled with the raw zero-based day key (`":: D0"`). The work is understood —
-one shared all-days serializer in `JournalService` (the module both surfaces
-already resolve through `window.JournalService`), hazards included, day headings
-humanized the way `_dayLabel` already does it — but it was not started in this
-pass, so nothing about the export behaviour has changed.
+`JournalFullWidget._exportJournalTextFull` is now the one all-days serializer
+behind both of that surface's text downloads. It renders every journal day (not
+the one the user happens to be viewing), humanizes the day headings through the
+existing `_jfJournalDayTitle` + `_jfDayDateMeta` seams, keeps the Hazards block,
+and groups the days under one trip header. The download filename comes from the
+trip's own name and its day date range, and `JournalService.dayDateISO` was
+added beside `dayDateLabel` so the range is the one date implementation the day
+nav already uses.
+
+`JournalWidget._exportJournalText` (the inline Edit Log card in the summary
+view) still writes a single-day body. That surface is a day-scoped card, so
+collapsing it into the same export would delete an affordance rather than
+unify one; the shared all-days behaviour lives where both text downloads live.
 
 ---
 
