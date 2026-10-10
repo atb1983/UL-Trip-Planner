@@ -5483,6 +5483,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.outbox.pending': 'Pending upload',
     'designer.action.nextStepsHint': 'Next step: brief the weather and confirm the forecast',
     'designer.action.updateAndContinue': '📝 UPDATE AND CONTINUE TRIP',
+    // Trip Designer side-panel disclosure: the collapse button's accessible
+    // name + tooltip, the expand tab's, and the expand tab's visible label.
+    'designer.side.collapse': 'Collapse sidebar',
+    'designer.side.expand': 'Expand sidebar',
+    'designer.side.previewTab': 'Preview',
     'designer.cond.title': 'Conditions',
     'designer.env.demo.action.apiKey': 'Add API key',
     'designer.env.demo.action.pluginOff': 'Enable plugin',
@@ -11735,6 +11740,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.outbox.pending': 'Pendiente de subir',
     'designer.action.nextStepsHint': 'Siguiente paso: revisar el tiempo y confirmar el pronóstico',
     'designer.action.updateAndContinue': '📝 ACTUALIZAR Y CONTINUAR VIAJE',
+    // Trip Designer side-panel disclosure (par de claves designer.side.*)
+    'designer.side.collapse': 'Contraer barra lateral',
+    'designer.side.expand': 'Expandir barra lateral',
+    'designer.side.previewTab': 'Vista previa',
     'designer.cond.title': 'Condiciones',
     'designer.env.demo.action.apiKey': 'Añadir API key',
     'designer.env.demo.action.pluginOff': 'Activar complemento',

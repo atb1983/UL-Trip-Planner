@@ -18322,6 +18322,82 @@ async function runTests() {
         'the icon is still the first child of the applied chip, ahead of the name');
     });
 
+  // ── PR-17: the sidebar disclosure is ONE named region with TWO labelled
+  //    controls. The gap was a11y, not layout: the toggle worked but the region
+  //    was anonymous (no id, no aria-controls), its copy was hard-coded English
+  //    in BOTH the markup and the mount (so a locale switch was clobbered on
+  //    mount and on every toggle), and the 28px control was an UNDOCUMENTED
+  //    exception to the 44px touch floor.
+  await tester.group('sidebar disclosure — one named region, two labelled controls (PR-17)', (t) => {
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+
+    // 1. The region the controls own is named, and both controls point at it.
+    //    aria-controls is what lets a screen reader say WHAT a button collapsed;
+    //    without it the toggle is an anonymous expand/collapse.
+    t.assert(/<aside class="td-canvas-side" id="td-canvas-side"/.test(mjsSrc),
+      'the side panel carries id="td-canvas-side" (the region both controls own)');
+    const collapseBtn = /<button[^>]*id="td-side-collapse-btn"[^>]*>/.exec(mjsSrc);
+    t.assert(!!collapseBtn, 'the collapse button is in the template');
+    const collapseTag = collapseBtn ? collapseBtn[0] : '';
+    const expandTab = /<button[^>]*id="td-side-expand-tab"[^>]*>/.exec(mjsSrc);
+    t.assert(!!expandTab, 'the expand tab is in the template');
+    const expandTag = expandTab ? expandTab[0] : '';
+    t.assert(/aria-controls="td-canvas-side"/.test(collapseTag),
+      'the collapse button names the region it hides (aria-controls)');
+    t.assert(/aria-controls="td-canvas-side"/.test(expandTag),
+      'the expand tab names the same region (aria-controls)');
+    // The state channel stays on the control, and the shipped states are honest:
+    // the expand tab only exists while the panel is down.
+    t.assert(/aria-expanded="true"/.test(collapseTag), 'the collapse button ships expanded');
+    t.assert(/aria-expanded="false"/.test(expandTag), 'the expand tab ships collapsed (its own state)');
+
+    // 2. Both labels resolve from the dict, not hard-coded English.
+    t.assert(/data-i18n-aria-label="designer\.side\.collapse"/.test(collapseTag) &&
+      /data-i18n-title="designer\.side\.collapse"/.test(collapseTag),
+      'the collapse button\u2019s name + tooltip resolve through designer.side.collapse');
+    t.assert(/data-i18n-aria-label="designer\.side\.expand"/.test(expandTag) &&
+      /data-i18n-title="designer\.side\.expand"/.test(expandTag),
+      'the expand tab\u2019s name + tooltip resolve through designer.side.expand');
+    // The visible "Preview" label is its OWN i18n node: data-i18n on the button
+    // would rewrite the whole element as textContent and eat the arrow glyph.
+    t.assert(/<span data-i18n="designer\.side\.previewTab">Preview<\/span>/.test(mjsSrc),
+      'the visible Preview label is a dedicated i18n span (the arrow survives the walk)');
+
+    // 3. EN + ES both carry the three keys, so a locale switch reaches the toggle.
+    ['designer.side.collapse', 'designer.side.expand', 'designer.side.previewTab'].forEach(function (key) {
+      const hits = dictSrc.split("'" + key + "'").length - 1;
+      t.assert(hits === 2, key + ' has an EN and an ES entry (got ' + hits + ')');
+    });
+    t.assert(/'designer\.side\.collapse': 'Contraer barra lateral'/.test(dictSrc),
+      'the Spanish copy is real Spanish, not the English value copied over');
+
+    // 4. The mount owns STATE only — it must not overwrite the dict copy with a
+    //    hard-coded English string (that clobbered the translation on mount and
+    //    on every toggle). 
+    t.assert(!/setAttribute\('title',\s*collapsed \? 'Expand sidebar' : 'Collapse sidebar'\)/.test(mountSrc),
+      'mount no longer writes a hard-coded sidebar title (the dict owns the copy)');
+    t.assert(/collapseBtn\.setAttribute\('aria-expanded', collapsed \? 'false' : 'true'\)/.test(mountSrc),
+      'mount still drives aria-expanded (the state channel)');
+    t.assert(/td_designer_side_collapsed/.test(mountSrc),
+      'the collapsed state still persists under td_designer_side_collapsed');
+
+    // 5. The 28px control is a DOCUMENTED exception, and the rule that hides it
+    //    on narrow layouts is what justifies it (it is never a touch target).
+    const btnAt = htmlSrc.indexOf('  .td-side-collapse-btn {');
+    t.assert(btnAt !== -1, 'the collapse button rule exists');
+    const beforeRule = htmlSrc.slice(Math.max(0, btnAt - 900), btnAt);
+    t.assert(/44px touch minimum/.test(beforeRule) && /documented exception/.test(beforeRule),
+      'the dense-desktop exception is documented above the 28px rule');
+    t.assert(/@media \(max-width: 1180px\)[\s\S]*?\.td-side-collapse-btn,\s*\.td-side-expand-tab \{ display: none !important; \}/.test(htmlSrc),
+      'the \u22641180px layout hides both controls (so 28px is never a touch target)');
+
+    // Non-vacuity: the assertions above look for markers that are EASY to spot in
+    // the actual source, so prove the regexes are not matching an empty tag — a
+    // degenerate `<>` would satisfy "[^>]*" but not these two.
+    t.assert(/class="td-side-collapse-btn"/.test(collapseTag) && /id="td-side-collapse-btn"/.test(collapseTag),
+      'the collapse tag resolved to the real element (not an empty match)');
+  });
+
   return tester.report();
 }
 

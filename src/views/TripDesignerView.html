@@ -2438,6 +2438,15 @@
      right edge, mirroring where the column ends — the expand tab that
      replaces it is also pinned right, so collapse/expand stay in place
      instead of jumping across the workspace. */
+  /* 28px, NOT the 44px touch minimum, and this is the documented exception
+     (AGENTS §5.2): the control is DESKTOP-ONLY pointer chrome. Below 1180px
+     this rule's media query sets `display: none !important` (both it and the
+     expand tab), so it is never a touch target — the narrow layout stacks the
+     side panel inline and needs no toggle. No user is asked to hit it with a
+     finger, so the dense-rail exception applies instead of the 44px floor.
+     Do NOT "fix" this to 44px without also removing the ≤1180px hide: an
+     always-visible 44px button would then push the panel's sticky header
+     out of line on desktop. */
   .td-side-collapse-btn {
     position: absolute;
     top: 0;
