@@ -221,14 +221,16 @@ self.addEventListener('sync', (event) => {
 // provider pending — see audit doc PR-TF.19). Titles/bodies come from
 // server-side alert producers and are escaped by the renderer via
 // showNotification's structured options (never HTML).
+const NOTIFICATION_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%231d4ed8%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%3Cpath%20d%3D%22M40%2012L60%2052L22%2052Z%22%20fill%3D%22white%22%20opacity%3D%220.65%22%2F%3E%3Cpath%20d%3D%22M18%2024L38%2052L4%2052Z%22%20fill%3D%22white%22%2F%3E%3C/svg%3E';
+
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = (event.data && event.data.json()) || {}; } catch (_) {}
   const title = String(data.title || 'Trip Dialed').slice(0, 80);
   const options = {
     body: String(data.body || '').slice(0, 300),
-    icon: data.icon || '/img/icon-192.png',
-    badge: data.badge || '/img/icon-192.png',
+    icon: data.icon || NOTIFICATION_ICON,
+    badge: data.badge || NOTIFICATION_ICON,
     tag: String(data.tag || 'push').slice(0, 64),
     data: { url: String(data.url || '/').slice(0, 512) },
   };

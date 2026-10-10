@@ -522,20 +522,18 @@
   function _showBrowserNotification(title, body, opts) {
     opts = opts || {};
     var tag = opts.tag || '';
-    var icon = opts.icon || '';
+    var icon = opts.icon || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%231d4ed8%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%3Cpath%20d%3D%22M40%2012L60%2052L22%2052Z%22%20fill%3D%22white%22%20opacity%3D%220.65%22%2F%3E%3Cpath%20d%3D%22M18%2024L38%2052L4%2052Z%22%20fill%3D%22white%22%2F%3E%3C/svg%3E';
     function _fallback() {
-      var n = new Notification(title, { body: body });
+      var n = new Notification(title, { body: body, icon: icon });
       return Promise.resolve(!!n);
     }
     if (typeof navigator !== 'undefined' && navigator.serviceWorker
         && typeof navigator.serviceWorker.ready === 'object') {
       return navigator.serviceWorker.ready.then(function (reg) {
         if (reg && typeof reg.showNotification === 'function') {
-          var opt = { body: body };
+          var opt = { body: body, icon: icon };
           if (tag) opt.tag = tag;
-          if (icon) opt.icon = icon;
-          reg.showNotification(title, opt);
-          return true;
+          return reg.showNotification(title, opt).then(function () { return true; });
         }
         return _fallback();
       }).catch(function () { return _fallback(); });
