@@ -12044,6 +12044,67 @@ async function runTests() {
       'the bridge answers the checklist-progress pair (got ' + JSON.stringify(pair) + ')');
   });
 
+  await tester.group('gearPackChecklistProgress.packAll bridge (bulk Pack All covers the derived consumables)', (t) => {
+    // User report: "pack all, it doesn't include the consumables added
+    // automatically due to the hydration widget". A caller outside this module
+    // can only reach the pack through the bridge, and its per-name `setPacked`
+    // can only address the CHECKLIST — the three plan-derived rows (Water Carry /
+    // Food Rations / Electrolyte Tabs) are not IN it until they are packed, so a
+    // checklist-scoped bulk write left the rows the list DRAWS unpacked behind a
+    // button called Pack All. This is the seam that fixes it at the OWNER: the
+    // same `packAll` mutation the pack's own footer and the advice card call,
+    // over the checklist ∪ the plan-derived rows the list renders (AUTO).
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    t.assert(bridge && typeof bridge.packAll === 'function',
+      'GearPackWidget publishes the bulk packAll half of the bridge');
+    const res = bridge.packAll();
+    t.assert(res && res.changed === true,
+      'the bulk write returns the Core seam\u2019s own result (got ' + JSON.stringify(res) + ')');
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(stored.Tent === true, 'the checklist row is packed by the bulk action');
+    t.assert(stored['Water Carry 1.0L'] === true
+      && stored['Food Rations 0.28kg'] === true
+      && stored['Electrolyte Tabs x2'] === true,
+      'the hydration-derived consumables the list draws are packed too (got '
+        + JSON.stringify(Object.keys(stored)) + ')');
+    // The mutation is the FIRST write of these rows, so they must land as GHOSTS
+    // too — a checklist entry alone re-renders as a vanished row (the derived
+    // flag is what stops the ghost being drawn as a second NOT-IN-CLOSET row).
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!ghosts['Water Carry 1.0L'],
+      'a plan-derived row is never ghosted (a ghost would draw it twice)');
+
+    // MANUAL hands the list to the user, so a derived row that is not in the
+    // checklist is not on screen either — the bulk action stays checklist-scoped
+    // (the same render rule the mount applies).
+    const sbMan = buildSandbox({
+      storage: {
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMan.sandbox);
+    sbMan.sandbox.window.gearPackChecklistProgress.packAll();
+    const storedMan = JSON.parse(sbMan.storage['td_gear_checklist'] || '{}');
+    t.assert(storedMan.Tent === true && storedMan['Water Carry 1.0L'] === undefined,
+      'MANUAL mode keeps the bulk action to the checklist the user owns (got '
+        + JSON.stringify(Object.keys(storedMan)) + ')');
+
+    // Nothing to pack at all (MANUAL, empty checklist) answers `null` instead of
+    // falling through to the mutation\u2019s no-names branch, which packs the whole
+    // gear universe and reports `changed` over an empty list.
+    const sbNone = buildSandbox({ storage: { 'htfp_pack_mode': 'MANUAL' } });
+    vm.runInContext(stripEsm(mjsSrc), sbNone.sandbox);
+    t.assert(sbNone.sandbox.window.gearPackChecklistProgress.packAll() === null,
+      'an empty target list answers null (the caller never claims a pack that did not happen)');
+  });
+
   await tester.group('summary card survives secondary-grid mini collapse (widget-mini-preview present)', (t) => {
     // User report: gear pack was MISSING from the active trip's main canvas.
     // The AT canvas collapses secondary-grid widgets via
