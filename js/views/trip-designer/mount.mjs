@@ -269,7 +269,26 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
             }
           } catch (_) {}
         }
-      }, function () { /* user denied or unavailable — silent */ },
+      }, function () {
+        // Denied / unavailable / timed out. Failing SILENTLY left the user
+        // with an empty start point and no reason for it — the section simply
+        // stayed "Not set". Say so, and name the way out. The copy is the
+        // dashboard location prompt's own (existing keys, EN + ES), so this
+        // adds no new strings. Guarded twice on purpose: a late failure must
+        // not narrate over a start the user has since set, and a missing toast
+        // seam must not break the mount.
+        try {
+          var gpsState = tdGetState();
+          if (gpsState && gpsState.origin) return;
+          var denied = tdResolveBadgeText('dashboard.location.toast.errGeneral',
+            'Couldn\'t get your location.');
+          var manual = tdResolveBadgeText('designer.where.origin.empty', 'Set start point');
+          if (manual) denied = denied + ' \u2014 ' + manual;
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast(denied, 'warning');
+          }
+        } catch (_) { /* the note is best-effort; the field still works by hand */ }
+      },
       { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
     }
   }
@@ -648,6 +667,12 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
   if (canvasEl._tdGateHintTimer) {
     try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
     canvasEl._tdGateHintTimer = null;
+  }
+  // Release the gate hint's hover/focus pause listeners — they close over the
+  // torn-down canvas's nodes (same reason the timer above is cleared).
+  if (canvasEl._tdGateHintUnwire) {
+    try { canvasEl._tdGateHintUnwire(); } catch (_) {}
+    canvasEl._tdGateHintUnwire = null;
   }
   // Clear pending section-toggle settle timers — a stray scroll restore
   // must never fire against a torn-down view (or a different one).

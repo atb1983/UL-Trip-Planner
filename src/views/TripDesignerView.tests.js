@@ -1546,6 +1546,99 @@ async function runTests() {
       'a name-resolved start satisfies the gate (got: ' + hint4.textContent + ')');
   });
 
+  // Group 5d (PR-19) — Seam hygiene: a throwing state subscriber reaches the
+  // Logger instead of vanishing, the '👇 Start here' gate badge pauses its
+  // auto-dismiss while the user is engaged, and a denied/failed GPS read says
+  // so instead of leaving an empty start point unexplained.
+  await tester.group('PR-19 seams: listener errors logged, gate hint pauses, GPS failure announced', async (t) => {
+    // (a) The state store's emitter: one bad subscriber must not abort the
+    //     others, and must not be swallowed silently.
+    const sbStore = buildSandbox();
+    runDesigner(sbStore);
+    const logged = [];
+    sbStore.sandbox.window._Logger = {
+      error: function (msg, data) { logged.push({ msg: msg, data: data }); },
+    };
+    const store = sbStore.sandbox._createTdStateStore();
+    let goodCalls = 0;
+    store.onChange(function () { throw new Error('listener boom'); });
+    store.onChange(function () { goodCalls++; });
+    store.set('origin', 'Lone Pine, CA');
+    t.assert(goodCalls === 1,
+      'a throwing listener does not stop the others (got ' + goodCalls + ' good call(s))');
+    t.assert(logged.length === 1 && logged[0].msg === 'tdStateStore listener threw' &&
+      logged[0].data.index === 0 && /listener boom/.test(logged[0].data.error),
+      'the swallowed listener error is routed to the Logger (got ' + JSON.stringify(logged) + ')');
+    // Headless (no logger) must still emit, and a logger fault must not turn
+    // the emit into a throw.
+    delete sbStore.sandbox.window._Logger;
+    store.set('destination', 'Whitney Portal');
+    t.assert(goodCalls === 2,
+      'without a Logger the store still emits to every listener (got ' + goodCalls + ')');
+
+    // (b) Gate badge: hover and focus pause the auto-dismiss timer; leaving
+    //     re-arms it without counting as another show (the cap is per arm).
+    const sbGate = buildSandbox();
+    runDesigner(sbGate);
+    sbGate.sandbox.window.globalMountTripDesignerView(sbGate.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const hintNode = sbGate.canvas.querySelector('#td-gate-hint');
+    const bannerNode = sbGate.canvas.querySelector('#td-presets-banner');
+    t.assert(hintNode && hintNode._clickHandlers.mouseenter &&
+      hintNode._clickHandlers.focusin &&
+      bannerNode && bannerNode._clickHandlers.mouseenter && bannerNode._clickHandlers.focusin,
+      'the gate badge wires hover/focus pause listeners on the hint and the banner');
+    t.assert(sbGate.canvas._tdGateHintTimer !== null,
+      'a fresh arm starts with the dismiss timer running');
+    (hintNode._clickHandlers.mouseenter || []).forEach(function (fn) { fn({}); });
+    t.assert(sbGate.canvas._tdGateHintTimer === null,
+      'hovering the badge disarms the auto-dismiss timer (it cannot hide under the cursor)');
+    (hintNode._clickHandlers.mouseleave || []).forEach(function (fn) { fn({}); });
+    t.assert(sbGate.canvas._tdGateHintTimer !== null,
+      'leaving re-arms the timer for a still-live badge');
+    t.assert(sbGate.win.localStorage.getItem('td_designer_gate_hint_shown') === '1',
+      'a paused read is not another show (got ' +
+        sbGate.win.localStorage.getItem('td_designer_gate_hint_shown') + ')');
+    // A badge that is already gone must not come back when focus leaves.
+    (bannerNode._clickHandlers.focusin || []).forEach(function (fn) { fn({}); });
+    clearTimeout(sbGate.canvas._tdGateHintTimer);
+    sbGate.canvas._tdGateHintTimer = null;
+    hintNode.classList.add('td-gate-hint-out');
+    (bannerNode._clickHandlers.focusout || []).forEach(function (fn) { fn({}); });
+    t.assert(sbGate.canvas._tdGateHintTimer === null,
+      'a dismissed (or retired) badge is not resurrected by focus leaving');
+
+    // (c) GPS: the failure handler exists, and a denial/unavailable answer is
+    //     announced with the manual path instead of leaving the field blank
+    //     with no explanation.
+    const sbGps = buildSandbox();
+    const toasts = [];
+    const gpsCalls = {};
+    sbGps.sandbox.navigator = {
+      geolocation: {
+        getCurrentPosition: function (ok, err, opts) { gpsCalls.ok = ok; gpsCalls.err = err; gpsCalls.opts = opts; },
+      },
+    };
+    sbGps.sandbox.window.globalShowToast = function (msg, kind) { toasts.push({ msg: msg, kind: kind }); };
+    runDesigner(sbGps);
+    sbGps.sandbox.window.globalMountTripDesignerView(sbGps.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    t.assert(typeof gpsCalls.err === 'function',
+      'mount asks for a location AND registers a failure handler (no silent denial)');
+    if (typeof gpsCalls.err === 'function') {
+      gpsCalls.err({ code: 1, message: 'User denied Geolocation' });
+      t.assert(toasts.length === 1 && toasts[0].kind === 'warning' &&
+        toasts[0].msg.indexOf("Couldn't get your location") !== -1 &&
+        toasts[0].msg.indexOf('Set start point') !== -1,
+        'a denied/failed read is announced with the manual path (got ' + JSON.stringify(toasts) + ')');
+      // A late failure must not narrate over a start the user has since set.
+      sbGps.sandbox.window.__tripDesignerState.origin = 'Lone Pine, CA';
+      gpsCalls.err({ code: 2, message: 'timeout' });
+      t.assert(toasts.length === 1,
+        'a late failure stays quiet once a start point exists (got ' + toasts.length + ' toast(s))');
+    }
+  });
+
   // Group 6 — Activity / crew / forecast click wiring.
   await tester.group('activity + crew + forecast clicks update state + completion chips', (t) => {
     const i18n = minimalI18nDict();

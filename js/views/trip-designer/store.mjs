@@ -35,7 +35,28 @@ globalThis._createTdStateStore = function _createTdStateStore() {
     if (_emitting) return;
     _emitting = true;
     for (var i = 0; i < _listeners.length; i++) {
-      try { _listeners[i](_raw); } catch (_) { /* best-effort */ }
+      try {
+        _listeners[i](_raw);
+      } catch (err) {
+        // A throwing subscriber must not abort the remaining subscribers (or
+        // the setter that emitted), but it must not VANISH either: a listener
+        // that throws on every state change is invisible breakage, and the
+        // empty catch this replaced is what made it invisible. Route it to the
+        // approved Logger seam (src/utils/Logger.mjs publishes window._Logger)
+        // — guarded, because the store is also built headless (tests, a
+        // pre-shell mount) where no logger exists, and a logger fault must
+        // never mask the original throw.
+        try {
+          var log = (typeof globalThis !== 'undefined' && globalThis._Logger) ||
+            (typeof window !== 'undefined' && window._Logger);
+          if (log && typeof log.error === 'function') {
+            log.error('tdStateStore listener threw', {
+              index: i,
+              error: (err && err.message) || String(err)
+            });
+          }
+        } catch (_) { /* logging is best-effort */ }
+      }
     }
     _emitting = false;
   }
