@@ -5621,8 +5621,14 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
 // User request: Trip Prep is the highest-priority Focus widget on every
 // step where it renders — it leads each step's Focus list.
+// ONE owner per step: a slot that AT_STEP_SECONDARY_SLOTS demotes for this
+// step (the Gear Pack card on the pre-deploy / live steps) must not be listed
+// here as well. Step 3 of atApplyStepWidgetLayout skips Focus slots when it
+// orders the demoted ones, so a slot in both tables used to be decided by code
+// order rather than by either table — the Gear Pack card was Focus here and
+// Everything Else there on four steps, silently. Group 33-E pins the rule.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
   'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
@@ -5634,15 +5640,15 @@ var AT_STEP_FOCUS_SLOTS = {
   // User request (2026-09): the Waypoint Check-In card was merged into Trip
   // Route — one card owns the waypoint list AND the check-in action — so Trip
   // Route takes the Focus slot the check-in card held on the live steps.
-  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
+  'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-water-radar-at'],
-  'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at'],
+  'ontrail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-water-radar-at'],
+  'trail': ['slot-trip-dialer-at', 'slot-trip-route-at'],
   // User request (2026-09): on the finished Summary step the Focus section
   // shows the trip's RECAP. User request (2026-10): that recap is the Trip
   // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
@@ -5678,6 +5684,14 @@ function atSlotRequiredByStep(step, slotId) {
 }
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
+// A slot must never appear in a step's FOCUS and SECONDARY lists at once: each
+// step's Focus list is the authority for what it KEEPS, and this list only
+// ORDERS what the Focus list demoted (see step 3 of atApplyStepWidgetLayout,
+// which skips Focus slots). Listed here on purpose therefore also means "not in
+// that step's Focus list" — the Gear Pack card is a deliberate Everything-Else
+// card on the pre-deploy / live steps (gear is a tool, not an auto-advanced
+// roadmap step, so its canonical Focus layout belongs to the gear step the user
+// opens from the gear chip), while its template home is the Focus grid.
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
@@ -5985,9 +5999,19 @@ function atApplyStepWidgetLayout(canvas, step) {
     }
   }
 
-  // 3. Arrange Secondary Slots in designated scenario priority order
+  // 3. Arrange Secondary Slots in designated scenario priority order.
+  //    A slot the step keeps in Focus is NOT a secondary slot: steps 1–2 treat
+  //    the Focus list as the authority ("demote all non-focus movable slots"),
+  //    and this pass only ORDERS what they left in the grid, so it has to apply
+  //    the same rule. Re-appending a focus slot re-parents it out of the Focus
+  //    grid — which is how the Gear Pack card, listed in FOUR steps' Focus
+  //    lists AND in those steps' Everything-Else lists, ended up demoted and
+  //    collapsed by step 6. The two tables agree now (Group 33-E), and this
+  //    guard is what makes the Focus list the decider if they ever disagree
+  //    again.
   for (var si = 0; si < secondaryList.length; si++) {
     var sId = secondaryList[si];
+    if (focusList.indexOf(sId) !== -1) continue;
     var sSlot = canvas.querySelector('#' + sId);
     if (!sSlot) continue;
     secGrid.appendChild(sSlot);

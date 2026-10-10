@@ -10334,6 +10334,190 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
   tester.assert(slotState('slot-weather-at') === 'mini', 'summary step: the demoted cards stay one-line summaries');
 });
 
+// ─── Group 33-E: one owner per slot per step (Focus vs Everything Else) ──
+// The two step tables used to disagree: `slot-gearpack-at` sat in FOUR steps'
+// FOCUS lists AND in those same steps' SECONDARY lists. Step 3 of the layout
+// pass re-appends the secondary list to set the grid's ORDER, and re-appending
+// a Focus slot re-parents it into Everything Else — so which table won was
+// decided by code order rather than by either table, and step 6 then collapsed
+// the card. The design (docs/03-features/ACTIVE_TRIP_PR_ROADMAP.md Step 1 #7 /
+// Step 3 #2 / Step 4 #4, and the weather-step assertions earlier in this file)
+// keeps the Gear Pack card under Everything Else on every step except Gear
+// Packing, so the FOCUS entries were the stale half. Pinned as a data invariant
+// (no slot in both tables for one step) AND as the resulting layout.
+tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid', function () {
+  // The tables are read from the module under test rather than re-typed here:
+  // a hard-coded copy would agree with the bug it is meant to catch.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  function table(name) {
+    const at = src.indexOf('var ' + name + ' = {');
+    tester.assert(at !== -1, name + ' is declared (the table the layout reads)');
+    const body = src.slice(at, src.indexOf('\n};', at));
+    const out = {};
+    const re = /'([A-Za-z0-9-]+)':\s*\[([^\]]*)\]/g;
+    let m;
+    while ((m = re.exec(body))) {
+      out[m[1]] = m[2].split(',')
+        .map(function (s) { return s.trim().replace(/^'|'$/g, ''); })
+        .filter(Boolean);
+    }
+    return out;
+  }
+  const FOCUS = table('AT_STEP_FOCUS_SLOTS');
+  const SECONDARY = table('AT_STEP_SECONDARY_SLOTS');
+  const steps = Object.keys(FOCUS);
+  tester.assert(steps.length >= 4, 'the Focus table parsed its steps (got ' + steps.join(', ') + ')');
+  tester.assert(FOCUS['gear'] && FOCUS['gear'].indexOf('slot-gearpack-at') !== -1,
+    'the Gear Packing step keeps the Gear Pack card in Focus (its canonical layout)');
+  tester.assert(FOCUS['ontrail'] && SECONDARY['ontrail'] &&
+    FOCUS['ontrail'].indexOf('slot-gearpack-at') === -1 &&
+    SECONDARY['ontrail'].indexOf('slot-gearpack-at') !== -1,
+    'the live steps keep the Gear Pack card under Everything Else');
+
+  // 1. DATA INVARIANT — one owner per judgement. A step cannot both keep a
+  //    slot in Focus and demote it to Everything Else; which table won was
+  //    decided by code order, which is exactly how the Gear Pack card was
+  //    silently demoted on four steps.
+  steps.forEach(function (step) {
+    const both = FOCUS[step].filter(function (id) {
+      return (SECONDARY[step] || []).indexOf(id) !== -1;
+    });
+    tester.assert(both.length === 0,
+      step + ': no slot appears in the step\u2019s Focus AND Secondary tables (got ' + both.join(', ') + ')');
+  });
+
+  // 2. The layout's post-condition, per step, through the real pass.
+  function mkSlot(id) {
+    return {
+      id: id, parentNode: null, style: {},
+      _attrs: { 'data-widget': id.replace(/^slot-/, '').replace(/-at$/, '') },
+      getAttribute: function (n) { return this._attrs[n] != null ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      removeAttribute: function (n) { delete this._attrs[n]; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      addEventListener: function () {},
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < children.length; i++) if (children[i].id === m[1]) return children[i];
+        return null;
+      },
+    };
+  }
+  const TEMPLATE_IDS = [
+    'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
+    'slot-briefing-notes-at', 'slot-celestial-outlook-at',
+  ];
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const slotById = {};
+  TEMPLATE_IDS.forEach(function (id) {
+    const s = mkSlot(id);
+    slotById[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      return (m && slotById[m[1]]) ? slotById[m[1]] : null;
+    },
+  };
+  const sbWindow = makeDefaultSandboxWindow();
+  sbWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sb = runOrchestratorInSandbox(sbWindow);
+  function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
+  function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
+
+  ['weather', 'ontrail', 'summary'].forEach(function (step) {
+    sb.window.atApplyStepWidgetLayout(canvas, step);
+    const inTemplate = FOCUS[step].filter(function (id) { return !!slotById[id]; });
+    tester.assert(inTemplate.length > 0, step + ': the step has Focus slots in the template (got ' + inTemplate.join(', ') + ')');
+    inTemplate.forEach(function (id) {
+      tester.assert(focusIds().indexOf(id) !== -1,
+        step + ': Focus slot ' + id + ' is in the Focus grid (got ' + focusIds().join(', ') + ')');
+      tester.assert(secIds().indexOf(id) === -1,
+        step + ': Focus slot ' + id + ' is NOT demoted to Everything Else');
+      tester.assert(slotById[id].getAttribute('data-widget-state') !== 'mini',
+        step + ': Focus slot ' + id + ' is not a one-line summary');
+    });
+    // The other half of the rule: what the step demoted IS collapsed, so the
+    // fix above cannot have "fixed" the bug by opening everything.
+    const demoted = secIds().filter(function (id) {
+      return FOCUS[step].indexOf(id) === -1 && slotById[id].getAttribute('data-widget-state') === 'mini';
+    });
+    if (step !== 'summary') {
+      tester.assert(demoted.length > 0, step + ': the demoted cards are still one-line summaries');
+    }
+  });
+
+  // 3. The slot the two tables used to fight over, on the steps that carry the
+  //    demotion: the Gear Pack card is an Everything-Else card — collapsed to
+  //    its one-line summary, and NOT left sitting in Focus. Its template home
+  //    IS the Focus grid, so only this pass can put it there or keep it out,
+  //    which is what made the ambiguous table entry user-visible.
+  ['weather', 'ontrail'].forEach(function (step) {
+    sb.window.atApplyStepWidgetLayout(canvas, step);
+    tester.assert(focusIds().indexOf('slot-gearpack-at') === -1,
+      step + ': the Gear Pack card is NOT in the Focus grid (got ' + focusIds().join(', ') + ')');
+    tester.assert(secIds().indexOf('slot-gearpack-at') !== -1,
+      step + ': the Gear Pack card is an Everything-Else card');
+    tester.assert(slotById['slot-gearpack-at'].getAttribute('data-widget-state') === 'mini',
+      step + ': the Gear Pack card is a one-line summary');
+  });
+
+  // 4. The guard itself. With the tables agreeing (assertion 1) the skip never
+  //    fires in production, so it is exercised here by injecting the exact
+  //    contradiction it exists to catch: a slot the step KEEPS in Focus, listed
+  //    as secondary too. Before the guard the ordering pass re-parented it into
+  //    Everything Else (how the Gear Pack card was demoted); now the Focus list
+  //    decides, so a future duplicate cannot silently swing the layout again.
+  const secTable = sb.AT_STEP_SECONDARY_SLOTS || (sb.window && sb.window.AT_STEP_SECONDARY_SLOTS);
+  tester.assert(!!secTable && Array.isArray(secTable['ontrail']),
+    'the sandbox exposes the secondary table (so the guard can be exercised)');
+  if (secTable && Array.isArray(secTable['ontrail'])) {
+    secTable['ontrail'].push('slot-trip-route-at');
+    try {
+      sb.window.atApplyStepWidgetLayout(canvas, 'ontrail');
+      tester.assert(focusIds().indexOf('slot-trip-route-at') !== -1,
+        'a Focus slot with a duplicate Secondary entry stays in the Focus grid (got ' + focusIds().join(', ') + ')');
+      tester.assert(slotById['slot-trip-route-at'].getAttribute('data-widget-state') !== 'mini',
+        'and it is not collapsed to a one-line summary by the ordering pass');
+    } finally {
+      secTable['ontrail'].pop();
+    }
+  }
+});
+
 tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', function () {
   function mkSlot(id, name) {
     return {
