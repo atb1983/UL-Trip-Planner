@@ -59,30 +59,33 @@ Changes: _tdHandleCorruptDraft is the one shared handler (toast "Failed to load 
 Validation: draft.mjs :125-136 reads as the spec.
 Commit: fix(designer): unify corrupt-trip-draft handling across mount, edit, and resume (962ba347 area)
 Phase B — Consistency (storage / show / export)
-🔄 PR-5 — J9: one all-days text serializer for both text exports — NOT DONE
-Files: src/views/widgets/JournalFullWidget.mjs (:2928 _exportJournalTextFull).
-Status: _exportJournalTextFull EXISTS but is ACTIVE-DAY-ONLY — it takes activeDayKey and renders one day (":2928-2956 reads as one-day). The TODO wants ALL 5 days in one text export with a trip-title + date-range filename. Gap: no all-days serializer, no trip-title+range filename.
-Validation: not run — still needs implementation.
-Commit: fix(journal): export all journal days as text with a sensible filename (pending)
+✅ PR-5 — J9: one all-days text serializer for both text exports (done in dcbf6e3b)
+Files: src/views/widgets/JournalFullWidget.mjs (_exportJournalTextFull + _jfJournalTextDay + _jfJournalTextFilename), src/services/JournalService.mjs (dayDateISO).
+Session result: _exportJournalTextFull now renders EVERY day the journal holds (not the day being viewed) and both text export sites (the full editor and the Edit Journal modal) call it through one `_jfDownloadJournalText`. Day blocks are humanized (`── Day 1 · Tue 14`) through the existing `_jfJournalDayTitle` + `_jfDayDateMeta` seams; hazards are included; empty days are skipped (`_jfDayHasContent`); an all-empty journal says so instead of downloading an empty shell.
+Files/format decision: the file is named from the trip's own name plus its day date range — `journal-sierra-high-route-2026-07-14-to-2026-07-16.txt`; an unnamed trip gets `journal.txt`. The range comes from the new `JournalService.dayDateISO`, the machine-readable sibling of `dayDateLabel`, so the date arithmetic stays in one place.
+Also refactored: `_jfJournalDaySource` is the ONE resolver of {day map, trip name, trip start, ordered keys} shared by the text export and the PDF payload, so the two can never disagree about which days exist.
+Validation: JournalFullWidget.tests.js 323/0 (new group: all-days export + filenames + empty journal); JournalService.tests.js 19/0 (J9 dayDateISO case); eslint clean.
+Commit: fix(journal): export all journal days as text with a sensible filename (dcbf6e3b)
 ✅ PR-6 — J10: remove the dead PDF RPCs (done in 2f49fd78)
 Files: server/rpc/journal.js (:14 note), server/rpc-schemas.js (:304 note), rpc allowlist, window-namespace baseline.
 Changes: exportJournalOnlyPdf / exportMissionPdf removed from allowlist, schemas, and handler (handler returned {skipped:true}; no caller). Refactor commit deletes allowlist entries + schemas + handler together; tests assert the names are REJECTED.
 Validation: 2f49fd78 reads as the spec; window-namespace baseline clean.
 Commit: refactor(rpc): remove dead exportJournalOnlyPdf/exportMissionPdf RPCs (2f49fd78)
-🔄 PR-7 — C7: populate report.journal with the full structured journal — NOT DONE
-Files: src/views/ActiveTripView.mjs (:15262).
-Status: report.journal is set to atReadJournalNotes() (QUICK NOTES ONLY) at :15262 — `try { report.journal = atReadJournalNotes(); } catch (_) {}`. The TODO wants the FULL structured journal state (the _jfExportTripPackPdf payload) so the plain-report fallback contains all days' moments. Gap: report.journal is quick-notes-only.
-Validation: not run — still needs implementation.
-Commit: fix(active-trip): include the full structured journal in the export report (pending)
-⬜ PR-8 — C5 + C1: archive title + hero journal chip consistency
-Files: src/views/ActiveTripView.mjs (:13708 archive title; :10759,10788 hero chip).
-Changes: (C5) archive title prefers the live draft.tripName, falling back to jState.tripName only when absent; (C1) compute the hero journal chip count and % from the same source (the structured journal).
-Validation: test first — hero and Trip History show the same title; chip count and % agree.
-Commit: fix(active-trip): agree on trip title and journal chip across hero and archive
-⬜ PR-9 — Doc-rot: update JOURNAL_SURFACE_AUDIT + honest filename fallback
-Files: docs/03-features/JOURNAL_SURFACE_AUDIT.md (J3 row), src/views/widgets/JournalFullWidget.mjs (:1723).
-Changes: mark the J3 AT-chip row "fixed" (the code now uses JournalService.journalCompletion with plugin gates, :10783-10786); replace the hardcoded 'Sierra High Route' export-filename fallback with an honest one.
-Validation: doc review; no test.
+✅ PR-7 — C7: populate report.journal with the full structured journal (done in e4e480d6)
+Files: src/views/ActiveTripView.mjs (atBuildExportReport).
+Session result: `report.journal` is now the structured payload from the journal widget's own bridge (`_jfJournalPdfPayload`, read from the structured journal state or the canonical key), i.e. the same payload the composed trip pack builds — so the plain-report fallback carries every day's moments/notes through the same renderer. The quick notes ride alongside as `report.journal.quickNotes`; a missing bridge, an unreadable key or a throwing service all degrade to the previous quick-notes array instead of breaking the export.
+Validation: ActiveTripExport.tests.js 30/0 (new group: payload carried, quick notes kept, no-bridge and throwing-service fallbacks); the existing export-subject suite still green.
+Commit: fix(active-trip): include the full structured journal in the export report (e4e480d6)
+✅ PR-8 — C5 + C1: archive title + hero journal chip consistency (done in 45d134dc)
+Files: src/views/ActiveTripView.mjs (atComposeArchiveEntry, _atJournalRead/atJournalEntryCount/atJournalCompletionPct), tests.
+Session result: (C5) the journal embed's `tripName` no longer overrides the title — the live draft's user-typed name (`_liveUserName`) wins and the journal name is the fallback; the auto-generated placeholder still never counts as a name. (C1) the chip's count and % now come from ONE read of the structured journal (`_atJournalRead`), so "N moments · P%" always describes the same record; when the count falls back to the day-less quick notes the % is withheld rather than claimed.
+Validation: ActiveTripView.tests.js 2190 passed / 1 failed (the documented pre-existing Group 27 mock gap: `body.querySelector is not a function`); the new 41-E cases pin "1 moment · 50%" and the withheld-% case. ActiveTripExport.tests.js gains the C5 title group (draft name wins; journal name is the fallback; auto placeholder ignored).
+Commit: fix(active-trip): agree on trip title and journal chip across hero and archive (45d134dc)
+✅ PR-9 — Doc-rot: update JOURNAL_SURFACE_AUDIT + honest filename fallback (done in 7e8f09c1)
+Files: docs/03-features/JOURNAL_SURFACE_AUDIT.md, src/views/widgets/JournalFullWidget.mjs.
+Session result: the audit's J3 table row + consequences, the J9 section, the §13 "J9 remains open" note and the J9 defect-summary row now describe what actually shipped (canonical completeness model in the AT chip with one count/% read; one all-days text serializer with a trip+range filename). The summary hero's hardcoded 'Sierra High Route' fallback is replaced by the generic journal title in both locales (`_jfTT('Trip Journal', 'Diario del viaje')`).
+Validation: JournalFullWidget.tests.js new group — an unnamed trip is never titled with the made-up place (323/0); doc review.
+Commit: docs(journal): mark J3/J9 fixed and drop the hardcoded hero place name (7e8f09c1)
 Commit: docs(journal): mark J3 fixed and replace the Sierra High Route filename fallback
 Phase C — Surprise Me & quick presets: fully dynamic (TOP-PRIORITY FEATURE)
 Keep the archetype/mood skeletons; deepen every field with user data. Pack weight stays the archetype figure (a per-trip-type recommendation). See Part 5 for the full design.
@@ -332,3 +335,5 @@ J9 fix scope: keep two entry points (widget button + full-panel button) sharing 
    - we don´t recommend sun glasses and we should depending on the weather conditions
    - STATIC clothing should be marked as CARRY by default
    - I see that we recommend sleep pad for a pet companion even if the trip is not overnight
+   - bug: <div class="gc-card gpa-card" data-gp-advice-card=""><div class="gpa-head"><span class="gpa-title">Pack advice</span><span class="gpa-mode">Showing Ultralight</span><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Collapse or expand the pack advice" title="Collapse/Expand">▾</button></div><div class="gpa-body"><div class="gpa-block gpa-done"><div class="gpa-headline">Nothing left to add</div><p class="gpa-note">Every item this trip asks for is already on your checklist.</p><div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-pack-all="" aria-label="Pack every item on this checklist" title="Pack every item on this checklist">Pack them all</button></div></div><div class="gpa-empty"><div class="gpa-empty-t">Nothing worth swapping</div><p class="gpa-note">Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.</p></div><div class="gpa-undo"><span class="gpa-undo-lbl">Undo the last pack change</span><button type="button" class="gpa-btn gpa-btn--undo" data-gpa-undo="" aria-label="Undo the last pack change">↺ Undo</button></div></div></div> this packs the whole gear closet! instead of the elements added to the gear checklist
+   - 
