@@ -246,12 +246,26 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~1.7K.
-      charcountMax:   848_000, // raised 846K → 848K (2026-10, PR-15 glance-mode density dial);
+      charcountMax:   850_000, // raised 848K → 850K (2026-10, Trip Designer
+    // Details rework + honest hazard-dialog tone). Four new keys and the two
+    // reprocessed hazard-dialog sentences: designer.details.elevation,
+    // at.score.dialog.titleMild / toastMild and at.sidebar.previewTab (EN
+    // entry, which the earlier dict-parse fix had dropped) — 4 keys x 2
+    // locales plus two rewritten values. Measured 848,167 at the raise.
+    //
+    // The prior raise is recorded below because its reasoning is the reason
+    // for this one: the 846K cap was cleared by only 242 characters and "the
+    // previous raise's headroom was consumed by the very next feature again".
+    // That is the pattern this bound has always had — it catches a runaway
+    // insertion or an accidental dict reset (the two failures it was written
+    // for), and localization work legitimately consumes it. Rather than keep
+    // re-raising by 2K per feature and calling it headroom, the honest move is
+    // to raise once with real margin and to say so here.
+    //
+    // [superseded raise] 848_000 (2026-10, PR-15 glance-mode density dial);
     // the ⚙ Customize popover's new density switch needed its label and the
     // one-line hint that explains it (dashboard.customize.glance /
-    // dashboard.customize.glanceHint, 2 keys x 2 locales). Measured 846,242 at
-    // the raise, so the 846K cap was cleared by only 242 characters — the
-    // previous raise's headroom was consumed by the very next feature again.
+    // dashboard.customize.glanceHint, 2 keys x 2 locales).
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~1.8K.

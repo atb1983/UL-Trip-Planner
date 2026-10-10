@@ -17491,23 +17491,116 @@ async function runTests() {
     });
   });
 
+  await tester.group('Details section: elevation-gain picker + the gear checklist\'s condition pills', async (t) => {
+    const detailsSec = mjsSrc.slice(mjsSrc.indexOf('globalThis.DETAILS_TEMPLATE'));
+    const tdFile = function (name) {
+      return fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', name), 'utf8');
+    };
+    const triggersSrc = tdFile('triggers.mjs');
+    const formSrc = tdFile('form.mjs');
+    const flashSrc = tdFile('flash.mjs');
+    const miscSrc = tdFile('misc-utils.mjs');
+    const draftSrc = tdFile('draft.mjs');
+    const locationSrc = tdFile('location.mjs');
+    const popoverSrc = tdFile('popover.mjs');
+    const whenSrc = tdFile('when.mjs');
+
+    // ── (a) The third optional field, shaped exactly like the distance ──
+    t.assert(/id="td-elevation-pill"/.test(detailsSec) && /id="td-elevation-pill-val"/.test(detailsSec),
+      'the elevation pill lives in the Details grid beside the distance pill');
+    t.assert(/id="td-inline-elevation-picker"/.test(detailsSec) && /id="td-inline-elevation-host"/.test(detailsSec),
+      'it uses the same pill → popover pattern as the distance');
+    t.assert(/data-i18n-aria-label="designer\.details\.elevation"/.test(detailsSec),
+      'the popover label resolves through the dict, not a hardcoded string');
+
+    // ── (b) It writes the EXISTING `ascent` key, not a private one ──────
+    // The draft already carries `ascent` (wiring.mjs) and a calculated route
+    // already fills it (map.mjs). A second key would be a second climb for the
+    // same trip, and the route would silently win.
+    t.assert(/s2\.ascent = \(typeof m === 'number' && isFinite\(m\)\) \? m : 0;/.test(locationSrc),
+      'Confirm writes state.ascent in metres');
+    t.assert(/ascent: \(typeof state\.ascent === 'number'\) \? state\.ascent : 0,/.test(mjsSrc),
+      'the draft already carries ascent — the picker feeds the key, it does not add one');
+    t.assert(!/elevationGain|draft\.elevation\b/.test(mjsSrc),
+      'no second elevation key was invented alongside the existing ascent');
+
+    // ── (c) 0 m is a real answer, not the empty state ───────────────────
+    t.assert(/tdTripAscentLabel/.test(formSrc) && /typeof m !== 'number' || !isFinite\(m\) \|\| m < 0/.test(formSrc),
+      'the ascent label only treats a NEGATIVE / non-numeric value as unset');
+    t.assert(/state\.ascent\.draft/.test(mjsSrc) === false, 'no typo key slipped into the draft');
+    t.assert(/draft\.ascent === 'number' && isFinite\(draft\.ascent\) && draft\.ascent >= 0/.test(draftSrc),
+      'draft restore reads ascent with >= 0 (a flat trip is a real saved value)');
+    t.assert(/tdSetAscentValue/.test(draftSrc) && /tdSetAscentValue\(canvasEl, 0\)/.test(formSrc),
+      'a fresh trip clears the gain, so it cannot inherit the last one');
+
+    // ── (d) The two Details popovers are mutually exclusive ─────────────
+    // Both portal a position:fixed panel to <body>; two open at once would
+    // stack them over each other with no way to tell which is which.
+    t.assert(/tdCloseElevationPopover\(canvasEl\);/.test(popoverSrc),
+      'opening the distance popover closes the elevation one');
+    t.assert(/tdCloseDetailPopover\(canvasEl\);/.test(popoverSrc),
+      'opening the elevation popover closes the distance one');
+    t.assert(/#td-distance-pill, #td-elevation-pill/.test(whenSrc),
+      'both pills are in the outside-click keep-open allowlist (a stray click must not orphan a fixed panel)');
+    t.assert(/globalThis\._tdElevOverlay = \{ restore: null, anchorHandler: null \};/.test(mjsSrc),
+      'the elevation popover owns its OWN portal record (sharing one would let restoring one rip the other out)');
+
+    // ── (e) The condition pills come from the canonical owner ───────────
+    // The user asked for "the same triggers we will show in the gear
+    // checklist". A second copy of the thresholds here is exactly how the two
+    // surfaces would come to disagree about what counts as Cold.
+    t.assert(/id="td-detail-conditions"/.test(detailsSec), 'the strip container ships in the Details section');
+    t.assert(/GK\.triggerBadges\(/i.test(triggersSrc) && /GK\.triggerBadgesHtml\(badges, 'td-fc'\)/.test(triggersSrc),
+      'the strip renders through GearKit.triggerBadges / triggerBadgesHtml — the gear checklist\'s own owner');
+    // Scoped to the NEW strip function: triggers.mjs already carries rain/wind
+    // tag thresholds for the live-weather TRIGGER ROWS (a different feature),
+    // so a file-wide check would flag pre-existing code and go un-actionable.
+    const condFn = triggersSrc.slice(triggersSrc.indexOf('globalThis.tdRefreshDetailConditions'));
+    t.assert(!/tempHigh <|wind >=|rain >=|coldC|hotC/.test(condFn),
+      'no private threshold copy leaked into the new strip (it reads GearKit\'s)');
+    t.assert(/\.td-fc-pill\s*\{/.test(htmlSrc) && /\.td-fc-ico\s*\{/.test(htmlSrc),
+      'the .td-fc-* pill classes are styled (generated markup needs its rules)');
+    t.assert(/\.td-fc-strip:empty\s*\{\s*display: none;/.test(htmlSrc),
+      'an empty strip collapses rather than rendering an empty box');
+
+    // ── (f) One refresh pass owns all three surfaces ────────────────────
+    t.assert(/tdRefreshDetailConditions\(root, state\)/.test(flashSrc),
+      'the pill refresh pass also paints the condition strip (same state, same pass)');
+    t.assert(/tdRefreshDetailPillLabels\(canvasEl\)/.test(detailsSec) === false
+      && /tdSetAscentValue[\s\S]{0,200}tdRefreshDetailPillLabels\(canvasEl\)/.test(miscSrc),
+      'the elevation setter refreshes through the SAME pass as the distance');
+    // The old `if (!distPill) return` gate would have made the elevation pill
+    // depend on the distance pill existing — two unrelated fields coupled.
+    t.assert(!/var distPill = root\.querySelector\('#td-distance-pill-val'\);\s*\n\s*if \(!distPill\) return;/.test(flashSrc),
+      'the pass no longer returns early when the distance pill is absent');
+  });
+
   await tester.group('Trip Summary ✨ Triggers: the designer owns the quick list', async (t) => {
-    // ── (a) One home, in the Trip Summary card head ──────────────────────
-    // User request: move the ✨ Triggers control out of the Active Trip (where
-    // it existed twice: the Briefing head wrap + the widget-head injection)
-    // and into the Trip Designer. The sticky deploy bar is the natural home:
-    // the triggers answer "what is driving this trip" alongside the Create
-    // action, and the head keeps its layout with the label + actions.
-    t.assert(/<span class="td-triggers-wrap">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"[\s\S]*?<\/span>[\s\S]{0,200}?td-sticky-actions/.test(mjsSrc),
-      'the ✨ Triggers wrap rides the sticky deploy bar, left of the Reset/pin actions');
-    // …and it must LOOK that way. The head is space-between with three
-    // children, so the markup order alone parked the pill in the MIDDLE of the
-    // bar (user report: "justify right (so it falls to the left of the reset
-    // button)"). The auto margin is what makes the DOM order the visual order.
-    t.assert(/\.td-triggers-wrap\s*\{[^}]*margin-left:\s*auto/.test(htmlSrc),
-      'the wrap is justified RIGHT (margin-left: auto), so it lands immediately left of Reset');
+    // ── (a) One home, in the Details section ─────────────────────────────
+    // User request (original): move the ✨ Triggers control out of the Active
+    // Trip (where it existed twice) and into the Trip Designer.
+    // User request (this pass): it then moved AGAIN — out of the sticky deploy
+    // bar and into the Details section, beside the optional numbers it
+    // describes. On the bar it sat in the trailing edge competing with Reset;
+    // the Details section is where "what is driving this trip" belongs, next to
+    // the distance, the climb and the condition pills.
+    const detailsSec = mjsSrc.slice(mjsSrc.indexOf('globalThis.DETAILS_TEMPLATE'));
+    t.assert(/class="td-details-group td-details-triggers">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"/.test(detailsSec),
+      'the ✨ Triggers control lives in the Details section');
+    t.assert(!/td-sticky-deploy[\s\S]{0,400}id="td-triggers-btn"/.test(mjsSrc),
+      'the sticky deploy bar no longer carries the Triggers control (it would compete with Reset)');
+    // The popover is still absolutely placed against .td-triggers-wrap, so the
+    // wrap keeps `position: relative` — only the ANCHOR moved, not the overlay.
+    t.assert(/\.td-triggers-wrap\s*\{[^}]*position:\s*relative/.test(htmlSrc),
+      'the popover anchor (position: relative on the wrap) survives the move');
+    // In its new home the wrap is a row of its own, so the bar's
+    // justify-right margin is neutralised — keeping it would fling the button
+    // to the far edge of the section, away from the pills it describes.
+    t.assert(/\.td-details-triggers \.td-triggers-wrap\s*\{[^}]*margin-left:\s*0/.test(htmlSrc),
+      'the bar layout\'s justify-right margin is neutralised in the Details row');
+    // The deploy bar keeps its own two-child space-between (label + actions).
     t.assert(/\.td-sticky-head\s*\{[^}]*justify-content:\s*space-between/.test(htmlSrc),
-      'the head is still space-between (the label stays left, which is the free space the auto margin takes)');
+      'the head is still space-between (the label stays left, the actions right)');
     t.assert(/id="td-triggers-btn"[^>]*data-i18n="designer\.triggers\.btn"/.test(mjsSrc),
       'the button label is dictionary copy (designer.triggers.btn), never a hardcoded string');
     t.assert(/id="td-triggers-btn"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(mjsSrc),

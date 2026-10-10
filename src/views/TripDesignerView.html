@@ -8005,6 +8005,98 @@
       min-width: 0;
     }
 
+    /* Elevation gain is the THIRD optional field, so the grid is 3-up on a
+       wide canvas and wraps to 1-up on the narrow breakpoint below. `1fr 1fr`
+       with a third child would have left the ⛰️ pill alone on its own row at
+       half width; `repeat(auto-fit, minmax(180px, 1fr))` fills whatever row
+       it lands on instead. */
+    @media (min-width: 720px) {
+      .td-details-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* The ✨ Triggers row: the control now lives here rather than on the
+       sticky deploy bar (user request), so it gets its own full-width row
+       under the number fields. The wrap keeps `position: relative` (the
+       popover anchors to it) but drops the `margin-left: auto` the bar layout
+       needed to justify it right — in a full-width row that margin would push
+       the button off to the far edge of the section, miles from the pills it
+       describes. */
+    .td-details-triggers {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* The UL_ICONS mountain SVG rides the existing pill-icon box. `1em` so it
+       scales with the pill's font-size rather than needing its own size here. */
+    .td-detail-pill-ico > svg.ul-ico-svg {
+      width: 1em;
+      height: 1em;
+      display: block;
+    }
+
+    .td-detail-pill-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .td-details-triggers .td-triggers-wrap {
+      margin-left: 0;
+    }
+
+    /* The condition pills the gear checklist's forecast strip shows, rendered
+       from the same GearKit owner. The pill classes are the designer's
+       `.td-fc-*` mirror of the gear pack's `.gp-fc-*`, driven by
+       `GearKit.triggerBadgesHtml(badges, 'td-fc')` — the markup is generated,
+       so these rules are the only place the two surfaces could have drifted
+       apart. Tints arrive as inline background/border from the badge colour. */
+    .td-fc-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .td-fc-strip:empty {
+      display: none;
+    }
+
+    .td-fc-pill {
+      flex: 0 1 auto;
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--td-text-secondary, #94a3b8);
+    }
+
+    .td-fc-ico {
+      font-size: 12px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .td-fc-l {
+      color: var(--td-text-tertiary, #64748b);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .td-fc-v {
+      color: var(--td-text-secondary, #cbd5e1);
+    }
+
     .td-details-group:last-child {
       margin-bottom: 0;
     }

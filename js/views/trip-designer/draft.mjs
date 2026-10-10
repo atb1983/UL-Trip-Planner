@@ -529,10 +529,18 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     tdRestoreDuration(canvasEl, draft, draft.durationDays);
   }
 
-  // Details — distance + trip name + notes.
+  // Details — distance + elevation gain + trip name + notes.
   if (typeof draft.distance === 'number' && draft.distance > 0) {
     st.distance = draft.distance;
     tdSetDistanceValue(canvasEl, st.distance);
+  }
+  // Elevation gain (user request): restored from the SAME `ascent` key a
+  // routed trip fills, so an edited trip keeps one climb rather than a typed
+  // copy sitting beside the routed one. `>= 0` rather than `> 0` because 0 m is
+  // a real answer for a flat walk.
+  if (typeof draft.ascent === 'number' && isFinite(draft.ascent) && draft.ascent >= 0) {
+    st.ascent = draft.ascent;
+    if (typeof tdSetAscentValue === 'function') tdSetAscentValue(canvasEl, draft.ascent);
   }
   // Name + its provenance flag, together (tdRestoreTripName) — a restored
   // USER name must not be read as an autofill placeholder, or the route this

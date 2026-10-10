@@ -145,12 +145,61 @@ globalThis.tdCloseAllInlinePopovers = function tdCloseAllInlinePopovers(canvasEl
   if (!canvasEl) return;
   tdCloseInlineRangePicker(canvasEl);
   tdCloseDetailPopover(canvasEl);
+  tdCloseElevationPopover(canvasEl);
+};
+
+/* ── Elevation popover (the Details section's ⛰️ gain pill) ──────────────
+   The distance popover's twin, line for line: own overlay record, own mount /
+   seed pair, own pill. The two are MUTUALLY EXCLUSIVE with each other and with
+   the 📐 range pill — one popover at a time is a modal-behaviour rule the
+   designer already enforces, and two Details pills that could both be open at
+   once would each portal a fixed-position panel over the other. */
+globalThis.tdAnchorElevationPopover = function tdAnchorElevationPopover(canvasEl) {
+  tdAnchorPopoverOver(canvasEl, '#td-inline-elevation-picker', '#td-elevation-pill', _tdElevOverlay);
+};;
+
+globalThis.tdRestoreElevationPopover = function tdRestoreElevationPopover() {
+  tdRestoreOverlayPopover(_tdElevOverlay);
+};;
+
+globalThis.tdCloseElevationPopover = function tdCloseElevationPopover(canvasEl) {
+  if (!canvasEl) return;
+  // Restore FIRST so the canvas lookups below can find the popover again.
+  tdRestoreElevationPopover();
+  tdSetInlineHostVisible(canvasEl, '#td-inline-elevation-picker', false);
+  var pill = canvasEl.querySelector('#td-elevation-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
+};;
+
+globalThis.tdOpenElevationPopover = function tdOpenElevationPopover(canvasEl) {
+  if (!canvasEl) return;
+  tdCloseInlineRangePicker(canvasEl);
+  tdCloseDetailPopover(canvasEl);
+  tdMountInlineElevationPicker(canvasEl);
+  tdSeedInlineElevationPicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-elevation-picker', true);
+  var pill = canvasEl.querySelector('#td-elevation-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
+  // Focus while the popover is still inside the canvas, THEN portal it to
+  // <body> — a post-portal canvas lookup for focus would miss it.
+  tdFocusIntoPopover(canvasEl, '#td-inline-elevation-picker');
+  tdAnchorElevationPopover(canvasEl);
+};;
+
+globalThis.tdToggleElevationPopover = function tdToggleElevationPopover(canvasEl) {
+  if (_tdElevOverlay.restore || !tdInlineHostHidden(canvasEl, '#td-inline-elevation-picker')) {
+    tdCloseElevationPopover(canvasEl);
+  } else {
+    tdOpenElevationPopover(canvasEl);
+  }
 };;
 
 globalThis.tdOpenDetailPopover = function tdOpenDetailPopover(canvasEl) {
   if (!canvasEl) return;
-  // One popover at a time (mutual exclusion with the 📐 range pill).
+  // One popover at a time (mutual exclusion with the 📐 range pill and the
+  // ⛰️ elevation pill beside it in the same Details grid).
   tdCloseInlineRangePicker(canvasEl);
+  tdCloseElevationPopover(canvasEl);
   tdMountInlineDetailPicker(canvasEl);
   tdSeedInlineDetailPicker(canvasEl);
   tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', true);

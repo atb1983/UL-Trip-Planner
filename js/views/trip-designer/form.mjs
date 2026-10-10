@@ -135,6 +135,29 @@ globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
   return fmt(totalKm);
 };
 
+/**
+ * The elevation-gain pill's ONE reading (user request: an optional ascent
+ * picker in the Details section).
+ *
+ * There is deliberately NO manual chain here, unlike the distance label above.
+ * A typed gain and a routed gain write the SAME `ascent` key (metres), so the
+ * key is already the single answer — there is no second source to fall back
+ * to, and a fallback would be a second number that could disagree with it.
+ *
+ * 0 m is a real answer (a genuinely flat walk), so it renders as "0 m" rather
+ * than the empty state: treating it as "not set" would make a deliberate flat
+ * trip indistinguishable from a trip nobody filled in.
+ */
+globalThis.tdTripAscentLabel = function tdTripAscentLabel(state) {
+  if (!state) return '';
+  var m = state.ascent;
+  if (typeof m !== 'number' || !isFinite(m) || m < 0) return '';
+  var fmt = (typeof window !== 'undefined' && typeof window._tripElevationFormat === 'function')
+    ? window._tripElevationFormat
+    : function (v) { return Math.round(v) + ' m'; };
+  return fmt(m);
+};
+
 globalThis.tdFormatRouteElev = function tdFormatRouteElev(metres) {
   if (typeof metres !== 'number' || !isFinite(metres)) return '—';
   if (typeof window !== 'undefined' && window.RouteUiHelpers
@@ -389,6 +412,12 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   const nameInput = canvasEl.querySelector('#td-trip-name');
   if (nameInput) nameInput.value = '';
   tdSetDistanceValue(canvasEl, 0);
+  // Elevation gain rides the same clear: it is an optional Details field like
+  // the distance, so a fresh trip must not inherit the last one's climb. The
+  // RENDERED value goes to 0 (the picker's floor) while the state is dropped,
+  // so the pill falls back to its empty state rather than reading "0 m" on a
+  // trip nobody filled in.
+  if (typeof tdSetAscentValue === 'function') tdSetAscentValue(canvasEl, 0);
   const notesInput = canvasEl.querySelector('#td-notes');
   if (notesInput) notesInput.value = '';
 
