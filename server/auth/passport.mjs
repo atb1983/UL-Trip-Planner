@@ -22,6 +22,29 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     ? apiKeyCrypto.encryptApiKeys({ nasa: 'DEMO_KEY' }, apiKeyEncryptionKey)
     : { nasa: 'DEMO_KEY' };
 
+  // A REAL bcrypt hash of a value nobody can supply, at the SAME cost factor
+  // the user records are hashed with (10 — see auth.service.mjs). The cost
+  // factor IS the work: a cost-12 hash would make the "no such account" branch
+  // measurably SLOWER than a real verify and just relocate the signal.
+  // Compared against to burn the time a genuine verify would cost.
+  // Precomputed rather than generated per request, so the per-request cost is
+  // the compare alone.
+  const TIMING_EQUALISER_HASH = '$2b$10$pMU.WntgNHfPZ8ob9K1.quGXxpUn.nKYukp0H.98h0BgaJpmPgcEC';
+
+  /**
+   * Burn the time a real password verification would have taken.
+   *
+   * Never throws and never rejects: a failed dummy compare is the expected
+   * outcome (the attacker supplied the wrong password, which is the whole
+   * point), and letting that rejection escape would turn an enumeration
+   * defence into a login outage.
+   */
+  async function _burnPasswordCompare(password) {
+    try {
+      await bcrypt.compare(typeof password === 'string' ? password : '', TIMING_EQUALISER_HASH);
+    } catch (_) { /* the compare failing is the expected path */ }
+  }
+
   // Local authentication strategy
   passport.use(new LocalStrategy(
     { usernameField: 'email' },
@@ -29,11 +52,21 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
       try {
         const user = await User.findOne({ email, authType: 'local' }).select('+password');
         if (!user) {
+          // EQUALISE THE COST before returning. A generic error message is
+          // only half of not-enumerating: when the "no such account" path
+          // skips bcrypt entirely it is measurably faster than the "wrong
+          // password" path, and that timing gap enumerates registered emails
+          // exactly as well as the message would have. The dummy compare runs
+          // against a fixed bcrypt hash, so both branches pay the same
+          // deliberate work and the response time no longer answers the
+          // question the message refuses to.
+          await _burnPasswordCompare(password);
           return done(null, false, { message: 'Invalid email or password' });
         }
 
         if (!user.password) {
           console.error('User found but password is missing:', user._id);
+          await _burnPasswordCompare(password);
           return done(null, false, { message: 'Invalid email or password' });
         }
 
