@@ -88,47 +88,99 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
 });
 
 test('current charcount is within EXPECTED range', async () => {
-  // 2026-08: the bound was stale at 394K while the audit script had already
-  // moved to 407K (the test was not synced). Raised to 419K for the same
-  // legitimate expansion as the audit's own cap (hydration i18n keys + 26
-  // localized plugin descriptions + waypoint gallery-key rename). Raised
-  // again 419K → 448K (2026-09): Gear Closet panel i18n pass
-  // (panel.gearCloset.*, EN+ES). Raised again 448K → 500K (2026-09): Gear
-  // Optimizer panel i18n pass (panel.gearOptimizer.*, EN+ES, ~150 keys × 2
-  // locales). Raised again 500K → 560K (2026-09): the trip-score/hazards/
-  // designer-env + insights advisory translation passes (at.hazard.*,
-  // at.score.*, designer.env.*, widget.score.*, widget.insights.adv.*,
-  // EN+ES). Raised again 560K → 600K (2026-09): the Wrap Hub i18n pass
-  // (wrapHub.*) + shared Celestial Outlook hazard-card toast kit
-  // (widget.celestialOutlook.*) — the test tracks the audit script's cap.
-  // Raised again 600K → 610K (2026-09): the audit script's own cap moved to
-  // 610K for the Near Events → Celestial Outlook rename (144 key renames with
-  // longer names), but the test was not synced, so it had been failing on a
-  // clean checkout ever since. Mirror EXPECTED.charcountMax from
-  // audit-i18n-dict-parse.mjs rather than hand-picking a number here.
-  // Raised 650K → 660K (2026-09, nineteenth pass): the Trip Designer's
-  // ✨ Triggers rows (designer.triggers.*, EN+ES) — and the test NAME no longer
-  // states the bound, precisely because it went stale twice while the
-  // assertion below always read EXPECTED.
-  // Raised 720K → 721K (2026-09, twenty-eighth pass): the pack-summary
-  // section head's food tally (panel.gearOptimizer.foodItems, EN+ES). This file
-  // records the history but never the number — the bound is read from
-  // EXPECTED below, which is the only place it lives.
-  // Raised 721K → 725K (2026-09, twenty-ninth pass): the radar telemetry
-  // strip's full copy set (dashboard.widget.tripDialer.radar*, 28 keys EN+ES) —
-  // the strip became 4 cells filled from a prioritised pool, its four
-  // pre-existing keys were English-only fallbacks until now, and every counted
-  // cell gained a singular form ("1 Spots" was rendering literally).
+  // The bound is read from EXPECTED in the audit module itself, so the two
+  // can never drift — this assertion used to hand-pick a number and went stale
+  // twice because of it.
   //
-  // Measured on LF-normalized text (same as the audit script): the cap tracks
-  // catalog size, so a CRLF checkout must not inflate the count past it.
+  // It is no longer a number that needs raising per feature. `charcountMax` is
+  // now a coarse backstop (~15% over today's size); the check that actually
+  // guards ordinary work is `growthBudget` (see the runaway/reset tests
+  // below). Measured on LF-normalized text (same as the audit): a CRLF
+  // checkout must not inflate the count past any bound.
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
   const charcount = src.replace(/\r\n/g, '\n').length;
-  // Bound comes from the audit module itself, so the two can never drift
-  // again (the hand-picked number here went stale twice).
   assert.ok(charcount >= EXPECTED.charcountMin && charcount <= EXPECTED.charcountMax,
     `charcount = ${charcount} (out of bounds: ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax})`);
+});
+
+test('the growth budget is absolute, not proportional to the catalog', () => {
+  // The point of the fix: a feature adding keys must never need this number
+  // touched, so the budget is a flat character count rather than a percentage
+  // of the catalog. It also has to be comfortably larger than the biggest
+  // real feature, or the gate would block legitimate localization — the
+  // largest recent one (the radar telemetry strip, 28 keys x 2 locales) is a
+  // few hundred characters.
+  assert.equal(typeof EXPECTED.growthBudget, 'number',
+    'the runaway detector has an explicit growth budget');
+  assert.ok(EXPECTED.growthBudget >= 5_000,
+    `growth budget is at least 5K chars so ordinary localization never trips it (got ${EXPECTED.growthBudget})`);
+  assert.ok(EXPECTED.growthBudget <= 100_000,
+    `growth budget is far below a duplicated-block size, or it would not catch one (got ${EXPECTED.growthBudget})`);
+});
+
+test('the ceiling is a backstop, not the working bound', async () => {
+  // The failure mode being designed out: a per-feature raise treadmill. If the
+  // ceiling is close to today's size, the next localized feature trips it and
+  // someone edits this file again. The guard is that the ceiling sits well
+  // clear of the real size.
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const src = readFileSync(resolve(process.cwd(), 'js/i18n-dict.mjs'), 'utf-8');
+  const charcount = src.replace(/\r\n/g, '\n').length;
+  const slack = EXPECTED.charcountMax - charcount;
+  assert.ok(slack > 20_000,
+    `the ceiling leaves real headroom, so a normal feature does not edit it (slack: ${slack} chars)`);
+  // And the growth budget must be the tighter of the two for a single change,
+  // otherwise the ceiling is doing the gate's work again.
+  assert.ok(EXPECTED.growthBudget < slack,
+    'the growth budget binds before the ceiling does — the ceiling is not the operative check');
+});
+
+test('the runaway + reset detectors actually fire (non-vacuity)', async () => {
+  // Proves the two accident classes are still CATCHABLE, so a future edit
+  // cannot quietly reduce the check to a no-op that always passes.
+  //
+  // Deliberately tests the pure evaluator with synthetic numbers rather than
+  // rewriting js/i18n-dict.mjs: an in-suite probe that mutates a tracked
+  // source and restores it in a `finally` is the shared-checkout hazard
+  // AGENTS.md 6.5 warns about — if the restore lands while a peer is mid-edit,
+  // it silently reverts their work. The end-to-end behaviour was verified by
+  // hand against the real script; this pins the logic without that risk.
+  const { evaluateCharcount } = await import('./audit-i18n-dict-parse.mjs');
+
+  const TODAY = 849_782;
+  const kinds = (res) => res.map((f) => f.kind);
+
+  // (1) RESET — the catalog emptied to a stub.
+  const reset = evaluateCharcount(32, TODAY);
+  assert.ok(kinds(reset).includes('charcount'),
+    'an emptied catalog is caught by the floor');
+  assert.ok(/accidental reset/.test(reset.map((f) => f.message).join(' ')),
+    'and the finding names the accident it is looking for');
+
+  // (2) RUNAWAY — a duplicated block adds roughly the whole file again.
+  const runaway = evaluateCharcount(TODAY * 2, TODAY);
+  assert.ok(kinds(runaway).includes('charcount-growth'),
+    'a duplicated catalog block is caught by the growth budget');
+  assert.ok(/grew by \d+ characters/.test(runaway.map((f) => f.message).join(' ')),
+    'the finding names the delta, so the reader knows the shape of the problem');
+
+  // (3) ORDINARY WORK — the whole point. A feature adding keys must be silent.
+  assert.deepEqual(evaluateCharcount(TODAY + 900, TODAY), [],
+    'a feature adding ~900 characters raises nothing at all');
+  assert.deepEqual(evaluateCharcount(TODAY + 4_000, TODAY), [],
+    'even a large legitimate localization pass is silent');
+  // Shrinking is normal too (a rename pass can shorten things).
+  assert.deepEqual(evaluateCharcount(TODAY - 4_000, TODAY), [],
+    'a change that SHRINKS the catalog is never a finding');
+
+  // (4) No committed baseline (tarball export, shallow clone) must not be
+  //     read as "zero growth" — that would silently disable the runaway check.
+  assert.deepEqual(evaluateCharcount(TODAY * 2, null).map((f) => f.kind), ['charcount'],
+    'with no baseline the growth check is skipped, not assumed to be zero');
+  assert.deepEqual(evaluateCharcount(TODAY, null), [],
+    'and a healthy tree with no baseline is clean');
 });
 
 test('current byte-parity (source == mirror) holds', async () => {
