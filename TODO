@@ -85,7 +85,32 @@ In scope: security edges that exist today
 
 - [ ] per-request identity: one request, one detectable "who is the current user" path (one source of truth — do NOT introduce a second thread-/request-locale global)
 - [ ] active trip list: page 1 leak clarified + pinned (accept discrepancy? PR open?)
-- [ ] open redirects on explicit GET handlers (routes that accept `redirect` / `next` / `returnTo` / `state`) — light-touch scan, not every back-office internal ref
+- [x] open redirects on explicit GET handlers — scanned and CLOSED, plus a gate.
+  Finding: the surface was already empty. All nine `res.redirect()` call sites
+  in `server/` pass a string LITERAL, every `window.location.href =` in the
+  browser trees is a literal, and NO GET handler reads a redirect-shaped query
+  parameter at all. The one `req.query.state` reader (auth.routes.mjs,
+  `/google/callback`) is the OAuth login-CSRF nonce — compared against a
+  server-stored value with `crypto.timingSafeEqual` and never navigated to, so
+  it was deliberately NOT treated as a finding. `POST /api/auth/login` has no
+  `next` in its schema and ends in JSON, not a redirect; the Google callback
+  redirects to one of two literals on both the success and failure paths.
+  What was missing was ENFORCEMENT, not the fix:
+    - `server/redirect-target.mjs` — `safeRedirectTarget(value, fallback)`
+      reduces a destination to a same-origin absolute path or falls back.
+      Rejects `//host`, `/\host`, `\host`, non-leading-slash values, and
+      control characters (refused, not stripped — stripping is how
+      `\n//evil` normalizes back). Deliberately does NOT reject a colon in
+      the first path segment: after a leading `/` the URL parser cannot read it
+      as a scheme, and rejecting it produced false positives on `/user:123`.
+    - `scripts/audit-redirect-targets.mjs` — blocking gate in `check:gates` /
+      `check:all`. Fails if any `res.redirect()` or `location.href =` takes a
+      value; accepts `safeRedirectTarget(...)`. `window.open(<value>)` is
+      inventoried (~73 legitimate uses, mostly external provider pages) but
+      deliberately NOT gating — that is this item's own "light-touch scan, not
+      every back-office internal ref" instruction applied to the popup surface.
+    - Both covered by suites: 19 gate assertions (the gate is shown to fail on
+      an injected vulnerability) + 54 validator assertions.
 - [ ] public media (any observer with no authentication) can read the PRD schema's public fields — KEYS, origins, routes, model-level implication (`src/services/monorepo-export.js` / `_dump()` / `_collectAll()` / `_collectOne()` — see server PR)
 - [ ] global data on publicly exposed `window` — what's actually there; patterns that leak environment shape; hardening options; no new leakage; document before you delete (compliance is "no new leakage", not "purge everything")
 - [ ] review `public/` generation loop — what does it regenerate on build (per PR-A1 table) and what does it serve directly (the next row under that table) — pin the observable write surface before hardening
