@@ -917,10 +917,143 @@ function globalUpdateNotificationBadge(count, optPrevCount) {
           } catch (_) {}
         }, 800);
       }
+      // PR-N (notification arrival surface): a nonzero count is also the cue to
+      // show the compact arrival chip behind the bell. The arrival chip is owned by
+      // this chrome module, wired from the NotificationCenter `notifications:arrived`
+      // event emitted when a new notification _send succeeds.
+      if (bell) _showTopbarNotificationArrivalChip(bell);
     } else {
       counter.textContent = '0';
       counter.classList.add('notif-counter-hidden');
       counter.style.opacity = '0';
+      if (bell) _hideTopbarNotificationArrivalChip(bell);
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * PR-N (notification arrival surface): refresh the topbar arrival chip from the
+ * latest non-dismissed notification so the cue near the bell stays in sync with
+ * the in-app feed. This is called from the reactive `notifications:arrived` path
+ * and from the public seam `globalRefreshTopbarNotificationArrival` so other
+ * surfaces (e.g. test-alert arm toast) can refresh it on demand.
+ */
+function _refreshTopbarNotificationArrival(payload) {
+  if (typeof document === 'undefined') return;
+  try {
+    var bell = document.getElementById('topbar-notifications');
+    if (!bell) return;
+    if (!_isNotificationsPluginEnabled()) {
+      _hideTopbarNotificationArrivalChip(bell);
+      return;
+    }
+    _showTopbarNotificationArrivalChip(bell);
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * PR-N (notification arrival surface): build (or refresh) the compact arrival
+ * chip that sits just inside the topbar, immediately behind the notification
+ * bell, and above the rest of the UI. Uses the NotificationCenter's latest
+ * non-dismissed feed entry as the source of truth so the bell cue and the feed
+ * panel cannot disagree.
+ *
+ * The chip is a single element per topbar mount — it is reused, not stacked,
+ * which keeps the arrival surface from competing with the rest of the UI.
+ * It carries an accessible name derived from the feed entry it describes and
+ * is keyboard-focusable (`tabindex=0`) so keyboard users get the same cue, but
+ * it does NOT auto-focus on arrival (that would steal focus from the user's
+ * current task, especially on a backgrounded-then-focused tab — the bell shake,
+ * the chime, and the visible chip are the cue).
+ *
+ * Lifetime:
+ *   - shown when the count goes above 0 / a new notification arrives,
+ *   - refreshed (not duplicated) when a new one arrives while the chip is already
+ *     mounted but the feed's latest entry has moved on,
+ *   - removed when the count goes back to 0 / the plugin is disabled / the
+ *     topbar is unmounted.
+ */
+function _showTopbarNotificationArrivalChip(bell) {
+  if (typeof document === 'undefined' || !bell) return;
+  try {
+    if (!_isNotificationsPluginEnabled()) {
+      _hideTopbarNotificationArrivalChip(bell);
+      return;
+    }
+    var chip = bell && bell.parentElement && bell.parentElement.querySelector && bell.parentElement.querySelector('#topbar-notif-arrival');
+    // Reuse an existing chip if present; the chip is positioned inside the same
+    // topbar container so it stays where the bell is and reads as "the bell's cue"
+    // rather than a floating element that can drift away from it.
+    if (chip && chip.isConnected) {
+      var latest = (typeof window.NotificationCenter === 'object'
+        && typeof window.NotificationCenter.peakRecentNotification === 'function')
+        ? window.NotificationCenter.peakRecentNotification()
+        : null;      var text = _formatArrivalChipText(latest);
+      if (text) {
+        chip.setAttribute('aria-label', text);
+        chip.textContent = text;
+      } else {
+        chip.setAttribute('aria-label', 'New notification');
+        chip.textContent = 'New notification';
+      }
+      chip.classList.remove('topbar-notif-arrival--hidden');
+      return;
+    }
+
+    // Create once per topbar container.
+    var wrapper = bell && bell.parentElement && bell.parentElement.tagName;
+    if (!wrapper || wrapper === 'NOTHING' || wrapper === 'undefined') return;
+    chip = document.createElement('button');
+    chip.id = 'topbar-notif-arrival';
+    chip.type = 'button';
+    chip.className = 'topbar-notif-arrival';
+    chip.setAttribute('data-td-notif-arrival', 'true');
+    chip.setAttribute('tabindex', '0');
+    chip.setAttribute('role', 'status');
+    chip.setAttribute('aria-live', 'polite');
+    chip.setAttribute('aria-label', 'New notification');
+    chip.textContent = 'New notification';
+    // The chip opens the notification feed panel — it does NOT reach into the
+    // feed's DOM for user-controlled values and does NOT put any user-controlled
+    // value into an inline event handler. Its only wiring is a delegated action
+    // through the existing ChromeMounts panel-open path.
+    chip.addEventListener('click', function () {
+      _openNotifPanel();
+    });
+    chip.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      ev.preventDefault();
+      _openNotifPanel();
+    });
+    // Dock the chip right next to the bell so it is visually "attached" to the
+    // notification cue rather than floating freely.
+    if (bell && bell.parentElement) {
+      bell.parentElement.insertBefore(chip, bell.nextSibling);
+    }
+
+    // Populate from the latest feed entry now that the element exists.
+    var latest = (typeof window.NotificationCenter === 'object'
+      && typeof window.NotificationCenter.peakRecentNotification === 'function')
+      ? window.NotificationCenter.peakRecentNotification()
+      : null;
+    var text = _formatArrivalChipText(latest);
+    if (text) {
+      chip.setAttribute('aria-label', text);
+      chip.textContent = text;
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * PR-N (notification arrival surface): remove the compact arrival chip when the
+ * notification count drops to 0 / the plugin is disabled / the topbar unmounts.
+ */
+function _hideTopbarNotificationArrivalChip(bell) {
+  if (typeof document === 'undefined' || !bell) return;
+  try {
+    var chip = bell && bell.parentElement && bell.parentElement.querySelector && bell.parentElement.querySelector('#topbar-notif-arrival');
+    if (chip && chip.isConnected) {
+      chip.classList.add('topbar-notif-arrival--hidden');
     }
   } catch (_) { /* best-effort */ }
 }
@@ -2039,6 +2172,16 @@ function globalMountTopbar(container) {
           payload.count,
           typeof payload.prevCount === 'number' ? payload.prevCount : undefined
         );
+      });
+      // PR-N (notification arrival surface): a new notification also emits a
+      // separate one-shot arrival event so the topbar can show a compact arrival
+      // cue (arrival chip + optionally re-trigger the bell cue) without the badge
+      // path having to own notification body text. The bell already shakes on the
+      // first newly-visible notification; this event is what lets the arrival chip
+      // beyond a mere count bump.
+      window.globalAppEventBus.on('notifications:arrived', function (payload) {
+        if (!payload || typeof payload.count !== 'number') return;
+        _refreshTopbarNotificationArrival(payload);
       });
       _notifBadgeBusWired = true;
       if (window.NotificationCenter &&
@@ -3331,6 +3474,7 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalMountFooter', globalMountFooter);
   TripDialed.register('globalRefreshTopbarData', globalRefreshTopbarData);
   TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
+  TripDialed.register('globalRefreshTopbarNotificationArrival', _refreshTopbarNotificationArrival);
   TripDialed.register('_computeSunTimes', _computeSunTimes);
   // Night-mode single writer seam: the Preferences panel's Off/On/Auto
   // control and any future caller must route through these — never touch
