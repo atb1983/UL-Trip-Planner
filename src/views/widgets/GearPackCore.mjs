@@ -144,27 +144,36 @@
   //
   // Every surface that counts the pack answers from THIS list, so the badge,
   // the Pack All / Unpack All counters, the category card's distribution and
-  // the rendered rows cannot describe different collections. It is the same
-  // union `_getGearItems` builds for the list itself (plan → closet →
-  // ghosts), PLUS every OTHER row the list drew — the NOT-IN-CLOSET gap-fill
-  // recommendations and the derived hydration rows (Water Carry / Food
-  // Rations / Electrolyte Tabs) — because the widget RENDERS those too, and a
-  // count that skipped them described a different collection than the list
-  // beside it (measured: a 3-item closet rendered 28 rows — 6 owned + 22
-  // gap-fill, three of them derived — under a "3 of 3 Packed" badge; user: "the
-  // unpack / pack still not counting all the elements I see in the gear
-  // checklist"). Those rows are PUBLISHED by the mount
-  // (`_setRenderedExtraRows`), not re-scanned here.
+  // the rendered rows cannot describe different collections. Its PRIMARY
+  // source is the subject the list's own mount published — literally the rows
+  // it drew — because that set is the output of the render's decision chain
+  // (the narrowed auto list, the one-pick-per-layer strategy projection, the
+  // gap-fill scan, the hydration pack-mode and category filters) and nothing
+  // here can recompute it.
   //
-  // History, kept because the reason is not obvious: this used to count the
-  // CHECKLIST alone, and a 12-item trip read "1/67" because `lastApiResult`
-  // was the whole closet (user report). The checklist is still the source of
-  // PACKED truth and is unioned in below — what changed is that a closet item
-  // the user ticked in the pack list is now counted as an item of the trip
-  // rather than being invisible to the number (user report: the badge counted
-  // only the recommended items while the list showed the closet rows the user
-  // had ticked). Both halves of the same list, or the count lies about the
-  // list it sits next to.
+  // History, kept because the reason is not obvious, and because it is a
+  // record of BOTH directions this number has been reported wrong in:
+  //   * First it counted the CHECKLIST alone, and a 12-item trip read "1/67"
+  //     because `lastApiResult` was the whole closet (user report). So the
+  //     checklist is the source of PACKED truth and is always unioned in.
+  //   * Then it counted plan ∪ the WHOLE owned closet, because the badge read
+  //     only the recommended items while the list showed the closet rows the
+  //     user had ticked. That was true of the list as it stood THEN; once the
+  //     auto modes were narrowed to the user's own rows plus the engine's
+  //     picks, the union became the list's INPUT rather than its contents — and
+  //     the badge went back to describing a collection nobody could see (user:
+  //     "89 are the elements in my gear closet, but in my gear checklist I
+  //     didn't add that many … the gear checklist is different than the gear
+  //     closet").
+  // The lesson both reports share: the number must be the rows on screen. That
+  // is what the published subject is (`_setRenderedSubjectRows`), and the
+  // plan ∪ closet union survives only as the answer for a surface that asks
+  // before any pack list has rendered.
+  //
+  // Ghosts stay in every mode: a ghost is a checklist row with no closet twin,
+  // so it IS part of the user's list. The published extras are unioned in too —
+  // they are a subset of the published subject, so they dedupe away, and they
+  // remain the whole story for a caller that has extras but no subject yet.
   function _gearUniverse(opts) {
     opts = opts || {};
     var plan = opts.planItems || _planGearItems();
@@ -208,7 +217,30 @@
       for (var mk in checklist) {
         if (Object.prototype.hasOwnProperty.call(checklist, mk)) push(mk, 'checklist');
       }
+    } else if (_drawnSubjectPublished) {
+      // The rows the LIST actually drew, published by its mount. The plan and
+      // the owned closet below are that list's INPUT: the auto modes narrow
+      // them to the user's own rows plus the engine's picks, so counting the
+      // input is how the badge came to describe the closet beside a list that
+      // no longer showed it (user report: "89 are the elements in my gear
+      // closet, but in my gear checklist I didn't add that many … the gear
+      // checklist is different than the gear closet"). See
+      // `_setRenderedSubjectRows` for why this is published and not re-derived.
+      //
+      // The gap-fill recommendations and the derived hydration rows are already
+      // IN the published subject — the mount publishes the whole drawn list, not
+      // only the part the pack's own data knows — so this branch adds no second
+      // scan for them.
+      for (i = 0; i < _drawnSubjectCache.length; i++) {
+        it = _drawnSubjectCache[i] || {};
+        push(it._name || it.name || it.item, 'drawn');
+      }
     } else {
+      // NO pack list has drawn yet — a rail badge painted during shell
+      // bootstrap, or a harness that loads this module without a mount. The plan
+      // unioned with the owned closet is the list such a pack would start from
+      // and is the best answer available; it must never be a vacant zero.
+      //
       // Plan first: a recommended item is the trip's own answer for that layer
       // and wins the canonical name over a same-item closet row.
       for (i = 0; i < plan.length; i++) {
@@ -219,17 +251,6 @@
         it = closet[i] || {};
         push(it.name || it.item || it._name, 'closet');
       }
-      // …and the gaps the trip still names, as the LIST actually drew them:
-      // the NOT-IN-CLOSET recommendation rows the user can see, tick and
-      // pack. Published by the mount below, never re-derived here — see
-      // `_setRenderedExtraRows` for why a second scan is the wrong answer.
-      //
-      // A recommendation whose CLOSET MATCH is already packed is not drawn as
-      // a row of its own: the widget promotes the match into the item list
-      // ("your gear – packed") and drops the recommendation, so naming the
-      // recommendation here would add a row nobody can see. The published
-      // list is therefore already post-promotion, and the match dedupes
-      // against the closet row by the same normalized key.
     }
     // …and the DERIVED rows (Water Carry / Food Rations / Electrolyte Tabs),
     // which are the same kind of thing: rows the list renders and the user
@@ -355,6 +376,70 @@
     }
   }
   function _renderedExtraRows() { return _renderedExtraCache; }
+
+  /* ── The rows the LIST drew: the pack's ONE subject ─────────────────────
+   *
+   * `_gearUniverse` answers "what is this pack" — it is the denominator of the
+   * badge, of the category distribution and of the no-names Pack All — so it
+   * must name the rows the list DRAWS and nothing else.
+   *
+   * It used to be the plan unioned with the WHOLE owned closet, which was true
+   * of the list before the auto modes narrowed it. Once the widget's mount
+   * kept only the user's own rows and the engine's picks, the badge went on
+   * counting the closet beside a list that no longer showed it — the exact
+   * split this seam closes (user report: "89 are the elements in my gear closet,
+   * but in my gear checklist I didn't add that many … the gear checklist is
+   * different than the gear closet").
+   *
+   * So the subject is PUBLISHED by the mount, for the same reason and through
+   * the same channel as the extra rows above: the drawn set is the output of
+   * the render's own decision chain (the mandatory scan over the NARROWED auto
+   * list, the one-pick-per-layer strategy projection, the hydration pack-mode
+   * and category filters), so recomputing it here would be a second answer kept
+   * in step by hand.
+   *
+   * Published or not is a DISTINCT fact from empty: a list that legitimately
+   * drew no rows must state zero, while a surface that asks before any pack
+   * list has rendered (a rail badge painted during shell bootstrap) still gets
+   * the plan ∪ closet union rather than a vacant zero.
+   */
+  var _drawnSubjectCache = [];
+  var _drawnSubjectPublished = false;
+  function _setRenderedSubjectRows(rows) {
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < (rows || []).length; i++) {
+      var row = rows[i];
+      if (!row) continue;
+      var n = (typeof row === 'string') ? row : (row._name || row.name || row.item);
+      if (typeof n !== 'string' || !n) continue;
+      var key = _normGearName(n);
+      if (!key || seen[key]) continue;
+      seen[key] = true;
+      // The ROW OBJECT is kept, not only its name: a surface that LISTS or
+      // EXPORTS the pack needs the category and the weight the publisher
+      // already resolved — the same reason `gearPackPublishedExtraRows()`
+      // exists beside the names-only cache above.
+      out.push((typeof row === 'object') ? row : { name: n });
+    }
+    _drawnSubjectCache = out;
+    _drawnSubjectPublished = true;
+  }
+  function gearPackDrawnSubjectRows() { return _drawnSubjectCache; }
+  /* The subject as a normalized-name SET for callers that FILTER — or `null`
+   * when no pack list has drawn yet, so the caller can keep its own list
+   * instead of narrowing it to nothing. An EMPTY object is a real answer: the
+   * list drew no rows, and a caller that filters to it should filter to zero. */
+  function gearPackDrawnSubjectSet() {
+    if (!_drawnSubjectPublished) return null;
+    var set = {};
+    for (var i = 0; i < _drawnSubjectCache.length; i++) {
+      var row = _drawnSubjectCache[i] || {};
+      var k = _normGearName(row._name || row.name || row.item || '');
+      if (k) set[k] = true;
+    }
+    return set;
+  }
 
   /* The SAME published rows, as ROWS.
    *
@@ -6105,4 +6190,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };

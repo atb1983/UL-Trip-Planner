@@ -12012,14 +12012,24 @@ async function runTests() {
     // the contract "the badge counts the list beside it". It flips to ✓ Packed
     // once everything in the list is packed.
     //
-    // The denominator is 23: it was 24 until the Cook catalogue stopped
-    // shipping a food row (food is a consumable derived from trip length, not a
-    // suggestible item). The engine recommends a pack at EVERY shape (a day
-    // trip draws the daypack), and the phone is a base Essentials role that
-    // gap-fills like any other recommendation row. The count is a consequence
-    // of the row set, so it moves when the row set legitimately changes — this
-    // is not a drift, it is the assertion tracking reality.
-    t.assert(slot._innerHTML.indexOf('2/23 packed') !== -1,
+    // The denominator is 22 = the rows the LIST actually drew (20 — the widget's
+    // own `#countAll` tab count) plus the 2 checklist entries the list does not
+    // draw. It was 23 while the denominator was the plan ∪ the WHOLE owned
+    // closet: that union is the list's INPUT, and once the auto modes narrowed
+    // the list to the user's own rows plus the engine's picks, one closet row it
+    // no longer draws stayed in the count (user report: "89 are the elements in
+    // my gear closet, but in my gear checklist I didn't add that many … the gear
+    // checklist is different than the gear closet"). The count follows the
+    // published drawn subject now, so it moves when that set legitimately
+    // changes — this is the assertion tracking reality, not a drift. The Cook
+    // catalogue dropping its food row is the earlier instance of the same
+    // effect.
+    //
+    // The 2 the list does not draw still count: they are the USER's own checklist
+    // entries, which is what the card's sentence ("N items are on your
+    // checklist") is about, and `gearPackChecklistProgress` unions them on
+    // purpose so a packed row can never be invisible to its own count.
+    t.assert(slot._innerHTML.indexOf('2/22 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
@@ -12225,12 +12235,13 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    // 21: was 22 until the Cook catalogue stopped shipping a food row (food is
-    // a consumable derived from trip length, not a suggestible item). The engine
-    // recommends a pack at every shape (the daypack), and the phone is a base
-    // Essentials role that gap-fills a row. Same contract as the badge above —
-    // the count follows the rows the list actually draws.
-    t.assert(/gp-mini-label">2\/21 packed/.test(slot._innerHTML),
+    // 20: was 21 while the denominator was the plan ∪ the whole owned closet.
+    // Same contract as the badge above — the count follows the rows the list
+    // actually draws (the published drawn subject), so a closet row the
+    // narrowed auto list does not paint no longer inflates it. The earlier
+    // step, 22 → 21, was the Cook catalogue dropping its food row (food is a
+    // consumable derived from trip length, not a suggestible item).
+    t.assert(/gp-mini-label">2\/20 packed/.test(slot._innerHTML),
       'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');

@@ -24,8 +24,11 @@
 
 // The ONE canonical Gear Pack list and checklist reader. Every item/export
 // read in this panel asks GearPackCore for the same planned ∪ owned-closet ∪
-// ghost-packed projection, so the inspector cannot drift from the card.
-import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+// ghost-packed projection — narrowed to the rows the pack list DREW
+// (`gearPackDrawnSubjectSet`, published by that list's mount) — so the
+// inspector cannot drift from the card: the projection is the list's input,
+// and the subject is its contents.
+import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGearName, gearPackChecklistProgress, gearPackDrawnSubjectSet, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -76,6 +79,22 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackC
       try {
         var extraRows = gearPackPackedExtraRows(items);
         for (var xi = 0; xi < extraRows.length; xi++) items.push(extraRows[xi]);
+      } catch (_) {}
+      // …then narrowed to the SAME rows the pack list drew. `_getGearItems()` is
+      // the plan ∪ the whole owned closet — the pack list's INPUT, not its
+      // subject: the auto modes keep only the user's own rows plus the engine's
+      // picks, so exporting the projection printed the closet under a page
+      // headed "GEAR CHECKLIST" (user report: "I see the same issue when I try
+      // to export the trip as PDF … the gear checklist is different than the
+      // gear closet"). The list's mount publishes the drawn set; `null` means no
+      // pack list has rendered yet, and then the projection stands as before.
+      try {
+        var drawnSet = gearPackDrawnSubjectSet();
+        if (drawnSet) {
+          items = items.filter(function (it) {
+            return !!(it && drawnSet[_normGearName(it.name || it.item || it._name || '')]);
+          });
+        }
       } catch (_) {}
       return items;
     } catch (_) {
