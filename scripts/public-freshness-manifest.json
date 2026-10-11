@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ca15d3a4994aa8d4",
+      "dest": "c72a5280e871bd8e",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -43,7 +43,7 @@
         "src/components/LocationInput.html": "6c1b2b74474609bf",
         "src/components/MapView.html": "d084168da572ac79",
         "src/components/NetworkStats.html": "ae76c0368adbbcd7",
-        "src/components/NotificationCenter.html": "d6314953abe2544a",
+        "src/components/NotificationCenter.html": "de62c0387baf1038",
         "src/components/OfflineMapAction.mjs": "262d4f1c53abf02f",
         "src/components/PastTripLogs.html": "53a8ff55509518ed",
         "src/components/PillPicker.css": "073824ba648c6974",
@@ -128,9 +128,9 @@
         "src/panels/NetworkConfigPanel.css": "a7aa34b9c7eb1cd0",
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
         "src/panels/NotificationFeedPanel.css": "391cc24dd722c6c9",
-        "src/panels/NotificationFeedPanel.mjs": "b21fdeaa762d05d3",
-        "src/panels/NotificationsConfigPanel.css": "cf14f9035fcd8c29",
-        "src/panels/NotificationsConfigPanel.mjs": "952e2b16cc6018ad",
+        "src/panels/NotificationFeedPanel.mjs": "fb5364192dad872d",
+        "src/panels/NotificationsConfigPanel.css": "3869b9a9956935a5",
+        "src/panels/NotificationsConfigPanel.mjs": "ffc12d7c7bcad70c",
         "src/panels/PitchGuidePanel.css": "abf141e0a89e1b6b",
         "src/panels/PitchGuidePanel.mjs": "43d40fcf73d7d491",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a26a036c229d436d",
+        "src/utils/ver.html": "fdb9ff953af58cce",
         "src/views/ActiveTripView.html": "16d8013dac149c6e",
         "src/views/ActiveTripView.mjs": "fc67e314328d936b",
         "src/views/DashboardCustomizeMenu.mjs": "41f3615b467ac52b",
@@ -250,7 +250,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5391d6792d325964",
+      "dest": "4ab40c8bb85471d0",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -320,7 +320,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "12a6c70f3d3cfd00",
+      "dest": "fd069fb57790bf7e",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

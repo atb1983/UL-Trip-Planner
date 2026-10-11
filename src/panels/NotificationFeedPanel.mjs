@@ -399,7 +399,11 @@ function _buildBodyHtml() {
         +     '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
         +     '<div class="notif-feed-item-text">' + _nfEscHtml(e.body || '') + '</div>'
         +     '<div class="notif-feed-item-meta">'
-        +       '<span class="notif-feed-item-type">' + (e.source === 'browser' ? '🌐 Browser' : '📱 In-app') + '</span>'
+        // The source chip names the TRANSPORT, not "the browser". Every
+      // 'browser' entry is page-initiated — `registration.showNotification`
+      // called by the open tab — so it needs a live tab, and calling it
+      // "Browser" reads as Web Push, which this app does not do.
+      +       '<span class="notif-feed-item-type">' + (e.source === 'browser' ? _nfSourceChip('notif.feed.source.onDevice', '🔔 On this device') : _nfSourceChip('notif.feed.source.inApp', '📱 In-app only')) + '</span>'
         +       '<span class="notif-feed-item-time">' + _relTime(e.timestamp) + '</span>'
         +     '</div>'
         +   '</div>'
@@ -422,6 +426,19 @@ function _buildBodyHtml() {
           + '</div>'
         : '')
     + '</div>';
+}
+
+// Source-chip copy through the dict when the bridge is present, so it is
+// translatable like the rest of the panel's chrome. The literal is the
+// no-dict fallback this panel has always used.
+function _nfSourceChip(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v) return _nfEscHtml(v);
+    }
+  } catch (_) { /* fall through to the literal */ }
+  return _nfEscHtml(fallback);
 }
 
 function _nfEscHtml(s) {
