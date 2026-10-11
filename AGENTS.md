@@ -315,7 +315,7 @@ State: problem + user/operational impact; scope + non-goals; files changed; data
  - **RPC:** 13 domain handlers in `server/rpc/` are ONLY dispatch path; legacy VM-context bridge retired (PR-A8).
  - **Widget persistence:** `td_widget_visibility` via `WidgetPersistence` (`src/widgets/ids.mjs`); no new visibility/placement key, ID scheme, or second adapter.
  - **Logging:** approved seams only (`Logger.mjs`, `BootLog.mjs`, `logSecurityEvent`, `logOperationalEvent`) with redaction; `audit:console` blocking gate; ESLint bans bare `console.log/debug/info` in `src/**/*.mjs`.
- - **Global ownership:** `npm run audit:global-ownership` counts writers per global against baseline; fails on growth. 13 known probes must stay measured.
+ - **Global ownership:** `npm run audit:global-ownership` counts writers per global against baseline; fails on growth. 13 known probes must stay measured. `npm run audit:window-namespace:gate` (shell) + `:gate-repo` (repo growth) also see `Object.assign(window, { … })` publishes — spread/computed/non-literal second args FAIL, because "un-enumerable" is what a leak looks like — and judge VALUE shape too: a grandfathered global that starts carrying a credential-shaped value fails even though its name is baselined (§3.4 no-reintroduction, e.g. `window.currentPluginsApiKeys`).
  - **Dead source gate:** `npm run audit:dead-source` finds superseded files; `npm run prune:served` removes sourceless served files at build.
  - **Doc inventory gate:** `npm run audit:doc-inventory` enforces doc hygiene.
  - **This manual is ONE file:** `npm run check:agents-manual` measures duplication + structural integrity.
