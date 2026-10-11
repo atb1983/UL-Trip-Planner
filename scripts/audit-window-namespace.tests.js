@@ -22,7 +22,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectShellWrites, runGate, walkShellFiles, walkRepoFiles, runRepoGate } from './audit-window-namespace.mjs';
+import { collectShellWrites, collectObjectAssignWrites, collectCredentialWrites, runGate, walkShellFiles, walkRepoFiles, runRepoGate } from './audit-window-namespace.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REAL_SHELL_DIR = join(__dirname, '..', 'src', 'shell');
@@ -193,4 +193,182 @@ test('repo gate: baseline passes, new global fails, shrink reported', async () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// -----------------------------------------------------------------------
+// 6. Object.assign(window, { … }) — the published-key blind spot (2026-10-11)
+// -----------------------------------------------------------------------
+
+test('collectObjectAssignWrites: enumerable keys, comment mentions ignored, dynamic publishes reported', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t7-'));
+  try {
+    const file = join(dir, 'Bridge.mjs');
+    writeFileSync(file, [
+      '// Object.assign(window, { notARealPublish: 1 });   // line comment',
+      '/* Object.assign(window, { alsoNotReal: 1 }); */    // block comment',
+      'const src = "Object.assign(window, { inAString: 1 })";  // string, not code',
+      'Object.assign(window, {',
+      '  realPublish: function () { return ({ a: 1 })[0]; },',
+      '  regexSafe: function (s) { return String(s).replace(/[&<>"\']/g, c => c); },',
+      '  "quotedKey": 3,',
+      '});',
+      '',
+    ].join('\n'));
+    const { writes, dynamic } = collectObjectAssignWrites(file, dir);
+    assert.deepEqual(writes.map((w) => w.sym).sort(), ['quotedKey', 'realPublish', 'regexSafe'],
+      `expected exactly the 3 real keys, got: ${JSON.stringify(writes)}`);
+    assert.equal(dynamic.length, 0, `no dynamic publishes expected: ${JSON.stringify(dynamic)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('collectObjectAssignWrites: HTML comments and spreads/computed keys are handled', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t8-'));
+  try {
+    const file = join(dir, 'Surface.html');
+    writeFileSync(file, [
+      '<!--',
+      '  Design note quoting the shape:',
+      '    Object.assign(window, { fromHtmlComment: 1 }) attaches the funcs.',
+      '-->',
+      '<script>',
+      'Object.assign(window, { realOne: 1 });',
+      'Object.assign(window, spreadSource);',
+      'Object.assign(window, { ...helpers });',
+      'Object.assign(window, { [dynamicKey]: 1 });',
+      '</script>',
+      '',
+    ].join('\n'));
+    const { writes, dynamic } = collectObjectAssignWrites(file, dir);
+    assert.deepEqual(writes.map((w) => w.sym), ['realOne'],
+      `HTML-comment mention must not count, got: ${JSON.stringify(writes)}`);
+    assert.equal(dynamic.length, 3, `3 dynamic publishes expected: ${JSON.stringify(dynamic)}`);
+    assert.ok(dynamic.every((d) => d.file === 'Surface.html'), 'findings carry the relative file');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// -----------------------------------------------------------------------
+// 7. Value sensitivity — a grandfathered global must not start carrying a credential
+// -----------------------------------------------------------------------
+
+test('collectCredentialWrites: flags credential-shaped values, ignores status DTOs and self-registration', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t9-'));
+  try {
+    const file = join(dir, 'Leak.mjs');
+    writeFileSync(file, [
+      'window.currentPluginsApiKeys = data.apiKeys;',        // THE PR-A3 reintroduction → flagged',
+      'window.someSecret = response.body.token;',           // flagged',
+      '// window.commentOnly = data.apiKeys;',              // comment — ignored',
+      'window.__apiKeyStatus = userApiKeys || {};',         // status DTO by contract (AGENTS §3.4)',
+      'window.__developerEnvApiKeys = {};',                 // empty shell, literal',
+      'window.ApiKeyManager = ApiKeyManager;',              // self-registration',
+      'window.globalHandlePassword = globalHandlePassword;',// self-registration',
+      'window.tdDraftKey = makeDraftKey();',               // "key" alone is not a credential',
+      'window.__tripDesignerReady = true;',                 // unrelated',
+      '',
+    ].join('\n'));
+    const findings = collectCredentialWrites(file, dir);
+    assert.deepEqual(findings.map((f) => f.sym).sort(), ['currentPluginsApiKeys', 'someSecret'],
+      `expected exactly the 2 credential leaks, got: ${JSON.stringify(findings)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('repo gate: an Object.assign(window, …) publish and a credential on a grandfathered global both FAIL', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t10-'));
+  try {
+    const srcDir = join(dir, 'src');
+    mkdirSync(srcDir, { recursive: true });
+    writeFileSync(join(srcDir, 'Bridge.mjs'), 'window.keptGlobal = 1;\n');
+
+    const baseline = {
+      version: 1,
+      updated: new Date().toISOString(),
+      // `leakyBridge` is GRANDFATHERED — its name is already known to the gate.
+      files: { 'src/Bridge.mjs': ['keptGlobal', 'leakyBridge'] },
+    };
+    const baselinePath = join(dir, 'baseline.json');
+    writeFileSync(baselinePath, JSON.stringify(baseline, null, 2));
+
+    const ok = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.equal(ok.violations.length, 0, `baseline tree must pass: ${JSON.stringify(ok.violations)}`);
+
+    // 1. Smuggle a NEW global past `window.X =` via Object.assign.
+    writeFileSync(join(srcDir, 'Bridge.mjs'), [
+      'window.keptGlobal = 1;',
+      'window.leakyBridge = 1;',
+      'Object.assign(window, { smuggledGlobal: 2 });',
+      '',
+    ].join('\n'));
+    const smuggled = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.ok(smuggled.violations.some((v) => v.includes('smuggledGlobal')),
+      `Object.assign publish must be baseline-checked like any write: ${JSON.stringify(smuggled.violations)}`);
+
+    // 2. Grandfathered symbol starts carrying a credential — no new SYMBOL, so
+    //    the growth check alone would stay green. Value sensitivity must fire.
+    writeFileSync(join(srcDir, 'Bridge.mjs'), [
+      'window.keptGlobal = 1;',
+      'window.leakyBridge = providerResponse.apiKey;',
+      '',
+    ].join('\n'));
+    const leaked = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.ok(leaked.violations.some((v) => v.includes('credential-shaped') && v.includes('leakyBridge')),
+      `credential on a grandfathered global must fail even though its name is baselined: ${JSON.stringify(leaked.violations)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('shell gate: an Object.assign(window, …) publish in src/shell/ fails the manifest gate', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t11-'));
+  try {
+    const shell = join(dir, 'src', 'shell');
+    mkdirSync(shell, { recursive: true });
+    writeFileSync(join(shell, 'TripDialedBridge.mjs'), [
+      'export const TRIP_DIALED_MANIFEST = {',
+      '  TripDialed: { owner: "t", removal: "t" },',
+      '};',
+      '',
+    ].join('\n'));
+    writeFileSync(join(shell, 'Sneaky.mjs'), 'Object.assign(window, { objectAssignedGlobal: 1 });\n');
+
+    const { violations } = await runGate({
+      shellDir: shell,
+      manifestPath: join(shell, 'TripDialedBridge.mjs'),
+      root: dir,
+    });
+    assert.ok(violations.some((v) => v.includes('objectAssignedGlobal')),
+      `manifest gate must see Object.assign publishes: ${JSON.stringify(violations)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// -----------------------------------------------------------------------
+// 8. Real tree — the new scanners must not cry wolf on what is shipped today
+// -----------------------------------------------------------------------
+
+test('real tree: the API-key surfaces publish masked DTOs, so the credential scan is clean', () => {
+  const root = join(__dirname, '..');
+  const targets = [
+    'src/controllers/ModalsController.html',
+    'src/components/PreferencesPanel.html',
+    'src/panels/ApiKeysPanel.mjs',
+    'src/legacy/ApiKeyManager.mjs',
+  ].map((rel) => join(root, rel));
+  for (const f of targets) {
+    const findings = collectCredentialWrites(f, root);
+    assert.deepEqual(findings, [], `${f} should publish no credential-shaped value: ${JSON.stringify(findings)}`);
+  }
+  // And the PR-A3 empty shell really is empty: the legacy raw-key name is
+  // only ever assigned a literal `{}`, never a fetched value.
+  const modals = collectObjectAssignWrites(join(root, 'src', 'controllers', 'ModalsController.html'), root);
+  assert.deepEqual(modals.writes.map((w) => w.sym).sort(), [
+    '_smcEscapeAttr', '_smcEscapeHtml', '_smcLivePruneStack', '_smcSanitizeId', '_smcWrapServerHtmlInIframe',
+  ], 'the 5 shared-modal escape helpers are the only Object.assign publishes in ModalsController');
+  assert.equal(modals.dynamic.length, 0, `no un-enumerable publishes expected: ${JSON.stringify(modals.dynamic)}`);
 });

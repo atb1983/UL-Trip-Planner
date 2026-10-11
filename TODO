@@ -20,6 +20,8 @@ P1 (1 item)
   not mean anything per-day. If a day filter is ever wanted, scope it to the
   WEATHER category only.
 - [ ] Gear: give the Ultralight list, badge and Pack them all one shared subject
+      (C7 fixed the WRITE only — the badge/list/button still describe the
+      closet-inclusive universe; this line stays open until they share one subject)
 
 ## Removed
 
@@ -112,7 +114,32 @@ In scope: security edges that exist today
     - Both covered by suites: 19 gate assertions (the gate is shown to fail on
       an injected vulnerability) + 54 validator assertions.
 - [ ] public media (any observer with no authentication) can read the PRD schema's public fields — KEYS, origins, routes, model-level implication (`src/services/monorepo-export.js` / `_dump()` / `_collectAll()` / `_collectOne()` — see server PR)
-- [ ] global data on publicly exposed `window` — what's actually there; patterns that leak environment shape; hardening options; no new leakage; document before you delete (compliance is "no new leakage", not "purge everything")
+- [x] global data on publicly exposed `window` — inventoried + PINNED (no purge; compliance is
+  "no new leakage", not "purge everything"). What is actually there: ~1821 write symbols
+  across 371 files (`scripts/window-namespace-repo-baseline.json`), plus the shell boundary
+  gated against `TRIP_DIALED_MANIFEST` (10 writes). Two leak PATTERNS were closed because
+  the old gates counted SYMBOLS only:
+  1. `Object.assign(window, { … })` published globals invisibly — four production files
+     used that shape DELIBERATELY and said so in comments (`js/shared-modal/utils.mjs`,
+     `js/shared-modal/core.mjs`, `js/gear-preview.mjs`, `src/controllers/ModalsController.html`).
+     Both gates now see it: enumerable keys are manifest/baseline-checked; spread, computed
+     keys and non-literal second args FAIL ("un-enumerable" is what a leak looks like).
+  2. A GRANDFATHERED global could start carrying a credential (the PR-A3
+     `window.currentPluginsApiKeys` reintroduction, verbatim) and no gate would fire, because
+     the symbol name was already known. `collectCredentialWrites` judges the VALUE's shape
+     and fails both gates per-site. Clean today (0 findings): `__developerEnvApiKeys` is
+     still the empty shell, `__apiKeyStatus` is the server's masked DTO, and the only
+     credential-named assignments are self-registrations (`window.X = X`).
+  Scanner hardening that fell out of the inventory: comment masking that also blanks
+  `<!-- HTML comments -->` (legacy surfaces keep design notes quoting this very shape),
+  regex-literal awareness (`.replace(/[&<>"']/g` swallowed the rest of the literal), quoted
+  object keys parsed as keys rather than strings, and string interiors excluded from match
+  searching. Repo baseline re-recorded (2026-09-23 → today) after review: 24 new files +
+  31 grown files, all legitimate accumulated app/test globals — the gate was red on main
+  with 47 violations nobody had re-recorded, and a gate nobody can pass is a gate nobody
+  reads. Tests: `scripts/audit-window-namespace.tests.js` §6–8 (13/13). STILL OPEN from
+  this item: the same VALUE-sensitivity idea applied to `document`/`localStorage` writes is
+  NOT done; neither is any purge of the 1821 grandfathered symbols (deliberately).
 - [ ] review `public/` generation loop — what does it regenerate on build (per PR-A1 table) and what does it serve directly (the next row under that table) — pin the observable write surface before hardening
 - [ ] legacy include pipeline remains a compatibility bridge, not a production path
 
@@ -121,7 +148,12 @@ In scope: anything from the NOTION security audit backlog that this branch must 
 - Look at NOTION audit doc
 - Public/media read concerns from the NOTION audit mapped to isolated db roles + explicit field projections
 - Auth-key rotation (PR open)
-- Review the roster of all server routes + API surface (routes file walk)
+- [x] Review the roster of all server routes + API surface (routes file walk) — done in
+  4839fdc3: `docs/runbooks/2026-10-11-server-route-and-api-surface-walk.md` enumerates the
+  whole roster once (server.js / auth.routes / routes/static / server/api/*.routes / rpc
+  transport), plus the observable write surface and the secrets posture. Runbook §9 lists
+  what the walk did NOT close (public/media fields, window globals, public-generation
+  hardening, legacy include pipeline) so they stay open here rather than dying in the doc.
 - Review `public/` generation loop
 
 In scope: DevTools / user behavior / UX
@@ -203,6 +235,33 @@ In scope: anything from the evolve/jf/jf-doc-gen PR that this branch must close
 
 ## Done this session
 
+### Recent commits (2026-10-11, notifications + route walk)
+
+### 4839fdc3 — server route + API surface walk
+
+Runbook `docs/runbooks/2026-10-11-server-route-and-api-surface-walk.md`. Closes the
+NOTION-backlog line "Review the roster of all server routes + API surface" above; §9 keeps
+the four still-open backlog items named. No code change.
+
+### 7356bff8 + 50466988 + ed7de596 + 590bd510 — topbar notification arrival chip
+
+**Files:** `src/shell/chrome/ChromeMounts.mjs`, `src/shell/chrome/Topbar.html`,
+`src/components/NotificationCenter.html`, `src/shell/TripDialedBridge.mjs`,
+`src/panels/NotificationsConfigPanel.mjs`.
+
+1. 7356bff8 — compact "new notification" arrival chip behind the topbar bell (mount +
+   topbar + notification centre wiring).
+2. 50466988 — `globalRefreshTopbarNotificationArrival` added to `TRIP_DIALED_MANIFEST` so
+   the new global is allowlisted (global-ownership audit stays green).
+3. ed7de596 — test-alert toast interpolation fixed: vars now go through `_t` so `{n}`
+   substitutes.
+4. 590bd510 — browser notification permission UI REMOVED (`NotificationsConfigPanel.mjs`
+   61/171). The app no longer asks the browser for notification permission; the panel keeps
+   only the app-owned surfaces.
+
+Not in the TODO backlog originally — this was the topbar/notification work. No backlog
+line flips because of it.
+
 ### Commit c77a43e8 — gear: recommend sunglasses under UV and stop pet sleep pad on day trips
 
 **Files changed (11):** `src/services/GearKit.mjs`, `src/services/GearKit.tests.js`,
@@ -213,18 +272,18 @@ In scope: anything from the evolve/jf/jf-doc-gen PR that this branch must close
 
 **What got done in this commit:**
 
-1. **Sunglasses under sun-protection (UV) conditions** — fully implemented.
-   - GearKit owns an `eyewear` Essentials role now (separate from sunscreen).
-   - The `suggest-sunglasses` catalog row is gated on the same reading the UV badge uses (`sunOnly`, not a token fallthrough).
-   - The UV threshold (`uv.sunscreenMinUvi`) moved from advisory-only to a ladder feed: it feeds BOTH the required layer and the row.
-   - The engine prose line was retconned: "UV feeds the Essentials eye-protection role" instead of "UV advisories do not silently become required layers".
-   - Ring fence held: Essentials only, temperature does NOT replace the reading, score/insight stays advisory-only.
+1. **Sunglasses under sun-protection (UV) conditions** — fully implemented. nut it is not working . is the public html updated? 
+   - GearKit owns an `eyewear` Essentials role now (separate from sunscreen).  not working!
+   - The `suggest-sunglasses` catalog row is gated on the same reading the UV badge uses (`sunOnly`, not a token fallthrough). sunscreen).  not working!
+   - The UV threshold (`uv.sunscreenMinUvi`) moved from advisory-only to a ladder feed: it feeds BOTH the required layer and the row. sunscreen).  not working!
+   - The engine prose line was retconned: "UV feeds the Essentials eye-protection role" instead of "UV advisories do not silently become required layers". sunscreen).  not working!
+   - Ring fence held: Essentials only, temperature does NOT replace the reading, score/insight stays advisory-only. 
    - Contract tests in `src/services/GearKit.tests.js` (`THE EYE-PROTECTION ROLE: the UV threshold, wired`).
    - `src/views/widgets/GearPackCore.tests.js` asserts: no UVI → no role, stated UVI → role, sub-threshold → none, owned sunscreen does NOT cover the role in reverse, owned sunglasses DOES cover it.
    - `src/views/widgets/GearPackZones.mjs` + test: `eyewear` is a zone + shape, both now declared.
    - `src/panels/panel-content.tests.js`: the panel's day-projection assertion corrected to deny the pad (the panel no longer asserts the OLD behavior).
 
-2. **Pet sleep pad suppressed on non-overnight trips** — fully implemented.
+2. **Pet sleep pad suppressed on non-overnight trips** — fully implemented.  not wokring.
    - `strategyShapePolicy.day.Essentials` gets the `dog-sleep` trim in BOTH the engine and the fixture (driftpinned).
    - The panel's day-case assertion corrected to deny the pad; the night case is pinned in the engine group, NOT restated in the panel.
    - GearKit tests assert: day → no dog-sleep, night → dog-sleep, rest of Companion kit untouched.
