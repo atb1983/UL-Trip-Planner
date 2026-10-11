@@ -9,14 +9,45 @@ P1 (1 item)
 
 ## In-progress
 
-- [ ] Trip designer: move Triggers into the detail section + elevation-gain picker + condition pills
-- [ ] Bug: route pacing deduction (km/day vs trip length)
-- [ ] Score/insight scope label (day-scoped vs trip-wide inputs)
+- [ ] Score/insight scope label (day-scoped vs trip-wide inputs) — DEFERRED by
+  user at the proposal stage, deliberately unimplemented. Agreed direction
+  (recorded so the next agent does not re-derive it): LABEL the score, do not
+  add a day filter. (a) a "Whole trip · D1–D3" scope chip, and (b) surface
+  which day drove the number, since `atAggregateWeather` already collapses the
+  window to the worst real day internally. NOT a NOW/ALL/D1/D2 selector: the
+  score is not decomposable — Route pacing is distance ÷ trip-days, pack weight
+  is the whole closet, so three of five categories are trip-shaped and would
+  not mean anything per-day. If a day filter is ever wanted, scope it to the
+  WEATHER category only.
 - [ ] Gear: give the Ultralight list, badge and Pack them all one shared subject
 
 ## Removed
 
 Removed items (categorize + archive these into docs/runbooks or closed-accepted when their last action lands — do not remove from the file until then).
+
+C8 — Trip designer: Triggers into the detail section + elevation-gain picker +
+condition pills — done (b444deeb): new `TripElevationPicker.mjs` writes the
+existing `ascent` key (metres), the condition pills render through
+`GearKit.triggerBadges`/`triggerBadgesHtml` — the gear checklist's own owner —
+and Triggers moved out of the sticky deploy bar.
+
+C9 — Bug: route pacing deduction (km/day vs trip length) — done (611eade7):
+`durationDays` is a FRACTION of a day, so a 10 km / 2–3 h walk scored
+"100.0 km/day −30". The divisor is now trip-days (`atRoutePacingDays`), and the
+score's `why` line and ScoreFullWidget's "your route averages" line read the
+same published divisor instead of re-deriving the false arithmetic.
+
+C10 — Bug: crew count counted the dog — done (611eade7): the crew id list mixes
+humans with pet companions (`type: 'partner'`, `prt-*` ids). TripSummaryChips
+and the RailMounts crew badge now count people only, with the raw-id fallback
+kept so an unresolvable roster never silently reports "Solo".
+
+C11 — Bug: trip insight / score stale after moving the start date — done
+(32d5cafc). Four gaps: the deploy path never announced `at:draft_saved` (and
+`ShellMode.set` is a no-op on re-deploy, so an EDIT changed nothing at all); the
+AT canvas had no listener; `atHazardFingerprint` hashed titles only, making an
+acknowledgement portable between trip windows; and the trip-weather-envelope
+cache signature omitted `startDate`.
 
 C4 — gear: show WORN/CARRY/CONSUMABLE pills on item detail — done: both pack popovers now render the counts-as pill through the shared `countsAsPill` owner.
 
