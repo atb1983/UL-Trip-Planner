@@ -175,6 +175,10 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },
+  globalRefreshTopbarNotificationArrival: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
   // Rail locale helper (src/shell/chrome/RailMounts.mjs)
   _railT: {
     owner: 'src/shell/chrome/RailMounts.mjs',
