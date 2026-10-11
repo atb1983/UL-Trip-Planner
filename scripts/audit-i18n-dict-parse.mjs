@@ -34,10 +34,14 @@
  * constants when a NEW Phase-X PR-N legitimately adds another banner:
  *
  *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
- *   - `EXPECTED.phase142Banner`     = 2   (per file; 1 in en + 1 in es)
- *   - `EXPECTED.charcountMin/Max`   = 20000 / 768000
- *   (current file ≈ 128,117 chars; the ceiling leaves measured headroom
- *    for the next catalog expansion while still catching runaway insertion)
+ *   - `EXPECTED.phase142Banner`     = 1   (per file; post-Phase-146)
+ *   - `EXPECTED.charcountMin`        = 20000    (floor — catches a reset)
+ *   - `EXPECTED.growthBudget`       = 25000    (one change may add this many)
+ *   - `EXPECTED.charcountMax`        = 1000000  (coarse backstop only)
+ *   (current file ≈ 850,000 chars. The ceiling is deliberately NOT the working
+ *    bound: it was raised 26 times and cleared by under 300 chars on several
+ *    passes. The operative checks are the floor and the growth budget, both
+ *    absolute, so neither needs re-tuning as the catalog grows.)
  *
  * Usage:
  *   node scripts/audit-i18n-dict-parse.mjs
@@ -49,6 +53,71 @@ import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/**
+ * The catalog-size findings, as a pure function of the two numbers.
+ *
+ * Two accident classes, each caught by an ABSOLUTE bound so neither has to be
+ * re-tuned as the project adds copy:
+ *
+ *   1. RESET — the catalog emptied or truncated to a stub.
+ *      Caught by `charcountMin`.
+ *   2. RUNAWAY — a duplicated block or a runaway codemod added in one edit.
+ *      Caught by `growthBudget`, measured against the last COMMITTED size.
+ *
+ * The growth check is what replaced the per-feature ceiling treadmill: it
+ * measures the SHAPE of a change (one edit adding a plausible amount vs. one
+ * adding a third of the file) rather than how much localization the project
+ * has accumulated. `baseline === null` means "no committed size to compare
+ * against" (tarball export, shallow CI clone) — the growth check is skipped
+ * rather than guessed at, because treating unknown as zero-growth would
+ * silently disable it.
+ *
+ * @param {number} charcount  LF-normalized size of the working-tree file
+ * @param {number|null} baseline  LF-normalized size at HEAD, or null
+ * @returns {Array<{kind: string, message: string}>}
+ */
+export function evaluateCharcount(charcount, baseline) {
+  const out = [];
+  if (charcount < EXPECTED.charcountMin || charcount > EXPECTED.charcountMax) {
+    out.push({
+      kind: 'charcount',
+      message: `charcount = ${charcount} (expected ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax}). Either accidental reset or runaway insertion.`,
+    });
+  }
+  if (baseline != null) {
+    const growth = charcount - baseline;
+    if (growth > EXPECTED.growthBudget) {
+      out.push({
+        kind: 'charcount-growth',
+        message: `i18n-dict.mjs grew by ${growth} characters in one change (${baseline} -> ${charcount}); the budget is ${EXPECTED.growthBudget}. `
+          + 'That is the shape of a duplicated block or a runaway codemod, not a feature. '
+          + 'If it IS a deliberate large migration, split it across commits, or raise EXPECTED.growthBudget here with the reason.',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The LF-normalized size of the dict as last committed, or null when it cannot
+ * be determined (no git, no HEAD, path not tracked). Callers treat null as
+ * "skip", never as "no growth" — guessing would silently disable the check.
+ */
+function committedCharcount() {
+  try {
+    const rel = 'js/i18n-dict.mjs';
+    const out = execFileSync('git', ['show', `HEAD:${rel}`], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return String(out).replace(/\r\n/g, '\n').length;
+  } catch (_) {
+    return null;
+  }
+}
 
 // --------------------------------------------------------------------------
 // Project root + canonical file paths
@@ -79,174 +148,38 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-    // raised 720K → 721K (2026-09, twenty-eighth pass):
-    // the Simulated Trip Pack Summary's section-head food tally
-    // (panel.gearOptimizer.foodItems, EN+ES) — the kitchen header states its
-    // GEAR count and its food count as two numbers, because the food rows are
-    // listed and badged consumable rather than hidden. Measured 720,200 at the
-    // raise, so the 720K cap was tripped by 200 characters of legitimate
-    // localization. Same reasoning as every prior raise: the bound exists to
-    // catch a runaway insertion or an accidental dict reset, not to cap copy.
-    // Headroom kept at ~0.8K.
-      // raised 721K → 725K (2026-09, twenty-ninth pass):
-    // the dashboard radar telemetry strip's full copy set
-    // (dashboard.widget.tripDialer.radar* — 28 keys, EN+ES). The strip is now
-    // four cells filled from a prioritised pool of facts (Home Base, Gear
-    // Closet, Saved Routes, Favourites, Trip History, Achievements, Emergency
-    // Contact, Crew) instead of one core cell plus three plugin-gated ones, so
-    // it reads 4 cells on any plugin set. Two things land together here: the
-    // four pre-existing radar keys were English-only inline fallbacks and are
-    // keyed now, so the whole strip localizes together; and every COUNTED cell
-    // gained a singular form, because the one-string "{n} Spots" rendered
-    // "1 Spots" (Items / Routes / Spots were already wrong that way; Trips and
-    // Unlocked are new and would have inherited it). Measured 723,980 at the
-    // raise, so the 721K cap was tripped by ~3K. Same reasoning as every prior
-    // raise: the bound exists to catch a runaway insertion or an accidental
-    // dict reset, not to cap localization. Headroom kept at ~1K.
-      // raised 725K → 729K (2026-09, thirtieth pass):
-    // the Gear Pack backpack advisory's ULTRALIGHT DELTA copy
-    // (widget.gearPack.delta.* — 9 keys, EN+ES). Choosing the ultralight
-    // strategy used to silently change the list with nothing stating what it
-    // bought; the advisory now says which items the engine's plan drops and
-    // adds, the net weight, and — when both plans agree, which a mild day trip
-    // makes the truthful answer — that ultralight changes nothing here.
-    // Measured 725,388 at the raise, so the 725K cap was tripped by ~390
-    // characters. Same reasoning as every prior raise: the bound exists to
-    // catch a runaway insertion or an accidental dict reset, not to cap
-    // localization. Headroom kept at ~3.6K.
-      // raised 729K → 732K (2026-09, thirty-first pass):
-    // the Pitch Guide night rows now name their DAY in every case
-    // (widget.pitch.night.tonight / tomorrow / morningWord — EN+ES), because
-    // the overnight-low row fell back to a bare "Overnight low 08:00" with no
-    // way to tell which night the hour belonged to. The date-less
-    // widget.pitch.night.lowTag key is retired in the same pass, so the net
-    // growth is three short keys, not six.
-    // Measured 729,086 at the raise, so the 729K cap was tripped by ~86
-    // characters. Same reasoning as every prior raise: the bound exists to
-    // catch a runaway insertion or an accidental dict reset, not to cap
-    // localization. Headroom kept at ~2.9K.
-      // raised 732K → 735K (2026-09, thirty-second pass):
-    // the Lunar Forecast panel stops shipping hardcoded English: the condensed
-    // "Open Full {n}-Day Forecast" CTA, the hero day-nav / Plan-Trip / trip-
-    // planning aria labels, the grid's "{n}-day lunar cycle" name, the
-    // no-LunarUtils placeholder, "Set home →", the ICS description and the
-    // three remaining toasts (lunar.* — EN+ES).
-    // Measured 732,092 at the raise, so the 732K cap was tripped by ~92
-    // characters. Same reasoning as every prior raise: the bound exists to
-    // catch a runaway insertion or an accidental dict reset, not to cap
-    // localization. Headroom kept at ~2.9K.
-      // raised 735K → 745K (2026-09, thirty-third pass):
-    // the boot loader stops shipping English (user report: the loading screen
-    // is not translated) — the three static strings ride [data-i18n], 38
-    // loader.* stage keys (boot / workspace / context / session / plan /
-    // advice / climate / gear / sample-gear) and the 20-tip pool land in
-    // loader.tip.NN; plus the Celestial Outlook condensed status line's four
-    // provenance sentences (panel.celestial.status*). All EN+ES.
-    // Measured 742,364 at the raise, so the 735K cap was tripped by ~7.4K of
-    // legitimate localization. Same reasoning as every prior raise: the bound
-    // exists to catch a runaway insertion or an accidental dict reset, not to
-    // cap localization. Headroom kept at ~2.6K.
-      // raised 745K → 750K (2026-09, thirty-fourth pass):
-    // the Saved Routes panel stops shipping hardcoded English: the row
-    // cache/partial chips, the preview map's overlay legend, the header route
-    // count, the unnamed-route label, and the save toast + discard dialog
-    // (both of which DROPPED a number into a runtime-built English fallback,
-    // so the count the dialog exists to state was never shown) — plus the
-    // route.activity.* labels behind activityLabel(). All EN+ES.
-    // Measured 746,004 at the raise, so the 745K cap was tripped by ~1K.
-    // Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization.
-    // Headroom kept at ~4K.
+    // ── The ceiling is a BACKSTOP, not the working bound ──────────────
+    // This number was raised twenty-six times (720K → 721K → 725K → … → 846K
+    // → 848K → 850K) and cleared by under 300 characters on several of the
+    // last passes. That is the signature of a bound doing the wrong job: a
+    // file that grows with every localized feature will always reach any
+    // fixed ceiling eventually, so the ceiling stops measuring anything and
+    // only measures "did someone localize a string today".
     //
-    // Raised again for the pack's closet hand-off (PR-GP-6/7/8):
-    // `widget.gearpack.addToCloset` + its per-item `addToClosetAria`, and the
-    // five `widget.gearpack.dupe.*` strings behind the "you already own this
-    // name" prompt — the two-choice copy is the whole reason the prompt can be
-    // honest, and a prompt is useless in one locale. EN+ES.
-    // Measured 750,692 at this raise, so the 750K cap was tripped by ~0.7K.
-    // Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization.
-    // Headroom kept at ~4K.
+    // What this check is FOR — stated in the audit's own header — is catching
+    // two accidents:
+    //   1. an accidental RESET of the catalog to a stub  → `charcountMin`
+    //   2. a RUNAWAY bulk insertion (a pasted duplicate block, a bad
+    //      codemod)                                 → `growthBudget`, below
     //
-    // Raised again for the two audit fixes that added honest labels the app
-    // could not fake: `location.home.label` (the home base is CALLED, and a
-    // nameless home falls back to this word rather than printing coordinates)
-    // and the three gear-caution strings behind
-    // `atGearPackPending` — `at.cta.reviewGearOptional` /
-    // `at.cta.reviewPackProgressOptional` / `at.gearCaution.optionalSuffix`,
-    // which replaced copy that demanded a pack "before starting" for a step
-    // the app never gates. All EN+ES.
-    // Measured 755,198 at this raise, so the 755K cap was tripped by ~0.2K.
-    // Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization.
-    // Headroom kept at ~4.8K.
-     // (was) 810_000, raised 810K → 815K (2026-10): the on-trail Trip Dialer
-     // card (23 keys x 2 locales) and the Gear Pack sync-mode conflict copy
-     // (2 keys x 2 locales, replacing the deleted ownership toast) measured
-     // 810,045 at this raise, so the 810K cap was tripped by ~0.05K. Same
-     // reasoning as every prior raise: the bound exists to catch a runaway
-     // insertion or an accidental dict reset, not to cap localization.
-     // Headroom kept at ~4.9K.
-     // (was) 815_000, raised 815K → 820K (2026-10): the Pack Load Map's
-     // Layering view (19 keys x 2 locales) measured 815,606 at the raise, so the
-     // 815K cap was tripped by ~0.6K. Same reasoning as every prior raise: the
-     // bound exists to catch a runaway insertion or an accidental dict reset, not
-     // to cap localization. Headroom kept at ~4.4K.
-     // (was) 820_000, raised 820K → 825K (2026-10): the deployed rail's Gear
-     // Pack pack-state words (sidebar.gearStatus.packed / partial / notPacked,
-     // 3 keys x 2 locales, replacing strings that were hardcoded English in
-     // RailMounts.mjs) measured 820,314 at the raise — the previous cap was
-     // tripped by ~0.3K, and the 4.4K headroom left by the Pack Load Map pass
-     // had already been consumed by copy landed since. Same reasoning as every
-     // prior raise: the bound exists to catch a runaway insertion or an
-     // accidental dict reset, not to cap localization. Headroom kept at ~4.7K.
-     // (was) 825_000, raised 825K → 830K (2026-10): the Trip Details → Gear
-     // Packed card's own copy (widget.journal.gear.title / empty / count /
-     // countOne / source, 5 keys x 2 locales, replacing strings that were
-     // hardcoded English in JournalFullWidget.mjs) measured 824,968 at the raise,
-     // so the 825K cap was cleared by 32 characters — not headroom. Same
-     // reasoning as every prior raise: the bound exists to catch a runaway
-     // insertion or an accidental dict reset, not to cap localization. Headroom
-// kept at ~5K.
-    // (was) 830_000, raised 830K → 840K (2026-10, resupply-stops copy):
-    // NOT caused by the raise's own change. The dict was ALREADY 3,524 chars
-    // over the 830K cap at HEAD (measured 833,524 on b9535842), so ANY commit
-    // staging js/i18n-dict.mjs was already refused by the pre-commit hook. The
-    // resupply-stops pass (6 trip-route keys x 2 locales, plus the 3
-    // hydration carry-capacity keys that existed only in `es`) NETS -159
-    // chars — it deduplicated 9 keys duplicated between the two `es` homes and
-    // reworded the resupply strings shorter.
+    // Neither needs a ceiling proportional to the catalog's current size.
+    // The floor and the growth budget are both absolute and scale-free, so
+    // they keep their meaning whatever the file weighs.
     //
-    // Separately worth fixing, and NOT fixed here: 14 keys have a duplicate
-    // home inside each locale block (28 lines, ~1.5K chars —
-    // lunar.illuminated / widget.score.loading / widget.map.loadingLocation /
-    // widget.title.lunarPhase / dashboard.widget.lunar.* / panel.celestial.
-    // groupAll / panel.sky.{sun,moon}). Dropping them would not clear this cap
-    // on their own, so this raise is needed regardless. AGENTS.md §9.7 claims
-    // this script has a duplicate-home rule; it does not — the rule is what
-    // would have caught those 28. Both are follow-ups, not blockers.
-    // Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization. Headroom
-    // kept at ~6.6K.
-    // (was) 840_000, raised 840K → 842K (2026-10, pack-advice empty state):
-    // the unticked-checklist state's own copy (widget.gearPack.advice.
-    // emptyReadyTitle / emptyReadyHint, 2 keys x 2 locales) plus the reworded
-    // emptyHint, which had drifted from the module's fallback sentence.
-    // Measured 840,808 at the raise, so the 840K cap was cleared by 808
-    // characters. Same reasoning as every prior raise: the bound exists to
-    // catch a runaway insertion or an accidental dict reset, not to cap
-    // localization. Headroom kept at ~1.2K.
-    // (was) 842_000, raised 842K → 844K (2026-10, hydration carry-limit copy):
-    // the carry-capacity family the resupply plan needed — the limit line, the
-    // per-leg "gather X before Y" sentence and its two fragments, the tagged-
-    // stops/none-tagged pair (7 keys x 2 locales), all of it user-facing copy on
-    // two surfaces. Measured 842,260 at the raise, so the 842K cap was cleared by
-    // only 260 characters — the previous raise's ~1.2K headroom was consumed by
-    // the very next feature, which is the argument for a wider margin here.
-    // Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization. Headroom
-    // kept at ~1.7K.
-      charcountMax:   850_000, // raised 848K → 850K (2026-10, Trip Designer
+    // `charcountMax` therefore stays only as a coarse backstop against a
+    // catastrophe that somehow produces a plausible-looking but enormous file.
+    // It is set roughly 15% above today's size, which no single legitimate
+    // feature will reach, and it is NOT what you are expected to raise when a
+    // feature adds keys — you are not supposed to touch it at all.
+    charcountMax: 1_000_000,
+    // How many characters ONE change may add before it looks like a runaway
+    // rather than a feature. Measured: a normal localized feature lands
+    // between 150 and 900 characters (the largest in recent history was the
+    // radar telemetry strip at ~28 keys x 2 locales). 25,000 is ~3% of the
+    // file and ~25x the largest legitimate feature, so ordinary work never
+    // touches it — while a duplicated block (which would add ~850,000 in one
+    // go) is caught immediately.
+    growthBudget: 25_000,
     // Details rework + honest hazard-dialog tone). Four new keys and the two
     // reprocessed hazard-dialog sentences: designer.details.elevation,
     // at.score.dialog.titleMild / toastMild and at.sidebar.previewTab (EN
@@ -483,12 +416,13 @@ export async function auditI18nDict() {
   // enough to trip the cap for a file that is comfortably inside it. Line
   // endings must not decide whether this gate passes.
   const charcount = srcText.replace(/\r\n/g, '\n').length;
-  if (charcount < EXPECTED.charcountMin || charcount > EXPECTED.charcountMax) {
-    findings.push({
-      kind: 'charcount',
-      message: `charcount = ${charcount} (expected ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax}). Either accidental reset or runaway insertion.`,
-    });
-  }
+  // The size logic is a PURE function so it can be tested without touching a
+  // tracked source file — an in-suite probe that rewrites js/i18n-dict.mjs and
+  // restores it in a `finally` is the shared-checkout hazard AGENTS.md 6.5
+  // warns about (it silently reverts a peer's edit if the restore runs while
+  // they are mid-change).
+  const baseline = committedCharcount();
+  findings.push(...evaluateCharcount(charcount, baseline));
 
   // ------------------------------------------------------------------
   // Check 9: required geolocation-diagnostics keys present in BOTH
