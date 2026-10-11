@@ -208,5 +208,79 @@ ok(scanAgentsManual(clean + '\n' + clean).findings.length >= 3,
 ok(rules(scanAgentsManual(pad())).length === 0,
   'the clean fixture is clean under EVERY rule, including the floor');
 
+// ── 9. The documented build/dev/lint loop must match reality ───────────────
+// AGENTS.md §6.3a documents which commands exist and what they produce. A
+// manual that states a command name which no longer exists, or promises a
+// `typecheck` the project does not have, is worse than silence — an agent will
+// run it, or plan around it. So the claims are read back out of the manual and
+// checked against package.json / the eslint config, which is the only way a
+// prose section stays true.
+console.log('\n\n── §6.3a: the documented build/dev/lint loop matches the repo ──');
+(function () {
+  const manual = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const scripts = pkg.scripts || {};
+  const section = manual.slice(
+    manual.indexOf('### 6.3a'),
+    manual.indexOf('### 6.4'));
+  ok(section.length > 400, 'the §6.3a build/dev/lint section exists');
+
+  // Every script the section names by command must actually exist. This is the
+  // drift that bites: a renamed or deleted script leaves the manual promising
+  // a command that 404s.
+  // Every script the section NAMES must actually exist, and every script it
+  // promises must actually be named. Both directions: a renamed script leaves
+  // the manual promising a command that no longer runs, and a script the
+  // manual never mentions is not documentation.
+  const keys = ['build', 'dev', 'start', 'lint', 'sync:esm', 'sync:styles',
+    'check:public-freshness', 'check:mirror-pairs'];
+  // Word-boundary match, NOT `indexOf`. A plain substring test is vacuous for
+  // names that are prefixes of each other: `sync:esm` is contained in
+  // `sync:esm-mirror`, so renaming a script to that would leave the assertion
+  // green. Both `-` and `:` are excluded as continuations for the same reason.
+  const mentions = (key) => new RegExp(
+    '(^|[^\\w:.-])' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\w:-]|$)'
+  ).test(section);
+  keys.forEach((key) => {
+    ok(scripts[key] !== undefined, 'documented script exists: ' + key);
+    ok(mentions(key), 'section names ' + key + ' as a whole token');
+  });
+
+  // The lifecycle hooks the table claims are real.
+  ['prebuild', 'build', 'postbuild'].forEach((k) => {
+    ok(typeof scripts[k] === 'string' && scripts[k].length > 0,
+      'the build lifecycle hook `' + k + '` exists (the table depends on it)');
+  });
+
+  // "There is no typecheck" is the single most load-bearing claim in the
+  // section — an agent that believes a typecheck exists will skip tests.
+  ok(scripts.typecheck === undefined, 'the project really has no typecheck script');
+  ok(!fs.existsSync(path.join(ROOT, 'tsconfig.json')), '…and no tsconfig.json');
+  ok(/There is no typecheck/.test(section),
+    'the section says so explicitly rather than leaving it to be discovered');
+
+  // The dev loop runs `vite build --watch`, NOT `vite dev` — the single fact
+  // most likely to be misremembered (a dev server would break the cookie).
+  ok(/vite build --watch/.test(scripts.dev || ''),
+    'npm run dev really is `vite build --watch` + nodemon, as documented');
+  ok(!/\bvite dev\b/.test(scripts.dev || ''), '…and does not start a dev server');
+
+  // Lint scope claims.
+  ok(/eslint \./.test(scripts.lint || ''), 'npm run lint is `eslint .`');
+  const eslintCfg = fs.readFileSync(path.join(ROOT, 'eslint.config.mjs'), 'utf8');
+  ['desktop/**', 'mobile/**'].forEach((dir) => {
+    ok(new RegExp("'" + dir.replace(/\*/g, '\\*') + "'").test(eslintCfg),
+      'the eslint config really ignores ' + dir + ', as documented');
+  });
+
+  // The generated-artifact split: public/ ignored, the named files tracked.
+  ok(/^public\/\*/m.test(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8')),
+    'public/* really is gitignored, as documented');
+  ['scripts/public-freshness-manifest.json', 'proposal/styles/theme.css',
+    'src/styles/Styles.html'].forEach((f) => {
+    ok(fs.existsSync(path.join(ROOT, f)), 'tracked-but-generated file exists: ' + f);
+  });
+})();
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

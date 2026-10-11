@@ -234,6 +234,51 @@ node scripts/check-inline-scripts.mjs
 
 A narrowed run must still include the gate that owns the area you touched.
 
+### 6.3a Build, dev and lint loop — what each command actually does
+
+**There is no typecheck.** The project is plain JS/ESM with no `tsconfig.json`
+and no `npm run typecheck`. If a change seems to need one, that is the signal
+to add a test, not a type system. `npm run lint` is the only static gate.
+
+**`npm run build` is the WHOLE pipeline**, not just Vite — npm runs the
+lifecycle hooks around it:
+| Stage | Command | Produces |
+|---|---|---|
+| `prebuild` | `gen:version` → `build:theme` → `build:plugins` → `assets:all` | version stamp, `proposal/styles/theme.css`, generated plugin catalogue, static assets |
+| `build` | `vite build` | everything in `public/` (HTML pages, `public/js/**`, `public/sw.js`) |
+| `postbuild` | `assets:update-static` → `prune:served` → `stamp:public-freshness` | favicon/asset refresh, sourceless-file prune, `scripts/public-freshness-manifest.json` build record |
+
+Two narrower syncs exist for source→mirror pairs that Vite does NOT rebuild:
+`npm run sync:esm` (`js/*.mjs` → byte-identical `public/js/**`) and
+`npm run sync:styles` (`src/styles/**` → `src/styles/Styles.html`). After
+editing a file that either owns, run its sync; a stale mirror fails
+`audit:i18n-dict-parse` / `check:mirror-pairs`.
+
+**What is tracked vs ignored.** `public/*` is **gitignored** — it is build
+output, never committed, never reviewed in a diff. What IS tracked despite
+being generated: `scripts/public-freshness-manifest.json` (the build record
+that `check:public-freshness` compares against), `proposal/styles/theme.css`,
+and `src/styles/Styles.html`. If a build changed one of those, the diff is
+real and belongs in the commit; if it changed `public/`, that is not a diff.
+
+**Dev loop — `npm run dev`** runs `vite build --watch` alongside
+`nodemon server/server.js` (`NODE_ENV=development`). Note it invokes `vite
+build`, NOT `vite dev`: no dev server is started, so `npm run dev` still
+WRITES `public/` on every change. That is deliberate — a Vite dev server on a
+different port would not receive the Node session cookie. (The `server:` block
+in `vite.config.mjs` — `allowedHosts`, `server.fs.allow` — exists for tooling
+that runs one explicitly; the documented dev loop does not.) So the dev flow
+is not a serve-from-memory flow, and `check:public-freshness` is meaningful
+in dev. `npm run start` alone serves whatever `public/` currently holds.
+
+**Lint — `npm run lint` (`eslint .`)** with the flat config
+`eslint.config.mjs`. `desktop/**` and `mobile/**` are **ignored** (own
+dependency trees, own scripts — §1.1), as is `public/index.html` (the bundle)
+and named generated mirrors. Lint covers server, scripts, and both browser
+trees. Blocking today: 0 errors; warnings are reported, not fatal. ESLint
+additionally **bans bare `console.log/debug/info` in `src/**/*.mjs`** (§4.5),
+so a console call there is an error while the same call in `js/` is a warning.
+
 ### 6.4 Test baseline rule
 Do not declare done with newly introduced failing test. If branch starts with pre-existing failure: identify explicitly; don't attribute without evidence; run focused test before/after; report baseline; create/ref follow-up when it blocks confidence.
 

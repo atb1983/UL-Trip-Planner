@@ -102,11 +102,17 @@ In scope: anything from the NOTION security audit backlog that this branch must 
 In scope: DevTools / user behavior / UX
 
 - [ ] (seed from my earlier brainstorming)
-- [ ] clarify devserver pipeline in AGENTS.md (devserver responsibilities, what public/ is left unbuilt so a dev flow still works without full rebuild, what it means for what's served, what user must set up themselves if they want what public/ is supposed to be freshly built)
-
-- [ ] clarify build steps in AGENTS.md (what each step produces, how to run each, what's required vs nice-to-have, failure modes)
-
-- [ ] clarify eslint + typecheck behavior in AGENTS.md (what runs, what's blocked, what's allowed, where to run, when to breathe vs ignore)
+- [x] clarify devserver + build steps + eslint/typecheck in AGENTS.md — done: new
+  §6.3a states what `npm run build` actually is (the WHOLE pipeline, not just
+  Vite: prebuild → vite build → postbuild, with what each produces), that the
+  dev loop runs `vite build --watch` and NOT a dev server (so it still WRITES
+  public/; a dev server on another port would not get the Node session cookie),
+  what is gitignored (`public/*`) vs tracked-but-generated (the freshness
+  manifest, theme.css, Styles.html), and that there is NO typecheck — lint is
+  the only static gate. `check-agents-manual.tests.js` now reads the section
+  back against package.json + eslint.config.mjs + .gitignore, so a renamed
+  script or a resurrected tsconfig fails the suite instead of quietly making
+  the manual wrong.
 
 - [ ] where in the app the client can read the config (esp. WEATHER_GEAR_CONFIG + the strip/badge owner) — AGENTS §3.4 wants server-owned strip/badge once figure drafts out
 
