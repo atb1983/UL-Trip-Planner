@@ -96,6 +96,14 @@
     gale: { windKmh: 45 },
     storm: { rainPercent: 65, windKmh: 45 }
   };
+  // ── The sun condition, as its OWN axis ────────────────────────────────
+  // UV is not a KIND of weather: a clear sky can be UV 2 in December or UV 10
+  // in July, which is why the engine takes it as its own reading (the 7th
+  // argument of `requiredLayersForMode`, and `sunProtectionFires` behind it)
+  // rather than folding it into a weather token. `null` is the fail-closed
+  // default and the honest one: a trip that states no index states no
+  // eye-protection requirement, because heat alone must not move the ladder.
+  var _simUvi = null;              // null | the simulated UV index
   // WHAT THE CATALOG SEES: the structured input GearKit's `weatherSeverity`
   // compares against the 40% / 30 km/h thresholds — the same shape the Gear
   // Pack passes from a real forecast. A classic token stays a bare string, so
@@ -111,6 +119,28 @@
     if (GK && typeof GK.normWeather === 'function') return GK.normWeather(input);
     if (typeof input === 'string') return input;
     return input.rainPercent != null ? 'rain' : 'wind';
+  }
+  // The sun condition the CATALOG sees: the same structured input above with
+  // the simulated UV index ON it. GearKit's `sunOnly` gate reads `weather.uvi`
+  // off the STRUCTURED forecast, so a token-only caller states no reading and
+  // its sunglasses row is never offered — which is what left the optimizer
+  // with no eye protection at any setting.
+  function _simWeatherCatalogInput() {
+    var input = _simWeatherInput();
+    if (_simUvi == null) return input;
+    var out = (input != null && typeof input === 'object') ? Object.assign({}, input) : {};
+    out.uvi = _simUvi;
+    return out;
+  }
+  // The index the "High UV" option states: the ENGINE's own threshold, read
+  // from the one owner of the number rather than restated here. A literal is
+  // how the pack's strip came to disagree with the matrix above it.
+  function _simUviHigh() {
+    try {
+      var th = GK && typeof GK.triggerThresholds === 'function' ? GK.triggerThresholds() : null;
+      var v = th ? th.sunUvi : null;
+      return (v != null && isFinite(Number(v))) ? Number(v) : null;
+    } catch (_) { return null; }
   }
   // ONE label per weather key, for the pill and every summary badge.
   function _simWeatherLabel() {
@@ -204,6 +234,11 @@
       // and an unknown persisted value would fall through every label map and
       // normalize to clear — a weather the user never chose.
       if (sw && _simWeatherKeys.indexOf(sw) !== -1) _simWeather = sw;
+      // Only a finite, non-negative index is restored. Anything else (an old
+      // value, a hand-edited string, "null") leaves the sun reading ABSENT,
+      // which is the same answer a trip with no forecast states.
+      var su = ls.getItem(STORAGE_PREFIX + 'uvi');
+      if (su != null && su !== '' && isFinite(Number(su)) && Number(su) >= 0) _simUvi = Number(su);
       var ss = ls.getItem(STORAGE_PREFIX + 'style');
       if (ss) _simTripStyle = ss;
       // `td_gop_pack` (the simulator's selected backpack) is RETIRED and no
@@ -253,6 +288,7 @@
       ls.setItem(STORAGE_PREFIX + 'sim', _simEnabled ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
+      ls.setItem(STORAGE_PREFIX + 'uvi', _simUvi == null ? '' : String(_simUvi));
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
@@ -439,7 +475,34 @@
     'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
     'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
-    'Sun Protection':   { key: 'sun',    ico: '🕶️', label: 'Sun' }
+    // NOT the sunglasses glyph: eye protection is its own column now (see
+    // ROLE_COLS), so the two sun-protection columns must not share one icon.
+    'Sun Protection':   { key: 'sun',    ico: '🧴', label: 'Sun' }
+  };
+
+  // ═══ Role columns the taxonomy has no SUB for ═══════════════════════════
+  // The matrix draws one column per taxonomy sub, but the ENGINE's requirement
+  // ladder has roles the FILING vocabulary folds into another sub. Sunscreen
+  // and eye protection are the live case: they are separate requirements in
+  // GearKit (`LAYER_LABELS.eyewear` is its own role and the UV threshold feeds
+  // it) and separate rows in the Gear Pack, while the closet files both under
+  // `Sun Protection`. `GK.layerFor` already tags an owned pair of sunglasses
+  // `eyewear` — without a column with that key there was no cell for it to
+  // render in, so the requirement the UV reading adds was invisible in the
+  // matrix, the kit card, the compact rows and the pack summary, even though
+  // every one of them counted it. One trip, two answers: the ladder said
+  // "required" and the table drew nothing.
+  //
+  // Kept OUT of LAYER_COLS on purpose. That map is the taxonomy's reverse index
+  // (`_taxonomySubFor` resolves a column back to the sub a NEW item is created
+  // with), so a sub name no taxonomy lists would let the create dialog prefill
+  // a subcategory no surface can render. A role column carries no filing
+  // target: `_taxonomySubFor` returns null for it and the dialog opens with the
+  // category + rated conditions only.
+  var ROLE_COLS = {
+    // `after` is the column key it belongs beside: the two sun-protection
+    // roles read as a pair, sunscreen then eyes.
+    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
   };
 
   // Category configs from the taxonomy. `Other` has no subs → a single
@@ -457,6 +520,14 @@
       var cols = [];
       for (var s = 0; s < subs.length; s++) {
         cols.push(LAYER_COLS[subs[s]] || { key: subs[s], ico: '📦', label: subs[s] });
+      }
+      // Role columns (see ROLE_COLS) land beside the sub they extend.
+      var extras = Object.prototype.hasOwnProperty.call(ROLE_COLS, key) ? ROLE_COLS[key] : [];
+      for (var x = 0; x < extras.length; x++) {
+        var at = -1;
+        for (var c2 = 0; c2 < cols.length; c2++) if (cols[c2].key === extras[x].after) { at = c2; break; }
+        if (at === -1) cols.push(extras[x]);
+        else cols.splice(at + 1, 0, extras[x]);
       }
       CATS[key] = { key: key, icon: meta.icon, color: meta.color, cols: cols, items: [] };
     }
@@ -951,11 +1022,14 @@
       // answering for a night out. A checklist that lists a kitchen the
       // weight rollup has not packed is the two answers, not one.
       var act = _activeAct === 'all' ? 'any' : _activeAct;
+      // The SUN reading travels as its own argument (the engine's 7th), exactly
+      // as the Gear Pack hands it over. Without it the ladder could never add
+      // the `eyewear` role: `sunProtectionFires` fires on a STATED index only.
       return GK.requiredLayersForMode(catKey, tempKey, _simWeatherToken(), _mode,
-        _simShape(), act);
+        _simShape(), act, _simUvi);
     }
     if (GK && typeof GK.requiredLayersForBand === 'function') {
-      return GK.requiredLayersForBand(catKey, tempKey, _simWeatherToken());
+      return GK.requiredLayersForBand(catKey, tempKey, _simWeatherToken(), _simUvi);
     }
     // No engine at all (a broken GearKit module load, not a supported mode):
     // claim NOTHING rather than mirror the fixture's weather + shape tables
@@ -1515,7 +1589,7 @@
     var sugs = [];
     if (scopeAdmits && (_mode === 'recommended' || _mode === 'ultralight')) {
       var catalog = (GK && typeof GK.suggestFor === 'function')
-        ? GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherInput(), _catalogOpts())
+        ? GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < catalog.length; s++) {
         if (catalog[s].layer !== layer) continue;
@@ -2880,7 +2954,7 @@
     // simulated trip. `_simShape()` is the simulator's own trip style — the
     // same value the requirement spec above is computed with.
     var ss = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode, _simShape(), _simWeatherInput(), _catalogOpts())
+      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
       : (SUGGEST[catKey] || []);
     // WITH the simulator ON, a category the trip's SHAPE leaves out has no
     // picks at all — that verdict is the ENGINE's (`suggestFor` gates on
@@ -4171,6 +4245,21 @@
               _simOptHtml('data-weather-opt="gale" data-weather-ico="💨" data-weather-label="Gale"', '💨', _t('panel.gearOptimizer.wxOptGale', 'Gale / Strong Wind'), _t('panel.gearOptimizer.wxDescGale', 'Sustained gale (45 km/h) — the severe shell is advised'), _simWeather === 'gale') +
               _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'), _simWeather === 'snow') +
               _simOptHtml('data-weather-opt="storm" data-weather-ico="⛈️" data-weather-label="Storm"', '⛈️', _t('panel.gearOptimizer.wxOptStorm', 'Storm (rain + gale)'), _t('panel.gearOptimizer.wxDescStorm', 'Driving rain and gale at once — full protection'), _simWeather === 'storm') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        // ── The SUN reading, its own pill ──────────────────────────────
+        // UV is orthogonal to the forecast pick beside it (a clear sky can be
+        // UV 2 or UV 10), so it gets its own control rather than a row inside
+        // "Forecast Weather". The high option states the ENGINE's threshold
+        // (`_simUviHigh`), so the copy names no number that could go stale.
+        '<div class="sim-pill-wrap">' +
+          '<button type="button" class="sim-param-pill" id="pill-uv"><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
+          '<div class="sim-popover-picker" id="picker-uv">' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
+            '<div class="sim-picker-options">' +
+              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no eye-protection requirement'), _simUvi == null) +
+              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Requires eye protection and offers sunglasses'), _simUvi != null) +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -7153,6 +7242,7 @@
     }
     wireSimPill('#pill-temp', '#picker-temp');
     wireSimPill('#pill-weather', '#picker-weather');
+    wireSimPill('#pill-uv', '#picker-uv');
     wireSimPill('#pill-style', '#picker-style');
     wireSimPill('#pill-act', '#picker-act');
 
@@ -7214,6 +7304,20 @@
           _softRefreshAll();
         });
       })(wopts[wo]);
+    }
+
+    var uopts = container.querySelectorAll('[data-uv-opt]');
+    for (var uo = 0; uo < uopts.length; uo++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          // 'high' states the ENGINE's own threshold; 'none' states NO reading,
+          // which is a real answer (no stated index, no eyewear role) rather
+          // than a zero that would read as a measurement.
+          _simUvi = btn.getAttribute('data-uv-opt') === 'high' ? _simUviHigh() : null;
+          _saveState();
+          _softRefreshAll();
+        });
+      })(uopts[uo]);
     }
 
     var sopts = container.querySelectorAll('[data-style-opt]');
