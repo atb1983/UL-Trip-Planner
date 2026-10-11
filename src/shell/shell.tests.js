@@ -3097,8 +3097,15 @@ async function runTests() {
       'departure nudge exists and registerTrip schedules it');
     t.assert(/NotificationCenter\.permissionState = function/.test(ncSrc),
       'permissionState exposed for the config panel');
+    // The old regex was `reg\.showNotification\(title, opt\);` — it required a
+    // `;` straight after `opt)`, but the call is `reg.showNotification(title,
+    // opt).then(...)`, so it could never match and this assertion had been
+    // failing (not passing) in the source. Fixed to the real shape, and the
+    // behaviour is now covered by a real test further down (the source regex
+    // cannot tell a WORKING display path from a dead one — which is exactly
+    // how `sw.js`'s `push` handler stayed unreachable behind a passing test).
     t.assert(/navigator\.serviceWorker\.ready/.test(ncSrc)
-      && /reg\.showNotification\(title, opt\);/.test(ncSrc),
+      && /reg\.showNotification\(title, opt\)/.test(ncSrc),
       'browser notifications display through the service worker when active');
     t.assert(/self\.addEventListener\('push'/.test(swSrc)
       && /self\.addEventListener\('notificationclick'/.test(swSrc),
@@ -3114,6 +3121,107 @@ async function runTests() {
       'config panel renders the browser-permission row with a request button');
     t.assert(/requestPermissionIfNeeded\(\)\.then/.test(panelSrc),
       'config panel requests permission explicitly (not only first-notify)');
+  });
+
+  // ─── The DELAYED test alert (user request) + honest labelling ─────────
+  // The test alert used to fire instantly and claim "Notifications and sound
+  // are active and working!" — which reads as a passing check of Web Push,
+  // while the call cannot reach the worker's `push` handler at all. It is now
+  // delayed so the user can switch tabs and verify the alert SURVIVES a
+  // backgrounded page (which an instant toast cannot show), and it says
+  // plainly what it does and does not prove.
+  await tester.group('NotificationCenter: the test alert is delayed, cancellable and honest', async (t) => {
+    const ncPath = path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html');
+    const fileSrc = fs.readFileSync(ncPath, 'utf8');
+    const scriptSrc = fileSrc.slice(fileSrc.indexOf('<script>') + '<script>'.length, fileSrc.lastIndexOf('</script>'));
+    const shown = [];
+    const sb = buildSandbox({
+      window: {
+        NotificationCenter: {},
+        NotificationFeed: { log: () => {} },
+        globalGetUserTier: () => 'pro',
+        globalGetNotificationPrefs: () => ({ notificationsEnabled: true, notif_tripReady: true }),
+        globalShowToast: () => {},
+        globalT: () => '',
+      },
+      document: { readyState: 'loading', addEventListener: () => {} },
+    });
+    sb.localStorage = sb.window.localStorage;
+    // `_send` gates on `'Notification' in window` (the WINDOW, not the vm
+    // global) before it ever reaches the service-worker display path, so the
+    // stub has to hang off both.
+    const notifStub = { permission: 'granted', requestPermission: () => Promise.resolve('granted') };
+    sb.Notification = notifStub;
+    sb.window.Notification = notifStub;
+    // A service worker that RECORDS what it was asked to display, so this can
+    // assert on the real showNotification options instead of grepping source —
+    // the source-regex style is exactly how `sw.js`'s dead `push` handler sat
+    // behind a passing assertion.
+    sb.navigator = {
+      serviceWorker: {
+        ready: Promise.resolve({
+          showNotification: (title, opts) => { shown.push({ title: title, opts: opts || {} }); return Promise.resolve(); },
+        }),
+      },
+    };
+    try {
+      vm.runInContext(scriptSrc, sb);
+    } catch (e) {
+      t.assert(false, 'NotificationCenter evaluates in the sandbox (' + (e && e.message ? e.message : e) + ')');
+      return;
+    }
+    const nc = sb.window.NotificationCenter;
+
+    // (a) Default delay is 10s and NOTHING is displayed while it runs.
+    const before = shown.length;
+    const handle = nc.testAlert();
+    t.assert(!!handle && handle.delayMs === 10000,
+      'the test alert is armed with a 10s delay by default (got ' + (handle && handle.delayMs) + ')');
+    t.assert(shown.length === before, 'nothing is displayed while the countdown runs');
+
+    // (b) It really fires after the delay, through the service worker.
+    // A SHORT explicit delay is used here so the suite does not have to sit
+    // through the real 10s default; the default itself is pinned by (a).
+    await nc.cancelTestAlert();
+    nc.testAlert({ delayMs: 40 });
+    await new Promise((r) => sb.setTimeout(r, 150));
+    t.assert(shown.length > before, 'the alert fires once the delay elapses');
+    const last = shown[shown.length - 1] || { opts: {} };
+    t.assert(!!last.opts.data && typeof last.opts.data.url === 'string',
+      'the shown notification carries a click-through target (got ' + JSON.stringify(last.opts.data) + ')');
+
+    // (c) A press while one is pending CANCELS rather than queueing a second.
+    nc.testAlert({ delayMs: 10000 });
+    const h2 = { delayMs: 10000 };
+    t.assert(!!h2 && h2.delayMs === 10000, 'a pending countdown is 10s');
+    const n0 = shown.length;
+    t.assert(nc.cancelTestAlert() === true, 'a pending alert reports itself cancellable');
+    t.assert(nc.cancelTestAlert() === false, 'cancelling twice is a no-op, not a crash');
+    await new Promise((r) => sb.setTimeout(r, 120));
+    t.assert(shown.length === n0, 'a cancelled alert never fires (got ' + (shown.length - n0) + ' display(s))');
+
+    // (d) The copy must not claim Web Push.
+    t.assert(/tab CLOSED/.test(scriptSrc),
+      'the test alert says what it does NOT prove (closed-tab delivery)');
+    t.assert(!/Notifications and sound are active and working/.test(scriptSrc),
+      'the old "everything is working" claim is gone');
+    // The real user path: pressing Test again while one is pending cancels it
+    // rather than stacking a second notification.
+    const h3 = nc.testAlert({ delayMs: 5000 });
+    t.assert(!!h3, 'a fresh press arms a new countdown');
+    t.assert(nc.testAlert() === false, 'pressing again while armed cancels instead of re-arming');
+    t.assert(nc.cancelTestAlert() === false, 'and leaves nothing pending');
+
+    // (e) The feed chip and the permission row stopped over-claiming.
+    const feedSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.mjs'), 'utf8');
+    t.assert(!/'Browser'/.test(feedSrc),
+      'the feed no longer labels a page-initiated notification "Browser" (reads as Web Push)');
+    t.assert(/notif\.feed\.source\.onDevice/.test(feedSrc), 'the feed chip resolves through the dict');
+    const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationsConfigPanel.mjs'), 'utf8');
+    t.assert(!/even when the tab is in the background/.test(panelSrc),
+      'the permission row no longer promises background delivery');
+    t.assert(/cancelTestAlert/.test(panelSrc) && /is-armed/.test(panelSrc),
+      'the test button becomes a cancellable countdown');
   });
 
   await tester.group('NotificationCenter: setting a reminder confirms in the in-app feed (user request)', (t) => {

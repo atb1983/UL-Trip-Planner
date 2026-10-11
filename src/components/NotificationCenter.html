@@ -523,20 +523,38 @@
     opts = opts || {};
     var tag = opts.tag || '';
     var icon = opts.icon || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%231d4ed8%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%3Cpath%20d%3D%22M40%2012L60%2052L22%2052Z%22%20fill%3D%22white%22%20opacity%3D%220.65%22%2F%3E%3Cpath%20d%3D%22M18%2024L38%2052L4%2052Z%22%20fill%3D%22white%22%2F%3E%3C/svg%3E';
+    // `url` is what the notification CLICKS THROUGH TO. The worker's
+    // `notificationclick` reads `event.notification.data.url` and navigates
+    // there; nothing ever set it, so every notification this app shows landed
+    // on the worker's `'/'` fallback — a reminder about a specific trip sent
+    // the user to the home page. Same-origin paths only, so a bad value cannot
+    // turn a notification into an off-site redirect.
+    var url = '';
+    try {
+      var u = String(opts.url || '').trim();
+      if (u.charAt(0) === '/') url = u.slice(0, 512);
+    } catch (_) { url = ''; }
     function _fallback() {
       var n = new Notification(title, { body: body, icon: icon });
       return Promise.resolve(!!n);
     }
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker
-        && typeof navigator.serviceWorker.ready === 'object') {
-      return navigator.serviceWorker.ready.then(function (reg) {
-        if (reg && typeof reg.showNotification === 'function') {
-          var opt = { body: body, icon: icon };
-          if (tag) opt.tag = tag;
-          return reg.showNotification(title, opt).then(function () { return true; });
-        }
-        return _fallback();
-      }).catch(function () { return _fallback(); });
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      var ready = navigator.serviceWorker.ready;
+      // A PROMISE is typeof 'object', so the old `typeof … === 'object'`
+      // guard was passing on a technicality. `ready` is truthiness-checked now
+      // so an environment without it takes the fallback instead of calling
+      // `.then` on nothing.
+      if (ready && typeof ready.then === 'function') {
+        return ready.then(function (reg) {
+          if (reg && typeof reg.showNotification === 'function') {
+            var opt = { body: body, icon: icon };
+            if (tag) opt.tag = tag;
+            if (url) opt.data = { url: url };
+            return reg.showNotification(title, opt).then(function () { return true; });
+          }
+          return _fallback();
+        }).catch(function () { return _fallback(); });
+      }
     }
     return _fallback();
   }
@@ -592,7 +610,7 @@
     }
     if (Notification.permission === 'granted') {
       try {
-        _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '' });
+        _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '', url: opts.url });
         if (id) _markNotified(type, id);
         _pendingCount++;
         _syncBadge();
@@ -611,7 +629,7 @@
       Notification.requestPermission().then(permission => {
         if (permission === 'granted') {
           try {
-            _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '' });
+            _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '', url: opts.url });
             if (id) _markNotified(type, id);
             _pendingCount++;
             _syncBadge();
@@ -644,6 +662,35 @@
   // The active locked trip is identified by its missionWindow.start epoch
   // (the most stable schedule value we have); deployedAt acts as a salt
   // so re-deployments don't deduplicate against each other.
+
+  // Dict lookup for the few strings this module now owns. NotificationCenter
+  // had no i18n seam before (it only ever fired producers' own copy), so the
+  // test-alert strings it DOES own are resolved here rather than hard-coded.
+  // Same `globalT` bridge the panels use; the literal is the fallback, which
+  // is this module's long-standing convention.
+  function _ntText(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback || key;
+      }
+    } catch (_) { /* fall through */ }
+    return fallback || key;
+  }
+
+  // Where a trip-scoped notification should open.
+  //
+  // The app has NO url-based panel routing (nothing reads a `?panel=` param —
+  // panels are opened through `globalShowPanel`), so a deep link like
+  // `/?panel=activetrip` would be a promise the app cannot keep: it would land
+  // on the dashboard with the query string silently ignored. `'/'` is the
+  // honest target — the worker's `notificationclick` focuses an already-open
+  // window at the same URL, so tapping a reminder brings the app forward
+  // instead of navigating away and reloading it.
+  //
+  // The seam still exists (rather than hard-coding `'/'` at the worker): when
+  // panel routing does land, this is the ONE constant that has to change, and
+  // `_showBrowserNotification` already validates the value is same-origin.
+  const TRIP_PANEL_URL = '/';
 
   function _tripRegistryKey(id) { return 'notif_trip_' + id; }
 
@@ -959,14 +1006,16 @@
     const id = (tripName || 'Trip') + '|' + (location || '');
     const t = tripName ? `Trip: ${tripName}` : 'Your Trip';
     const locSuffix = location ? ` at ${location}` : '';
-    return _send('tripReady', id, '🎒 Trip Ready!', t + locSuffix + ' is locked and ready.');
+    return _send('tripReady', id, '🎒 Trip Ready!', t + locSuffix + ' is locked and ready.',
+      { url: TRIP_PANEL_URL });
   };
 
   NotificationCenter.missionComplete = function (tripName) {
     const id = (tripName || 'mission') + '|' + Date.now();
     const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
-    _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
-    _send('return', id, '🏠 Safe Return', t + ' has ended. Well done!');
+    _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.',
+      { url: TRIP_PANEL_URL });
+    _send('return', id, '🏠 Safe Return', t + ' has ended. Well done.', { url: TRIP_PANEL_URL });
     return true;
   };
 
@@ -984,7 +1033,8 @@
     const id = (trip.id || 'depart') + '|' + Date.now();
     const t = trip.name ? `Trip: ${trip.name}` : 'Your trip';
     const locSuffix = trip.location ? ` at ${trip.location}` : '';
-    return _send('departure', id, '🚀 Departure Time', t + locSuffix + ' is underway. Safe travels!');
+    return _send('departure', id, '🚀 Departure Time', t + locSuffix + ' is underway. Safe travels!',
+      { url: TRIP_PANEL_URL });
   };
 
   /**
@@ -1076,6 +1126,12 @@
       body: String(event.body || '').trim().slice(0, 600),
       atMs: event.atMs,
       icon: String(event.icon || '⏰').slice(0, 8),
+      // Same-origin paths only — a reminder link is a navigation target, not
+      // an arbitrary URL, and this value is persisted in localStorage.
+      url: (function () {
+        var u = String(event.url || '').trim();
+        return u.charAt(0) === '/' ? u.slice(0, 512) : '';
+      })(),
       createdAt: Date.now()
     };
     var alreadyScheduled = false;
@@ -1143,7 +1199,7 @@
     var now = Date.now();
     _getScheduledEvents().forEach(function (event) {
       if (event.atMs > now) return;
-      _send('eventReminder', event.id, event.title, event.body);
+      _send('eventReminder', event.id, event.title, event.body, { url: event.url });
       // `_send` handles permission prompts asynchronously. Remove the durable
       // schedule now so a due event can never produce duplicate reminders.
       _removeScheduledEvent(event.id);
@@ -1385,6 +1441,7 @@
     // themselves in the feed. The nudge still fires like any other.
     return NotificationCenter.scheduleEvent({
       id: id,
+      url: TRIP_PANEL_URL,
       atMs: startMs - 60 * 60 * 1000,
       title: '⏰ Depart in ~1h',
       body: location ? (name + ' — ' + location) : name,
@@ -1399,8 +1456,85 @@
    * immediately verify that chimes, toasts, in-app feed, and browser push
    * are active and working.
    */
-  NotificationCenter.testAlert = function () {
-    return _send('tripReady', 'test_' + Date.now(), '🔔 Test Notification', 'Notifications and sound are active and working!', { force: true });
+  // The copy states EXACTLY what this proves. It used to say "Notifications
+  // and sound are active and working!", which reads as a passing check of the
+  // service worker's `push` path — but this call cannot reach it. `push` fires
+  // only when a PUSH SERVICE contacts the worker over the network, and nothing
+  // in the app subscribes or sends (no PushManager, no VAPID, no server
+  // sender). Everything here is page-initiated display, so it needs this tab
+  // open, and the message says so.
+  var _testAlertTimer = null;
+
+  /**
+   * NotificationCenter.cancelTestAlert()  — user request
+   *
+   * Cancels a pending delayed test alert. Exposed because the only honest
+   * thing to do with a 10-second countdown is to let the user call it off
+   * ("no, stop") — otherwise a mis-click leaves a notification firing into a
+   * backgrounded tab with no way to stop it.
+   *
+   * @returns {boolean} true when a pending test alert was cancelled.
+   */
+  NotificationCenter.cancelTestAlert = function () {
+    if (_testAlertTimer == null) return false;
+    try { clearTimeout(_testAlertTimer); } catch (_) {}
+    _testAlertTimer = null;
+    return true;
+  };
+
+  /**
+   * NotificationCenter.testAlert(opts)  — user request: DELAYED
+   *
+   * Fires the test notification after `opts.delayMs` (default 10s) instead of
+   * instantly, so the user can switch tabs, minimise, or lock the screen and
+   * actually verify the thing they want to verify: that the alert SURVIVES
+   * leaving the tab. An instant toast cannot test that — it is gone before you
+   * have looked away.
+   *
+   * The delay does NOT make this a push test, and the copy says so. Every
+   * notification this app shows is page-initiated, so the tab has to stay open
+   * either way; what the delay buys is proof of the service-worker DISPLAY
+   * path (it keeps the notification alive once the page is backgrounded), not
+   * proof of delivery to a closed tab.
+   *
+   * Pressing the button again while one is pending CANCELS it rather than
+   * queueing a second, so repeated presses cannot stack notifications.
+   *
+   * @param {{ delayMs?: number }} [opts]
+   * @returns {{ cancel: function(): boolean }|false} a cancel handle, or false
+   *          when the alert could not be armed (no timers / notification
+   *          unsupported — the caller shows its own toast).
+   */
+  NotificationCenter.testAlert = function (opts) {
+    opts = opts || {};
+    // A second press toggles the pending one off.
+    if (NotificationCenter.cancelTestAlert()) return false;
+    var delayMs = (typeof opts.delayMs === 'number' && isFinite(opts.delayMs) && opts.delayMs >= 0)
+      ? opts.delayMs
+      : 10000;
+
+    var fire = function () {
+      _testAlertTimer = null;
+      _send('tripReady', 'test_' + Date.now(),
+        _ntText('notif.testAlert.title', '🔔 Test alert'),
+        _ntText('notif.testAlert.body', 'Proves it survives a background tab — nothing arrives with the tab CLOSED.'),
+        { force: true, url: TRIP_PANEL_URL });
+    };
+
+    if (delayMs <= 0) { fire(); return { cancel: function () { return false; } }; }
+    try {
+      _testAlertTimer = setTimeout(fire, delayMs);
+    } catch (_) {
+      // No timers available (reduced-runtime harness / locked-down host):
+      // fall back to firing now rather than silently doing nothing — the user
+      // asked for a test, and a wrong-but-visible result beats a no-op.
+      fire();
+      return { cancel: function () { return false; } };
+    }
+    return {
+      cancel: function () { return NotificationCenter.cancelTestAlert(); },
+      delayMs: delayMs
+    };
   };
 
   /**

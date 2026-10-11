@@ -61,6 +61,20 @@ var _notifIcon = function _notifIcon(name) {
     : '<span class="ul-ico notif-cfg-group-action-ico" aria-hidden="true">' + (window.UL_ICONS[name] || '') + '</span>';
 }
 
+// Attribute-value escaper for the row markup below. A TEXT attribute is TEXT,
+// never markup (AGENTS.md §3.6): interpolating an HTML fragment into `title=`
+// terminates the attribute at its first inner quote. Declared as a `var`
+// assignment, not a bare `function`, because every panel is inlined into ONE
+// module-scoped script where a top-level `function` binding would collide.
+var _escAttr = function _escAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
 // ── Fallback type map if the catalog hasn't loaded yet ────────────────
 var _FALLBACK_NOTIF_MAP = {
   'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',       icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.', tier: 'basic', defaultOn: true },
@@ -361,18 +375,28 @@ function _notificationsConfigPermissionRow() {
   } catch (_) { state = 'unsupported'; }
   var desc, badge = '', btn = '';
   if (state === 'granted') {
-    desc = _t('notif.perm.grantedDesc', 'Allowed — browser notifications are on.');
+    // "Allowed — browser notifications are on" over-promised: it reads as
+    // Web Push, but every notification is displayed by the OPEN tab, so
+    // nothing arrives once you close it. The row now says what is actually
+    // true, and the test button carries the same limit.
+    desc = _t('notif.perm.grantedDesc', 'Allowed — alerts can appear on this device while Trip Dialed is open.');
     badge = '<span class="notif-cfg-perm-badge granted">' + _t('notif.perm.allowed', 'Allowed') + '</span>';
   } else if (state === 'denied') {
     desc = _t('notif.perm.deniedDesc', 'Blocked in your browser — enable notifications for this site in its settings.');
     badge = '<span class="notif-cfg-perm-badge denied">' + _t('notif.perm.blocked', 'Blocked') + '</span>';
   } else if (state === 'default') {
-    desc = _t('notif.perm.defaultDesc', 'Not requested yet. Ask now to get alerts even when the tab is in the background.');
+    desc = _t('notif.perm.defaultDesc', 'Not requested yet. Ask now to get alerts on this device while the app is open.');
     btn = '<button type="button" class="ul-cta ul-cta--sm notif-cfg-perm-btn" data-notif-perm-btn>' + _t('notif.perm.request', 'Request permission') + '</button>';
   } else {
     desc = _t('notif.perm.unsupportedDesc', 'Not supported in this browser — alerts still appear in the in-app feed.');
   }
-  var testBtn = '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn style="margin-left: 6px;">' + _t('notif.perm.testAlert', 'Test alert') + '</button>';
+  // The tooltip states the limit, because the button used to read as a passing
+  // check of Web Push while it can only exercise the on-device path.
+  var testBtn = '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn'
+    + ' style="margin-left: 6px;"'
+    + ' title="' + _escAttr(_t('notif.perm.testAlertHint', 'Fires in 10s so you can switch tabs and check it survives.')) + '"'
+    + ' aria-label="' + _escAttr(_t('notif.perm.testAlertHint', 'Fires in 10s so you can switch tabs and check it survives.')) + '">'
+    + _t('notif.perm.testAlert', 'Test alert') + '</button>';
   return '<div class="notif-cfg-row notif-cfg-perm">'
     + '<span class="notif-cfg-row-icon" aria-hidden="true">🔕</span>'
     + '<div class="notif-cfg-body">'
@@ -650,13 +674,64 @@ function _notificationsConfigWirePermission(slotEl) {
       });
     });
   }
+  // The test alert is DELAYED (user request) so the user can switch tabs and
+  // verify the alert survives a backgrounded page — which an instant toast
+  // cannot show. The button therefore becomes a countdown + cancel, and a
+  // second press cancels rather than stacking a second notification.
   var testBtn = slotEl.querySelector('[data-notif-test-btn]');
   if (testBtn) {
+    var testIdleLabel = testBtn.textContent;
+    var countdownTimer = null;
+    var setTestState = function (pending, secondsLeft) {
+      if (!testBtn) return;
+      testBtn.textContent = pending
+        ? _t('notif.perm.testAlertCancel', 'Cancel ({n}s)', { n: secondsLeft })
+        : testIdleLabel;
+      // `aria-pressed` is what tells a screen reader the button is now a
+      // toggle in its "armed" state, not a second identical action.
+      testBtn.setAttribute('aria-pressed', pending ? 'true' : 'false');
+      testBtn.classList.toggle('is-armed', pending);
+    };
+    testBtn.setAttribute('aria-pressed', 'false');
+
     testBtn.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && window.NotificationCenter
-          && typeof window.NotificationCenter.testAlert === 'function') {
-        window.NotificationCenter.testAlert();
+      if (typeof window === 'undefined' || !window.NotificationCenter
+          || typeof window.NotificationCenter.testAlert !== 'function') return;
+      // A pending one? This press cancels it.
+      if (window.NotificationCenter.cancelTestAlert
+          && typeof window.NotificationCenter.cancelTestAlert === 'function'
+          && window.NotificationCenter.cancelTestAlert()) {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        setTestState(false, 0);
+        return;
       }
+      var handle = window.NotificationCenter.testAlert();
+      // `false` means "no handle" — NotificationCenter already cancelled, or
+      // fired instantly because timers were unavailable. Either way there is
+      // no countdown to run, so leave the button in its idle state.
+      if (!handle || !handle.delayMs) { setTestState(false, 0); return; }
+      var secondsLeft = Math.max(1, Math.round(handle.delayMs / 1000));
+      setTestState(true, secondsLeft);
+      if (typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(
+            _t('notif.testAlert.armedTitle', '⏱ Test alert armed'),
+            _t('notif.testAlert.armedBody', 'Arrives in {n}s. Switch tabs to check it survives.', { n: secondsLeft }),
+            'info', 5000);
+        } catch (_) {}
+      }
+      try {
+        countdownTimer = setInterval(function () {
+          secondsLeft--;
+          if (secondsLeft <= 0) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            setTestState(false, 0);
+            return;
+          }
+          setTestState(true, secondsLeft);
+        }, 1000);
+      } catch (_) { /* no interval support — the button stays armed */ }
     });
   }
 }
