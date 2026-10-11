@@ -37,12 +37,23 @@ var _QUIET_HOURS_KEY = 'td_notifications_quiet_hours';
 // `function` declaration is a lexical binding and would collide with the
 // other panels' `var _t` (redeclaration error). A `var` assignment
 // redeclares safely across the inlined files (see panel-content.tests.js).
-var _t = function _t(key, fallback) {
+var _t = function _t(key, fallback, vars) {
+  var out = fallback || key;
   if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-    return window.globalT(key) || fallback || key;
+    var viaGlobal = window.globalT(key);
+    if (typeof viaGlobal === 'string' && viaGlobal && viaGlobal !== key) {
+      out = viaGlobal;
+    }
   }
-  return fallback || key;
-}
+  if (vars && typeof out === 'string') {
+    for (var vk in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+        out = out.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+  }
+  return out;
+};
 
 // Leading UL_ICONS glyph for the bulk-toggle buttons. Two reasons it is not a
 // bare emoji: the emoji-presentation audit forbids a pictograph alone in an
