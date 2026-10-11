@@ -582,8 +582,18 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     return null;
   }
   var total = samples[samples.length - 1].distKm || 0;
+  // `startDate` is part of the trip this envelope describes: its day
+  // attribution is anchored to the start date (TripEnvelopeService._startDate)
+  // and its seasonal-normals branch reads `state.startDate` explicitly. It was
+  // missing from this signature, so moving the start date returned the
+  // PREVIOUS envelope — which then fed the score's hazard deductions
+  // (ActiveTripView reads `draft.tripEnvelope.hazards`), so the trip score
+  // could describe the old window while the weather said otherwise. A cache key
+  // that omits an input is the whole bug; the route geometry is unchanged here
+  // precisely because the user only moved the date.
   var sig = [state.routeId || '', state.destination || '', samples.length, total.toFixed(1),
-    typeof state.durationDays === 'number' ? state.durationDays : 1].join('|');
+    typeof state.durationDays === 'number' ? state.durationDays : 1,
+    String(state.startDate || '')].join('|');
   if (typeof window !== 'undefined') {
     if (!opts.forceRefresh && window.__tdTripEnvelopeKey === sig) {
       // Already resolved for this trip, or a fetch for it is in flight.

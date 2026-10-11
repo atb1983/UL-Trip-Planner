@@ -2730,6 +2730,49 @@ function atEnsureWeatherBridge() {
 // the score ring / briefing weather card (atHydrateBriefingCards →
 // atHydrateOverview), and the dashboard's mirrored hero capsule. Idempotent
 // + fully guarded — safe to call from any shell mode.
+/* Re-derive the ACTIVE TRIP after the deployed draft changed on this tab.
+ *
+ * `atRehydrateWeatherHeroes` is the weather-arrival path: the weather payload
+ * lands, the hero / briefing / deploy / stepper re-read it. A draft WRITE is
+ * the same class of event with one difference — it can move the trip WINDOW,
+ * which changes which forecast days are in scope and therefore which hazards
+ * exist at all.
+ *
+ * User report: "I updated the trip's start date to tomorrow, but the trip
+ * insight, the trip scorer etc. aren't updated, they are still showing me
+ * hazards from the previous configuration." Nothing was wrong with the
+ * derivations — `atTripWindowDays` slices a different day set the moment the
+ * date moves. The problem was that the deploy path never announced the write
+ * (`localStorage` fires `storage` only in OTHER tabs) and nothing on this tab
+ * re-derived. `atHasRedHazards()` returning false therefore SHORT-CIRCUITED
+ * the hero weather block below: with the old date's calm window still on
+ * screen, there were no red hazards to re-hydrate for.
+ *
+ * So this deliberately does NOT delegate to atRehydrateWeatherHeroes — it
+ * covers the score / insights cards too, which the weather path never did
+ * (they are AT-owned cards, not the hero). */
+function atRehydrateAfterDraftChange() {
+  try {
+    if (typeof document === 'undefined') return;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas) return;
+    // The trip-scoped derived state first: the score ring, the briefing cards
+    // (Trip Insight + score) and the deploy footer / stepper, whose counts and
+    // fingerprint-gated ack state all re-derive from the moved window.
+    try { atHydrateOverview(canvas); } catch (_) { /* best-effort */ }
+    try { atHydrateBriefingCards(canvas); } catch (_) { /* best-effort */ }
+    try { atHydrateDeployBtn(canvas); } catch (_) { /* best-effort */ }
+    try { atHydrateStepper(canvas); } catch (_) { /* best-effort */ }
+    // The hero weather block, through the existing weather path. It is a
+    // no-op when there is no `.at-hero` on the canvas, and after it moves the
+    // window the same hazards are on screen, so this one is now meaningful.
+    try { atRehydrateWeatherHeroes(); } catch (_) { /* best-effort */ }
+    if (typeof window.globalUpdateTripUI === 'function') {
+      try { window.globalUpdateTripUI(canvas); } catch (_) { /* best-effort */ }
+    }
+  } catch (_) { /* a refresh must never throw into the listener that caused it */ }
+}
+
 function atRehydrateWeatherHeroes() {
   try {
     if (typeof document === 'undefined') return;
@@ -12660,6 +12703,26 @@ function atInit() {
     } catch (_) {}
   }
 
+  // The deployed trip draft was rewritten ON THIS TAB.
+  //
+  // `localStorage` fires `storage` only in OTHER tabs, so a same-tab write is
+  // invisible without an explicit announcement — which is what
+  // `tdAnnounceDraftSaved` → `at:draft_saved` exists for (TripDialer,
+  // BriefingPanel and the Active Trip companion already subscribe). The
+  // Active Trip canvas itself did not, so a moved start date left the score
+  // ring, the Trip Insight card and the deploy footer describing the PREVIOUS
+  // window (user report).
+  //
+  // The Trip Dialer already listens to this event and re-renders; this is the
+  // canvas's half of the same contract.
+  try {
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('at:draft_saved', function () {
+        atRehydrateAfterDraftChange();
+      });
+    }
+  } catch (_) {}
+
   try {
     if (typeof window.globalShellMode.check === 'function') {
       const resolved = window.globalShellMode.check();
@@ -13040,8 +13103,50 @@ function atHasRedHazards() {
   try { return atWeatherWarningCounts().high > 0; } catch (_) { return false; }
 }
 
+// What the user's acknowledgement was given FOR.
+//
+// The advisory TITLES alone were the whole fingerprint, which made an
+// acknowledgement portable between two different trips' windows: move the
+// start date and, if the new window produced the same severity bands with the
+// same interpolated numbers, the fingerprint was byte-identical and the old
+// acknowledgement silently carried over. The window is part of what was
+// acknowledged — the same "High winds — gusts to 52 km/h" row on Tuesday is a
+// different statement from the same row on Saturday.
+//
+// The TRIP WINDOW leads the fingerprint, unconditionally — the user's
+// acknowledgement was given FOR these days, and moving the trip is a
+// different question even when the forecast produces the same sentences. It is
+// read from the draft rather than from the advisories because an advisory's
+// `dateKey` is only populated when the WeatherHazards bridge is loaded; a
+// fingerprint that silently degraded to "the titles" in that case is the very
+// hole this closes.
+//
+// Each hazard then contributes severity + title + its own trip-day
+// attribution, so a re-attributed hazard is a different acknowledgement too.
+// Rows are de-duplicated and emitted in the order the list renders, so a stable
+// list gives a stable fingerprint.
 function atHazardFingerprint() {
-  try { return atWeatherWarningTitles().join('|'); } catch (_) { return ''; }
+  try {
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var windowKey = String(draft.startDate || '') + '..'
+      + String(draft.durationDays == null ? '' : draft.durationDays);
+    var parts = [windowKey];
+    var seen = {};
+    var advisories = atDeriveAdvisories(draft);
+    for (var i = 0; i < (advisories || []).length; i++) {
+      var a = advisories[i];
+      if (!a) continue;
+      var title = String(a.title || '').trim();
+      if (!title) continue;
+      if (a.severity !== 'high' && a.severity !== 'med') continue;
+      if (a.outsideTrip) continue;
+      var row = String(a.severity || '') + '|' + title + '|' + (a.dateKey || a.dateISO || '');
+      if (seen[row]) continue;
+      seen[row] = true;
+      parts.push(row);
+    }
+    return parts.join('||');
+  } catch (_) { return ''; }
 }
 
 function atHazardsNeedAcknowledgement(cs) {
@@ -15549,6 +15654,10 @@ if (typeof window !== 'undefined') {
   window.atHeatPenalty = atHeatPenalty;
   window.atDeployWarningReasons = atDeployWarningReasons;
   window.atHasRedHazards = atHasRedHazards;
+  // Published so a test (and any surface reasoning about a stale
+  // acknowledgement) can ask what the CURRENT window is asking the user to
+  // acknowledge, rather than inferring it from the rendered rows.
+  window.atHazardFingerprint = atHazardFingerprint;
   window.atHazardsNeedAcknowledgement = atHazardsNeedAcknowledgement;
   // The two readiness questions the Trip Dialer had been re-deriving badly
   // (user report: the dialer read 100% Ready / "no blockers" while the user
