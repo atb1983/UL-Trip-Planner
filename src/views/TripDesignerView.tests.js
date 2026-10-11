@@ -3895,6 +3895,122 @@ async function runTests() {
       + JSON.stringify(draftD && draftD.intensity) + ')');
   });
 
+  // ── Group 23a2c — the deployed draft's DEFAULT VOCABULARY ───────────────
+  // TODO item: "trips default to null / never-ever for optional fields where
+  // that is the meaningful negative", and its sibling "date-time round-trips
+  // survive a create / update / read cycle, incl the empty form".
+  //
+  // The draft builder is where that vocabulary is decided, and until now it was
+  // only documented in comments — so nothing stopped a later edit from
+  // "improving" a null into an '' (or a '' into a 0), which every downstream
+  // reader discriminates against. This pins the four spellings and the reason
+  // each one is what it is:
+  //
+  //   null    — an OPTIONAL VALUE the trip does not have (coordinates,
+  //             elevations, the forecast location, the weather envelope).
+  //             A 0 here would be a claim ("sea level", "0,0").
+  //   ''      — a TEXT FIELD with nothing to say (a name, a source, a note).
+  //             Consumers test these for truthiness, so '' and absent agree.
+  //   0       — a COUNT (distance, ascent, pack weight). Absence of a count is
+  //             zero, and a null would make every `+=` arithmetic on it NaN.
+  //   absent  — a value only the caller can state. `startDate` is the deployed
+  //             draft's only date-time, and it is written VERBATIM: the builder
+  //             neither defaults it nor coerces it, and the deploy gate means a
+  //             draft without one is never produced at all.
+  await tester.group('deployed draft defaults: null / \'\' / 0 / absent, each where it means something', async (t) => {
+    const i18n = minimalI18nDict();
+    const boot = async (fill) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const st = sb.sandbox.window.__tripDesignerState;
+      // The mount blanks the activity (blank-start contract), so state is
+      // filled AFTER it and the completion refresh runs against it.
+      await new Promise(function (r) { setTimeout(r, 10); });
+      fill(st);
+      sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+      const btn = sb.canvas.querySelector('#td-btn-deploy-sticky');
+      t.assert(btn && (btn._clickHandlers.click || []).length > 0,
+        'CREATE TRIP is wired to a click handler');
+      (btn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      await new Promise(function (r) { setTimeout(r, 10); });
+      const raw = sb.win.localStorage.getItem('td_shell_designer_draft');
+      return { sb: sb, st: st, draft: raw ? JSON.parse(raw) : null };
+    };
+    const complete = (st) => {
+      st.origin = 'Lone Pine, CA';
+      st.activity = 'hike';
+      st.crew = 'solo';
+      st.startDate = FUTURE_START;
+      st.durationDays = 1;
+      st.forecastSource = 'live';
+    };
+
+    const minimal = await boot(complete);
+    const d = minimal.draft;
+    t.assert(d !== null, 'a complete minimal trip deploys a draft');
+
+    // null — the optional values the trip does not have.
+    ['originLat', 'originLon', 'destinationLat', 'destinationLon',
+      'startElev', 'endElev', 'envForecastLoc', 'tripEnvelope'].forEach(function (key) {
+      t.assert(d[key] === null,
+        'an absent optional ' + key + ' is null — a 0 or \'\' would be a claim (got '
+        + JSON.stringify(d[key]) + ')');
+    });
+    // '' — the text fields with nothing to say.
+    ['originName', 'destination', 'destinationName', 'notes', 'routeId',
+      'routeName', 'customActivityName', 'customIntensity', 'startTime',
+      'startSource', 'durationSource', 'tripType'].forEach(function (key) {
+      t.assert(d[key] === '',
+        'an empty text field ' + key + ' is \'\' (consumers test it for truthiness) — '
+        + 'got ' + JSON.stringify(d[key]));
+    });
+    // 0 — the counts.
+    ['distance', 'ascent', 'packWeight'].forEach(function (key) {
+      t.assert(d[key] === 0,
+        'the count ' + key + ' defaults to 0, not null — null would make the '
+        + 'downstream arithmetic NaN (got ' + JSON.stringify(d[key]) + ')');
+    });
+
+    // absent / verbatim — the one date-time. The builder writes state through
+    // with NO defaulting, so what the picker produced is what is stored.
+    t.assert(d.startDate === FUTURE_START,
+      'the deployed startDate is the picker\'s value verbatim, never re-defaulted (got '
+      + JSON.stringify(d.startDate) + ')');
+
+    // A numeric STRING is REFUSED, not coerced: the builder's `typeof ===
+    // 'number'` guard is what keeps a stringly-typed coordinate from becoming a
+    // plausible-looking number that no map can use.
+    const stringy = await boot(function (st) {
+      complete(st);
+      st.originLat = 36.6;
+      st.originLon = '-118.1';
+      st.startElev = 2100;
+      st.envForecastLoc = { name: 'Lone Pine' };
+      st.startTime = '06:30';
+    });
+    t.assert(stringy.draft.originLat === 36.6 && stringy.draft.originLon === null,
+      'a numeric coordinate passes through and a numeric STRING is refused as null, '
+      + 'never coerced (got ' + JSON.stringify(stringy.draft.originLat) + ' / '
+      + JSON.stringify(stringy.draft.originLon) + ')');
+    t.assert(stringy.draft.startElev === 2100 && stringy.draft.envForecastLoc
+      && stringy.draft.envForecastLoc.name === 'Lone Pine',
+      'a stated elevation and forecast location land as themselves');
+    t.assert(stringy.draft.startTime === '06:30',
+      'a stated start time lands verbatim (the empty form above is the only \'\' case)');
+
+    // The empty form never REACHES persistence: the deploy gate refuses an
+    // incomplete trip, so a draft with no date-time is not produced at all.
+    // That is why the server half of this item (an \'\' or a null surviving the
+    // RPC round-trip) is possible only for a caller that is not this gate.
+    const noDate = await boot(function (st) {
+      complete(st);
+      delete st.startDate;
+    });
+    t.assert(noDate.draft === null,
+      'a trip with no start date is never deployed, so the empty date form cannot reach the stored draft');
+  });
+
   // Group 23a2b — Quick presets are ACTIVITY-AWARE (user request): with the
   // activities customization plugin ON, suggested chips whose activity the
   // user disabled (activity_<Label> === 'false') are dropped, a custom-
