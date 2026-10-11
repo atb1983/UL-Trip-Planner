@@ -365,6 +365,30 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         typeof window.globalShellMode.set === 'function') {
       try { window.globalShellMode.set('deployed'); } catch (_) {}
     }
+    // Announce the write (at:draft_saved) — the ONE seam for "the deployed
+    // draft changed on THIS tab". `localStorage` fires `storage` only in OTHER
+    // tabs, so without this every reader on this tab keeps the previous
+    // configuration. This path is the SOLE writer of the deployed draft blob
+    // and it was the one writer that never announced.
+    //
+    // It matters most on the EDIT path: re-deploying a trip that is already
+    // deployed is a no-op for `ShellMode.set` (it returns early when the mode
+    // is unchanged), so a re-save produced NO mode change, NO canvas re-mount
+    // and NO announcement — the Active Trip kept the old date's hazards, score
+    // and Trip Insight (user report: "I updated the trip's start date to
+    // tomorrow, but the trip insight, the trip scorer etc. aren't updated").
+    // The mode flip alone is why a FRESH create looked fine and an edit did
+    // not.
+    if (typeof window !== 'undefined' && typeof window.tdAnnounceDraftSaved === 'function') {
+      try {
+        window.tdAnnounceDraftSaved({
+          source: 'designer-deploy',
+          startDate: state.startDate,
+          distance: state.distance,
+          durationDays: state.durationDays
+        });
+      } catch (_) { /* never let the announcement break the deploy it describes */ }
+    }
   };
 
   const createBtn = canvasEl.querySelector('#td-btn-create');

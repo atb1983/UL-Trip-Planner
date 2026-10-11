@@ -5586,6 +5586,44 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(hasDeduction(hardDay.deductions, 'Route pacing'),
     'a genuinely over-ambitious single-day trip still takes the penalty');
 
+  // ── A moved start date invalidates a prior acknowledgement ───────────
+  // The fingerprint was the advisory TITLES only, which made an
+  // acknowledgement portable between two different trip windows: move the
+  // date and, if the new window produced the same severity bands with the same
+  // interpolated numbers, the fingerprint was byte-identical and the old
+  // acknowledgement silently carried over.
+  tester.assert(typeof sc.sb.window.atHazardFingerprint === 'function',
+    'the hazard fingerprint is reachable (it decides whether an ack survives)');
+
+  // Behaviourally: the same hazard TITLES on a different trip DAY must not
+  // share a fingerprint, or the acknowledgement travels with the user.
+  function fpFor(startDate) {
+    const w2 = makeDefaultSandboxWindow();
+    w2.__tdWeatherService = {
+      getWeatherData: function () {
+        const d = new Date(startDate + 'T12:00');
+        const dt = Math.floor(d.getTime() / 1000);
+        return { current: { temp: 20, wind: 45, rain: 0, uvi: 2 }, days: [{ dt: dt, peak: { wind: 45, rain: 0, uvi: 2, temp: 20 } }] };
+      },
+    };
+    const sb2 = runOrchestratorInSandbox(w2);
+    sb2.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: startDate, intensity: 'high', crew: 'solo', durationDays: 1 }));
+    return sb2.window.atHazardFingerprint();
+  }
+  const fpA = fpFor('2026-09-10');
+  const fpB = fpFor('2026-09-11');
+  tester.assert(!!fpA && /High winds/.test(fpA),
+    'the first window fingerprints its own high-wind advisory (got "' + fpA + '")');
+  tester.assert(fpA !== fpB,
+    'the SAME advisory on a different trip day fingerprints differently (got "' + fpA + '" vs "' + fpB + '")');
+  tester.assert(/2026-09-10/.test(fpA) && /2026-09-11/.test(fpB),
+    'the trip window is INSIDE the fingerprint, not inferred from the title text');
+  tester.assert(fpA.startsWith('2026-09-10..') && fpB.startsWith('2026-09-11..'),
+    'the window leads the fingerprint, so it is present even when no advisory carries a dateKey');
+  tester.assert(fpA === fpFor('2026-09-10'),
+    'the same window fingerprints identically (a stable list gives a stable fingerprint)');
+
   // Night safety: the Safety category is real darkness math (user request
   // 2026-08 — no hardcoded 100/100). Late-night start → deduction.
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });

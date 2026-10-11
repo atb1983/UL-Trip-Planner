@@ -4132,6 +4132,14 @@ async function runTests() {
     // banner / the Weather Timeline apply) calls the same seam. The count is
     // asserted, not just presence: TripDialerWidget owns TWO start writers.
     const writers = [
+      // wiring.mjs is the DEPLOY path — the sole writer of the whole draft
+      // blob, and the one writer that never announced. User report: moving
+      // the start date and re-deploying left the Active Trip score ring and
+      // Trip Insight on the previous window. It matters most here because
+      // re-deploying an already-deployed trip is a NO-OP for ShellMode.set
+      // (it returns early when the mode is unchanged), so an edit produced no
+      // mode change, no canvas re-mount and no announcement — only the seam.
+      { rel: path.join(designerDir, 'wiring.mjs'), calls: 1 },
       { rel: path.join(widgetDir, 'TripDialerWidget.mjs'), calls: 2 },
       { rel: path.join(widgetDir, 'TripDialerFullWidget.mjs'), calls: 1 },
       { rel: path.join(widgetDir, 'WeatherTimelineWidget.mjs'), calls: 1 },
@@ -4155,6 +4163,22 @@ async function runTests() {
         && /window\.removeEventListener\('at:draft_saved', slotEl\.__\w+SyncHandler\)/.test(hostSrc),
         path.basename(rel) + ' subscribes to at:draft_saved AND unsubscribes on cleanup');
     });
+    // The Active Trip CANVAS is the fourth host. It had no listener at all,
+    // so even a correctly announced write left the score ring, the Trip
+    // Insight card and the deploy footer describing the previous window.
+    const atCanvasSrc = readSrc(path.join(__dirname, '..', 'views', 'ActiveTripView.mjs'), 'utf8');
+    t.assert(/window\.addEventListener\('at:draft_saved',/.test(atCanvasSrc),
+      'the Active Trip canvas subscribes to at:draft_saved');
+    t.assert(/atRehydrateAfterDraftChange/.test(atCanvasSrc),
+      'and routes it through the one re-hydrate function');
+    // It must cover the score + insight cards, not only the weather heroes —
+    // those are what the user reported as stale.
+    t.assert(/atHydrateOverview\(canvas\)/.test(atCanvasSrc)
+      && /atHydrateBriefingCards\(canvas\)/.test(atCanvasSrc)
+      && /atHydrateDeployBtn\(canvas\)/.test(atCanvasSrc)
+      && /atHydrateStepper\(canvas\)/.test(atCanvasSrc),
+      'the re-hydrate covers the score ring, briefing (Trip Insight) cards, deploy footer and stepper');
+
     const atfSrc2 = readSrc(path.join(widgetDir, 'ActiveTripFullWidget.mjs'), 'utf8');
     t.assert(/window\.addEventListener\('at:draft_saved', compListener\)/.test(atfSrc2)
       && /window\.removeEventListener\('at:draft_saved', compListener\)/.test(atfSrc2),
@@ -4205,8 +4229,24 @@ async function runTests() {
       'the row carries the engine\'s own RECOMMENDED/OPTIONAL words — the same keys the pack badges use');
     t.assert(/row\.trigger === 'weather'/.test(cardSrc),
       'the forecast mark is the plan trigger, not a match on the sentence below it');
-    t.assert(/gearPackChecklistMutation\('packAll', \{\}\)/.test(cardSrc),
-      'the complete-list write goes through the ONE checklist writer (packAll), never a second path');
+    // The complete-list write goes through the pack's ONE bulk Pack All owner
+    // (`window.gearPackChecklistProgress.packAll`) — the same seam the Edit Pack
+    // footer writes through. It used to call `gearPackChecklistMutation('packAll', {})`
+    // DIRECTLY, and that no-names call takes the mutation's no-names branch,
+    // which unions the whole owned gear closet rather than the trip's list
+    // (user report: "this packs the whole gear closet! instead of the elements
+    // added to the gear checklist"). The card's doc comment claimed it shared
+    // the footer's write; it did not.
+    t.assert(/bridge\.packAll\(\)/.test(cardSrc),
+      'the complete-list write goes through the ONE bulk Pack All seam, never a second path');
+    // Scoped to the FUNCTION BODY, not the file: the comment above it names the
+    // discarded call to explain why it was discarded, and a file-wide check
+    // would flag its own documentation.
+    const packAllBody = cardSrc.slice(
+      cardSrc.indexOf('function packAllGearFromAdvice()'),
+      cardSrc.indexOf('function packAllGearFromAdvice()') + 2200);
+    t.assert(!/gearPackChecklistMutation\(\s*'packAll'/.test(packAllBody),
+      'and never calls the raw no-names packAll (the whole-closet branch)');
     t.assert(/m\.mode === 'manual' \|\| m\.needsForecast\) return '';/.test(cardSrc),
       'and it is offered only where there IS a recommendation list to be complete');
   });
