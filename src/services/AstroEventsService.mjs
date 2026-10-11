@@ -840,7 +840,7 @@ export const AstroEventsService = {
     // Local sun/moon/twilight computation (replaces ipgeolocation /astronomy).
     const weather = fetchWeatherForLocation(lat, lon);
     const bortleClass = estimateBortleClass(lat, lon);
-    enrichedSky = this._computeEnrichedSky(searchSource, lat, lon, startStr, weather, bortleClass);
+    const enrichedSky = this._computeEnrichedSky(searchSource, lat, lon, startStr, weather, bortleClass);
 
     globalThis._Logger?.info(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);
 
