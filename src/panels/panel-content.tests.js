@@ -11904,8 +11904,8 @@ async function runTests() {
     const cool = shelterHtml(5);
     t.assert(cool.indexOf('UL Trekking Pole Tent') !== -1 && cool.indexOf('Flat Tarp') === -1 && cool.indexOf('Bivy Sack') === -1,
       'cooler conditions recommend a tent, not a tarp or bivy');
-    t.assert(/GK\.suggestFor\(catKey, simFiltersActive \? kitBand : 'any', kitAct, _mode, _simShape\(\), _simWeatherInput\(\), _catalogOpts\(\)\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
-      'the kit view resolves suggestions through the shared condition-, SHAPE- and mode-aware GearKit lookup, fed the simulator\'s own weather input (severity picks included)');
+    t.assert(/GK\.suggestFor\(catKey, simFiltersActive \? kitBand : 'any', kitAct, _mode, _simShape\(\), _simWeatherCatalogInput\(\), _catalogOpts\(\)\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
+      'the kit view resolves suggestions through the shared condition-, SHAPE- and mode-aware GearKit lookup, fed the simulator\'s own weather input with the SUN reading on it (severity picks included; a sun-only catalog row is gated on that reading — see the sun-exposure group below)');
 
     // With the Live Simulator off, the kit is the full catalog rather than a
     // one-system projection inherited from the last simulator temperature.
@@ -18977,8 +18977,8 @@ async function runTests() {
     // notice), so asserting it on its own passed even when the ladder had
     // stopped receiving the activity — the other two copies satisfied the
     // pattern. One regex over the call itself is the assertion that means it.
-    t.assert(/var act = _activeAct === 'all' \? 'any' : _activeAct;[\s\S]{0,80}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*_simShape\(\), act\);/.test(src),
-      'the panel delegates the whole spec to GK.requiredLayersForMode, on the ladder\'s own TOKEN, with the trip\'s shape and activity (a severity pick changes the answer, never the requirement)');
+    t.assert(/var act = _activeAct === 'all' \? 'any' : _activeAct;[\s\S]{0,300}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
+      'the panel delegates the whole spec to GK.requiredLayersForMode, on the ladder\'s own TOKEN, with the trip\'s shape, activity and SUN reading (a severity pick changes the answer, never the requirement; the reading is what lets the `eyewear` role fire at all)');
     t.assert(!/_simEnabled \? _simShape\(\) : null/.test(src),
       'and the shape is never suppressed for the simulator-off view — a null shape is a second answer, not a whole catalog');
     t.assert(/return \{ req: \[\], anyOf: \[\] \};/.test(src),
@@ -19088,6 +19088,152 @@ async function runTests() {
     const activeOpt = (foggy.match(/class="sim-opt-card active"[^>]*data-weather-opt="([^"]*)"/) || [])[1];
     t.assert(activeOpt === 'clear',
       'an unknown stored weather key is ignored, not rendered as a weather nobody chose (active option: ' + activeOpt + ')');
+  });
+
+  await tester.group('GearOptimizerPanel: the UV reading is its own axis, and eye protection its own column', async (t) => {
+    // THREE answers disagreed about the same trip. The requirement ladder
+    // already carries the `eyewear` role — GearKit adds it the moment the
+    // forecast STATES a UV index — and the Gear Pack already drew it, but the
+    // optimizer had neither a UV reading to feed the ladder (so the role could
+    // never be added) nor a column with that key (so the role had no cell to
+    // render in even when it was). The user's report was the visible half:
+    // sunglasses never appeared under a high sun, at any setting.
+    //
+    // The axis is its OWN control. UV is not a kind of weather (a clear sky is
+    // UV 2 in December and UV 10 in July), which is why the engine takes it as
+    // a separate argument and why this is not a row inside "Forecast Weather".
+    const gopSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+
+    // 1. The column is a ROLE column, deliberately NOT a taxonomy sub.
+    //    LAYER_COLS is the taxonomy's reverse index — `_taxonomySubFor` resolves
+    //    a column back to the subcategory a NEW item is created with — so an
+    //    `Eyewear` entry there would make the create dialog file an item under
+    //    a subcategory no surface can render. It is declared beside the sub it
+    //    extends instead.
+    const layerColsBlock = gopSrc.slice(gopSrc.indexOf('var LAYER_COLS = {'), gopSrc.indexOf("label: 'Sun' }"));
+    t.assert(layerColsBlock.length > 500, 'the LAYER_COLS literal was sliced out of the source (got ' + layerColsBlock.length + ' chars)');
+    t.assert(!/eyewear/i.test(layerColsBlock),
+      'eyewear is NOT a LAYER_COLS sub — that map is the taxonomy reverse index, so an entry there would let the create dialog prefill a subcategory no surface renders');
+    const roleBlock = gopSrc.slice(gopSrc.indexOf('var ROLE_COLS = {'), gopSrc.indexOf('var CATS = {}'));
+    t.assert(/key: 'eyewear'/.test(roleBlock) && /label: 'Eyewear'/.test(roleBlock) && /after: 'sun'/.test(roleBlock),
+      'eyewear is declared as a role column (label Eyewear) beside Sun Protection');
+    t.assert(/for \(var x = 0; x < extras\.length; x\+\+\)/.test(gopSrc),
+      'the role columns are spliced into the taxonomy-built column list');
+
+    // 2. The reading is its OWN argument to BOTH engine calls (the ladder and
+    //    the catalog), and the catalog half rides the structured forecast —
+    //    GearKit's `sunOnly` gate reads `weather.uvi`, so a bare token states
+    //    no reading at all and the sunglasses row was filtered out
+    //    unconditionally.
+    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*\n\s*_simShape\(\), act, _simUvi\)/.test(gopSrc),
+      'the UV index travels as the engine\'s 7th argument to requiredLayersForMode');
+    t.assert(gopSrc.indexOf("GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())") !== -1
+      && gopSrc.indexOf('_simWeatherCatalogInput(), _catalogOpts())') !== -1,
+      'the catalog lookup receives the structured forecast carrying the UV index');
+    t.assert(/function _simWeatherCatalogInput\(\)[\s\S]{0,400}?out\.uvi = _simUvi;/.test(gopSrc),
+      '_simWeatherCatalogInput() is the ONE place the reading is attached to the forecast');
+    // The high option states the ENGINE's threshold, never a restated literal.
+    t.assert(/function _simUviHigh\(\)[\s\S]{0,400}?GK\.triggerThresholds\(\)/.test(gopSrc)
+      && /th\.sunUvi/.test(gopSrc),
+      'the "High UV" option reads the engine threshold (triggerThresholds().sunUvi), so no literal can go stale');
+    // Fail-closed restore: only a finite, non-negative stored number is a reading.
+    t.assert(/var su = ls\.getItem\(STORAGE_PREFIX \+ 'uvi'\);\s*\n\s*if \(su != null && su !== '' && isFinite\(Number\(su\)\) && Number\(su\) >= 0\) _simUvi = Number\(su\);/.test(gopSrc),
+      'only a finite non-negative stored index is restored — anything else leaves the reading ABSENT, not a zero that reads as a measurement');
+
+    // 3. RENDERED. The closet answers everything the ladder asks for except
+    //    eye protection, so the ONLY thing that can add the card is the UV
+    //    reading the user sets.
+    const NAV = { id: 'e1', name: 'Map & Compass', category: 'Essentials', subcategory: 'Essentials>Navigation', bestForTemp: 'any', bestForActivity: 'hiking', weight: 90 };
+    const SUNSCREEN = { id: 'e2', name: 'Sunscreen', category: 'Essentials', subcategory: 'Essentials>Sun Protection', bestForTemp: 'any', bestForActivity: 'hiking', weight: 100 };
+    const FAK = { id: 'e3', name: 'First Aid Kit', category: 'Essentials', subcategory: 'Essentials>First Aid', bestForTemp: 'any', bestForActivity: 'hiking', weight: 120 };
+    const PHONE = { id: 'e4', name: 'iPhone', category: 'Essentials', subcategory: 'Essentials>Phone', bestForTemp: 'any', bestForActivity: 'hiking', weight: 200 };
+    const HEADLAMP = { id: 'e5', name: 'Headlamp', category: 'Essentials', subcategory: 'Essentials>Headlamp', bestForTemp: 'any', bestForActivity: 'hiking', weight: 60 };
+    const TAPE = { id: 'e6', name: 'Repair Kit / Tape', category: 'Essentials', subcategory: 'Essentials>Repair', bestForTemp: 'any', bestForActivity: 'hiking', weight: 45 };
+    const SHADES = { id: 'e7', name: 'Sunglasses', category: 'Essentials', subcategory: 'Essentials>Sun Protection', bestForTemp: 'any', bestForActivity: 'hiking', weight: 30 };
+    const KIT = [NAV, SUNSCREEN, FAK, PHONE, HEADLAMP, TAPE];
+
+    const state = (uvi) => {
+      const m = {
+        td_gop_cat: 'Essentials', td_gop_view: 'table', td_gop_mode: 'recommended',
+        td_gop_sim: '1', td_gop_temp: '20', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_act: 'hiking',
+      };
+      if (uvi !== undefined) m.td_gop_uvi = uvi;
+      return { getItem: (k) => (k in m ? m[k] : null), setItem() {}, removeItem() {} };
+    };
+    const render = (uvi, items) => String(loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: state(uvi),
+      cachedGearItems: items,
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    }).GearOptimizerPanel.getContent({}));
+    // The Eyewear card's own HTML (the kit view draws one card per column).
+    const eyewearCard = (html) => {
+      const i = html.indexOf('Eyewear</div>');
+      if (i === -1) return '';
+      const from = html.lastIndexOf('<div class="gop-kit-card', i);
+      const next = html.indexOf('<div class="gop-kit-card', i);
+      return html.slice(from === -1 ? i : from, next === -1 ? html.length : next);
+    };
+
+    const noUvi = render(undefined, KIT);
+    t.assert(eyewearCard(noUvi) === '',
+      'no stated UV index: no eye-protection card at all (fail-closed — heat alone must not add the role)');
+    t.assert(noUvi.indexOf('Sunglasses') === -1,
+      'no stated UV index: the catalog offers no sunglasses anywhere in the panel');
+    t.assert(noUvi.indexOf('data-uv-opt="none"') !== -1 && noUvi.indexOf('data-uv-opt="high"') !== -1,
+      'the simulator offers the sun reading as its own two-option control');
+
+    const high = render('6', KIT);
+    const card = eyewearCard(high);
+    t.assert(card !== '', 'a stated UV index adds the Eyewear card (the role the ladder now carries)');
+    t.assert(card.indexOf('data-chip-layer="eyewear"') !== -1,
+      'the card renders a real eyewear cell, not an empty column');
+    t.assert(card.indexOf('Sunglasses') !== -1 && card.indexOf('gop-chip-sug') !== -1,
+      'and the catalog answers it with the Sunglasses suggestion (NOT IN CLOSET) — the visible half the user reported missing');
+    t.assert(/data-heat="1"/.test(card) || card.indexOf('High UV') === -1,
+      'the card is drawn, not a closed placeholder');
+
+    // The pill states the reading, and the reward is the ENGINE's, not a
+    // restated number in the panel's own copy.
+    t.assert(high.indexOf('data-uv-opt="high"') !== -1 && high.indexOf('High UV') !== -1,
+      'the sun pill states the High UV reading when the stored index is set');
+
+    // The two sun-protection roles stay SEPARATE, in both directions: an owned
+    // sunscreen must not answer the eyewear role (that is the bug the engine's
+    // own classifier order fixed), and an owned pair of sunglasses does.
+    const sunscreenOnly = render('6', KIT.concat([]));
+    t.assert(eyewearCard(sunscreenOnly).indexOf('Sunglasses') !== -1
+      && eyewearCard(sunscreenOnly).indexOf('gop-chip-sug') !== -1,
+      'an owned sunscreen does NOT cover the eyewear role — the Sunglasses suggestion is still offered');
+    const sunCardOf = (html) => {
+      const i = html.indexOf('Sun</div>');
+      return i === -1 ? '' : html.slice(html.lastIndexOf('<div class="gop-kit-card', i), html.indexOf('<div class="gop-kit-card', i));
+    };
+    t.assert(sunCardOf(sunscreenOnly).indexOf('Sunscreen') !== -1,
+      'and the owned sunscreen is still the Sun Protection card (the roles do not swap)');
+
+    const ownedShades = render('6', KIT.concat([SHADES]));
+    const ownCard = eyewearCard(ownedShades);
+    t.assert(ownCard.indexOf('Sunglasses') !== -1,
+      'an owned pair of sunglasses answers the eyewear role');
+    t.assert(ownCard.indexOf('gop-chip-sug') === -1,
+      'and the catalog stops offering what the closet already holds (no NOT-IN-CLOSET chip beside an owned item)');
+
+    // The long-standing inventory rule is untouched: an owned eyewear item is
+    // closet inventory and shows whether or not a reading adds the requirement.
+    const shadesNoUvi = render(undefined, KIT.concat([SHADES]));
+    t.assert(eyewearCard(shadesNoUvi).indexOf('Sunglasses') !== -1
+      && eyewearCard(shadesNoUvi).indexOf('gop-chip-sug') === -1,
+      'with no UV stated an OWNED pair still renders as inventory, with no requirement claim');
+
+    // 4. A stored value that is not a reading is dropped, not coerced. '0' is
+    //    a real index (a stated absence of sun), '' and 'null' are not.
+    const garbage = render('null', KIT);
+    t.assert(eyewearCard(garbage) === '' && garbage.indexOf('Sunglasses') === -1,
+      'a non-numeric stored index is ignored — the reading stays ABSENT rather than becoming a measurement');
+    const cleared = render('', KIT);
+    t.assert(eyewearCard(cleared) === '',
+      'the cleared state the picker writes (\'\') restores as "no reading"');
   });
 
   const ok = tester.report();
