@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -4147,8 +4147,20 @@ function _gpRunPackAll(names, opts) {
     // computed beside it, from the same three sources the body walks.
     var _rowCounts = {};
     var _addRows = function (c, n) { _rowCounts[c] = (_rowCounts[c] || 0) + (n || 0); };
+    // …and the same walk COLLECTS the rows themselves, in the order the body
+    // paints them. This one list is the pack's SUBJECT: it is published to
+    // GearPackCore below, so the badge, the category distribution and Pack All
+    // count the rows on screen rather than the closet behind them (see
+    // `_setRenderedSubjectRows`). Kept beside the counter rather than beside
+    // `_summaryRows` on purpose — `_summaryRows` is the SUMMARY dialog's list,
+    // which does not apply the draft's category filter, and a subject that is
+    // wider than the body is the very split this exists to close.
+    var _drawnRows = [];
     for (var rcCat in categorized) {
-      if (Object.prototype.hasOwnProperty.call(categorized, rcCat)) _addRows(rcCat, (categorized[rcCat] || []).length);
+      if (!Object.prototype.hasOwnProperty.call(categorized, rcCat)) continue;
+      var _rcList = categorized[rcCat] || [];
+      _addRows(rcCat, _rcList.length);
+      for (var rcI = 0; rcI < _rcList.length; rcI++) if (_rcList[rcI]) _drawnRows.push(_rcList[rcI]);
     }
     for (var mc2 = 0; mc2 < missingItems.length; mc2++) {
       var mRow = missingItems[mc2];
@@ -4156,11 +4168,17 @@ function _gpRunPackAll(names, opts) {
       var mRowCat = mRow._displayCategory || _catOfItem(mRow);
       if (!_isCategoryAllowed(mRowCat, draft)) continue;
       _addRows(mRowCat, 1);
+      _drawnRows.push(mRow);
     }
     var _totalRows = 0;
     for (var rcK in _rowCounts) {
       if (Object.prototype.hasOwnProperty.call(_rowCounts, rcK)) _totalRows += _rowCounts[rcK];
     }
+    // The pack's ONE subject, published before every read of the progress pair
+    // below (the summary card's badge and the interactive card's own CTA both
+    // read it) so no surface can state a different denominator than the list
+    // above it.
+    _setRenderedSubjectRows(_drawnRows);
 
     // The rows the LIST DREW, for the surfaces that must not describe a
     // different collection than the body above them.

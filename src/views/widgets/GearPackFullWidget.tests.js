@@ -246,6 +246,40 @@ async function runTests() {
       'the badge states exactly the seam pair (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
   });
 
+  await tester.group('export and item readers: the DRAWN subject narrows the projection', (t) => {
+    // The pack's PDF page is headed "GEAR CHECKLIST" while the reader behind it
+    // returned `_getGearItems()` — the plan unioned with the whole owned closet.
+    // That union is the pack list's INPUT, not its subject: once the auto modes
+    // narrowed the list to the user's own rows plus the engine's picks, the
+    // export printed the closet (user report: "I see the same issue when I try to
+    // export the trip as PDF … the gear checklist is different than the gear
+    // closet"). `gearPackDrawnSubjectSet()` is the list's own publication, so the
+    // exported rows are the rows on screen.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Closet Tent', category: 'Shelter', weight: 900 },
+          { name: 'Closet Stove', category: 'Cook', weight: 120 },
+        ]),
+      },
+    });
+    sb.sandbox.window.lastApiResult = { totalList: [{ name: 'Plan Tent', category: 'Shelter', weight: 850 }] };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    t.assert(sb.sandbox.window._gpReadPackGear().length === 3,
+      'precondition: with no published subject the reader returns the canonical projection');
+
+    // The list drew only the plan's tent — the stove is owned but not on it.
+    sb.sandbox._setRenderedSubjectRows([{ name: 'Plan Tent' }]);
+    const drawn = sb.sandbox.window._gpReadPackGear();
+    t.assert(drawn.length === 1 && drawn[0].name === 'Plan Tent',
+      'the export reader follows the published drawn subject (got '
+        + drawn.map((i) => i.name).join('|') + ')');
+    // …and an unpublished subject is the ONLY case that widens: a filtered-to-
+    // nothing reader would be a worse lie than the closet.
+    t.assert(sb.sandbox.gearPackDrawnSubjectSet() !== null,
+      'the publication is distinguishable from "no pack list has rendered"');
+  });
+
   await tester.group('export: the gear summary PDF asks for the Pack Load Map', (t) => {
     // User request 2026-10: the load map "needs to be exportable to PDF … i.e.
     // when we export the gear summary pdf". The list answers WHAT is packed and

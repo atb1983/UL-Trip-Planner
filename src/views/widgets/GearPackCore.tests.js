@@ -3017,6 +3017,92 @@ async function runTests() {
       'an empty publish returns the count to the list\u2019s own closet rows (got ' + remount.gearPackChecklistProgress().total + ')');
   });
 
+  // The pack's ONE subject: the rows the LIST drew, published by the widget's
+  // mount (`_setRenderedSubjectRows`). This is the fix for the split the user
+  // reported as "89 are the elements in my gear closet, but in my gear checklist
+  // I didn't add that many … the gear checklist is different than the gear
+  // closet" — and the same report on the pack's PDF export. `_gearUniverse`
+  // counted the plan ∪ the WHOLE owned closet, which is the list's INPUT; once
+  // the auto modes narrowed the list to the user's own rows plus the engine's
+  // picks, the badge described the closet beside a list that no longer showed
+  // it. The published subject replaces that union, and the union survives as the
+  // fallback for a surface that asks before any list has rendered (a rail badge
+  // painted during shell bootstrap must state the trip's gear, not a zero).
+  await tester.group('the badge counts the published drawn subject, not the closet', (t) => {
+    const CLOSET = [
+      { name: 'Tent', weight: 1800 },
+      { name: 'Quilt', weight: 540 },
+      { name: 'Stove + Pot', weight: 320 },
+      { name: 'Headlamp', weight: 90 },
+    ];
+    const PLAN = [{ name: 'Tent', weight: 1800 }];
+    const built = buildCore({
+      storage: { 'td_gear_closet': JSON.stringify(CLOSET) },
+      lastApiResult: { totalList: PLAN },
+    });
+    const api = built.api;
+
+    // No mount has drawn yet: the union is the best answer available, and it
+    // must never be a vacant zero.
+    t.assert(api.gearPackChecklistProgress().total === 4,
+      'before any publish the count is the plan union closet (got ' + api.gearPackChecklistProgress().total + ')');
+    t.assert(api.gearPackDrawnSubjectSet() === null,
+      'an unpublished subject answers null, so a filtering caller keeps its own list');
+
+    // The list draws only what the trip asks for: the engine's pick and the
+    // user's own row. Quilt / Stove + Pot / Headlamp are OWNED but not drawn,
+    // and must leave the denominator — that is the whole bug.
+    api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Rain Shell' }]);
+    const drawn = api.gearPackChecklistProgress();
+    t.assert(drawn.total === 2,
+      'the published subject is the denominator, not the closet (got ' + drawn.total + ')');
+    const univSet = api.gearPackChecklistUniverseSet();
+    t.assert(univSet['quilt'] === undefined && univSet['headlamp'] === undefined,
+      'a closet row the list does not draw leaves the category distribution too');
+    const subject = api.gearPackDrawnSubjectSet();
+    t.assert(subject && subject['tent'] === true && subject['rainshell'] === true,
+      'the drawn subject is published as a normalized-name set');
+
+    // Pack All with no names states the SAME subject — one list, one write.
+    const res = api.gearPackChecklistMutation('packAll');
+    t.assert(res.count === drawn.total,
+      'Pack All writes exactly the published subject (' + res.count + ' vs ' + drawn.total + ')');
+
+    // A publish is a REPLACEMENT, and EMPTY is a real answer rather than "no
+    // publication": a list that drew nothing states zero. (`_setRenderedExtraRows`
+    // is additive and reads empty as "no extras" — the two seams answer different
+    // questions and must not be conflated.)
+    const empty = buildCore({ storage: { 'td_gear_closet': JSON.stringify(CLOSET) } }).api;
+    empty._setRenderedSubjectRows([]);
+    t.assert(empty.gearPackChecklistProgress().total === 0,
+      'an EMPTY publish states zero rather than falling back to the closet (got ' + empty.gearPackChecklistProgress().total + ')');
+
+    // Ghosts stay: a ghost is a checklist row with no closet twin, so it IS part
+    // of the user's list even when the list's own rows are published.
+    const ghosty = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify(CLOSET),
+        'td_gear_packed_missing': JSON.stringify({ 'UL Trekking Pole Tent': { cat: 'Shelter', wt: 900 } }),
+      },
+    }).api;
+    ghosty._setRenderedSubjectRows([{ name: 'Tent' }]);
+    t.assert(ghosty.gearPackChecklistProgress().total === 2,
+      'a packed ghost joins the published subject (got ' + ghosty.gearPackChecklistProgress().total + ')');
+
+    // MANUAL keeps its own rule: the user owns the list there, so PRESENCE in
+    // the checklist is the answer and the published subject is irrelevant.
+    const manual = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify(CLOSET),
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Quilt': false }),
+      },
+    }).api;
+    manual._setRenderedSubjectRows([{ name: 'Tent' }]);
+    t.assert(manual.gearPackChecklistProgress().total === 1,
+      'MANUAL still counts only the checklist keys (got ' + manual.gearPackChecklistProgress().total + ')');
+  });
+
   // Pack All registered a GHOST for every name it wrote, with no derived-row
   // check — so the three plan-derived rows (Water Carry / Food Rations /
   // Electrolyte Tabs) came back from ONE press rendered TWICE: the derived
