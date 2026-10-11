@@ -149,6 +149,44 @@
     'meteorShower', 'eclipseEvent', 'neoApproach', 'planetAlignment'
   ];
 
+  // ── Notification arrival surface ──────────────────────────────────────────
+  // PR-N (notification arrival chip): a compact cue that ships with every
+  // new notification and sits as close to the topbar bell as the shell allows.
+  //
+  // Ownership: NotificationCenter owns the EVENT that announces an arrival
+  // (`notifications:arrived`) and the helper that answers "what's the latest
+  // non-dismissed notification". The topbar chrome owns the DOM element and
+  // the CSS that makes it sit just behind the bell and above the rest of the
+  // UI. NotificationCenter deliberately does NOT reach into the topbar directly
+  // (no getElementById('topbar-*') here — that stays in ChromeMounts), and the
+  // topbar does not own the latest-notification contract.
+  //
+  // Lifetime: one arrival chip per new notification. When the count goes back
+  // to 0 (dismissed / acknowledged), the chip is removed the same way the badge
+  // is — through the existing `notifications:changed` zero path. When a new one
+  // arrives while a previous chip is still mounted but the feed has moved on, the
+  // chip is refreshed from the feed's latest entry rather than stacked.
+  //
+  // Accessibility: the chip is a live region with an accessible name derived from
+  // the feed entry it describes. It is keyboard-focusable (`tabindex=0`) but does
+  // NOT auto-focus on arrival (that would steal focus from whatever the user is
+  // doing, especially in a backgrounded-then-focused tab) — the visible chip +
+  // the bell shake + the chime are the cue; focus is left alone.
+  //
+  // Content: the chip reuses the in-app feed's copy (title + body) so the arrival
+  // surface and the feed panel cannot disagree. It does NOT carry any user-controlled
+  // value into an inline event handler — its only action is "open the notification
+  // panel", which it does through the existing globalShowPanel seam.
+  function _formatArrivalChipText(entry) {
+    try {
+      if (!entry) return '';
+      var title = (entry && entry.title) ? String(entry.title) : '';
+      var body = (entry && entry.body) ? String(entry.body) : '';
+      if (!title && !body) return '';
+      return title + (body ? ' \u2014 ' + body : '');
+    } catch (_) { return ''; }
+  }
+
   // Celestial events map onto the celestial plugin's CATALOG notification
   // types (each with its own config toggle + dedup). The legacy single
   // 'celestial' bridge type had no config UI and is NOT sent anymore.
@@ -190,6 +228,13 @@
           count: _pendingCount,
           prevCount: prev
         });
+        // PR-N (notification arrival surface): every new notification also emits
+        // a one-shot arrival event so the topbar bell gets a per-notif arrival cue
+        // (compact arrival chip right behind the bell) without the bell having to
+        // poll the feed or own notification body text itself.
+        if (prev < _pendingCount) {
+          window.globalAppEventBus.emit('notifications:arrived', { count: _pendingCount });
+        }
       }
     } catch (_) { /* best-effort */ }
   }
@@ -1557,6 +1602,37 @@
    */
   NotificationCenter.getPendingCount = function () {
     return _pendingCount;
+  };
+
+  /**
+   * NotificationCenter.peakRecentNotification()
+   *
+   * Returns the most recent non-dismissed feed entry (the one the arrival
+   * surface should describe), or null when the feed is empty / not wired.
+   * Cheap read — used by the topbar arrival chip so the bell's cue is
+   * meaningful, not just a count bump.
+   */
+  NotificationCenter.peakRecentNotification = function () {
+    try {
+      if (window.NotificationFeed && typeof window.NotificationFeed.recent === 'function') {
+        return window.NotificationFeed.recent(1)[0] || null;
+      }
+    } catch (_) { /* best-effort */ }
+    return null;
+  };
+
+  /**
+   * NotificationCenter.formatArrivalChipText(entry)
+   *
+   * Public variant of the module-local `_formatArrivalChipText` so the topbar
+   * chrome can render the arrival chip text through the same formatter the
+   * module uses internally.
+   */
+  NotificationCenter.formatArrivalChipText = function (entry) {
+    try {
+      if (typeof _formatArrivalChipText === 'function') return _formatArrivalChipText(entry);
+    } catch (_) {}
+    return '';
   };
 
   /**
