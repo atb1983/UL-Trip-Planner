@@ -122,7 +122,7 @@ var WX_THRESH = {
   UV: 8
 };
 
-// ── Route pacing feasibility (distance ÷ duration vs activity capacity) ──
+// ── Route pacing feasibility (distance ÷ trip-days vs activity capacity) ──
 // The Trip Score's Route category is derived from the draft's planned
 // distance + duration against a per-activity daily capacity (MODERATE
 // intensity). Intensity scales capacity (low = gentler days, high = bigger
@@ -291,12 +291,27 @@ function atComputeHydrationPenalty(draft, wData) {
 // atComputeTripScore (canonical), atHydrateScoreCard (hero mirror) and any
 // surface that must display the Route readiness. Returns 0 when the route
 // cannot be scored (missing distance/duration) or when it fits.
+//
+// THE DIVISOR IS TRIP-DAYS, NOT THE RAW `durationDays`. `durationDays` is
+// stored as a FRACTION of a day (the designer's own default is 0.1, and a
+// 2–3 h walk is 0.1–0.125), so dividing a day's distance by it produced a
+// per-hour rate wearing a per-day label. User report: a 10 km / 2–3 h walk
+// scored "10 km over 0.1 day = 100.0 km/day — walk capacity ~11 km/day −30",
+// i.e. a comfortable day trip took the maximum route penalty for being short.
+// Capacity here is km PER DAY, so the divisor is the number of walking days
+// the trip occupies, and a sub-day trip occupies exactly one of them.
+function atRoutePacingDays(draft) {
+  var days = Number(draft && draft.durationDays);
+  if (!isFinite(days) || days <= 0) return 0;
+  return Math.max(1, days);
+}
+
 function atComputeRoutePenalty(draft) {
   try {
     draft = draft || {};
     var dist = Number(draft.distance);
-    var days = Number(draft.durationDays);
-    if (!isFinite(dist) || dist <= 0 || !isFinite(days) || days <= 0) return 0;
+    var days = atRoutePacingDays(draft);
+    if (!isFinite(dist) || dist <= 0 || !days) return 0;
     var act = String(draft.activity || 'hike').toLowerCase();
     var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
     // Pacing capacity scales with the trip's GRADE (see effortGradeOf) — the
@@ -3160,7 +3175,10 @@ function atComputeTripScore(draft) {
   var routePenalty = atComputeRoutePenalty(draft);
   if (routePenalty > 0) {
     var _rDist = Number(draft.distance);
-    var _rDays = Number(draft.durationDays);
+    // The SAME divisor the penalty used — the reason line must not re-derive
+    // the rate from the raw fractional `durationDays`, or it prints the
+    // "over 0.1 day = 100.0 km/day" arithmetic the fix just removed.
+    var _rDays = atRoutePacingDays(draft);
     var _rAct = String(draft.activity || 'hike');
     var _rCap = (ROUTE_CAPACITY_KM_DAY[_rAct.toLowerCase()] || ROUTE_CAPACITY_KM_DAY.hike)
       * (ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod);
@@ -15514,6 +15532,12 @@ if (typeof window !== 'undefined') {
   window.atTripScoreColor = atTripScoreColor;
   window.atTripScoreVerdict = atTripScoreVerdict;
   window.atComputeRoutePenalty = atComputeRoutePenalty;
+  // The trip-day divisor the penalty uses. Published so a surface that
+  // PRINTS the rate (ScoreFullWidget's "your route averages … km/day") uses
+  // the same arithmetic instead of re-deriving it from the raw fractional
+  // `durationDays` — a private copy of that rule is how the score and its own
+  // reason line came to print 100.0 km/day for a 10 km day walk.
+  window.atRoutePacingDays = atRoutePacingDays;
   window.atComputeSafetyPenalty = atComputeSafetyPenalty;
   window.atComputeHydrationPenalty = atComputeHydrationPenalty;
   window.atComputeSeasonPenalty = atComputeSeasonPenalty;

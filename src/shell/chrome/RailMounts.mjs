@@ -1510,27 +1510,40 @@ const BADGE_SOURCES = {
     // the same person). Reading the raw localStorage lists would double
     // count a solo user as 2. appDataStore.getCrewMembers() collapses that
     // and matches every other crew-count consumer (TripDialer, Briefing…).
+    //
+    // PETS ARE NOT PEOPLE: this rail badge counts PEOPLE, so a solo hiker with
+    // a dog is 1, not 2 — the same rule TripSummaryChips.formatCrew applies
+    // to the trip chip and atPackWeightPenalty applies to the pack split (a
+    // pet cannot carry gear, so it must not divide the load either). The raw
+    // fallback counts explorers only, which is the same people-only rule
+    // expressed without a roster to classify.
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getCrewMembers === 'function') {
         var members = window.appDataStore.getCrewMembers();
-        return Array.isArray(members) ? members.length : 0;
+        if (!Array.isArray(members)) return 0;
+        var humans = 0;
+        for (var mi = 0; mi < members.length; mi++) {
+          var cm = members[mi];
+          if (!cm) continue;
+          if (cm.type === 'partner') continue;
+          if (cm.isActive === false) continue;
+          humans++;
+        }
+        // An empty-but-resolved roster means "nobody we can count", not
+        // "zero people" — fall through rather than blanking the badge.
+        if (humans > 0) return humans;
       }
     } catch (_) { /* appDataStore may be unavailable */ }
     // Fallback: raw localStorage without self-dedup.
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var explorers = [];
-        var partners = [];
         try {
           var rawExp = window.localStorage.getItem('crew_explorers_list');
           if (rawExp) { var e = JSON.parse(rawExp); if (Array.isArray(e)) explorers = e; }
         } catch (_) {}
-        try {
-          var rawPrt = window.localStorage.getItem('crew_partners_list');
-          if (rawPrt) { var p = JSON.parse(rawPrt); if (Array.isArray(p)) partners = p; }
-        } catch (_) {}
-        return explorers.length + partners.length;
+        return explorers.length;
       }
     } catch (_) { /* localStorage may be unavailable */ }
     return 0;

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "327c93a250c78033",
+      "dest": "1648a7e8cca49392",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -66,7 +66,7 @@
         "src/components/TripMapPreviewCard.mjs": "c0924e8af34223a7",
         "src/components/TripPicker.css": "a83157d078162c5b",
         "src/components/TripRangePicker.mjs": "66dace4cbbb48ca7",
-        "src/components/TripSummaryChips.mjs": "82d3d1d678702651",
+        "src/components/TripSummaryChips.mjs": "a1afa5f2e2bf1c0a",
         "src/components/TripTimePicker.mjs": "fb2a4bf36ea8a0e4",
         "src/components/TripWeightPicker.mjs": "3b233a87a2ce3518",
         "src/components/WidgetsPanel.html": "235441458e964e52",
@@ -170,7 +170,7 @@
         "src/shell/chrome/OfflineGate.mjs": "875c622b85f3d112",
         "src/shell/chrome/Rail.html": "278f4008bbd267b5",
         "src/shell/chrome/RailContextMenu.mjs": "d1c57f857bd16e54",
-        "src/shell/chrome/RailMounts.mjs": "af011befb8ada78e",
+        "src/shell/chrome/RailMounts.mjs": "002c72919110b31a",
         "src/shell/chrome/Shell.html": "787475f8885cde6c",
         "src/shell/chrome/SidebarState.mjs": "f25c91f231c2ab61",
         "src/shell/chrome/Topbar.html": "8a9333636e1a3edb",
@@ -227,9 +227,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "917c3617e1ef0820",
+        "src/utils/ver.html": "5ee99b1a494fcff6",
         "src/views/ActiveTripView.html": "16d8013dac149c6e",
-        "src/views/ActiveTripView.mjs": "f94967cfbc64f84b",
+        "src/views/ActiveTripView.mjs": "bf1fc98e0f0d21b3",
         "src/views/DashboardCustomizeMenu.mjs": "41f3615b467ac52b",
         "src/views/DashboardView.html": "19830530f8181448",
         "src/views/DashboardView.mjs": "e416441e45c9b8b6",
@@ -250,7 +250,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d1aef90e9ad6878a",
+      "dest": "4fb07bc902616bfe",
       "inputs": {
         "src/views/Landing.html": "f5ded10fb73fdd38"
       }
@@ -320,7 +320,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "75b9b558df2d4eb7",
+      "dest": "8b1752907bebe5e8",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
