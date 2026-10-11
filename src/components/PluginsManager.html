@@ -86,7 +86,13 @@
   window.globalSetUserTierPersist = function (tier) {
     const safe = tier === 'pro' ? 'pro' : 'basic';
     localStorage.setItem('user_tier', safe);
-    window.currentUserTier = safe;
+    // `window.currentUserTier` is REMOVED (TODO: one request identity path).
+    // It was a write-only identity-shaped global — zero readers anywhere in the
+    // tree (`globalGetUserTier()` above re-reads localStorage, which is the one
+    // source) — so it was a second, silently-stale copy of the user's tier,
+    // exactly the mirror class PR-A4 retired. `scripts/audit-current-user-mirror.tests.js`
+    // now fails on any identity-shaped global that is not one of the two
+    // sanctioned seams, so it cannot come back as a convenience.
     // When switching to Basic, automatically disable all Pro-tier plugins so
     // stale localStorage flags from a previous Pro session don't leave them
     // operationally active. Only writes 'false' for plugins that are currently

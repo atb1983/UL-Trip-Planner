@@ -568,7 +568,6 @@
     ],
     "src/components/PluginsManager.html": [
       "_seedDiscoveryFromInspiration",
-      "currentUserTier",
       "globalApplyPlugins",
       "globalGetAllPlugins",
       "globalGetPluginCatalog",
