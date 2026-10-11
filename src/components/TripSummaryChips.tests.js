@@ -14,6 +14,7 @@
  *      hides empty chips, hides the whole row when nothing is set
  *   5. syncChips: reuses nodes (in-place targets keep working)
  *   6. window.TripSummaryChips API surface
+ *   7. the crew chip counts PEOPLE only, and its label is TEXT not markup
  *
  * Run: `node src/components/TripSummaryChips.tests.js`
  */
@@ -521,6 +522,41 @@ tester.group('Group 6 — window.TripSummaryChips API surface', function () {
   tester.assert(typeof TSC.formatStartBadge === 'function', 'formatStartBadge exposed');
   tester.assert(Array.isArray(TSC.CHIP_ORDER), 'CHIP_ORDER exposed as array');
   tester.assert(typeof TSC.CHIP_TEMPLATE === 'string' && TSC.CHIP_TEMPLATE.length > 0, 'CHIP_TEMPLATE exposed');
+});
+
+// ─── Group 7: the crew chip counts PEOPLE, and its label is TEXT ─────────────
+
+tester.group('Group 7 — a pet is neither a person nor markup in the crew chip', function () {
+  const ROSTER = [
+    { memberId: 'exp-self', name: 'Alex', type: 'explorer' },
+    { memberId: 'prt-rex', name: 'Rex', type: 'partner' },
+    { memberId: 'exp-sam', name: 'Sam', type: 'explorer' },
+  ];
+  // The chip's label goes through textContent, so the formatter must hand back
+  // TEXT for every crew shape. (Reverted regression: formatCrew once returned a
+  // `td-crew-stack` avatar block, which interpolated a raw member name into a
+  // `title=` attribute and replaced the people count with a pet-inclusive list.)
+  ['exp-self,prt-rex', 'exp-self,exp-sam,prt-rex', 'prt-rex', 'exp-self'].forEach(function (crew) {
+    const label = TSC.formatCrew(crew, ROSTER);
+    tester.assert(label.indexOf('<') === -1,
+      'crew label for "' + crew + '" is text, not markup — got ' + JSON.stringify(label));
+  });
+  // The icon pluralises on the human count — the same count as the label — so a
+  // dog can never make a one-person trip wear the group icon.
+  const solo = TSC.buildChipList({ crew: 'exp-self,prt-rex', _crewMembers: ROSTER });
+  tester.assertEq(solo.length, 1, 'a hiker + their dog still renders one crew chip');
+  tester.assertEq(solo[0].icon, '\u{1F464}', 'one hiker + dog keeps the singular icon (got ' + solo[0].icon + ')');
+  tester.assert(solo[0].iconHtml && solo[0].iconHtml.indexOf('robot.svg') !== -1,
+    'and keeps the brand robot glyph rather than the group icon');
+  const pair = TSC.buildChipList({ crew: 'exp-self,exp-sam,prt-rex', _crewMembers: ROSTER });
+  tester.assertEq(pair[0].icon, '\u{1F465}', 'two hikers + a dog are a group');
+  tester.assert(!pair[0].iconHtml, 'group chips wear no robot glyph');
+  tester.assertEq(pair[0].label, '2 people', 'and the label still counts the two people, not the dog');
+  tester.assertEq(TSC.buildChipList({ crew: 'prt-rex', _crewMembers: ROSTER }).length, 0,
+    'a crew of only pets renders no crew chip at all');
+  // Unresolvable roster → the old raw-count fallback, never a fabricated "Solo".
+  tester.assertEq(TSC.buildChipList({ crew: 'a,b' })[0].label, '2 people',
+    'no member list → raw id count, not "Solo"');
 });
 
 // ─── Report ──────────────────────────────────────────────────────────────────
