@@ -186,6 +186,36 @@ tester.group('Group 3 — shared display formatters', function () {
   tester.assertEq(TSC.formatCrew('solo'), 'Solo', 'single person → Solo (not the raw state value)');
   tester.assertEq(TSC.formatCrew('solo,friend'), '2 people', 'two people → count');
   tester.assertEq(TSC.formatCrew(''), '', 'no crew → empty');
+  // ── Pets are not people ──────────────────────────────────────────────
+  // User report: one hiker with a dog read "2 people". The crew id list mixes
+  // humans with pet companions (CrewPanel files those as `type: 'partner'`,
+  // with `prt-*` ids), and the chip counted every entry.
+  const CREW = [
+    { memberId: 'exp-self', name: 'Alex', type: 'explorer' },
+    { memberId: 'prt-rex', name: 'Rex', type: 'partner' },
+    { memberId: 'exp-sam', name: 'Sam', type: 'explorer' },
+  ];
+  tester.assertEq(TSC.countCrewHumans('exp-self,prt-rex', CREW), 1,
+    'a solo hiker with a dog is ONE person (got ' + TSC.countCrewHumans('exp-self,prt-rex', CREW) + ')');
+  tester.assertEq(TSC.formatCrew('exp-self,prt-rex', CREW), 'Solo',
+    'the chip reads "Solo" for one hiker and one dog');
+  tester.assertEq(TSC.formatCrew('exp-self,exp-sam,prt-rex', CREW), '2 people',
+    'two hikers with a dog still read "2 people"');
+  tester.assertEq(TSC.countCrewHumans('prt-rex', CREW), 0,
+    'a crew of only pets has no people to report');
+  tester.assertEq(TSC.formatCrew('prt-rex', CREW), '',
+    'and no chip at all rather than a fabricated "Solo"');
+  // A pet recognised only by its `prt-*` id still does not count as a person.
+  tester.assertEq(TSC.countCrewHumans('exp-self,prt-rex', [{ id: 'exp-self' }, { id: 'prt-rex' }]), 1,
+    'the prt- id prefix is honoured when `type` is absent');
+  // An id with no member behind it came from the user's own selection, so it
+  // still counts — we must not silently drop a person we cannot resolve.
+  tester.assertEq(TSC.countCrewHumans('exp-self,ghost-id', CREW), 2,
+    'an unresolvable crew id still counts as a person');
+  // With no member list at all we keep the raw count (the old behaviour)
+  // rather than reporting "Solo" for a two-person trip.
+  tester.assertEq(TSC.formatCrew('a,b', []), '2 people',
+    'an unresolvable roster falls back to the raw id count, never to "Solo"');
   tester.assertEq(TSC.formatActivity('walk'), 'walk', 'walk display name');
   tester.assertEq(TSC.formatActivity('run'), 'trail run', 'run display name');
   tester.assertEq(TSC.formatActivity('cycle'), 'bike ride', 'cycle display name');

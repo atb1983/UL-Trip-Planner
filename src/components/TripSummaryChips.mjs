@@ -96,16 +96,85 @@
     return out;
   }
 
+  // Crew members, resolved through the CANONICAL store first and the
+  // designer's own reader second. Returns null when neither is available —
+  // the caller must then fall back to the raw id count rather than guess.
+  //
+  // Why this component asks for them at all: a crew id list mixes HUMANS with
+  // pet companions (CrewPanel files those under `type: 'partner'`, and they
+  // carry `prt-*` member ids), and the chip counted every entry. User report:
+  // one hiker with a dog read "2 people".
+  function readCrewMembers() {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore
+          && typeof window.appDataStore.getCrewMembers === 'function') {
+        var m = window.appDataStore.getCrewMembers();
+        if (Array.isArray(m) && m.length) return m;
+      }
+    } catch (_) { /* store may be unavailable */ }
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdReadCrewMembers === 'function') {
+        var t = window.tdReadCrewMembers();
+        if (Array.isArray(t) && t.length) return t;
+      }
+    } catch (_) { /* designer reader may be unavailable */ }
+    return null;
+  }
+
+  /** Normalize a crew member's id across shapes (memberId / id / name). */
+  function crewMemberId(m) {
+    if (!m) return '';
+    return String(m.memberId || m.id || m.name || '');
+  }
+
+  /** True for a pet companion — the thing that must not count as a person. */
+  function isPetMember(m) {
+    if (!m) return false;
+    if (m.type === 'partner') return true;
+    return /^prt[-_]/i.test(crewMemberId(m));
+  }
+
+  // How many PEOPLE the crew list contains.
+  //
+  // `members` is injectable for tests; omitted, it resolves the canonical
+  // store. A member list we cannot resolve is NOT treated as "no pets" — we
+  // fall back to the raw count, which is what the chip always did, so the
+  // chip degrades to the old behaviour instead of silently reporting "Solo"
+  // for a two-person trip.
+  function countCrewHumans(crew, members) {
+    var ids = String(crew || '').split(',').map(function (s) { return s.trim(); })
+      .filter(function (s) { return !!s; });
+    if (!ids.length) return 0;
+    var list = Array.isArray(members) ? members : readCrewMembers();
+    if (!list || !list.length) return ids.length;
+    var byId = {};
+    for (var i = 0; i < list.length; i++) byId[crewMemberId(list[i])] = list[i];
+    // A crew entry with no member behind it (an id we cannot resolve) still
+    // counts as a person — it came from the user's own selection.
+    var humans = 0;
+    for (var j = 0; j < ids.length; j++) {
+      var m = byId[ids[j]];
+      if (m && isPetMember(m)) continue;
+      humans++;
+    }
+    return humans;
+  }
+
   // Crew chip label. A one-person crew reads "Solo" — it used to read the raw
   // lowercase token ('solo'), which is a state value, not copy: it looked
   // like a debugging leftover next to 'Hike' / 'Aug 23' and could not be
   // translated (user report: "Solo is not shown").
-  function formatCrew(crew) {
+  //
+  // PETS ARE NOT PEOPLE. The label counts human crew only, so one hiker with
+  // a dog reads "Solo" and two hikers with a dog reads "2 people". It also
+  // never collapses a mixed crew to "Solo": if the resolution can't be
+  // trusted we keep the raw count (see countCrewHumans).
+  function formatCrew(crew, members) {
     if (!crew) return '';
-    var ids = String(crew).split(',').filter(function (s) { return s.trim(); });
-    if (!ids.length) return '';
-    if (ids.length === 1) return _chipT('designer.chip.crewSolo', 'Solo');
-    return _chipT('designer.chip.crewPeople', '{n} people', { n: ids.length });
+    var humans = countCrewHumans(crew, members);
+    if (humans <= 0) return '';
+    if (humans === 1) return _chipT('designer.chip.crewSolo', 'Solo');
+    return _chipT('designer.chip.crewPeople', '{n} people', { n: humans });
   }
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -467,6 +536,7 @@
     formatLocation: formatLocation,
     formatActivity: formatActivity,
     formatCrew: formatCrew,
+    countCrewHumans: countCrewHumans,
     formatStart: formatStart,
     formatStartRange: formatStartRange,
     formatDuration: formatDuration,

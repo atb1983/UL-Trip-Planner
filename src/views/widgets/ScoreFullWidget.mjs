@@ -740,7 +740,15 @@
       } else {
         var actLabel = draft && draft.activity ? String(draft.activity).charAt(0).toUpperCase() + String(draft.activity).slice(1) : 'Activity';
         var intensityLabel = draft && draft.intensity ? draft.intensity : 'moderate';
-        var _kmPerDay = Number(draft.distance) / Number(draft.durationDays);
+        // The SAME trip-day divisor the canonical penalty uses
+        // (window.atRoutePacingDays). Dividing by the raw fractional
+        // `durationDays` printed "100.0 km/day" for a 10 km / 2-3 h walk in
+        // the reason line, while the row beside it showed the route fits —
+        // the score and its own explanation disagreeing.
+        var _paceDays = (typeof window !== 'undefined' && typeof window.atRoutePacingDays === 'function')
+          ? window.atRoutePacingDays(draft)
+          : Math.max(1, Number(draft.durationDays) || 0);
+        var _kmPerDay = Number(draft.distance) / _paceDays;
         var _kmText = isFinite(_kmPerDay) ? _kmPerDay.toFixed(1) + ' km/day' : '';
         _fillReason(slotEl, 'at-insp-score-reason-r', (_kmText ? _t('at.score.reason.routeAvg', 'Your route averages {km} — within {act} capacity', { km: _kmText, act: actLabel.toLowerCase() }) : _t('at.score.reason.routeFits', 'Route fits {act} capacity', { act: actLabel.toLowerCase() })) + ' (' + intensityLabel + ' intensity) → ' + routePct + '/100');
       }

@@ -5547,6 +5547,45 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(!hasDeduction(r.deductions, 'Route pacing'),
     'no distance → route cannot be scored (no penalty)');
 
+  // ── Sub-day trips pace in DAYS, not in fractions of one ──────────────
+  // User report: "this is just a 2-3h trip for 10 kms" scored
+  // "10 km over 0.1 day = 100.0 km/day — walk capacity ~11 km/day −30",
+  // i.e. a comfortable day walk took the MAXIMUM route penalty for being
+  // SHORT. `durationDays` is a FRACTION of a day (the designer's own default
+  // is 0.1), so dividing a day's distance by it produced a per-hour rate
+  // wearing a per-day label — and the capacity it was compared against is
+  // explicitly km/day.
+  const subDay = sc.sb.window.atComputeTripScore({
+    intensity: 'low', origin: 'Mock City', crew: 'solo',
+    durationDays: 0.1, distance: 10, activity: 'walk'
+  });
+  tester.assert(!hasDeduction(subDay.deductions, 'Route pacing'),
+    'a 10 km / 2-3 h walk paces as ONE day (10 km/day vs walk capacity) → no penalty');
+  // The reason line must not print the removed arithmetic either.
+  const subWhy = (subDay.deductions || []).filter(function (d) { return d.label === 'Route pacing'; })[0];
+  tester.assert(!subWhy || !/over 0\.1 day/.test(subWhy.why || ''),
+    'no Route pacing row claims a fractional-day divisor');
+  // The divisor is published so the ScoreFullWidget reason line uses it too.
+  tester.assert(typeof sc.sb.window.atRoutePacingDays === 'function',
+    'atRoutePacingDays is published for the surfaces that PRINT the rate');
+  tester.assert(sc.sb.window.atRoutePacingDays({ durationDays: 0.1 }) === 1,
+    'a 0.1-day trip occupies one pacing day (got ' + sc.sb.window.atRoutePacingDays({ durationDays: 0.1 }) + ')');
+  tester.assert(sc.sb.window.atRoutePacingDays({ durationDays: 3 }) === 3,
+    'a genuine multi-day trip keeps its own day count');
+  tester.assert(sc.sb.window.atRoutePacingDays({ durationDays: 1.5 }) === 1.5,
+    'a fractional OVER-night trip keeps its 1.5 days');
+  tester.assert(sc.sb.window.atRoutePacingDays({ durationDays: 0 }) === 0,
+    'no duration still reads as unscorable (0 days, not a fake 1)');
+  tester.assert(sc.sb.window.atRoutePacingDays({}) === 0, 'a missing duration is unscorable too');
+  // The fix must not loosen a genuinely over-ambitious DAY trip: 50 km in a
+  // single walking day is still 50 km/day against an 18 km/day hike capacity.
+  const hardDay = sc.sb.window.atComputeTripScore({
+    intensity: 'mod', origin: 'Mock City', crew: 'solo',
+    durationDays: 1, distance: 50, activity: 'hike'
+  });
+  tester.assert(hasDeduction(hardDay.deductions, 'Route pacing'),
+    'a genuinely over-ambitious single-day trip still takes the penalty');
+
   // Night safety: the Safety category is real darkness math (user request
   // 2026-08 — no hardcoded 100/100). Late-night start → deduction.
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });
