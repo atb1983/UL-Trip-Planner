@@ -160,15 +160,18 @@
     return humans;
   }
 
-  // Crew chip label. A one-person crew reads "Solo" — it used to read the raw
-  // lowercase token ('solo'), which is a state value, not copy: it looked
-  // like a debugging leftover next to 'Hike' / 'Aug 23' and could not be
-  // translated (user report: "Solo is not shown").
+  // Crew chip label — a plain-text count of the PEOPLE in the crew.
   //
-  // PETS ARE NOT PEOPLE. The label counts human crew only, so one hiker with
-  // a dog reads "Solo" and two hikers with a dog reads "2 people". It also
-  // never collapses a mixed crew to "Solo": if the resolution can't be
-  // trusted we keep the raw count (see countCrewHumans).
+  // PETS ARE NOT PEOPLE. The label counts human crew only, so one hiker with a
+  // dog reads "Solo" and two hikers with a dog reads "2 people". It also never
+  // collapses a mixed crew to "Solo": if the resolution can't be trusted we
+  // keep the raw count (see countCrewHumans).
+  //
+  // The label is TEXT, never markup. syncChips writes it with textContent, so
+  // a formatter that returned HTML here would end up interpolating a raw
+  // member name into an attribute. The designer's avatar row is a different
+  // surface (and counts its own list, pets included) — it owns its own builder,
+  // tdCrewAvatarStackHtml.
   function formatCrew(crew, members) {
     if (!crew) return '';
     var humans = countCrewHumans(crew, members);
@@ -386,9 +389,12 @@
         var act = formatActivity(values.activity, values.customActivityName);
         if (act) item = { key: key, icon: values.activityIcon || '🏔️', label: act };
       } else if (key === 'crew') {
-        var crew = formatCrew(values.crew);
+        var crew = formatCrew(values.crew, values._crewMembers);
         if (crew) {
-          var crewCount = String(values.crew).split(',').filter(function (s) { return s.trim(); }).length;
+          // The icon pluralises on the SAME count as the label — the human
+          // count, not the raw id list — so a pet companion can never make a
+          // one-person chip wear the group 👥.
+          var crewCount = countCrewHumans(values.crew, values._crewMembers);
           item = { key: key, icon: crewCount > 1 ? '👥' : '👤', label: crew };
           // User request: a solo crew chip wears the robot SVG (Trip
           // Dialer brand) instead of the 👤 emoji. Group crews keep 👥.
