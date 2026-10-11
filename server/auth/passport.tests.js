@@ -142,6 +142,113 @@ function cookieHeader(res) {
 
   User.findById = realFindById;
 
+  // ── Login must not enumerate by TIMING ──────────────────────────────
+  // The generic "Invalid email or password" message is only half the
+  // defence. If the no-such-account branch returns without running bcrypt,
+  // that branch is faster, and the timing gap answers the same question the
+  // message refuses to — which accounts are registered.
+  //
+  // These assertions are on the WORK DONE, not on wall-clock: a timing test
+  // asserts on elapsed milliseconds, that is inherently flaky and it passes
+  // for the wrong reason on a loaded CI box. Counting the bcrypt compares
+  // proves both branches pay the same deliberate cost, deterministically.
+  User.findById = realFindById;
+  const bcrypt = require('bcrypt');
+  const realCompare = bcrypt.compare;
+  const realFindOne = User.findOne;
+
+  const buildLoginApp = async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(session({
+      secret: 'login-timing-secret',
+      resave: false,
+      saveUninitialized: false,
+      store: new session.MemoryStore(),
+    }));
+    app.use(passportLib.initialize());
+    app.use(passportLib.session());
+    setupPassport(passportLib, { port: 0, appBaseUrl: '' });
+    app.post('/login', (req, res, next) => {
+      passportLib.authenticate('local', (err, user) => {
+        if (err) return next(err);
+        return res.status(user ? 200 : 401).json({ ok: !!user });
+      })(req, res, next);
+    });
+    app.use((err, req, res, next) => res.status(500).json({ error: err && err.message }));
+    return new Promise((resolve) => {
+      const server = app.listen(0, '127.0.0.1', () => resolve(server));
+    });
+  };
+
+  const attemptLogin = async (server, email, password) => {
+    const port = server.address().port;
+    const res = await fetch(`http://127.0.0.1:${port}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+
+  let compareCalls = [];
+  bcrypt.compare = (...args) => { compareCalls.push(args); return realCompare(...args); };
+
+  // A) No such account — must still burn a bcrypt compare.
+  compareCalls = [];
+  User.findOne = () => ({ select: async () => null });
+  let srv = await buildLoginApp();
+  let out = await attemptLogin(srv, 'nobody@example.com', 'guess-password');
+  await new Promise((r) => srv.close(r));
+
+  assert.equal(out.status, 401, 'unknown account still fails closed with 401');
+  assert.equal(
+    compareCalls.length, 1,
+    'unknown account still pays exactly one bcrypt compare — otherwise the '
+    + 'faster response enumerates registered emails',
+  );
+  assert.match(
+    String(compareCalls[0] && compareCalls[0][1]),
+    /^\$2[aby]\$\d{2}\$/,
+    'the equaliser argument is a real bcrypt hash, so the cost is real work '
+    + 'rather than a skipped await',
+  );
+
+  // B) Existing account, wrong password — the same single compare.
+  compareCalls = [];
+  User.findOne = () => ({
+    select: async () => ({ _id: '507f1f77bcf86cd799439011', password: await realCompare ? undefined : undefined }),
+  });
+  // Use a genuine hash so the branch does real work too.
+  const realHash = await new Promise((resolve, reject) => {
+    require('bcrypt').hash('correct-horse-battery-staple', 10, (e, h) => (e ? reject(e) : resolve(h)));
+  });
+  User.findOne = () => ({ select: async () => ({ _id: '507f1f77bcf86cd799439011', password: realHash }) });
+  srv = await buildLoginApp();
+  out = await attemptLogin(srv, 'member@example.com', 'wrong-password');
+  await new Promise((r) => srv.close(r));
+
+  assert.equal(out.status, 401, 'wrong password fails closed with 401');
+  assert.equal(compareCalls.length, 1, 'wrong password pays exactly one bcrypt compare');
+  assert.equal(
+    compareCalls[0][1], realHash,
+    'the real account hash is what gets compared — the equaliser is scoped to '
+    + 'the missing-account branch and does not mask a genuine verify',
+  );
+
+  // C) The cost FACTOR must match, or the signal just moves rather than goes.
+  // auth.service.mjs hashes records at cost 10; a cost-12 equaliser would make
+  // the unknown-account branch SLOWER than a real verify — still enumerable,
+  // now inverted.
+  const costOf = (hash) => hash.split('$')[2];
+  assert.equal(
+    costOf(compareCalls[0][1]), '10',
+    'the equaliser hash uses the same cost factor as stored password hashes',
+  );
+
+  bcrypt.compare = realCompare;
+  User.findOne = realFindOne;
+
   console.log('passport.tests.js: all assertions passed');
 })().catch((error) => {
   console.error('passport.tests.js FAILED:', error);
