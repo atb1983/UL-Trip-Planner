@@ -351,11 +351,18 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
     +     '<span class="notif-cfg-row-icon" aria-hidden="true">🛎️</span>'
     +     '<div class="notif-cfg-body">'
     +       '<div class="notif-cfg-title">Enable notifications</div>'
-    +       '<div class="notif-cfg-desc">Master switch for all browser notifications. Your browser must allow notifications for this to work.</div>'
+    +       '<div class="notif-cfg-desc">Master switch for all alerts. In-app feed and toast notifications work without browser permission.</div>'
     +     '</div>'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +   '</div>'
-    +   _notificationsConfigPermissionRow()
+    +   '<div class="notif-cfg-row notif-cfg-test">'
+    +     '<span class="notif-cfg-row-icon" aria-hidden="true">🔔</span>'
+    +     '<div class="notif-cfg-body">'
+    +       '<div class="notif-cfg-title">Test alert</div>'
+    +       '<div class="notif-cfg-desc">Send a test notification to verify alerts work. Fires after a short delay so you can switch tabs.</div>'
+    +     '</div>'
+    +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn>' + _t('notif.perm.testAlert', 'Test alert') + '</button>'
+    +   '</div>'
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
     +   '<div class="notif-cfg-search-empty" data-notif-search-empty hidden role="status">' + _t('notif.search.noResults', 'No notifications match your search.') + '</div>'
     + '</div>';
@@ -370,66 +377,6 @@ function _notificationsConfigSearchBox() {
     + '<input type="search" class="notif-cfg-search-input" data-notif-search placeholder="' + _t('notif.search.placeholder', 'Search notifications…') + '" aria-label="' + _t('notif.search.label', 'Search notifications') + '" autocomplete="off">'
     + '<button type="button" class="notif-cfg-search-clear" data-notif-search-clear hidden aria-label="' + _t('notif.search.clear', 'Clear search') + '">×</button>'
     + '</div>';
-}
-
-// PR-TF.19: browser Notification permission status row (granted / denied /
-// default / unsupported) + an explicit request button when not decided yet.
-function _notificationsConfigPermissionRow() {
-  var state = 'unsupported';
-  try {
-    if (typeof window !== 'undefined' && window.NotificationCenter
-        && typeof window.NotificationCenter.permissionState === 'function') {
-      state = window.NotificationCenter.permissionState();
-    } else if (typeof window !== 'undefined' && 'Notification' in window) {
-      state = window.Notification.permission || 'default';
-    }
-  } catch (_) { state = 'unsupported'; }
-  var desc, badge = '', btn = '';
-  if (state === 'granted') {
-    // "Allowed — browser notifications are on" over-promised: it reads as
-    // Web Push, but every notification is displayed by the OPEN tab, so
-    // nothing arrives once you close it. The row now says what is actually
-    // true, and the test button carries the same limit.
-    desc = _t('notif.perm.grantedDesc', 'Allowed — alerts can appear on this device while Trip Dialed is open.');
-    badge = '<span class="notif-cfg-perm-badge granted">' + _t('notif.perm.allowed', 'Allowed') + '</span>';
-  } else if (state === 'denied') {
-    desc = _t('notif.perm.deniedDesc', 'Blocked in your browser — enable notifications for this site in its settings.');
-    badge = '<span class="notif-cfg-perm-badge denied">' + _t('notif.perm.blocked', 'Blocked') + '</span>';
-  } else if (state === 'default') {
-    desc = _t('notif.perm.defaultDesc', 'Not requested yet. Ask now to get alerts on this device while the app is open.');
-    btn = '<button type="button" class="ul-cta ul-cta--sm notif-cfg-perm-btn" data-notif-perm-btn>' + _t('notif.perm.request', 'Request permission') + '</button>';
-  } else {
-    desc = _t('notif.perm.unsupportedDesc', 'Not supported in this browser — alerts still appear in the in-app feed.');
-  }
-  // The tooltip states the limit, because the button used to read as a passing
-  // check of Web Push while it can only exercise the on-device path.
-  var testBtn = '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn'
-    + ' style="margin-left: 6px;"'
-    + ' title="' + _escAttr(_t('notif.perm.testAlertHint', 'Fires in 10s so you can switch tabs and check it survives.')) + '"'
-    + ' aria-label="' + _escAttr(_t('notif.perm.testAlertHint', 'Fires in 10s so you can switch tabs and check it survives.')) + '">'
-    + _t('notif.perm.testAlert', 'Test alert') + '</button>';
-  return '<div class="notif-cfg-row notif-cfg-perm">'
-    + '<span class="notif-cfg-row-icon" aria-hidden="true">🔕</span>'
-    + '<div class="notif-cfg-body">'
-    +   '<div class="notif-cfg-title">' + _t('notif.perm.title', 'Browser notification permission') + '</div>'
-    +   '<div class="notif-cfg-desc" data-notif-perm-desc>' + desc + '</div>'
-    + '</div>'
-    + '<div class="notif-cfg-perm-actions">' + badge + btn + testBtn + '</div>'
-    + '</div>';
-}
-
-// PR-TF.19: refresh the permission row in place after a request.
-function _notificationsConfigRefreshPermissionRow(slotEl) {
-  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-  var row = slotEl.querySelector('.notif-cfg-perm');
-  if (!row) return;
-  var fresh = _notificationsConfigPermissionRow();
-  var tmp = document.createElement('div');
-  tmp.innerHTML = fresh;
-  var freshRow = tmp.querySelector('.notif-cfg-perm');
-  if (!freshRow) return;
-  row.outerHTML = freshRow.outerHTML;
-  _notificationsConfigWirePermission(slotEl);
 }
 
 function notificationsConfigPanelMount(slotEl) {
@@ -578,21 +525,6 @@ function notificationsConfigPanelMount(slotEl) {
         if (!desired && typeof window.globalShowToast === 'function') {
           window.globalShowToast(_t('notif.perm.pausedToast', 'All notifications paused.'), 'info');
         }
-        // PR-TF.19: opting IN with permission undecided → ask right away so
-        // the first alert doesn't piggy-back a surprise prompt later.
-        if (desired && typeof window !== 'undefined' && window.NotificationCenter
-            && typeof window.NotificationCenter.requestPermissionIfNeeded === 'function'
-            && window.NotificationCenter.permissionState() === 'default') {
-          window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
-            _notificationsConfigRefreshPermissionRow(slotEl);
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast(p === 'granted'
-                ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
-                : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
-                p === 'granted' ? 'success' : 'warning');
-            }
-          });
-        }
       }
     });
   });
@@ -653,7 +585,7 @@ function notificationsConfigPanelMount(slotEl) {
     if (searchEmpty) searchEmpty.hidden = q === '' || anyVisible;
     if (searchClear) searchClear.hidden = q === '';
   }
-  if (searchInput) {
+if (searchInput) {
     searchInput.addEventListener('input', applySearchFilter);
     if (searchClear) {
       searchClear.addEventListener('click', function () {
@@ -663,103 +595,61 @@ function notificationsConfigPanelMount(slotEl) {
       });
     }
   }
-  _notificationsConfigWirePermission(slotEl);
+  _wireTestAlertButton(slotEl);
 }
 
-// PR-TF.19: wire the explicit "Request permission" button & test alert.
-function _notificationsConfigWirePermission(slotEl) {
-  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
-  var btn = slotEl.querySelector('[data-notif-perm-btn]');
-  if (btn) {
-    btn.addEventListener('click', function () {
-      if (typeof window === 'undefined' || !window.NotificationCenter
-          || typeof window.NotificationCenter.requestPermissionIfNeeded !== 'function') return;
-      window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
-        _notificationsConfigRefreshPermissionRow(slotEl);
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(p === 'granted'
-            ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
-            : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
-            p === 'granted' ? 'success' : 'warning');
-        }
-      });
-    });
-  }
-  // The test alert is DELAYED (user request) so the user can switch tabs and
-  // verify the alert survives a backgrounded page — which an instant toast
-  // cannot show. The button therefore becomes a countdown + cancel, and a
-  // second press cancels rather than stacking a second notification.
+// Wire the test alert button (delayed so user can switch tabs to verify).
+function _wireTestAlertButton(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
   var testBtn = slotEl.querySelector('[data-notif-test-btn]');
-  if (testBtn) {
-    var testIdleLabel = testBtn.textContent;
-    var countdownTimer = null;
-    var setTestState = function (pending, secondsLeft) {
-      if (!testBtn) return;
-      testBtn.textContent = pending
-        ? _t('notif.perm.testAlertCancel', 'Cancel ({n}s)', { n: secondsLeft })
-        : testIdleLabel;
-      // `aria-pressed` is what tells a screen reader the button is now a
-      // toggle in its "armed" state, not a second identical action.
-      testBtn.setAttribute('aria-pressed', pending ? 'true' : 'false');
-      testBtn.classList.toggle('is-armed', pending);
-    };
-    testBtn.setAttribute('aria-pressed', 'false');
+  if (!testBtn) return;
+  var testIdleLabel = testBtn.textContent;
+  var countdownTimer = null;
+  var setTestState = function (pending, secondsLeft) {
+    if (!testBtn) return;
+    testBtn.textContent = pending
+      ? _t('notif.perm.testAlertCancel', 'Cancel ({n}s)', { n: secondsLeft })
+      : testIdleLabel;
+    testBtn.setAttribute('aria-pressed', pending ? 'true' : 'false');
+    testBtn.classList.toggle('is-armed', pending);
+  };
+  testBtn.setAttribute('aria-pressed', 'false');
 
-    testBtn.addEventListener('click', function () {
-      if (typeof window === 'undefined' || !window.NotificationCenter
-          || typeof window.NotificationCenter.testAlert !== 'function') return;
-      // A pending one? This press cancels it.
-      if (window.NotificationCenter.cancelTestAlert
-          && typeof window.NotificationCenter.cancelTestAlert === 'function'
-          && window.NotificationCenter.cancelTestAlert()) {
-        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-        setTestState(false, 0);
-        return;
-      }
-      var handle = window.NotificationCenter.testAlert();
-      // `false` means "no handle" — NotificationCenter already cancelled, or
-      // fired instantly because timers were unavailable. Either way there is
-      // no countdown to run, so leave the button in its idle state.
-      if (!handle || !handle.delayMs) { setTestState(false, 0); return; }
-      var secondsLeft = Math.max(1, Math.round(handle.delayMs / 1000));
-      setTestState(true, secondsLeft);
-      if (typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast(
-            _t('notif.testAlert.armedTitle', '⏱ Test alert armed'),
-            _t('notif.testAlert.armedBody', 'Arrives in {n}s. Switch tabs to check it survives.', { n: secondsLeft }),
-            'info', 5000);
-        } catch (_) {}
-      }
+  testBtn.addEventListener('click', function () {
+    if (typeof window === 'undefined' || !window.NotificationCenter
+        || typeof window.NotificationCenter.testAlert !== 'function') return;
+    if (window.NotificationCenter.cancelTestAlert
+        && typeof window.NotificationCenter.cancelTestAlert === 'function'
+        && window.NotificationCenter.cancelTestAlert()) {
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      setTestState(false, 0);
+      return;
+    }
+    var handle = window.NotificationCenter.testAlert();
+    if (!handle || !handle.delayMs) { setTestState(false, 0); return; }
+    var secondsLeft = Math.max(1, Math.round(handle.delayMs / 1000));
+    setTestState(true, secondsLeft);
+    if (typeof window.globalShowToast === 'function') {
       try {
-        countdownTimer = setInterval(function () {
-          secondsLeft--;
-          if (secondsLeft <= 0) {
-            clearInterval(countdownTimer);
-            countdownTimer = null;
-            setTestState(false, 0);
-            return;
-          }
-          setTestState(true, secondsLeft);
-        }, 1000);
-      } catch (_) { /* no interval support — the button stays armed */ }
-    });
-  }
-}
-
-// Show a "Saving…" → "Saved ✓" badge inside the panel after each toggle.
-function _notificationsConfigFlashSave(scope) {
-  var badge = scope && scope.querySelector ? scope.querySelector('[data-cfg-save-badge]') : null;
-  if (!badge) return;
-  if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
-  badge.hidden = false;
-  badge.setAttribute('data-state', 'saving');
-  badge.textContent = '⏳ Saving…';
-  badge._cfgSaveTimer = setTimeout(function () {
-    badge.setAttribute('data-state', 'saved');
-    badge.textContent = '✓ Saved';
-    badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
-  }, 250);
+        window.globalShowToast(
+          _t('notif.testAlert.armedTitle', '⏱ Test alert armed'),
+          _t('notif.testAlert.armedBody', 'Arrives in {n}s. Switch tabs to check it survives.', { n: secondsLeft }),
+          'info', 5000);
+      } catch (_) {}
+    }
+    try {
+      countdownTimer = setInterval(function () {
+        secondsLeft--;
+        if (secondsLeft <= 0) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          setTestState(false, 0);
+          return;
+        }
+        setTestState(true, secondsLeft);
+      }, 1000);
+    } catch (_) {}
+  });
 }
 
 function notificationsConfigPanelUnmount() { /* no-op */ }
