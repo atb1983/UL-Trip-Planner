@@ -198,10 +198,25 @@ tester.group('Group 3 — shared display formatters', function () {
   ];
   tester.assertEq(TSC.countCrewHumans('exp-self,prt-rex', CREW), 1,
     'a solo hiker with a dog is ONE person (got ' + TSC.countCrewHumans('exp-self,prt-rex', CREW) + ')');
-  tester.assertEq(TSC.formatCrew('exp-self,prt-rex', CREW), 'Solo',
-    'the chip reads "Solo" for one hiker and one dog');
-  tester.assertEq(TSC.formatCrew('exp-self,exp-sam,prt-rex', CREW), '2 people',
-    'two hikers with a dog still read "2 people"');
+  tester.assertEq(TSC.countCrewPets('exp-self,prt-rex', CREW), 1,
+    'and the dog is counted as a companion, not as a person');
+  // User report: with one hiker and a pet the chip read "Solo" while the
+  // designer's crew row showed BOTH of them — the surfaces disagreed about
+  // whether the pet is in the crew. "Solo" now means one person and nobody
+  // else; a companion is stated beside the people count.
+  tester.assertEq(TSC.formatCrew('exp-self,prt-rex', CREW), '1 person + 1 pet',
+    'one hiker with a dog is "1 person + 1 pet", never "Solo"');
+  tester.assertEq(TSC.formatCrew('exp-self,exp-sam,prt-rex', CREW), '2 people + 1 pet',
+    'two hikers with a dog read "2 people + 1 pet" (the dog never joins the people count)');
+  tester.assertEq(TSC.formatCrew('exp-self,prt-a,prt-b', [
+    { memberId: 'exp-self', name: 'Alex', type: 'explorer' },
+    { memberId: 'prt-a', name: 'Rex', type: 'partner' },
+    { memberId: 'prt-b', name: 'Luna', type: 'partner' },
+  ]), '1 person + 2 pets', 'the pet tail pluralises');
+  tester.assertEq(TSC.formatCrew('exp-self,exp-sam', CREW), '2 people',
+    'and with no companions the label is the plain people count');
+  tester.assertEq(TSC.formatCrew('exp-self', CREW), 'Solo',
+    'one person and nobody else is still "Solo"');
   tester.assertEq(TSC.countCrewHumans('prt-rex', CREW), 0,
     'a crew of only pets has no people to report');
   tester.assertEq(TSC.formatCrew('prt-rex', CREW), '',
@@ -379,6 +394,10 @@ tester.group('Group 4-D — crew chip reads localized copy (EN + ES keys)', func
   sandbox.window.globalT = function (key) {
     if (key === 'designer.chip.crewSolo') return 'En solitario';
     if (key === 'designer.chip.crewPeople') return '{n} personas';
+    if (key === 'designer.chip.crewPerson') return '1 persona';
+    if (key === 'designer.chip.crewPet') return '1 mascota';
+    if (key === 'designer.chip.crewPets') return '{n} mascotas';
+    if (key === 'designer.chip.crewWithPets') return '{people} y {pets}';
     return '';
   };
   const es = makeContainer();
@@ -387,6 +406,18 @@ tester.group('Group 4-D — crew chip reads localized copy (EN + ES keys)', func
   const esTwo = makeContainer();
   TSC.syncChips(esTwo.container, { crew: 'a,b' });
   tester.assertEq(esTwo.chips['crew']._txt, '2 personas', 'ES count label interpolates {n}');
+  // The companion tail is translated too — both {people} and {pets} resolve
+  // through the dictionary, so no locale leaks an English count into it.
+  const esPet = makeContainer();
+  TSC.syncChips(esPet.container, {
+    crew: 'exp-self,prt-rex',
+    _crewMembers: [
+      { memberId: 'exp-self', name: 'Alex', type: 'explorer' },
+      { memberId: 'prt-rex', name: 'Rex', type: 'partner' },
+    ],
+  });
+  tester.assertEq(esPet.chips['crew']._txt, '1 persona y 1 mascota',
+    'ES one person + one pet says both halves in Spanish (its own join, not "+")');
   sandbox.window.globalT = prevT;
 });
 
@@ -546,12 +577,18 @@ tester.group('Group 7 — a pet is neither a person nor markup in the crew chip'
   const solo = TSC.buildChipList({ crew: 'exp-self,prt-rex', _crewMembers: ROSTER });
   tester.assertEq(solo.length, 1, 'a hiker + their dog still renders one crew chip');
   tester.assertEq(solo[0].icon, '\u{1F464}', 'one hiker + dog keeps the singular icon (got ' + solo[0].icon + ')');
-  tester.assert(solo[0].iconHtml && solo[0].iconHtml.indexOf('robot.svg') !== -1,
-    'and keeps the brand robot glyph rather than the group icon');
+  // The brand robot is the SOLO glyph, and a trip with a companion is not solo:
+  // the chip states the companion in its label instead.
+  tester.assert(!solo[0].iconHtml, 'a trip with a dog wears no robot glyph (it is not solo)');
+  tester.assertEq(solo[0].label, '1 person + 1 pet', 'and its label names both of them');
+  const trulySolo = TSC.buildChipList({ crew: 'exp-self', _crewMembers: ROSTER });
+  tester.assert(trulySolo[0].iconHtml && trulySolo[0].iconHtml.indexOf('robot.svg') !== -1,
+    'the robot still rides a truly solo chip (one person, no companions)');
+  tester.assertEq(trulySolo[0].label, 'Solo', 'which is the only shape that reads "Solo"');
   const pair = TSC.buildChipList({ crew: 'exp-self,exp-sam,prt-rex', _crewMembers: ROSTER });
   tester.assertEq(pair[0].icon, '\u{1F465}', 'two hikers + a dog are a group');
   tester.assert(!pair[0].iconHtml, 'group chips wear no robot glyph');
-  tester.assertEq(pair[0].label, '2 people', 'and the label still counts the two people, not the dog');
+  tester.assertEq(pair[0].label, '2 people + 1 pet', 'and the dog is stated, not counted as a person');
   tester.assertEq(TSC.buildChipList({ crew: 'prt-rex', _crewMembers: ROSTER }).length, 0,
     'a crew of only pets renders no crew chip at all');
   // Unresolvable roster → the old raw-count fallback, never a fabricated "Solo".
