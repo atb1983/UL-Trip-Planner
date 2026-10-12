@@ -445,8 +445,26 @@ function makeMockNode(canvas, fingerprint) {
     },
     get className() { return this._className; },
     set className(v) { this._className = String(v); this._patchAttr('class', v); },
-    get textContent() { return this._text; },
+    // textContent models the DOM: a node's text is its own text PLUS its
+    // children's, in order. The deploy bar's hint (inspector.mjs) renders its
+    // missing-field names as buttons inside the sentence, and the sentence a
+    // reader sees — which is what the sticky-hint assertions compare — is the
+    // concatenation, not any single node's `_text`.
+    get textContent() {
+      return this._text + this._children.map(function (c) {
+        return c && c.textContent != null ? c.textContent : '';
+      }).join('');
+    },
     set textContent(v) { this._text = String(v); this._patchText(v); },
+    // Rebuilding chrome (the hint) removes its children first: without these the
+    // mock silently accumulates stale buttons across refreshes, which is the
+    // one thing a live region must never do.
+    get firstChild() { return this._children.length ? this._children[0] : null; },
+    removeChild(node) {
+      const i = this._children.indexOf(node);
+      if (i !== -1) this._children.splice(i, 1);
+      return node;
+    },
     get innerHTML() {
       const html = canvas._innerHTML;
       const fpIdx = html.indexOf(this._fingerprint);
@@ -1859,6 +1877,125 @@ async function runTests() {
     t.assert(hint.textContent === esExpected &&
       hint.textContent.indexOf('campos obligatorios pendientes — falta:') !== -1,
       'ES renders the count and the named fields together (got: ' + hint.textContent + ')');
+    sb.sandbox.window.__tripDesignerLocale = 'en';
+  });
+
+  // Group 5d — the missing-field NAMES in the sticky hint are now ROUTES: each
+  // one is a button that takes the user to the field it names (user request:
+  // "we could highlight the missing activity part and allow us to click and it
+  // goes to the missing section"). Covers: one chip per missing name in the
+  // count's order, the sentence's TEXT unchanged by the buttons, the jump
+  // (section expands + flashes, its control flashes), the translated
+  // accessible name, no chips left behind once nothing is missing, and no
+  // rebuild churn when a refresh changes nothing.
+  await tester.group('sticky hint missing names jump to their field', async (t) => {
+    const i18n = minimalI18nDict();
+    Object.assign(i18n, {
+      'designer.req.field.origin': { en: 'starting point', es: 'punto de partida' },
+      'designer.req.field.activity': { en: 'activity', es: 'actividad' },
+      'designer.req.field.crew': { en: 'crew', es: 'equipo' },
+      'designer.req.field.startDate': { en: 'start date', es: 'fecha de inicio' },
+      'designer.req.field.durationDays': { en: 'duration', es: 'duración' },
+      'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
+      'designer.sticky.hint': { en: '{done} of {total} required fields to go', es: '{done} de {total} campos obligatorios pendientes' },
+      'designer.sticky.missing': { en: ' — missing: {fields}', es: ' — falta: {fields}' },
+      'designer.sticky.goToField': { en: 'Go to {field}', es: 'Ir a {field}' },
+      'designer.sticky.ready': { en: 'All set — launch your trip', es: 'Todo listo — lanza tu viaje' },
+    });
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const hint = sb.canvas.querySelector('#td-sticky-hint');
+    const refresh = function () { sb.sandbox.tdRefreshCompletion(sb.canvas, st); };
+    const chips = function () {
+      return (hint._children || []).filter(function (c) { return c.className === 'td-sticky-missing'; });
+    };
+
+    // Two fields outstanding (the mount's default: nothing picked yet, no start).
+    const chip = sb.canvas.querySelector('[data-preset="custom"]');
+    if (chip) { (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    refresh();
+
+    const entries = sb.sandbox.tdMissingRequiredFieldEntries(st);
+    t.assert(entries.length >= 2,
+      'the sandbox has at least two outstanding fields to route (got ' + entries.length + ')');
+
+    // (a) One chip per missing name, in the order the sentence prints them,
+    //     each carrying the FIELD KEY it routes to and a translated name.
+    const list = chips();
+    t.assert(list.length === entries.length,
+      'one chip per missing name (chips ' + list.length + ', names ' + entries.length + ')');
+    t.assert(list.map(function (c) { return c.getAttribute('data-field'); }).join(',') ===
+      entries.map(function (e) { return e.field; }).join(','),
+      'the chips route to the fields the names belong to (got: ' +
+        list.map(function (c) { return c.getAttribute('data-field'); }).join(',') + ')');
+    t.assert(list.every(function (c, i) { return c.textContent === entries[i].label; }),
+      'each chip IS the name the sentence prints');
+    t.assert(list.every(function (c, i) {
+      return c.getAttribute('aria-label') === 'Go to ' + entries[i].label;
+    }), 'each chip has a translated action name (got: ' +
+      list.map(function (c) { return c.getAttribute('aria-label'); }).join(' | ') + ')');
+    t.assert(hint.textContent ===
+      sb.sandbox.tdRequiredComplete(st) + ' of ' + sb.sandbox.tdGetActiveRequiredFields().length +
+      ' required fields to go — missing: ' + entries.map(function (e) { return e.label; }).join(', '),
+      'the sentence itself is unchanged by the buttons (got: ' + hint.textContent + ')');
+
+    // (b) Clicking a name takes the user to that field: its section expands and
+    //     flashes, and the field's own control flashes too (one navigation
+    //     owner — the same tdJumpToField the Trip Summary rows use).
+    const activityChip = list.filter(function (c) {
+      return c.getAttribute('data-field') === 'activity';
+    })[0];
+    t.assert(activityChip !== undefined,
+      'activity is among the routed names (got: ' + list.map(function (c) { return c.getAttribute('data-field'); }).join(',') + ')');
+    const whatSec = sb.canvas.querySelector('#td-sec-what');
+    whatSec.classList.add('collapsed');
+    if (activityChip) {
+      (activityChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
+    t.assert(whatSec.classList.contains('collapsed') === false,
+      'clicking the activity name EXPANDS the What section');
+    t.assert(whatSec.classList.contains('td-section-flash'),
+      'clicking the activity name flashes the section it lands on');
+    const activityGrid = sb.canvas.querySelector('#td-activity-grid');
+    t.assert(activityGrid && activityGrid.classList.contains('td-field-flash'),
+      'clicking the activity name flashes the activity control itself');
+    t.assert(sb.sandbox.tdJumpToField(sb.canvas, 'nope') === false,
+      'an unknown field reports that it navigated nowhere (no silent no-op)');
+
+    // (c) A refresh that changes nothing does not churn the live region — the
+    //     same chips stay, because re-writing the sentence while a screen
+    //     reader is reading it is what the signature guard exists to stop.
+    const before = chips();
+    refresh();
+    refresh();
+    const after = chips();
+    t.assert(after.length === before.length && after[0] === before[0],
+      'an unchanged refresh keeps the same chip nodes (no live-region churn)');
+
+    // (d) Nothing missing → the names retire with the count, so no chip can
+    //     outlive the field it routes to.
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    refresh();
+    t.assert(chips().length === 0,
+      'a complete trip leaves no missing-field chips behind (got ' + chips().length + ')');
+    t.assert(hint.textContent === 'All set — launch your trip',
+      'the ready line replaces the sentence (got: ' + hint.textContent + ')');
+
+    // (e) The chip's action name is localized with the sentence it sits in.
+    st.activity = '';
+    refresh();
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    refresh();
+    const esChips = chips();
+    t.assert(esChips.length > 0 && esChips.every(function (c) {
+      return /^Ir a /.test(c.getAttribute('aria-label') || '');
+    }), 'ES renders the chip action names (got: ' +
+      esChips.map(function (c) { return c.getAttribute('aria-label'); }).join(' | ') + ')');
+    t.assert(hint.textContent.indexOf(' — falta: ') !== -1,
+      'ES keeps the count and the chips in one sentence (got: ' + hint.textContent + ')');
     sb.sandbox.window.__tripDesignerLocale = 'en';
   });
 
@@ -12454,32 +12591,48 @@ async function runTests() {
 
     // (f) Contract guard that does not go through the DOM mock: EVERY
     //     data-field the summary template renders must name BOTH a section and a
-    //     field control in the navigator's maps. This is the assertion that
-    //     would have caught the unwired elevation row, and it covers a row added
-    //     later without anyone remembering the maps exist.
+    //     field control in the navigator's ONE table (TD_FIELD_TARGETS). This is
+    //     the assertion that would have caught the unwired elevation row, and it
+    //     covers a row added later without anyone remembering the table exists.
+    //     The required-field spellings the deploy bar routes (startDate /
+    //     durationDays) are held to it too: a missing-field chip whose field has
+    //     nowhere to land is the same bug on the other surface.
     const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
     const tplStart = stateSrc.indexOf('globalThis.SUMMARY_TEMPLATE');
     const summaryTpl = stateSrc.slice(tplStart, stateSrc.indexOf('globalThis.TD_INSPECTOR_TEMPLATE', tplStart));
-    const secBlock = inspectorSrc.slice(inspectorSrc.indexOf('var FIELD_TO_SECTION'), inspectorSrc.indexOf('var FIELD_TO_TARGET'));
-    const tgtBlock = inspectorSrc.slice(inspectorSrc.indexOf('var FIELD_TO_TARGET'), inspectorSrc.indexOf('var jumpToField'));
-    const tplFields = [];
+    const tgtStart = inspectorSrc.indexOf('var TD_FIELD_TARGETS');
+    const tgtBlock = inspectorSrc.slice(tgtStart, inspectorSrc.indexOf('globalThis.tdJumpToField', tgtStart));
+    t.assert(tgtStart !== -1,
+      'the navigator states its one field table (TD_FIELD_TARGETS)');
+    const tplFields = ['startDate', 'durationDays'];
     const fieldRe = /class="td-insp-summary-row[^"]*" data-field="([^"]+)"/g;
     let fieldMatch;
     while ((fieldMatch = fieldRe.exec(summaryTpl)) !== null) {
       if (tplFields.indexOf(fieldMatch[1]) === -1) tplFields.push(fieldMatch[1]);
     }
-    t.assert(tplFields.length >= 7,
-      'precondition: the summary template states its rows (got ' + tplFields.length + ')');
+    t.assert(tplFields.length >= 9,
+      'precondition: the summary template + the required fields state their names (got ' + tplFields.length + ')');
+    // The entry for one field, as written: `field: { section: …, control: … }`.
+    const entryFor = function (f) {
+      const i = tgtBlock.search(new RegExp('\\b' + f + '\\s*:\\s*\\{'));
+      if (i === -1) return null;
+      return tgtBlock.slice(i, tgtBlock.indexOf('}', i) + 1);
+    };
     for (let fi = 0; fi < tplFields.length; fi++) {
       const f = tplFields[fi];
-      t.assert(new RegExp('\\b' + f + ':').test(secBlock),
-        'summary row "' + f + '" names a section in FIELD_TO_SECTION');
-      t.assert(new RegExp('\\b' + f + ':').test(tgtBlock),
-        'summary row "' + f + '" names a control in FIELD_TO_TARGET');
+      const entry = entryFor(f);
+      t.assert(entry && /section:\s*'#[^']+'/.test(entry),
+        'field "' + f + '" names a SECTION in TD_FIELD_TARGETS');
+      t.assert(entry && /control:\s*'#[^']+'/.test(entry),
+        'field "' + f + '" names a CONTROL in TD_FIELD_TARGETS');
     }
     // …and the field control is actually focused, not only flashed (the mock's
-    // focus() is a no-op, so the browser check covers the real thing).
-    t.assert(/target\.focus\(/.test(inspectorSrc),
+    // focus() is a no-op, so the browser check covers the real thing). Asserted
+    // on the navigator BODY rather than on a variable name, so renaming the
+    // local it focuses does not read as "focus was removed".
+    const jumpSrc = inspectorSrc.slice(inspectorSrc.indexOf('globalThis.tdJumpToField'),
+      inspectorSrc.indexOf('globalThis.tdWireSummaryRowClicks'));
+    t.assert(jumpSrc.length > 0 && /\.focus\(/.test(jumpSrc),
       'the navigator moves focus to the field control it flashes');
   });
 

@@ -390,35 +390,35 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       } catch (_) {
         _originSet = !!(state && state.origin && String(state.origin).trim());
       }
+      var missingEntries = [];
+      var missingTemplate = '';
       if (!tdStartingPointChosen && !_originSet) {
         // Preset-first: no starting point yet — guide the first decision.
         hint = tdResolveBadgeText('designer.sticky.gate', 'Pick a starting point to begin');
+      } else if (allDone) {
+        hint = tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip');
       } else {
-        if (allDone) {
-          hint = tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip');
-        } else {
-          hint = tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
-            .replace('{done}', String(complete))
-            .replace('{total}', String(total));
-          // NAME the outstanding fields, not just their number (TD-M1):
-          // "2 of 5 required fields to go" answered "why is CREATE TRIP
-          // locked?" with a score. The names come from the same pair the
-          // count does — tdGetActiveRequiredFields() filtered by
-          // tdFieldFilled — so the list can never disagree with the number
-          // printed in front of it, and a name is never repeated (a missing
-          // start date AND duration are two fields in one When section; the
-          // list names two, not one section twice).
-          var missingNames = (typeof tdMissingRequiredFieldLabels === 'function')
-            ? tdMissingRequiredFieldLabels(state) : [];
-          if (missingNames.length) {
-            hint += tdI18nFmt('designer.sticky.missing', ' — missing: {fields}',
-              { fields: missingNames.join(', ') });
-          }
+        hint = tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
+          .replace('{done}', String(complete))
+          .replace('{total}', String(total));
+        // NAME the outstanding fields, not just their number (TD-M1):
+        // "2 of 5 required fields to go" answered "why is CREATE TRIP
+        // locked?" with a score. The names come from the same pair the
+        // count does — tdGetActiveRequiredFields() filtered by
+        // tdFieldFilled — so the list can never disagree with the number
+        // printed in front of it, and a name is never repeated (a missing
+        // start date AND duration are two fields in one When section; the
+        // list names two, not one section twice). Each name is also a button
+        // that takes the user to that field (see _tdRenderStickyHint).
+        missingEntries = (typeof tdMissingRequiredFieldEntries === 'function')
+          ? tdMissingRequiredFieldEntries(state) : [];
+        if (missingEntries.length) {
+          missingTemplate = tdResolveBadgeText('designer.sticky.missing', ' — missing: {fields}');
         }
       }
-      // Idempotent write — avoids pointless live-region churn + DOM
-      // mutations when the refresh runs on every form change.
-      if (stickyHint.textContent !== hint) stickyHint.textContent = hint;
+      // Idempotent render (signature-keyed inside) — avoids pointless live-region
+      // churn + DOM mutations when the refresh runs on every form change.
+      _tdRenderStickyHint(canvasEl, stickyHint, hint, missingEntries, missingTemplate);
       stickyHint.classList.toggle('ready', allDone && (tdStartingPointChosen || _originSet));
     }
   }
@@ -470,67 +470,99 @@ globalThis.tdScheduleInspectorRefresh = function tdScheduleInspectorRefresh(canv
   }, INSPECTOR_DEBOUNCE_MS);
 };
 
-globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
-  if (!canvasEl) return;
-  // Summary row → form section it edits.
-  var FIELD_TO_SECTION = {
-    origin: 'td-sec-where',
-    destination: 'td-sec-where',
-    distance: 'td-sec-details',
-    // The optional Details field beside distance: both live in the SAME section
-    // and each row's target is its own pill. Missing here, the row fell through
-    // `if (!secId) return` and the click did nothing at all (user report).
-    elevation: 'td-sec-details',
-    tripName: 'td-sec-details',
-    activity: 'td-sec-what',
-    crew: 'td-sec-who',
-    start: 'td-sec-when',
-    duration: 'td-sec-when'
-  };
-  // Summary row → the specific field control to flash + focus after the
-  // section expands (progressive-disclosure navigation hub).
-  var FIELD_TO_TARGET = {
-    origin: '#td-pill-origin',
-    destination: '#td-pill-dest',
-    distance: '#td-distance-pill',
-    elevation: '#td-elevation-pill',
-    tripName: '#td-trip-name',
-    activity: '#td-activity-grid',
-    crew: '#td-crew-members-list',
-    start: '#td-range-pill',
-    duration: '#td-range-pill'
-  };
+/* Which form SECTION a field lives in, and the control the user should land on
+ * when taken there — ONE table for every surface that navigates the form: the
+ * Trip Summary rows and the deploy bar's missing-field chips both go through
+ * tdJumpToField below, so a field can never have two answers about where it is.
+ *
+ * Both vocabularies are spelled out on purpose: the summary rows name their rows
+ * `start`/`duration` (they edit the range control), the required fields are
+ * `startDate`/`durationDays`, and a caller must not have to know which surface's
+ * spelling it is holding. The optional Details fields beside distance are here
+ * for the same reason they were added to the row wiring: missing, the click fell
+ * through and did nothing at all (user report).
+ */
+var TD_FIELD_TARGETS = {
+  origin:       { section: '#td-sec-where',   control: '#td-pill-origin' },
+  destination:  { section: '#td-sec-where',   control: '#td-pill-dest' },
+  distance:     { section: '#td-sec-details', control: '#td-distance-pill' },
+  elevation:    { section: '#td-sec-details', control: '#td-elevation-pill' },
+  tripName:     { section: '#td-sec-details', control: '#td-trip-name' },
+  activity:     { section: '#td-sec-what',    control: '#td-activity-grid' },
+  crew:         { section: '#td-sec-who',     control: '#td-crew-members-list' },
+  start:        { section: '#td-sec-when',    control: '#td-range-pill' },
+  duration:     { section: '#td-sec-when',    control: '#td-range-pill' },
+  startDate:    { section: '#td-sec-when',    control: '#td-range-pill' },
+  durationDays: { section: '#td-sec-when',    control: '#td-range-pill' }
+};
 
-  /** Jump to the section + flash/focus the field for a summary row. */
-  var jumpToField = function (row) {
-    var field = row.getAttribute('data-field');
-    var secId = FIELD_TO_SECTION[field];
-    if (!secId) return;
-    var section = canvasEl.querySelector('#' + secId);
-    if (!section) return;
-    section.classList.remove('collapsed');
-    try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
-      section.scrollIntoView();
+/**
+ * Take the user to a field: expand its section, bring it into view, flash the
+ * section, then flash AND focus the field's own control so they land on the
+ * thing they have to change — not merely near it.
+ *
+ * Returns true when it navigated, false when the field has no target or its
+ * section is not on this canvas (a plugin-hidden section), so a caller can tell
+ * "nothing to jump to" from "jumped".
+ *
+ * A reduced-motion preference keeps the destination and drops the glide
+ * (prefers-reduced-motion): the section still arrives at the top of the
+ * viewport, it just does not travel there.
+ */
+globalThis.tdJumpToField = function tdJumpToField(canvasEl, field) {
+  if (!canvasEl || !field) return false;
+  var target = TD_FIELD_TARGETS[field];
+  if (!target) return false;
+  var section = canvasEl.querySelector(target.section);
+  if (!section) return false;
+  section.classList.remove('collapsed');
+  var reduced = !!(typeof window !== 'undefined' && window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  try {
+    section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  } catch (_) {
+    try { section.scrollIntoView(); } catch (__) {}
+  }
+  section.classList.add('td-section-flash');
+  setTimeout(function () {
+    if (section.classList) section.classList.remove('td-section-flash');
+  }, 1300);
+  // Field-level highlight: flash the control and move focus without a second
+  // scroll (the section already scrolled into view).
+  var control = canvasEl.querySelector(target.control);
+  if (control) {
+    control.classList.add('td-field-flash');
+    setTimeout(function () {
+      if (control.classList) control.classList.remove('td-field-flash');
+    }, 1600);
+    // Some targets ARE the field (a pill button), others only CONTAIN it: the
+    // activity grid is a radiogroup, so focus() on the container is a no-op and
+    // the user would arrive at a flashed box with the keyboard still outside it.
+    // So focus the control itself when it can take focus, else the option the
+    // user picked (their own answer) and failing that the first option.
+    var focusTarget = control;
+    var inner = null;
+    if (typeof control.tabIndex === 'number' && control.tabIndex < 0 &&
+        typeof control.querySelector === 'function') {
+      inner = control.querySelector('[role="radio"][aria-checked="true"]') ||
+        control.querySelector('button:not([disabled]), input:not([disabled]), ' +
+          'select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+      if (inner) focusTarget = inner;
     }
-    section.classList.add('td-section-flash');
-    setTimeout(function () { section.classList.remove('td-section-flash'); }, 1300);
-    // Field-level highlight: flash the target control and move focus
-    // so the user lands directly on the field they clicked.
-    var targetSel = FIELD_TO_TARGET[field];
-    if (targetSel) {
-      var target = canvasEl.querySelector(targetSel);
-      if (target) {
-        target.classList.add('td-field-flash');
-        setTimeout(function () { target.classList.remove('td-field-flash'); }, 1600);
-        // Move focus without a second scroll (the section already
-        // scrollIntoView'd); non-focusable containers just flash.
-        if (target.focus) {
-          try { target.focus({ preventScroll: true }); } catch (_) {
-            try { target.focus(); } catch (__) {}
-          }
-        }
+    if (focusTarget && focusTarget.focus) {
+      try { focusTarget.focus({ preventScroll: true }); } catch (_) {
+        try { focusTarget.focus(); } catch (__) {}
       }
     }
+  }
+  return true;
+};
+
+globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
+  if (!canvasEl) return;
+  /** Jump to the section + flash/focus the field for a summary row. */
+  var jumpToField = function (row) {
+    tdJumpToField(canvasEl, row && row.getAttribute ? row.getAttribute('data-field') : '');
   };
 
   /** Wire a NodeList of summary rows to expand + scroll + flash + focus. */
@@ -1713,6 +1745,69 @@ globalThis.tdWireSummaryCardToggle = function tdWireSummaryCardToggle(rootEl) {
 // user-facing ones ('start', 'duration'), the state fields are the canonical
 // ones ('startDate', 'durationDays'); the two disagreed once already.
 var ROW_STATE_KEY = { start: 'startDate', duration: 'durationDays', forecast: 'forecastSource' };
+
+/**
+ * Paint the deploy bar's hint. Plain sentence while the count is all there is to
+ * say; when fields are outstanding, each NAME in it is a button that takes the
+ * user to that field (tdJumpToField) — so "1 of 5 required fields to go —
+ * missing: activity" is a route to the activity grid instead of a diagnosis the
+ * user has to hunt for (user request).
+ *
+ * The rendered TEXT is the sentence the hint always printed: the chips are
+ * inline siblings inside it and the separators stay text, so the live region,
+ * the EN/ES sentence and every reader of `textContent` see exactly what they
+ * saw before. Only the missing names gained an interaction.
+ *
+ * Rebuilt only when the signature (sentence + localized template + field list)
+ * changes. The hint refreshes on every form keystroke, and re-writing a live
+ * region on each one makes a screen reader repeat the sentence over the field
+ * being typed into.
+ *
+ * `missingTemplate` is the localized " — missing: {fields}" template, split on
+ * its own placeholder so a locale that puts the list FIRST still renders in its
+ * own word order (never concatenated English fragments).
+ */
+function _tdRenderStickyHint(canvasEl, hintEl, text, entries, missingTemplate) {
+  if (!hintEl) return;
+  var list = entries || [];
+  var keys = [];
+  for (var k = 0; k < list.length; k++) keys.push(list[k].field);
+  var sig = text + '|' + (missingTemplate || '') + '|' + keys.join(',');
+  if (hintEl.__tdHintSig === sig) return;
+  hintEl.__tdHintSig = sig;
+
+  // Rebuild from scratch: the hint is a live region, and a chip left behind for
+  // a field that is no longer missing is a button pointing nowhere.
+  while (hintEl.firstChild) hintEl.removeChild(hintEl.firstChild);
+  var addText = function (s) {
+    if (!s) return;
+    var span = document.createElement('span');
+    span.textContent = s;
+    hintEl.appendChild(span);
+  };
+  var parts = missingTemplate ? String(missingTemplate).split('{fields}') : [''];
+  addText(text + parts[0]);
+  for (var i = 0; i < list.length; i++) {
+    if (i > 0) addText(', ');
+    (function (entry) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'td-sticky-missing';
+      chip.setAttribute('data-field', entry.field);
+      // The name the user sees is the single word beside the count, so the
+      // accessible name says what the button DOES (and contains that word:
+      // "Go to activity"), rather than repeating the bare field name.
+      chip.setAttribute('aria-label',
+        tdI18nFmt('designer.sticky.goToField', 'Go to {field}', { field: entry.label }));
+      chip.textContent = entry.label;
+      chip.addEventListener('click', function () {
+        tdJumpToField(canvasEl, entry.field);
+      });
+      hintEl.appendChild(chip);
+    })(list[i]);
+  }
+  addText(parts.slice(1).join(''));
+}
 
 globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   if (!rootEl || !state) return;

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-12T15:13:59.172Z
+  Generated: 2026-10-12T15:54:50.924Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -11139,6 +11139,44 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    color: var(--text-tertiary, #64748b);
    font-size: 11px;
    line-height: 1;
+ }
+
+ /* ── Deploy bar: the missing-field names (inspector.mjs) ────────────────
+  * The hint's outstanding field names are BUTTONS that take the user to the
+  * field they have to change. They sit INSIDE that sentence, so they read as
+  * text (size/weight/casing inherited) and only the underline + the accent
+  * colour on hover/focus advertise the affordance — anything louder would turn
+  * a caption into a toolbar.
+  *
+  * Touch target — documented exception, same class as .td-side-collapse-btn:
+  * this is a word INSIDE a 10px caption sentence, which is exactly the case
+  * WCAG 2.5.8 exempts (the "Inline" exception: targets in a sentence are not
+  * held to 24x24), and a 44px hit box here would overlap its neighbours and
+  * detach the hit area from the word it belongs to. The deploy bar is also
+  * desktop-only chrome, and the SAME fields stay reachable through the Trip
+  * Summary rows (which own full-size row targets) and normal form tab order —
+  * so this is never the only way to a field. Padding keeps the padded box a
+  * couple of pixels larger than the glyphs on every side.
+  */
+ .td-sticky-missing {
+   display: inline;
+   padding: 3px 2px;
+   margin: 0;
+   border: 0;
+   background: none;
+   font: inherit;
+   color: var(--accent, #06b6d4);
+   text-decoration: underline;
+   text-underline-offset: 2px;
+   cursor: pointer;
+ }
+ .td-sticky-missing:hover {
+   color: color-mix(in srgb, var(--accent, #06b6d4) 70%, white);
+ }
+ .td-sticky-missing:focus-visible {
+   outline: 2px solid var(--accent, #06b6d4);
+   outline-offset: 1px;
+   border-radius: 3px;
  }
 </style>
 
