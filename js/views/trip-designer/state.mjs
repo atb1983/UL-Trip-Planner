@@ -667,12 +667,27 @@ globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = '<div id="td-canvas-map-host" hidden
    .canvas-head-lead, i.e. on the canvas head row beside the surface title. */
 const PREP_STEPS_CANVAS_HOST = '<div id="td-prep-steps-host" class="td-prep-host"></div>';
 globalThis.PREP_STEPS_CANVAS_HOST = PREP_STEPS_CANVAS_HOST;
-/** Swap the host for the shared band. No-op when the component hasn't loaded. */
+/** The band's markup at a stage, from its ONE owner (PrepSteps.mjs) — '' when
+ *  the component has not loaded, so a partial bootstrap leaves its host alone
+ *  rather than a band that lost its stages. The id is the designer's; the
+ *  Active Trip builds its own band from the same owner. */
+globalThis.tdPrepStepsBandHtml = function (stage) {
+  var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
+  if (!tp || typeof tp.html !== 'function') return '';
+  return tp.html(stage, { id: 'td-prep-steps' });
+};
+/** Swap the host for the shared band. No-op when the component hasn't loaded.
+ *
+ *  It resolves at the NOT-YET-COMPLETE stage, and that is deliberate: this runs
+ *  while the template string is BUILT, before the mount hydrates any state, so
+ *  the readiness question cannot be asked yet. A fresh plan is not complete, so
+ *  "still planning" is the honest first answer and the mount's completion pass
+ *  (tdRefreshPrepSteps, flash.mjs) states the real one — the same pass that
+ *  enables or disables the deploy CTA the readiness comes from. */
 globalThis.tdResolvePrepSteps = function (html) {
   var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
-  var band = (tp && typeof tp.html === 'function')
-    ? tp.html(tp.DESIGNER_STAGE, { id: 'td-prep-steps' })
-    : '';
+  var stage = (tp && tp.DESIGNER_STAGE_INCOMPLETE) || 'plan';
+  var band = tdPrepStepsBandHtml(stage);
   if (!band) return html;
   return String(html).split(PREP_STEPS_CANVAS_HOST).join(band);
 };

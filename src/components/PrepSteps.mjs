@@ -18,6 +18,17 @@
  * the done/current split is DERIVED from that index, so a band can no longer
  * ship classes that disagree with its own stage.
  *
+ * The stage a surface is at can be a READINESS, and the designer's is: it is
+ * at Plan until every required field is answered (the predicate its deploy CTA
+ * reads) and at Brief from then on. Plan cannot be a completed step while
+ * CREATE TRIP is disabled — the band would be claiming the plan is done while
+ * the CTA beside it says it is not (user report: Plan wore the green ✓ with the
+ * CTA disabled, and Brief was the highlighted stage the user had not reached).
+ * Both designer stages are named here so the surface picks one instead of
+ * composing a class list of its own; the band it renders carries
+ * `data-prep-stage`, which is how a refresh knows which one is already on
+ * screen.
+ *
  * Accessibility contract (AGENTS §5.2):
  *   • `role="list"` + a translated name → a screen reader hears "Trip
  *     preparation steps, list, 3 items" and each stage is a `listitem`. Before
@@ -79,7 +90,8 @@
     var id = (opts && opts.id) || 'prep-steps';
     var out = '<div class="prep-steps" id="' + id + '" role="list"'
       + ' aria-label="Trip preparation steps"'
-      + ' data-i18n-aria-label="designer.steps.title">';
+      + ' data-i18n-aria-label="designer.steps.title"'
+      + ' data-prep-stage="' + active + '">';
     for (var i = 0; i < STEPS.length; i++) {
       var s = STEPS[i];
       var done = i < at;
@@ -105,6 +117,10 @@
     // The stage each surface is AT. A new surface names its stage here rather
     // than copying a class list into its own template.
     DESIGNER_STAGE: 'brief',
+    // …and the stage it is at BEFORE that, which is where a designer with an
+    // incomplete plan really is: still planning. Same stage keys the band
+    // already knows, so no surface invents markup to say "not done yet".
+    DESIGNER_STAGE_INCOMPLETE: 'plan',
     ACTIVE_TRIP_STAGE: 'depart',
     stageIndex: stageIndex,
     html: html
