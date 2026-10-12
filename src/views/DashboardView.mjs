@@ -1965,7 +1965,7 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="dashboard
   // globalUpdateCanvasTools) so a collapsed bar never hides a live filter.
   + '<span class="canvas-filters">'
   + '<button type="button" class="canvas-filters-ctrl" id="dashboard-filters-ctrl" aria-expanded="false" aria-controls="dw-cat-pills-wrap">'
-  + '<span class="ctrl-ico" aria-hidden="true">▾</span>'
+  + '<span class="ctrl-ico" aria-hidden="true">◂</span>'
   + '<span data-i18n="dashboard.canvas.filter.label">Filters</span>'
   + '<span class="cat-count" id="dashboard-filters-count">0</span>'
   + '</button>'
@@ -1995,7 +1995,7 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="dashboard
   // standard .ul-cta (UI-kit), id="dashboard-btn-customize" for
   // globalUpdateCanvasTools() + the DashboardView.tests.js assertions, and only
   // bar-spacing CSS in DashboardView.html (.canvas-tools .ul-cta).
-  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customizeSubtle">(...)</button>'
   + '</div>'
   + '</div>';
 

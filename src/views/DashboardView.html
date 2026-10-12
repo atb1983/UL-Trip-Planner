@@ -1190,9 +1190,9 @@
       display: none;
     }
     /* Icon-only customize button: hide the text node ("⚙ Customize")
-       and show only the gear icon via ::after. The button has no child
+       and show only the subtle indicator via ::after. The button has no child
        elements to target, so we collapse the text with font-size:0
-       and restore the icon as a pseudo-element. */
+       and restore the indicator as a pseudo-element. */
     .canvas-tools .ul-cta {
       padding: 0 8px;
       min-width: var(--canvas-control-height, 30px);
@@ -1200,8 +1200,8 @@
       font-size: 0;
     }
     .canvas-tools .ul-cta::after {
-      content: '⚙';
-      font-size: 13px;
+      content: '(...)';
+      font-size: 10px;
       line-height: 1;
     }
   }
