@@ -4684,8 +4684,11 @@
     /* Overlay ABOVE the banner title: the banner is position: relative +
        overflow: visible, so the hint hangs off its top edge, straddling it
        and floating over the title. Bigger than the old header pill; the
-       👇 arrow points down at the choices. JS auto-dismisses it after a
-       few seconds (adds .td-gate-hint-out → fades up out of the way). */
+       👇 arrow points down at the choices. NOT PAINTED here by default:
+       the armed state (.td-gate-hint-on, added by tdArmGateHintDismiss
+       only while the badge is inside the new-user show cap) is what makes
+       it visible. JS auto-dismisses it after a few seconds (drops -on,
+       adds .td-gate-hint-out → fades up out of the way). */
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4709,8 +4712,22 @@
     /* Decorative overlay (aria-hidden): never block clicks on the banner
        toggle or anything beneath it, visible or dismissed. */
     pointer-events: none;
-    animation: tdGateHintFadeIn 0.35s ease-out, tdGateHintBounce 1.8s ease-in-out 0.5s infinite;
+    /* Hidden until armed. This default is the fix for the retired-badge
+       flash: .td-gate-hint-out alone could NOT hide a badge that was
+       dismissed (or retired) before its first frame, because the entry
+       animation below lived on this higher-specificity rule and outranked
+       out's `animation: none` — so the fade-in played out ~0.35s of a
+       badge the user had already used up. Opt-in visibility means a
+       badge no one decided to show is never painted at all. */
+    opacity: 0;
     transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  /* Armed = the only state that paints the badge (entry fade + bounce).
+     :not(-out) keeps the dismissed class terminal: whatever else is on the
+     element, a badge that carries -out is not painted. */
+  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint.td-gate-hint-on:not(.td-gate-hint-out) {
+    opacity: 1;
+    animation: tdGateHintFadeIn 0.35s ease-out, tdGateHintBounce 1.8s ease-in-out 0.5s infinite;
   }
   /* Auto-dismiss: JS adds this after a few seconds — the bounce stops and
      the hint fades + floats up out of the way (still gated by :has, so a
