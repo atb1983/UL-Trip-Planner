@@ -5780,6 +5780,12 @@ const TD_ATTR_BRIDGE_DICT = {
     // crew chip used to print the raw lowercase state value 'solo'.
     'designer.chip.crewSolo': 'Solo',
     'designer.chip.crewPeople': '{n} people',
+    // The other half of the same answer: a companion is in the crew but is not
+    // a person, and a trip with one is not solo.
+    'designer.chip.crewPerson': '1 person',
+    'designer.chip.crewPet': '1 pet',
+    'designer.chip.crewPets': '{n} pets',
+    'designer.chip.crewWithPets': '{people} + {pets}',
     // Trip length (TripSummaryChips.formatDuration): hours below a day, whole
     // days above it — the stored fraction is never printed as copy.
     'designer.chip.durationDay': '1 day',
@@ -12045,6 +12051,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.risk.envRain': 'Lluvia intensa en la ruta',
     'designer.chip.crewSolo': 'En solitario',
     'designer.chip.crewPeople': '{n} personas',
+    'designer.chip.crewPerson': '1 persona',
+    'designer.chip.crewPet': '1 mascota',
+    'designer.chip.crewPets': '{n} mascotas',
+    'designer.chip.crewWithPets': '{people} y {pets}',
     'designer.chip.durationDay': '1 día',
     'designer.chip.durationDays': '{n} días',
     'designer.env.score.title': 'Puntuación del viaje',

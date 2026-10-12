@@ -134,38 +134,57 @@
     return /^prt[-_]/i.test(crewMemberId(m));
   }
 
-  // How many PEOPLE the crew list contains.
+  // How many PEOPLE and how many PET COMPANIONS the crew list contains:
+  // `{ humans, pets }`.
   //
   // `members` is injectable for tests; omitted, it resolves the canonical
   // store. A member list we cannot resolve is NOT treated as "no pets" — we
   // fall back to the raw count, which is what the chip always did, so the
   // chip degrades to the old behaviour instead of silently reporting "Solo"
   // for a two-person trip.
-  function countCrewHumans(crew, members) {
+  function countCrew(crew, members) {
     var ids = String(crew || '').split(',').map(function (s) { return s.trim(); })
       .filter(function (s) { return !!s; });
-    if (!ids.length) return 0;
+    if (!ids.length) return { humans: 0, pets: 0 };
     var list = Array.isArray(members) ? members : readCrewMembers();
-    if (!list || !list.length) return ids.length;
+    if (!list || !list.length) return { humans: ids.length, pets: 0 };
     var byId = {};
     for (var i = 0; i < list.length; i++) byId[crewMemberId(list[i])] = list[i];
     // A crew entry with no member behind it (an id we cannot resolve) still
     // counts as a person — it came from the user's own selection.
-    var humans = 0;
+    var humans = 0, pets = 0;
     for (var j = 0; j < ids.length; j++) {
       var m = byId[ids[j]];
-      if (m && isPetMember(m)) continue;
-      humans++;
+      if (m && isPetMember(m)) pets++;
+      else humans++;
     }
-    return humans;
+    return { humans: humans, pets: pets };
   }
 
-  // Crew chip label — a plain-text count of the PEOPLE in the crew.
+  /** How many PEOPLE the crew list contains (the count the icon pluralises on). */
+  function countCrewHumans(crew, members) {
+    return countCrew(crew, members).humans;
+  }
+
+  /** How many PET COMPANIONS the crew list contains (0 when unresolvable). */
+  function countCrewPets(crew, members) {
+    return countCrew(crew, members).pets;
+  }
+
+  // Crew chip label — a plain-text statement of who is in the crew.
   //
-  // PETS ARE NOT PEOPLE. The label counts human crew only, so one hiker with a
-  // dog reads "Solo" and two hikers with a dog reads "2 people". It also never
-  // collapses a mixed crew to "Solo": if the resolution can't be trusted we
-  // keep the raw count (see countCrewHumans).
+  // PETS ARE NOT PEOPLE, AND A COMPANION IS NOT SOLO. Two user reports shape
+  // this, and they pull in opposite directions:
+  //   1. one hiker with a dog read "2 people" (a pet must not inflate the
+  //      PEOPLE count), and
+  //   2. one hiker with a pet read "Solo" while the inspector's crew row showed
+  //      BOTH of them — the two surfaces disagreed about whether a pet is in
+  //      the crew at all.
+  // So the label states both halves: "Solo" only ever describes a TRULY solo
+  // trip (one person, no companions); otherwise it prints the people count and,
+  // when there are companions, a `+ n pet(s)` tail. One person + one dog is
+  // "1 person + 1 pet"; two people + a dog is "2 people + 1 pet". A crew list
+  // we cannot resolve keeps the raw id count (never a fabricated "Solo").
   //
   // The label is TEXT, never markup. syncChips writes it with textContent, so
   // a formatter that returned HTML here would end up interpolating a raw
@@ -174,10 +193,18 @@
   // tdCrewAvatarStackHtml.
   function formatCrew(crew, members) {
     if (!crew) return '';
-    var humans = countCrewHumans(crew, members);
-    if (humans <= 0) return '';
-    if (humans === 1) return _chipT('designer.chip.crewSolo', 'Solo');
-    return _chipT('designer.chip.crewPeople', '{n} people', { n: humans });
+    var c = countCrew(crew, members);
+    if (c.humans <= 0) return '';
+    var people = (c.humans === 1)
+      ? _chipT('designer.chip.crewPerson', '1 person')
+      : _chipT('designer.chip.crewPeople', '{n} people', { n: c.humans });
+    if (c.pets <= 0) {
+      return (c.humans === 1) ? _chipT('designer.chip.crewSolo', 'Solo') : people;
+    }
+    var pets = (c.pets === 1)
+      ? _chipT('designer.chip.crewPet', '1 pet')
+      : _chipT('designer.chip.crewPets', '{n} pets', { n: c.pets });
+    return _chipT('designer.chip.crewWithPets', '{people} + {pets}', { people: people, pets: pets });
   }
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -391,14 +418,19 @@
       } else if (key === 'crew') {
         var crew = formatCrew(values.crew, values._crewMembers);
         if (crew) {
-          // The icon pluralises on the SAME count as the label — the human
-          // count, not the raw id list — so a pet companion can never make a
-          // one-person chip wear the group 👥.
-          var crewCount = countCrewHumans(values.crew, values._crewMembers);
-          item = { key: key, icon: crewCount > 1 ? '👥' : '👤', label: crew };
-          // User request: a solo crew chip wears the robot SVG (Trip
-          // Dialer brand) instead of the 👤 emoji. Group crews keep 👥.
-          if (crewCount <= 1) item.iconHtml = '<img class="trip-chip-ico-img" src="assets/svg/robot.svg" alt="" draggable="false">';
+          // ONE resolution feeds both halves: the icon pluralises on the SAME
+          // count as the label (the human count, never the raw id list), so a
+          // pet companion can never make a one-person chip wear the group 👥.
+          var crewCount = countCrew(values.crew, values._crewMembers);
+          item = { key: key, icon: crewCount.humans > 1 ? '👥' : '👤', label: crew };
+          // User request: a SOLO crew chip wears the robot SVG (Trip Dialer
+          // brand) instead of the 👤 emoji. "Solo" now means what it says — one
+          // person and no companions (see formatCrew) — so the brand glyph
+          // rides that same state and a trip with a dog or a partner shows the
+          // person icon beside its "1 person + 1 pet" label instead.
+          if (crewCount.humans === 1 && crewCount.pets === 0) {
+            item.iconHtml = '<img class="trip-chip-ico-img" src="assets/svg/robot.svg" alt="" draggable="false">';
+          }
         }
       } else if (key === 'start') {
         var start = formatStartRange(values.startDate, values.durationDays);
@@ -542,7 +574,9 @@
     formatLocation: formatLocation,
     formatActivity: formatActivity,
     formatCrew: formatCrew,
+    countCrew: countCrew,
     countCrewHumans: countCrewHumans,
+    countCrewPets: countCrewPets,
     formatStart: formatStart,
     formatStartRange: formatStartRange,
     formatDuration: formatDuration,
