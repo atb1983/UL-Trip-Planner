@@ -34,6 +34,62 @@ function _tdTripRouteForSave(state) {
   return built || current || null;
 }
 
+/* tdPatchDeployedDraft — the ONE seam for a NON-deploy edit to the deployed
+ * trip draft blob.
+ *
+ * Why a seam at all: `createHandler` above is the deploy path, and it builds the
+ * whole draft from the live state. But an in-place edit — the Conditions
+ * card's 🛡️ Recommended start/return pills, `tdFixPastStart`'s "Start now" — is
+ * NOT a deploy, and every one of them used to stop at the designer's own state
+ * store. The deployed blob therefore kept the OLD window while the form, the
+ * hero and the confirm dialog all showed the new one, and the Active Trip
+ * (which reads the blob) went on acting as if the trip still started then
+ * (user report: apply the recommended start, get a success toast, and the
+ * active trip is unchanged). Writing the blob is not enough on its own:
+ * `localStorage` fires `storage` in OTHER tabs only, so a same-tab write is
+ * invisible to the Trip Dialer, the Trip Prep card and the Active Trip canvas
+ * without the `at:draft_saved` announcement.
+ *
+ * Contract:
+ *   - NO draft → NO write. An undeployed trip has no Active Trip to correct,
+ *     and minting a stub blob would make every draft reader (Trip Dialer,
+ *     companion card) believe a trip exists. The live state store stays the
+ *     truth and the next deploy writes it in full.
+ *   - `fields` are copied over the parsed draft as-is; the CALLER owns the
+ *     field meanings (see the timing contract at `tdApplyStartISO`, which is
+ *     the only writer of the trip's start window).
+ *   - The write is announced so every same-tab reader rehydrates; a failed
+ *     write returns false and announces nothing.
+ *   - Never throws: a storage failure must not break the edit that triggered
+ *     it, and the designer surfaces have already moved by this point.
+ */
+globalThis.tdPatchDeployedDraft = function tdPatchDeployedDraft(fields, announceDetail) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (!fields || typeof fields !== 'object') return false;
+    // D32: the draft key is read ONLY through the tdDraftKey seam.
+    var draftKey = (typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey()
+      : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+    if (!draftKey) return false;
+    var raw = window.localStorage.getItem(draftKey);
+    if (!raw) return false; // not deployed — nothing to correct
+    var draft;
+    try { draft = JSON.parse(raw); } catch (_) { return false; }
+    if (!draft || typeof draft !== 'object') return false;
+    var keys = Object.keys(fields);
+    for (var i = 0; i < keys.length; i++) {
+      if (fields[keys[i]] === undefined) continue;
+      draft[keys[i]] = fields[keys[i]];
+    }
+    window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    if (typeof window.tdAnnounceDraftSaved === 'function') {
+      window.tdAnnounceDraftSaved(announceDetail || { source: 'designer-draft-patch' });
+    }
+    return true;
+  } catch (_) { return false; }
+};
+
 globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   // Back to Dashboard — close inspector + flip mode.
   const backBtn = canvasEl.querySelector('#td-btn-back');

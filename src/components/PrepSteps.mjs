@@ -56,6 +56,14 @@
  * reading window.TripPrepSteps at eval time.
  *
  * Attaches ONE documented global: window.TripPrepSteps.
+ *
+ * `data-prep-steps` is the band's LOOKUP hook, and it is not the `id`. An `id`
+ * must be unique per document and each surface names its own (`td-prep-steps` /
+ * `at-prep-steps`), which made the two surfaces' bands look like two components
+ * when they are one — and pushed a refresh to find its band by a per-surface id.
+ * The hook is stable and shared: a refresh asks for `[data-prep-steps]` scoped to
+ * the surface it owns, which cannot collide with the other surface's band and
+ * cannot go stale when a surface renames its id.
  */
 (function () {
   'use strict';
@@ -88,7 +96,7 @@
     var at = stageIndex(active);
     if (at === -1) return '';
     var id = (opts && opts.id) || 'prep-steps';
-    var out = '<div class="prep-steps" id="' + id + '" role="list"'
+    var out = '<div class="prep-steps" data-prep-steps id="' + id + '" role="list"'
       + ' aria-label="Trip preparation steps"'
       + ' data-i18n-aria-label="designer.steps.title"'
       + ' data-prep-stage="' + active + '">';

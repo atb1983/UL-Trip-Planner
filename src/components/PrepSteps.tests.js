@@ -275,6 +275,45 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
     'the designer sheet no longer carries a private copy of the band chrome');
 });
 
+// ─── 9. One LOOKUP hook, independent of the per-surface id ───────────────────
+
+tester.group('PrepSteps — the band is found by its hook, not by a per-surface id', (t) => {
+  const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+
+  // The hook is the component's own contract, so it is on EVERY band it renders
+  // — that is what lets a surface's refresh find its band without knowing (or
+  // depending on) which id that surface chose.
+  for (const stage of ['plan', 'brief', 'depart']) {
+    t.assert(/<div class="prep-steps" data-prep-steps /.test(PS.html(stage, { id: 'whatever' })),
+      'the ' + stage + ' band carries data-prep-steps');
+  }
+  t.assert(/class="prep-steps" data-prep-steps id="td-prep-steps"/.test(PS.html('brief', { id: 'td-prep-steps' }))
+    && /class="prep-steps" data-prep-steps id="at-prep-steps"/.test(PS.html('depart', { id: 'at-prep-steps' })),
+    'the two surfaces keep their own ids — an id must stay unique per document');
+
+  // …and the designer resolves its band through the hook, scoped to its own head
+  // group. Reaching for `#td-prep-steps` here is what made a shared component
+  // read as two private copies, and it is why the lookup could not be reused.
+  t.assert(flashSrc.indexOf('.canvas-head-lead [data-prep-steps]') !== -1,
+    'tdRefreshPrepSteps finds the band by the shared hook');
+  t.assert(!/querySelector\('#td-prep-steps'\)/.test(flashSrc),
+    'and no longer by the private id the designer happens to use');
+  t.assert(designerSrchasNoOtherBandLookup(),
+    'no other designer file reaches the band by id either');
+});
+
+/** Every trip-designer module that names the band does so through the hook. */
+function designerSrchasNoOtherBandLookup() {
+  const dir = path.join(REPO_ROOT, 'js', 'views', 'trip-designer');
+  return fs.readdirSync(dir)
+    .filter((f) => f.endsWith('.mjs'))
+    .every((f) => {
+      const src = fs.readFileSync(path.join(dir, f), 'utf8');
+      return src.indexOf("querySelector('#td-prep-steps')") === -1
+        && src.indexOf('querySelectorAll(\'#td-prep-steps\')') === -1;
+    });
+}
+
 // ─── Report ──────────────────────────────────────────────────────────────────
 
 const ok = tester.report();

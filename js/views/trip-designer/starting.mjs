@@ -268,15 +268,54 @@ globalThis.tdApplyStartISO = function tdApplyStartISO(canvasEl, iso) {
   // the pill and the Conditions card read the sunrise RULE and stayed right,
   // while the countdown went on measuring the old start's morning (measured in
   // the served app: a start moved 06:00 → 08:00 kept 1.09d, ~2h too long).
+  var remeasuredOvernight = false;
   if (state.durationSource === 'overnight'
       && typeof tdOvernightDays === 'function' && typeof tdSetDuration === 'function') {
     tdSetDuration(canvasEl, tdOvernightDays(state), 'overnight');
+    remeasuredOvernight = true;
   }
   tdCloseInlineRangePicker(canvasEl);
   tdHideRecommendedTip(canvasEl);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
   tdScheduleInspectorRefresh(canvasEl);
+  // THIS is the choke point every start-window change goes through — the WHEN
+  // chips (SOON / TODAY / TOMORROW / +2d / 🛡️ Recommended), the range-picker
+  // pill, and the Conditions card's recommended start/return pills — so it is
+  // where the DEPLOYED trip has to learn about the move.
+  //
+  // It used not to. The form, the hero and the confirm dialog all re-rendered
+  // from the live state store, so the apply looked complete and even toasted
+  // success — but the deployed draft blob kept the old `startDate`, and the
+  // Active Trip reads that blob (its score ring, Trip Insight, hazard envelope,
+  // deploy footer and the Trip Dialer's departure clock all derive from it).
+  // Moving the start then did nothing to the trip the user was actually looking
+  // at (user report: "I confirm the apply, I get a successfully message, but the
+  // active trip is still acting as if the start date and time is the old one").
+  //
+  // The patch names ONLY what this apply changed. A seam that re-wrote the
+  // whole window from the live state would also publish the fields a deploy
+  // deliberately leaves at their defaults (`startTime: ''` — consumers test it
+  // for truthiness and fall back to their own clock), so the deployed draft
+  // would drift out of the deployed contract on an in-place edit. The
+  // re-measured overnight length IS part of the move (its sunrise moved), so
+  // those three fields travel with it — `tripType` is the alias the app-wide
+  // overnight readers switch on, and patching `durationDays` alone would leave
+  // them filing the re-measured trip as a quick evening loop.
+  //
+  // Announced through `tdPatchDeployedDraft`, so the same-tab readers (Trip
+  // Dialer, Trip Prep card, Active Trip canvas) rehydrate instead of waiting for
+  // a `storage` event that never fires here. Undeployed trip → the seam writes
+  // nothing and the next deploy carries the new window in full.
+  if (iso && typeof tdPatchDeployedDraft === 'function') {
+    var patch = { startDate: iso, startSource: '' };
+    if (remeasuredOvernight) {
+      patch.durationDays = state.durationDays;
+      patch.durationSource = state.durationSource;
+      patch.tripType = (state.durationSource === 'overnight') ? 'overnight' : '';
+    }
+    tdPatchDeployedDraft(patch, { source: 'designer-start-window', startDate: iso });
+  }
 };
 
 // The ONE announcement for "the deployed trip draft was written on THIS tab".
