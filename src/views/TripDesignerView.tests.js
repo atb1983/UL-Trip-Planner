@@ -3643,6 +3643,64 @@ async function runTests() {
     t.assert(custom.getAttribute('aria-pressed') === 'false', 'reset: custom chip deactivated');
   });
 
+  // Group 22b — the quick-preset popover describes the trip in LABELS.
+  // The suggested chips carry the crew the trip was SAVED with — the storage
+  // encoding, not a label ('__self__,prt-…') — and the info popover printed it
+  // verbatim, so a chip built from a trip with one companion read
+  // "Crew: __self__,prt-1791556949298-j5n0" (user report). The crew line must
+  // name the members the designer's own crew surfaces show, and never print a
+  // member id; the activity line must be the chip's label ('Cycle'), not the
+  // stored value ('cycle').
+  await tester.group('Quick-preset popover: crew + activity lines are labels, never stored ids', async (t) => {
+    const i18n = minimalI18nDict();
+    const seed = (sb, partners, crew) => {
+      // The two member lists read by BOTH crew surfaces under test (the
+      // inspector avatar row and the hero "who" peek) and by the popover.
+      sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+        { memberId: '__self__', name: 'Alejandro franco núñez' },
+      ]));
+      sb.sandbox.window.localStorage.setItem('crew_partners_list', JSON.stringify(partners));
+      sb.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+        { missionParams: { activity: 'cycle', durationDays: 2, crew: crew } },
+      ]));
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    };
+    const chipInfo = async (sb) => {
+      await new Promise(function (r) { setTimeout(r, 10); });
+      const container = sb.canvas.querySelector('#td-suggested-presets');
+      const chip = container && container._children && container._children.filter(function (c) {
+        return c.getAttribute && c.getAttribute('data-suggested') === 'biketour';
+      })[0];
+      return chip ? (chip.getAttribute('data-preset-info') || '') : null;
+    };
+
+    // (a) A past trip taken with one companion: the popover names them.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    seed(sb, [{ memberId: 'prt-1791556949298-j5n0', name: 'Sora', type: 'partner' }],
+      '__self__,prt-1791556949298-j5n0');
+    const info = await chipInfo(sb);
+    t.assert(info !== null, 'deferred init rendered the Bike Tour suggestion chip');
+    if (info !== null) {
+      t.assert(!/__self__|prt-/.test(info),
+        'popover: no stored crew id leaks into data-preset-info (got: ' + info + ')');
+      t.assert(/Crew: Alejandro franco núñez, Sora/.test(info),
+        'popover: the crew line names the members the crew row shows (got: ' + info + ')');
+      t.assert(/Activity: Cycle/.test(info),
+        'popover: the activity line is the chip label, not the stored value (got: ' + info + ')');
+    }
+
+    // (b) A companion deleted since the trip was saved: the unresolvable id is
+    //     dropped, never printed — the member we CAN resolve still shows.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    seed(sb2, [], '__self__,prt-1791556949298-gone');
+    const info2 = await chipInfo(sb2);
+    t.assert(info2 !== null && !/prt-/.test(info2),
+      'popover: a deleted companion never prints its id (got: ' + info2 + ')');
+    t.assert(info2 !== null && /Crew: Alejandro franco núñez/.test(info2),
+      'popover: the resolvable member still shows (got: ' + info2 + ')');
+  });
+
   // Group 23 — Progressive-disclosure roadmap: drafts are IGNORED on
   // mount (auto-restore disabled — user request) + suggested-chip reveal.
   // (a) A persisted draft in localStorage must NOT be loaded on mount:
