@@ -162,6 +162,9 @@ const modSrc = fs.readFileSync(TD_ENTRY, 'utf8');
 const mountSrc = modSrc;
 const weatherSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'misc-utils.mjs'), 'utf8');
 const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'inspector.mjs'), 'utf8');
+// The journey band's owner (PrepSteps.mjs) — a shared component include, so the
+// harness loads it in the same order index-shell does (before the designer).
+const prepStepsSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'PrepSteps.mjs'), 'utf8');
 // Active Trip source — static lock-ins for the ← Trip Designer edit-flow
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
@@ -209,6 +212,11 @@ function runDesigner(sb) {
   vm.runInContext(i18nBridgeSrc, sb.sandbox, { filename: 'i18n-bridge.mjs' });
   vm.runInContext(mapLeafletSrc, sb.sandbox, { filename: 'mapLeaflet.js' });
   vm.runInContext(stripEsm(mapCardSrc), sb.sandbox);
+  // The journey band's owner (PrepSteps.mjs): index-shell includes it before
+  // the designer's module graph, so the harness mirrors that — the designer
+  // resolves the band lazily at mount (tdResolvePrepSteps) precisely because
+  // it cannot rely on the include having run by module-eval time.
+  vm.runInContext(stripEsm(prepStepsSrc), sb.sandbox, { filename: 'PrepSteps.mjs' });
   vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 }
 
@@ -1312,15 +1320,58 @@ async function runTests() {
       'sticky CTA uses the createAndPrep label + i18n hook');
     t.assert(/data-i18n="designer\.action\.nextStepsHint"/.test(mjsSrc),
       'sticky bar renders the next-step micro-caption (data-i18n hook)');
-    t.assert(/class="td-prep-steps"/.test(mjsSrc) && /designer\.steps\.prep/.test(mjsSrc),
-      'pre-flight breadcrumbs strip rendered above the summary card');
-    // Render check: the canvas includes the breadcrumb labels after mount.
+    // The journey band is ONE component now (PrepSteps.mjs) and it rides the
+    // canvas head ROW beside the surface title — outside the collapsible
+    // preview panel, where it used to be the panel's first child (collapsing
+    // the panel hid the trip's stages, and the band shared its corner with the
+    // panel's collapse toggle).
+    t.assert(/PREP_STEPS_CANVAS_HOST/.test(mjsSrc) && /tdResolvePrepSteps/.test(mjsSrc),
+      'the journey band is resolved at mount from its one owner (PrepSteps.mjs)');
+    t.assert(!/class="td-prep-steps"/.test(mjsSrc),
+      'and the designer no longer hand-writes the band markup (single owner)');
+    // Scoped to the TEMPLATE: the host symbol is also declared at module scope
+    // (above the template), so a bare indexOf would find the declaration and
+    // prove nothing about where the band lands.
+    const tplAt = mjsSrc.indexOf('globalThis.TRIPDESIGNER_TEMPLATE =');
+    const headAt = mjsSrc.indexOf('<div class="canvas-head">', tplAt);
+    const leadAt = mjsSrc.indexOf('<div class="canvas-head-lead">', tplAt);
+    const titleAt = mjsSrc.indexOf('<h2 class="canvas-title"', tplAt);
+    const bandAt = mjsSrc.indexOf('PREP_STEPS_CANVAS_HOST', leadAt);
+    const toolsAt = mjsSrc.indexOf('<div class="canvas-tools" id="td-canvas-tools">', tplAt);
+    const gridAt = mjsSrc.indexOf('<div class="td-canvas-grid">', tplAt);
+    const asideAt = mjsSrc.indexOf('<aside class="td-canvas-side"', tplAt);
+    t.assert(headAt !== -1 && leadAt !== -1 && titleAt !== -1 && bandAt !== -1
+      && headAt < leadAt && leadAt < titleAt && titleAt < bandAt && bandAt < toolsAt,
+      'the band sits on the head row beside the title, inside the lead group, before the tools');
+    t.assert(bandAt !== -1 && gridAt !== -1 && asideAt !== -1 && bandAt < gridAt && gridAt < asideAt,
+      'the band renders above the canvas grid, not inside the collapsible panel');
+    // The row reflows instead of squeezing: the lead group wraps, and the title
+    // no longer eats the flexible slot it would have needed for that.
+    t.assert(/\.canvas-head-lead \{[^}]*flex-wrap: wrap/.test(htmlSrc),
+      'the lead group wraps so the band drops under the title on a narrow row');
+    const titleRule = /(?:\.canvas-title \{)([\s\S]*?)\}/.exec(htmlSrc);
+    t.assert(!!titleRule && /flex: 0 0 auto/.test(titleRule[1]),
+      'and the title is shrink-to-fit inside the group (the group owns the flexible slot)');
+    // Render check: the canvas includes the band after mount.
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, {});
-    t.assert(sb.canvas._innerHTML.indexOf('td-prep-steps') !== -1,
-      'mount renders the pre-flight breadcrumbs strip');
+    t.assert(sb.canvas._innerHTML.indexOf('id="td-prep-steps"') !== -1,
+      'mount renders the journey band');
+    // A stray `+ +` in the concat chain coerced the host to NaN, which left the
+    // literal text "NaN" in the head AND swallowed the lead group's closing
+    // div, so the whole canvas nested inside it. Assert the RENDERED head, not
+    // the source: no NaN text, and the band still inside the lead group with
+    // the tools after it.
+    t.assert(!/NaN/.test(sb.canvas._innerHTML),
+      'the mounted canvas carries no NaN text from the template concat chain');
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><div class="canvas-tools"/.test(sb.canvas._innerHTML),
+      'and the lead group still closes on itself: band inside it, tools right after');
+    t.assert(sb.canvas._innerHTML.indexOf('aria-current="step"') !== -1,
+      'and the band lands with its current stage marked for assistive tech');
+    t.assert(sb.canvas._innerHTML.indexOf('td-prep-steps-host') === -1,
+      'the mount host is replaced, not left behind');
     t.assert(sb.canvas._innerHTML.indexOf('td-sticky-next') !== -1,
       'mount renders the next-step micro-caption strip');
   });

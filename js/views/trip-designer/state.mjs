@@ -637,6 +637,24 @@ globalThis.TD_INSPECTOR_TEMPLATE = '<div class="td-inspector">' +
  * resolved lazily instead.)
  */
 globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = '<div id="td-canvas-map-host" hidden></div>';
+/* Journey band host — same trap as the map card above: this module's import
+   graph is hoisted above the inlined includes, so window.TripPrepSteps does
+   not exist yet when this template literal is built. The mount swaps the real
+   band in (tdResolvePrepSteps); a partial bootstrap leaves the inert empty
+   host rather than a band that lost its stages. Resolved rather than
+   duplicated, so the band has exactly one owner. The host lands inside
+   .canvas-head-lead, i.e. on the canvas head row beside the surface title. */
+const PREP_STEPS_CANVAS_HOST = '<div id="td-prep-steps-host" class="td-prep-host"></div>';
+globalThis.PREP_STEPS_CANVAS_HOST = PREP_STEPS_CANVAS_HOST;
+/** Swap the host for the shared band. No-op when the component hasn't loaded. */
+globalThis.tdResolvePrepSteps = function (html) {
+  var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
+  var band = (tp && typeof tp.html === 'function')
+    ? tp.html(tp.DESIGNER_STAGE, { id: 'td-prep-steps' })
+    : '';
+  if (!band) return html;
+  return String(html).split(PREP_STEPS_CANVAS_HOST).join(band);
+};
 /** Swap the host for the shared card's template. No-op when the component
  *  hasn't loaded (partial bootstrap), leaving the inert hidden host behind
  *  rather than breaking the canvas-side markup. */
@@ -1212,7 +1230,17 @@ globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 `;
 globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesigner-view">' +
         '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>'
+        /* Lead group: the surface's NAME and the trip's JOURNEY on ONE line
+           (title · Plan → Brief → Depart), with the tools still pinned right.
+           The band is resolved at mount (PrepSteps.mjs, tdResolvePrepSteps) and
+           lives here — in the canvas head, OUTSIDE the collapsible preview
+           panel, which is where it used to be the panel's first child: collapsing
+           that panel hid the trip's stages with it, and the band shared the
+           panel's top-right corner with its collapse toggle (measured 12x28px). */
+        + '<div class="canvas-head-lead">'
         + '<h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
+        + PREP_STEPS_CANVAS_HOST
+        + '</div>'
         + '<div class="canvas-tools" id="td-canvas-tools">'
         + '</div></div>' +
         HEADER_TEMPLATE +
@@ -1265,20 +1293,6 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            below 1180px (see the .td-side-collapse-btn rule in
            TripDesignerView.html, where the exception is documented). */
         '<button type="button" class="td-side-collapse-btn" id="td-side-collapse-btn" aria-controls="td-canvas-side" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="designer.side.collapse" data-i18n-title="designer.side.collapse" aria-expanded="true"><span class="td-side-collapse-arrow" aria-hidden="true">›</span></button>' +
-        /* Pre-flight breadcrumbs: a compact 3-step indicator above the
-           Trip Summary card so the user sees the forward path (Plan →
-           Brief → Depart) before clicking CREATE TRIP. Step 2 reads Brief
-           (weather + forecast review) — gear packing is an optional tool,
-           not a numbered step (user request). Labels are i18n'd; the
-           strip is purely informational (aria-hidden decorations, visible
-           text for sighted users). */
-        '<div class="td-prep-steps" id="td-prep-steps" aria-label="Trip preparation steps">' +
-          '<span class="td-prep-step done"><span class="td-prep-num" aria-hidden="true">1</span><span class="td-prep-lbl" data-i18n="designer.steps.plan">Plan</span></span>' +
-          '<span class="td-prep-arw" aria-hidden="true">→</span>' +
-          '<span class="td-prep-step active"><span class="td-prep-num" aria-hidden="true">2</span><span class="td-prep-lbl" data-i18n="designer.steps.prep">Brief</span></span>' +
-          '<span class="td-prep-arw" aria-hidden="true">→</span>' +
-          '<span class="td-prep-step"><span class="td-prep-num" aria-hidden="true">3</span><span class="td-prep-lbl" data-i18n="designer.steps.depart">Depart</span></span>' +
-        '</div>' +
         /* Trip Summary, Conditions Preview + Trip Map Preview. The map
            card doubles as the route-details surface when a route is
            applied (saved-route mode) — no separate Route details card

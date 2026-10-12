@@ -2159,6 +2159,13 @@
         its CHIP_TEMPLATE at module-eval time (same include contract as
         TripMapPreviewCard above). */
    <?!= include('src/components/TripSummaryChips.mjs'); ?>
+   /* Trip journey band (PrepSteps.mjs) — the one owner of the Plan → Brief →
+        Depart strip, rendered under the canvas head of BOTH surfaces (Trip
+        Designer = Brief, Active Trip = Depart). Exposes window.TripPrepSteps;
+        same include contract as the two around it — the Active Trip reads it
+        at module-eval time, while the Trip Designer's hoisted import graph
+        resolves it lazily at mount (tdResolvePrepSteps). */
+   <?!= include('src/components/PrepSteps.mjs'); ?>
    /* Canonical completion/mission ring (HeroRing.mjs) — the single
         circular progress ring (SVG + dashoffset + .hr-* styles from
         _hero-ring.css) shared by the Trip Designer hero (#td-hero-ring)

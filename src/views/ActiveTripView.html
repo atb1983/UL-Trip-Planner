@@ -4710,6 +4710,18 @@
     gap: 8px;
     flex: 1;
     min-width: 0;
+    /* The journey band rides the head row beside the title (user request) and
+       DROPS UNDER it when the row runs out of width — the same wrap the Trip
+       Designer's .canvas-head-lead uses, so the two surfaces reflow alike. */
+    flex-wrap: wrap;
+  }
+  /* Narrow rows: the head wraps and the group takes its OWN line, so the band
+     gets the full width instead of spilling past the head (this head carries
+     two back buttons AND the state badge, so it runs out of row before the
+     designer's does). Same fallback as .canvas-head-lead. */
+  @media (max-width: 640px) {
+    .at-canvas-head { flex-wrap: wrap; }
+    .at-canvas-title-group { flex-basis: 100%; }
   }
   .at-canvas-head > .ha-state-badge {
     margin-left: auto;
