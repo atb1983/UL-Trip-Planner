@@ -80,7 +80,7 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
     <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
-      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
+      <span class="pd" data-i18n="designer.preset.custom.d">Set it all yourself</span>
     </button>
     <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
       <span class="pi" aria-hidden="true">🪄</span>
@@ -97,7 +97,12 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
       <div class="td-next-step" id="td-next-step" role="status" hidden>
         <span class="td-next-step-ico" aria-hidden="true">⬇</span>
         <span class="td-next-step-text" id="td-next-step-text" data-bind="next-step-text"></span>
-        <span class="td-next-step-arrow" aria-hidden="true">▾</span>
+        <!-- A ⬇ at the right edge, not the ▾ the section headers and the
+             banner toggle use for "expand me": this strip is a status line
+             (role="status") that points at the sections BELOW it, and it is
+             deliberately excluded from the collapsed banner's click-anywhere
+             re-expand, so it must not advertise a control it does not have. -->
+        <span class="td-next-step-arrow" aria-hidden="true">⬇</span>
       </div>
     </section>
     `;
@@ -423,7 +428,14 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.start">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
-          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
+          <!-- The chip's visible label is the 🪄 icon (an icon in the markup
+               would be stripped by the i18n walker, so it lives in the dict
+               value) — which leaves the control with NO text name. The
+               accessible name therefore comes from the keyed aria-label
+               below, not from the glyph: "Recommended start" is what a
+               screen reader announces, and the hover/focus tooltip adds the
+               why. No title attribute: the chip already shows the rich tip. -->
+          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.startAria" data-i18n="designer.when.rec.start">🪄</button>
           <!-- Chip labels are i18n'd (user report: Spanish users saw English
                chips). The icon belongs in the DICT VALUE, not the markup —
                a [data-i18n] node is rewritten to textContent, so an icon
@@ -438,7 +450,7 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.duration">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration" data-i18n-aria-label="designer.when.seg.durationAria">
-          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
+          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">🪄</button>
           <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">🥾 Day Trip</button>
           <!-- Overnight (user request): back as soon as the NEXT day's sun is
@@ -617,7 +629,11 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete past-start" data-field="elevation" tabindex="0" role="button" aria-label="Edit elevation gain">
+    <!-- No past-start class here: that is the start row's past-date state
+         (inspector.mjs re-derives it from field.past on every refresh) and
+         elevation has no past. Carried on the template it painted the row
+         RED until the first refresh stripped it back off. -->
+    <div class="td-insp-summary-row incomplete" data-field="elevation" tabindex="0" role="button" aria-label="Edit elevation gain">
       <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.elevation">Elevation gain</span></span>
       <span class="sr-status" data-bind="insp-sum-elevation">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>

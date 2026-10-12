@@ -326,7 +326,12 @@ function buildMockCanvas() {
         }
       }
       if (/^#td-activity-grid\s+\.td-activity-opt$/.test(selector)) {
-        const re = /data-activity="(walk|hike|cycle|run)"/g;
+        // `custom` IS one of the grid's options (the ✏️ tile ships first, see
+        // WHAT_TEMPLATE) — the list used to omit it, so the mock's idea of the
+        // group was four options wide while the browser's was five, and the
+        // roving tab stop (computed over the whole group) started in the wrong
+        // place. Every option the real grid renders is listed here.
+        const re = /data-activity="(custom|walk|hike|cycle|run)"/g;
         pushAll(re, function (m) { return 'data-activity="' + m[1] + '"'; });
       } else if (/^#td-crew-grid\s+\.td-crew-opt$/.test(selector)) {
         const re = /data-crew="(solo|team)"/g;
@@ -370,9 +375,12 @@ function buildMockCanvas() {
         // The class list and the field names are matched GENERICALLY — any
         // extra state class, any field name. A pattern frozen to the rows of
         // the day (`incomplete` exactly, seven literal field names) could not
-        // see the elevation row at all, which carries `past-start`: the mock
-        // reported a full, all-wired row set while that row was in fact
-        // unwired and dead to the click (user report).
+        // see a row that carried an extra state class: the mock reported a
+        // full, all-wired row set while such a row was in fact unwired and
+        // dead to the click (user report). The elevation row's stray
+        // `past-start` was the example that proved it — the class is gone
+        // (elevation has no past state), and the generic match is what must
+        // stay.
         const re = /(class="td-insp-summary-row[^"]*" data-field="[^"]+")/g;
         pushAll(re, function (m) { return m[1]; });
       }
@@ -19387,6 +19395,258 @@ async function runTests() {
     // degenerate `<>` would satisfy "[^>]*" but not these two.
     t.assert(/class="td-side-collapse-btn"/.test(collapseTag) && /id="td-side-collapse-btn"/.test(collapseTag),
       'the collapse tag resolved to the real element (not an empty match)');
+  });
+
+  // ─── Trip Designer UX audit (2026-10-12) — the cleanups that need no
+  //     product decision. Four of the audit's findings were already fixed in
+  //     this tree (the elevation row's value, the crew fallback's arity and
+  //     its bare-global read, the disabled CTA's reason); these are the ones
+  //     that were still live, plus the activity group's keyboard contract.
+  await tester.group('UX audit cleanups: the dead preset filter is gone, the separator still follows its row', async (t) => {
+    // ── (1) tdFilterPresets is DELETED, not repaired. It queried
+    //        `#td-presets .td-preset[data-activity]`, and no chip has ever
+    //        carried `data-activity` (the static chips carry data-preset, the
+    //        suggested ones data-suggested) — so the FILTER was dead, but its
+    //        separator branch was not: with zero matched chips `anyVisible`
+    //        stayed false, so it hid #td-suggested-sep UNCONDITIONALLY, and the
+    //        rule vanished on every plugin sync while the row it separates
+    //        stayed put. Deleting it leaves the row's own renderer as the only
+    //        writer, in both directions — which is what these assertions pin.
+    const moduleSrc = {
+      presets: fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'presets.mjs'), 'utf8'),
+      mount: mountSrc,
+      'misc-utils': weatherSrc,
+      activity: fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'activity.mjs'), 'utf8'),
+    };
+    for (const name of Object.keys(moduleSrc)) {
+      t.assert(moduleSrc[name].indexOf('tdFilterPresets') === -1,
+        name + '.mjs carries no tdFilterPresets reference (function, caller or comment)');
+    }
+    t.assert(mjsSrc.indexOf('tdFilterPresets') === -1,
+      'and none anywhere in the bundled designer source');
+
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // The suggested chips are rendered by the mount's DEFERRED init (the same
+    // flush every suggested-chip test here uses), so the row + its rule exist
+    // only after a macrotask.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const sep = sb.canvas.querySelector('#td-suggested-sep');
+    const row = sb.canvas.querySelector('#td-suggested-presets');
+    t.assert(sep !== null && row !== null, 'the suggested row and its separator are in the markup');
+    t.assert(row.style.display === '',
+      'the (non-empty) row shows itself (got "' + row.style.display + '")');
+    t.assert(sep.style.display === '',
+      'and shows its separator (got "' + sep.style.display + '")');
+
+    // The exact call that used to run the dead filter, with the mount-time
+    // skip the old code's second writer needed no part of: the row is untouched
+    // here (no availability change), so its rule must be untouched too.
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState, { refresh: false });
+    t.assert(sep.style.display === '',
+      'a plugin sync leaves the separator alone (got "' + sep.style.display + '")');
+
+    // …and when the row IS empty, BOTH go — one owner, both directions.
+    sb.sandbox.tdActivityAvailable = function () { return false; };
+    sb.sandbox.tdRenderSuggestedPresets(sb.canvas);
+    t.assert(row.style.display === 'none' && sep.style.display === 'none',
+      'an empty row hides itself AND its separator (row "' + row.style.display + '", sep "' + sep.style.display + '")');
+
+    // ── (2) The elevation summary row no longer ships the START row's
+    //        past-date class. `.td-insp-summary-row.past-start` paints the row
+    //        red, the inspector re-derives it from field.past on every refresh,
+    //        and field.past is only ever set for `start` (inspector.mjs) — so
+    //        on the template it was a red row until the first refresh stripped
+    //        it back off.
+    const elevationRowTag = (mjsSrc.match(/<div class="td-insp-summary-row[^"]*" data-field="elevation"/) || [''])[0];
+    t.assert(elevationRowTag !== '' && elevationRowTag.indexOf('past-start') === -1,
+      'the elevation row ships with no past-start class (got "' + elevationRowTag + '")');
+    // Non-vacuity: the treatment itself is still there for the row that HAS a
+    // past state, and the refresh still owns it.
+    t.assert(/field\.past/.test(inspectorSrc) && /classList\.add\('past-start'\)/.test(inspectorSrc),
+      'the past-start treatment still exists for a row with a real past state');
+    t.assert(/<div class="td-insp-summary-row[^"]*" data-field="start"/.test(mjsSrc),
+      'and the start row is still a summary row (the class is not vacuous in the inspector)');
+
+    // ── (3) The 🪄 Recommended chips' visible label is the glyph ALONE (an icon
+    //        left in the markup is stripped by the i18n walker, so it lives in
+    //        the dict value) — which left the control with no text name at all.
+    //        The name now comes from a keyed aria-label; the why stays on the
+    //        hover/focus tooltip, so no title attribute joins it.
+    const startChipTag = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>/) || [''])[0];
+    const durChipTag = (mjsSrc.match(/<button[^>]*data-duration-days="recommended"[^>]*>/) || [''])[0];
+    t.assert(/data-i18n-aria-label="designer\.when\.rec\.startAria"/.test(startChipTag),
+      'the recommended-start chip carries a keyed accessible name (got "' + startChipTag + '")');
+    t.assert(/data-i18n-aria-label="designer\.when\.rec\.durationAria"/.test(durChipTag),
+      'the recommended-duration chip carries a keyed accessible name (got "' + durChipTag + '")');
+    t.assert(startChipTag.indexOf('title=') === -1 && durChipTag.indexOf('title=') === -1,
+      'neither chip ships a title attribute (the rich tooltip is the hover/focus story)');
+    const startChipLabel = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>([^<]*)</) || ['', ''])[1];
+    t.assert(startChipLabel === '🪄',
+      'the visible label is still the glyph alone (the byte-identity check in the When-chips group holds; got "' + startChipLabel + '")');
+    const recDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const key of ['designer.when.rec.startAria', 'designer.when.rec.durationAria']) {
+      const hits = recDictSrc.split("'" + key + "'").length - 1;
+      t.assert(hits === 2, key + ' has an EN and an ES entry (got ' + hits + ')');
+    }
+    t.assert(/'designer\.when\.rec\.startAria': 'Recommended start'/.test(recDictSrc)
+      && /'designer\.when\.rec\.startAria': 'Inicio recomendado'/.test(recDictSrc),
+      'the name is TEXT in both locales, not the glyph again');
+
+    // ── (4) The Next-step strip's trailing arrow no longer borrows the
+    //        EXPANDER's chevron. In this banner `▾` is the section-header /
+    //        banner-toggle affordance (`.td-sec-chevron`), and the strip is a
+    //        role="status" line deliberately excluded from the collapsed
+    //        banner's click-anywhere re-expand — so a chevron on it advertised
+    //        a control that does not exist.
+    t.assert(/<span class="td-next-step-arrow" aria-hidden="true">⬇<\/span>/.test(mjsSrc),
+      'the strip points down with a ⬇, like its leading cue');
+    t.assert(!/<span class="td-next-step-arrow"[^>]*>▾<\/span>/.test(mjsSrc),
+      'it no longer wears the expander chevron');
+    t.assert(/closest\('button, #td-presets-toggle, #td-next-step'\)/.test(mountSrc),
+      'and it is still excluded from the banner re-expand (a status line, not a toggle)');
+  });
+
+  // ─── The activity group's keyboard contract. Five role="radio" buttons in a
+  //     role="radiogroup" were five separate tab stops with no arrow handling
+  //     anywhere in the module set, so a screen-reader user crossed "pick an
+  //     activity" in five Tab presses and heard five unrelated buttons.
+  await tester.group('activity radiogroup: ONE tab stop, arrows move and select', async (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const grid = sb.canvas.querySelector('#td-activity-grid');
+    const opts = () => Array.prototype.slice.call(sb.canvas.querySelectorAll('#td-activity-grid .td-activity-opt'));
+    const byActivity = (a) => opts().filter((o) => o.getAttribute('data-activity') === a)[0];
+    const stops = () => opts().filter((o) => o.getAttribute('tabindex') === '0')
+      .map((o) => o.getAttribute('data-activity'));
+    const press = (key, target) => {
+      const ev = { key: key, target: target, preventDefault: function () { ev.prevented = true; } };
+      (grid._clickHandlers.keydown || []).forEach(function (fn) { fn(ev); });
+      return ev;
+    };
+
+    // (a) The group is ONE tab stop, and it is the CHECKED radio (APG).
+    t.assert(opts().length === 5, 'the grid ships five options (got ' + opts().length + ')');
+    st.activity = 'hike';
+    sb.sandbox.tdSyncActivityGrid(sb.canvas, 'hike');
+    t.assert(stops().join(',') === 'hike',
+      'the checked radio holds the group\u2019s single tab stop (got "' + stops().join(',') + '")');
+    t.assert(byActivity('hike').getAttribute('aria-checked') === 'true'
+      && opts().filter((o) => o.getAttribute('aria-checked') === 'true').length === 1,
+      'and exactly one option is checked');
+
+    // (b) A fresh plan (nothing checked yet) keeps the group REACHABLE: the
+    //     first radio holds the stop rather than nobody.
+    st.activity = '';
+    sb.sandbox.tdSyncActivityGrid(sb.canvas, '');
+    t.assert(stops().join(',') === 'custom',
+      'an unset activity leaves the stop on the first radio (got "' + stops().join(',') + '")');
+
+    // (c) Arrows move AND select — the group is one tab stop, so an arrow is
+    //     the only way to reach the other four options.
+    st.activity = 'hike';
+    sb.sandbox.tdSyncActivityGrid(sb.canvas, 'hike');
+    const focused = [];
+    opts().forEach(function (o) {
+      o.focus = function () { focused.push(o.getAttribute('data-activity')); };
+    });
+    const right = press('ArrowRight', byActivity('hike'));
+    t.assert(right.prevented === true, 'the arrow is consumed (the page does not scroll behind it)');
+    t.assert(st.activity === 'run' && byActivity('run').getAttribute('aria-checked') === 'true',
+      'ArrowRight selects the next option (got activity "' + st.activity + '")');
+    t.assert(focused[focused.length - 1] === 'run' && stops().join(',') === 'run',
+      'focus and the tab stop followed the selection (focus: ' + focused.join('>') + ', stop: ' + stops().join(',') + ')');
+    press('ArrowLeft', byActivity('run'));
+    t.assert(st.activity === 'hike', 'ArrowLeft steps back (got "' + st.activity + '")');
+    press('End', byActivity('hike'));
+    t.assert(st.activity === 'cycle', 'End jumps to the last option (got "' + st.activity + '")');
+    press('Home', byActivity('cycle'));
+
+    // (d) Landing on the ✏️ Custom option with NO saved definition: nothing is
+    //     selected (there is nothing to select — the click path says the same),
+    //     the drawer is NOT opened (it focuses its own name input 100ms later,
+    //     which would end the arrow walk), and focus + the tab stop park on it
+    //     so Enter/Space can open it deliberately.
+    let drawerOpens = 0;
+    const realOpen = sb.sandbox.tdOpenCustomPackPanel;
+    sb.sandbox.tdOpenCustomPackPanel = function () { drawerOpens++; };
+    press('ArrowRight', byActivity('cycle'));
+    t.assert(st.activity === 'cycle' && byActivity('custom').getAttribute('aria-checked') === 'false',
+      'the arrow does not invent a phantom custom activity (got "' + st.activity + '")');
+    t.assert(stops().join(',') === 'custom' && focused[focused.length - 1] === 'custom',
+      'focus and the tab stop park on it (stop: ' + stops().join(',') + ')');
+    t.assert(drawerOpens === 0, 'and the arrow does not open the custom drawer (got ' + drawerOpens + ')');
+    // The difference is real, not a dead branch: a CLICK on that same option
+    // still opens the drawer — that is the deliberate way in.
+    (byActivity('custom')._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(drawerOpens === 1, 'a click on the same option still opens it (got ' + drawerOpens + ')');
+    sb.sandbox.tdOpenCustomPackPanel = realOpen;
+
+    // (e) Enter/Space are not the grid handler's business: each option is a real
+    //     <button>, so the browser turns them into the click above.
+    const beforeKeys = st.activity;
+    const enter = press('Enter', byActivity('hike'));
+    t.assert(enter.prevented !== true && st.activity === beforeKeys,
+      'Enter is ignored by the arrow handler (the button handles it natively)');
+
+    // (f) The group's state has ONE writer: the draft restore asks the same seam
+    //     instead of setting aria-checked behind its back (and behind the tab
+    //     stop, which is the half a second writer always forgets).
+    const draftSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8');
+    const popoverSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'popover.mjs'), 'utf8');
+    t.assert(draftSrc2.indexOf('tdRestoreRadioGroup') === -1,
+      'the restore path no longer writes the grid directly');
+    t.assert(!/globalThis\.tdRestoreRadioGroup\s*=/.test(popoverSrc2),
+      'and the generic second writer is gone');
+    t.assert((draftSrc2.match(/tdSyncActivityGrid\(canvasEl/g) || []).length === 3,
+      'all three restore paths ask the grid\u2019s own seam (got '
+      + (draftSrc2.match(/tdSyncActivityGrid\(canvasEl/g) || []).length + ')');
+  });
+
+  // ─── The Custom chip's copy is a testable claim about its behaviour.
+  await tester.group('the Custom chip states the mode it applies (no wipe, no promise of one)', async (t) => {
+    // The chip opens every section for manual control and writes NO form data
+    // (tdApplyPreset returns early for 'custom'), so its sub-label states the
+    // MODE. "Build from scratch" promised a blank form the chip does not
+    // produce: a user who had already picked a suggested trip kept those values
+    // and read the two as a contradiction.
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'designer\.preset\.custom\.d': 'Set it all yourself'/.test(dictSrc),
+      'the English sub-label states the mode');
+    t.assert(/'designer\.preset\.custom\.d': 'Configúralo todo tú mismo'/.test(dictSrc),
+      'so does the Spanish one (and it is real Spanish, not the English value copied over)');
+    t.assert(htmlSrc.indexOf("'designer.preset.custom.d': { en: 'Set it all yourself'") !== -1,
+      'the view dict agrees with the flat catalog');
+    t.assert(mjsSrc.indexOf('>Build from scratch<') === -1,
+      'no markup fallback still carries the old promise');
+
+    // Behaviour, so the copy is a claim the code keeps: a Custom press leaves
+    // the values an earlier pick filled EXACTLY as they were.
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Keswick';
+    st.activity = 'hike';
+    st.distance = 12.4;
+    st.tripName = 'Fells Loop';
+    st.durationDays = 1;
+    st.crew = 'solo';
+    sb.sandbox.tdApplyPreset(sb.canvas, 'custom');
+    t.assert(st.origin === 'Keswick' && st.activity === 'hike' && st.distance === 12.4
+      && st.tripName === 'Fells Loop' && st.durationDays === 1 && st.crew === 'solo',
+      'Custom writes no form data (origin/activity/distance/name/duration/crew all survive a Custom press)');
+
+    // …and the mode it promises is the all-sections-open one, on the click path.
+    t.assert(/presetId === 'custom'[\s\S]{0,600}?expand: TD_FORM_SECTION_IDS\.slice\(\)/.test(tdWiringSrc),
+      'a Custom press reveals every section (the mode its copy names)');
+    // The click flow must still drop a previous suggested pick — that is the
+    // one thing Custom DOES change (which starting point is selected).
+    t.assert(/tdClearSuggestedSelection\(canvasEl\)/.test(tdWiringSrc),
+      'and it still clears a previous starting-point selection');
   });
 
   return tester.report();

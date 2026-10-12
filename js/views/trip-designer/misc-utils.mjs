@@ -78,7 +78,6 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   // for re-enable and refreshes selection after a live plugin toggle.
   if (typeof tdRenderCrewMembers === 'function') tdRenderCrewMembers(canvasEl);
   tdRenumberSections(canvasEl);
-  tdFilterPresets(canvasEl);
   // Quick presets are activity-aware: re-render the suggested chips when
   // the user's available-activity set changes (activities plugin toggle or
   // a per-activity flag flipped in Preferences) so a live toggle reflects

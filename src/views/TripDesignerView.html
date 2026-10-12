@@ -10257,7 +10257,12 @@
     // ── Quick presets ─────────────────────────────────────────────
     'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
     'designer.preset.custom': { en: 'Custom', es: 'Personalizado' },
-    'designer.preset.custom.d': { en: 'Build from scratch', es: 'Crear desde cero' },
+    // The Custom chip opens every section for manual control and writes no
+    // form data, so its sub-label states the MODE. "Build from scratch"
+    // promised a blank form the chip does not produce (a user who had
+    // already picked a suggested trip kept those values) — Reset is the
+    // confirmed action that clears.
+    'designer.preset.custom.d': { en: 'Set it all yourself', es: 'Configúralo todo tú mismo' },
     'designer.preset.surprise': { en: 'Surprise Me', es: 'Sorpréndeme' },
     'designer.preset.surprise.d': { en: 'Smart trip idea', es: 'Idea inteligente' },
     'designer.surprise.modal.title': { en: 'What kind of trip are you in the mood for?', es: '¿Qué tipo de viaje te apetece?' },
@@ -10496,6 +10501,10 @@
     'designer.when.group.duration': { en: 'Trip Duration', es: 'Duración del viaje' },
     'designer.when.seg.startAria': { en: 'Quick start', es: 'Inicio rápido' },
     'designer.when.seg.durationAria': { en: 'Quick duration', es: 'Duración rápida' },
+    // The 🪄 chips' accessible names. Their visible label is the icon (dict
+    // value below), so without these the control has no text name at all.
+    'designer.when.rec.startAria': { en: 'Recommended start', es: 'Inicio recomendado' },
+    'designer.when.rec.durationAria': { en: 'Recommended duration', es: 'Duración recomendada' },
 
     // ── ✨ Triggers quick list (moved from the Active Trip) ──────────
     // The rows are built by js/views/trip-designer/triggers.mjs through
