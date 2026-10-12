@@ -548,8 +548,11 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // before GearKit arrives). Either way they render: GearKit's absence must not
   // silently drop the triggers above it. The pill set is already escaped by its
   // owner (tdComputeDetailConditionPills), which is why these interpolation
-  // points — like GearKit's own renderer — take it as-is: escaping twice turns
-  // "&le; 6 h" into a literal "&le; 6 h".
+  // points — like GearKit's own renderer — take it as-is. That contract is also
+  // why the owner hands a pill's VALUE over as renderable text rather than as an
+  // entity: esc() turns a '&' into '&amp;', so an "&le; 6 h" value reached the
+  // DOM as the five literal characters "&le;" (user report: the Quick Trip pill
+  // read "&le; 6 h"). The ≤ character is written literally, in the owner below.
   var pills = (typeof tdComputeDetailConditionPills === 'function')
     ? tdComputeDetailConditionPills(state)
     : null;
@@ -621,7 +624,11 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       label: esc((typeof tdI18nText === 'function')
         ? tdI18nText('designer.conditions.quickTrip', 'Quick Trip')
         : 'Quick Trip'),
-      value: esc('&le; 6 h'),
+      // Literal ≤ (U+2264), never the "&le;" entity: this value is handed to a
+      // renderer that inserts it as markup (GearKit.triggerBadgesHtml), and
+      // esc() would escape the '&' into '&amp;le;' — printing "&le; 6 h"
+      // verbatim instead of "≤ 6 h" (user report).
+      value: esc('\u2264 6 h'),
       color: '#67e8f9'
     });
   }
