@@ -3836,6 +3836,24 @@ async function runTests() {
       'popover: a deleted companion never prints its id (got: ' + info2 + ')');
     t.assert(info2 !== null && /Crew: Alejandro franco núñez/.test(info2),
       'popover: the resolvable member still shows (got: ' + info2 + ')');
+
+    // (c) NOTHING resolvable: the line falls back to the crew COUNT the trip's
+    //     own chip would state, measured against the same member list the names
+    //     were resolved from — and still never an id. This is the branch that
+    //     hands the raw crew string to the shared formatter, so it is asserted
+    //     for the value it prints, not for having been reached.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    // The shared chip component ships from the shell, not from the designer
+    // bundle — load its REAL source so the fallback branch is measured against
+    // the formatter the app actually calls (a stub would assert the stub).
+    vm.runInContext(stripEsm(fs.readFileSync(
+      path.join(__dirname, '../components/TripSummaryChips.mjs'), 'utf8')), sb3.sandbox);
+    seed(sb3, [], 'prt-1791556949298-gone,prt-1791556949299-gone2');
+    const info3 = await chipInfo(sb3);
+    t.assert(info3 !== null && !/prt-|__self__/.test(info3),
+      'popover: an all-unresolvable crew still never prints an id (got: ' + info3 + ')');
+    t.assert(info3 !== null && /Crew: 2 people/.test(info3),
+      'popover: it states the count the trip chip would state (got: ' + info3 + ')');
   });
 
   // Group 23 — Progressive-disclosure roadmap: drafts are IGNORED on
@@ -12728,6 +12746,58 @@ async function runTests() {
       inspectorSrc.indexOf('globalThis.tdWireSummaryRowClicks'));
     t.assert(jumpSrc.length > 0 && /\.focus\(/.test(jumpSrc),
       'the navigator moves focus to the field control it flashes');
+  });
+
+  // Group 26b — the elevation row states the trip's GAIN. It asks
+  // tdTripAscentLabel through the same one-argument contract every other caller
+  // uses: the row was handed the raw number, so `state.ascent` read undefined
+  // and the status stayed empty no matter what the Details pill said. An
+  // explicit 0 m IS an answer, and an ascent that cannot be read leaves the row
+  // empty so the optional-row renderer states 'Optional' — the same thing the
+  // distance row beside it says — rather than printing the field's own name a
+  // second time under the name column.
+  await tester.group('Trip Summary: the elevation row states the trip’s gain', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const rowText = function () {
+      const el = sb.canvas.querySelector('[data-bind="insp-sum-elevation"]');
+      return el ? String(el.textContent) : null;
+    };
+    const pillText = function () {
+      const el = sb.canvas.querySelector('#td-elevation-pill-val');
+      return el ? String(el.textContent) : null;
+    };
+    // Both surfaces are painted by the same pass in the app; here they are the
+    // two entry points that pass paints, so a disagreement cannot hide behind
+    // "the other one was refreshed".
+    const paint = function () {
+      sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+      sb.sandbox.tdRefreshDetailPillLabels(sb.canvas);
+    };
+
+    // (a) A real gain: the row states it, and states the same thing the pill does.
+    st.ascent = 420;
+    paint();
+    t.assert(rowText() === '420 m', 'set gain: the row states the gain (got ' + rowText() + ')');
+    t.assert(pillText() === rowText(),
+      'set gain: the row and the Details pill state the same value (row ' + rowText()
+        + ' / pill ' + pillText() + ')');
+
+    // (b) An explicit 0 m is an ANSWER — the pill's own contract — so the row
+    //     must not fall back to "nothing set" just because 0 is falsy.
+    st.ascent = 0;
+    paint();
+    t.assert(rowText() === '0 m', '0 m is an answer, not an empty field (got ' + rowText() + ')');
+    t.assert(pillText() === '0 m', 'and the pill agrees (got ' + pillText() + ')');
+
+    // (c) Unreadable (unset, or the calculation never derived one): the row
+    //     states nothing, so the renderer's optional-row wording lands.
+    st.ascent = undefined;
+    paint();
+    t.assert(rowText() === 'Optional',
+      'unset: an optional row says Optional, never the field name twice (got ' + rowText() + ')');
   });
 
   // Group 21 — Trip Summary Crew row shows a mini avatar preview of the

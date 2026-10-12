@@ -1897,15 +1897,20 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     if (typeof tdTripAscentLabel !== 'function') return '';
     var s = state.ascent;
     // The pill prefers a user-set 0 m answer over the calc/unevaluated state
-    // ('No elevation set' on a trip that has no distance to derive). The summary
-    // row should read the same way, so a trip that explicitly said '0 m gain'
-    // still clears its own row instead of falling back to 'Pending'.
-    if (typeof s === 'number' && isFinite(s)) {
-      return (s >= 0)
-        ? tdTripAscentLabel(s)
-        : tdResolveBadgeText('designer.insp.summary.elevationUnknown', 'Elevation gain');
-    }
-    return tdResolveBadgeText('designer.insp.summary.elevationUnknown', 'Elevation gain');
+    // ('No elevation set' on a trip that has no distance to derive), so a trip
+    // that explicitly said '0 m gain' clears its own row too.
+    //
+    // The label is asked for through the SAME one-argument contract as every
+    // other caller (tdTripAscentLabel reads `state.ascent`) — passing the raw
+    // number left `state.ascent` undefined, so the row reported nothing for a
+    // trip whose pill was showing a real gain.
+    //
+    // An unreadable ascent states NOTHING here rather than naming the field:
+    // the row is `optional: true`, and the renderer already turns an empty value
+    // into 'Optional' — the same thing the distance row beside it says. Naming
+    // itself in the status column would print 'Elevation gain' twice on one row.
+    if (typeof s !== 'number' || !isFinite(s)) return '';
+    return tdTripAscentLabel({ ascent: s });
   }
   // Field list — order matches the SUMMARY_TEMPLATE rows so the row order
   // on both surfaces is identical. Filter out fields whose plugin is
