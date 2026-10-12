@@ -61,7 +61,8 @@ const {
   FRAGMENTS,
   COMPONENTS_DIR,
   PUBLIC_DIR,
-  stripEsmKeywords
+  stripEsmKeywords,
+  escapeIncludeDirectivesInComments
 } = require('./server/build-legacy-pipeline.js');
 
 // The build stamp: a content hash over every source the build serves, injected

@@ -80,16 +80,103 @@ const PS = sandbox.window.TripPrepSteps;
 
 tester.group('PrepSteps — API surface and per-surface stages', (t) => {
   t.assert(!!PS, 'the component attaches window.TripPrepSteps');
-  t.assertEq(PS.STEPS.map((s) => s.key), ['plan', 'brief', 'depart'], 'stages are in trip order');
+  // FOUR stages, and they are the only names the trip has. The band used to say
+  // "Depart" for stage 3 while the Active Trip's own roadmap said "On Trail"
+  // for the same moment — two names for one stage, printed centimetres apart on
+  // one screen. "Wrap" is the fourth stage the band had no name for.
+  t.assertEq(PS.STEPS.map((s) => s.key), ['plan', 'brief', 'ontrail', 'wrap'],
+    'stages are in trip order: Plan -> Brief -> On Trail -> Wrap');
+  t.assertEq(PS.STEPS.map((s) => s.label), ['Plan', 'Brief', 'On Trail', 'Wrap'],
+    'and each stage has exactly ONE name');
+  t.assert(PS.STEPS.every((s) => /^[1-4]$/.test(s.num)),
+    'every stage is numbered 1-4 in reading order');
   t.assertEq(PS.DESIGNER_STAGE, 'brief', 'the Trip Designer is at Brief');
   // …and names the stage it is at BEFORE that. The designer's stage is a
   // READINESS (the deploy CTA's own predicate), so "still planning" is a stage
   // the surface asks for by name instead of composing a class list of its own.
   t.assertEq(PS.DESIGNER_STAGE_INCOMPLETE, 'plan',
     'and names the stage it is at while the plan is incomplete (still at Plan)');
-  t.assertEq(PS.ACTIVE_TRIP_STAGE, 'depart', 'the Active Trip is at Depart');
-  t.assert(PS.stageIndex('depart') === 2 && PS.stageIndex('nope') === -1,
+  // There is deliberately NO ACTIVE_TRIP_STAGE constant any more. The Active
+  // Trip's stage is a FUNCTION of the trip's state — a constant is exactly what
+  // made the band claim "Depart" to a trip that had not departed.
+  t.assertEq(PS.ACTIVE_TRIP_STAGE, undefined,
+    'the Active Trip has NO fixed stage — it states the trip state it is in');
+  t.assert(PS.stageIndex('ontrail') === 2 && PS.stageIndex('nope') === -1,
     'stageIndex resolves a stage and rejects an unknown one');
+});
+
+// ─── 1b. Machine trip state -> band stage ────────────────────────────────────
+
+tester.group('PrepSteps — one mapping from trip state to band stage', (t) => {
+  // atDeriveTripState's own three strings. The mapping lives with the band, so
+  // no surface re-derives which name a state wears — that re-derivation is how
+  // the band and the roadmap came to disagree.
+  t.assertEq(PS.stageForTripState('pre-deploy'), 'brief', 'not yet started -> Brief');
+  t.assertEq(PS.stageForTripState('active'), 'ontrail', 'on the trail -> On Trail');
+  t.assertEq(PS.stageForTripState('complete'), 'wrap', 'finished -> Wrap');
+  t.assertEq(PS.TRIP_STATE_STAGES,
+    { 'pre-deploy': 'brief', active: 'ontrail', complete: 'wrap' },
+    'the mapping is published, not private');
+
+  // The regression: a trip that has not left must never be shown as past the
+  // stage it has actually reached. Anything unrecognised answers like
+  // pre-deploy rather than claiming a later stage.
+  ['', null, undefined, 'deployed', 'PLANNING', 0].forEach((unknown) => {
+    t.assertEq(PS.stageForTripState(unknown), 'brief',
+      'an unrecognised state (' + JSON.stringify(unknown) + ') reads as still preparing');
+  });
+
+  const ORDER = ['plan', 'brief', 'ontrail', 'wrap'];
+  const at = (st) => ORDER.indexOf(PS.stageForTripState(st));
+  t.assert(at('pre-deploy') <= at('active') && at('active') <= at('complete'),
+    'the three states map to stages that never go BACKWARDS');
+
+  // Every state maps to a stage the band can actually render.
+  ['pre-deploy', 'active', 'complete'].forEach((st) => {
+    t.assert(PS.stageIndex(PS.stageForTripState(st)) !== -1,
+      st + ' maps to a renderable stage');
+    t.assert(PS.html(PS.stageForTripState(st)).split('aria-current="step"').length - 1 === 1,
+      st + ' renders a band with exactly one current stage');
+  });
+});
+
+// ─── 1c. setStage — the seam a surface that can MOVE has to call ─────────────
+
+tester.group('PrepSteps — setStage re-states a band already on the page', (t) => {
+  // A DOM stand-in carrying just what setStage touches. `outerHTML` is the swap
+  // path; `parentNode.innerHTML` is the fallback for anything without it.
+  function fakeBand(id, stage) {
+    return {
+      id: id,
+      _stage: stage,
+      _swapped: null,
+      get outerHTML() { return this._swapped; },
+      set outerHTML(v) { this._swapped = v; },
+      getAttribute(name) { return name === 'data-prep-stage' ? this._stage : null; },
+    };
+  }
+
+  t.assertEq(typeof PS.setStage, 'function', 'setStage is published');
+  const band = fakeBand('at-prep-steps', 'brief');
+  t.assertEq(PS.setStage(band, 'ontrail'), true, 'a band on the page is re-stated');
+  t.assert(band._swapped !== null && band._swapped.indexOf('data-prep-stage="ontrail"') !== -1,
+    'and the replacement markup states the new stage (got ' + band._swapped + ')');
+  t.assert(band._swapped.indexOf('id="at-prep-steps"') !== -1,
+    'keeping the id the surface already gave it');
+  t.assertEq(band._swapped.split('aria-current="step"').length - 1, 1,
+    'exactly one current stage after the swap');
+
+  // Idempotent: this runs on every sync, so an unchanged stage must not churn
+  // the DOM.
+  const same = fakeBand('at-prep-steps', 'ontrail');
+  PS.setStage(same, 'ontrail');
+  t.assertEq(same._swapped, null, 're-stating the stage already on screen is a no-op');
+
+  // Refusals: an unknown stage cannot render a band, and no element is no band.
+  const bad = fakeBand('at-prep-steps', 'brief');
+  t.assertEq(PS.setStage(bad, 'briefing'), false, 'an unknown stage is refused');
+  t.assertEq(bad._swapped, null, 'and the band on screen is left alone');
+  t.assertEq(PS.setStage(null, 'wrap'), false, 'no element is a no-op, not a throw');
 });
 
 // ─── 2. The band is a list, not a text run ──────────────────────────────────
@@ -103,11 +190,11 @@ tester.group('PrepSteps — the band is exposed as a named list', (t) => {
     && /data-i18n-aria-label="designer\.steps\.title"/.test(html),
     'the list has a NAME, and that name is translatable');
   const items = (html.match(/role="listitem"/g) || []).length;
-  t.assertEq(items, 3, 'every stage is a listitem');
+  t.assertEq(items, 4, 'every stage is a listitem');
   const nums = (html.match(/class="prep-num" aria-hidden="true"/g) || []).length;
-  t.assertEq(nums, 3, 'the ordinal numbers stay decoration (aria-hidden)');
-  t.assertEq((html.match(/aria-hidden="true">\u2192</g) || []).length, 2,
-    'the → separators are decoration too');
+  t.assertEq(nums, 4, 'the ordinal numbers stay decoration (aria-hidden)');
+  t.assertEq((html.match(/aria-hidden="true">\u2192</g) || []).length, 3,
+    'the → separators are decoration too (one fewer than the steps)');
   t.assertEq(PS.html('brief').indexOf('id="prep-steps"') !== -1, true,
     'a default id exists for a caller that passes none');
 });
@@ -138,11 +225,23 @@ tester.group('PrepSteps — current stage is semantic and done is not colour-onl
   t.assertEq((designer.match(/data-i18n="designer\.steps\.done"/g) || []).length, 1,
     'the sr-only word appears once per completed stage');
 
-  const at = PS.html(PS.ACTIVE_TRIP_STAGE, { id: 'at-prep-steps' });
-  t.assertEq((at.match(/class="prep-step done"/g) || []).length, 2,
-    'the Active Trip has Plan AND Brief complete');
-  t.assertEq((at.match(/class="prep-mark"/g) || []).length, 2, 'both wear the ✓');
-  t.assertEq(currentLabel(at), 'Depart', 'and Depart is the current stage there');
+  // The Active Trip states whatever stage its trip state says — the whole point
+  // of the derived stage. Three states, three bands: each has exactly one
+  // current stage and the right number of completed steps behind it.
+  [['pre-deploy', 'Brief', 1], ['active', 'On Trail', 2], ['complete', 'Wrap', 3]]
+    .forEach(([tripState, label, done]) => {
+      const band = PS.html(PS.stageForTripState(tripState), { id: 'at-prep-steps' });
+      t.assertEq((band.match(/class="prep-step done"/g) || []).length, done,
+        tripState + ' trip: ' + done + ' completed stage(s)');
+      t.assertEq((band.match(/class="prep-mark"/g) || []).length, done,
+        tripState + ' trip: each completed stage wears the visible tick');
+      t.assertEq((band.match(/data-i18n="designer\.steps\.done"/g) || []).length, done,
+        tripState + ' trip: each completed stage carries the sr-only word');
+      t.assertEq(currentLabel(band), label,
+        tripState + ' trip: the current stage is ' + label);
+      t.assertEq(band.split('aria-current="step"').length - 1, 1,
+        tripState + ' trip: exactly one current stage');
+    });
 
   const start = PS.html('plan');
   t.assertEq((start.match(/class="prep-step done"/g) || []).length, 0,
@@ -162,10 +261,12 @@ tester.group('PrepSteps — current stage is semantic and done is not colour-onl
 
   // Every band states which stage it rendered: that attribute is how a surface
   // refresh knows whether what is on screen is still the current answer.
-  for (const stage of ['plan', 'brief', 'depart']) {
+  for (const stage of ['plan', 'brief', 'ontrail', 'wrap']) {
     t.assert(new RegExp('data-prep-stage="' + stage + '"').test(PS.html(stage)),
       stage + ' is stamped on the band it renders');
   }
+  t.assertEq(PS.html('depart'), '',
+    'the retired "Depart" stage renders nothing — the old name cannot come back');
 
   // A stage the component does not know cannot render a band that claims one.
   t.assertEq(PS.html('briefing'), '', 'an unknown stage renders nothing (no false current)');
@@ -189,7 +290,7 @@ tester.group('PrepSteps — every hook it emits has EN + ES copy', (t) => {
   const keys = [];
   const re = /data-i18n(?:-aria-label)?="([^"]+)"/g;
   let m;
-  while ((m = re.exec(PS.html('depart', { id: 'x' }))) !== null) {
+  while ((m = re.exec(PS.html('wrap', { id: 'x' }))) !== null) {
     if (keys.indexOf(m[1]) === -1) keys.push(m[1]);
   }
   t.assert(keys.length >= 5, 'the band emits its label hooks (got ' + keys.length + ')');
@@ -236,8 +337,15 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
   const atBandAt = atSrc.indexOf('AT_PREP_STEPS_BAND +');
   const atBadgeAt = atSrc.indexOf('data-bind="at-hero-state-badge"');
   t.assert(atSrc.indexOf('AT_PREP_STEPS_BAND') !== -1
-    && atSrc.indexOf('window.TripPrepSteps.ACTIVE_TRIP_STAGE') !== -1,
-    'the Active Trip renders the same band for its own stage');
+    && atSrc.indexOf('TripPrepSteps.stageForTripState') !== -1,
+    'the Active Trip renders the same band, at the stage its trip state maps to');
+  t.assert(atSrc.indexOf('atRefreshPrepStepsBand') !== -1
+    && /atRefreshPrepStepsBand\(canvas\)/.test(atSrc),
+    'and RE-STATES it — the module-eval markup is a starting stage, not the answer');
+  t.assert(atSrc.indexOf('.at-canvas-title-group [data-prep-steps]') !== -1,
+    'scoped to the Active Trip\'s own title group, so it cannot re-state the designer\'s band');
+  t.assert(atSrc.indexOf('atDeriveTripState()') !== -1,
+    'the stage comes from the app\'s real trip state, not a guess');
   t.assert(atGroupAt !== -1 && atTitleAt !== -1 && atBandAt !== -1 && atBadgeAt !== -1
     && atGroupAt < atTitleAt && atTitleAt < atBandAt && atBandAt < atBadgeAt,
     'and rides the head row in its title group, beside "Current Trip" and before the state badge');
@@ -250,6 +358,20 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
   const designerHtml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'TripDesignerView.html'), 'utf8');
   t.assert(/\.prep-steps \{/.test(sharedCss) && /\.prep-step\[aria-current="step"\]/.test(sharedCss),
     'the shared sheet styles the band, and keys the current stage off aria-current');
+  // FOUR stages have to fit a phone. Measured on the served app: the band is
+  // 324px at four steps, against a 303px head group at 375px and 248px at
+  // 320px — it overflowed its container and gave the head a horizontal
+  // scrollbar. The phone treatment drops the ORDINAL NUMBERS (aria-hidden
+  // decoration; the list position states the order and the ticks + arrows carry
+  // progress) and tightens the gap, which brings it to 222px. Every LABEL stays:
+  // a stage the reader cannot name is worse than a stage without a number.
+  const sharedPhone = /@media \(max-width: 420px\)[\s\S]{0,700}?\.prep-step \.prep-num \{\s*display: none;/.test(sharedCss);
+  t.assert(sharedPhone,
+    'below 420px the band drops its ordinal numbers — four stages do not fit a phone otherwise');
+  t.assert(/@media \(max-width: 420px\)[\s\S]{0,700}?\.prep-lbl\s*\{\s*display: none;/.test(sharedCss) === false,
+    '…but keeps every stage LABEL');
+  t.assert(/@media \(max-width: 420px\)[\s\S]{0,700}?\.prep-arw\s*\{\s*display: none;/.test(sharedCss) === false,
+    '…and keeps the separators, so order still reads');
   // On a head row the band must carry no bottom margin (it would add dead
   // height to the header) — that margin separated two stacked blocks and went
   // away with the stacked placement.
@@ -283,12 +405,12 @@ tester.group('PrepSteps — the band is found by its hook, not by a per-surface 
   // The hook is the component's own contract, so it is on EVERY band it renders
   // — that is what lets a surface's refresh find its band without knowing (or
   // depending on) which id that surface chose.
-  for (const stage of ['plan', 'brief', 'depart']) {
+  for (const stage of ['plan', 'brief', 'ontrail', 'wrap']) {
     t.assert(/<div class="prep-steps" data-prep-steps /.test(PS.html(stage, { id: 'whatever' })),
       'the ' + stage + ' band carries data-prep-steps');
   }
   t.assert(/class="prep-steps" data-prep-steps id="td-prep-steps"/.test(PS.html('brief', { id: 'td-prep-steps' }))
-    && /class="prep-steps" data-prep-steps id="at-prep-steps"/.test(PS.html('depart', { id: 'at-prep-steps' })),
+    && /class="prep-steps" data-prep-steps id="at-prep-steps"/.test(PS.html('wrap', { id: 'at-prep-steps' })),
     'the two surfaces keep their own ids — an id must stay unique per document');
 
   // …and the designer resolves its band through the hook, scoped to its own head

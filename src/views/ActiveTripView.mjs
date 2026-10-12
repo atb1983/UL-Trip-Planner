@@ -839,16 +839,21 @@ function _atIsOvernightTrip(draft) {
 // the SAME order as the Trip Designer's Where → What → Who → When sections.
 // The static mirror below keeps the sandbox/tests working when the
 // component isn't wired — syncChips hydrates by data-chip either way.
-// The journey band (Plan → Brief → Depart) — ONE owner: PrepSteps.mjs, the
-// same band the Trip Designer renders beside its own title. The Active Trip
-// IS step 3, so this surface states its own stage instead of copying a class
-// list (a copy is how the two surfaces disagreed before). Read here, at
-// module-eval, because this module is loaded AFTER the include block that
-// defines window.TripPrepSteps (same contract as the chip row below); a
-// sandbox without the component renders no band rather than a false one.
+// The journey band (Plan → Brief → On Trail → Wrap) — ONE owner: PrepSteps.mjs,
+// the same band the Trip Designer renders beside its own title.
+//
+// Built here at module-eval at the trip's FIRST stage, because this module is
+// loaded AFTER the include block that defines window.TripPrepSteps (same
+// contract as the chip row below); a sandbox without the component renders no
+// band rather than a false one. It is a STARTING stage, not the band's stage:
+// `atRefreshPrepStepsBand` re-states it from the real trip state on every sync,
+// because a trip that has not left is not on "On Trail" — the band used to be
+// frozen markup that said so forever.
 var AT_PREP_STEPS_BAND = (typeof window !== 'undefined' && window.TripPrepSteps
   && typeof window.TripPrepSteps.html === 'function')
-  ? window.TripPrepSteps.html(window.TripPrepSteps.ACTIVE_TRIP_STAGE, { id: 'at-prep-steps' })
+  ? window.TripPrepSteps.html(window.TripPrepSteps.stageForTripState
+    ? window.TripPrepSteps.stageForTripState('pre-deploy')
+    : 'brief', { id: 'at-prep-steps' })
   : '';
 
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
@@ -5516,7 +5521,11 @@ function atWireCanvasHead(canvas) {
   // the CURRENT trip state — called at mount AND from globalUpdateTripUI so
   // a mid-session deploy (pre-deploy → active) locks the badge without a
   // canvas re-mount. Re-applying on every UI sync is idempotent.
-  atSyncCanvasHeadLock(canvas);
+atSyncCanvasHeadLock(canvas);
+  // Journey band, same reason: the frozen module-eval markup states whatever
+  // stage the trip was in before this mount, so the first thing this canvas
+  // does is state the real one.
+  try { atRefreshPrepStepsBand(canvas); } catch (_) {}
   // ⚙️ Customize — reuses the dashboard's globalOpenDashboardCustomize
   // popover (generalized to resolve the ov-* grids in deployed mode).
   var custBtn = canvas.querySelector('#at-btn-customize');
@@ -7240,6 +7249,33 @@ function atHydrateStepperLegacy(canvas) {
   // Item 19: persist the tapped-step underline across hydrates (the loop
   // above rebuilds rm.className, wiping the .rm-step-tapped class).
   try { atApplyStepperTapHighlight(canvas); } catch (_) {}
+}
+
+// ── Journey band: state the stage the trip is REALLY at ────────────────
+// The band's vocabulary is Plan → Brief → On Trail → Wrap, and the mapping from
+// this app's three machine trip states lives with the band itself
+// (TripPrepSteps.stageForTripState) so no surface re-derives which name a state
+// wears. That re-derivation is how the band and the roadmap below came to
+// disagree — the band said "Depart" for what the roadmap called "On Trail", on
+// the same screen.
+//
+// `AT_PREP_STEPS_BAND` is frozen markup built at module-eval, so it states
+// whatever the trip state was then. This re-states it, and is idempotent, so it
+// belongs on the same sync that already re-derives the rest of the trip-scoped
+// chrome (the capsule, the roadmap, the deploy CTA) rather than on the one
+// transition that would have needed it.
+function atRefreshPrepStepsBand(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
+  if (!tp || typeof tp.setStage !== 'function' || typeof tp.stageForTripState !== 'function') return;
+  // Scoped to the Active Trip's own title group, the same reason the Trip
+  // Designer scopes to `.canvas-head-lead`: a shared band must never be
+  // re-stated through somebody else's container.
+  var band = canvas.querySelector('.at-canvas-title-group [data-prep-steps]');
+  if (!band) return;
+  var state = '';
+  try { state = atDeriveTripState(); } catch (_) { /* unprimed */ }
+  tp.setStage(band, tp.stageForTripState(state));
 }
 
 // ── Production three-phase roadmap hydration ────────────────────────
@@ -14597,6 +14633,10 @@ function globalUpdateTripUI(canvas) {
   // mid-session deploy (pre-deploy → active) closes the edit path without
   // waiting for a canvas re-mount. Idempotent.
   try { atSyncCanvasHeadLock(canvas); } catch (_) {}
+
+  // Journey band: the stage follows the same trip state the capsule, roadmap
+  // and CTA above/below already re-derive on every sync.
+  try { atRefreshPrepStepsBand(canvas); } catch (_) {}
 
   // Stepper.
   atHydrateStepper(canvas);

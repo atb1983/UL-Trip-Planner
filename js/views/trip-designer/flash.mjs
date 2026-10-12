@@ -85,7 +85,7 @@ globalThis.tdRefreshRequiredAttention = function tdRefreshRequiredAttention(canv
  */
 globalThis.tdRefreshPrepSteps = function tdRefreshPrepSteps(canvasEl, state) {
   var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
-  if (!tp || typeof tp.html !== 'function') return; // no component, no band
+  if (!tp || typeof tp.html !== 'function' || typeof tp.setStage !== 'function') return; // no component, no band
   // The band's LOOKUP hook is `data-prep-steps`, not its id: the id is
   // per-surface (`td-prep-steps` here, `at-prep-steps` on the Active Trip) and
   // an id is a document-unique name, not an identity — reaching for it here made
@@ -109,12 +109,12 @@ globalThis.tdRefreshPrepSteps = function tdRefreshPrepSteps(canvasEl, state) {
   if (!band) return;
   var ready = (typeof tdAllRequiredComplete === 'function') && tdAllRequiredComplete(state);
   var stage = ready ? tp.DESIGNER_STAGE : tp.DESIGNER_STAGE_INCOMPLETE;
-  if (band.getAttribute && band.getAttribute('data-prep-stage') === stage) return;
-  var next = tdPrepStepsBandHtml(stage);
-  if (!next) return;
-  // Swap the element: the component owns the whole band's markup, so the
-  // refresh hands it back rather than editing the three steps in place.
-  band.outerHTML = next;
+  // The swap is the COMPONENT's, not this file's: `setStage` owns how a band on
+  // the page is re-stated and is a no-op when the stage is already right (this
+  // runs on every field edit). The Active Trip calls the same function, so both
+  // surfaces state a stage the one way — which is the point, since two private
+  // swaps over one shared band is how they drifted.
+  tp.setStage(band, stage);
 };
 
 globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {

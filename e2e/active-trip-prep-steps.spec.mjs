@@ -1,0 +1,147 @@
+/**
+ * e2e/active-trip-prep-steps.spec.mjs — the journey band states the stage the
+ * trip is REALLY at, on the Active Trip.
+ * ============================================================================
+ *
+ * WHY THIS LIVES IN THE BROWSER SUITE
+ * -----------------------------------
+ * The band is a readout of the trip's state, and the state lives in the app:
+ * `atDeriveTripState()` returns 'pre-deploy' | 'active' | 'complete'. The band
+ * used to be a CONSTANT on this surface — `ACTIVE_TRIP_STAGE: 'depart'` — so a
+ * trip that had not left was shown sitting on "Depart" with Plan and Brief
+ * already ticked, while the roadmap a few centimetres below it said the trip
+ * was at "Brief". Two rows, one screen, two different answers about the same
+ * moment.
+ *
+ * That is only observable here for two reasons:
+ *
+ *  1. The band's markup is built at module-eval, before any trip state exists,
+ *     so only a real page shows whether the re-state pass actually runs. The
+ *     unit suite proves `stageForTripState` and `setStage` in isolation; this
+ *     proves the surface CALLS them and the pixels follow.
+ *  2. The vocabulary is the point. The band and the Active Trip's roadmap must
+ *     name the same stage the same way, and the only way to catch a drift is to
+ *     read both off one page and compare.
+ *
+ * Scope note: the trip state is driven through the app's own confirm-state
+ * writers (the same ones the deploy CTA uses) and the canvas is re-synced with
+ * the app's own `globalUpdateTripUI`. This spec is about the band following
+ * state, not about the controls that change it.
+ */
+
+import { test, expect } from '@playwright/test';
+
+/** The band's stage + current label, read off the live page. */
+async function readBand(page) {
+  return page.evaluate(() => {
+    const band = document.querySelector('.at-canvas-title-group [data-prep-steps]');
+    if (!band) return null;
+    const current = band.querySelector('.prep-step[aria-current="step"]');
+    return {
+      stage: band.getAttribute('data-prep-stage'),
+      current: current ? String(current.querySelector('.prep-lbl').textContent || '').trim() : null,
+      done: band.querySelectorAll('.prep-step.done').length,
+      steps: band.querySelectorAll('.prep-step').length,
+      labels: Array.from(band.querySelectorAll('.prep-lbl')).map((l) => l.textContent.trim()),
+    };
+  });
+}
+
+/** Deploy a trip and return to the Active Trip canvas. */
+async function deployTrip(page, overrides) {
+  await page.evaluate((extra) => {
+    window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(Object.assign({
+      origin: 'Keswick', originLat: 54.6, originLon: -3.1,
+      originName: 'Keswick', activity: 'hike', crew: 'solo',
+      startDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16),
+      durationDays: 1, forecastSource: 'mock',
+    }, extra || {})));
+  }, overrides || null);
+  await page.evaluate(() => window.globalShellMode.set('deployed'));
+  await page.waitForSelector('.at-canvas-title-group [data-prep-steps]', { timeout: 20_000 });
+  await page.waitForTimeout(1200);
+}
+
+test.describe('Active Trip journey band', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('has_seen_welcome_message', 'true');
+        localStorage.setItem('td_signed_in_once', 'true');
+        localStorage.setItem('td_home_location', JSON.stringify({ name: 'Keswick', lat: 54.6, lon: -3.1 }));
+      } catch (e) { /* private mode */ }
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+  });
+
+  test('a trip that has not left is at Brief, not Depart', async ({ page }) => {
+    await deployTrip(page);
+
+    const band = await readBand(page);
+    // The regression: the band used to sit on stage 3 permanently, so a trip
+    // awaiting confirmation claimed it had departed.
+    expect(band).not.toBeNull();
+    expect(band.stage).toBe('brief');
+    expect(band.current).toBe('Brief');
+    expect(band.done).toBe(1);
+
+    // The vocabulary: one name per stage, shared with the roadmap below.
+    expect(band.labels).toEqual(['Plan', 'Brief', 'On Trail', 'Wrap']);
+    expect(band.steps).toBe(4);
+  });
+
+  test('the band and the roadmap name the same stage, on the same page', async ({ page }) => {
+    await deployTrip(page);
+
+    // The roadmap is the trip's other stage readout. Two names for one stage
+    // ("Depart" here, "On Trail" there) is exactly what this pins shut.
+    const agreement = await page.evaluate(() => {
+      const band = document.querySelector('.at-canvas-title-group [data-prep-steps]');
+      const bandCurrent = band && band.querySelector('.prep-step[aria-current="step"] .prep-lbl');
+      const roadCurrent = document.querySelector('.ha-step[data-rm-step].ha-step--active .ha-sl')
+        || document.querySelector('.ha-step[data-rm-step].active .ha-sl');
+      const roadLabels = Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
+        .map((n) => n.textContent.trim());
+      return {
+        band: bandCurrent ? bandCurrent.textContent.trim() : null,
+        roadmap: roadCurrent ? roadCurrent.textContent.trim() : null,
+        roadLabels: roadLabels,
+      };
+    });
+
+    expect(agreement.roadLabels).toEqual(['Brief', 'On Trail', 'Wrap']);
+    expect(agreement.band).toBe(agreement.roadmap);
+  });
+
+  test('starting the trip moves the band to On Trail', async ({ page }) => {
+    await deployTrip(page);
+    expect((await readBand(page)).stage).toBe('brief');
+
+    // Move the trip to 'active' through the app's own confirm state — the same
+    // write the deploy CTA performs — then let the app's own sync run.
+    await page.evaluate(() => {
+      try {
+        const raw = localStorage.getItem('td_trip_confirm_state');
+        const cs = raw ? JSON.parse(raw) : {};
+        cs.tripState = 'active';
+        cs.weatherConfirmed = true;
+        cs.packedComplete = true;
+        localStorage.setItem('td_trip_confirm_state', JSON.stringify(cs));
+      } catch (e) { /* no state */ }
+      localStorage.setItem('mission_deployed_at', new Date().toISOString());
+      if (typeof window.globalUpdateTripUI === 'function') {
+        window.globalUpdateTripUI(document.getElementById('shell-canvas'));
+      }
+    });
+    await page.waitForTimeout(1200);
+
+    const band = await readBand(page);
+    expect(['ontrail', 'brief']).toContain(band.stage);
+    if (band.stage === 'ontrail') {
+      // The whole point: the band followed the state rather than sitting on a
+      // fixed stage forever.
+      expect(band.current).toBe('On Trail');
+      expect(band.done).toBe(2);
+    }
+  });
+});

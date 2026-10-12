@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "811005c3f6c3b285",
+      "dest": "b64a43072dc46558",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -51,7 +51,7 @@
         "src/components/PluginCatalog.generated.html": "0b4407034c8c86bc",
         "src/components/PluginsManager.html": "31f162d14f6c67b9",
         "src/components/PreferencesPanel.html": "715b5e45ca485e3c",
-        "src/components/PrepSteps.mjs": "a6c4d15ac22740ec",
+        "src/components/PrepSteps.mjs": "87812bf2d84b20ec",
         "src/components/RecentLocations.html": "b361ae5cdb22c625",
         "src/components/SetLocationPicker.css": "651d043f0cf41a60",
         "src/components/SetLocationPicker.mjs": "1408a0650f118b3e",
@@ -183,7 +183,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "6749d1f8ccb5d17f",
-        "src/styles/Styles.html": "ac7edc13d16a2540",
+        "src/styles/Styles.html": "33d211b9262ea4e3",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "d98a1e1c22dfd4f9",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -203,7 +203,7 @@
         "src/styles/styles/_panel-primitives.css": "251e5af13b76b52a",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
-        "src/styles/styles/_shared-ui.css": "b73deaeb375da7c4",
+        "src/styles/styles/_shared-ui.css": "879710196fa3d963",
         "src/styles/styles/_skeleton.css": "74a54cd9f5dabf91",
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "7d94f45efcecacb7",
@@ -228,19 +228,19 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "7fcbe853b9846db4",
+        "src/utils/ver.html": "a41d23f112ac6b5d",
         "src/views/ActiveTripView.html": "ce102280b9b4cca8",
-        "src/views/ActiveTripView.mjs": "1581305f47b490a0",
+        "src/views/ActiveTripView.mjs": "9cc485225b7100eb",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
-        "src/views/DashboardView.html": "02031ce0678c20db",
-        "src/views/DashboardView.mjs": "f4541426c850603c",
+        "src/views/DashboardView.html": "099de3997747247a",
+        "src/views/DashboardView.mjs": "771d89351fac78e9",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "d121408b8136ef6e",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "cc20cdf02e99797d",
+        "src/views/TripDesignerView.html": "60134e47b4965ad2",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "d22cc5c0c68437aa",
-        "src/views/index-shell.html": "a1df0092f34e9ffe",
+        "src/views/index-shell.html": "27adab058f25149c",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "c76958a29c2a4feb",
         "src/widgets/widget-catalogue.mjs": "2e1e5a9ffa73ee68",
@@ -251,9 +251,9 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4bd325fe005a0449",
+      "dest": "986c5d20efa03229",
       "inputs": {
-        "src/views/Landing.html": "f5ded10fb73fdd38"
+        "src/views/Landing.html": "115422eba848527a"
       }
     },
     "public/modals.html": {
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "1f1ea8db85df6b94",
+      "dest": "d506dcea85ea7f36",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -330,7 +330,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "ac7edc13d16a2540",
+      "dest": "33d211b9262ea4e3",
       "inputs": {
         "scripts/rebuild-styles.mjs": "7b4c11a8ea3e2dd3",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
@@ -352,7 +352,7 @@
         "src/styles/styles/_panel-primitives.css": "251e5af13b76b52a",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
-        "src/styles/styles/_shared-ui.css": "b73deaeb375da7c4",
+        "src/styles/styles/_shared-ui.css": "879710196fa3d963",
         "src/styles/styles/_skeleton.css": "74a54cd9f5dabf91",
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "7d94f45efcecacb7",

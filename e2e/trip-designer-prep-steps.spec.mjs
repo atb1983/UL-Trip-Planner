@@ -73,7 +73,7 @@ test.describe('Trip Designer journey band', () => {
 
     // (a) A fresh plan is NOT complete: Plan is the stage, nothing is green.
     const fresh = await readBand();
-    expect(fresh.labels).toEqual(['Plan', 'Brief', 'Depart']);
+    expect(fresh.labels).toEqual(['Plan', 'Brief', 'On Trail', 'Wrap']);
     expect(fresh.ctaDisabled).toBe(true);
     expect(fresh.stage).toBe('plan');
     expect(fresh.current).toBe('Plan');
@@ -112,6 +112,30 @@ test.describe('Trip Designer journey band', () => {
     // a swap that left the old element behind would double the band.
     expect(ready.hookCount).toBe(1);
     expect(ready.hasHook).toBe(true);
+
+    // (c2) FOUR stages fit a phone. The band is 324px at desktop against a
+    //      303px head group at 375px, so the phone treatment drops the ordinal
+    //      numbers (222px) — the labels and separators stay, so the stage names
+    //      still read. Only a real layout can catch this; a unit test measures
+    //      no pixels.
+    for (const width of [1280, 768, 375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(250);
+      const fit = await page.evaluate(() => {
+        const head = document.querySelector('.canvas-head');
+        const lead = document.querySelector('.canvas-head-lead');
+        const band = document.querySelector('.canvas-head-lead [data-prep-steps]');
+        return {
+          band: Math.round(band.getBoundingClientRect().width),
+          overflowsLead: band.getBoundingClientRect().right > lead.getBoundingClientRect().right + 1,
+          horizOverflow: head.scrollWidth > head.clientWidth + 1,
+        };
+      });
+      expect(fit.horizOverflow, `head does not scroll sideways at ${width}px`).toBe(false);
+      expect(fit.overflowsLead, `band fits its head group at ${width}px (got ${fit.band}px)`).toBe(false);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(250);
 
     // (c) …and it is not one-way: an unanswered required field puts the trip
     //     back at Plan, with no green step to claim otherwise.
