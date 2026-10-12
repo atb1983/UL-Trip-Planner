@@ -756,16 +756,17 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   // payload anchors a ± range and the seasonal sample covers the last-resort
   // case, so the line never reads "—". Returns null for single-day trips.
   //
-  // That refusal is NOT the same decision as the scope strip's: the strip keeps
-  // NOW and TRIP on a one-day trip (user request: "if it's a daytrip we still
-  // need to show the NOW and TRIP tabs"), while this aggregate stays multi-day
-  // so a one-day trip's banner keeps stating the SINGLE live reading rather than
-  // a day range — the app's tested contract, 20+ assertions, and what the user
-  // sees as "today's weather". The two tabs are still distinct on a one-day trip:
-  // NOW is the current observation, TRIP the trip's window, and they differ in
-  // the caption, the wind/rain tiles and the hazard list even where the headline
-  // temperature coincides. Making them differ in THAT number too would be a
-  /// product change nobody asked for.
+  // That refusal is this function's own scope, not a ruling on every surface:
+  // it answers the MULTI-day window summary, from each day's own
+  // actualLow/High, and one calendar day has no multi-day summary to give. The
+  // strip keeps NOW and TRIP on a one-day trip (user request: "if it's a daytrip
+  // we still need to show the NOW and TRIP tabs"), and the TRIP scope's window
+  // range for a trip that does NOT cross midnight is built from that window's
+  // own hourly slots instead (WeatherHazards.aggregateSubDayWeather, read in
+  // inspector.mjs) — so TRIP states a low→high range at every trip length while
+  // NOW stays the live current reading. The tabs stay distinct either way: they
+  // differ in the caption, the wind/rain tiles and the hazard list even where
+  // the headline temperature range coincides.
   if (!state || !state.startDate) return null;
   // The trip's CALENDAR span, from the shared resolver — NOT ceil(durationDays).
   // A 23:33 → 08:25 overnight is durationDays ≈ 0.37, so the old read answered

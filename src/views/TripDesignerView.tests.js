@@ -11108,6 +11108,100 @@ async function runTests() {
       'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
+  // User report: clicking TRIP on a NON-OVERNIGHT trip showed ONE temperature
+  // while a multi-day trip showed a low→high range — the same chip answering a
+  // different question depending on the trip's length. The TRIP scope now states
+  // the trip WINDOW's coldest→warmest at every length: the multi-day window from
+  // its day summaries, a same-calendar-day trip from the hourly slots inside its
+  // own window. Covered here: the range for a 2h window, the window (not the
+  // day) being what is summarised, NOW keeping a single live reading, and the
+  // two cases where NO range may be invented (no hourly coverage; a flat window)
+  // — where the card falls back to the single reading instead of borrowing the
+  // whole day's spread for a two-hour trip.
+  await tester.group('Conditions Preview: TRIP states the window range on a non-overnight trip', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    // The app shell loads WeatherHazards app-wide (index-shell); the sub-day
+    // window range is built from its aggregateSubDayWeather, so the sandbox
+    // needs the same module or the path under test would silently not run.
+    vm.runInContext(stripEsm(fs.readFileSync(
+      path.join(__dirname, '../services/WeatherHazards.mjs'), 'utf8')), sb.sandbox);
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const p = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+    const refresh = function () { sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st); };
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T'
+        + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
+    const hour = function (ms, temp) {
+      const d = new Date(ms);
+      return { time: String(d.getHours()).padStart(2, '0') + ':00', dt: Math.floor(ms / 1000),
+        slot: { temp: temp, rain: 0, wind: 5, condition: 'Clear' } };
+    };
+
+    // The reported shape: a 2h trip today, 18:01 → 20:25 (the user's own range).
+    const start = new Date();
+    start.setHours(18, 1, 0, 0);
+    const t0 = start.getTime();
+    st.origin = 'Mock City';
+    st.durationSource = '';
+    st.startDate = isoOf(t0);
+    st.durationDays = 0.1; // ~2.4h, SAME calendar day — no overnight
+    sb.sandbox.window.__tdForecastOrigin = undefined; // no loc gate → hasForLoc
+
+    // In-window hours span 12 → 19°C, and a 23:00 slot (OUT of the window) sits
+    // at 30°C: the summary must come from the window, not the whole day.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 15,
+      days: [{ dt: Math.floor(t0 / 1000), actualLow: 8, actualHigh: 28,
+        hourly: [hour(t0, 12), hour(t0 + 3600000, 15), hour(t0 + 2 * 3600000, 19),
+          hour(t0 + 5 * 3600000, 30)] }],
+    };
+    t.assert(sb.sandbox.tdEnvCalendarDayCount(st) === 1,
+      'precondition: the trip is one calendar day (got ' + sb.sandbox.tdEnvCalendarDayCount(st) + ')');
+
+    // (a) TRIP (no day selected, not Now): the trip window's own low→high.
+    refresh();
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1 && !sb.sandbox.tdEnvPreviewIsNow(st),
+      'precondition: the card is on the TRIP scope');
+    t.assert(p('env-temp-now') === '12–19°C',
+      'TRIP on a 2h trip: the banner states the WINDOW range (got ' + p('env-temp-now') + ')');
+
+    // (b) NOW is an observation: one value, never a window range.
+    sb.sandbox._tdEnvPreviewNow = true;
+    refresh();
+    t.assert(!/–/.test(p('env-temp-now')),
+      'NOW still states a single reading, no range (got ' + p('env-temp-now') + ')');
+    sb.sandbox._tdEnvPreviewNow = false;
+
+    // (c) No hourly coverage (a day summary only): the card states the single
+    //     reading rather than borrowing the DAY's 4–30°C spread for a 2h trip.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 14,
+      days: [{ dt: Math.floor(t0 / 1000), actualLow: 4, actualHigh: 30 }],
+    };
+    refresh();
+    t.assert(p('env-temp-now') === '14°C',
+      'a window with no hourly coverage states the single reading, never the day range (got '
+        + p('env-temp-now') + ')');
+
+    // (d) A window that does not vary says so once — "16–16°C" is noise.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 16,
+      days: [{ dt: Math.floor(t0 / 1000), actualLow: 9, actualHigh: 27,
+        hourly: [hour(t0, 16), hour(t0 + 3600000, 16), hour(t0 + 2 * 3600000, 16)] }],
+    };
+    refresh();
+    t.assert(p('env-temp-now') === '16°C',
+      'a flat window prints one value, not a 16–16 range (got ' + p('env-temp-now') + ')');
+  });
+
   // The trip's LENGTH is one fact with three readers: how many day chips the
   // strip renders, which day indices are valid, and whether the card
   // summarises a window at all. It was read two ways — ceil(durationDays) in
