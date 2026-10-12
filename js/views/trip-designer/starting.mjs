@@ -278,6 +278,27 @@ globalThis.tdApplyStartISO = function tdApplyStartISO(canvasEl, iso) {
   tdHideRecommendedTip(canvasEl);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
+  // The Conditions card STATES the trip's own window: its range line, its
+  // recommended start/return pills, its day strip, its hazards and its score are
+  // all derived from `startDate` — so the card is a readout of the very value
+  // this seam just changed.
+  //
+  // It was refreshed only through `tdScheduleInspectorRefresh`, which is
+  // debounced (250ms) and re-armed by every other caller, so the pass could be
+  // pushed out indefinitely. The user was left looking at the card that had
+  // just told them to apply the new time while it still described the old one:
+  // the compare dialog named the new departure and the range line right above it
+  // still read the previous evening (user report: "check the start time and
+  // date it says here … but this is my real active trip window range").
+  //
+  // An apply is a deliberate whole-value change, not a keystroke — the debounce
+  // exists to withhold this cost from typing, so it is exactly the case that
+  // should skip it. The debounced pass still runs afterwards and still owns the
+  // things it owns (forecast re-fetch, trip summary sentence, map), so nothing
+  // it does is skipped, only this card's own window moves now.
+  if (typeof tdRefreshEnvironmentPreview === 'function') {
+    try { tdRefreshEnvironmentPreview(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
   tdScheduleInspectorRefresh(canvasEl);
   // THIS is the choke point every start-window change goes through — the WHEN
   // chips (SOON / TODAY / TOMORROW / +2d / 🛡️ Recommended), the range-picker

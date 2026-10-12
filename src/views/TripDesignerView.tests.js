@@ -230,7 +230,13 @@ function buildMockCanvas() {
     _attrs: {},
     _nodeCache: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); },
+    // Assigning innerHTML REPLACES the element's children, so the mock's
+    // append-only `_children` list has to be cleared with it. Without this a
+    // renderer that clears a container first (`strip.innerHTML = ''`) left the
+    // mock counting the PREVIOUS render's chips on top of the new ones — the
+    // counts then measured how many times a surface had been re-rendered rather
+    // than what it rendered.
+    set innerHTML(v) { this._innerHTML = String(v); this._children = []; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
@@ -507,7 +513,12 @@ function makeMockNode(canvas, fingerprint) {
       if (closeTagIdx === -1) return '';
       return html.substring(tagEndIdx + 1, closeTagIdx);
     },
-    set innerHTML(v) { this._patchText(v); },
+    // Assigning innerHTML replaces the node's children, so the append-only
+    // `_children` list is cleared first — same reason as `firstChild` /
+    // `removeChild` above. A renderer that clears a container before rebuilding
+    // it (`strip.innerHTML = ''`) otherwise left the mock counting the previous
+    // render's chips on top of the new ones.
+    set innerHTML(v) { this._children = []; this._patchText(v); },
     // Swapping a whole element. The designer re-renders the journey band this
     // way when the trip's readiness changes, because the component (PrepSteps)
     // owns the band's markup — editing three steps in place would be a second
@@ -2470,11 +2481,20 @@ async function runTests() {
     //     RESTORED start (a stale saved fraction must not survive), and a
     //     legacy length is passed through untouched.
     st.startDate = FUTURE_START;
-    const applied = sb.sandbox.tdRestoreDuration(sb.canvas, { durationSource: 'overnight' }, 0.4);
+    // The stale fraction to restore is DERIVED, not hardcoded. `FUTURE_START` is
+    // `Date.now() + 90 days`, so the measured fraction moves with the wall clock;
+    // a literal like 0.4 collided with the real answer for part of every day and
+    // the `!==` half of the assertion below failed on a timer rather than on a
+    // defect. Nudging it off the measured value keeps the assertion's meaning
+    // (a stale saved fraction must not survive) and makes it deterministic.
+    const measuredOvernight = sb.sandbox.tdOvernightDays(st);
+    const staleFraction = Math.round((measuredOvernight + 0.13) * 100) / 100;
+    const applied = sb.sandbox.tdRestoreDuration(sb.canvas, { durationSource: 'overnight' }, staleFraction);
     t.assert(st.durationSource === 'overnight',
       'tdRestoreDuration sets the shape (got ' + st.durationSource + ')');
-    t.assert(Math.abs(applied - sb.sandbox.tdOvernightDays(st)) < 0.001 && applied !== 0.4,
-      'the overnight length is re-measured from the restored start (got ' + applied + ')');
+    t.assert(Math.abs(applied - measuredOvernight) < 0.001 && applied !== staleFraction,
+      'the overnight length is re-measured from the restored start, not passed through '
+      + '(restored ' + staleFraction + ' → applied ' + applied + ', measured ' + measuredOvernight + ')');
     const legacyLen = sb.sandbox.tdRestoreDuration(sb.canvas, { durationDays: 2 }, 2);
     t.assert(legacyLen === 2 && st.durationSource === '',
       'a legacy draft keeps its length and clears the shape (got ' + legacyLen + '/' + st.durationSource + ')');
@@ -6807,6 +6827,32 @@ async function runTests() {
       'the patch leaves the rest of the deployed trip alone');
     t.assert(deployedAfterDepart.startTime === '',
       'the deployed startTime default is untouched — consumers test it for truthiness');
+
+    // …and the CARD the user is looking at states the new window on the spot.
+    // Its range line, its pills, its hazards and its score all derive from
+    // `startDate`, so a card that still reads the previous window is telling the
+    // user their trip is not the trip the confirm dialog just agreed to — which
+    // is exactly how this looked: the dialog named the applied departure and the
+    // range line beside it still showed the old evening (user report). Asserted
+    // with NO wait: the refresh is synchronous, because an apply is a
+    // deliberate whole-value change and not a keystroke the debounce exists for.
+    // The old path reached the card only through the 250ms inspector debounce,
+    // which any other caller re-arms.
+    const rangeLine = () => {
+      const r = sb.canvas.querySelector('#td-env-range');
+      const read = (bind) => {
+        const el = r && r.querySelector('[data-bind="' + bind + '"]');
+        return el ? String(el.textContent) : '';
+      };
+      return read('env-range-start-day') + ' ' + read('env-range-start-time');
+    };
+    // Expected text, read through the card's OWN formatter — the range line is
+    // `tdFormatDate(start)` split on ', ', so asserting a hand-built date string
+    // here would only measure this test's idea of the format.
+    const [expDay, expClock] = String(sb.sandbox.tdFormatDate(recStartIso)).split(', ');
+    t.assert(rangeLine() === expDay + ' ' + expClock,
+      'the Conditions card range line states the applied start immediately, without '
+      + 'waiting for the debounced pass (got "' + rangeLine() + '", want "' + expDay + ' ' + expClock + '")');
 
     // (b) Arrive pill tap applies the return ISO (start + recommended
     //     duration) — the trip start moves to the recommended return.
