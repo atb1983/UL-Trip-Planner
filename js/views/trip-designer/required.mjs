@@ -107,9 +107,10 @@ globalThis.tdRequiredFieldLabel = function tdRequiredFieldLabel(field) {
 };
 
 /**
- * The display names of every required field still unfilled — so a surface can
- * NAME what is missing instead of only counting it (the sticky deploy bar's
- * hint: "2 of 5 required fields to go — missing: activity, crew").
+ * The outstanding required fields as PAIRS — `{ field, label }` — so a surface
+ * can NAME what is missing instead of only counting it (the deploy bar's hint:
+ * "2 of 5 required fields to go — missing: activity, crew") AND take the user
+ * to it (each name is a button that jumps to that field).
  *
  * Deliberately derived from the SAME pair the counter reads —
  * `tdGetActiveRequiredFields()` filtered by `tdFieldFilled()` — rather than
@@ -117,21 +118,34 @@ globalThis.tdRequiredFieldLabel = function tdRequiredFieldLabel(field) {
  * near-copies of the rule (flash.mjs vs this file), and a name list built from
  * the other copy could disagree with the number printed beside it (the exact
  * class of bug the required-field counter already suffered: a section badge
- * reading `✓ Set` under a counter reading `4/5`). One list in, one list out.
+ * reading `✓ Set` under a counter reading `4/5`). One list in, one list out —
+ * and the field key that names a chip is the same key that fills the row it
+ * lands on.
  *
- * plugin-disabled fields (crew / activity) are already gone from
- * `tdGetActiveRequiredFields()`, so they can never be named.
+ * Deduped by LABEL: a missing start date AND duration are two fields in one
+ * When section, and both are named (hiding one behind the section name would
+ * disagree with the count in front of it). plugin-disabled fields (crew /
+ * activity) are already gone from `tdGetActiveRequiredFields()`, so they can
+ * never be named.
  */
-globalThis.tdMissingRequiredFieldLabels = function tdMissingRequiredFieldLabels(state) {
+globalThis.tdMissingRequiredFieldEntries = function tdMissingRequiredFieldEntries(state) {
   if (!state) return [];
   var out = [];
+  var seen = {};
   var fields = tdGetActiveRequiredFields();
   for (var i = 0; i < fields.length; i++) {
     if (tdFieldFilled(state, fields[i])) continue;
     var label = tdRequiredFieldLabel(fields[i]);
-    if (label && out.indexOf(label) === -1) out.push(label);
+    if (!label || seen[label]) continue;
+    seen[label] = true;
+    out.push({ field: fields[i], label: label });
   }
   return out;
+};
+
+/** The labels alone — the projection surfaces that only print the names read. */
+globalThis.tdMissingRequiredFieldLabels = function tdMissingRequiredFieldLabels(state) {
+  return tdMissingRequiredFieldEntries(state).map(function (e) { return e.label; });
 };
 
 globalThis.tdRequiredComplete = function tdRequiredComplete(state) {
