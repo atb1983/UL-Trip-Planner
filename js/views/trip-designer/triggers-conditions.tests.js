@@ -1,0 +1,229 @@
+/**
+ * triggers-conditions.tests.js — the ✨ Triggers entries render as PILLS in the
+ * Details section's condition strip (#td-detail-conditions).
+ * ==========================================================================
+ *
+ * User request: "show them as pills, and add them to the id='td-detail-conditions'".
+ *
+ * The strip is the ONE place that answers "what is driving this trip?" while the
+ * trip is still being edited, so it must state the SAME rows the ✨ Triggers pop
+ * does — including the hazard counts, which `tdBuildTripTriggers` only counts
+ * from a risk list it is HANDED. The strip used to call the builder with
+ * `(state, null, null)`, so the "N high · M med hazards" row the pop shows was
+ * silently missing from the strip. What this file pins:
+ *
+ *   • the triggers render as `.td-fc-pill--trigger` pills (the canonical pill
+ *     component, not a second row-style list),
+ *   • every row the builder produces reaches the strip — the two surfaces are
+ *     one list, and the hazard row is present,
+ *   • labels are escaped (a custom activity name is user text, never markup),
+ *     in the visible label AND in the pill's title,
+ *   • the condition pills still render through `GearKit.triggerBadgesHtml`, and
+ *     a missing GearKit does not drop the trigger pills,
+ *   • an empty strip collapses (empty container) instead of rendering a box.
+ *
+ * The real modules are loaded (i18n.mjs → renderers.mjs → triggers.mjs, the same
+ * order index-shell.html uses), so this measures the shipped renderer and the
+ * shipped escaper rather than copies of their rules.
+ *
+ * Run: node js/views/trip-designer/triggers-conditions.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const DESIGNER_DIR = __dirname;
+
+let passed = 0;
+let failed = 0;
+function assert(cond, label) {
+  if (cond) { passed++; return; }
+  failed++;
+  console.log('  \u2717 ' + label);
+}
+
+function stripImports(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+default\s+/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+/** A started trip: the builder reports nothing until the trip exists. */
+function startedTrip() {
+  return {
+    activity: 'run',
+    intensity: 'high',
+    origin: 'Balloch, Scotland',
+    destination: 'Conic Hill',
+    durationDays: 1,
+    durationHours: 5,
+  };
+}
+
+function fakeStrip() {
+  return {
+    _html: '',
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = String(v); },
+    closest: function () { return null; },
+    querySelector: function () { return null; },
+  };
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const calls = { badgesHtml: [] };
+  const win = {
+    localStorage: { getItem: function () { return null; }, setItem: function () {} },
+    i18nDict: {},
+    GearKit: opts.gearKit
+      ? {
+        triggerBadgesHtml: function (badges, cls) {
+          calls.badgesHtml.push({ badges: badges, cls: cls });
+          return '<div class="td-fc-pill" data-test-condition-pill="1">Cold</div>';
+        },
+      }
+      : null,
+  };
+  win.window = win;
+  const canvas = { id: 'shell-canvas' };
+  const sandbox = {
+    console: console,
+    window: win,
+    globalThis: null,
+    document: { getElementById: function (id) { return id === 'shell-canvas' ? canvas : null; } },
+    Date: Date, Math: Math, JSON: JSON, isNaN: isNaN, isFinite: isFinite,
+    parseInt: parseInt, parseFloat: parseFloat,
+    String: String, Number: Number, Object: Object, Array: Array, Boolean: Boolean,
+    RegExp: RegExp, setTimeout: setTimeout, clearTimeout: clearTimeout,
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+
+  for (const file of ['i18n.mjs', 'renderers.mjs', 'triggers.mjs']) {
+    vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, file), 'utf8')), sandbox);
+  }
+  if (opts.risks) sandbox.tdEnvDeriveRisks = function () { return opts.risks; };
+  if (opts.activityLabel) sandbox.tdActivityChipLabel = function () { return opts.activityLabel; };
+  return { sandbox: sandbox, win: win, calls: calls };
+}
+
+function refresh(sb, state) {
+  const strip = fakeStrip();
+  const root = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? strip : null; } };
+  sb.tdRefreshDetailConditions(root, state);
+  return strip.innerHTML;
+}
+
+const MODULES_LOADED = (function () {
+  try {
+    const sb = buildSandbox({}).sandbox;
+    return typeof sb.tdRefreshDetailConditions === 'function'
+      && typeof sb.tdBuildTripTriggers === 'function'
+      && typeof sb.tdEscapeHtml === 'function';
+  } catch (e) {
+    console.log('  \u2717 modules failed to load: ' + (e && e.message));
+    return false;
+  }
+})();
+assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondition)');
+
+// ─── 1. The triggers render as PILLS inside #td-detail-conditions ──────────
+{
+  const risks = [{ severity: 'high' }, { severity: 'med' }, { severity: 'med' }];
+  const sb = buildSandbox({ risks: risks }).sandbox;
+  const state = startedTrip();
+  const html = refresh(sb, state);
+
+  const expected = sb.tdBuildTripTriggers(state, risks, null);
+  assert(expected.length > 0, 'precondition: the builder produces trigger rows');
+  const pillCount = (html.match(/class="td-fc-pill td-fc-pill--trigger"/g) || []).length;
+  assert(pillCount === expected.length,
+    'one pill per trigger row (' + pillCount + ' pills / ' + expected.length + ' rows)');
+
+  let missing = null;
+  for (const row of expected) {
+    if (html.indexOf(sb.tdEscapeHtml(row.label)) === -1) missing = row.label;
+  }
+  assert(missing === null, 'every row the builder produces reaches the strip (missing: ' + missing + ')');
+
+  // The hazard row is the parity fix: the strip now derives the same risk list
+  // the pop's open derives instead of passing null.
+  const hazards = expected.filter(function (r) { return /hazards/.test(r.label); });
+  assert(hazards.length === 1 && html.indexOf(sb.tdEscapeHtml(hazards[0].label)) !== -1,
+    'the hazard row is present (the strip derives its own risk list)');
+
+  assert(html.indexOf('td-trigger-detail-item') === -1 && html.indexOf('role="listitem"') === -1,
+    'no leftover row-style trigger list in the strip');
+  assert(html.indexOf('td-detail-triggers') === -1,
+    'no second (trigger-only) strip wrapper — one band of pills');
+
+  // The condition pills share the band (no GearKit here → the local pill set).
+  assert(html.indexOf('class="td-fc-pill"') !== -1,
+    'the condition pills render in the same band');
+}
+
+// ─── 2. Labels are TEXT, never markup ──────────────────────────────────────
+{
+  const nasty = '<img src=x onerror="alert(1)"> & \'quoted\'';
+  const sb = buildSandbox({ activityLabel: nasty }).sandbox;
+  const state = startedTrip();
+  const html = refresh(sb, state);
+  // The row label is the FORMATTED one (the builder wraps the activity name),
+  // so the title is compared against that exact string, escaped.
+  const row = sb.tdBuildTripTriggers(state, null, null)[0];
+
+  assert(html.indexOf('<img') === -1, 'an activity label cannot inject an element');
+  assert(html.indexOf('onerror="alert(1)"') === -1, 'no raw event-handler attribute survives');
+  assert(html.indexOf(sb.tdEscapeHtml(row.label)) !== -1, 'the label renders escaped');
+  assert(html.indexOf('title="' + sb.tdEscapeHtml(row.label) + '"') !== -1,
+    'the title attribute carries the SAME escaped label (a quote cannot truncate the tag)');
+}
+
+// ─── 3. GearKit renders the conditions; it never drops the triggers ────────
+{
+  const sb = buildSandbox({ gearKit: true, risks: [{ severity: 'med' }] });
+  const html = refresh(sb.sandbox, startedTrip());
+
+  assert(html.indexOf('data-test-condition-pill="1"') !== -1,
+    'the condition pills render through GearKit.triggerBadgesHtml');
+  assert(sb.calls.badgesHtml.length === 1 && sb.calls.badgesHtml[0].cls === 'td-fc',
+    "GearKit is asked to render with this surface's own pill prefix ('td-fc')");
+  assert(Array.isArray(sb.calls.badgesHtml[0].badges),
+    'and it is handed the pill set (never undefined)');
+  assert(html.indexOf('class="td-fc-pill td-fc-pill--trigger"') !== -1,
+    'the trigger pills still render when GearKit is loaded (GearKit owns the conditions, not the triggers)');
+}
+
+// ─── 4. An unstarted trip states no triggers; nothing to state → empty ─────
+{
+  const sb = buildSandbox({}).sandbox;
+  const html = refresh(sb, {});
+  assert(html.indexOf('td-fc-pill--trigger') === -1,
+    'a trip that does not exist yet states NO trigger pills');
+
+  // The strip's own empty handling, with the pill set controlled: no triggers
+  // and no condition pills → an EMPTY container, which is what makes the
+  // `#td-detail-conditions` box collapse through `.td-fc-strip:empty`.
+  sb.tdComputeDetailConditionPills = function () { return []; };
+  assert(refresh(sb, {}) === '', 'nothing to state → the container is emptied (no empty box)');
+}
+
+// ─── 5. Source: the strip derives risks and escapes through the one owner ──
+{
+  const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
+  const fn = src.slice(src.indexOf('globalThis.tdRefreshDetailConditions'));
+  assert(/typeof tdEscapeHtml === 'function'/.test(fn),
+    'the strip resolves tdEscapeHtml (renderers.mjs) as its escaper');
+  assert(/tdEnvDeriveRisks\(state, null\)/.test(fn),
+    'the strip derives its risk list from the designer seam (tdEnvDeriveRisks)');
+  assert(/tdBuildTripTriggers\(state, risks, _tdTriggersCanvasEl\(strip\)\)/.test(fn),
+    'and hands that list (plus the canvas) to the ONE trigger builder');
+}
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed === 0 ? 0 : 1);
