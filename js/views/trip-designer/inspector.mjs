@@ -1204,15 +1204,35 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // on screen. The ICON keeps its guard: no condition, no icon to derive.
     setText('env-cond', condTxt || '');
     if (condTxt) setText('env-cond-ico', tdEnvCondIcon(condTxt));
-    // Temperature (user requests): multi-day trips show the window lo–hi
-    // range (coldest low to warmest high) directly in the banner temp —
-    // the old #td-env-wx-range line was removed; single-day keeps the
-    // current/in-window temp. Color-graded by the warmest value.
+    // Temperature (user requests): the TRIP scope states the trip WINDOW's
+    // coldest low → warmest high in the banner temp, at EVERY trip length.
+    // A multi-day window takes it from the window aggregate (each day's
+    // actualLow/High); a NON-OVERNIGHT trip — one calendar day, hours of
+    // trip — takes it from its own in-window hourly slots, which is the same
+    // question asked of a shorter window. That second half was missing: a
+    // 2h trip clicked on TRIP showed ONE temperature while a 3-day trip
+    // showed a range, so the shorter window silently answered a different
+    // question (user report).
+    //
+    // The NOW scope keeps the live current reading — a current observation
+    // has no min/max — and a window whose payload carries no hourly slots
+    // falls back to the single reading rather than inventing a spread. A
+    // window that does not actually vary (rounded low === high) states the
+    // one value too: "18–18°C" is noise, not information.
+    // Color-graded by the warmest value.
+    var subDayTemps = (_isNowScope || !subDayAgg) ? null : subDayAgg;
+    var subDayLo = (subDayTemps && typeof subDayTemps.tempMin === 'number') ? Math.round(subDayTemps.tempMin) : null;
+    var subDayHi = (subDayTemps && typeof subDayTemps.tempMax === 'number') ? Math.round(subDayTemps.tempMax) : null;
+    var subDayRange = (subDayLo != null && subDayHi != null && subDayLo !== subDayHi)
+      ? subDayLo + '–' + subDayHi
+      : null;
     var dispTemp = (scopeAgg && scopeAgg.lo != null && scopeAgg.hi != null)
       ? scopeAgg.lo + '–' + scopeAgg.hi + '°C'
-      : (subDayAgg && subDayAgg.temp != null
-        ? Math.round(subDayAgg.temp) + '°C'
-        : Math.round(wxAll.temp) + '°C');
+      : (subDayRange
+        ? subDayRange + '°C'
+        : (subDayAgg && subDayAgg.temp != null
+          ? Math.round(subDayAgg.temp) + '°C'
+          : Math.round(wxAll.temp) + '°C'));
     setText('env-temp-now', dispTemp);
     setGrad('env-temp-now', 'temp', tempColor((scopeAgg && scopeAgg.hi != null)
       ? scopeAgg.hi
