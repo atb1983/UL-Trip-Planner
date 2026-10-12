@@ -1969,9 +1969,9 @@ if (typeof window !== 'undefined') {
   }
 })();// Dashboard canvas head removed — no standalone title row.
 
-// Layout: [ chip ] [ rail: All · category pills · ⚙ Customize ]. The chip and
-// the rail are the two children of the bar; everything the rail holds is what
-// the chip reveals (Customize included — user request).
+// Layout: [ chip ] [ rail: All · category pills ] [ ⚙ Customize ] — the chip
+// reveals the FILTER ROW only; Customize sits outside the rail and is
+// therefore always visible, collapsed or not.
 // The bar has an id of its OWN (canvas-filters-bar is shared with the Active
 // Trip canvas): every collapse helper below resolves this bar by id, so the
 // dashboard can never toggle the trip canvas' bar and vice versa.
@@ -2009,17 +2009,15 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="dashboard
   + '<span data-i18n="dashboard.canvas.filter.all">All</span> <span class="cat-count">0</span>'
   + '</button>'
   + '<span id="dw-cat-pills"></span>'
-  // Customize travels WITH the rail (user request: "include the customize
-  // button"): it is one more thing the chip reveals, so the collapsed bar is a
-  // single control rather than a chip plus a stray action sitting next to a
-  // collapsed group. It is NOT a filter pill — the delegated pill handler
-  // resolves `.pill[data-filter]`, so a click here can never change the active
-  // filter — and its own contract is untouched: the standard .ul-cta (UI-kit),
-  // id="dashboard-btn-customize" for globalUpdateCanvasTools() + the
-  // DashboardView.tests.js assertions, and only bar-spacing CSS in
-  // DashboardView.html (.canvas-tools .ul-cta).
-  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</span>'
+  // Customize stays OUT of the rail (user decision, after trying it inside):
+  // it is an ACTION, not a filter, and it was unreachable the moment the chip
+  // collapsed the row. It never changes the active filter — the delegated pill
+  // handler resolves `.pill[data-filter]` — and its contract is untouched: the
+  // standard .ul-cta (UI-kit), id="dashboard-btn-customize" for
+  // globalUpdateCanvasTools() + the DashboardView.tests.js assertions, and only
+  // bar-spacing CSS in DashboardView.html (.canvas-tools .ul-cta).
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div>'
   + '</div>';
 

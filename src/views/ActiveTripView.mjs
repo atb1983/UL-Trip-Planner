@@ -1616,19 +1616,19 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   + '<span data-i18n="dashboard.canvas.filter.all">All</span> <span class="cat-count">0</span>'
   + '</button>'
   + '<span id="at-cat-pills"></span>'
-  // Customize travels WITH the rail (dashboard parity, user request: "include
-  // the customize button"): it is one more thing the chip reveals, so the
-  // collapsed bar is a single control. It is NOT a filter pill — the delegated
-  // pill handler resolves `.pill[data-filter]`, so a click here can never
-  // change the active filter.
-  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</span>'
+  // Customize stays OUT of the rail (dashboard parity, user decision after
+  // trying it inside): it is an ACTION, not a filter, and it was unreachable
+  // the moment the chip collapsed the row. It never changes the active filter —
+  // the delegated pill handler resolves `.pill[data-filter]`.
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div>'
   + '</div>';
 
 // ── Collapsed filter bar (dashboard parity) ─────────────────────────────────
-// Layout: [ chip ] [ rail: All · category pills · ⚙ Customize ] — the chip
-// reveals everything the rail holds, Customize included.
+// Layout: [ chip ] [ rail: All · category pills ] [ ⚙ Customize ] — the chip
+// reveals the FILTER ROW only; Customize sits outside the rail and is
+// therefore always visible, collapsed or not, exactly as on the dashboard.
 // Same contract as DashboardView's chip, resolved by ID so the two views can
 // never toggle each other's bar. The preference is the SHARED
 // td_filtersBarExpanded flag on purpose: "I want the filter rail open" is one
