@@ -628,6 +628,9 @@
       "wirePreferenceHandlers",
       "wirePreferencesViewToggle"
     ],
+    "src/components/PrepSteps.mjs": [
+      "TripPrepSteps"
+    ],
     "src/components/RecentLocations.html": [
       "globalDeleteRecentLocation",
       "globalRenderRecentLocationsComponent"

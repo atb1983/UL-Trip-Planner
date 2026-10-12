@@ -839,6 +839,18 @@ function _atIsOvernightTrip(draft) {
 // the SAME order as the Trip Designer's Where → What → Who → When sections.
 // The static mirror below keeps the sandbox/tests working when the
 // component isn't wired — syncChips hydrates by data-chip either way.
+// The journey band (Plan → Brief → Depart) — ONE owner: PrepSteps.mjs, the
+// same band the Trip Designer renders beside its own title. The Active Trip
+// IS step 3, so this surface states its own stage instead of copying a class
+// list (a copy is how the two surfaces disagreed before). Read here, at
+// module-eval, because this module is loaded AFTER the include block that
+// defines window.TripPrepSteps (same contract as the chip row below); a
+// sandbox without the component renders no band rather than a false one.
+var AT_PREP_STEPS_BAND = (typeof window !== 'undefined' && window.TripPrepSteps
+  && typeof window.TripPrepSteps.html === 'function')
+  ? window.TripPrepSteps.html(window.TripPrepSteps.ACTIVE_TRIP_STAGE, { id: 'at-prep-steps' })
+  : '';
+
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
   ? window.TripSummaryChips.CHIP_TEMPLATE
   : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCCD</span><span class="trip-chip-txt"></span></span>'
@@ -1777,6 +1789,12 @@ var AT_CANVAS_TEMPLATE =
     // Hydrated by atHydrateHeroState — same bind.
     '<div class="at-canvas-title-group">' +
       '<h2 class="at-canvas-title">Current Trip</h2>' +
+      // The trip's stages ON THE HEAD ROW beside the title — the SAME band the
+      // Trip Designer renders (PrepSteps.mjs), with Depart current because this
+      // surface is where step 3 happens. The group is the head's flexible slot
+      // and wraps, so below the width where the band fits beside the title it
+      // drops under it on both surfaces alike.
+      AT_PREP_STEPS_BAND +
     '</div>' +
     '<span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>' +
   '</div>' +

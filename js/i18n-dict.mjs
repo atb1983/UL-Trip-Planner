@@ -5532,6 +5532,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.steps.depart': 'Depart',
     'designer.steps.plan': 'Plan',
     'designer.steps.prep': 'Brief',
+    // Journey band (PrepSteps.mjs): the list's own name, and the word that
+    // carries "done" for a screen reader beside the visible ✓.
+    'designer.steps.title': 'Trip preparation steps',
+    'designer.steps.done': 'completed',
     'designer.strip.origin': 'Origin set',
     'designer.what.title': 'What',
     'designer.when.pastStart': '⏰ Pick a start date and time in the future — a trip can\'t start in the past.',
@@ -11813,6 +11817,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.steps.depart': 'Salida',
     'designer.steps.plan': 'Plan',
     'designer.steps.prep': 'Informe',
+    'designer.steps.title': 'Pasos de preparación del viaje',
+    'designer.steps.done': 'completado',
     'designer.strip.origin': 'Origen fijado',
     'designer.what.title': 'Qué',
     'designer.when.pastStart': '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.',

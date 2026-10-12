@@ -83,8 +83,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 4px 4px 6px;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  }
+
+  /* Lead group (title · journey band) — the head's flexible slot, so the
+     surface's name and the trip's stages read as ONE statement and the tools
+     stay pinned right. Same shape as the Active Trip's .at-canvas-title-group,
+     and it WRAPS: below the width where the band fits beside the title, the
+     band drops under it (the picture the canvas had before the band moved
+     into the head) instead of squeezing the title or the tools. */
+  .canvas-head-lead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
   }
 
   .canvas-title {
@@ -96,17 +112,26 @@
     color: var(--text-secondary, #94a3b8);
     padding-left: 6px;
     margin: 0;
-    /* Flex-fill the header row (back button | title | tools) so the
-       text-align: left below is actually visible. As a shrink-to-fit
-       flex item the title box only spanned its content, and
-       justify-content: space-between centered it between the back
-       button and the tools — making text-align a no-op. flex: 1 makes
-       the box span the gap; the text then sits flush left after the
-       back button while the tools stay pinned right (matches the
-       Dashboard header, whose lone Overview title lands left). */
-    flex: 1;
+    /* Shrink-to-fit INSIDE the lead group: the group owns the flexible slot
+       now, so the title must not eat it — with flex: 1 here the journey band
+       beside it would be pushed against the tools instead of hugging the
+       title. min-width: 0 + text-align: left keep the text flush left after
+       the back button (the reason the old standalone title was flex: 1 at
+       all), and the Dashboard header — whose lone Overview title lands left
+       with no group — reads the same. */
+    flex: 0 0 auto;
     min-width: 0;
     text-align: left;
+  }
+  /* Narrow rows: the head wraps and the lead group takes its OWN line, so the
+     journey band gets the full width instead of overflowing a squeezed group
+     (measured at 375px: the group is ~200px against a 240px band, which spilled
+     41px past the head's right edge). Above this width the band sits beside the
+     title; below it, under it — the same fallback the Active Trip's title
+     group takes, so the two surfaces reflow alike. */
+  @media (max-width: 640px) {
+    .canvas-head { flex-wrap: wrap; }
+    .canvas-head-lead { flex-basis: 100%; }
   }
   /* ── Environment preview card (.td-canvas-env-card) ─────────────── */
   .td-canvas-env-card {
@@ -6279,65 +6304,11 @@
     border: 0;
   }
 
-  /* ── Pre-flight breadcrumbs above the Trip Summary card (Task 1) ──
-     Compact Plan → Brief → Depart indicator. Reads like a quiet
-     progress strip; the active (next) step gets the accent wash. */
-  .td-prep-steps {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 10px;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
-    color: var(--td-text-tertiary, #64748b);
-  }
-  .td-prep-step {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-  }
-  .td-prep-step .td-prep-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 9px;
-    font-weight: 800;
-    color: var(--td-text-secondary, #94a3b8);
-  }
-  .td-prep-step.done {
-    color: var(--td-success, #10b981);
-  }
-  .td-prep-step.done .td-prep-num {
-    background: color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
-    color: var(--td-success, #10b981);
-  }
-  .td-prep-step.active {
-    color: var(--td-accent, #06b6d4);
-  }
-  .td-prep-step.active .td-prep-num {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
-    color: var(--td-accent, #06b6d4);
-  }
-  .td-prep-arw {
-    color: var(--td-text-tertiary, #64748b);
-    font-size: 11px;
-    line-height: 1;
-  }
+  /* The Plan → Brief → Depart band is a CROSS-VIEW component now
+     (PrepSteps.mjs — the Active Trip renders the same one): its chrome lives
+     in src/styles/styles/_shared-ui.css with the rest of the shared trip-band
+     look, so the two surfaces cannot drift and the Active Trip is not left
+     with an unstyled strip. */
 
   /* ── Right inspector panel (.td-inspector + .td-insp-card) ──── */
   .td-inspector {

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-06T09:44:15.227Z
+  Generated: 2026-10-12T15:13:59.172Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -11057,8 +11057,89 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
  .trip-chip .trip-chip-txt {
    font-family: 'Inter', system-ui, sans-serif;
    letter-spacing: 0.2px;
+ } .trip-chip[hidden] { display: none !important; }
+
+ /* ── Trip journey band (PrepSteps.mjs) ──────────────────────────────
+  * Plan → Brief → Depart, rendered ON the canvas head row of BOTH views
+  * beside the surface title (Trip Designer = Brief, Active Trip = Depart),
+  * inside each head's wrapping lead/title group so it drops under the title
+  * when the row runs out of width. Cross-view chrome, so it lives here and not
+  * in one view's sheet: the strip used to be hand-written into the designer's
+  * preview panel, which meant collapsing that panel hid the trip's stages and
+  * the Active Trip had no band at all.
+  *
+  * The CURRENT stage is styled from `[aria-current="step"]` — the attribute
+  * assistive tech reads — so the paint cannot disagree with the semantics.
+  * A completed stage carries a visible ✓ and an .sr-only word as well as its
+  * tint: green-vs-cyan alone is not a state anyone should have to decode
+  * (AGENTS.md §5.2 — no colour-only communication). */
+ .prep-steps {
+   display: flex;
+   align-items: center;
+   gap: 6px;
+   /* Hugs its three stages instead of stretching across the row — it is a
+      band BESIDE the title, not a full-width section rule. No bottom margin:
+      it is a flex item on a head row now, where a margin would add dead height
+      to the header instead of separating two stacked blocks. */
+   width: fit-content;
+   margin: 0;
+   /* Trimmed from 6px 10px so the band adds ~7px to the head row rather than
+      ~13px — the numbers stay 16px circles with room to breathe. */
+   padding: 3px 8px;
+   border-radius: 10px;
+   background: rgba(255, 255, 255, 0.03);
+   border: 1px solid rgba(255, 255, 255, 0.07);
+   font-family: 'Inter', system-ui, sans-serif;
+   font-size: 10px;
+   font-weight: 700;
+   letter-spacing: 0.3px;
+   text-transform: uppercase;
+   color: var(--text-tertiary, #64748b);
  }
- .trip-chip[hidden] { display: none !important; }
+ .prep-step {
+   display: inline-flex;
+   align-items: center;
+   gap: 5px;
+   white-space: nowrap;
+ }
+ .prep-step .prep-num {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+   width: 16px;
+   height: 16px;
+   border-radius: 50%;
+   background: rgba(255, 255, 255, 0.08);
+   border: 1px solid rgba(255, 255, 255, 0.12);
+   font-size: 9px;
+   font-weight: 800;
+   color: var(--text-secondary, #94a3b8);
+ }
+ .prep-step.done { color: var(--success, #10b981); }
+ .prep-step.done .prep-num {
+   background: color-mix(in srgb, var(--success, #10b981) 18%, transparent);
+   border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
+   color: var(--success, #10b981);
+ }
+ /* The non-colour half of "done": a glyph anyone can see (the .sr-only word
+    beside it is the other half). Sized to the label, not to the number. */
+ .prep-step .prep-mark {
+   font-size: 10px;
+   line-height: 1;
+   font-weight: 800;
+   color: var(--success, #10b981);
+ }
+ .prep-step[aria-current="step"] { color: var(--accent, #06b6d4); }
+ .prep-step[aria-current="step"] .prep-num {
+   background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
+   border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent);
+   color: var(--accent, #06b6d4);
+ }
+ .prep-arw {
+   color: var(--text-tertiary, #64748b);
+   font-size: 11px;
+   line-height: 1;
+ }
 </style>
 
 <!-- ── command-palette ──────────────────────────────────── -->
