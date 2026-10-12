@@ -332,7 +332,7 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     // (tdRestorePlaceLabel) — see the note there.
     if (st.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
     if (st.destination) tdRestorePlaceLabel(canvasEl, st, draft, 'destination');
-    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdSyncActivityGrid(canvasEl, st.activity);
     tdHydrateCustomPack(canvasEl, st);
     tdRenderCrewMembers(canvasEl);
     // Duration — reuse tdSetDuration (P5.0 dedup: was inline dup) and keep the
@@ -393,7 +393,7 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   if (actId) {
     st.activity = actId;
     st.intensity = tdIntensityFor(actId);
-    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdSyncActivityGrid(canvasEl, st.activity);
     tdHydrateCustomPack(canvasEl, st);
   }
 
@@ -513,7 +513,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     st.customActivityName = draft.customActivityName || '';
     st.customIntensity = draft.customIntensity || '';
     st.intensity = tdIntensityFor(st);
-    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdSyncActivityGrid(canvasEl, st.activity);
     tdHydrateCustomPack(canvasEl, st);
   }
 

@@ -5916,7 +5916,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.summary.start': 'Start',
     'designer.insp.summary.title': 'Trip Summary',
     'designer.preset.custom': 'Custom',
-    'designer.preset.custom.d': 'Build from scratch',
+    'designer.preset.custom.d': 'Set it all yourself',
     'designer.preset.surprise': 'Surprise Me',
     'designer.preset.surprise.d': 'Smart trip idea',
     'designer.route.details.ascent': 'Ascent',
@@ -5985,6 +5985,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.group.duration': 'Trip Duration',
     'designer.when.seg.startAria': 'Quick start',
     'designer.when.seg.durationAria': 'Quick duration',
+    // The 🪄 chips' accessible names (their visible label is the icon).
+    'designer.when.rec.startAria': 'Recommended start',
+    'designer.when.rec.durationAria': 'Recommended duration',
     // ✨ Triggers rows (js/views/trip-designer/triggers.mjs). The view dict in
     // src/views/TripDesignerView.html carries the same keys — keep in step.
     'designer.triggers.btn': '✨ Triggers',
@@ -12170,7 +12173,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.summary.start': 'Inicio',
     'designer.insp.summary.title': 'Resumen del viaje',
     'designer.preset.custom': 'Personalizado',
-    'designer.preset.custom.d': 'Construir desde cero',
+    'designer.preset.custom.d': 'Configúralo todo tú mismo',
     'designer.preset.surprise': 'Sorpréndeme',
     'designer.preset.surprise.d': 'Idea de viaje inteligente',
     'designer.route.details.ascent': 'Ascenso',
@@ -12232,6 +12235,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.group.duration': 'Duración del viaje',
     'designer.when.seg.startAria': 'Inicio rápido',
     'designer.when.seg.durationAria': 'Duración rápida',
+    'designer.when.rec.startAria': 'Inicio recomendado',
+    'designer.when.rec.durationAria': 'Duración recomendada',
     'designer.triggers.btn': '✨ Factores',
     'designer.triggers.title': 'Qué está impulsando este viaje',
     'designer.triggers.listAria': 'Factores del viaje',

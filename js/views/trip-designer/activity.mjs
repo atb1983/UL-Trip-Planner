@@ -5,20 +5,50 @@
 import { isHighEffort, sunriseBufferMinutes, effortGrade } from '/js/services/EffortGrade.mjs';
 
 /**
+ * The activity group's ROVING TAB STOP: `activeEl` is the one option Tab
+ * lands on, every other option is programmatically focusable only (-1).
+ *
+ * A radiogroup is ONE tab stop (APG) whose arrows move between the options.
+ * Before this, all five options were separate stops, so crossing "pick an
+ * activity" cost five Tab presses and a screen reader walked five unrelated
+ * buttons instead of one choice. Set at runtime (what.mjs wiring + the sync
+ * below), never baked into the template, so it cannot go stale against the
+ * state it reflects.
+ */
+globalThis.tdSetActivityTabStop = function tdSetActivityTabStop(canvasEl, activeEl) {
+  if (!canvasEl || typeof canvasEl.querySelectorAll !== 'function') return;
+  var opts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  for (var i = 0; i < opts.length; i++) {
+    var opt = opts[i];
+    if (!opt || typeof opt.setAttribute !== 'function') continue;
+    opt.setAttribute('tabindex', opt === activeEl ? '0' : '-1');
+  }
+};
+
+/**
  * Reflect an activity in the What-section radio group
  * (#td-activity-grid .td-activity-opt). The single implementation for every
  * PROGRAMMATIC activity write (route apply, AI preset, custom-activity
  * delete) — a stale aria-checked is invisible to screen readers while the
  * trip itself has already moved on.
+ *
+ * It carries the group's roving tab stop too (tdSetActivityTabStop): the
+ * CHECKED radio is the stop. With nothing checked — a fresh plan — the first
+ * option keeps it, so the group stays reachable while the trip has no
+ * activity yet.
  */
 globalThis.tdSyncActivityGrid = function tdSyncActivityGrid(canvasEl, activity) {
   if (!canvasEl || typeof canvasEl.querySelectorAll !== 'function') return;
   var opts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  var checkedEl = null;
   for (var i = 0; i < opts.length; i++) {
     var opt = opts[i];
     if (!opt || typeof opt.getAttribute !== 'function') continue;
-    opt.setAttribute('aria-checked', String(opt.getAttribute('data-activity') === activity));
+    var isChecked = opt.getAttribute('data-activity') === activity;
+    opt.setAttribute('aria-checked', String(isChecked));
+    if (isChecked && !checkedEl) checkedEl = opt;
   }
+  tdSetActivityTabStop(canvasEl, checkedEl || opts[0]);
 };
 
 globalThis.tdActivityStorageLabel = function tdActivityStorageLabel(activityId) {
@@ -48,13 +78,14 @@ globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
   // (user request: "if activity customization plugin is disabled, we can only
   // show presets related to hiking activities"). Everything that selects an
   // activity is gone in that state — the What section (`tdSyncPluginSections`
-  // hides it), the activity presets (`tdFilterPresets`) and the gear dialogs'
-  // activity pills — while the app's own fallback activity is `'hike'`
-  // everywhere (`state.activity || 'hike'`, the map's default meta). So the
-  // BASE activity is the only one available, and this checker says so: the
-  // derived surfaces that ask it (the Quick presets row, the map's own
-  // activity control, a Surprise Me pick that has to be remapped) then cannot
-  // offer a trip the user has no way to describe. Availability is one rule
+  // hides it), the activity presets (filtered by this same checker) and the
+  // gear dialogs' activity pills — while the app's own fallback activity is
+  // `'hike'` everywhere (`state.activity || 'hike'`, the map's default meta).
+  // So the BASE activity is the only one available, and this checker says so:
+  // the derived surfaces that ask it (the Quick presets row
+  // — tdRenderSuggestedPresets —, the map's own activity control, a Surprise
+  // Me pick that has to be remapped) then cannot offer a trip the user has no
+  // way to describe. Availability is one rule
   // with one owner — a per-surface "is the plugin off?" filter would be a
   // second, and they would drift.
   if (!tdIsPluginEnabled('activities')) return activityId === 'hike';

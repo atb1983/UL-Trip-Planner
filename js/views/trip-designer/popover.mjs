@@ -221,14 +221,9 @@ globalThis.tdToggleDetailPopover = function tdToggleDetailPopover(canvasEl) {
   }
 };;
 
-globalThis.tdRestoreRadioGroup = function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
-  if (!value || !canvasEl) return;
-  var opts = canvasEl.querySelectorAll(selector);
-  if (!opts || !opts.length) return;
-  for (var i = 0; i < opts.length; i++) {
-    var opt = opts[i];
-    if (!opt || !opt.getAttribute) continue;
-    var v = opt.getAttribute(attr);
-    opt.setAttribute('aria-checked', v === value ? 'true' : 'false');
-  }
-};;
+/* tdRestoreRadioGroup lived here: a generic "set aria-checked on a chain"
+ * helper whose only three call sites were the activity grid's draft restore.
+ * The grid's own seam (tdSyncActivityGrid, activity.mjs) reflects BOTH
+ * aria-checked and the group's one roving tab stop, so the restore path asks
+ * it instead — one writer for the group, instead of two that could disagree
+ * about which option is the tab stop. */

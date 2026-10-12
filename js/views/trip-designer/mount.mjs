@@ -512,9 +512,6 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // Recompute completion state + reflect it in the strip + CREATE button.
     tdRefreshCompletion(canvasEl, state);
 
-    // Filter presets to hide activity-specific ones when the activity is off.
-    tdFilterPresets(canvasEl);
-
     // Populate suggested AI trip chips in the presets banner.
     tdRenderSuggestedPresets(canvasEl);
 

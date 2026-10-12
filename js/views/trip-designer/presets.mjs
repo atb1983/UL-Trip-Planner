@@ -117,45 +117,6 @@ globalThis.tdRestorePresetsBannerState = function tdRestorePresetsBannerState(ca
   } catch (_) {}
 };
 
-globalThis.tdFilterPresets = function tdFilterPresets(canvasEl) {
-  if (!canvasEl) return;
-  var activitiesOn = tdIsPluginEnabled('activities');
-  var presetBtns = canvasEl.querySelectorAll('#td-presets .td-preset[data-activity]');
-  for (var i = 0; i < presetBtns.length; i++) {
-    var act = presetBtns[i].getAttribute('data-activity');
-    // Canonical check: activity_<Label> uses CAPITALIZED labels
-    // (activity_Walk, not activity_walk). The custom activity counts as
-    // available when defined. With the plugin OFF activity presets hide
-    // (the What section is hidden too).
-    var enabled = activitiesOn && tdActivityAvailable(act);
-    presetBtns[i].style.display = enabled ? '' : 'none';
-  }
-  // Hide the separator when all activity presets are hidden — avoid a
-  // lone vertical rule before the always-visible AI + Custom chips.
-  var sep = canvasEl.querySelector('#td-presets .td-presets-sep');
-  if (sep) {
-    var anyVisible = false;
-    for (var j = 0; j < presetBtns.length; j++) {
-      if (presetBtns[j].style.display !== 'none') { anyVisible = true; break; }
-    }
-    sep.style.display = anyVisible ? '' : 'none';
-  }
-  // If the currently active preset is now hidden, revert to Custom.
-  var activePreset = canvasEl.querySelector('#td-presets .td-preset.active, #td-presets .td-preset[aria-pressed="true"]');
-  if (activePreset && activePreset.style.display === 'none') {
-    tdSetActive(activePreset, false);
-    var customBtn = canvasEl.querySelector('#td-presets .td-preset[data-preset="custom"]');
-    if (customBtn) {
-      tdSetActive(customBtn, true);
-      // Preset-first: reverting to Custom reveals the form for full control.
-      tdSetStartingPoint(canvasEl, true, {
-        expand: TD_FORM_SECTION_IDS.slice(),
-        attention: false
-      });
-    }
-  }
-};
-
 globalThis.tdRenderPresetInfoRows = function tdRenderPresetInfoRows(info) {
   var html = '';
   // Split on literal backslash-n (the data attribute format) OR real
@@ -705,7 +666,11 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     container.appendChild(btn);
   }
 
-  // Show the suggested separator.
+  // Show the suggested separator. THIS function is its one owner: the empty
+  // branch above hides it and this line shows it, so the rule always follows
+  // the row it separates. (A second writer used to hide it unconditionally —
+  // it queried a selector no chip carried, so the rule disappeared on every
+  // plugin sync while the row it belongs to stayed put.)
   var sep = canvasEl.querySelector('#td-suggested-sep');
   if (sep) sep.style.display = '';
 
@@ -747,9 +712,15 @@ globalThis.tdApplyPreset = function tdApplyPreset(canvasEl, presetId) {
   var state = tdGetState();
 
   if (presetId === 'custom' || !preset) {
-    // Custom = build from scratch. Preserve any existing origin but clear
-    // the rest. (Clear-all is the full reset; Custom just activates the
-    // scratch preset without changing form data.)
+    // CUSTOM IS A MODE, NOT A WIPE. The click flow (wiring.mjs) opens every
+    // section for manual control — tdSetStartingPoint + the banner collapse —
+    // and this function writes NO form data, so values an earlier pick filled
+    // in stay exactly as they were. That is deliberate: clearing the form on a
+    // single chip press would be an unconfirmed destructive action, and Reset
+    // (two steps, in the sticky bar) is the one that clears. The chip's own
+    // copy states the mode for the same reason — "Build from scratch"
+    // promised a blank form this chip does not produce, which read as a
+    // contradiction to anyone who had already picked a suggested trip.
     return;
   }
   // A real preset pick is a fresh starting point → auto-naming may resume
