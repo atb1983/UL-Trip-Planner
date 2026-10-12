@@ -1633,7 +1633,9 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   // trying it inside): it is an ACTION, not a filter, and it was unreachable
   // the moment the chip collapsed the row. It never changes the active filter —
   // the delegated pill handler resolves `.pill[data-filter]`.
-  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customizeSubtle">(...)</button>'
+  + '<button type="button" class="canvas-tools-customize" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n-aria-label="dashboard.canvas.customize" title="Customize trip widgets" data-i18n-title="dashboard.canvas.customize" aria-haspopup="true" aria-expanded="false">'
++ '<span class="canvas-tools-customize-dots" aria-hidden="true"><span></span><span></span><span></span></span>'
++ '</button>'
   + '</div>'
   + '</div>';
 

@@ -1121,43 +1121,77 @@
     margin-left: 4px;
   }
 
-  /* Customize is now the standard .ul-cta button (UI-kit) — only the bar
-     spacing lives here. The visual spec (.ul-cta --primary / --sm) is the
-     shared _buttons.css rule, so the button matches MapPanel's Calculate
-     Route CTA. width:auto overrides the global `button { width:100% }`
-     reset so the button hugs its label instead of stretching across the
-     canvas bar. */
-  .canvas-tools .ul-cta {
-    height: var(--canvas-control-height, 36px);
+  /* Customize is now a subtle dots button (rail-ctx-trigger style) —
+     three animated dots in a glass tile that matches the filter pills'
+     surface. The button matches the shared control height and sits at
+     the end of the tool row. */
+  .canvas-tools-customize {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
     min-height: var(--canvas-control-height, 36px);
-    box-sizing: border-box;
-    margin: 0 6px 0 4px;
-    padding: 0 12px;
-    white-space: nowrap;
-    width: auto;
-    /* Bulletproof against the global button{width:100%} reset + flex
-       shrink on tight bars (same defensive pattern as .pref-btn). */
-    flex: 0 0 auto;
-    /* Match the filter pills' surface — the bar reads as one control family.
-       Solid dark glass + blur + border + pill radius, with the cyan accent
-       text keeping the CTA affordance. Higher specificity + later in the
-       cascade beats .ul-cta--primary's translucent 14% tint. */
-    background: rgba(15, 23, 42, 0.75);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    height: var(--canvas-control-height, 36px);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 99px;
-    color: var(--accent, #06b6d4);
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.035));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+    margin: 0 6px 0 4px;
+    flex: 0 0 auto;
   }
-
-  .canvas-tools .ul-cta:hover {
-    background: rgba(15, 23, 42, 0.90);
-    border-color: rgba(255, 255, 255, 0.28);
-    color: var(--accent, #06b6d4);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-    /* Filter pills don't lift on hover — keep the Customize pill in the
-       same family (base .ul-cta:hover's translateY is overridden here). */
-    transform: none;
+  .canvas-tools-customize-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .canvas-tools-customize-dots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(248, 250, 252, 0.55);
+    transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .canvas-tools-customize:hover .canvas-tools-customize-dots > span,
+  .canvas-tools-customize[aria-expanded="true"] .canvas-tools-customize-dots > span {
+    background: #dff5ff;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 55%, transparent);
+  }
+  @media (hover: hover) {
+    .canvas-tools-customize:hover {
+      border-color: color-mix(in srgb, var(--accent, #06b6d4) 40%, transparent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent));
+      box-shadow: inset 0 1px rgba(255, 255, 255, 0.1), 0 4px 14px color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+    }
+    .canvas-tools-customize:hover .canvas-tools-customize-dots > span:nth-child(1) { animation: canvas-tools-customize-pop 0.34s ease 0.02s; }
+    .canvas-tools-customize:hover .canvas-tools-customize-dots > span:nth-child(2) { animation: canvas-tools-customize-pop 0.34s ease 0s; }
+    .canvas-tools-customize:hover .canvas-tools-customize-dots > span:nth-child(3) { animation: canvas-tools-customize-pop 0.34s ease 0.04s; }
+  }
+  .canvas-tools-customize:active {
+    transform: scale(0.94);
+  }
+  .canvas-tools-customize:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .canvas-tools-customize[aria-expanded="true"] {
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.1), 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
+  }
+  @keyframes canvas-tools-customize-pop {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-3px) scale(1.25); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .canvas-tools-customize { transition: none; }
+    .canvas-tools-customize .canvas-tools-customize-dots > span,
+    .canvas-tools-customize:hover .canvas-tools-customize-dots > span,
+    .canvas-tools-customize[aria-expanded="true"] .canvas-tools-customize-dots > span {
+      animation: none;
+    }
   }
 
   /* Dense desktop controls use the 36px visual contract. On coarse
@@ -1189,20 +1223,17 @@
     .pill[data-filter="all"] .cat-count {
       display: none;
     }
-    /* Icon-only customize button: hide the text node ("⚙ Customize")
-       and show only the subtle indicator via ::after. The button has no child
-       elements to target, so we collapse the text with font-size:0
-       and restore the indicator as a pseudo-element. */
-    .canvas-tools .ul-cta {
-      padding: 0 8px;
+    /* On mobile, the customize button keeps its dots styling at the
+       compact control height. The dots scale down slightly. */
+    .canvas-tools-customize {
+      width: var(--canvas-control-height, 30px);
       min-width: var(--canvas-control-height, 30px);
-      justify-content: center;
-      font-size: 0;
+      border-radius: 99px;
     }
-    .canvas-tools .ul-cta::after {
-      content: '(...)';
-      font-size: 10px;
-      line-height: 1;
+    .canvas-tools-customize-dots > span {
+      width: 3.5px;
+      height: 3.5px;
+      gap: 3px;
     }
   }
 
