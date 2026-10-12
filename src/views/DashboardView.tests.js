@@ -3065,6 +3065,27 @@ async function runTests() {
       'the rail renders INSIDE #dashboard-canvas-tools (the delegated handler + pill queries scope there)');
     t.assert(pillsIdx > railIdx,
       'the category-pill container renders inside the rail');
+
+    // Customize is INSIDE the rail (user request: "include the customize
+    // button"), so the chip reveals the WHOLE filter row — pills and the action
+    // that opens the widget list — and the collapsed bar is one control instead
+    // of a chip beside a stray action.
+    const customizeIdx = html.indexOf('id="dashboard-btn-customize"');
+    t.assert(customizeIdx > pillsIdx,
+      'the Customize button renders after the pills, inside the rail');
+    t.assert(sb.canvas.querySelector('#dw-cat-pills-wrap .ul-cta') !== null,
+      'the Customize button is a DESCENDANT of the rail (so collapsing hides it)');
+    t.assert(sb.canvas.querySelector('#dashboard-canvas-tools .ul-cta') !== null,
+      'and it is still inside #dashboard-canvas-tools (the id the wiring queries)');
+    // Scoped to the template itself: a bare mjsSrc scan would happily match a
+    // `</span>'` from any later template in the file and pass for the wrong
+    // reason (which is exactly how this assertion first went green).
+    const barTpl = mjsSrc.slice(mjsSrc.indexOf('var CANVAS_FILTERS_BAR_TEMPLATE'),
+      mjsSrc.indexOf('// ── Collapsed filter bar'));
+    t.assert(barTpl.indexOf('id="dashboard-filters-bar"') !== -1 && barTpl.indexOf('id="dashboard-btn-customize"') !== -1,
+      'precondition: the template slice covers the whole bar');
+    t.assert(/id="dw-cat-pills-wrap">[\s\S]*id="dashboard-btn-customize"[\s\S]*?<\/span>'/.test(barTpl),
+      "the rail closes AFTER Customize (Customize is the rail's last child)");
     t.assert(barIdx < toolsIdx, 'the chip sits before the tool row (left of the pills and Customize)');
     t.assert((html.match(/id="dw-cat-pills"/g) || []).length === 1,
       'the RENDERED markup has one #dw-cat-pills (a duplicate silently wins the getElementById)');

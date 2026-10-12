@@ -449,6 +449,14 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
     'the rail renders INSIDE #at-canvas-tools (the delegated pill handler + pill queries scope there)');
   tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills-wrap"') < atFiltersTemplate.indexOf('id="at-cat-pills"'),
     'the category-pill container renders inside the rail');
+  // Customize is INSIDE the rail too (user request: "include the customize
+  // button") — the chip reveals the whole row, and the rail closing AFTER the
+  // button is what makes it collapse with the pills rather than sitting beside
+  // a collapsed group.
+  tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills-wrap"') < atFiltersTemplate.indexOf('id="at-btn-customize"'),
+    'Customize renders inside the AT rail (pills first, action last)');
+  tester.assert(/id="at-cat-pills-wrap">[\s\S]*id="at-btn-customize"[\s\S]*?<\/span>/.test(atFiltersTemplate),
+    "the AT rail closes AFTER Customize (Customize is the rail's last child)");
   tester.assert((atFiltersTemplate.match(/id="at-cat-pills"/g) || []).length === 1,
     'exactly ONE #at-cat-pills (a duplicate would silently win the getElementById)');
   tester.assert(atFiltersTemplate.indexOf('display:none') === -1,
