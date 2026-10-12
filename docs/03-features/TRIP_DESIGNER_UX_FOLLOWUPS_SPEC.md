@@ -1,10 +1,10 @@
 # Trip Designer — UX follow-ups: spec, not code
 
 Companion to the 2026-10-12 Trip Designer UX audit (`.kilo/plans/`). That
-audit's **defects** were taken one at a time against the tree; what is left is
-the set of findings that are **product decisions**, not bugs. This document is
-the decision surface for those, so the next change can quote a choice instead of
-re-deriving one.
+audit's **defects** were taken one at a time against the tree; the findings left
+over were **product decisions**, not bugs. This document is the decision surface
+for those, so a change can quote a choice instead of re-deriving one — and it now
+records the answers that were taken.
 
 Scope: `js/views/trip-designer/*.mjs`, `src/views/TripDesignerView.html`.
 Nothing here touches the server, persistence keys, or the security boundary.
@@ -24,191 +24,85 @@ Nothing here touches the server, persistence keys, or the security boundary.
 | The Next-step strip wore the expander's `▾` | it points down with `⬇` now, matching its leading cue |
 | The activity grid was five tab stops with no arrow keys | one tab stop, `ArrowLeft/Up` `ArrowRight/Down` `Home` `End`, selection follows focus, unconfigured ✏️ Custom parks without opening its drawer |
 | Custom's "Build from scratch" promised a wipe it does not perform | copy states the mode (`designer.preset.custom.d`) |
+| The WHERE chain offered Calculate/Save/Download unconditionally | **already implemented** — `tdRefreshRouteActions` mirrors `TripMapPreviewCard.actionState` (Calculate needs ≥2 *located* chain points and no applied route; Save needs an id-less route with ≥2 located waypoints; the Download control is measured and *rides* the row rather than conjuring it), and `tdRefreshRouteBarMode` demotes "Load a saved route" to a quiet link once the chain starts. Pinned by `UX follow-up §5` in `src/views/TripDesignerView.tests.js` |
 
 Each has a regression group in `src/views/TripDesignerView.tests.js`.
 
 ---
 
-## 1. Sidebar below 1180px: a long column between the user and the CTA
+## 1. Answers taken in the follow-up pass (2026-10-12)
 
-**What happens.** Under 1180px the preview rail stops being a rail: it stacks
-below the form full-width, and the collapse control is `display: none`, so there
-is nothing to fold. Conditions (weather grid, sun path, lunar disc, nowcast,
-freshness bar, location chips, trip range, best-time pills) then sits between the
-form and the sticky deploy bar.
-
-**Options.**
-
-1. A collapse control for the stacked column too (the rail's own disclosure,
-   without the 28px desktop geometry).
-2. Reorder below 1180px: Summary first, heavy Conditions cards after the form.
-3. Move the required-field counter into the sticky bar on narrow viewports, so
-   the "why is CREATE TRIP disabled?" answer is never off-screen.
-
-**Recommendation.** 2 then 3: reordering is CSS-only and needs no new state,
-and the counter is the thing a phone user actually needs from the rail.
-**Decision needed:** is the stacked order a design choice or an accident? If
-the current order is deliberate, 1 is the honest fix.
-
-**Risk.** Every designer user below 1180px; needs 320/375px checks plus the
-existing e2e (which installs a clock).
+| # | Question | Answer taken | Where |
+|---|---|---|---|
+| §1 | Stacked order below 1180px: deliberate or accident? | **Accident** — the rail stacked wholesale *below* the form, putting the Conditions card (weather grid, sun path, lunar disc, nowcast, best-time pills) between the form and the sticky CTA. Reordered: presets gate (row 1, unchanged — it is the preset-first flow's first screen) → **Trip Summary** (row 2) → form (row 3) → the remaining preview cards. The Summary carries the required-field counter and the per-field state, which is what a phone user needs mid-form, and it is short. `display: contents` on the two rail wrappers is what lets the Summary be ordered *against the form*; nothing is re-parented and the desktop rail keeps its DOM. Option 3 (counter in the sticky bar) was already true — the bar states the count and the missing names at every width. | `TripDesignerView.html` ≤1180px block; browser check in `e2e/trip-designer-mobile-order.spec.mjs` |
+| §2 | Is intensity ever user-owned? | **No** — it is derived per activity (`EffortGrade`). The sub-label is now a muted caption whose grade rides a small dot, so it reads as derived information instead of a disabled chip. The duplicate unscoped `.al.low/.mod/.high` block that re-painted the label text is gone. | `TripDesignerView.html` |
+| §3 | Details says "Optional" but holds the trip name | **Reword** (moving the name would renumber the roadmap for a wording problem). The sub-label is keyed now — it was the row's only English-only label. | `state.mjs` + both dicts |
+| §4 | Notes has no counter | **Counter added**, derived at the point of use: the field's own `maxlength` is the limit and its value is the count, refreshed by `tdRefreshDetailPillLabels` (the Details section's one label pass), so there is no second number to keep in step. | `state.mjs`, `flash.mjs` |
+| §7 | Chip labels vs stored values | **Tooltip states the derived value.** SOON/TODAY are read from `tdStartISOForSegment` — the function the chip *writes* with — so a tooltip cannot quote a start the chip would not store. ⚡ Quick admits its 0.1-day value. The 🛡️ chips keep their richer why-tip (no second tooltip over it). | `when.mjs` + both dicts |
+| §8 | Pill vs chips: which wording? | **A shared heading** — "or set an exact range" on the pill row. Collapsing the chip groups would remove a control the user may still want. | `state.mjs` + both dicts |
+| §11 | The map host had no failure state | **One-line fallback** in the host: when the shared card module never loaded, the slot says "Map unavailable" instead of staying an inert hidden host. | `state.mjs` + CSS + both dicts |
+| §12 | Is the demo crew pair deliberate onboarding? | **No — it was fabrication.** `tdReadCrewMembers` returns `[]` now (the pair also seeded a member id into the deployed trip). The Who section renders an empty state beside the **Add tile**, which opens the SAME crew-member editor the CrewPanel uses, and a selection left over from an emptied roster is dropped rather than counting people who no longer exist. | `conditions.mjs`, `renderers.mjs` + both dicts |
+| §13 | Opportunity preview had no loading/empty state | **Judged-clear state added** ("No standout window today"), shown ONLY when there was a forecast to judge — an unjudged trip is hidden, because "nothing stands out" is a verdict. | `what.mjs` + CSS + both dicts |
 
 ---
 
-## 2. Intensity is displayed but cannot be chosen
+## 2. Answered without a code change
 
-Each activity tile carries its own `data-intensity` and a derived
-`Low`/`Mod`/`High` sub-label (`tdIntensityFor`, `js/views/trip-designer/renderers.mjs`).
-Nothing selects it. As read-only information it is fine; as a sub-label on a
-tile that looks like a control it reads as disabled.
-
-**Options.** (a) Make intensity a real choice per activity; (b) restyle the
-sub-label as derived text (muted, no control affordance).
-
-**Recommendation.** (b) unless a trip genuinely needs to override its activity's
-grade — in which case (a) belongs with the Conditions card's own grading, not
-here. **Decision needed:** is intensity ever user-owned?
-
----
-
-## 3. Details is labelled "Optional" but holds the trip name
-
-`state.mjs` hardcodes `— Optional` on the Details sub-label, and the section
-contains the auto-derived trip name plus two genuinely optional fields
-(distance, elevation).
-
-**Options.** (a) Reword the sub-label to say what the section holds;
-(b) move the trip-name group out of Details.
-
-**Recommendation.** (a) — moving the name changes the roadmap's numbering and
-the summary rows' order for a wording problem. It is also a **Spanish-locale
-gap**: `state.mjs` ships `— Optional` as a bare literal with no `data-i18n` at
-all, unlike the summary column's own fallbacks, which resolve through
-`designer.insp.summary.optional` / `.pending` in the view dict (EN + ES — the
-flat catalog in `js/i18n-dict.mjs` does not carry them, and does not need to:
-the designer resolves against the view dict). So (a) is one small i18n change:
-a key for the sub-label, in both dicts.
+- **§5 The Where lifecycle** — see §0. The reveal the audit asked for already
+  existed; what was missing was the test that pins it.
+- **§6 `manual` derived from `st.origin`** — do not change the derivation: a
+  starting point IS what makes the manual chain primary, and a suggested-chip
+  pick sets a real origin. A `chainStarted` flag would be a second source for one
+  question.
+- **§10 Disclosures on a no-pointer device** — `@media (hover: hover)` makes the
+  disclosure opt-in rather than lost. Confirmed intended; no code change.
+- **§14 Draft persistence** — `tdSaveDraft` stays a deliberate no-op (a user
+  request on record). The deployed draft is the one that round-trips.
 
 ---
 
-## 4. Notes has `maxlength=500` and no counter
+## 3. Still open (not taken)
 
-**Recommendation.** A live counter next to the field, in the shared field-hint
-slot. Small, self-contained, no decision needed beyond whether the limit itself
-should be raised.
+- **§9 Stops cannot be re-ordered.** Out of scope unless users report it; if
+  adopted, move-up / move-down buttons on each stop pill (a drag handle is a
+  bigger surface than the ordering problem justifies).
+- **Three condition-strip assertions in the designer suite fail on `main`
+  (pre-existing, measured at `HEAD`, unchanged by the follow-up pass).** They are
+  stale/contested, not caused by the work above — `git show HEAD:` of the files
+  fails them identically:
+  1. `the strip renders through GearKit.triggerBadges / triggerBadgesHtml` —
+     `triggers.mjs` now calls the owner through a lowercase alias
+     (`gk.triggerBadgesHtml(pills, 'td-fc')`), so the assertion's literal
+     `GK.`/`badges` spellings no longer match. The call is real; the assertion
+     needs updating.
+  2. `no private threshold copy leaked into the new strip` — this one is
+     **catching something real**: `tdRefreshDetailConditions` compares
+     `wind >= windKmh`, `rain >= rainPct` and `tempHigh >= TH.hotC` itself,
+     with literal fallbacks (`coldC 5` / `windKmh 15` / `hotC 30`) when
+     `GearKit.triggerThresholds()` is absent, and passes its locally-built pill
+     list into `triggerBadgesHtml`. The audit's one-owner rule wants the badges
+     derived by `GearKit.triggerBadges`; changing that changes visible pills, so
+     it was left for whoever owns the strip.
+  3. `the elevation setter refreshes through the SAME pass as the distance` —
+     the call is there (`tdSetAscentValue` → `tdRefreshDetailPillLabels`), but
+     the assertion's 200-character window is now too short to reach it. Stale
+     window, not a regression.
 
----
-
-## 5. The Where section's route lifecycle is five controls at once
-
-Load a saved route, Calculate route, Save to Routes, Download map, plus the
-applied-route chip's own swap/clear/status/cache affordances. A user who wanted
-start → end sees a routing toolbar.
-
-**Options.** (a) Reveal Calculate/Save/Download only once a chain exists;
-(b) keep them visible and group them under one action row.
-
-**Recommendation.** (a): the applied-route state already drives the mirrors
-(`js/views/trip-designer/where-route-actions.mjs`), so the reveal has an owner
-today. **Decision needed:** does Calculate stay reachable for a half-drawn
-manual chain?
-
----
-
-## 6. The routes bar's `manual` mode is derived from `st.origin`
-
-The audit calls this a bug. It is not: a starting point IS what makes the manual
-chain primary, and a suggested-chip pick sets a real origin. What is real is that
-the same visual state now covers two different stories ("I typed a start" vs "a
-preset filled one in").
-
-**Recommendation.** Do not change the derivation. If the distinction matters,
-give the bar an explicit `chainStarted` state written only by an intentional
-Where-section action. **Decision needed:** is the suggested-chip case worth a
-different bar treatment?
+  None of the three touches the follow-ups above; they are recorded here so the
+  next pass does not re-derive them.
 
 ---
 
-## 7. Chip labels vs stored values
+## 4. Validation used for this pass
 
-Three places where a label and its data diverge, all handled, none self-explaining:
+| Check | Command |
+|---|---|
+| Designer unit suite | `node --max-old-space-size=6144 src/views/TripDesignerView.tests.js` |
+| Browser ordering + layout | `npm run test:e2e -- e2e/trip-designer-mobile-order.spec.mjs` |
+| i18n parity / dict hygiene | `npm run audit:i18n-parity`, `npm run audit:i18n-dict-parse` |
+| Static gate | `npm run lint` |
+| Served copy | `npm run build` + `npm run check:public-freshness` |
 
-- `⚡ Quick (2-3h)` stores `0.1` days.
-- `SOON` = now + 10 min, `TODAY` = now + 90 min, `TOMORROW`/`+2d` = 08:00 local
-  (`tdStartISOForSegment`) — three offsets, no cue for why.
-
-**Recommendation.** Surface the derived value in the chip's existing tooltip
-("in ~10 min", "2–3 h"), not a new control. Cheap, and it makes the offsets
-reviewable by the user instead of only by us.
-
----
-
-## 8. Chips and the Start & End pill both set start + duration
-
-The pill (`aria-haspopup="dialog"`) supersedes the two chip groups, and nothing
-on screen says so; the reverse direction is asymmetric.
-
-**Recommendation.** A shared "or set an exact range" heading on the pill row, or
-collapse the chip groups once the pill has been used. **Decision needed:** which
-one — the wording is the whole fix.
-
----
-
-## 9. Stops cannot be re-ordered
-
-`#td-add-stop` adds, `td-pill-remove` removes; a wrong order means clear and
-re-add.
-
-**Recommendation.** Out of scope unless users report it; if adopted, move-up /
-move-down buttons on each stop pill (a drag handle is a bigger surface than the
-ordering problem justifies).
-
----
-
-## 10. The Conditions card's disclosures on a no-pointer device
-
-`@media (hover: hover)` makes every disclosure visible where there is no
-pointer, i.e. the disclosure is opt-in rather than lost. `prefers-reduced-motion`
-only kills the transition.
-
-**Recommendation.** Confirm this is intended long-form (it is defensible), then
-leave it alone. No code change proposed.
-
----
-
-## 11. The map card host has no failure state
-
-`MAP_PREVIEW_TANVAS_PLACEHOLDER` is swapped for the real card at mount; if the
-shared module never loads, the slot stays inert and silent.
-
-**Recommendation.** A one-line "map unavailable" fallback in the host. Small,
-and it converts a silent gap into a readable state.
-
----
-
-## 12. An empty crew roster shows two invented members
-
-`tdReadCrewMembers` (`js/views/trip-designer/conditions.mjs`) falls back to a
-hard-coded `alex`/`sam` demo pair when both member lists are empty, and the
-section offers no way to add a real one.
-
-**Recommendation.** An empty state that routes to the crew panel, rather than
-seeded strangers — the same rule the presets already follow ("presets fill trip
-structure, never fabricated data"). **Decision needed:** is the demo pair
-deliberate onboarding?
-
----
-
-## 13. The opportunity preview has no loading or empty state
-
-It is `hidden` until an engine preview exists. **Recommendation.** Add the empty
-copy ("No standout window today") — small, and it is the shape every other card
-in the rail already has.
-
----
-
-## 14. Draft persistence is a no-op (recorded, not proposed)
-
-`tdSaveDraft` is deliberately inert; a draft does not round-trip unless a trip is
-deployed. Live surfaces that say "restores the draft" lean on the deploy-time
-write. No change proposed here — it is a user request on record.
+Note: `npm run build` writes `public/` and regenerates tracked artifacts
+(`scripts/public-freshness-manifest.json`, `proposal/styles/theme.css`,
+`src/styles/Styles.html`).

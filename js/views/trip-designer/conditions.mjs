@@ -66,11 +66,13 @@ globalThis.tdReadCrewMembers = function tdReadCrewMembers() {
       if (Array.isArray(prt)) members = members.concat(prt);
     }
   } catch (_) {}
-  if (!members.length) {
-    members = [
-      { id: 'alex', name: 'Alex', weight: 68, emoji: 'A', bg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
-      { id: 'sam', name: 'Sam', weight: 72, emoji: 'S', bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' }
-    ];
-  }
+  // NO fabricated fallback. This used to answer with two invented members —
+  // "Alex" and "Sam" — whenever both stores were empty, which put two people
+  // who do not exist into the Who section AND seeded one of their ids into the
+  // deployed trip's crew. An empty roster is now an honest empty list: the Who
+  // section renders its own empty state beside the Add tile, which opens the
+  // SAME crew-member editor the CrewPanel uses (never invented data). Every
+  // reader here handles [] — the peek label, the preset chip and the flash
+  // line all map ids to names and fall back to the raw id.
   return members;
 };

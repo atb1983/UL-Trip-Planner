@@ -641,7 +641,19 @@ function buildSandbox(opts) {
   const modeCalls = (opts.overrides && opts.overrides.modeCalls) || [];
 
   const localStorageMock = {
-    _store: {},
+    // A saved roster, standing in for what the CrewPanel writes. It is SEEDED
+    // here rather than invented by the view: tdReadCrewMembers no longer
+    // fabricates "Alex" and "Sam" when both crew stores are empty (audit §12 —
+    // the pair also put two people who do not exist into the deployed trip), so
+    // a test that needs a roster has to provide one, exactly like the draft and
+    // the saved routes. The empty-roster contract has its own group, which
+    // deletes these two keys.
+    _store: {
+      crew_explorers_list: JSON.stringify([
+        { id: 'alex', name: 'Alex', weight: 68, emoji: 'A', bg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+        { id: 'sam', name: 'Sam', weight: 72, emoji: 'S', bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' },
+      ]),
+    },
     getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
     setItem(k, v) { this._store[k] = String(v); },
     removeItem(k) { delete this._store[k]; },
@@ -19901,6 +19913,301 @@ async function runTests() {
     // one thing Custom DOES change (which starting point is selected).
     t.assert(/tdClearSuggestedSelection\(canvasEl\)/.test(tdWiringSrc),
       'and it still clears a previous starting-point selection');
+  });
+
+  // ── Trip Designer UX audit follow-ups (2026-10-12) ───────────────────────
+  // The audit's defects went one at a time; these pin the follow-ups that were
+  // product decisions, each with the choice recorded at the call site (the
+  // reasoned set lives in docs/03-features/TRIP_DESIGNER_UX_FOLLOWUPS_SPEC.md).
+
+  await tester.group('UX follow-up §3: the Details sub-label is keyed, not an English literal', (t) => {
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    // The row said "— Optional" while the section holds the trip name
+    // (auto-derived, not optional) plus three optional fields — and it was a
+    // bare literal, so a Spanish UI showed English there.
+    t.assert(mjsSrc.indexOf('data-i18n="designer.details.sub"') !== -1,
+      'the sub-label resolves through the dict');
+    t.assert(!/<span class="sec-sub-label">— Optional<\/span>/.test(mjsSrc),
+      'the hardcoded English literal is gone');
+    t.assert(/'designer\.details\.sub': \{ en: '[^']+', es: '[^']+' \}/.test(htmlSrc),
+      'the view dict carries the key in BOTH locales');
+    t.assert(/'designer\.details\.sub': '— [^']+',/.test(dictSrc),
+      "and the flat catalog mirrors it (the bridge's own lookup)");
+    // Behaviour: a dict value is what actually lands on the label.
+    const i18n = minimalI18nDict();
+    i18n['designer.details.sub'] = { en: 'Name + extras', es: 'Texto en español' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(sb.canvas._innerHTML.indexOf('>Name + extras</span>') !== -1,
+      'the mounted label reads the dict value');
+  });
+
+  await tester.group('UX follow-up §2: the intensity sub-label reads as derived text, not a chip', (t) => {
+    // Saturated caps on a tile that looks like a control read as a DISABLED
+    // control. The grade now rides a dot on a muted caption.
+    const alBlock = htmlSrc.slice(htmlSrc.indexOf('.td-activity-opt .al {'),
+      htmlSrc.indexOf('.td-activity-opt .al.high::before'));
+    t.assert(/color: var\(--td-text-tertiary/.test(alBlock),
+      'the sub-label text is muted, not a colour-coded control state');
+    t.assert(!/color: #34d399/.test(alBlock) && !/color: #fbbf24/.test(alBlock),
+      'no grade colour is painted on the label text itself');
+    t.assert(/\.td-activity-opt \.al\.low::before\s*\{\s*background: #34d399;/.test(htmlSrc)
+      && /\.td-activity-opt \.al\.mod::before\s*\{\s*background: #fbbf24;/.test(htmlSrc)
+      && /\.td-activity-opt \.al\.high::before\s*\{\s*background: #f87171;/.test(htmlSrc),
+      'the grade is still legible as a dot, one per level');
+    // The old unscoped duplicate existed ONLY to re-colour the same text; left
+    // in place it would outrank the scoped rule and re-paint the label.
+    t.assert(!/^\s{2}\.al\.low\s*\{/m.test(htmlSrc),
+      'the duplicate unscoped .al.low block is gone (it fought the scoped rule)');
+  });
+
+  await tester.group('UX follow-up §4: the notes field counts characters (derived from maxlength)', async (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const notes = sb.canvas.querySelector('#td-notes');
+    const counter = sb.canvas.querySelector('#td-notes-count');
+    t.assert(notes && counter, 'the field and its counter are both in the Details section');
+    t.assert(counter.textContent === '0/500', 'a fresh trip reads 0/500 (got "' + counter.textContent + '")');
+
+    // The reading follows the field through the SAME path the user does: the
+    // input event schedules the refresh pass that owns it.
+    notes.value = 'Resupply at White Pass';
+    (notes._clickHandlers.input || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 600); });
+    t.assert(counter.textContent === '22/500',
+      'typing updates the count (got "' + counter.textContent + '")');
+
+    // Derived, not stored: the limit comes from the field's own maxlength.
+    notes.setAttribute('maxlength', '40');
+    sb.sandbox.tdRefreshDetailPillLabels(sb.canvas);
+    t.assert(counter.textContent === '22/40',
+      'the limit is read from the field (got "' + counter.textContent + '")');
+  });
+
+  await tester.group('UX follow-up §7: the quick chips state the value they store', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    const chip = function (attr, val) {
+      return sb.canvas.querySelector('.td-when-chip[' + attr + '="' + val + '"]');
+    };
+    // SOON/TODAY are offsets the chip never showed; the minutes come from the
+    // SAME function the chip writes with, so "~10 min" cannot drift from the
+    // start it stores.
+    const soonTitle = chip('data-start-segment', 'now').getAttribute('title') || '';
+    const soonMins = parseInt(/~(\d+) min/.exec(soonTitle) ? /~(\d+) min/.exec(soonTitle)[1] : '-1', 10);
+    t.assert(/^Sets a start ~\d+ min from now$/.test(soonTitle),
+      'the SOON chip names its offset (got "' + soonTitle + '")');
+    t.assert(soonMins >= 5 && soonMins <= 15,
+      'and that offset is the one it writes (≈TD_SOON_MINUTES, got ' + soonMins + ')');
+    t.assert(chip('data-start-segment', 'tomorrow').getAttribute('title') === 'Sets a start at 08:00',
+      'the day-pinned chips state their clock time');
+    t.assert(chip('data-start-segment', '+2').getAttribute('title') === 'Sets a start at 08:00',
+      '…for both of them (the label names the day)');
+    t.assert(chip('data-duration-days', '0.1').getAttribute('title')
+      === 'A 2-3 h outing — this chip stores 0.1 days',
+      'the Quick chip admits its 0.1-day value');
+    // The 🛡️ chips own the richer why-tip (aria-describedby → #td-when-rec-tip);
+    // a second, thinner tooltip on top of it would be a downgrade.
+    t.assert(chip('data-start-segment', 'recommended').getAttribute('title') === null,
+      'the Recommended chips keep their rich tip (no title written over it)');
+    // The binding that makes the claim true: the title is built FROM the
+    // segment value, not a private copy of the offsets.
+    const whenSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'when.mjs'), 'utf8');
+    t.assert(/tdStartChipTitle\(seg, segISO\)/.test(whenSrc) && /tdStartISOForSegment\(seg\)/.test(whenSrc),
+      'the tooltip reads tdStartISOForSegment — the function the chip writes with');
+  });
+
+  await tester.group('UX follow-up §8: the range-pill row says what the pill supersedes', (t) => {
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    // The markup lives in the template (state.mjs is bundled into mjsSrc); the
+    // stylesheet half lives in the view file.
+    const orIdx = mjsSrc.indexOf('td-when-range-or');
+    const pillIdx = mjsSrc.indexOf('id="td-range-pill"');
+    t.assert(orIdx !== -1 && orIdx < pillIdx,
+      'the heading ships inside the pill row, above the pill');
+    t.assert(/\.td-when-range-or \{/.test(htmlSrc),
+      'and the stylesheet carries its rule (generated markup needs its styles)');
+    t.assert(/data-i18n="designer\.when\.rangeOr"/.test(mjsSrc),
+      'it resolves through the dict (not a hardcoded English line)');
+    t.assert(/'designer\.when\.rangeOr': \{ en: '[^']+', es: '[^']+' \}/.test(htmlSrc)
+      && /'designer\.when\.rangeOr': '[^']+',/.test(dictSrc),
+      'both locales, in both dicts');
+    const i18n = minimalI18nDict();
+    i18n['designer.when.rangeOr'] = { en: 'or pick an exact window', es: 'o elige una ventana exacta' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(sb.canvas._innerHTML.indexOf('or pick an exact window') !== -1,
+      'the mounted row states it');
+  });
+
+  await tester.group('UX follow-up §13: the opportunity preview has a judged-clear state', (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const banner = sb.canvas.querySelector('#td-activity-opportunity');
+    const badge = sb.canvas.querySelector('#td-activity-opp-badge');
+    const text = sb.canvas.querySelector('#td-activity-opp-text');
+
+    // (a) No reading yet → not "nothing stands out", which is a verdict.
+    sb.sandbox.window.TripOpportunityEngine = { getDesignerOpportunityPreview: function () { return null; } };
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(banner.hidden === true, 'unchecked stays hidden (no false verdict)');
+
+    // (b) A forecast WAS judged and picked nothing out → say so.
+    sb.sandbox.window.__tdLastWeatherData = { temp: 12, wind: 8, humidity: 50, rain: 0, condition: 'Clear' };
+    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(banner.hidden === false, 'a judged-clear window is shown');
+    t.assert(banner.classList.contains('empty'), 'in the neutral judged-clear state');
+    t.assert(text.textContent === 'No standout window today',
+      'with the copy that states it (got "' + text.textContent + '")');
+    t.assert(badge.textContent === '', 'and no badge — there is no finding to name');
+
+    // (c) A real opportunity still wins the card, and drops the empty state.
+    sb.sandbox.window.TripOpportunityEngine = {
+      getDesignerOpportunityPreview: function () {
+        return { badge: 'GO', title: 'Clearing after 09:00', sub: 'Wind drops', icon: '⛅' };
+      },
+    };
+    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(banner.hidden === false && !banner.classList.contains('empty')
+      && badge.textContent === 'GO' && text.textContent.indexOf('Clearing after 09:00') !== -1,
+      'a real opportunity renders normally and clears the empty state');
+  });
+
+  await tester.group('UX follow-up §12: an empty crew roster is stated, not invented', (t) => {
+    const conditionsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'conditions.mjs'), 'utf8');
+    t.assert(!/id: 'alex'/.test(conditionsSrc) && !/id: 'sam'/.test(conditionsSrc),
+      'the fabricated members are gone from the roster reader');
+
+    // Behaviour: no roster in storage at all.
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.localStorage.removeItem('crew_explorers_list');
+    sb.localStorage.removeItem('crew_partners_list');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(sb.canvas.querySelector('[data-id="alex"]') === null
+      && sb.canvas.querySelector('[data-id="sam"]') === null,
+      'two invented people are not rendered into the user\'s trip');
+    t.assert(/id="td-crew-empty"/.test(sb.canvas._innerHTML),
+      'the section states that the roster is empty');
+    t.assert(sb.canvas._innerHTML.indexOf('No one on the crew roster yet') !== -1,
+      'with the empty-state copy');
+    t.assert(sb.canvas.querySelector('#td-add-crew-member') !== null,
+      'and keeps the one control that resolves it (the shared member editor)');
+    t.assert(!/alex|sam/.test(String(st.crew || '')),
+      'no fabricated member id reaches the trip state (got "' + st.crew + '")');
+    // The badge is the completion state machine's span (inspector.mjs): an
+    // empty roster must not leave it claiming a count of zero.
+    const badge = sb.canvas.querySelector('[data-badge="who"]');
+    t.assert(badge && badge.textContent.indexOf('0 selected') === -1,
+      'the badge does not claim "0 selected" on an empty roster (got "' + badge.textContent + '")');
+
+    // A selection left over from a roster that has since been emptied is a
+    // ghost crew — it cannot be a real answer, so it is dropped.
+    const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb2.localStorage.removeItem('crew_explorers_list');
+    sb2.localStorage.removeItem('crew_partners_list');
+    sb2.localStorage.setItem('td_designer_crew_selection', 'ghost');
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    t.assert(String(st2.crew || '') === '',
+      'an emptied roster drops its stale selection (got "' + st2.crew + '")');
+    t.assert(sb2.localStorage.getItem('td_designer_crew_selection') === null,
+      'and the persisted selection goes with it');
+  });
+
+  await tester.group('UX follow-up §11: the map card host states a failed load', (t) => {
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    const withCard = buildSandbox({});
+    runDesigner(withCard);
+    const resolved = withCard.sandbox.tdResolveCanvasMapCard(withCard.sandbox.TRIPDESIGNER_TEMPLATE);
+    t.assert(/id="td-canvas-map-card"/.test(resolved) && !/id="td-canvas-map-host"/.test(resolved),
+      'the loaded component still replaces the host outright');
+
+    // The partial bootstrap: the include never ran, so the card global is
+    // missing. The slot must say so instead of staying an inert hidden host.
+    const noCard = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), noCard.sandbox);
+    const fallback = noCard.sandbox.tdResolveCanvasMapCard(noCard.sandbox.TRIPDESIGNER_TEMPLATE);
+    t.assert(/id="td-canvas-map-host"/.test(fallback), 'the host slot is the one that gets the copy');
+    t.assert(/data-i18n="designer\.insp\.map\.unavailable"/.test(fallback),
+      'the fallback resolves through the dict');
+    t.assert(/——|—/.test(fallback) && /Map unavailable/.test(fallback),
+      'and it states the failure in words');
+    t.assert(!/<div id="td-canvas-map-host" hidden>/.test(fallback),
+      'the reading state replaces the HIDDEN host (a silent gap is the bug)');
+    // Both dicts, both locales — the bridge resolves the same key.
+    const mapUnavailable = dictSrc.match(/'designer\.insp\.map\.unavailable': '[^']+',/g) || [];
+    t.assert(mapUnavailable.length === 2,
+      'the key exists in the flat catalog in both locales (got ' + mapUnavailable.length + ')');
+    t.assert(/Map unavailable/.test(mapUnavailable[0] || '') && /Mapa no disponible/.test(mapUnavailable[1] || ''),
+      'the English and Spanish values are real translations');
+  });
+
+  await tester.group('UX follow-up §1: the phone stack leads with the summary, then the form', (t) => {
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    // CSS-only reorder: the two rail wrappers stop being boxes so the Summary
+    // card can be ordered against the FORM, not merely inside the rail.
+    const mqStart = htmlSrc.indexOf('display: contents;');
+    const block = htmlSrc.slice(mqStart - 1200, mqStart + 400);
+    t.assert(/\.td-canvas-side,\s*\n\s*\.td-canvas-side \.td-inspector \{\s*\n\s*display: contents;/.test(block),
+      'the rail wrappers dissolve on narrow screens (summary becomes orderable)');
+    t.assert(/\.td-summary-card \{[^}]*grid-row: 2;/.test(block),
+      'the Summary card is placed before the form');
+    t.assert(/\.td-canvas-forms \{[^}]*grid-row: 3;/.test(block),
+      'the form follows it');
+    t.assert(/\.td-canvas-grid > \.presets-banner \{[^}]*grid-row: 1;/.test(htmlSrc),
+      'the presets gate keeps the first row (preset-first flow is unchanged)');
+    t.assert(!/\.td-canvas-side \{[^}]*grid-row: auto;/.test(block),
+      'the rail is no longer stacked wholesale BELOW the form');
+
+    // The counter a phone user needs is already in the sticky bar (audit §1
+    // option 3): the bar states the count + the missing field names.
+    t.assert(/'designer\.sticky\.hint': '\{done\} of \{total\} required fields to go'/.test(dictSrc),
+      'the sticky bar states the required-field count (EN)');
+    t.assert(/'designer\.sticky\.missing': ' — falta: \{fields\}'/.test(dictSrc),
+      'and names the missing fields (ES)');
+  });
+
+  await tester.group('UX follow-up §5: the route actions appear with the chain that needs them', (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const row = sb.canvas.querySelector('#td-route-actions');
+    const calcBtn = sb.canvas.querySelector('#td-route-calc');
+
+    // A section with no chain offers no routing toolbar.
+    t.assert(row.hidden === true && calcBtn.hidden === true,
+      'no chain → no Calculate / Save / Download row');
+
+    // Labels alone cannot be routed: the reveal is gated on LOCATED points,
+    // which is the shared card's rule (actionState), not a second copy.
+    st.origin = 'Keswick';
+    st.destination = 'Buttermere';
+    sb.sandbox.tdRefreshRouteActions(sb.canvas, st);
+    t.assert(row.hidden === true && calcBtn.hidden === true,
+      'a chain with no coordinates still offers nothing (nothing is routable yet)');
+
+    st.originLat = 54.6013; st.originLon = -3.1347;
+    st.destinationLat = 54.5411; st.destinationLon = -3.2763;
+    sb.sandbox.tdRefreshRouteActions(sb.canvas, st);
+    t.assert(row.hidden === false && calcBtn.hidden === false,
+      'two located points reveal Calculate, and the row with it');
+
+    // The rule is still the card's, mirrored — not re-derived here.
+    const routeActionsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'where-route-actions.mjs'), 'utf8');
+    t.assert(/api\.actionState\(/.test(routeActionsSrc)
+      && /orderedTripPoints\(st\)/.test(routeActionsSrc),
+      'the visibility rule comes from TripMapPreviewCard.actionState (one owner)');
   });
 
   return tester.report();
