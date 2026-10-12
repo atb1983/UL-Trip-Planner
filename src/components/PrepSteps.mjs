@@ -68,12 +68,37 @@
 (function () {
   'use strict';
 
-  // Order is the trip's shape, not a preference: Plan → Brief → Depart.
+  // Order is the trip's shape, not a preference: Plan \u2192 Brief \u2192 On Trail \u2192 Wrap.
+  //
+  // Four stages, and they are the ONLY names the trip has. The band used to say
+  // "Depart" for stage 3 while the Active Trip's own roadmap said "On Trail"
+  // for the same moment \u2014 two names for one stage, printed centimetres apart
+  // on one screen, disagreeing about which step you were on (the band put its
+  // stage 3 at position 3; the roadmap called that position "On Trail", and
+  // "Wrap" was the fourth stage the band had no name for). One vocabulary now:
+  // the four stages the trip actually has, and the three machine trip states map
+  // onto the last three of them (see `stageForTripState`).
+  //
+  // Key `brief` keeps i18n key `designer.steps.prep` \u2014 that key says `prep`
+  // because that is what it was first, and renaming a live key is a migration,
+  // not a tidy-up. Same key, same EN + ES values.
   var STEPS = [
     { key: 'plan', num: '1', i18n: 'designer.steps.plan', label: 'Plan' },
     { key: 'brief', num: '2', i18n: 'designer.steps.prep', label: 'Brief' },
-    { key: 'depart', num: '3', i18n: 'designer.steps.depart', label: 'Depart' }
+    { key: 'ontrail', num: '3', i18n: 'designer.steps.ontrail', label: 'On Trail' },
+    { key: 'wrap', num: '4', i18n: 'designer.steps.wrap', label: 'Wrap' }
   ];
+
+  // The band stage for a machine trip state \u2014 the three strings
+  // `atDeriveTripState` returns ('pre-deploy' | 'active' | 'complete'). The
+  // mapping lives HERE, beside the vocabulary it maps into, so no surface
+  // re-derives which name a state wears: that re-derivation is how the band and
+  // the roadmap came to disagree.
+  var TRIP_STATE_STAGES = {
+    'pre-deploy': 'brief',
+    'active': 'ontrail',
+    'complete': 'wrap'
+  };
 
   /** Index of a stage key, or -1 when the caller passed something else. */
   function stageIndex(key) {
@@ -84,10 +109,23 @@
   }
 
   /**
+   * The stage a trip in `tripState` is at. An unknown state falls back to what
+   * `pre-deploy` gives, because "still preparing" is the honest reading of a
+   * state nobody recognises \u2014 and claiming a LATER stage for an unknown state
+   * is exactly how the band came to say "Depart" to a trip that had not left.
+   * @param {string} tripState
+   * @returns {string} a stage key
+   */
+  function stageForTripState(tripState) {
+    var stage = TRIP_STATE_STAGES[String(tripState == null ? '' : tripState)];
+    return stage || TRIP_STATE_STAGES['pre-deploy'];
+  }
+
+  /**
    * The band's markup with `active` as the current stage.
-   * Every interpolated value is a literal from STEPS — no user text reaches
+   * Every interpolated value is a literal from STEPS \u2014 no user text reaches
    * this string, so there is nothing to escape at this boundary.
-   * @param {string} active  'plan' | 'brief' | 'depart'
+   * @param {string} active  'plan' | 'brief' | 'ontrail' | 'wrap'
    * @param {{ id?: string }} [opts]
    * @returns {string} HTML ('' when the stage is unknown, so a typo cannot
    *   render a band that claims a stage the trip is not on)
@@ -105,7 +143,8 @@
       var done = i < at;
       var current = i === at;
       out += '<span class="prep-step' + (done ? ' done' : '') + '" role="listitem"'
-        + (current ? ' aria-current="step"' : '') + '>'
+        + (current ? ' aria-current="step"' : '')
+        + '>'
         + '<span class="prep-num" aria-hidden="true">' + s.num + '</span>'
         + '<span class="prep-lbl" data-i18n="' + s.i18n + '">' + s.label + '</span>'
         + (done
@@ -120,17 +159,53 @@
     return out + '</div>';
   }
 
+  /**
+   * Re-state a band that is ALREADY on the page.
+   *
+   * The band was frozen markup on every surface that can change stage: the
+   * Active Trip builds it at module-eval and never re-stated it, so it claimed
+   * the same stage forever \u2014 including "Depart" for a trip that had not
+   * departed. A surface that can move must call this.
+   *
+   * It takes the BAND ELEMENT, not a root: each surface already knows how to
+   * find its own band (the Trip Designer scopes to `.canvas-head-lead`, the
+   * Active Trip to `.at-canvas-title-group`), and a root-scoped lookup is how a
+   * refresh ends up re-stating somebody else's band.
+   *
+   * Swaps the whole element rather than editing the four steps in place,
+   * because this component owns the band's markup \u2014 editing the classes here
+   * would be a second copy of it. Idempotent: a no-op when the stage on screen
+   * is already the one asked for, so a caller may run it on every sync.
+   *
+   * @param {Element} bandEl
+   * @param {string} stage
+   * @returns {boolean} whether the band now states `stage`
+   */
+  function setStage(bandEl, stage) {
+    if (!bandEl || stageIndex(stage) === -1) return false;
+    if (bandEl.getAttribute && bandEl.getAttribute('data-prep-stage') === stage) return true;
+    var next = html(stage, { id: bandEl.id || undefined });
+    if (!next) return false;
+    if ('outerHTML' in bandEl) { bandEl.outerHTML = next; return true; }
+    // No outerHTML (a stand-in element): fall back to replacing the parent's
+    // contents. Still this component's markup, never a hand-built one.
+    if (bandEl.parentNode) { bandEl.parentNode.innerHTML = next; return true; }
+    return false;
+  }
+
   window.TripPrepSteps = {
     STEPS: STEPS.slice(),
     // The stage each surface is AT. A new surface names its stage here rather
     // than copying a class list into its own template.
     DESIGNER_STAGE: 'brief',
-    // …and the stage it is at BEFORE that, which is where a designer with an
+    // \u2026and the stage it is at BEFORE that, which is where a designer with an
     // incomplete plan really is: still planning. Same stage keys the band
     // already knows, so no surface invents markup to say "not done yet".
     DESIGNER_STAGE_INCOMPLETE: 'plan',
-    ACTIVE_TRIP_STAGE: 'depart',
+    TRIP_STATE_STAGES: TRIP_STATE_STAGES,
+    stageForTripState: stageForTripState,
     stageIndex: stageIndex,
-    html: html
+    html: html,
+    setStage: setStage
   };
 })();

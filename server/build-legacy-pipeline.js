@@ -13,6 +13,10 @@ const configLoader = require('./config-loader.mjs');
 // which deleted the doc comments outright — see the function's JSDoc for
 // the full rationale + the cycle-bug regression it closed.
 const { escapeIncludeDirectivesInComments, stripEsmKeywords } = require('./legacy/template-strip-helpers.mjs');
+
+// Public surface for downstream build tooling (Vite plugin, freshness/audit
+// scripts) that needs the comment-aware escape pass without pulling in the
+// whole pipeline.
 // Phase 132 PR-N — unified boot-log helper (same icon/format contract as
 // the browser-side `window.__bootLog`). Build-pipeline progress + errors
 // route through it so no bare `console.*` remains in production source.
@@ -399,107 +403,6 @@ function inlineUnsplashAssetsConfig(content, componentsDir) {
   return bothDerives + content;
 }
 
-/**
- * Strips JavaScript line comments (`// ...`) so the include regex
- * below doesn't accidentally match documented include references that
- * sit inside a comment. Only matches comment-only lines (after optional
- * leading whitespace), NEVER mid-line comments, to avoid stripping `//`
- * from string literals (e.g. `const url = 'https://x';`).
- *
- * This is the fix for the Gear Inventory build bubble: src/components/AllGearManager.html's
- * Phase 12 header included the literal `<?!= include('src/components/AllGearManager'); ?>`
- * inside a `//` comment describing the problem. Without this strip, the
- * regex below would match the comment and recursively inject the entire
- * file into itself until the safety cap (8 iterations) → a 36,963-line
- * fragment with broken nested CSS / script-open tags. Symptom: dialog
- * CSS or syntax errors at runtime.
- */
-function stripJsLineComments(content) {
-  return content.split('\n').map(line => {
-    const trimmed = line.replace(/^\s*/, '');
-    if (trimmed.startsWith('//')) return line.replace(/\/\/.*$/, '');
-    return line;
-  }).join('\n');
-}
-
-/**
- * Strips HTML block comments (`<!-- ... -->`) so the include regex below
- * doesn't accidentally match documented include-literal references that
- * sit inside an HTML comment. Multiline-safe via a stateful `<!--`/`-->`
- * walk — a greedy regex would either over-match or miss nested patterns,
- * so we walk manually instead.
- *
- * Sister helper of `stripJsLineComments` (which handles the `// ...`
- * JS-line case established in Phase 12 PR-N1 of the original
- * src/components/AllGearManager.html cycle). Both run BEFORE the include
- * regex so a future maintainer who documents an Apps-Script include
- * directive in any comment form — HTML doc-headers OR JSDoc / header
- * notes — won't trip the cycle detector.
- *
- * Phase 51 PR-N3 origin: src/components/GearPreviewOverlay.html's
- * post-PR-N2 doc-comment referenced the Apps-Script include literal
- * as a code-style example inside an HTML `<!-- -->` comment. The
- * existing scope of `stripJsLineComments` (only `//` line comments)
- * didn't catch it, so the include regex fired on the doc-comment and
- * tried to recursively inline src/components/GearPreviewOverlay.html into
- * itself, aborting the build with:
- *   "Include failed for Component_GearPreviewOverlay: Include cycle
- *   detected: Dialog → Component_GearPreviewOverlay →
- *   Component_GearPreviewOverlay"
- *
- * Scope caveat: the helper is filename-blind — a literal `<!--`
- * substring appearing inside a `<script>` block (e.g. as part of a
- * regex like `/<!--/` or a string literal `'&lt;--' + '&gt;--'`) WOULD be
- * matched and stripped through to the next `-->`. The codebase is
- * verified clean of such patterns, but a future regression could
- * silently corrupt JS. If that ever surfaces, harden the walk by
- * tracking `<script>` open/close pairs and skipping content inside.
- * For now the simpler linear walk matches `stripJsLineComments`'s
- * "strip-on-encounter" posture. Trim to the nearest `-->` on an
- * unterminated comment to honour that contract.
- */
-function stripHtmlBlockComments(content) {
-  let out = '';
-  let i = 0;
-  while (i < content.length) {
-    const openIdx = content.indexOf('<!--', i);
-    if (openIdx === -1) {
-      out += content.slice(i);
-      break;
-    }
-    out += content.slice(i, openIdx);
-    const closeIdx = content.indexOf('-->', openIdx + 4);
-    if (closeIdx === -1) {
-      // Unterminated comment — drop the rest to honour the strip.
-      break;
-    }
-    i = closeIdx + 3;
-  }
-  return out;
-}
-
-/**
- * Strip ESM `import` and `export` keywords from JavaScript source so it
- * can safely land inside a non-module `<script>` block. Handles:
- *   - `export const/var/let/function/class/default/async function`
- *   - `import { ... } from '...';` / `import * as X from '...';`
- *   - `import '...';` (side-effect imports)
- *   - `export { ... };` (re-export lists)
- *
- * Does NOT strip from inside comments, string literals, or regex
- * literals — uses a simple state machine that tracks those contexts.
- * This is safe for the codebase's current `.mjs` files (which use
- * `export`/`import` only at the top level or in straightforward
- * patterns).
- *
- * @param {string} content — JS source
- * @returns {string} — JS source with `import`/`export` stripped
- */
-// stripEsmKeywords is now imported from ./legacy/template-strip-helpers.mjs
-// (canonical shared implementation used by both the build pipeline and the
-// dev/runtime renderTemplate path, so `.mjs` includes are stripped
-// identically in dev and prod). The local copy was removed in the PR that
-// fixed the dev-served `export default` SyntaxError.
 
 /**
  * Scan `content` for includes inside `<script type="module">` blocks.
@@ -546,12 +449,11 @@ function resolveIncludes(content, baseDir) {
   // include detector with a self-referencing cycle. This pass MUTATES
   // the text (replaces `<` with `&lt;` inside comment regions) rather
   // than deleting comments outright, so the doc text survives in the
-  // bundle with the scriptlet syntax manged (`&lt;?!= include('Y');`)
+  // bundle with the scriptlet syntax mangled (`&lt;?!= include('Y');`)
   // — manifestly distinct from a real directive, so the regex skip
   // is correct, but still readable for future maintainers reading
   // public/index.html directly.
   content = escapeIncludeDirectivesInComments(content);
-
   // Pre-scan: detect which includes are inside `<script type="module">`
   // blocks. These .mjs files must keep their `export` keywords.
   const moduleContextFiles = findModuleContextIncludes(content);
@@ -573,13 +475,6 @@ function resolveIncludes(content, baseDir) {
             return `<!-- Include not found: ${filePath} -->`;
           }
         }
-        // Phase 6a §2.3 recursion fix: read the included file AND
-        // apply the comment-aware escape pass to it BEFORE inlining.
-        // Without this, JSDoc blocks inside nested-included files (e.g.
-        // the `Include order (Dialog.html):` doc-block at the top of
-        // src/onboarding/Onboarding_Welcome.html: lines 21-23) get copied
-        // verbatim into the bundle, where their `<?!= include(...)`
-        // examples surface as visible ghost markers.
         const raw = fs.readFileSync(resolvedPath, 'utf8');
         let includedContent = escapeIncludeDirectivesInComments(raw);
         // Strip ESM import/export from .mjs files that get inlined into
@@ -1068,6 +963,7 @@ module.exports = {
   build,
   findEsmLeakLines,
   stripEsmKeywords,
+  escapeIncludeDirectivesInComments,
   FRAGMENTS,
   FRAGMENT_REPLACEMENTS,
   COMPONENTS_DIR,

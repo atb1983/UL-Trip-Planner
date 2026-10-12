@@ -1408,7 +1408,7 @@ async function runTests() {
   });
 
   // Group 3d — Handoff UX (doc Task 1): the CTA names the prep workflow,
-  // carries a next-step micro-caption, and a Plan → Brief → Depart
+  // carries a next-step micro-caption, and a Plan → Brief → On Trail → Wrap
   // breadcrumb strip sits above the Trip Summary card (gear packing is a
   // tool, not a numbered step — user request: step 2 reads Brief).
   await tester.group('handoff UX: CTA + next-step caption + pre-flight breadcrumbs', (t) => {
@@ -1416,8 +1416,17 @@ async function runTests() {
       'createAndPrep i18n key has EN + ES entries');
     t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' \}/.test(htmlSrc),
       'nextStepsHint i18n key has EN + ES entries');
-    t.assert(/designer\.steps\.plan\'/.test(htmlSrc) && /designer\.steps\.prep\'/.test(htmlSrc) && /designer\.steps\.depart\'/.test(htmlSrc),
-      'breadcrumb step labels (plan/prep/depart) present in the i18n dict');
+    // FOUR stages, one vocabulary shared with the Active Trip's roadmap. The
+    // band said "Depart" for what the roadmap called "On Trail"; `depart` is
+    // gone and `ontrail` + `wrap` took its place (EN + ES both).
+    t.assert(/designer\.steps\.plan\'/.test(htmlSrc) && /designer\.steps\.prep\'/.test(htmlSrc)
+      && /designer\.steps\.ontrail\'/.test(htmlSrc) && /designer\.steps\.wrap\'/.test(htmlSrc),
+      'breadcrumb step labels (plan/prep/ontrail/wrap) present in the i18n dict');
+    t.assert(/designer\.steps\.depart\'/.test(htmlSrc) === false,
+      'the retired "Depart" stage label is gone from the view dict');
+    t.assert(/'designer\.steps\.ontrail': \{ en: 'On Trail',       es: 'En Ruta' \}/.test(htmlSrc)
+      && /'designer\.steps\.wrap':    \{ en: 'Wrap',           es: 'Cierre' \}/.test(htmlSrc),
+      'the two new stages carry real EN + ES copy (not a passthrough of the English)');
     t.assert(/data-i18n="designer\.action\.createAndPrep">🚀 CREATE TRIP & START PREP/.test(mjsSrc),
       'sticky CTA uses the createAndPrep label + i18n hook');
     t.assert(/data-i18n="designer\.action\.nextStepsHint"/.test(mjsSrc),

@@ -54,7 +54,7 @@
  * The walker now tracks single-quote, double-quote, and backtick-delimited
  * strings so that `//` and `/*` appearing inside URLs or path-like strings
  * (e.g. `https://example.com`, a block-comment-looking string in a template literal)
- * are NOT mistaken for comment openers.  Backtick template literals also
+ * are NOT mistaken for comment openers. Backtick template literals also
  * track dollar-brace depth so nested template literals don't prematurely exit
  * the outer string.
  */
@@ -66,7 +66,7 @@ export function escapeIncludeDirectivesInComments(content) {
   //          'singleQuote' ('...'), 'doubleQuote' ("..."), 'template' (`...`) }
   let mode = 'normal';
   // templateExprDepth: tracks `${…}` nesting inside template literals so
-  // a backtick inside a nested template literal doesn't exit the outer one.
+  // a backtick inside a nested template literal doesn't close the outer one.
   let templateExprDepth = 0;
   const len = content.length;
 

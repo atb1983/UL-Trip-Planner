@@ -1029,10 +1029,33 @@
    border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent);
    color: var(--accent, #06b6d4);
  }
- .prep-arw {
-   color: var(--text-tertiary, #64748b);
-   font-size: 11px;
-   line-height: 1;
+.prep-arw {
+  color: var(--text-tertiary, #64748b);
+  font-size: 11px;
+  line-height: 1;
+ }
+ /* Phone widths: four stages do not fit beside a title on a 375px (let alone a
+    320px) screen. Measured: the band is 324px at four steps, against a 303px
+    head group at 375px and 248px at 320px — it overflowed its container and
+    gave the head a horizontal scrollbar.
+
+    The ordinal numbers are the part that goes: they are `aria-hidden`
+    decoration, the list position already states the order, and the ✓ marks
+    plus the → separators still carry progress. Every LABEL stays — a stage the
+    reader cannot name is worse than a stage without a number. The gap and
+    padding tighten for the same reason: 4px of chrome per stage is 16px of
+    screen on a phone. */
+ @media (max-width: 420px) {
+  .prep-steps {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+  .prep-step {
+    gap: 3px;
+  }
+  .prep-step .prep-num {
+    display: none;
+  }
  }
 
  /* ── Deploy bar: the missing-field names (inspector.mjs) ────────────────

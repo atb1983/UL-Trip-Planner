@@ -272,21 +272,7 @@ line flips because of it.
 
 **What got done in this commit:**
 
-1. **Sunglasses under sun-protection (UV) conditions** — fully implemented. nut it is not working . is the public html updated? 
-   - GearKit owns an `eyewear` Essentials role now (separate from sunscreen).  not working!
-   - The `suggest-sunglasses` catalog row is gated on the same reading the UV badge uses (`sunOnly`, not a token fallthrough). sunscreen).  not working!
-   - The UV threshold (`uv.sunscreenMinUvi`) moved from advisory-only to a ladder feed: it feeds BOTH the required layer and the row. sunscreen).  not working!
-   - The engine prose line was retconned: "UV feeds the Essentials eye-protection role" instead of "UV advisories do not silently become required layers". sunscreen).  not working!
-   - Ring fence held: Essentials only, temperature does NOT replace the reading, score/insight stays advisory-only. 
-   - Contract tests in `src/services/GearKit.tests.js` (`THE EYE-PROTECTION ROLE: the UV threshold, wired`).
-   - `src/views/widgets/GearPackCore.tests.js` asserts: no UVI → no role, stated UVI → role, sub-threshold → none, owned sunscreen does NOT cover the role in reverse, owned sunglasses DOES cover it.
-   - `src/views/widgets/GearPackZones.mjs` + test: `eyewear` is a zone + shape, both now declared.
-   - `src/panels/panel-content.tests.js`: the panel's day-projection assertion corrected to deny the pad (the panel no longer asserts the OLD behavior).
-
-2. **Pet sleep pad suppressed on non-overnight trips** — fully implemented.  not wokring.
-   - `strategyShapePolicy.day.Essentials` gets the `dog-sleep` trim in BOTH the engine and the fixture (driftpinned).
-   - The panel's day-case assertion corrected to deny the pad; the night case is pinned in the engine group, NOT restated in the panel.
-   - GearKit tests assert: day → no dog-sleep, night → dog-sleep, rest of Companion kit untouched.
+1.
 
 3. **Freshness manifest rebuilt + theme.css stamp updated + panel-content TODO entry refreshed** — included as part of the session's deliverable (not a separate commit).
 
