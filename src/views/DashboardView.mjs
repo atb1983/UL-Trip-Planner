@@ -1969,8 +1969,36 @@ if (typeof window !== 'undefined') {
   }
 })();// Dashboard canvas head removed — no standalone title row.
 
-var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
+// The bar has an id of its OWN (canvas-filters-bar is shared with the Active
+// Trip canvas): every collapse helper below resolves this bar by id, so the
+// dashboard can never toggle the trip canvas' bar and vice versa.
+var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="dashboard-filters-bar">'
+  // Collapsed display: the chip is the ONLY always-visible control and it owns
+  // the rail to its right. The rail is hidden by DEFAULT in CSS (the base
+  // .canvas-filters-rail rule) — expanded is the opt-in state — so a page with
+  // no JS, no storage, or private-mode storage renders collapsed instead of
+  // flashing the whole rail and then snapping shut. Nothing is hidden from AT:
+  // the chip carries aria-expanded + aria-controls for the rail, Escape and a
+  // click outside collapse it, and the chip's .cat-count keeps reading out how
+  // many widgets the ACTIVE filter is showing (synced by
+  // globalUpdateCanvasTools) so a collapsed bar never hides a live filter.
   + '<span class="canvas-filters">'
+  + '<button type="button" class="canvas-filters-ctrl" id="dashboard-filters-ctrl" aria-expanded="false" aria-controls="dw-cat-pills-wrap">'
+  + '<span class="ctrl-ico" aria-hidden="true">▾</span>'
+  + '<span data-i18n="dashboard.canvas.filter.label">Filters</span>'
+  + '<span class="cat-count" id="dashboard-filters-count">0</span>'
+  + '</button>'
+  + '</span>'
+  // Customize pill (was in CANVAS_HEAD_TEMPLATE before P5.10). The
+  // wrapper retains id="dashboard-canvas-tools" so the canonical
+  // globalUpdateCanvasTools() ID-query + the 6 DashboardView.tests.js
+  // assertions on that ID stay green untouched.
+  + '<div class="canvas-tools" id="dashboard-canvas-tools">'
+  // The rail: the All pill + #dw-cat-pills (filled by globalUpdateCanvasTools).
+  // It deliberately lives INSIDE #dashboard-canvas-tools — the delegated pill
+  // handler and the tests both query pills through that id, and keeping the
+  // rail a child of the bar's tool row is what puts it to the right of the chip.
+  + '<span class="canvas-filters-rail" id="dw-cat-pills-wrap">'
   // The All pill shows a literal label + its count. data-i18n lives on the
   // inner label span (NOT the button) so the i18n walker's textContent write
   // never wipes the .cat-count sibling (user request: pill labeled All).
@@ -1979,11 +2007,6 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '</button>'
   + '<span id="dw-cat-pills"></span>'
   + '</span>'
-  // Customize pill (was in CANVAS_HEAD_TEMPLATE before P5.10). The
-  // wrapper retains id="dashboard-canvas-tools" so the canonical
-  // globalUpdateCanvasTools() ID-query + the 6 DashboardView.tests.js
-  // assertions on that ID stay green untouched.
-  + '<div class="canvas-tools" id="dashboard-canvas-tools">'
   // P5.10+ — Customize is now the standard .ul-cta button (UI-kit), not a
   // filter pill. Keeps id="dashboard-btn-customize" so the canonical wiring
   // in globalUpdateCanvasTools() + the DashboardView.tests.js assertions on
@@ -1993,6 +2016,116 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div>'
   + '</div>';
+
+// ── Collapsed filter bar ──────────────────────────────────────────────────
+// One owner: the chip (#dashboard-filters-ctrl) toggles ONE rail
+// (#dw-cat-pills-wrap). State is the storage flag — the DOM classes are a
+// render of it, never a second source of truth:
+//   - collapsed is the default (missing key, private mode, read throw)
+//   - _dwInitFiltersBar re-asserts it on every canvas rebuild, because the
+//     arrange pass replaces the bar element
+//   - the chip's count (.cat-count) is written by globalUpdateCanvasTools, the
+//     same pass that owns the pills, so a collapsed bar still shows how many
+//     widgets the active filter is showing
+// The rail is never detached — aria-controls/aria-expanded describe it, so
+// assistive tech can always reach the pills without expanding first.
+var DASHBOARD_FILTERS_BAR_ID = 'dashboard-filters-bar';
+var DASHBOARD_FILTERS_EXPANDED_KEY = 'td_filtersBarExpanded';
+
+// Resolve the bar by ID, not by the shared .canvas-filters-bar class: the
+// Active Trip canvas renders a bar with the same class, and a class lookup
+// would let this view's chip toggle that view's rail.
+function _dwFiltersBarEl() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+  return document.getElementById(DASHBOARD_FILTERS_BAR_ID);
+}
+
+function _dwFiltersCollapsed() {
+  if (typeof window === 'undefined') return true;
+  try {
+    var v = window.localStorage && window.localStorage.getItem(DASHBOARD_FILTERS_EXPANDED_KEY);
+    return v !== 'true';
+  } catch (_) {
+    return true;
+  }
+}
+
+function _dwSetFiltersBarExpanded(expanded) {
+  var next = expanded === true;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      // Write only on a real change — the arrange pass re-asserts this on
+      // every rebuild and a per-pass localStorage write is pure churn.
+      var stored = next ? 'true' : 'false';
+      if (window.localStorage.getItem(DASHBOARD_FILTERS_EXPANDED_KEY) !== stored) {
+        window.localStorage.setItem(DASHBOARD_FILTERS_EXPANDED_KEY, stored);
+      }
+    }
+  } catch (_) { /* private mode / read-only storage — state stays in-memory */ }
+  var bar = _dwFiltersBarEl();
+  if (bar && bar.classList) {
+    bar.classList.toggle('canvas-filters-bar--collapsed', !next);
+    bar.classList.toggle('canvas-filters-bar--expanded', next);
+  }
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    var ctrl = document.getElementById('dashboard-filters-ctrl');
+    if (ctrl && typeof ctrl.setAttribute === 'function') ctrl.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+}
+
+// One Escape + one outside-click listener per document, not per mount: both
+// re-resolve the bar and chip by id on every call, so a canvas rebuild is
+// handled without stacking a listener on each arrange pass.
+var _dwFiltersEscapeHandler = null;
+var _dwFiltersOutsideHandler = null;
+
+function _dwInitFiltersBar() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  var bar = _dwFiltersBarEl();
+  if (!bar) return;
+  var ctrl = document.getElementById('dashboard-filters-ctrl');
+  if (!ctrl || typeof ctrl.addEventListener !== 'function') return;
+
+  // Re-assert the stored preference BEFORE the once-per-element early return:
+  // the arrange pass has just replaced the bar, so the classes have to be
+  // reapplied even though the listeners below are already bound.
+  _dwSetFiltersBarExpanded(!_dwFiltersCollapsed());
+
+  if (bar.dataset && bar.dataset.dwFiltersWired === 'true') return;
+  if (bar.dataset) bar.dataset.dwFiltersWired = 'true';
+
+  ctrl.addEventListener('click', function () {
+    _dwSetFiltersBarExpanded(!(bar.classList && bar.classList.contains('canvas-filters-bar--expanded')));
+  });
+
+  if (typeof document.addEventListener !== 'function') return;
+  if (!_dwFiltersEscapeHandler) {
+    // Escape collapses and hands focus back to the chip, so a keyboard user
+    // never ends up focused on a hidden pill.
+    _dwFiltersEscapeHandler = function (e) {
+      if (!e || e.key !== 'Escape') return;
+      var b = _dwFiltersBarEl();
+      if (!b || !b.classList || !b.classList.contains('canvas-filters-bar--expanded')) return;
+      _dwSetFiltersBarExpanded(false);
+      var c = document.getElementById('dashboard-filters-ctrl');
+      if (c && typeof c.focus === 'function') c.focus();
+    };
+    document.addEventListener('keydown', _dwFiltersEscapeHandler, true);
+  }
+  if (!_dwFiltersOutsideHandler) {
+    // Clicking anywhere outside the bar collapses it. Deliberately NOT a blur
+    // handler on the chip: the rail's pills are focusable siblings, so blur
+    // fires the moment a user clicks a pill to pick a filter.
+    _dwFiltersOutsideHandler = function (e) {
+      var b = _dwFiltersBarEl();
+      if (!b || !b.classList || !b.classList.contains('canvas-filters-bar--expanded')) return;
+      var t = e && e.target;
+      if (t && typeof b.contains === 'function' && b.contains(t)) return;
+      _dwSetFiltersBarExpanded(false);
+    };
+    document.addEventListener('click', _dwFiltersOutsideHandler, true);
+  }
+}
 
 // ── Dynamic canvas tools builder ─────────────────────────────────────
 // globalUpdateCanvasTools() — Rebuilds filter pills and widget counts
@@ -2011,8 +2144,12 @@ function globalUpdateCanvasTools() {
   // bubble into canvas-tools. Attaching the listener to toolsBar (= the
   // common ancestor) restores the delegation. tools is still used below for
   // state attribute lookup + Customize button wiring.
-  var toolsBar = document.querySelector('.canvas-filters-bar');
+  var toolsBar = _dwFiltersBarEl();
   if (!tools) return;
+  // The chip/rail wiring lives here because this function IS the canvas's
+  // "state just changed" seam — it runs on mount and after every arrange, i.e.
+  // exactly when the bar element has been rebuilt and needs re-binding.
+  try { _dwInitFiltersBar(); } catch (_) { /* best-effort — the bar is chrome */ }
 
   // Read widget visibility state (matches td_widget_visibility consumed by
   // globalArrangeDashboardWidgets). PR-R3.1: prefer the canonical adapter.
@@ -2140,6 +2277,20 @@ function globalUpdateCanvasTools() {
     var allCount = allPill.querySelector('.cat-count');
     if (allCount) {
       allCount.textContent = visibleCount;
+    }
+  }
+
+  // Chip readout — the collapsed bar's ONLY state signal. It shows the count
+  // of widgets the ACTIVE filter is showing (All → every visible widget) and
+  // tints the chip while a category filter is on, so closing the rail never
+  // hides the fact that the canvas is filtered.
+  var filtersChip = document.getElementById('dashboard-filters-ctrl');
+  if (filtersChip) {
+    if (filtersChip.classList) filtersChip.classList.toggle('canvas-filters-ctrl--on', currentFilter !== 'all');
+    var chipCount = document.getElementById('dashboard-filters-count');
+    if (chipCount) {
+      var shownCount = String(currentFilter === 'all' ? visibleCount : (catSet[currentFilter] || 0));
+      if (chipCount.textContent !== shownCount) chipCount.textContent = shownCount;
     }
   }
 

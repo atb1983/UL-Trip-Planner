@@ -3003,6 +3003,129 @@ async function runTests() {
       'no widget name means no button');
   });
 
+  // ─── Collapsed filter bar ────────────────────────────────────────────
+  //
+  // The chip had NO call site when it first landed: `_dwInitFiltersBar()` was
+  // defined and never invoked, the chip's base rule was `display:none`, and two
+  // spans shared id="dw-cat-pills" — so `getElementById` resolved the copy OUTSIDE
+  // the rail, the pills rendered into the span that could never collapse, and the
+  // whole control was inert. These assertions pin the four properties that made
+  // it inert: a real call site, ONE rail id, the rail inside the bar's tool row,
+  // and collapsed-by-default that actually toggles.
+  await tester.group('collapsed filter bar: the chip is wired, owns ONE rail, and starts collapsed', (t) => {
+    // Structural: exactly one #dw-cat-pills in the source template.
+    const pillsIdCount = (mjsSrc.match(/id="dw-cat-pills"/g) || []).length;
+    t.assert(pillsIdCount === 1,
+      'exactly one id="dw-cat-pills" in the template (got ' + pillsIdCount + ')');
+
+    // Structural: the init is REACHED — a call site, not just a definition.
+    t.assert(/function _dwInitFiltersBar\s*\(/.test(mjsSrc),
+      '_dwInitFiltersBar is defined');
+    const initRefs = (mjsSrc.match(/_dwInitFiltersBar/g) || []).length;
+    t.assert(initRefs >= 2,
+      '_dwInitFiltersBar() is CALLED (a definition with no call site is dead chrome); refs=' + initRefs);
+    const initCallIdx = mjsSrc.indexOf('_dwInitFiltersBar();');
+    const toolsFnIdx = mjsSrc.indexOf('function globalUpdateCanvasTools');
+    t.assert(toolsFnIdx !== -1 && initCallIdx > toolsFnIdx,
+      'the call site lives in globalUpdateCanvasTools — the mount/arrange seam that rebuilds the bar');
+
+    // Structural: shorthands that were bugs, not styles.
+    t.assert(mjsSrc.indexOf("addEventListener(' blur'") === -1,
+      "no mis-spelled ' blur' listener (the leading space meant it never registered)");
+    t.assert(mjsSrc.indexOf('display:none') === -1 || mjsSrc.indexOf('id="dw-cat-pills-wrap" style=') === -1,
+      'the rail carries no inline display:none (inline style beat the --expanded rule)');
+    t.assert(/document\.getElementById\('dashboard-filters-ctrl'\)[\s\S]{0,80}aria-expanded/.test(mjsSrc),
+      'the chip, not the bar, carries aria-expanded');
+    t.assert(!/bar\.setAttribute\('aria-expanded'/.test(mjsSrc),
+      'the bar itself carries no aria-expanded (no widget role, nothing to expand on a plain div)');
+
+    // Structural CSS contract: collapsed is the DEFAULT (base rule hides the
+    // rail) and --expanded is the only reveal, so a no-JS load cannot flash it.
+    t.assert(/\.canvas-filters-rail\s*\{[\s\S]{0,120}?display:\s*none/.test(htmlSrc),
+      'base .canvas-filters-rail rule hides the rail by default');
+    t.assert(/\.canvas-filters-bar--expanded \.canvas-filters-rail\s*\{[\s\S]{0,200}?display:\s*inline-flex/.test(htmlSrc),
+      '.canvas-filters-bar--expanded is what reveals the rail');
+    t.assert(/\.canvas-filters-ctrl\s*\{[\s\S]{0,200}?display:\s*inline-flex/.test(htmlSrc),
+      'the chip is styled unconditionally (it is the only control when collapsed)');
+    t.assert(htmlSrc.indexOf('Use doc instead') === -1,
+      'no stray tool-output line left in the stylesheet');
+
+    // Functional: mount, then read the bar back off the mock canvas.
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+
+    const html = sb.canvas._innerHTML || '';
+    const barIdx = html.indexOf('id="dashboard-filters-bar"');
+    const toolsIdx = html.indexOf('id="dashboard-canvas-tools"');
+    const railIdx = html.indexOf('id="dw-cat-pills-wrap"');
+    const pillsIdx = html.indexOf('id="dw-cat-pills"');
+    t.assert(barIdx !== -1, 'the rendered bar carries its own id (resolution is by id, not the shared class)');
+    t.assert(toolsIdx !== -1 && railIdx > toolsIdx,
+      'the rail renders INSIDE #dashboard-canvas-tools (the delegated handler + pill queries scope there)');
+    t.assert(pillsIdx > railIdx,
+      'the category-pill container renders inside the rail');
+    t.assert(barIdx < toolsIdx, 'the chip sits before the tool row (left of the pills and Customize)');
+    t.assert((html.match(/id="dw-cat-pills"/g) || []).length === 1,
+      'the RENDERED markup has one #dw-cat-pills (a duplicate silently wins the getElementById)');
+
+    const bar = sb.canvas.querySelector('#dashboard-filters-bar');
+    const chip = sb.canvas.querySelector('#dashboard-filters-ctrl');
+    t.assert(bar !== null && chip !== null, 'bar + chip resolve in the rendered canvas');
+    t.assert(bar.classList.contains('canvas-filters-bar--collapsed'),
+      'the bar mounts COLLAPSED (no stored preference → collapsed)');
+    t.assert(!bar.classList.contains('canvas-filters-bar--expanded'),
+      'and it does not also claim --expanded (the two states are exclusive)');
+    t.assert(chip.getAttribute('aria-expanded') === 'false',
+      'the chip mounts with aria-expanded=false');
+    t.assert(chip.getAttribute('aria-controls') === 'dw-cat-pills-wrap',
+      'the chip points aria-controls at the rail it owns');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'false',
+      'the mount writes the resolved state (collapsed) to storage');
+
+    // Functional: the chip toggles the state, aria, and the persisted flag.
+    // NOTE: state is asserted through aria-expanded + storage (the real state)
+    // and the --expanded class. Class EXCLUSIVITY is deliberately not asserted:
+    // this suite's mock classList.add does not dedupe (a real DOM does) and its
+    // remove() replaces only the first occurrence, so a repeated add leaves a
+    // stale copy the browser would never produce.
+    chip.dispatchEvent(new sb.sandbox.window.Event('click'));
+    t.assert(bar.classList.contains('canvas-filters-bar--expanded'),
+      'clicking the chip expands the rail');
+    t.assert(chip.getAttribute('aria-expanded') === 'true',
+      'aria-expanded follows the click');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'true',
+      'the expanded state is persisted');
+
+    chip.dispatchEvent(new sb.sandbox.window.Event('click'));
+    t.assert(!bar.classList.contains('canvas-filters-bar--expanded')
+      && chip.getAttribute('aria-expanded') === 'false'
+      && sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'false',
+      'a second click collapses it again (class, aria and storage all follow)');
+
+    // Functional: a REMOUNT (new bar element) re-reads the preference instead
+    // of resetting to collapsed — that is what the arrange-time re-assert is for.
+    sb.sandbox.window.localStorage.setItem('td_filtersBarExpanded', 'true');
+    sb.canvas._nodeCache = {};
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const bar2 = sb.canvas.querySelector('#dashboard-filters-bar');
+    t.assert(bar2.classList.contains('canvas-filters-bar--expanded'),
+      'a rebuilt bar restores the stored expanded state rather than snapping shut');
+
+    // Functional: the state helper is the single writer, and it is idempotent.
+    const setExpanded = sb.sandbox._dwSetFiltersBarExpanded;
+    t.assert(typeof setExpanded === 'function', 'the state helper is a module-scope function');
+    if (typeof setExpanded === 'function') {
+      setExpanded(false);
+      t.assert(bar2.classList.contains('canvas-filters-bar--collapsed'),
+        'the helper collapses the bar');
+      t.assert(sb.canvas.querySelector('#dashboard-filters-ctrl').getAttribute('aria-expanded') === 'false',
+        'the helper keeps aria-expanded in sync');
+      t.assert(sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'false',
+        'the helper persists the collapsed state');
+    }
+  });
+
   return tester.report();
 }
 
