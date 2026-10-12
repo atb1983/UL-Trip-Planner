@@ -617,6 +617,11 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
+    <div class="td-insp-summary-row incomplete past-start" data-field="elevation" tabindex="0" role="button" aria-label="Edit elevation gain">
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.elevation">Elevation gain</span></span>
+      <span class="sr-status" data-bind="insp-sum-elevation">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
+    </div>
   </div>
 </div>
 `;
