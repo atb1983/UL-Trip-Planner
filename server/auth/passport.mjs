@@ -8,9 +8,109 @@ export function getGoogleCallbackUrl({ port = 3000, appBaseUrl = '' } = {}) {
   return `${origin}/api/auth/google/callback`;
 }
 
+/**
+ * The User model, resolved per USE rather than once when strategies are wired.
+ *
+ * server.js compiles the model at module load and only then serves requests,
+ * but `server/auth/passport.mjs` is loaded earlier still (the middleware — and
+ * with it the session deserializer — is mounted at module load, before the DB
+ * connects). Resolving through here keeps both callers correct: the strategy
+ * handlers run long after the model exists, and the deserializer can be
+ * registered at boot. A missing model therefore surfaces where it is meaningful
+ * (a login attempt) instead of aborting the mount of the middleware chain.
+ */
+function userModel() {
+  return mongoose.model('User');
+}
+
+/**
+ * Register passport's session user (de)serialization.
+ *
+ * This is session PLUMBING, not a strategy: it touches no database at
+ * registration time, so it must exist the moment passport.session() is mounted
+ * — not when the rest of the auth surface is configured.
+ *
+ * Why it is separate (a measured boot failure, seen as a repeated
+ * "Error: Failed to deserialize user out of session"):
+ *
+ *   1. the HTTP listener is bound BEFORE Mongo connects, deliberately, so
+ *      liveness probes are reachable mid-boot (server.js startServer);
+ *   2. the session store comes alive as soon as the pool connects —
+ *      `bootLog('Session store client bound to the single mongoose pool')` in
+ *      bootstrap/database.mjs, immediately followed by
+ *      `await ensureIndexesForConnection(db)`;
+ *   3. only AFTER connectDatabase() resolves does startServer() call
+ *      setupAuthentication(), which used to be the only place a deserializer
+ *      was ever registered.
+ *
+ * A request carrying a session cookie that lands in that window therefore ran
+ * passport.session() against an EMPTY deserializer stack, and passport's own
+ * `pass` helper throws `Error: Failed to deserialize user out of session`
+ * (node_modules/passport/lib/authenticator.js — "no deserializer left"), which
+ * Express turns into a 500 for what is really "signed in, but the server is
+ * still starting". Registering here, before passport.session() is mounted,
+ * closes the window: the session simply resolves once Mongo is up.
+ *
+ * Idempotent per passport instance — setupPassport() calls this too, so a
+ * caller that wires strategies directly (the auth tests) still gets session
+ * support, and the boot path cannot double-register a second deserializer.
+ * Returns true when it registered, false when it was already done.
+ */
+const _sessionSerializationRegistered = new WeakSet();
+export function registerSessionSerialization(passport) {
+  if (!passport || typeof passport.serializeUser !== 'function'
+      || typeof passport.deserializeUser !== 'function') return false;
+  if (_sessionSerializationRegistered.has(passport)) return false;
+  _sessionSerializationRegistered.add(passport);
+
+  passport.serializeUser((user, done) => {
+    done(null, user.id);
+  });
+
+  passport.deserializeUser((id, done) => {
+    // A session may reference a user that no longer exists — deleted account,
+    // wiped database, or a stale/corrupt session (e.g. after a dev DB reset).
+    // Passport treats a deserializer resolving `null`/`false` as "user
+    // removed": it clears the session user and passes the request through
+    // unauthenticated. Resolving `undefined` instead throws
+    // "Failed to deserialize user out of session" (500). Normalize every
+    // not-found case (missing id, malformed ObjectId, no matching document)
+    // to done(null, false); genuine lookup errors (e.g. a DB outage) still
+    // surface via done(err) so the session is preserved rather than silently
+    // cleared.
+    if (!id || typeof id !== 'string') {
+      return done(null, false);
+    }
+    // Resolved per request, NOT at registration: this function now runs while
+    // the middleware is mounted (server.js module load), which is BEFORE the
+    // User model is compiled a few lines later in the same file. By the time a
+    // request arrives the model exists; if it somehow does not, the safe answer
+    // is "not signed in" rather than a MissingSchemaError 500.
+    let User;
+    try {
+      User = userModel();
+    } catch (_) {
+      return done(null, false);
+    }
+    User.findById(id).then((user) => {
+      done(null, user || false);
+    }).catch((err) => {
+      if (err && err.name === 'CastError') {
+        return done(null, false);
+      }
+      done(err);
+    });
+  });
+  return true;
+}
+
 export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCrypto, apiKeyEncryptionKey } = {}) {
-  const User = mongoose.model('User');
   const callbackURL = getGoogleCallbackUrl({ port, appBaseUrl });
+
+  // Session (de)serialization first: it is the part of auth setup the request
+  // path needs the earliest, and registering it before the strategies means a
+  // throwing strategy cannot leave sessions unrestorable (see the function).
+  registerSessionSerialization(passport);
 
   // New accounts start with NASA's public DEMO_KEY (api.nasa.gov docs — not
   // a user secret) so Celestial Outlook works out of the box and the API
@@ -50,6 +150,7 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     { usernameField: 'email' },
     async (email, password, done) => {
       try {
+        const User = userModel();
         const user = await User.findOne({ email, authType: 'local' }).select('+password');
         if (!user) {
           // EQUALISE THE COST before returning. A generic error message is
@@ -91,6 +192,7 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     },
       async (accessToken, refreshToken, profile, done) => {
         try {
+          const User = userModel();
           const existingUser = await User.findOne({ googleId: profile.id });
           if (existingUser) {
             return done(null, existingUser);
@@ -113,31 +215,4 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     console.warn('[AUTH] Google OAuth is not configured; Google sign-in is disabled.');
   }
 
-  passport.serializeUser((user, done) => {
-    done(null, user.id);
-  });
-
-  passport.deserializeUser((id, done) => {
-    // A session may reference a user that no longer exists — deleted account,
-    // wiped database, or a stale/corrupt session (e.g. after a dev DB reset).
-    // Passport treats a deserializer resolving `null`/`false` as "user
-    // removed": it clears the session user and passes the request through
-    // unauthenticated. Resolving `undefined` instead throws
-    // "Failed to deserialize user out of session" (500). Normalize every
-    // not-found case (missing id, malformed ObjectId, no matching document)
-    // to done(null, false); genuine lookup errors (e.g. a DB outage) still
-    // surface via done(err) so the session is preserved rather than silently
-    // cleared.
-    if (!id || typeof id !== 'string') {
-      return done(null, false);
-    }
-    User.findById(id).then((user) => {
-      done(null, user || false);
-    }).catch((err) => {
-      if (err && err.name === 'CastError') {
-        return done(null, false);
-      }
-      done(err);
-    });
-  });
 }

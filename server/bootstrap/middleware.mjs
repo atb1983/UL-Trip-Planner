@@ -7,6 +7,9 @@ import { createRequire } from 'module';
 // The root-level ESM entry points are served from source by the Vite branch and
 // from the built mirror here, so both read ONE mode predicate (see the mount).
 import { isViteDevMode } from './vite.mjs';
+// Passport's session (de)serializer: mounted with passport.session() below, so
+// a request landing mid-boot can never meet an empty deserializer stack.
+import { registerSessionSerialization } from '../auth/passport.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -208,7 +211,16 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     path.join(__dirname, '..', '..', 'public', 'styles')
   ));
 
-  // Passport initialization
+  // Passport initialization.
+  //
+  // The session (de)serializer is registered FIRST, here, rather than with the
+  // strategies after the database connects: the listener is bound before Mongo
+  // is up and the session store comes alive mid-boot, so a request carrying a
+  // session cookie can reach passport.session() while an empty deserializer
+  // stack still throws "Failed to deserialize user out of session" (500). This
+  // is where passport.session() is mounted, so it is where the deserializer
+  // must exist — see registerSessionSerialization for the full sequence.
+  registerSessionSerialization(passport);
   app.use(passport.initialize());
   app.use(passport.session());
 
