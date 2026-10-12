@@ -340,11 +340,21 @@ function _tdPresetCrewText(crew) {
   if (names.length) return names.join(', ');
   // Nothing resolved (a member deleted since the trip was saved): state the
   // count instead. Same wording the trip's own crew chip will render.
-  // (bare global + typeof guard: the same read the designer's other modules
-  // make of the shared component.)
-  if (typeof TripSummaryChips !== 'undefined' && TripSummaryChips
-      && typeof TripSummaryChips.formatCrew === 'function') {
-    return TripSummaryChips.formatCrew(raw) || '';
+  //
+  // Read through `window.`, the way the designer's other modules read the
+  // shared component (flash.mjs): the chip component is published as
+  // `window.TripSummaryChips`, and a bare-global read only resolves while
+  // window IS globalThis — under a vm sandbox (the test harness) it does not,
+  // and the branch silently answers ''.
+  var chips = (typeof window !== 'undefined' && window.TripSummaryChips)
+    ? window.TripSummaryChips : null;
+  if (chips && typeof chips.formatCrew === 'function') {
+    // The member list is passed in: it is the SAME list the names above were
+    // resolved against, so the names and the count of a crew line can never be
+    // measured against two different member sets (formatCrew resolves its own
+    // when omitted, and its reader prefers appDataStore — a second resolution
+    // this function has no reason to make).
+    return chips.formatCrew(raw, members) || '';
   }
   return '';
 }
