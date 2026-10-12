@@ -17691,18 +17691,22 @@ async function runTests() {
       'the pass no longer returns early when the distance pill is absent');
   });
 
-  await tester.group('Trip Summary ✨ Triggers: the designer owns the quick list', async (t) => {
-    // ── (a) One home, in the Details section ─────────────────────────────
+  await tester.group('Trip Summary ✨ Triggers: the condition strip owns the quick list', async (t) => {
+    // ── (a) The popover is GONE; the strip states the rows ────────────────
     // User request (original): move the ✨ Triggers control out of the Active
     // Trip (where it existed twice) and into the Trip Designer.
-    // User request (this pass): it then moved AGAIN — out of the sticky deploy
-    // bar and into the Details section, beside the optional numbers it
-    // describes. On the bar it sat in the trailing edge competing with Reset;
-    // the Details section is where "what is driving this trip" belongs, next to
-    // the distance, the climb and the condition pills.
+    // User request (this pass): remove it there too. The Details section's
+    // condition strip already states the same rows — tdRefreshDetailConditions
+    // feeds #td-detail-conditions from the SAME tdBuildTripTriggers builder the
+    // pop used, rendered as pills — so the button + popover were a second home
+    // for one answer, and the strip is the home that stays.
     const detailsSec = mjsSrc.slice(mjsSrc.indexOf('globalThis.DETAILS_TEMPLATE'));
-    t.assert(/class="td-details-group td-details-triggers">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"/.test(detailsSec),
-      'the ✨ Triggers control lives in the Details section');
+    t.assert(detailsSec.indexOf('id="td-triggers-btn"') === -1 && detailsSec.indexOf('id="td-triggers-pop"') === -1,
+      'the Details section renders NO Triggers button/popover (the control was removed)');
+    t.assert(detailsSec.indexOf('td-details-triggers') === -1,
+      'its Details group went with it (no empty row left behind)');
+    t.assert(/id="td-detail-conditions"/.test(detailsSec),
+      'the condition strip is the surface that states the rows');
     t.assert(!/td-sticky-deploy[\s\S]{0,400}id="td-triggers-btn"/.test(mjsSrc),
       'the sticky deploy bar no longer carries the Triggers control (it would compete with Reset)');
     // The popover is still absolutely placed against .td-triggers-wrap, so the
@@ -17717,12 +17721,19 @@ async function runTests() {
     // The deploy bar keeps its own two-child space-between (label + actions).
     t.assert(/\.td-sticky-head\s*\{[^}]*justify-content:\s*space-between/.test(htmlSrc),
       'the head is still space-between (the label stays left, the actions right)');
-    t.assert(/id="td-triggers-btn"[^>]*data-i18n="designer\.triggers\.btn"/.test(mjsSrc),
-      'the button label is dictionary copy (designer.triggers.btn), never a hardcoded string');
-    t.assert(/id="td-triggers-btn"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(mjsSrc),
-      'the trigger is a real button carrying aria-haspopup + collapsed aria-expanded');
+    // The rows were not lost with the popover: the strip still renders them
+    // through the ONE builder, so removing the button removed a surface, not
+    // the answer. (The strip's own contract is pinned in
+    // js/views/trip-designer/triggers-conditions.tests.js.)
+    const triggerSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'triggers.mjs'), 'utf8');
+    t.assert(/tdBuildTripTriggers\(state, risks, _tdTriggersCanvasEl\(strip\)\)/.test(triggerSrc),
+      'the strip is fed by the SAME trigger builder the pop used');
+    // The popover PLUMBING (tdWireTriggers / tdFillTriggersPop) and the
+    // .td-triggers-* styles are deliberately retained for now — the prune is a
+    // separate pass — so their CSS is still pinned below. Removing the markup
+    // left tdWireTriggers with no anchor, and it no-ops on a missing control.
     t.assert(/\.td-triggers-pop \{/.test(htmlSrc) && /\.td-triggers-btn:focus-visible \{/.test(htmlSrc),
-      'the pop + the keyboard focus ring are styled');
+      'the pop + the keyboard focus ring styles are still shipped (prune pending)');
     // …and the three controls in that head row are ONE tier by height (user
     // request: "make it same height as #td-btn-reset"). Triggers was a 22px
     // leftover from an earlier compact bar, so a short pill sat centred in a

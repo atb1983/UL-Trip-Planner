@@ -530,28 +530,6 @@ globalThis.DETAILS_TEMPLATE = `
           </div>
         </div>
       </div>
-      <!-- ✨ Triggers moved here from the sticky deploy bar (user request):
-           the questions the gear checklist answers for this trip belong beside
-           the optional numbers that drive it, not on the deploy bar where they
-           competed with Reset for the trailing edge. The popover is still
-           absolutely placed against .td-triggers-wrap, so only the anchor
-           moved. -->
-      <div class="td-details-group td-details-triggers">
-        <div class="td-detail-pill-row">
-          <span class="td-triggers-wrap">
-            <button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"
-              aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"
-              title="What is driving this trip" data-i18n-title="designer.triggers.title"
-              data-i18n="designer.triggers.btn">✨ Triggers</button>
-            <div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>
-          </span>
-        </div>
-        <!-- The SAME condition pills the gear checklist's forecast strip shows,
-             rendered from the canonical GearKit owner (triggerBadges /
-             triggerBadgesHtml) rather than a second copy of the thresholds —
-             see tdRefreshDetailConditions (triggers.mjs). -->
-        <div class="td-fc-strip" id="td-detail-conditions" aria-label="Conditions" data-i18n-aria-label="designer.env.band.conditions"></div>
-      </div>
       <div class="td-details-group">
         <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
         <div class="td-input-wrap td-notes-wrap">
@@ -559,6 +537,15 @@ globalThis.DETAILS_TEMPLATE = `
           <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
         </div>
       </div>
+      <!-- The SAME condition pills the gear checklist's forecast strip shows,
+           PLUS this trip's triggers as pills (tdBuildTripTriggers), rendered
+           from the canonical GearKit owner (triggerBadges / triggerBadgesHtml)
+           rather than a second copy of the thresholds — see
+           tdRefreshDetailConditions (triggers.mjs). The ✨ Triggers button +
+           popover that used to sit above this strip are GONE (user request):
+           the strip already states the same rows, so the popover was a second
+           home for one answer. -->
+      <div class="td-fc-strip td-detail-conditions" id="td-detail-conditions" aria-label="Conditions" data-i18n-aria-label="designer.env.band.conditions"></div>
     </div>
   </section>
   `;
@@ -1244,12 +1231,12 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +
-            // The ✨ Triggers control moved into the Details section (user
-            // request): it answers "what is driving this trip", which is the
-            // same question the optional numbers beside it answer, and on this
-            // bar it sat in the trailing edge next to Reset. Its popover
-            // (id="td-triggers-pop") and its wiring (triggers.mjs, by id) are
-            // unchanged — only the anchor moved.
+            // The ✨ Triggers control is GONE from here (user request): it had
+            // moved into the Details section, and is now removed outright —
+            // the Details condition strip states the same rows as pills
+            // (tdRefreshDetailConditions, triggers.mjs), so the popover was a
+            // second home for one answer. The bar keeps only Reset + pin, so
+            // nothing competes with the deploy CTA.
             '<div class="td-sticky-actions">' +
               '<button type="button" class="td-sticky-reset" id="td-btn-reset" data-i18n="designer.action.reset" data-i18n-aria-label="designer.action.reset">↺ Reset</button>' +
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
