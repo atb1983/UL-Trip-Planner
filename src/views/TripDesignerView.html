@@ -69,6 +69,18 @@
     display: none;
   }
 
+  /* The map card host's failure state, swapped in by tdResolveCanvasMapCard
+     when the shared TripMapPreviewCard module never loaded — without it the
+     preview slot was the one card that could fail silently (audit §11). */
+  .td-map-unavailable .td-map-unavailable-body {
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px dashed var(--td-border-strong, rgba(255, 255, 255, 0.14));
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
   /* 1-col collapse at <1180px fills the canvas — covers every viewport
      below 1180px including the narrow-mobile belt, so a separate
      @media (max-width: 720px) is no longer needed. */
@@ -2557,24 +2569,45 @@
     display: none;
   }
 
-  /* Below 1180px the mockup collapses to 1 column — forms stack on top,
-     side panel flows below. Sticky positioning becomes irrelevant
-     (whole layout scrolls linearly) so we drop it. */
+  /* Below 1180px the mockup collapses to 1 column — the preview column stops
+     being a rail and its cards order around the form instead of trailing it.
+     Sticky positioning becomes irrelevant (whole layout scrolls linearly) so
+     we drop it. */
   @media (max-width: 1180px) {
     .td-canvas-grid {
       grid-template-columns: 1fr;
     }
 
-    .td-canvas-side {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      position: static;
-      grid-column: 1;
-      grid-row: auto;
-      padding-top: 16px;
-      border-top: 1px solid rgba(255,255,255,0.06);
+    /* Phone order (audit §1): presets gate (row 1, unchanged — it is the
+       preset-first flow's first screen) → Trip Summary (row 2) → the form
+       (row 3) → the remaining preview cards (auto-placed after it).
+
+       The complaint was a long column between the user and the sticky CTA:
+       the rail used to stack BELOW the form, so the Conditions card (weather
+       grid, sun path, lunar disc, nowcast, best-time pills) sat after every
+       form section. The Summary leads now — it carries the required-field
+       counter and the per-field state, which is the thing a phone user
+       actually needs while filling the form, and it is short.
+
+       `display: contents` on the two wrappers is what makes that possible:
+       they stop being boxes, so the Summary card becomes a grid item and can
+       be ordered against the form rather than only inside the rail. Nothing
+       below is re-parented — the desktop rail keeps its DOM. */
+    .td-canvas-side,
+    .td-canvas-side .td-inspector {
+      display: contents;
     }
+
+    .td-summary-card {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .td-canvas-forms {
+      grid-column: 1;
+      grid-row: 3;
+    }
+
     .td-side-collapse-btn,
     .td-side-expand-tab { display: none !important; }
   }
@@ -6044,19 +6077,38 @@
     white-space: nowrap;
   }
 
+  /* The intensity sub-label is DERIVED information, not a control state.
+     As saturated caps on a tile that itself looks like a control it read as a
+     disabled chip (audit §2), so it is a muted caption now and the grade is a
+     small dot: the grade still scans at a glance, and nothing about the label
+     looks pressable or disabled. */
   .td-activity-opt .al {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-family: 'Sora', sans-serif;
     font-size: 8px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
     white-space: nowrap;
     margin-top: -2px;
+    color: var(--td-text-tertiary, #64748b);
   }
 
-  .td-activity-opt .al.low  { color: #34d399; }
-  .td-activity-opt .al.mod  { color: #fbbf24; }
-  .td-activity-opt .al.high { color: #f87171; }
+  .td-activity-opt .al.low::before,
+  .td-activity-opt .al.mod::before,
+  .td-activity-opt .al.high::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+
+  .td-activity-opt .al.low::before  { background: #34d399; }
+  .td-activity-opt .al.mod::before  { background: #fbbf24; }
+  .td-activity-opt .al.high::before { background: #f87171; }
 
   /* ── Opportunity Preview Banner (.td-opportunity-preview) ──────── */
   .td-opportunity-preview {
@@ -6079,6 +6131,15 @@
     border-left-color: var(--td-warning, #f59e0b);
   }
 
+  /* Judged-clear state: the engine ran and picked nothing out (audit §13).
+     Neutral rather than green — a quiet window is not a finding. */
+  .td-opportunity-preview.empty {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: var(--td-border, rgba(255, 255, 255, 0.09));
+    border-left-color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
+  }
+
   .td-opp-badge {
     font-size: 9.5px;
     font-weight: 800;
@@ -6096,18 +6157,6 @@
     background: color-mix(in srgb, var(--td-warning, #f59e0b) 15%, transparent);
     color: #fbbf24;
     border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 35%, transparent);
-  }
-
-  .al.low {
-    color: #34d399;
-  }
-
-  .al.mod {
-    color: #fbbf24;
-  }
-
-  .al.high {
-    color: #f87171;
   }
 
   /* ── Date + duration (form-row + form-input + slider) ─────── */
@@ -7052,6 +7101,39 @@
     }
 
   /* ── Adventure Crew Section (Reskinned from scratch) ───────────────── */
+  /* Empty roster: the section states the gap instead of seeding invented
+     members (audit §12) and keeps the Add tile — the control that resolves
+     it — as the next thing in the row. */
+  .crew-empty {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px dashed var(--td-border-strong, rgba(255, 255, 255, 0.14));
+    border-radius: var(--td-radius, 12px);
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .crew-empty .crew-empty-ico {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .crew-empty .crew-empty-title {
+    font-family: 'Sora', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: var(--td-text-primary, #f8fafc);
+  }
+
+  .crew-empty .crew-empty-desc {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--td-text-secondary, #94a3b8);
+  }
+
   .crew-members {
     display: flex;
     flex-wrap: wrap;
@@ -8181,6 +8263,23 @@
       align-items: flex-start;
     }
 
+    /* Notes character counter — derived from the field's own maxlength, so it
+       is a quiet right-aligned meta line rather than a control. */
+    .td-notes-meta {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+    .td-notes-count {
+      font-family: 'Sora', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--td-text-tertiary, #64748b);
+      font-variant-numeric: tabular-nums;
+    }
+
     .td-notes-wrap .td-input-icon {
       margin-top: 12px;
     }
@@ -8359,9 +8458,21 @@
       display: none;
     }
 
-    /* Start/End range pill — full-width accent row under the preset chips. */
+    /* Start/End range pill — full-width accent row under the preset chips.
+       The "or set an exact range" line states the pill's relationship to the
+       chip groups above it (audit §8: the pill supersedes them and nothing on
+       screen said so). */
     .td-when-range-row {
       margin-top: 10px;
+    }
+
+    .td-when-range-or {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      color: var(--td-text-tertiary, #64748b);
     }
     .td-when-range-pill {
       width: 100%;
@@ -10469,6 +10580,11 @@
     // resolve through tdI18nText rather than [data-i18n] attributes.
     'designer.who.add': { en: 'Add', es: 'Añadir' },
     'designer.who.addAria': { en: 'Add person or pet companion', es: 'Añadir persona o mascota' },
+    // Empty roster (audit §12): the section no longer seeds two invented
+    // members, so it states the gap and keeps the Add tile — the control that
+    // opens the SAME crew-member editor the CrewPanel uses.
+    'designer.who.emptyTitle': { en: 'No one on the crew roster yet', es: 'Aún no hay nadie en la lista del equipo' },
+    'designer.who.emptyDesc': { en: 'Add a person or a pet companion, then pick who is coming on this trip.', es: 'Añade una persona o una mascota y elige quién viene a este viaje.' },
     // The member COUNT is interpolated OUTSIDE this string ("✓ 2 selected"),
     // so the Spanish value is a number-neutral phrase — a bare adjective
     // would disagree with 1 ("1 seleccionados").
@@ -10476,6 +10592,10 @@
     'designer.what.crew.solo': { en: 'Solo', es: 'Solo' },
     'designer.what.crew.team': { en: 'Team', es: 'Equipo' },
     'designer.what.crew.config': { en: 'Crew configuration', es: 'Configuración del equipo' },
+    // The opportunity preview's judged-clear state (audit §13): shown only when
+    // there WAS a forecast to judge, so "nothing stands out" never means "we
+    // have not looked".
+    'designer.what.opp.empty': { en: 'No standout window today', es: 'Hoy no hay una ventana destacada' },
 
     // ── Section 5: Details (optional: name + distance + notes) ────
     'designer.details.title': { en: 'Details', es: 'Detalles' },
@@ -10484,6 +10604,11 @@
     'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
     'designer.details.additionalDescription': { en: 'Additional description', es: 'Descripción adicional' },
     'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
+    // The sub-label said "— Optional" while the section holds the trip name
+    // (auto-derived, not optional) plus three genuinely optional fields — and
+    // it was a bare literal, i.e. the only English-only label in the row
+    // (audit §3). Keyed, so it translates with the section it names.
+    'designer.details.sub': { en: 'Name + optional extras', es: 'Nombre + extras opcionales' },
 
     // ── Section 3: When ───────────────────────────────────────────
     'designer.when.title': { en: 'When', es: 'Cuándo' },
@@ -10514,6 +10639,18 @@
     'designer.when.chip.quick': { en: '⚡ Quick (2-3h)', es: '⚡ Rápido (2-3 h)' },
     'designer.when.chip.daytrip': { en: '🥾 Day Trip', es: '🥾 Excursión de día' },
     'designer.when.chip.2day': { en: '⛺ 2-Day', es: '⛺ 2 días' },
+    // The quick chips' DERIVED values, stated on the chip's own tooltip
+    // (audit §7): SOON/TODAY are three different offsets behind one vocabulary,
+    // and ⚡ Quick's label (2-3 h) and its stored value (0.1 days) diverge.
+    // The offsets/clock are read from tdStartISOForSegment — the same function
+    // the chip writes with — so a tooltip cannot quote a value the chip would
+    // not store.
+    'designer.when.chip.offsetTitle': { en: 'Sets a start ~{min} min from now', es: 'Fija un inicio ~{min} min desde ahora' },
+    'designer.when.chip.clockTitle': { en: 'Sets a start at {time}', es: 'Fija un inicio a las {time}' },
+    'designer.when.chip.quickTitle': { en: 'A 2-3 h outing — this chip stores 0.1 days', es: 'Una salida de 2-3 h — esta opción guarda 0,1 días' },
+    // The Start & End pill sets BOTH start and duration, so it supersedes the
+    // two chip groups above it — the line says so (audit §8).
+    'designer.when.rangeOr': { en: 'or set an exact range', es: 'o fija un rango exacto' },
     'designer.when.group.start': { en: 'Trip Start', es: 'Inicio del viaje' },
     'designer.when.group.duration': { en: 'Trip Duration', es: 'Duración del viaje' },
     'designer.when.seg.startAria': { en: 'Quick start', es: 'Inicio rápido' },
@@ -10608,6 +10745,9 @@
 
     // ── P3.2 Inspector / Live Preview ──────────────────────────
     'designer.insp.map.title': { en: 'Map Preview', es: 'Vista del mapa' },
+    // The map card host's failure state (audit §11) — swapped in when the
+    // shared TripMapPreviewCard module never loaded.
+    'designer.insp.map.unavailable': { en: 'Map unavailable — the map module did not load.', es: 'Mapa no disponible — el módulo del mapa no se cargó.' },
     'designer.insp.map.locPin': { en: '📍 Start point pinned', es: '📍 Punto de inicio fijado' },
     'designer.insp.map.setOrigin': { en: 'Set an origin to pin the map', es: 'Fija un punto de inicio para anclar el mapa' },
     'designer.insp.map.noOrigin': { en: '⏳ No origin', es: '⏳ Sin punto de inicio' },

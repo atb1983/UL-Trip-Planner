@@ -200,6 +200,26 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   }
 
   var html = '';
+  // Empty roster: state the gap and keep the Add tile — the one control that
+  // can resolve it — instead of seeding invented members (conditions.mjs
+  // returns [] now; the inventing fallback is retired). `role="status"` so a
+  // screen reader hears the reason the grid is empty.
+  if (!members.length) {
+    // A concrete id list cannot be backed by an empty roster, so a leftover
+    // selection is dropped here rather than left to count people who no longer
+    // exist in the deploy gate. `solo` is exempt: it is a trip MODE (adventure
+    // team off), not a member id.
+    if (state.crew && String(state.crew).trim().toLowerCase() !== 'solo') state.crew = '';
+    // The persisted selection cannot be restored against an empty roster (the
+    // restore path filters it by the member list), so it goes with the members
+    // that backed it rather than being left behind looking like an answer.
+    _tdClearPersistedCrew();
+    html += '<div class="crew-empty" id="td-crew-empty" role="status">'
+      + '<span class="crew-empty-ico" aria-hidden="true">👥</span>'
+      + '<div class="crew-empty-title">' + _tdEsc(tdI18nText('designer.who.emptyTitle', 'No one on the crew roster yet')) + '</div>'
+      + '<div class="crew-empty-desc">' + _tdEsc(tdI18nText('designer.who.emptyDesc', 'Add a person or a pet companion, then pick who is coming on this trip.')) + '</div>'
+      + '</div>';
+  }
   var fallbackBg = 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)';
   for (var i = 0; i < members.length; i++) {
     var m = members[i];
@@ -233,7 +253,10 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   const badge = canvasEl.querySelector('[data-badge="who"]');
   if (badge) {
     // tdResolveBadgeText is the badge seam (the inspector's own badge state
-    // machine writes this same span — one key, one resolver for both writers).
+    // machine writes this same span — one key, one resolver for both writers),
+    // and that machine is the badge's OWNER: an empty roster leaves the count
+    // claim to it (it writes the amber Required state, or nothing) rather than
+    // this render adding a second opinion to the same span.
     badge.textContent = '✓ ' + selectedIds.size + ' ' + tdResolveBadgeText('designer.who.selected', 'selected');
     badge.classList.toggle('complete', selectedIds.size > 0);
   }

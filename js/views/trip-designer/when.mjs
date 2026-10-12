@@ -259,8 +259,19 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   }
   var startButtons = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
   for (var b = 0; b < startButtons.length; b++) {
-    startButtons[b].setAttribute('aria-pressed',
-      startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
+    var seg = startButtons[b].getAttribute('data-start-segment');
+    startButtons[b].setAttribute('aria-pressed', seg === startSegment ? 'true' : 'false');
+    // The chip's DERIVED value, stated on its own tooltip (audit): SOON and
+    // TODAY are three different offsets behind one vocabulary (now+10min,
+    // now+90min, 08:00 for the day-pinned pair) and nothing on screen said so.
+    // Read from tdStartISOForSegment — the SAME function the chip writes with
+    // — so the tooltip cannot quote a value the chip would not store. Skipped
+    // for 🛡️ Recommended: its tooltip is the richer why-tip it already owns
+    // (aria-describedby → #td-when-rec-tip).
+    if (seg && seg !== 'recommended' && typeof startButtons[b].setAttribute === 'function') {
+      var segISO = tdStartISOForSegment(seg);
+      startButtons[b].setAttribute('title', tdStartChipTitle(seg, segISO));
+    }
   }
 
   // Duration group: exact preset match (0.1/1/2) highlights the chip;
@@ -286,6 +297,13 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
     var isRecMatch = (cv === 'recommended' && fromRec && dur === recDurInfo.days);
     var isOvernightMatch = (cv === 'overnight' && fromOvernight);
     durButtons[d].setAttribute('aria-pressed', (isPresetMatch || isRecMatch || isOvernightMatch) ? 'true' : 'false');
+    // ⚡ Quick's stored value (0.1 days) and its label (2-3 h) diverge, so the
+    // chip states the derived duration it actually stores (audit). The other
+    // duration chips carry the length in their label already.
+    if (cv === '0.1' && typeof durButtons[d].setAttribute === 'function') {
+      durButtons[d].setAttribute('title',
+        tdI18nText('designer.when.chip.quickTitle', 'A 2-3 h outing — this chip stores 0.1 days'));
+    }
   }
 
   // 🛡️ Recommended chips also show their concrete recommended value on the
@@ -297,6 +315,26 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   // range pill, Reset, and the weather-refetch re-sync.
   tdRefreshRecommendedChipLabels(canvasEl);
 };
+
+// The start chips' derived-value tooltip text — ONE builder for all four, so
+// the wording (offense: 'in ~N min' vs a clock time) is decided here rather
+// than in four call sites. `iso` comes from tdStartISOForSegment, i.e. the same
+// value the chip would write.
+function tdStartChipTitle(segment, iso) {
+  var ms = Date.parse(iso);
+  if (isNaN(ms)) return '';
+  if (segment === 'now' || segment === 'today') {
+    var mins = Math.max(1, Math.round((ms - Date.now()) / 60000));
+    return tdI18nFmt('designer.when.chip.offsetTitle', 'Sets a start ~{min} min from now', { min: mins });
+  }
+  // Day-pinned chips carry a fixed local time (08:00) — state that, since the
+  // chip's label already names the day.
+  var parts = String(tdFormatDate(iso)).split(', ');
+  var clock = parts.length > 1 ? parts[1] : '';
+  return clock
+    ? tdI18nFmt('designer.when.chip.clockTitle', 'Sets a start at {time}', { time: clock })
+    : '';
+}
 
 globalThis.tdRangeValueFromState = function tdRangeValueFromState(state) {
   var value = {};

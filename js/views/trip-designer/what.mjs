@@ -25,10 +25,27 @@ globalThis.tdUpdateActivityOpportunityPreview = function tdUpdateActivityOpportu
 
   var preview = engine.getDesignerOpportunityPreview(s, wx);
   if (!preview) {
-    bannerEl.hidden = true;
+    // "Nothing stands out today" is a VERDICT, so it may only be stated once
+    // there was a reading to judge — a trip with no forecast yet has not been
+    // checked, which is not the same claim (audit: the card had no empty state
+    // at all, so a judged-clear window and an unjudged one looked identical —
+    // both hidden).
+    var judgeable = !!(wx && (typeof wx.temp === 'number'
+      || (Array.isArray(wx.days) && wx.days.length)));
+    if (!judgeable) {
+      bannerEl.hidden = true;
+      bannerEl.classList.remove('empty');
+      return;
+    }
+    bannerEl.classList.remove('tactical');
+    bannerEl.classList.add('empty');
+    badgeEl.textContent = '';
+    textEl.textContent = tdI18nText('designer.what.opp.empty', 'No standout window today');
+    bannerEl.hidden = false;
     return;
   }
 
+  bannerEl.classList.remove('empty');
   badgeEl.textContent = preview.badge || '';
   textEl.textContent = (preview.icon ? preview.icon + ' ' : '')
     + (preview.windowLabel ? '\uD83D\uDD57 ' + preview.windowLabel + ' — ' : '')

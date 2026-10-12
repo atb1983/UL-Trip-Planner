@@ -312,6 +312,18 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
       ? tdTripAscentLabel(state) : '';
     elevPill.textContent = elevLabel || 'No elevation set';
   }
+  // 📝 Notes character counter: the field's OWN maxlength is the limit and its
+  // value is the count, so the reading is derived here rather than stored
+  // (audit: maxlength=500 truncated a long note with no warning). Riding this
+  // pass means mount, draft restore, Reset and every edit update it — the pass
+  // already runs on all four.
+  var notesField = root.querySelector('#td-notes');
+  var notesCount = root.querySelector('#td-notes-count');
+  if (notesField && notesCount) {
+    var notesMax = parseInt(notesField.getAttribute('maxlength'), 10);
+    var notesUsed = String(notesField.value === undefined || notesField.value === null ? '' : notesField.value).length;
+    notesCount.textContent = String(notesUsed) + (notesMax > 0 ? '/' + notesMax : '');
+  }
   // The condition strip shares the pass because it reads the SAME state the
   // pills do: a trip whose activity or duration just changed would otherwise
   // show pills that no longer describe it.

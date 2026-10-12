@@ -466,6 +466,13 @@ globalThis.WHEN_TEMPLATE = `
            dual-handle timeline, mockup section 7) replaces the two ⚙️
            CUSTOM chips: one control sets BOTH start AND duration. -->
       <div class="td-when-range-row">
+        <!-- The pill supersedes the two chip groups (it sets start AND
+             duration at once), and nothing on screen said so — a user who set
+             a duration by chip and then opened the pill got both restated
+             (audit). The wording is the fix: "or set an exact range" states
+             the relationship without collapsing a group the user may still
+             want to change. -->
+        <span class="td-when-range-or" data-i18n="designer.when.rangeOr">or set an exact range</span>
         <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
           <!-- No fixed CUSTOM prefix label (user request: "we are showing
                custom twice"): it claimed "custom" for EVERY start, including
@@ -490,7 +497,7 @@ globalThis.DETAILS_TEMPLATE = `
     <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">5</span>
       <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
-      <span class="sec-sub-label">— Optional</span>
+      <span class="sec-sub-label" data-i18n="designer.details.sub">— Name + optional extras</span>
       <span class="td-sec-peek" data-peek="details"></span>
       <span class="badge" data-badge="details">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
@@ -547,6 +554,16 @@ globalThis.DETAILS_TEMPLATE = `
         <div class="td-input-wrap td-notes-wrap">
           <span class="td-input-icon" aria-hidden="true">📝</span>
           <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
+        </div>
+        <!-- Character counter (audit: maxlength=500 truncated a long note
+             with no warning). The reading is DERIVED at the point of use —
+             the field's own maxlength is the limit and its value is the count
+             — by tdRefreshDetailPillLabels, the Details section's one label
+             pass, so there is no second number to keep in step and no new
+             state. aria-hidden: the control already enforces the cap, so this
+             is a visual aid rather than an announcement on every keystroke. -->
+        <div class="td-notes-meta">
+          <span class="td-notes-count" id="td-notes-count" aria-hidden="true">0/500</span>
         </div>
       </div>
       <!-- The SAME condition pills the gear checklist's forecast strip shows,
@@ -699,9 +716,26 @@ globalThis.tdResolveCanvasMapCard = function (html) {
     && window.TripMapPreviewCard.TEMPLATE) || '';
   // Both halves must be non-empty: split('') explodes the string into
   // per-character parts and joins the template between every one of them.
-  if (!tpl || !MAP_PREVIEW_CANVAS_PLACEHOLDER) return html;
+  if (!MAP_PREVIEW_CANVAS_PLACEHOLDER) return html;
+  if (!tpl) {
+    // The card module never loaded (a partial bootstrap, not a slow one — the
+    // include has definitely run by mount time). Swapping in this readable
+    // state instead of leaving the inert host means the gap is stated rather
+    // than silent (audit: the map slot was the one card with no failure
+    // state). Keeps the host id so nothing that looks the slot up finds
+    // nothing, and adds no behaviour beyond the copy.
+    return String(html).split(MAP_PREVIEW_CANVAS_PLACEHOLDER).join(MAP_PREVIEW_UNAVAILABLE_TEMPLATE);
+  }
   return String(html).split(MAP_PREVIEW_CANVAS_PLACEHOLDER).join(tpl);
 };
+/** The map card host's own failure state, used when the shared card module is
+ *  absent. Deliberately tiny: the title the card would have carried plus one
+ *  line saying the map is unavailable, so the column keeps its shape. */
+globalThis.MAP_PREVIEW_UNAVAILABLE_TEMPLATE = '<div class="td-insp-card td-canvas-map-card td-map-unavailable" id="td-canvas-map-host">'
+  + '<div class="td-insp-head"><div class="h"><span class="emoji" aria-hidden="true">🌍</span>'
+  + '<span class="title" data-i18n="designer.insp.map.title">Map Preview</span></div></div>'
+  + '<div class="td-map-unavailable-body" role="status" data-i18n="designer.insp.map.unavailable">Map unavailable — the map module did not load.</div>'
+  + '</div>';
 globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
