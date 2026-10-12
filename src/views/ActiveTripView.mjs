@@ -1614,7 +1614,7 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   // (synced by atUpdateCanvasTools) keeps reading out how many widgets the
   // ACTIVE filter is showing — a collapsed bar never hides a live filter.
   + '<button type="button" class="canvas-filters-ctrl" id="at-filters-ctrl" aria-expanded="false" aria-controls="at-cat-pills-wrap">'
-  + '<span class="ctrl-ico" aria-hidden="true">▾</span>'
+  + '<span class="ctrl-ico" aria-hidden="true">◂</span>'
   + '<span data-i18n="dashboard.canvas.filter.label">Filters</span>'
   + '<span class="cat-count" id="at-filters-count">0</span>'
   + '</button>'
@@ -1633,7 +1633,7 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   // trying it inside): it is an ACTION, not a filter, and it was unreachable
   // the moment the chip collapsed the row. It never changes the active filter —
   // the delegated pill handler resolves `.pill[data-filter]`.
-  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customizeSubtle">(...)</button>'
   + '</div>'
   + '</div>';
 
