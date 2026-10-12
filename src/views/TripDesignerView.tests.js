@@ -16761,21 +16761,38 @@ async function runTests() {
     runDesigner(sb);
     const w = sb.sandbox;
     sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
-    const soon = { startDate: new Date(Date.now() + 2 * 86400000).toISOString() };
-    const far = { startDate: new Date(Date.now() + 12 * 86400000).toISOString() };
+    // The clock is PINNED for the tier assertions. `lead` floors whole days from
+    // Date.now(), and the start dates were built from a second `Date.now()` — so
+    // one tick between building the date and reading it dropped BOTH day counts
+    // by one (measured: 2999/5, then 3001/3 on the identical tree, same run
+    // order). That race also made the boundary case untestable: day 4's lead sat
+    // on the horizon at 5 or 6 depending on the millisecond. Frozen, the tier
+    // reads exactly the numbers the group means to assert. Same idiom as the
+    // debounce group's clock offset; restored in a finally so no later group
+    // inherits it.
+    const realNow = w.Date.now;
+    const FROZEN = realNow();
+    w.Date.now = function () { return FROZEN; };
+    let soon, far;
+    try {
+      soon = { startDate: new Date(FROZEN + 2 * 86400000).toISOString() };
+      far = { startDate: new Date(FROZEN + 12 * 86400000).toISOString() };
 
-    // (a) The tier itself: whole days from now to that trip day, and the horizon
-    //     the envelope alone owns.
-    t.assert(w.tdTripEnvelopeActionableLeadDays() === 5,
-      'lead tier: the horizon has one owner and answers 5 (got ' + w.tdTripEnvelopeActionableLeadDays() + ')');
-    t.assert(w.tdTripEnvelopeLeadDays(soon, 0) === 2 && w.tdTripEnvelopeLeadDays(soon, 4) === 6,
-      'lead tier: lead grows by the trip day (got ' + w.tdTripEnvelopeLeadDays(soon, 0) + '/'
-        + w.tdTripEnvelopeLeadDays(soon, 4) + ')');
-    t.assert(w.tdTripEnvelopeLeadTier(soon, 3) === 'actionable' && w.tdTripEnvelopeLeadTier(soon, 4) === 'watch',
-      'lead tier: day 5 of a 2-day-out trip is still actionable, day 6 is not');
-    t.assert(w.tdTripEnvelopeLeadTier(far, 0) === 'watch', 'lead tier: a trip 12 days out is a watch, not a pack');
-    t.assert(w.tdTripEnvelopeLeadTier({}, 0) === 'actionable',
-      'lead tier: an undateable trip stays actionable (an unmeasurable lead never hides a reading)');
+      // (a) The tier itself: whole days from now to that trip day, and the horizon
+      //     the envelope alone owns.
+      t.assert(w.tdTripEnvelopeActionableLeadDays() === 5,
+        'lead tier: the horizon has one owner and answers 5 (got ' + w.tdTripEnvelopeActionableLeadDays() + ')');
+      t.assert(w.tdTripEnvelopeLeadDays(soon, 0) === 2 && w.tdTripEnvelopeLeadDays(soon, 4) === 6,
+        'lead tier: lead grows by the trip day (got ' + w.tdTripEnvelopeLeadDays(soon, 0) + '/'
+          + w.tdTripEnvelopeLeadDays(soon, 4) + ')');
+      t.assert(w.tdTripEnvelopeLeadTier(soon, 3) === 'actionable' && w.tdTripEnvelopeLeadTier(soon, 4) === 'watch',
+        'lead tier: day 5 of a 2-day-out trip is still actionable, day 6 is not');
+      t.assert(w.tdTripEnvelopeLeadTier(far, 0) === 'watch', 'lead tier: a trip 12 days out is a watch, not a pack');
+      t.assert(w.tdTripEnvelopeLeadTier({}, 0) === 'actionable',
+        'lead tier: an undateable trip stays actionable (an unmeasurable lead never hides a reading)');
+    } finally {
+      w.Date.now = realNow;
+    }
 
     // (b) The aggregate splits the band on it — and hides nothing.
     const agg = w.tdTripEnvelopeAggregate([
