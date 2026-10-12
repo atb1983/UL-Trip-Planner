@@ -11250,6 +11250,128 @@ async function runTests() {
     refresh();
     t.assert(p('env-temp-now') === '16°C',
       'a flat window prints one value, not a 16–16 range (got ' + p('env-temp-now') + ')');
+
+    // (e) A DAY trip — durationDays 1, its own window 09:00 → sunset-30 the SAME
+    //     calendar day — is the same window question as (a), and the gate used to
+    //     key on durationDays < 1, which excluded it: the TRIP scope fell through
+    //     to the live current reading, so changing the start day changed nothing
+    //     (user report: "clicking TRIP on a non-overnight trip shows the now").
+    const dayStart = new Date();
+    dayStart.setHours(9, 0, 0, 0);
+    const dT0 = dayStart.getTime();
+    st.durationDays = 1;
+    st.startDate = isoOf(dT0);
+    const dEnd = sb.sandbox.tdTripEndDate(st);
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 21, // the live reading — the value the bug showed
+      days: [{ dt: Math.floor(dT0 / 1000), actualLow: 8, actualHigh: 28,
+        // In-window hours 12/15/19 °C; the 23:00 slot (30 °C) sits outside any
+        // day trip's evening end, as do the day's own 8/28 extremes.
+        hourly: [hour(dT0, 12), hour(dT0 + 3600000, 15), hour(dT0 + 2 * 3600000, 19),
+          hour(dT0 + 14 * 3600000, 30)] }],
+    };
+    refresh();
+    t.assert(sb.sandbox.tdEnvCalendarDayCount(st) === 1
+      && dEnd && dEnd.getDate() === dayStart.getDate(),
+      'precondition: durationDays 1 is a NON-OVERNIGHT trip (one calendar day, its own evening end)');
+    t.assert(p('env-temp-now') === '12–19°C',
+      'a DAY trip states its own window range, not the live reading (got ' + p('env-temp-now') + ')');
+  });
+
+  // The window summary describes the trip's own DATES. The weather call carries
+  // no dates (it is fetched by LOCATION), so the payload's days[] begins at
+  // TODAY: reading days[0] summarised the wrong days as soon as the trip started
+  // later than today — a 2-day trip starting tomorrow printed today's range,
+  // identical to starting today, which is the report "I change the start day and
+  // the temp doesn't change" (user report). Each trip date is now matched to the
+  // payload day that CARRIES it, and a date the payload cannot describe borrows
+  // no other day's numbers.
+  await tester.group('Conditions Preview: the window summary follows the trip\u2019s own dates, not the payload\u2019s day 0', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(fs.readFileSync(
+      path.join(__dirname, '../services/WeatherHazards.mjs'), 'utf8')), sb.sandbox);
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const p = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+    const refresh = function () { sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st); };
+    const dayMs = 86400000;
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const m0 = midnight.getTime();
+    const isoAt = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T'
+        + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
+    // Payload: day 0 = TODAY (8–28, hours 12/15/19/30 at 09/10/11/15h),
+    // day 1 = tomorrow (1–12, 2/5/9/25), day 2 = +2d (20–34, 21/24/30/34).
+    const LOW = [8, 1, 20], HIGH = [28, 12, 34], TEMPS = [[12, 15, 19, 30], [2, 5, 9, 25], [21, 24, 30, 34]];
+    const HOURS = [9, 10, 11, 15];
+    const dayOf = function (i) {
+      const t0 = m0 + i * dayMs;
+      return {
+        dt: Math.floor(t0 / 1000), actualLow: LOW[i], actualHigh: HIGH[i],
+        hourly: HOURS.map(function (h, k) {
+          return { time: String(h).padStart(2, '0') + ':00',
+            dt: Math.floor((t0 + h * 3600000) / 1000),
+            slot: { temp: TEMPS[i][k], rain: 0, wind: 5, condition: 'Clear' } };
+        }),
+      };
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, days: [dayOf(0), dayOf(1), dayOf(2)] };
+    const setTrip = function (startMs, dur) {
+      st.origin = 'Mock City';
+      st.durationSource = '';
+      st.startDate = isoAt(startMs);
+      st.durationDays = dur;
+      sb.sandbox._tdEnvPreviewNow = false;
+      sb.sandbox._tdEnvPreviewDay = null;
+    };
+    const nineToday = m0 + 9 * 3600000;
+
+    // (a) A 2h trip today: its window 09:00 → 11:24, so the 15h slot (30 °C) is
+    //     outside it.
+    setTrip(nineToday, 0.1);
+    refresh();
+    t.assert(p('env-temp-now') === '12–19°C',
+      'a 2h trip states its own window range (got ' + p('env-temp-now') + ')');
+
+    // (b) The SAME trip TOMORROW reads TOMORROW's hours — with index-0 reading it
+    //     printed today's 12–19.
+    setTrip(nineToday + dayMs, 0.1);
+    refresh();
+    t.assert(p('env-temp-now') === '2–9°C',
+      'changing the start day to tomorrow moves the range to tomorrow\u2019s hours (got ' + p('env-temp-now') + ')');
+
+    // (c) A 2-day trip starting tomorrow spans tomorrow + the day after (1–34),
+    //     not today + tomorrow (1–28).
+    setTrip(nineToday + dayMs, 2);
+    refresh();
+    t.assert(p('env-temp-now') === '1–34°C',
+      'a 2-day trip starting tomorrow summarises ITS two days (got ' + p('env-temp-now') + ')');
+
+    // (d) A selected TRIP DAY resolves by date too: day 2 of a trip that starts
+    //     tomorrow is payload day 2 (20–34), not payload day 1 (1–12).
+    sb.sandbox._tdEnvPreviewDay = isoAt(nineToday + 2 * dayMs);
+    refresh();
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 1,
+      'precondition: the selection is the trip\u2019s own day 2 (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+    t.assert(p('env-temp-now') === '20–34°C',
+      'a selected day states ITS date\u2019s spread, not the payload\u2019s nth day (got ' + p('env-temp-now') + ')');
+
+    // (e) Dates the payload cannot describe borrow no day: a trip 10 days out
+    //     anchors on the current reading instead of another day's numbers.
+    sb.sandbox._tdEnvPreviewDay = null;
+    setTrip(nineToday + 10 * dayMs, 2);
+    refresh();
+    t.assert(p('env-temp-now') === '13–26°C',
+      'a window past the forecast horizon never borrows another day\u2019s spread (got ' + p('env-temp-now') + ')');
   });
 
   // The trip's LENGTH is one fact with three readers: how many day chips the
