@@ -1174,23 +1174,50 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // (the caller's wxAll values) rather than borrowing another day's numbers
     // or a window range that would be mislabelled as this day's.
   }
-  // Sub-day trip window scoping (< 1 day): tiles should reflect the trip window
-  // rather than whole-day peaks or out-of-window extremes when hourly data is available.
+  // ONE-CALENDAR-DAY trip window scoping: the TRIP scope states the WINDOW's own
+  // coldest→warmest from the hours INSIDE it, rather than whole-day peaks or
+  // out-of-window extremes.
+  //
+  // The gate is the trip's SHAPE — does its own window cross midnight? — not its
+  // stored duration. Keying it on durationDays < 1 excluded a DAY trip
+  // (durationDays 1, ending sunset-ish the SAME day), whose TRIP scope then fell
+  // through to the live current reading while a 2h trip got a range (user report:
+  // "clicking TRIP on a non-overnight trip shows the now"). Measured in the
+  // served app: a 09:00 → 18:47 day trip printed 21°C — the live reading — with
+  // its own window's hours (12/15/19°C) sitting in the payload.
+  //
+  // The window comes from the SAME end resolver the rest of the app uses
+  // (tdTripEndDate: sunset-aware for a 1-day plan, the overnight end for an
+  // overnight one), NOT start + durationDays — for durationDays 1 that formula
+  // runs a full 24h into the next morning and would summarise the night.
   var subDayAgg = null;
-  if (!scopeAgg && state && state.startDate && wxAll) {
-    var _durDays = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
-    if (_durDays > 0 && _durDays < 1) {
-      var _whH = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
-      var _tWin = (_whH && typeof _whH.tripWindowFromDraft === 'function') ? _whH.tripWindowFromDraft(state) : null;
+  if (!scopeAgg && state && state.startDate && wxAll
+      && typeof globalThis.tdTripEndDate === 'function'
+      && typeof globalThis.tdEnvPayloadDayFor === 'function') {
+    var _whH = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    var _wStart = new Date(state.startDate);
+    var _wEnd = globalThis.tdTripEndDate(state);
+    if (_whH && _wEnd && !isNaN(_wStart.getTime()) && !isNaN(_wEnd.getTime())
+        && _wEnd.getTime() > _wStart.getTime()
+        && globalThis.tdEnvDateKey(_wStart) === globalThis.tdEnvDateKey(_wEnd)) {
+      var _tWin = {
+        startMs: _wStart.getTime(),
+        endMs: _wEnd.getTime(),
+        startKey: globalThis.tdEnvDateKey(_wStart),
+        endKey: globalThis.tdEnvDateKey(_wEnd),
+        subDay: true,
+      };
       var _wxRawPayload = (hasReal && hasForLoc) ? wx : wxDemo;
-      if (_whH && _tWin && _wxRawPayload && Array.isArray(_wxRawPayload.days) && _wxRawPayload.days.length) {
-        var _firstD = _wxRawPayload.days[0];
-        if (_firstD && Array.isArray(_firstD.hourly) && _firstD.hourly.length) {
-          var _dK = (_firstD && typeof _firstD.dt === 'number') ? _whH.dateKeyOfDate(new Date(_firstD.dt * 1000)) : _tWin.startKey;
-          var _inSlots = _whH.filterHourlySlotsInWindow(_firstD.hourly, _tWin, _dK);
-          if (_inSlots && _inSlots.length) {
-            subDayAgg = _whH.aggregateSubDayWeather(_inSlots);
-          }
+      // Resolved BY DATE: payload days[0] is TODAY, so a trip starting tomorrow
+      // would otherwise filter tomorrow's window against today's hours and drop
+      // back to the live reading (the same defect the window aggregate had).
+      var _wDay = globalThis.tdEnvPayloadDayFor(_wxRawPayload, _tWin.startKey, 0);
+      if (_wDay && Array.isArray(_wDay.hourly) && _wDay.hourly.length
+          && typeof _whH.filterHourlySlotsInWindow === 'function'
+          && typeof _whH.aggregateSubDayWeather === 'function') {
+        var _inSlots = _whH.filterHourlySlotsInWindow(_wDay.hourly, _tWin, _tWin.startKey);
+        if (_inSlots && _inSlots.length) {
+          subDayAgg = _whH.aggregateSubDayWeather(_inSlots);
         }
       }
     }
@@ -1210,12 +1237,13 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // Temperature (user requests): the TRIP scope states the trip WINDOW's
     // coldest low → warmest high in the banner temp, at EVERY trip length.
     // A multi-day window takes it from the window aggregate (each day's
-    // actualLow/High); a NON-OVERNIGHT trip — one calendar day, hours of
-    // trip — takes it from its own in-window hourly slots, which is the same
-    // question asked of a shorter window. That second half was missing: a
-    // 2h trip clicked on TRIP showed ONE temperature while a 3-day trip
-    // showed a range, so the shorter window silently answered a different
-    // question (user report).
+    // actualLow/High, matched to the trip's own dates); EVERY window that fits
+    // inside one calendar day — a 2h quick loop AND a full day trip — takes it
+    // from that window's own in-window hourly slots. Both halves were missing
+    // at some point: first the whole sub-day path (a 2h trip clicked on TRIP
+    // showed ONE temperature while a 3-day trip showed a range), then the
+    // day-trip half of it (a 09:00 → 18:47 day trip showed the live current
+    // reading, which is why changing the start day changed nothing).
     //
     // The NOW scope keeps the live current reading — a current observation
     // has no min/max — and a window whose payload carries no hourly slots

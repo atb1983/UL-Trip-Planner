@@ -746,15 +746,69 @@ globalThis.tdEnvCalendarDayCount = function tdEnvCalendarDayCount(state) {
   return Math.max(1, Math.round((endDay - startDay) / 86400000) + 1);
 };
 
+/** Local calendar-day key "YYYY-MM-DD" for a Date, or null. */
+globalThis.tdEnvDateKey = function tdEnvDateKey(d) {
+  if (!d || isNaN(d.getTime())) return null;
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+    + '-' + String(d.getDate()).padStart(2, '0');
+};;
+
+/**
+ * The payload day that describes a TRIP DATE — resolved BY DATE, not by array
+ * position. Returns null when the payload has no day for that date.
+ *
+ * The weather call is made by LOCATION only (the RPC carries no dates), so the
+ * payload's days[] is a forecast FROM TODAY: the WeatherService stamps each day
+ * `dt = current.dt + i * 86400`, so days[0] is today, NOT the trip's first day.
+ * Reading days[0] for the window therefore summarised the wrong days as soon as
+ * the trip started later than today — a 2-day trip starting tomorrow printed
+ * today's range, identical to starting today (measured in the served app:
+ * "1–28°C" for both), which is exactly the report "I change the start day and
+ * the temp doesn't change". Matching each trip date to the payload day that
+ * carries it is what makes the window describe the trip the user actually set.
+ * A date past the forecast horizon resolves to null and contributes nothing —
+ * never another day's numbers wearing this date's label.
+ *
+ * `positionalIndex` is the last-resort read for a payload that dates NO day at
+ * all: one that cannot say what day it is can only be read in order (the demo
+ * and seasonal generators build their days from today, which is the premise
+ * they are for). A payload that dates ANY of its days is read by date only — a
+ * dated payload that is missing this trip's date means the forecast does not
+ * reach it, and guessing a neighbouring day there would be the old bug again.
+ */
+globalThis.tdEnvPayloadDayFor = function tdEnvPayloadDayFor(wxRaw, dateKey, positionalIndex) {
+  var days = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
+  var want = dateKey ? String(dateKey).slice(0, 10) : null;
+  var anyDated = false;
+  var positional = null;
+  for (var i = 0; i < days.length; i++) {
+    var d = days[i];
+    if (!d || typeof d !== 'object') continue;
+    var key = (typeof d.dateKey === 'string' && d.dateKey)
+      ? d.dateKey.slice(0, 10)
+      : ((typeof d.dt === 'number' && isFinite(d.dt))
+          ? globalThis.tdEnvDateKey(new Date(d.dt * 1000))
+          : null);
+    if (key) {
+      anyDated = true;
+      if (want && key === want) return d;
+    }
+    if (positionalIndex != null && i === positionalIndex) positional = d;
+  }
+  return anyDated ? null : positional;
+};;
+
 globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wxAll) {
   // Multi-day window summary (user requirement): for trips spanning 2+ days
   // the Conditions banner switches to a window aggregate — coldest low,
   // warmest high and peak wind across the whole window, plus a date range
   // label ("Aug 23–27"). Real per-day data comes from the raw weather
-  // payload's days[] (actualLow/actualHigh/peak.wind); when that is
-  // unavailable (demo/seasonal payloads without a days array) the current
-  // payload anchors a ± range and the seasonal sample covers the last-resort
-  // case, so the line never reads "—". Returns null for single-day trips.
+  // payload's days[] (actualLow/actualHigh/peak.wind), each trip date matched
+  // to the payload day that CARRIES it — days[0] is today, not the trip's first
+  // day (tdEnvPayloadDayFor); when that is unavailable (demo/seasonal payloads
+  // without a days array) the current payload anchors a ± range and the
+  // seasonal sample covers the last-resort case, so the line never reads "—".
+  // Returns null for single-day trips.
   //
   // That refusal is this function's own scope, not a ruling on every surface:
   // it answers the MULTI-day window summary, from each day's own
@@ -779,10 +833,13 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
   var lows = [], highs = [], winds = [], rains = [], hums = [];
-  var rawDays = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
-  for (var i = 0; i < rawDays.length && i < daysCount; i++) {
-    var d = rawDays[i];
-    if (!d || typeof d !== 'object') continue;
+  for (var i = 0; i < daysCount; i++) {
+    // BY DATE, not by array position: payload days[0] is TODAY, so a trip that
+    // starts later than today must not be summarised from days[0] (see
+    // tdEnvPayloadDayFor).
+    var d = globalThis.tdEnvPayloadDayFor(
+      wxRaw, globalThis.tdEnvDateKey(new Date(start.getTime() + i * 86400000)), i);
+    if (!d) continue;
     if (typeof d.actualLow === 'number') lows.push(d.actualLow);
     if (typeof d.actualHigh === 'number') highs.push(d.actualHigh);
     var w = null;
@@ -916,20 +973,22 @@ globalThis.tdEnvPreviewDayIndex = function tdEnvPreviewDayIndex(state) {
  * falling back to the first slot that carries one.
  *
  * Returns null when the payload cannot describe that day (no days[], a
- * demo/seasonal payload, or an index past the forecast horizon) — the caller
+ * demo/seasonal payload, or a date past the forecast horizon) — the caller
  * then leaves the card un-narrowed rather than borrowing another day's numbers
  * or a window range that would be mislabelled as this day's.
  *
- * The index is TRIP-relative (see tdEnvPreviewDayIndex) and is read against
- * wxRaw.days[] the same way the window aggregate reads its own — payload day 0
- * is the trip's first day.
+ * The index is TRIP-relative (see tdEnvPreviewDayIndex); the DAY it names is
+ * resolved by date (tdEnvPayloadDayFor), because the payload's days[] starts at
+ * today and the trip need not.
  */
 globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, dayIndex) {
   var idx = Math.floor(Number(dayIndex));
   if (!isFinite(idx) || idx < 0) return null;
-  var rawDays = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
-  var day = rawDays[idx];
-  if (!day || typeof day !== 'object') return null;
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) return null;
+  var dayDate = new Date(start.getTime() + idx * 86400000);
+  var day = globalThis.tdEnvPayloadDayFor(wxRaw, globalThis.tdEnvDateKey(dayDate), idx);
+  if (!day) return null;
   var lows = [], highs = [], winds = [], rains = [], hums = [];
   var firstCond = '';
   var push = function (s) {
@@ -962,8 +1021,6 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
   if (lo == null && wxAll && typeof wxAll.temp === 'number') lo = Math.round(wxAll.temp);
   if (hi == null && wxAll && typeof wxAll.temp === 'number') hi = Math.round(wxAll.temp);
-  var start = new Date(state.startDate);
-  var dayDate = isNaN(start.getTime()) ? null : new Date(start.getTime() + idx * 86400000);
   var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return {
     dateRange: dayDate ? months[dayDate.getMonth()] + ' ' + dayDate.getDate() : '',
