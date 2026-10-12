@@ -301,6 +301,54 @@ globalThis.tdTuneSuggestionShape = function tdTuneSuggestionShape(sug, history) 
   return sug;
 };
 
+/*
+ * Crew value → the crew LINE of the quick-preset popover.
+ *
+ * The suggested chips carry the crew the trip was SAVED with, which is the
+ * storage encoding, not a label: the sentinel 'solo', or a roster of member
+ * ids ('__self__,prt-1791556949298-j5n0'). The popover printed that verbatim,
+ * so a chip built from a trip with one companion read "Crew:
+ * __self__,prt-1791556949298-j5n0" (user report).
+ *
+ * So resolve each id to the NAME the designer's own crew surfaces show — the
+ * inspector avatar row (tdCrewAvatarStackHtml) and the hero's "who" peek
+ * (tdCrewPeekLabel) read the same two member lists — and keep the 'solo'
+ * sentinel localized. An id we cannot resolve is DROPPED, never printed: when
+ * nothing resolves at all the line falls back to the chip's own crew wording
+ * ("1 person + 1 pet"), which is what the dashboard chip for that same trip
+ * says.
+ */
+function _tdPresetCrewText(crew) {
+  var raw = String(crew || '').trim();
+  if (!raw) return '';
+  if (raw === 'solo') return tdResolveBadgeText('designer.chip.crewSolo', 'Solo');
+  var members = (typeof tdReadCrewMembers === 'function') ? tdReadCrewMembers() : [];
+  var byId = {};
+  for (var i = 0; i < members.length; i++) {
+    var id = _tdMemberId(members[i]);
+    if (id) byId[String(id)] = members[i];
+  }
+  var ids = raw.split(',').map(function (s) { return s.trim(); })
+    .filter(function (s) { return !!s; });
+  var names = [];
+  for (var j = 0; j < ids.length; j++) {
+    var m = byId[ids[j]];
+    var name = (m && m.name) ? String(m.name).trim()
+      : (ids[j] === '__self__' ? tdResolveBadgeText('panel.crew.you', 'You') : '');
+    if (name && names.indexOf(name) === -1) names.push(name);
+  }
+  if (names.length) return names.join(', ');
+  // Nothing resolved (a member deleted since the trip was saved): state the
+  // count instead. Same wording the trip's own crew chip will render.
+  // (bare global + typeof guard: the same read the designer's other modules
+  // make of the shared component.)
+  if (typeof TripSummaryChips !== 'undefined' && TripSummaryChips
+      && typeof TripSummaryChips.formatCrew === 'function') {
+    return TripSummaryChips.formatCrew(raw) || '';
+  }
+  return '';
+}
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
   var container = canvasEl.querySelector('#td-suggested-presets');
@@ -470,10 +518,17 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     if (s.tripName) infoLines.push('Trip: ' + s.tripName);
     if (s.dest) infoLines.push('Destination: ' + s.dest);
     else infoLines.push('Destination: (pick on map)');
-    infoLines.push('Activity: ' + s.activity);
+    // The activity line names the activity the way the chip's own
+    // description does — 'Cycle', not the stored 'cycle' — and a custom
+    // activity keeps the user's name instead of collapsing to 'Custom'.
+    var activityText = (s.activity === 'custom')
+      ? (s.name || 'Custom Activity')
+      : tdActivityChipLabel(s.activity);
+    infoLines.push('Activity: ' + activityText);
     infoLines.push('Duration: ' + s.durationDays + 'd');
     infoLines.push('Distance: ' + s.distance + 'km');
-    if (s.crew) infoLines.push('Crew: ' + s.crew);
+    var crewText = _tdPresetCrewText(s.crew);
+    if (crewText) infoLines.push('Crew: ' + crewText);
     if (s.packWeight) infoLines.push('Pack: ~' + s.packWeight + 'kg');
     // NOTE: join('\\n') produces LITERAL backslash-n (matches the static
     // chips' data-preset-info attributes). The popover splitter handles
