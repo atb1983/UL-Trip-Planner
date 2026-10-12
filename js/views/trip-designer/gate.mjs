@@ -89,9 +89,11 @@ function _tdSpotlightShow(canvasEl) {
   var hint = canvasEl.querySelector('#td-gate-hint');
   var banner = canvasEl.querySelector('#td-presets-banner');
   if (!hint || !banner) return;
-  // Only spotlight while the hint is genuinely on screen (gate state,
-  // banner open, not dismissed); otherwise hide any stale spotlight.
-  if (hint.classList.contains('td-gate-hint-out') || hint.offsetParent === null) {
+  // Only spotlight while the hint is genuinely on screen (armed, gate state,
+  // banner open, not dismissed); otherwise hide any stale spotlight. The
+  // armed class is the paint gate — an unarmed hint is invisible, so it must
+  // never be spotlighted either.
+  if (!hint.classList.contains('td-gate-hint-on') || hint.classList.contains('td-gate-hint-out') || hint.offsetParent === null) {
     _tdSpotlightHide();
     return;
   }
@@ -135,6 +137,7 @@ function _tdSpotlightHintVisible(canvasEl) {
   if (!canvasEl) return false;
   var h = canvasEl.querySelector('#td-gate-hint');
   if (!h || !h.isConnected || !h.classList) return false;
+  if (!h.classList.contains('td-gate-hint-on')) return false;
   if (h.classList.contains('td-gate-hint-out')) return false;
   return h.offsetParent !== null;
 }
@@ -176,7 +179,12 @@ function _tdArmDismissTimer(canvasEl) {
   canvasEl._tdGateHintTimer = setTimeout(function () {
     canvasEl._tdGateHintTimer = null;
     var h = canvasEl.querySelector('#td-gate-hint');
-    if (h && h.classList && h.isConnected !== false) h.classList.add('td-gate-hint-out');
+    if (h && h.classList && h.isConnected !== false) {
+      // Drop the armed class first: the fade-out is the base rule's opacity
+      // transition, and -out is the terminal "never again this arm" state.
+      h.classList.remove('td-gate-hint-on');
+      h.classList.add('td-gate-hint-out');
+    }
     _tdSpotlightHide();
   }, TD_GATE_HINT_DISMISS_MS);
 }
@@ -201,8 +209,11 @@ function _tdWireGateHintPause(canvasEl) {
     paused = false;
     // Only a still-live badge re-arms: a hint that was already dismissed (or
     // retired by the show cap) must not be resurrected by the pointer leaving.
+    // -out is terminal and armed is the only "live" state, so anything else
+    // (including a half-set element) gets no timer.
     var h = canvasEl.querySelector('#td-gate-hint');
-    if (!h || !h.classList || h.classList.contains('td-gate-hint-out')) return;
+    if (!h || !h.classList) return;
+    if (h.classList.contains('td-gate-hint-out') || !h.classList.contains('td-gate-hint-on')) return;
     _tdArmDismissTimer(canvasEl);
   }
   var wired = [];
@@ -229,14 +240,15 @@ function _tdWireGateHintPause(canvasEl) {
 }
 
 /**
- * Arm the '👇 Start here' gate badge: show it, arm the auto-dismiss timer, and
- * wire the hover/focus pause. A hint that removes itself while it is being
- * read (or while the keyboard is on it) is the bug the pause exists for.
+ * Arm the '👇 Start here' gate badge: mark it ARMED (the only class that
+ * paints it — an unarmed badge is never visible, so a retired one can't
+ * flash), arm the auto-dismiss timer, and wire the hover/focus pause. A hint
+ * that removes itself while it is being read (or while the keyboard is on
+ * it) is the bug the pause exists for.
  */
 globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
   if (!canvasEl) return;
   var hint = canvasEl.querySelector('#td-gate-hint');
-  if (hint && hint.classList) hint.classList.remove('td-gate-hint-out');
   if (canvasEl._tdGateHintTimer) {
     try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
     canvasEl._tdGateHintTimer = null;
@@ -244,13 +256,21 @@ globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
   // Persistence: the '👇 Start here' badge is onboarding chrome — it
   // introduces the starting-point gate to a NEW user and then gets out of
   // the way for good. It is counted once per arm (mount and Reset), so
-  // after TD_GATE_HINT_MAX_SHOWS shows it is retired: the badge stays faded
-  // out and neither the dismiss timer nor the spotlight is armed. The
-  // banner's own glow still marks the gate, so nothing is lost but the
-  // nagging. (Checking BEFORE incrementing is what makes the cap exact:
-  // shows 1 and 2 render, show 3 onward never does.)
-  if (_tdGateHintShownCount() >= TD_GATE_HINT_MAX_SHOWS) {
-    if (hint && hint.classList) hint.classList.add('td-gate-hint-out');
+  // after TD_GATE_HINT_MAX_SHOWS shows it is retired. The decision is made
+  // HERE, before the badge can be painted, and it is expressed as "armed":
+  // the badge is invisible unless this function adds .td-gate-hint-on, so a
+  // retired badge is never painted for a single frame. (Hiding a badge a
+  // moment AFTER it renders is what flashed ~0.35s of it at users who had
+  // already spent their shows — the entry animation outranked the dismissed
+  // state. The banner's own glow still marks the gate, so nothing is lost
+  // but the nagging. Checking BEFORE incrementing is what makes the cap
+  // exact: shows 1 and 2 render, show 3 onward never does.)
+  var retired = _tdGateHintShownCount() >= TD_GATE_HINT_MAX_SHOWS;
+  if (hint && hint.classList) {
+    hint.classList.toggle('td-gate-hint-on', !retired);
+    hint.classList.toggle('td-gate-hint-out', retired);
+  }
+  if (retired) {
     _tdSpotlightHide();
     return;
   }

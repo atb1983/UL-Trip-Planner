@@ -14525,6 +14525,16 @@ async function runTests() {
     t.assert(/\.td-gate-hint\.td-gate-hint-out \{[\s\S]*?opacity: 0/.test(htmlSrc) &&
       /\.td-gate-hint\.td-gate-hint-out \{[\s\S]*?animation: none/.test(htmlSrc),
       'auto-dismiss class fades the hint out (opacity 0 + bounce stops)');
+    // Visibility is OPT-IN (user report: the badge flashed on screen for a
+    // fraction of a second for a user who had already spent its shows). The
+    // dismissed state alone could not hide a badge that was retired before
+    // its first frame — the entry animation sat on the higher-specificity
+    // gate rule and outranked out's `animation: none`. So: not painted by
+    // default, painted only while armed.
+    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?opacity: 0/.test(htmlSrc),
+      'an UNARMED hint is never painted (opacity 0 default — no first-frame flash)');
+    t.assert(/\.presets-banner:not\(\.collapsed\) \.td-gate-hint\.td-gate-hint-on:not\(\.td-gate-hint-out\) \{[\s\S]*?opacity: 1[\s\S]*?animation: tdGateHintFadeIn/.test(htmlSrc),
+      'only the ARMED hint paints (opacity 1 + entry animation on -on), and -out stays terminal');
     t.assert(/\.presets-banner \{[\s\S]*?transition: box-shadow 0\.3s ease/.test(htmlSrc),
       'banner fades the gate glow in/out via transition (no snap)');
     t.assert(/\'designer\.presets\.startHere\'\s*:\s*\{ en: 'Start here', es: 'Empieza aquí' \}/.test(htmlSrc),
@@ -14625,14 +14635,20 @@ async function runTests() {
     const hint = sbH.canvas.querySelector('#td-gate-hint');
     t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
       'fresh plan: hint visible (no dismiss class yet)');
+    t.assert(hint && hint.classList.contains('td-gate-hint-on'),
+      'fresh plan: the badge is ARMED (the armed class is what paints it)');
     await new Promise(function (r) { setTimeout(r, 40); }); // past the dismiss window
     t.assert(hint && hint.classList.contains('td-gate-hint-out'),
       'hint auto-dismisses after the delay (dismiss class lands)');
+    t.assert(hint && !hint.classList.contains('td-gate-hint-on'),
+      'and the armed class is dropped (the fade-out is the base opacity transition)');
     // Re-arm (the Reset path calls tdArmGateHintDismiss): the class is
     // cleared → hint re-shown → and a fresh timer dismisses it again.
     sbH.sandbox.tdArmGateHintDismiss(sbH.canvas);
     t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
       're-arming (Reset) re-shows the hint (dismiss class cleared)');
+    t.assert(hint && hint.classList.contains('td-gate-hint-on'),
+      're-arming re-adds the armed class (Reset paints it again)');
     await new Promise(function (r) { setTimeout(r, 40); }); // past the re-armed window
     t.assert(hint && hint.classList.contains('td-gate-hint-out'),
       're-armed hint dismisses again after its own window');
@@ -14664,9 +14680,13 @@ async function runTests() {
     // Show 1 (mount) and show 2 (Reset) are inside the cap…
     t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
       'first arm (mount): the badge shows');
+    t.assert(hint && hint.classList.contains('td-gate-hint-on'),
+      'first arm (mount): the badge is painted (armed class present)');
     sbR.sandbox.tdArmGateHintDismiss(sbR.canvas);
     t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
       'second arm (Reset) still shows it — the cap is a couple of times');
+    t.assert(hint && hint.classList.contains('td-gate-hint-on'),
+      'second arm (Reset) is still painted');
     // …the third arm is past it, and must stay retired (no dismiss timer is
     // armed, so nothing can re-show it a frame later either).
     sbR.sandbox.tdArmGateHintDismiss(sbR.canvas);
@@ -14674,6 +14694,8 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 30); });
     t.assert(hint && hint.classList.contains('td-gate-hint-out'),
       'past the cap the badge stays faded out for good');
+    t.assert(hint && !hint.classList.contains('td-gate-hint-on'),
+      'past the cap the badge is never ARMED — it cannot be painted at all (no flash)');
     t.assert(sbR.sandbox.window.localStorage.getItem('td_designer_gate_hint_shown') === '2',
       'and the show counter stops at the cap (never charging for a retired badge)');
   });
