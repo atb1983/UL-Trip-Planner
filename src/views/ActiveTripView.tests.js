@@ -433,6 +433,32 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-btn-customize"', 'Customize button lives inside the filter bar');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="canvas-tools"', 'Customize sits in a dashboard-style .canvas-tools wrapper');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-cat-pills"', 'filter bar has the dynamic category-pill container');
+  // Collapsed filter bar (dashboard parity): the AT bar ships the same
+  // chip/rail contract as the dashboard — one rail id, the rail INSIDE
+  // #at-canvas-tools (where the delegated pill handler and atUpdateCanvasTools
+  // both look), the chip wired by atInitFiltersBar (a REAL call site, not a
+  // definition nobody invokes), and the shared td_filtersBarExpanded flag.
+  const atFiltersTemplate = sandbox.window.AT_FILTERS_BAR_TEMPLATE || '';
+  const atMjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assertContains(atFiltersTemplate, 'id="at-filters-ctrl"', 'AT bar renders the collapsed-filter chip');
+  tester.assertContains(atFiltersTemplate, 'aria-controls="at-cat-pills-wrap"', 'the AT chip points aria-controls at the rail it owns');
+  tester.assertContains(atFiltersTemplate, 'id="at-cat-pills-wrap"', 'AT bar renders the rail wrapper');
+  tester.assertContains(atFiltersTemplate, 'id="at-filters-count"', 'the AT chip carries the collapsed-state count readout');
+  tester.assertContains(atFiltersTemplate, 'data-i18n="dashboard.canvas.filter.label"', 'the AT chip reuses the canonical Filters label (both locales already exist)');
+  tester.assert(atFiltersTemplate.indexOf('id="at-canvas-tools"') < atFiltersTemplate.indexOf('id="at-cat-pills-wrap"'),
+    'the rail renders INSIDE #at-canvas-tools (the delegated pill handler + pill queries scope there)');
+  tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills-wrap"') < atFiltersTemplate.indexOf('id="at-cat-pills"'),
+    'the category-pill container renders inside the rail');
+  tester.assert((atFiltersTemplate.match(/id="at-cat-pills"/g) || []).length === 1,
+    'exactly ONE #at-cat-pills (a duplicate would silently win the getElementById)');
+  tester.assert(atFiltersTemplate.indexOf('display:none') === -1,
+    'no inline display:none on the AT rail (inline style beats the --expanded rule)');
+  tester.assert((atMjsSrc.match(/atInitFiltersBar/g) || []).length >= 2
+    && atMjsSrc.indexOf('atInitFiltersBar();') > atMjsSrc.indexOf('function atUpdateCanvasTools'),
+    'atInitFiltersBar() is CALLED from atUpdateCanvasTools — the mount/arrange seam that rebuilds the bar');
+  tester.assert(atMjsSrc.indexOf("addEventListener(' blur'") === -1,
+    'no mis-spelled blur listener (the leading space would mean it never registers)');
+  tester.assertContains(atMjsSrc, "'td_filtersBarExpanded'", 'the AT chip persists the SHARED td_filtersBarExpanded preference');
   // User request: the All pill carries a literal label + its count; the
   // i18n hook lives on the inner label span so the walker never wipes the
   // .cat-count sibling (previously the pill showed only a bare number).

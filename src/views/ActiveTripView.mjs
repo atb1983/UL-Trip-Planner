@@ -1593,6 +1593,22 @@ var AT_SECONDARY_GRID_TEMPLATE = `
 // no new CSS. Customize wiring stays in atWireCanvasHead (unchanged).
 var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-bar">'
   + '<span class="canvas-filters">'
+  // Collapsed display, dashboard parity: the chip is the ONE always-visible
+  // control and it owns the rail to its right (inside #at-canvas-tools, where
+  // the delegated pill handler and the tests already look). The rail is hidden
+  // by DEFAULT in the shared CSS, so a no-JS/private-mode load renders collapsed
+  // instead of flashing the whole rail. The chip carries aria-expanded +
+  // aria-controls, Escape and outside-clicks collapse it, and its .cat-count
+  // (synced by atUpdateCanvasTools) keeps reading out how many widgets the
+  // ACTIVE filter is showing — a collapsed bar never hides a live filter.
+  + '<button type="button" class="canvas-filters-ctrl" id="at-filters-ctrl" aria-expanded="false" aria-controls="at-cat-pills-wrap">'
+  + '<span class="ctrl-ico" aria-hidden="true">▾</span>'
+  + '<span data-i18n="dashboard.canvas.filter.label">Filters</span>'
+  + '<span class="cat-count" id="at-filters-count">0</span>'
+  + '</button>'
+  + '</span>'
+  + '<div class="canvas-tools" id="at-canvas-tools">'
+  + '<span class="canvas-filters-rail" id="at-cat-pills-wrap">'
   // The All pill shows a literal label + its count. data-i18n lives on the
   // inner label span (NOT the button) so the i18n walker's textContent write
   // never wipes the .cat-count sibling (user request: pill labeled All).
@@ -1601,10 +1617,111 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   + '</button>'
   + '<span id="at-cat-pills"></span>'
   + '</span>'
-  + '<div class="canvas-tools" id="at-canvas-tools">'
   + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div>'
   + '</div>';
+
+// ── Collapsed filter bar (dashboard parity) ─────────────────────────────────
+// Same contract as DashboardView's chip, resolved by ID so the two views can
+// never toggle each other's bar. The preference is the SHARED
+// td_filtersBarExpanded flag on purpose: "I want the filter rail open" is one
+// user preference, not two — and it is a flat key like its td_widget_*
+// siblings so it survives resetOwned(). Collapsed is the fail-closed default
+// (missing key, private mode, or a throwing read all mean collapsed).
+var AT_FILTERS_BAR_ID = 'at-filters-bar';
+var AT_FILTERS_EXPANDED_KEY = 'td_filtersBarExpanded';
+
+function atFiltersBarEl() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+  return document.getElementById(AT_FILTERS_BAR_ID);
+}
+
+function atFiltersCollapsed() {
+  if (typeof window === 'undefined') return true;
+  try {
+    var v = window.localStorage && window.localStorage.getItem(AT_FILTERS_EXPANDED_KEY);
+    return v !== 'true';
+  } catch (_) {
+    return true;
+  }
+}
+
+function atSetFiltersBarExpanded(expanded) {
+  var next = expanded === true;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      // Write only on a real change — the arrange pass re-asserts this on every
+      // rebuild and a per-pass localStorage write is pure churn.
+      var stored = next ? 'true' : 'false';
+      if (window.localStorage.getItem(AT_FILTERS_EXPANDED_KEY) !== stored) {
+        window.localStorage.setItem(AT_FILTERS_EXPANDED_KEY, stored);
+      }
+    }
+  } catch (_) { /* private mode / read-only storage — state stays in-memory */ }
+  var bar = atFiltersBarEl();
+  if (bar && bar.classList) {
+    bar.classList.toggle('canvas-filters-bar--collapsed', !next);
+    bar.classList.toggle('canvas-filters-bar--expanded', next);
+  }
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    var ctrl = document.getElementById('at-filters-ctrl');
+    if (ctrl && typeof ctrl.setAttribute === 'function') ctrl.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+}
+
+// One Escape + one outside-click listener per document, not per mount: both
+// re-resolve the bar and chip by id, so a canvas rebuild is handled without
+// stacking a listener on every arrange pass.
+var _atFiltersEscapeHandler = null;
+var _atFiltersOutsideHandler = null;
+
+function atInitFiltersBar() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  var bar = atFiltersBarEl();
+  if (!bar) return;
+  var ctrl = document.getElementById('at-filters-ctrl');
+  if (!ctrl || typeof ctrl.addEventListener !== 'function') return;
+
+  // Re-assert the stored preference BEFORE the once-per-element early return:
+  // the arrange pass has just replaced the bar, so the classes must be
+  // reapplied even though the listeners below are already bound.
+  atSetFiltersBarExpanded(!atFiltersCollapsed());
+
+  if (bar.dataset && bar.dataset.atFiltersWired === 'true') return;
+  if (bar.dataset) bar.dataset.atFiltersWired = 'true';
+
+  ctrl.addEventListener('click', function () {
+    atSetFiltersBarExpanded(!(bar.classList && bar.classList.contains('canvas-filters-bar--expanded')));
+  });
+
+  if (typeof document.addEventListener !== 'function') return;
+  if (!_atFiltersEscapeHandler) {
+    // Escape collapses and hands focus back to the chip, so a keyboard user
+    // never ends up focused on a pill that just went away.
+    _atFiltersEscapeHandler = function (e) {
+      if (!e || e.key !== 'Escape') return;
+      var b = atFiltersBarEl();
+      if (!b || !b.classList || !b.classList.contains('canvas-filters-bar--expanded')) return;
+      atSetFiltersBarExpanded(false);
+      var c = document.getElementById('at-filters-ctrl');
+      if (c && typeof c.focus === 'function') c.focus();
+    };
+    document.addEventListener('keydown', _atFiltersEscapeHandler, true);
+  }
+  if (!_atFiltersOutsideHandler) {
+    // Clicking outside the bar collapses it. Deliberately NOT a blur handler on
+    // the chip: the rail's pills are focusable siblings, so blur fires the
+    // moment a user clicks a pill to pick a filter.
+    _atFiltersOutsideHandler = function (e) {
+      var b = atFiltersBarEl();
+      if (!b || !b.classList || !b.classList.contains('canvas-filters-bar--expanded')) return;
+      var t = e && e.target;
+      if (t && typeof b.contains === 'function' && b.contains(t)) return;
+      atSetFiltersBarExpanded(false);
+    };
+    document.addEventListener('click', _atFiltersOutsideHandler, true);
+  }
+}
 
 // 2-column grid: hero full-width above, card grid + side panel below.
 // User request: the Trip Map Preview card is In-App Map plugin-owned. Uses
@@ -6346,6 +6463,10 @@ function atUpdateCanvasTools() {
   if (!bar) return;
   var tools = document.getElementById('at-canvas-tools');
   var catContainer = document.getElementById('at-cat-pills');
+  // The chip/rail wiring lives here because this function IS the canvas's
+  // "state just changed" seam — mount + every arrange, i.e. exactly when the
+  // bar element has been rebuilt and needs re-binding.
+  try { atInitFiltersBar(); } catch (_) { /* best-effort — the bar is chrome */ }
   if (!tools || !catContainer) return;
 
   var visOverride = _atReadWidgetVisibility();
@@ -6429,6 +6550,22 @@ function atUpdateCanvasTools() {
     if (typeof allPill.setAttribute === 'function') allPill.setAttribute('aria-pressed', allOn ? 'true' : 'false');
     var allCount = allPill.querySelector('.cat-count');
     if (allCount) allCount.textContent = visibleCount;
+  }
+
+  // Chip readout — the collapsed bar's ONLY state signal. It shows the count of
+  // widgets the ACTIVE filter is showing (All → every visible widget) and tints
+  // the chip while a category filter is on, so closing the rail never hides the
+  // fact that the canvas is filtered.
+  var filtersChip = document.getElementById('at-filters-ctrl');
+  if (filtersChip) {
+    if (filtersChip.classList && typeof filtersChip.classList.toggle === 'function') {
+      filtersChip.classList.toggle('canvas-filters-ctrl--on', currentFilter !== 'all');
+    }
+    var chipCount = document.getElementById('at-filters-count');
+    if (chipCount) {
+      var shownCount = String(currentFilter === 'all' ? visibleCount : (catSet[currentFilter] || 0));
+      if (chipCount.textContent !== shownCount) chipCount.textContent = shownCount;
+    }
   }
 
   // Focus section badge: count of VISIBLE focus slots (same predicate the
