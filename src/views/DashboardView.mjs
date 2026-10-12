@@ -204,7 +204,7 @@ function buildActiveTripHero(draft, locale) {
     } else if (sun.phase === 'pre-dawn') {
       out.sub = (locale === 'es' ? '🌅 Amanece en ' : '🌅 Sunrise in ') + sun.until + (locale === 'es' ? ' — buen momento para preparar' : ' — good time to prep');
     } else {
-      out.sub = (locale === 'es' ? '🌙 ' : '🌙 ') + sun.until + (locale === 'es' ? ' hasta el amanecer' : ' until sunrise');
+      out.sub = (locale === 'es' ? '' : '') + sun.until + (locale === 'es' ? ' hasta el amanecer' : ' until sunrise');
     }
   } else if (!isNaN(startMs) && now.getTime() < startMs) {
     var daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
