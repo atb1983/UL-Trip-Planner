@@ -1778,6 +1778,20 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   function fmtStart() {
     return state.startDate ? tdFormatDate(state.startDate) : '';
   }
+  function fmtElevation() {
+    if (typeof tdTripAscentLabel !== 'function') return '';
+    var s = state.ascent;
+    // The pill prefers a user-set 0 m answer over the calc/unevaluated state
+    // ('No elevation set' on a trip that has no distance to derive). The summary
+    // row should read the same way, so a trip that explicitly said '0 m gain'
+    // still clears its own row instead of falling back to 'Pending'.
+    if (typeof s === 'number' && isFinite(s)) {
+      return (s >= 0)
+        ? tdTripAscentLabel(s)
+        : tdResolveBadgeText('designer.insp.summary.elevationUnknown', 'Elevation gain');
+    }
+    return tdResolveBadgeText('designer.insp.summary.elevationUnknown', 'Elevation gain');
+  }
   // Field list — order matches the SUMMARY_TEMPLATE rows so the row order
   // on both surfaces is identical. Filter out fields whose plugin is
   // disabled so hidden sections don't count as incomplete.
@@ -1809,6 +1823,7 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
                              : '',                                  optional: false },
     { key: 'start',       val: fmtStart(),                         optional: false, past: tdWhenStartIsPast(state) },
     { key: 'duration',    val: fmtDuration(),                      optional: false },
+    { key: 'elevation',   val: fmtElevation(),                     optional: true  },
     { key: 'forecast',    val: fmtForecast(),                      optional: false },
   ];
   var prefix = 'insp-sum-';
