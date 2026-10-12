@@ -296,6 +296,24 @@ function buildMockCanvas() {
         this._nodeCache[fingerprint] = node;
         return node;
       }
+      // Ancestor class + a BOOLEAN attribute: `.canvas-head-lead
+      // [data-prep-steps]` — the journey band's own lookup
+      // (tdRefreshPrepSteps). Scoped to a container class on purpose: the band
+      // is a shared component, so a refresh must find ITS surface's band and
+      // cannot reach another surface's. The attribute is a presence hook, so it
+      // matches on the name alone (no ="value" suffix).
+      const scopedAttrMatch = /^\.([a-z0-9_-]+)\s+\[([a-z-]+)\]$/i.exec(selector);
+      if (scopedAttrMatch) {
+        const cls = scopedAttrMatch[1];
+        const attr = scopedAttrMatch[2];
+        const clsIdx = html.indexOf('class="' + cls + '"');
+        if (clsIdx === -1) return null;
+        if (html.indexOf(attr, clsIdx) === -1) return null;
+        if (this._nodeCache[attr]) return this._nodeCache[attr];
+        const node = makeMockNode(canvas, attr);
+        this._nodeCache[attr] = node;
+        return node;
+      }
       // Class selectors: .class or #id .class (return canvas-bound node).
       if (selector.indexOf('.') !== -1) {
         const cls = selector.replace(/.*\.([a-z0-9-]+)$/i, '$1');
@@ -508,11 +526,22 @@ function makeMockNode(canvas, fingerprint) {
       const closeTag = '</' + tagNameMatch[1] + '>';
       const closeTagIdx = html.indexOf(closeTag, tagEndIdx);
       if (closeTagIdx === -1) return;
+      const replacedFrom = tagStart;
+      const replacedTo = closeTagIdx + closeTag.length;
+      // Fingerprints that fall INSIDE the swapped range. An element is reachable
+      // under more than one fingerprint (the journey band answers to both
+      // `data-prep-steps` and its per-surface `id="td-prep-steps"`), so dropping
+      // only this node's entry left the other lookup handing back a node parsed
+      // from markup that no longer exists. Scoped to the range so unrelated
+      // cached nodes elsewhere on the canvas keep their identity — tests hold
+      // those references across a swap (the sticky hint, the deploy CTA) and
+      // re-querying must return the SAME object.
+      Object.keys(canvas._nodeCache).forEach(function (fp) {
+        const at = html.indexOf(fp, replacedFrom);
+        if (at !== -1 && at < replacedTo) delete canvas._nodeCache[fp];
+      });
       canvas._innerHTML = html.substring(0, tagStart) + String(v)
-        + html.substring(closeTagIdx + closeTag.length);
-      // This node is gone from the markup: drop its cache entry so the next
-      // #id lookup parses the SWAPPED element (and its fresh attributes).
-      delete canvas._nodeCache[this._fingerprint];
+        + html.substring(replacedTo);
     },
     get value() { return this._value || ''; },
     set value(v) { this._value = String(v); },
@@ -6744,6 +6773,24 @@ async function runTests() {
 
     // (a) Depart pill tap applies the recommended start ISO + syncs the
     //     hero start time + presses the Recommended WHEN start chip.
+    //     A trip is DEPLOYED first: the Active Trip reads the draft blob, so
+    //     "the apply worked" is only true if the blob moved too. Before the fix
+    //     the pill moved the live state store only — the form, the hero and the
+    //     confirm dialog all re-rendered from it and the apply toasted success,
+    //     while the deployed trip kept the old window (user report: "I confirm
+    //     the apply, I get a successfully message, but the active trip is still
+    //     acting as if the start date and time is the old one").
+    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Lone Pine, CA',
+      activity: 'hike',
+      startDate: futureBase,
+      startTime: '',
+      startSource: '',
+      durationDays: 1,
+      durationSource: '',
+      tripType: '',
+      notes: 'deployed earlier',
+    }));
     const departPill = sb.canvas.querySelector('#td-env-pill-depart');
     const heroTime = sb.canvas.querySelector('#td-hero-start-time');
     t.assert(departPill !== null, 'env depart pill exists');
@@ -6752,6 +6799,14 @@ async function runTests() {
       'depart pill tap → startDate = recommended start ISO (got ' + st.startDate + ')');
     t.assert(heroTime && heroTime.textContent === String(recStartIso).slice(11, 16),
       'hero start time reflects the applied recommended start (got ' + (heroTime && heroTime.textContent) + ')');
+    const deployedAfterDepart = JSON.parse(sb.win.localStorage.getItem('td_shell_designer_draft'));
+    t.assert(deployedAfterDepart.startDate === recStartIso,
+      'the DEPLOYED draft carries the applied start — the Active Trip reads this blob, '
+      + 'not the designer (got ' + deployedAfterDepart.startDate + ')');
+    t.assert(deployedAfterDepart.notes === 'deployed earlier',
+      'the patch leaves the rest of the deployed trip alone');
+    t.assert(deployedAfterDepart.startTime === '',
+      'the deployed startTime default is untouched — consumers test it for truthiness');
 
     // (b) Arrive pill tap applies the return ISO (start + recommended
     //     duration) — the trip start moves to the recommended return.
@@ -6780,6 +6835,9 @@ async function runTests() {
       'arrive pill tap → startDate = recommended return ISO (got ' + st.startDate + ')');
     t.assert(heroTime && heroTime.textContent === String(recArriveIso).slice(11, 16),
       'hero start time reflects the applied recommended return (got ' + (heroTime && heroTime.textContent) + ')');
+    const deployedAfterArrive = JSON.parse(sb.win.localStorage.getItem('td_shell_designer_draft'));
+    t.assert(deployedAfterArrive.startDate === recArriveIso,
+      'the deployed trip followed the second apply too (got ' + deployedAfterArrive.startDate + ')');
   });
 
   // Group 15b2b — Recommended-start/return pills NAME THE DAY when the window

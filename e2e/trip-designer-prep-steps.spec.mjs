@@ -61,6 +61,12 @@ test.describe('Trip Designer journey band', () => {
           labels: steps.map(label),
           // The band has to survive the swap where the head put it.
           inLeadGroup: !!document.querySelector('.canvas-head-lead > #td-prep-steps'),
+          // …and be reachable by the SHARED hook, which is what the refresh
+          // uses. A real DOM is the only place the two selectors can disagree:
+          // an id lookup succeeds against a stale element while the hook lookup
+          // follows the swap. Exactly one band answers the hook here.
+          hookCount: canvas.querySelectorAll('.canvas-head-lead [data-prep-steps]').length,
+          hasHook: !!band.hasAttribute('data-prep-steps'),
           ctaDisabled: cta ? (cta.disabled === true || cta.getAttribute('aria-disabled') === 'true') : null,
         };
       });
@@ -74,6 +80,8 @@ test.describe('Trip Designer journey band', () => {
     expect(fresh.doneCount).toBe(0);
     expect(fresh.marks).toBe(0);
     expect(fresh.srOnly).toBe(0);
+    expect(fresh.hasHook).toBe(true);
+    expect(fresh.hookCount).toBe(1);
 
     // (b) Answer every required field, then run the app's own completion pass.
     await page.evaluate(() => {
@@ -100,6 +108,10 @@ test.describe('Trip Designer journey band', () => {
     expect(ready.srOnly).toBe(1);
     // The swap replaced the element in place — same parent, same order.
     expect(ready.inLeadGroup).toBe(true);
+    // The replacement still answers the shared hook, and still answers it ONCE:
+    // a swap that left the old element behind would double the band.
+    expect(ready.hookCount).toBe(1);
+    expect(ready.hasHook).toBe(true);
 
     // (c) …and it is not one-way: an unanswered required field puts the trip
     //     back at Plan, with no green step to claim otherwise.
@@ -114,5 +126,6 @@ test.describe('Trip Designer journey band', () => {
     expect(back.current).toBe('Plan');
     expect(back.doneCount).toBe(0);
     expect(back.marks).toBe(0);
+    expect(back.hookCount).toBe(1);
   });
 });
