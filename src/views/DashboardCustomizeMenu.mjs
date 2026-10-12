@@ -461,59 +461,6 @@
     return opened;
   }
 
-  // ── PR-15: glance-mode density dial ─────────────────────────────────────
-  // ONE control that acts on every card of BOTH sections, on BOTH surfaces
-  // (this popover is shared — the dashboard's ⚙️ pill and the Active Trip's
-  // pass their own title). A `menuitemcheckbox` is the correct ARIA for a
-  // toggle inside a role="menu", matching the visibility rows below, and the
-  // row deliberately does NOT dismiss the popover: the user watches the whole
-  // canvas change while the dial is right there to flip back.
-  // The state itself is owned by window.GlanceMode (js/glance-mode.mjs), which
-  // also owns its persistence — this is only the control.
-  function _appendGlanceRow(menu) {
-    if (typeof window === 'undefined' || !window.GlanceMode ||
-        typeof window.GlanceMode.isEnabled !== 'function' ||
-        typeof window.GlanceMode.toggle !== 'function') return false;
-    var on = window.GlanceMode.isEnabled() === true;
-
-    var row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'rail-ctx-item dwc-glance';
-    row.setAttribute('role', 'menuitemcheckbox');
-    row.setAttribute('aria-checked', on ? 'true' : 'false');
-    row.setAttribute('data-dwc-action', 'glance');
-    // Plain text on a text attribute — never markup (AGENTS.md §3.6).
-    row.title = _t('dashboard.customize.glanceHint', 'Show every card as a one-line summary');
-
-    var check = document.createElement('span');
-    check.className = 'rail-ctx-check';
-    check.setAttribute('aria-hidden', 'true');
-    check.textContent = on ? '✓' : '';
-    row.appendChild(check);
-
-    var ico = document.createElement('span');
-    ico.className = 'rail-ctx-ico';
-    ico.setAttribute('aria-hidden', 'true');
-    ico.textContent = '👀';
-    row.appendChild(ico);
-
-    var lbl = document.createElement('span');
-    lbl.className = 'rail-ctx-label';
-    lbl.textContent = _t('dashboard.customize.glance', 'Glance mode');
-    row.appendChild(lbl);
-
-    row.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      window.GlanceMode.toggle();
-      var nowOn = window.GlanceMode.isEnabled() === true;
-      row.setAttribute('aria-checked', nowOn ? 'true' : 'false');
-      check.textContent = nowOn ? '✓' : '';
-    });
-
-    menu.appendChild(row);
-    return true;
-  }
-
   function _buildMenu(opts) {
     // Title is context-aware: the dashboard's ⚙️ pill says "Customize
     // dashboard"; the Active Trip's ⚙️ pill passes its own label
@@ -531,10 +478,6 @@
     title.className = 'rail-ctx-title';
     title.textContent = _t(titleKey, titleFallback);
     menu.appendChild(title);
-
-    // PR-15: the density dial sits ABOVE the per-widget rows — it is the only
-    // control here that acts on every card at once.
-    _appendGlanceRow(menu);
 
     // NOTE: the dashboard Customize popover intentionally carries NO sidebar
     // options — sidebar config lives in the rail ⋯ menu and Preferences →
