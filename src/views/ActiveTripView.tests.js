@@ -449,14 +449,42 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
     'the rail renders INSIDE #at-canvas-tools (the delegated pill handler + pill queries scope there)');
   tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills-wrap"') < atFiltersTemplate.indexOf('id="at-cat-pills"'),
     'the category-pill container renders inside the rail');
-  // Customize is INSIDE the rail too (user request: "include the customize
-  // button") — the chip reveals the whole row, and the rail closing AFTER the
-  // button is what makes it collapse with the pills rather than sitting beside
-  // a collapsed group.
-  tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills-wrap"') < atFiltersTemplate.indexOf('id="at-btn-customize"'),
-    'Customize renders inside the AT rail (pills first, action last)');
-  tester.assert(/id="at-cat-pills-wrap">[\s\S]*id="at-btn-customize"[\s\S]*?<\/span>/.test(atFiltersTemplate),
-    "the AT rail closes AFTER Customize (Customize is the rail's last child)");
+  // Customize is OUTSIDE the rail (dashboard parity; user decision after
+  // trying it inside) — the chip reveals the FILTER ROW only, so the action is
+  // reachable whether the bar is collapsed or expanded.
+  tester.assert(atFiltersTemplate.indexOf('id="at-cat-pills"') < atFiltersTemplate.indexOf('id="at-btn-customize"'),
+    'Customize renders after the pills, at the end of the tool row');
+  // Structural, walked by <span> depth. The template VALUE carries no source
+  // quotes, and the inner #at-cat-pills span closes BEFORE the rail does, so a
+  // substring match on `</span>` answers the wrong question. Find where the
+  // rail actually closes and require Customize to sit beyond it.
+  const atRailCloseOf = function (markup) {
+    const open = markup.indexOf('id="at-cat-pills-wrap"');
+    if (open === -1) return -1;
+    let depth = 1;
+    const re = /<span\b|<\/span>/g;
+    re.lastIndex = markup.indexOf('>', open) + 1;
+    let m;
+    while ((m = re.exec(markup)) !== null) {
+      depth += (m[0] === '</span>') ? -1 : 1;
+      if (depth === 0) return m.index;
+    }
+    return -1;
+  };
+  const atRailClose = atRailCloseOf(atFiltersTemplate);
+  tester.assert(atRailClose !== -1 && atFiltersTemplate.indexOf('id="at-btn-customize"') > atRailClose,
+    'the AT rail CLOSES before Customize (the action sits outside the collapsible group)');
+  // Tolerance: the walk must reject the old shape, where Customize was the
+  // rail's last child — otherwise this assertion is unfalsifiable.
+  const atCustEnd = atFiltersTemplate.indexOf('>', atFiltersTemplate.indexOf('id="at-btn-customize"')) + 1;
+  const atInsideVariant = atFiltersTemplate.slice(0, atRailClose)
+    + atFiltersTemplate.slice(atRailClose + '</span>'.length, atCustEnd)
+    + '</span>'
+    + atFiltersTemplate.slice(atCustEnd);
+  const atInsideClose = atRailCloseOf(atInsideVariant);
+  const atInsideCust = atInsideVariant.indexOf('id="at-btn-customize"');
+  tester.assert(atInsideClose !== -1 && !(atInsideCust > atInsideClose),
+    'tolerance: the same walk rejects the Customize-inside-the-rail shape');
   tester.assert((atFiltersTemplate.match(/id="at-cat-pills"/g) || []).length === 1,
     'exactly ONE #at-cat-pills (a duplicate would silently win the getElementById)');
   tester.assert(atFiltersTemplate.indexOf('display:none') === -1,

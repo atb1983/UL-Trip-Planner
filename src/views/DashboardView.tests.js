@@ -3066,17 +3066,48 @@ async function runTests() {
     t.assert(pillsIdx > railIdx,
       'the category-pill container renders inside the rail');
 
-    // Customize is INSIDE the rail (user request: "include the customize
-    // button"), so the chip reveals the WHOLE filter row — pills and the action
-    // that opens the widget list — and the collapsed bar is one control instead
-    // of a chip beside a stray action.
+    // Customize is OUTSIDE the rail (user decision, after trying it inside):
+    // it is an ACTION, not a filter, and inside the rail it became unreachable
+    // the moment the chip collapsed the row. It still renders after the pills
+    // and still lives in #dashboard-canvas-tools, the id the wiring queries.
     const customizeIdx = html.indexOf('id="dashboard-btn-customize"');
     t.assert(customizeIdx > pillsIdx,
-      'the Customize button renders after the pills, inside the rail');
-    t.assert(sb.canvas.querySelector('#dw-cat-pills-wrap .ul-cta') !== null,
-      'the Customize button is a DESCENDANT of the rail (so collapsing hides it)');
+      'the Customize button renders after the pills, at the end of the tool row');
     t.assert(sb.canvas.querySelector('#dashboard-canvas-tools .ul-cta') !== null,
-      'and it is still inside #dashboard-canvas-tools (the id the wiring queries)');
+      'the Customize button is inside #dashboard-canvas-tools (the id the wiring queries)');
+    // Real structural check. The mock querySelector resolves a descendant
+    // combinator by opening a 4000-char window at the scope id, NOT by tree
+    // depth, so it cannot answer "is Customize inside the rail" — a negative
+    // assertion built on it passes for the wrong reason. Walk the rail's own
+    // <span> depth instead and find where it actually closes.
+    const railCloseIdx = function (markup, railId, closeTagOpen) {
+      const open = markup.indexOf('id="' + railId + '"');
+      if (open === -1) return -1;
+      let depth = 1;
+      const re = /<span\b|<\/span>/g;
+      re.lastIndex = markup.indexOf('>', open) + 1;
+      let m;
+      while ((m = re.exec(markup)) !== null) {
+        depth += (m[0] === '</span>') ? -1 : 1;
+        if (depth === 0) return m.index;
+      }
+      return -1;
+    };
+    const railClose = railCloseIdx(html, 'dw-cat-pills-wrap');
+    t.assert(railClose !== -1 && customizeIdx > railClose,
+      'Customize is OUTSIDE the rail in the rendered markup (rail depth walked: closes at ' + railClose + ', Customize at ' + customizeIdx + ')');
+    // Tolerance check: the same walk must REJECT the old shape, where Customize
+    // sat inside the rail before its closing </span> — otherwise the assertion
+    // above would pass no matter where the button lived.
+    const custEnd = html.indexOf('>', customizeIdx) + 1;
+    const insideVariant = html.slice(0, railClose)
+      + html.slice(railClose + '</span>'.length, custEnd)
+      + '</span>'
+      + html.slice(custEnd);
+    const insideClose = railCloseIdx(insideVariant, 'dw-cat-pills-wrap');
+    const insideCustomize = insideVariant.indexOf('id="dashboard-btn-customize"');
+    t.assert(insideClose !== -1 && !(insideCustomize > insideClose),
+      'tolerance: the walk rejects the Customize-inside-the-rail shape (it would fail the assertion above)');
     // Scoped to the template itself: a bare mjsSrc scan would happily match a
     // `</span>'` from any later template in the file and pass for the wrong
     // reason (which is exactly how this assertion first went green).
@@ -3084,8 +3115,8 @@ async function runTests() {
       mjsSrc.indexOf('// ── Collapsed filter bar'));
     t.assert(barTpl.indexOf('id="dashboard-filters-bar"') !== -1 && barTpl.indexOf('id="dashboard-btn-customize"') !== -1,
       'precondition: the template slice covers the whole bar');
-    t.assert(/id="dw-cat-pills-wrap">[\s\S]*id="dashboard-btn-customize"[\s\S]*?<\/span>'/.test(barTpl),
-      "the rail closes AFTER Customize (Customize is the rail's last child)");
+    t.assert(/id="dw-cat-pills-wrap">[\s\S]*?<\/span>'[\s\S]*id="dashboard-btn-customize"/.test(barTpl),
+      'the rail CLOSES before Customize (the action sits outside the collapsible group)');
     t.assert(barIdx < toolsIdx, 'the chip sits before the tool row (left of the pills and Customize)');
     t.assert((html.match(/id="dw-cat-pills"/g) || []).length === 1,
       'the RENDERED markup has one #dw-cat-pills (a duplicate silently wins the getElementById)');
