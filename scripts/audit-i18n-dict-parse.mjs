@@ -198,7 +198,8 @@ export const EXPECTED = Object.freeze({
     // [superseded raise] 848_000 (2026-10, PR-15 glance-mode density dial);
     // the ⚙ Customize popover's new density switch needed its label and the
     // one-line hint that explains it (dashboard.customize.glance /
-    // dashboard.customize.glanceHint, 2 keys x 2 locales).
+    // dashboard.customize.glanceHint, 2 keys x 2 locales — both retired when the
+    // density dial was removed; the cap stays where that raise put it).
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization. Headroom
     // kept at ~1.8K.

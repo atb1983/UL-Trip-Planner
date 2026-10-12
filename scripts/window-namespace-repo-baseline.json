@@ -53,9 +53,6 @@
       "getPreviewSvg",
       "globalShowGearPreview"
     ],
-    "js/glance-mode.mjs": [
-      "GlanceMode"
-    ],
     "js/gps-trail.mjs": [
       "GpsTrail"
     ],

@@ -5776,19 +5776,6 @@ function globalArrangeActiveTripWidgets(layoutStep) {
   // toggles, Customize hide-all) or reveal one — re-sync the section
   // empty states so the message can never be stale in either direction.
   try { atSyncSectionEmptyStates(); } catch (_) {}
-
-  // PR-15: the glance-mode density dial is a VIEW-level override over BOTH
-  // surfaces, so the Active Trip re-asserts it after every arrange — last, so
-  // the step layout's own collapse/expand pass cannot outrun it, and after the
-  // mounts, so a card that lands on a later pass cannot escape the dial.
-  // One owner: window.GlanceMode (js/glance-mode.mjs). Idempotent — a slot
-  // already collapsed keeps the state it was REMEMBERED with.
-  try {
-    if (typeof window !== 'undefined' && window.GlanceMode &&
-        typeof window.GlanceMode.apply === 'function') {
-      window.GlanceMode.apply();
-    }
-  } catch (_) { /* best-effort — density is never worth an arrange failure */ }
 }
 
 // ── Step-aware Focus / Everything-Else split (user request) ───────
