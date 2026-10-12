@@ -477,6 +477,10 @@ globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
     origin: 'td-sec-where',
     destination: 'td-sec-where',
     distance: 'td-sec-details',
+    // The optional Details field beside distance: both live in the SAME section
+    // and each row's target is its own pill. Missing here, the row fell through
+    // `if (!secId) return` and the click did nothing at all (user report).
+    elevation: 'td-sec-details',
     tripName: 'td-sec-details',
     activity: 'td-sec-what',
     crew: 'td-sec-who',
@@ -489,6 +493,7 @@ globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
     origin: '#td-pill-origin',
     destination: '#td-pill-dest',
     distance: '#td-distance-pill',
+    elevation: '#td-elevation-pill',
     tripName: '#td-trip-name',
     activity: '#td-activity-grid',
     crew: '#td-crew-members-list',

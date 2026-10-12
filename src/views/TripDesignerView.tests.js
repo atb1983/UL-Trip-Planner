@@ -358,10 +358,15 @@ function buildMockCanvas() {
         // with data-field= do not inflate the count. Fingerprint includes
         // the row class so it never collides with the pill's plain
         // data-field cache key (query-order independent).
-        const re = /class="td-insp-summary-row incomplete" data-field="(origin|destination|distance|activity|crew|start|duration)"/g;
-        pushAll(re, function (m) {
-          return 'class="td-insp-summary-row incomplete" data-field="' + m[1] + '"';
-        });
+        //
+        // The class list and the field names are matched GENERICALLY — any
+        // extra state class, any field name. A pattern frozen to the rows of
+        // the day (`incomplete` exactly, seven literal field names) could not
+        // see the elevation row at all, which carries `past-start`: the mock
+        // reported a full, all-wired row set while that row was in fact
+        // unwired and dead to the click (user report).
+        const re = /(class="td-insp-summary-row[^"]*" data-field="[^"]+")/g;
+        pushAll(re, function (m) { return m[1]; });
       }
       results.forEach = Array.prototype.forEach.bind(results);
       return results;
@@ -12261,9 +12266,16 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
 
-    // (a) Rows are stamped with data-field + carry the ✎ edit hint.
+    // (a) Rows are stamped with data-field + carry the ✎ edit hint. The count
+    //     is DERIVED from the template rather than pinned to a magic number,
+    //     so a row added to SUMMARY_TEMPLATE is covered here instead of
+    //     silently shifting the expectation (the elevation row was invisible to
+    //     both this count and the wiring).
     const rows = sb.canvas.querySelectorAll('.td-insp-summary-row[data-field]');
-    t.assert(rows.length === 7, 'summary renders 7 field rows (got ' + rows.length + ')');
+    const templateRowCount = (sb.canvas._innerHTML.match(/class="td-insp-summary-row[^"]*" data-field="/g) || []).length;
+    t.assert(templateRowCount >= 7, 'precondition: the summary renders its field rows (got ' + templateRowCount + ')');
+    t.assert(rows.length === templateRowCount,
+      'every rendered summary row is handed to the navigator (' + rows.length + ' wired / ' + templateRowCount + ' rendered)');
     const destRow = rows.filter(function (r) {
       return r.getAttribute && r.getAttribute('data-field') === 'destination';
     })[0];
@@ -12304,6 +12316,62 @@ async function runTests() {
     const actGrid = sb.canvas.querySelector('#td-activity-grid');
     t.assert(actGrid && actGrid.classList.contains('td-field-flash'),
       'activity row Enter: activity grid flashed');
+
+    // (e) The optional Details row beside distance — the reported bug. Its
+    //     click must land on ITS OWN control, exactly as the distance row's
+    //     does: the row shipped with no entry in either map, so `jumpToField`
+    //     returned at `if (!secId) return` and the click was silently dead.
+    const detailsSec = sb.canvas.querySelector('#td-sec-details');
+    t.assert(detailsSec.classList.contains('collapsed'), 'precondition: Details collapsed');
+    const elevRow = rows.filter(function (r) {
+      return r.getAttribute && r.getAttribute('data-field') === 'elevation';
+    })[0];
+    const templateHasElevation = /data-field="elevation"/.test(sb.canvas._innerHTML);
+    t.assert(!!elevRow === templateHasElevation,
+      'the elevation row is held to the same contract as every other row (rendered: ' + templateHasElevation + ')');
+    if (elevRow) {
+      (elevRow._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      t.assert(!detailsSec.classList.contains('collapsed'),
+        'elevation row click: the Details section expanded');
+      t.assert(detailsSec.classList.contains('td-section-flash'),
+        'elevation row click: the Details section flashed');
+      const elevPill = sb.canvas.querySelector('#td-elevation-pill');
+      t.assert(elevPill && elevPill.classList.contains('td-field-flash'),
+        'elevation row click: the ELEVATION pill flashed');
+      const distPill = sb.canvas.querySelector('#td-distance-pill');
+      t.assert(distPill && !distPill.classList.contains('td-field-flash'),
+        'elevation row click: the distance pill beside it is untouched');
+    }
+
+    // (f) Contract guard that does not go through the DOM mock: EVERY
+    //     data-field the summary template renders must name BOTH a section and a
+    //     field control in the navigator's maps. This is the assertion that
+    //     would have caught the unwired elevation row, and it covers a row added
+    //     later without anyone remembering the maps exist.
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const tplStart = stateSrc.indexOf('globalThis.SUMMARY_TEMPLATE');
+    const summaryTpl = stateSrc.slice(tplStart, stateSrc.indexOf('globalThis.TD_INSPECTOR_TEMPLATE', tplStart));
+    const secBlock = inspectorSrc.slice(inspectorSrc.indexOf('var FIELD_TO_SECTION'), inspectorSrc.indexOf('var FIELD_TO_TARGET'));
+    const tgtBlock = inspectorSrc.slice(inspectorSrc.indexOf('var FIELD_TO_TARGET'), inspectorSrc.indexOf('var jumpToField'));
+    const tplFields = [];
+    const fieldRe = /class="td-insp-summary-row[^"]*" data-field="([^"]+)"/g;
+    let fieldMatch;
+    while ((fieldMatch = fieldRe.exec(summaryTpl)) !== null) {
+      if (tplFields.indexOf(fieldMatch[1]) === -1) tplFields.push(fieldMatch[1]);
+    }
+    t.assert(tplFields.length >= 7,
+      'precondition: the summary template states its rows (got ' + tplFields.length + ')');
+    for (let fi = 0; fi < tplFields.length; fi++) {
+      const f = tplFields[fi];
+      t.assert(new RegExp('\\b' + f + ':').test(secBlock),
+        'summary row "' + f + '" names a section in FIELD_TO_SECTION');
+      t.assert(new RegExp('\\b' + f + ':').test(tgtBlock),
+        'summary row "' + f + '" names a control in FIELD_TO_TARGET');
+    }
+    // …and the field control is actually focused, not only flashed (the mock's
+    // focus() is a no-op, so the browser check covers the real thing).
+    t.assert(/target\.focus\(/.test(inspectorSrc),
+      'the navigator moves focus to the field control it flashes');
   });
 
   // Group 21 — Trip Summary Crew row shows a mini avatar preview of the
