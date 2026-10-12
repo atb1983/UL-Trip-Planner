@@ -490,6 +490,30 @@ function makeMockNode(canvas, fingerprint) {
       return html.substring(tagEndIdx + 1, closeTagIdx);
     },
     set innerHTML(v) { this._patchText(v); },
+    // Swapping a whole element. The designer re-renders the journey band this
+    // way when the trip's readiness changes, because the component (PrepSteps)
+    // owns the band's markup — editing three steps in place would be a second
+    // copy of it. Same tag scan as _patchText, from this node's opening tag
+    // through its close tag; safe for the same reason (the band's children are
+    // spans, so the first matching close tag is its own).
+    set outerHTML(v) {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return;
+      const tagStart = html.lastIndexOf('<', fpIdx);
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagStart === -1 || tagEndIdx === -1) return;
+      const tagNameMatch = /^<(\w+)/.exec(html.substring(tagStart));
+      if (!tagNameMatch) return;
+      const closeTag = '</' + tagNameMatch[1] + '>';
+      const closeTagIdx = html.indexOf(closeTag, tagEndIdx);
+      if (closeTagIdx === -1) return;
+      canvas._innerHTML = html.substring(0, tagStart) + String(v)
+        + html.substring(closeTagIdx + closeTag.length);
+      // This node is gone from the markup: drop its cache entry so the next
+      // #id lookup parses the SWAPPED element (and its fresh attributes).
+      delete canvas._nodeCache[this._fingerprint];
+    },
     get value() { return this._value || ''; },
     set value(v) { this._value = String(v); },
     get style() { return this._style; },
@@ -19604,6 +19628,92 @@ async function runTests() {
     t.assert((draftSrc2.match(/tdSyncActivityGrid\(canvasEl/g) || []).length === 3,
       'all three restore paths ask the grid\u2019s own seam (got '
       + (draftSrc2.match(/tdSyncActivityGrid\(canvasEl/g) || []).length + ')');
+  });
+
+  // ─── The journey band's stage IS readiness (user report: it wore the green ✓
+  //     on Plan while CREATE TRIP sat disabled, with Brief highlighted as a
+  //     stage the user had not reached).
+  await tester.group('journey band: the stage it states follows the deploy CTA\u2019s own readiness', async (t) => {
+    t.assert(/tdRefreshPrepSteps/.test(mjsSrc) && /tdRefreshPrepSteps\(canvasEl, state\)/.test(inspectorSrc),
+      'the completion pass owns the band\u2019s stage (every field edit re-states it)');
+    t.assert(/tdAllRequiredComplete/.test(fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8')),
+      'and it reads the SAME predicate the CTA enables on \u2014 one readiness rule, not two');
+    t.assert(/DESIGNER_STAGE_INCOMPLETE/.test(fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8')),
+      'the mount resolves the not-yet-complete stage (the template is built before state hydration)');
+
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const band = () => sb.canvas.querySelector('#td-prep-steps');
+    const bandHtml = () => {
+      const h = sb.canvas._innerHTML;
+      const at = h.indexOf('id="td-prep-steps"');
+      if (at === -1) return '';
+      return h.slice(h.lastIndexOf('<', at), h.indexOf('</div>', at) + 6);
+    };
+    const currentLabel = () => {
+      const h = bandHtml();
+      const at = h.indexOf('aria-current="step"');
+      const m = /class="prep-lbl"[^>]*>([^<]+)</.exec(h.slice(at));
+      return m ? m[1] : null;
+    };
+
+    // (a) A plan that is not ready is still at PLAN: nothing is complete, and
+    //     Brief is not the stage the user is on.
+    t.assert(sb.sandbox.tdAllRequiredComplete(st) === false,
+      'the fresh sandbox trip is genuinely incomplete (the fixture is real)');
+    t.assert(band() && band().getAttribute('data-prep-stage') === 'plan',
+      'an incomplete plan states the stage it is really at (got "' + (band() && band().getAttribute('data-prep-stage')) + '")');
+    t.assert(bandHtml().indexOf('class="prep-step done"') === -1
+      && bandHtml().indexOf('prep-mark') === -1 && bandHtml().indexOf('sr-only') === -1,
+      'and no step claims to be complete \u2014 no green, no \u2713, no "completed" word');
+    t.assert(currentLabel() === 'Plan',
+      'Plan is the stage the user is on, not Brief (got "' + currentLabel() + '")');
+
+    // (b) Answer every required field the trip\u2019s own rule asks for, then run
+    //     the completion pass \u2014 the band flips in the same pass as the CTA.
+    st.origin = 'Keswick';
+    st.originLat = 54.6;
+    st.originLon = -3.1;
+    st.activity = 'hike';
+    st.crew = 'solo';
+    st.durationDays = 1;
+    st.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(sb.sandbox.tdAllRequiredComplete(st) === true,
+      'the trip now passes the CTA\u2019s readiness check (so the flip below is the mechanism, not the fixture)');
+    t.assert(band().getAttribute('data-prep-stage') === 'brief',
+      'a ready trip moves the band to Brief (got "' + band().getAttribute('data-prep-stage') + '")');
+    const ready = bandHtml();
+    t.assert((ready.match(/class="prep-step done"/g) || []).length === 1
+      && ready.indexOf('prep-mark') !== -1 && ready.indexOf('sr-only') !== -1,
+      'Plan completes with its visible \u2713 and the sr-only word');
+    t.assert(currentLabel() === 'Brief',
+      'and Brief becomes the stage the user is on (got "' + currentLabel() + '")');
+
+    // (c) The swap is a RE-RENDER from the one markup owner, in place: the band
+    //     is still on the head row, inside the lead group, with the tools after
+    //     it \u2014 a splice that lost the wrapper would show up here.
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><div class="canvas-tools"/.test(sb.canvas._innerHTML),
+      'the swapped band is still the lead group\u2019s child, and the tools still follow the group');
+
+    // (d) …and it is not one-way: an unanswered required field puts the trip
+    //     back at Plan.
+    st.durationDays = 0;
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(band().getAttribute('data-prep-stage') === 'plan' && currentLabel() === 'Plan'
+      && bandHtml().indexOf('prep-mark') === -1,
+      'clearing a required field returns the band to Plan (got "' + (band() && band().getAttribute('data-prep-stage')) + '")');
+
+    // (e) Stage unchanged \u2192 no re-render at all. tdRefreshCompletion runs on
+    //     every field edit, so a rebuild per keystroke would be the cost of
+    //     getting this wrong.
+    const before = sb.canvas._innerHTML;
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(sb.canvas._innerHTML === before,
+      'a second pass at the same stage writes nothing (the band is re-rendered only when the stage changes)');
   });
 
   // ─── The Custom chip's copy is a testable claim about its behaviour.

@@ -98,6 +98,9 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   // sections are still missing, point at the first one explicitly (the
   // A1 → A2 handoff). Hides the moment everything is complete.
   tdRefreshNextStep(canvasEl, state);
+  // Journey band: the stage it states is readiness, so it moves with the
+  // deploy CTA (tdRefreshPrepSteps reads the same predicate the button does).
+  tdRefreshPrepSteps(canvasEl, state);
   // Collapsed-section quick peeks — keep the header summaries in step
   // with state on every change (fills before the badge pass below).
   tdRefreshSectionPeeks(canvasEl, state);

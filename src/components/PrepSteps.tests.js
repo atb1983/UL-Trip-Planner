@@ -82,6 +82,11 @@ tester.group('PrepSteps — API surface and per-surface stages', (t) => {
   t.assert(!!PS, 'the component attaches window.TripPrepSteps');
   t.assertEq(PS.STEPS.map((s) => s.key), ['plan', 'brief', 'depart'], 'stages are in trip order');
   t.assertEq(PS.DESIGNER_STAGE, 'brief', 'the Trip Designer is at Brief');
+  // …and names the stage it is at BEFORE that. The designer's stage is a
+  // READINESS (the deploy CTA's own predicate), so "still planning" is a stage
+  // the surface asks for by name instead of composing a class list of its own.
+  t.assertEq(PS.DESIGNER_STAGE_INCOMPLETE, 'plan',
+    'and names the stage it is at while the plan is incomplete (still at Plan)');
   t.assertEq(PS.ACTIVE_TRIP_STAGE, 'depart', 'the Active Trip is at Depart');
   t.assert(PS.stageIndex('depart') === 2 && PS.stageIndex('nope') === -1,
     'stageIndex resolves a stage and rejects an unknown one');
@@ -143,6 +148,24 @@ tester.group('PrepSteps — current stage is semantic and done is not colour-onl
   t.assertEq((start.match(/class="prep-step done"/g) || []).length, 0,
     'nothing is complete while the trip is still at Plan');
   t.assertEq(currentLabel(start), 'Plan', 'and Plan is the current stage');
+
+  // The designer's OTHER stage — the one it is at while the plan is incomplete.
+  // Same band, same derivation, and the answer a disabled CREATE TRIP demands:
+  // no green ✓ on Plan, and Brief is not the stage the user is on.
+  const planning = PS.html(PS.DESIGNER_STAGE_INCOMPLETE, { id: 'td-prep-steps' });
+  t.assertEq((planning.match(/class="prep-step done"/g) || []).length, 0,
+    'an incomplete plan marks NO step complete');
+  t.assertEq(planning.indexOf('prep-mark'), -1, 'so there is no ✓ anywhere in the band');
+  t.assertEq(planning.indexOf('sr-only'), -1, 'and no "completed" word either');
+  t.assertEq(currentLabel(planning), 'Plan',
+    'Plan — not Brief — is the stage the user is on while the plan is open');
+
+  // Every band states which stage it rendered: that attribute is how a surface
+  // refresh knows whether what is on screen is still the current answer.
+  for (const stage of ['plan', 'brief', 'depart']) {
+    t.assert(new RegExp('data-prep-stage="' + stage + '"').test(PS.html(stage)),
+      stage + ' is stamped on the band it renders');
+  }
 
   // A stage the component does not know cannot render a band that claims one.
   t.assertEq(PS.html('briefing'), '', 'an unknown stage renders nothing (no false current)');

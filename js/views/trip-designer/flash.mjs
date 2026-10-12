@@ -60,6 +60,55 @@ globalThis.tdRefreshRequiredAttention = function tdRefreshRequiredAttention(canv
   }
 };
 
+/**
+ * The journey band states the STAGE the designer is at, and in the designer
+ * that stage is readiness: Plan is complete only once every required field is
+ * answered — the SAME predicate the deploy CTA enables on (tdAllRequiredComplete)
+ * — and until then the trip is still at Plan, not at Brief.
+ *
+ * Why it is driven rather than resolved once: the band used to be rendered at
+ * the designer's fixed stage, so it wore the green ✓ on Plan (and highlighted
+ * Brief as the stage the user was on) while the CTA beside it sat disabled —
+ * two pieces of chrome disagreeing about whether the plan was done (user
+ * report). Reading the readiness means the band flips in the same pass that
+ * flips the button, so they cannot disagree.
+ *
+ * A past-start date is the one blocked case whose CTA stays TAPPABLE (so a
+ * press can explain itself); the band does not follow that exception — it reads
+ * the same "all required complete" the counter and the disabled state read, so
+ * a trip that cannot launch does not claim its planning step is done.
+ *
+ * Re-rendered through the component's html() rather than patched class by
+ * class, so the classes a step ships can never drift from the stage it states
+ * (one markup owner). Written only when the stage CHANGES: this runs from
+ * tdRefreshCompletion, i.e. on every field edit.
+ */
+globalThis.tdRefreshPrepSteps = function tdRefreshPrepSteps(canvasEl, state) {
+  var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
+  if (!tp || typeof tp.html !== 'function') return; // no component, no band
+  // Same root hazard the pill labels carry: the completion pass is handed the
+  // canvas on its own call paths and something else (the AI modal) on others,
+  // so resolve the band against the canvas whenever the given root lacks it.
+  var root = canvasEl;
+  if (!root || typeof root.querySelector !== 'function'
+      || !root.querySelector('#td-prep-steps')) {
+    if (typeof document !== 'undefined') {
+      root = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || root;
+    }
+  }
+  if (!root || typeof root.querySelector !== 'function') return;
+  var band = root.querySelector('#td-prep-steps');
+  if (!band) return;
+  var ready = (typeof tdAllRequiredComplete === 'function') && tdAllRequiredComplete(state);
+  var stage = ready ? tp.DESIGNER_STAGE : tp.DESIGNER_STAGE_INCOMPLETE;
+  if (band.getAttribute && band.getAttribute('data-prep-stage') === stage) return;
+  var next = tdPrepStepsBandHtml(stage);
+  if (!next) return;
+  // Swap the element: the component owns the whole band's markup, so the
+  // refresh hands it back rather than editing the three steps in place.
+  band.outerHTML = next;
+};
+
 globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {
   if (!canvasEl) return;
   var callout = canvasEl.querySelector('#td-next-step');
