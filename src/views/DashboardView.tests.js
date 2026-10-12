@@ -1613,11 +1613,9 @@ async function runTests() {
         && /dashboard\.canvas\.filter\.trips/.test(htmlSrc) && /dashboard\.canvas\.filter\.discovery/.test(htmlSrc)
         && /dashboard\.canvas\.filter\.celestial/.test(htmlSrc),
         'i18n dict carries en/es entries for every category pill label');
-      const ctButtons = sb.canvas.querySelectorAll('#dashboard-canvas-tools .ul-cta');
-      t.assert(ctButtons.length === 1, 'customize renders as standard ul-cta button (' + ctButtons.length + ' found)');
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
       t.assert(customize !== null, 'customize button exists');
-      t.assert(/ul-cta/.test(sb.canvas._innerHTML || ''), 'customize button uses standard ul-cta modifier');
+      t.assert(/class="canvas-tools-customize"/.test(sb.canvas._innerHTML || ''), 'customize button uses canvas-tools-customize class');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
@@ -1690,7 +1688,7 @@ async function runTests() {
       'filter groups and Customize wrapper share the control height');
     t.assert(/\.pill\s*\{[\s\S]*height:\s*var\(--canvas-control-height/.test(htmlSrc),
       'filter pills use the shared control height');
-    t.assert(/\.canvas-tools \.ul-cta\s*\{[\s\S]*height:\s*var\(--canvas-control-height/.test(htmlSrc),
+    t.assert(/\.canvas-tools-customize\s*\{[\s\S]*height:\s*var\(--canvas-control-height/.test(htmlSrc),
       'Customize uses the shared control height');
     t.assert(/\.pill:focus-visible\s*\{[\s\S]*outline:\s*2px/.test(htmlSrc),
       'filter pills expose a visible keyboard focus ring');
@@ -3073,7 +3071,7 @@ async function runTests() {
     const customizeIdx = html.indexOf('id="dashboard-btn-customize"');
     t.assert(customizeIdx > pillsIdx,
       'the Customize button renders after the pills, at the end of the tool row');
-    t.assert(sb.canvas.querySelector('#dashboard-canvas-tools .ul-cta') !== null,
+    t.assert(sb.canvas.querySelector('#dashboard-canvas-tools .canvas-tools-customize') !== null,
       'the Customize button is inside #dashboard-canvas-tools (the id the wiring queries)');
     // Real structural check. The mock querySelector resolves a descendant
     // combinator by opening a 4000-char window at the scope id, NOT by tree
