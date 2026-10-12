@@ -500,9 +500,95 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   if (!state) state = (typeof tdGetState === 'function') ? tdGetState() : null;
   if (!state) return;
 
-  var GK = (typeof window !== 'undefined' && window.GearKit) || null;
-  if (!GK || typeof GK.triggerBadges !== 'function') { strip.innerHTML = ''; return; }
+  var esc = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  var gk = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
 
+  // ONE pill row for the whole strip: the trip's TRIGGERS first (what is
+  // driving the trip — activity, intensity, pack, journal, hazards, route),
+  // then the CONDITION pills (what the weather does to it). Both are the
+  // canonical .td-fc-pill component, so the strip reads as one band and the
+  // triggers are PILLS rather than row-style list items (user request: "show
+  // them as pills, and add them to #td-detail-conditions").
+  var html = '';
+
+  // Triggers reuse `tdBuildTripTriggers` — the SAME pure builder the ✨ Triggers
+  // popover renders — so the strip and the pop can never disagree about what is
+  // driving the trip. The hazard row is part of that answer, and the builder
+  // only counts hazards from a risk list it is HANDED (it never derives one),
+  // so this pass derives it exactly as the pop's open does: otherwise the strip
+  // silently dropped the "N high · M med hazards" pill the pop shows. Labels
+  // are user-facing text (a custom activity name, an origin), so they are
+  // escaped here — in the visible label AND in the title, which is why the pill
+  // can ellipsize a long row without losing it (the title used to be the raw
+  // label, so a label carrying a quote truncated the tag it sat in).
+  var risks = null;
+  if (typeof tdEnvDeriveRisks === 'function') {
+    try { risks = tdEnvDeriveRisks(state, null); } catch (_) { risks = null; }
+  }
+  var triggers = (typeof tdBuildTripTriggers === 'function')
+    ? tdBuildTripTriggers(state, risks, _tdTriggersCanvasEl(strip))
+    : null;
+  if (triggers && triggers.length) {
+    for (var t = 0; t < triggers.length; t++) {
+      var trig = triggers[t] || {};
+      html += '<div class="td-fc-pill td-fc-pill--trigger" title="' + esc(trig.label) + '">'
+        + '<span class="td-fc-ico" aria-hidden="true">' + esc(trig.icon) + '</span>'
+        + '<span class="td-fc-l">' + esc(trig.label) + '</span>'
+        + '</div>';
+    }
+  }
+
+  // Conditions render through `GearKit.triggerBadgesHtml` when it has loaded —
+  // the ONE owner of the thresholds, the colour grading and the order — and the
+  // local pill set when it has not (so the strip is still correct on the pass
+  // before GearKit arrives). Either way they render: GearKit's absence must not
+  // silently drop the triggers above it. The pill set is already escaped by its
+  // owner (tdComputeDetailConditionPills), which is why these interpolation
+  // points — like GearKit's own renderer — take it as-is: escaping twice turns
+  // "&le; 6 h" into a literal "&le; 6 h".
+  var pills = (typeof tdComputeDetailConditionPills === 'function')
+    ? tdComputeDetailConditionPills(state)
+    : null;
+  if (gk && typeof gk.triggerBadgesHtml === 'function') {
+    html += gk.triggerBadgesHtml(pills, 'td-fc');
+  } else if (pills && pills.length) {
+    for (var i = 0; i < pills.length; i++) {
+      var b = pills[i] || {};
+      var tint = b.color ? ' style="background:' + tdHexToRgba(b.color, 0.10) + ';border-color:' + tdHexToRgba(b.color, 0.30) + ';"' : '';
+      var vStyle = b.color ? ' style="color:' + esc(b.color) + ';"' : '';
+      html += '<div class="td-fc-pill"' + tint + '>'
+        + '<span class="td-fc-ico" aria-hidden="true">' + b.icon + '</span>'
+        + '<span class="td-fc-l">' + b.label + '</span>'
+        + (b.value ? '<span class="td-fc-v"' + vStyle + '>' + b.value + '</span>' : '')
+        + '</div>';
+    }
+  }
+
+  // Nothing to state (no triggers, no conditions) → an EMPTY container, so
+  // #td-detail-conditions collapses through `.td-fc-strip:empty` instead of
+  // rendering an empty box.
+  strip.innerHTML = html ? '<div class="td-fc-strip">' + html + '</div>' : '';
+};
+
+/**
+ * Analyse the trip's live weather (when it exists) into the canonical pill set
+ * the condition strip paints — the same set the gear checklist's forecast
+ * strip renders, so the designer's Details row cannot disagree with the pack
+ * about what counts as Cold / Rainy / Windy / UV.
+ *
+ * Pure over `(state)` — no DOM, no network, no side effects. Returns an empty
+ * array when the trip has no weather read in hand, so the strip falls back to
+ * its shape-only pills (Overnight / Not overnight / Quick Trip) and the
+ * designer's own Activity pill rather than rendering an empty box.
+ */
+globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPills(state) {
+  if (!state || typeof state !== 'object') return [];
+
+  var pills = [];
   var esc = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) {
     return String(s == null ? '' : s);
   };
@@ -510,45 +596,165 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   var durationDays = Number(state.durationDays);
   var durationHours = Number(state.durationHours);
   var overnight = state.durationSource === 'overnight' || state.tripType === 'overnight';
-  var hours = (!isFinite(durationHours) || durationHours <= 0) && isFinite(durationDays) && durationDays > 0
+  var durationHoursResolved = (!isFinite(durationHours) || durationHours <= 0) && isFinite(durationDays) && durationDays > 0
     ? durationDays * 24
     : durationHours;
-  var quick = isFinite(hours) && hours > 0 && hours <= 6;
+  var quick = isFinite(durationHoursResolved) && durationHoursResolved > 0 && durationHoursResolved <= 6;
   var nights = Math.max(1, Math.ceil(isFinite(durationDays) && durationDays > 0 ? durationDays : 1) - 1);
 
-  // The designer has no live weather read of its own — it is the FORM, and the
-  // forecast arrives on the Active Trip. So these are the plan-shape inputs the
-  // gear pack feeds from the trip, and nothing else; the strip is honest that
-  // it is describing the plan rather than pretending to be a forecast.
-  var badges = GK.triggerBadges({}, {
-    overnight: overnight,
-    shapeKnown: true,
-    quickTrip: quick,
-    nightsText: nights + (nights === 1 ? ' night' : ' nights'),
-    hasWeather: false
-  });
-
-  var html = GK.triggerBadgesHtml(badges, 'td-fc') || '';
-  var act = String(state.activity || '');
-  if (act && act !== 'any') {
-    var custom = (act === 'custom' && state.customActivityName)
-      ? String(state.customActivityName).trim() : '';
-    var meta = (typeof GK.actMeta === 'function') ? GK.actMeta(act) : null;
-    var icon = custom ? '&#9999;&#65039;' : ((meta && meta.icon) || '&#128205;');
-    var label = custom || (meta && meta.label) || act;
-    var color = (meta && meta.color) || '';
-    var tint = color ? ' style="background:' + tdHexToRgba(color, 0.10) + ';border-color:' + tdHexToRgba(color, 0.30) + ';"' : '';
-    var vStyle = color ? ' style="color:' + esc(color) + ';"' : '';
-    html += '<div class="td-fc-pill"' + tint + '>'
-      + '<span class="td-fc-ico" aria-hidden="true">' + icon + '</span>'
-      + '<span class="td-fc-l">Activity</span>'
-      + '<span class="td-fc-v"' + vStyle + '>' + esc(label) + '</span>'
-      + '</div>';
+  // Plan-shape pills first — these are facts about the trip, not about the
+  // forecast, so they fire even when the trip has no weather yet. They are the
+  // same shape inputs the gear pack feeds from the trip for the same reason.
+  if (overnight) {
+    pills.push({
+      icon: '&#127769;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.overnight', 'Overnight')
+        : 'Overnight'),
+      value: esc(nights + (nights === 1 ? ' night' : ' nights')),
+      color: '#c4b5fd'
+    });
+  }
+  if (quick) {
+    pills.push({
+      icon: '&#9889;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.quickTrip', 'Quick Trip')
+        : 'Quick Trip'),
+      value: esc('&le; 6 h'),
+      color: '#67e8f9'
+    });
+  }
+  if (!overnight) {
+    pills.push({
+      icon: '&#9728;&#65039;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.notOvernight', 'Not overnight')
+        : 'Not overnight'),
+      value: '',
+      color: '#fbbf24'
+    });
   }
 
-  if (!html) { strip.innerHTML = ''; return; }
-  strip.innerHTML = '<div class="td-fc-strip">' + html + '</div>';
+  // Live weather — the forecast arrives on the Active Trip, so the designer has
+  // no weather of its own. Read the SAME service the Active Trip side panel uses
+  // and stay silent when there is nothing cached yet, because a strip that claims
+  // Cold / Rainy / Windy / UV about a trip nobody measured is the bug this is
+  // closing (user report: condition pills showed on a trip with no forecast).
+  var ws = (typeof window !== 'undefined')
+    ? (window.__tdWeatherService || window.WeatherInteractor || null)
+    : null;
+  if (!ws || typeof ws.getWeatherData !== 'function') return pills;
+  var wx = null;
+  try {
+    wx = ws.getWeatherData(
+      (state.origin || state.originName || state.destination || '') || '',
+      false,
+      (state.forecastSource || 'live')
+    );
+  } catch (_) { wx = null; }
+  if (!wx || typeof wx !== 'object') return pills;
+  var cur = (wx.current && typeof wx.current === 'object') ? wx.current : null;
+  if (!cur) return pills;
+
+  var tempLow = (typeof cur.tempMin === 'number' && isFinite(cur.tempMin)) ? cur.tempMin
+    : ((typeof cur.temp === 'number' && isFinite(cur.temp)) ? cur.temp : NaN);
+  var tempHigh = (typeof cur.tempMax === 'number' && isFinite(cur.tempMax)) ? cur.tempMax
+    : ((typeof cur.temp === 'number' && isFinite(cur.temp)) ? cur.temp : NaN);
+  var wind = parseFloat(cur.wind || cur.windSpeed || '');
+  var rain = parseFloat(cur.rain || cur.pop || '');
+  var feel = (typeof cur.feel === 'number' && isFinite(cur.feel)) ? cur.feel
+    : (typeof cur.feelsLike === 'number' && isFinite(cur.feelsLike)) ? cur.feelsLike : NaN;
+  var uvi = parseFloat(cur.uvi || '');
+
+  var TH = (typeof tdThresholds === 'function') ? tdThresholds()
+    : ((typeof GearKit !== 'undefined' && typeof GearKit.triggerThresholds === 'function') ? GearKit.triggerThresholds() : null);
+  var coldC = TH ? TH.coldC : 5;
+  var windKmh = TH ? TH.windKmh : 15;
+  var rainPct = TH ? TH.rainPct : 20;
+
+  if (isFinite(tempLow) && isFinite(tempHigh)) {
+    pills.push({
+      icon: '&#10052;&#65039;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.minTemp', 'Min Temp')
+        : 'Min Temp'),
+      value: esc(Math.round(tempLow) + '°C'),
+      color: _tdTempBadgeColor(tempLow) || '#60a5fa'
+    });
+    if (!(isFinite(tempHigh) && tempHigh >= (TH ? TH.hotC : 30))) {
+      pills.push({
+        icon: '&#9728;&#65039;',
+        label: esc((typeof tdI18nText === 'function')
+          ? tdI18nText('designer.conditions.maxTemp', 'Max Temp')
+          : 'Max Temp'),
+        value: esc(Math.round(tempHigh) + '°C'),
+        color: _tdTempBadgeColor(tempHigh) || '#fb923c'
+      });
+    }
+    if (isFinite(feel) && feel <= coldC) {
+      pills.push({
+        icon: '&#129398;',
+        label: esc((typeof tdI18nText === 'function')
+          ? tdI18nText('designer.conditions.cold', 'Cold')
+          : 'Cold'),
+        value: esc(Math.round(feel) + '°C'),
+        color: _tdTempBadgeColor(feel) || '#fca5a5'
+      });
+    } else if (isFinite(feel) && feel < coldC - 2) {
+      pills.push({
+        icon: '&#129482;',
+        label: esc((typeof tdI18nText === 'function')
+          ? tdI18nText('designer.conditions.veryCold', 'Very Cold')
+          : 'Very Cold'),
+        value: esc(Math.round(feel) + '°C'),
+        color: _tdTempBadgeColor(feel) || '#a5b4fc'
+      });
+    }
+  }
+  if (isFinite(wind) && wind >= windKmh) {
+    pills.push({
+      icon: '&#128168;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.windy', 'Windy')
+        : 'Windy'),
+      value: esc(Math.round(wind) + ' km/h'),
+      color: '#fcd34d'
+    });
+  }
+  if (isFinite(rain) && rain >= rainPct) {
+    pills.push({
+      icon: '&#127783;&#65039;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.rainy', 'Rainy')
+        : 'Rainy'),
+      value: esc(Math.round(rain) + '%'),
+      color: '#60a5fa'
+    });
+  }
+  if (isFinite(uvi) && uvi >= 3) {
+    pills.push({
+      icon: '&#128374;&#65039;',
+      label: esc((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.conditions.uv', 'UV')
+        : 'UV'),
+      value: esc('UVI ' + Math.round(uvi)),
+      color: '#fcd34d'
+    });
+  }
+
+  return pills;
 };
+
+function _tdTempBadgeColor(celsius) {
+  // Match the gear strip's colour grading so the two strips read the same way.
+  if (celsius <= -5) return '#a5b4fc';
+  if (celsius <= 2) return '#fca5a5';
+  if (celsius <= 8) return '#67e8f9';
+  if (celsius <= 14) return '#6ee7b7';
+  if (celsius <= 20) return '#fcd34d';
+  return '#fb923c';
+}
 
 /** '#06b6d4' + alpha → 'rgba(...)'. Same local helper the gear strip uses. */
 function tdHexToRgba(hex, alpha) {

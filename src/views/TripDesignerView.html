@@ -8005,6 +8005,31 @@
       min-width: 0;
     }
 
+    /* The condition pills the gear checklist's forecast strip shows, rendered
+       from the same GearKit owner. The pill classes are the designer's
+       `.td-fc-*` mirror of the gear pack's `.gp-fc-*`, driven by
+       `GearKit.triggerBadgesHtml(badges, 'td-fc')` — the markup is generated,
+       so these rules are the only place the two surfaces could have drifted
+       apart. Tints arrive as inline background/border from the badge colour. */
+    #td-detail-conditions {
+      margin-top: 8px;
+    }
+
+    .td-fc-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .td-fc-strip:empty {
+      display: none;
+    }
+
+    /* ── Triggers detail pills inside the Details section ───────────────── */
+    /* Triggers detail pills inside the Details section: same pill language as the
+       ✨ Triggers pop, but rendered as a second strip above the weather band so the
+       designer can see what will drive the pack before opening it. */
+
     /* Elevation gain is the THIRD optional field, so the grid is 3-up on a
        wide canvas and wraps to 1-up on the narrow breakpoint below. `1fr 1fr`
        with a third child would have left the ⛰️ pill alone on its own row at
@@ -8052,8 +8077,7 @@
        `.td-fc-*` mirror of the gear pack's `.gp-fc-*`, driven by
        `GearKit.triggerBadgesHtml(badges, 'td-fc')` — the markup is generated,
        so these rules are the only place the two surfaces could have drifted
-       apart. Tints arrive as inline background/border from the badge colour. */
-    .td-fc-strip {
+       apart. Tints arrive as inline background/border from the badge colour. */    .td-fc-strip {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -8061,6 +8085,35 @@
 
     .td-fc-strip:empty {
       display: none;
+    }
+
+    /* Trigger pills inside #td-detail-conditions: the SAME .td-fc-pill component
+       the condition pills use (one pill language for the whole strip — the ✨
+       Triggers entries now render there as pills, user request), on the MUTED
+       surface. A trigger states the PLAN, while a condition pill is colour-tinted
+       by the forecast, so the two can never be read as the same kind of claim. */
+    .td-fc-pill--trigger {
+      border-radius: 999px;
+      padding: 5px 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: var(--td-text-secondary, #cbd5e1);
+    }
+
+    /* …and its label stays SENTENCE CASE at a readable size: these labels are
+       sentences ("Route loaded — no turn-by-turn steps"), not the micro-labels
+       the condition badges carry, so they must not inherit .td-fc-l's uppercase
+       9px treatment. The pill ellipsizes a long row; the title carries it whole. */
+    .td-fc-pill--trigger .td-fc-l {
+      color: var(--td-text-secondary, #cbd5e1);
+      text-transform: none;
+      letter-spacing: 0.1px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
     }
 
     .td-fc-pill {
@@ -8092,6 +8145,9 @@
       font-size: 9px;
       font-weight: 800;
     }
+
+
+
 
     .td-fc-v {
       color: var(--td-text-secondary, #cbd5e1);
