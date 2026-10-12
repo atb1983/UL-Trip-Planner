@@ -8072,50 +8072,23 @@
       margin-left: 0;
     }
 
-    /* The condition pills the gear checklist's forecast strip shows, rendered
-       from the same GearKit owner. The pill classes are the designer's
-       `.td-fc-*` mirror of the gear pack's `.gp-fc-*`, driven by
-       `GearKit.triggerBadgesHtml(badges, 'td-fc')` — the markup is generated,
-       so these rules are the only place the two surfaces could have drifted
-       apart. Tints arrive as inline background/border from the badge colour. */    .td-fc-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    /* ── ONE pill language for the whole strip ───────────────────────────
+       The trip's triggers and its forecast conditions are the SAME pill
+       component: one height, one padding, one radius, one border, one label
+       size. What differs is only what a pill CLAIMS — a trigger states the
+       PLAN on the muted surface, a condition is tinted by the forecast (inline
+       background/border from the badge colour) — so the two can never be read
+       as the same kind of claim (user request: "normalize the pills so they all
+       look similar in terms of style (border, height etc)").
 
-    .td-fc-strip:empty {
-      display: none;
-    }
-
-    /* Trigger pills inside #td-detail-conditions: the SAME .td-fc-pill component
-       the condition pills use (one pill language for the whole strip — the ✨
-       Triggers entries now render there as pills, user request), on the MUTED
-       surface. A trigger states the PLAN, while a condition pill is colour-tinted
-       by the forecast, so the two can never be read as the same kind of claim. */
-    .td-fc-pill--trigger {
-      border-radius: 999px;
-      padding: 5px 9px;
-      background: rgba(255, 255, 255, 0.03);
-      border-color: rgba(255, 255, 255, 0.08);
-      color: var(--td-text-secondary, #cbd5e1);
-    }
-
-    /* …and its label stays SENTENCE CASE at a readable size: these labels are
-       sentences ("Route loaded — no turn-by-turn steps"), not the micro-labels
-       the condition badges carry, so they must not inherit .td-fc-l's uppercase
-       9px treatment. The pill ellipsizes a long row; the title carries it whole. */
-    .td-fc-pill--trigger .td-fc-l {
-      color: var(--td-text-secondary, #cbd5e1);
-      text-transform: none;
-      letter-spacing: 0.1px;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 260px;
-    }
-
+       Why the geometry is declared HERE and nowhere else: the trigger variant
+       used to carry its own (999px / 5px 9px) further up this sheet, and at
+       equal specificity the base rule — written LATER — won every shared
+       property, so that geometry never painted at all. What actually reached
+       the screen was the variant's LABEL, 11px sentence case beside the
+       conditions' 9px uppercase micro-labels, and the strip measured 23px tall.
+       It now measures 22px for both kinds, both reading at 10px (verified in
+       the shipped page in a real layout engine). */
     .td-fc-pill {
       flex: 0 1 auto;
       display: flex;
@@ -8123,13 +8096,46 @@
       justify-content: center;
       align-items: center;
       gap: 5px;
-      padding: 4px 8px;
+      box-sizing: border-box;
+      /* The ONE height in the strip. Vertical padding is 0 and the box is
+         centred on a shared min-height, so a 9px uppercase micro-label, a 10px
+         value and a sentence label all render the same 22px pill — the height
+         can no longer follow the label's font-size. min-height rather than
+         height: a wrapped or 200%-zoomed label grows the pill, never clips. */
+      min-height: 22px;
+      padding: 0 8px;
       background: rgba(255, 255, 255, 0.025);
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 8px;
       font-size: 10px;
       font-weight: 700;
       color: var(--td-text-secondary, #94a3b8);
+    }
+
+    /* The trigger variant inherits that whole box and only states a different
+       KIND of thing (the plan, untinted), so it sets text colour and nothing
+       else. Add no geometry here — a height/padding/radius on this rule is
+       exactly what let the two variants diverge before. */
+    .td-fc-pill--trigger {
+      color: var(--td-text-secondary, #cbd5e1);
+    }
+
+    /* …and its label stays SENTENCE CASE: these labels are sentences ("Route
+       loaded — no turn-by-turn steps"), not the micro-labels the condition
+       badges carry, so they must not inherit .td-fc-l's uppercase 9px treatment.
+       It reads at 10px — the pill's own size, the same one a condition pill's
+       value uses — so both kinds of pill sit at one text size. The pill
+       ellipsizes a long row; the title carries it whole. */
+    .td-fc-pill--trigger .td-fc-l {
+      color: var(--td-text-secondary, #cbd5e1);
+      text-transform: none;
+      letter-spacing: 0.1px;
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
     }
 
     .td-fc-ico {

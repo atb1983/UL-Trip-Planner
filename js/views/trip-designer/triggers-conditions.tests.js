@@ -6,8 +6,8 @@
  * User request: "show them as pills, and add them to the id='td-detail-conditions'".
  *
  * The strip is the ONE place that answers "what is driving this trip?" while the
- * trip is still being edited, so it must state the SAME rows the ✨ Triggers pop
- * does — including the hazard counts, which `tdBuildTripTriggers` only counts
+ * trip is still being edited, so it must state every row `tdBuildTripTriggers`
+ * returns — including the hazard counts, which that builder only counts
  * from a risk list it is HANDED. The strip used to call the builder with
  * `(state, null, null)`, so the "N high · M med hazards" row the pop shows was
  * silently missing from the strip. What this file pins:
@@ -213,7 +213,28 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   assert(refresh(sb, {}) === '', 'nothing to state → the container is emptied (no empty box)');
 }
 
-// ─── 5. Source: the strip derives risks and escapes through the one owner ──
+// ─── 5. The Quick Trip range prints ≤, never its escaped entity ────────────
+// User report: the Quick Trip pill read "&le; 6 h". The pill set is handed to
+// a renderer that inserts it as MARKUP, so a value written as the entity
+// "&le; 6 h" is escaped by its owner into "&amp;le;" and the DOM prints the five
+// literal characters. The value must therefore be the ≤ character itself.
+{
+  const sb = buildSandbox({}).sandbox;
+  const html = refresh(sb, startedTrip());
+
+  assert(html.indexOf('>Quick Trip<') !== -1,
+    'precondition: a 5h trip states the Quick Trip condition pill');
+  assert(html.indexOf('>\u2264 6 h</span>') !== -1,
+    'the Quick Trip range renders the ≤ character, not an entity');
+  assert(html.indexOf('&le;') === -1 && html.indexOf('&amp;le;') === -1,
+    'no "&le;" entity reaches the markup (it printed as the literal text)');
+
+  const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
+  assert(src.indexOf("esc('&le; 6 h')") === -1,
+    'and the pill owner no longer ships the double-escaping entity');
+}
+
+// ─── 6. Source: the strip derives risks and escapes through the one owner ──
 {
   const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
   const fn = src.slice(src.indexOf('globalThis.tdRefreshDetailConditions'));
