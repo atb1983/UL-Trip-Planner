@@ -475,23 +475,17 @@
     'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
     'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
-    // NOT the sunglasses glyph: eye protection is its own column now (see
-    // ROLE_COLS), so the two sun-protection columns must not share one icon.
+    // Sun Protection carries the sunscreen icon. Sunglasses are now filed
+    // under Clothing > Accessories (layer 'acc'), not as a separate column.
     'Sun Protection':   { key: 'sun',    ico: '🧴', label: 'Sun' }
   };
 
   // ═══ Role columns the taxonomy has no SUB for ═══════════════════════════
   // The matrix draws one column per taxonomy sub, but the ENGINE's requirement
   // ladder has roles the FILING vocabulary folds into another sub. Sunscreen
-  // and eye protection are the live case: they are separate requirements in
-  // GearKit (`LAYER_LABELS.eyewear` is its own role and the UV threshold feeds
-  // it) and separate rows in the Gear Pack, while the closet files both under
-  // `Sun Protection`. `GK.layerFor` already tags an owned pair of sunglasses
-  // `eyewear` — without a column with that key there was no cell for it to
-  // render in, so the requirement the UV reading adds was invisible in the
-  // matrix, the kit card, the compact rows and the pack summary, even though
-  // every one of them counted it. One trip, two answers: the ladder said
-  // "required" and the table drew nothing.
+  // is the live case: it is a separate requirement in GearKit (`LAYER_LABELS.sun`)
+  // while the closet files it under `Sun Protection`. The sunscreen role column
+  // lands beside the Sun Protection sub it extends.
   //
   // Kept OUT of LAYER_COLS on purpose. That map is the taxonomy's reverse index
   // (`_taxonomySubFor` resolves a column back to the sub a NEW item is created
@@ -499,11 +493,8 @@
   // a subcategory no surface can render. A role column carries no filing
   // target: `_taxonomySubFor` returns null for it and the dialog opens with the
   // category + rated conditions only.
-  var ROLE_COLS = {
-    // `after` is the column key it belongs beside: the two sun-protection
-    // roles read as a pair, sunscreen then eyes.
-    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
-  };
+  var ROLE_COLS = {};
+  
 
   // Category configs from the taxonomy. `Other` has no subs → a single
   // generic column so the matrix is never empty.
@@ -1458,8 +1449,18 @@
     // is folded into this spec (rain/snow force the shell, wind forces it at
     // every band, an overnight adds the static layer), so "required" already
     // means "required for THIS trip", not "required when it is cold".
-    var spec = anyOnly ? { req: [], anyOf: [], tiers: {}, optional: [] } : _requiredLayers(catKey, tempKey);
-    var isReq = !anyOnly && spec.req.indexOf(layer) !== -1;
+    // For the any-temperature row, compute `spec` from the actual temperature key
+    // (passed here as `tempKey`) so `spec.req` reflects the scenario's requirements
+    // for the selected temperature band — used to decide whether an any-temp item
+    // earns a cell in that row. When the caller passes "any" (no specific
+    // temperature chosen), fall back to the empty spec so the row keeps its old
+    // "show every any-temp item" behaviour.
+    var spec = anyOnly && tempKey !== 'any'
+      ? _requiredLayers(catKey, tempKey)
+      : anyOnly
+        ? { req: [], anyOf: [], tiers: {}, optional: [] }
+        : _requiredLayers(catKey, tempKey);
+    var isReq = spec.req.indexOf(layer) !== -1;
     // A layer the MODE OFFERS (Recommended's just-in-case windbreaker) is not a
     // requirement — it must not be counted, scored or reported as missing — but
     // it IS something this cell has something to say about, so it paints with
@@ -1507,7 +1508,19 @@
     // above, not a separate check here. `td_gop_reuse` is never read or
     // written.
     //
-    var scopeAdmits = isReq;
+    // For an any-temperature row, admit an item only when its layer is not
+    // shape-trimmed for this category (e.g. a dog-sleep item kept off a day
+    // trip's Any row). For a band row the shape trim is already folded into
+    // `_requiredLayers` above, so `shapeExcluded` is false there and this check
+    // is a no-op. Read `td_gop_style` from storage (mirrors `_loadState`'s
+    // `ss` — same key, same value).
+    var stStyle = (window.localStorage || {}).getItem(STORAGE_PREFIX + 'style');
+    var shapeTrim = (GK && typeof GK.shapeTrimmedLayers === 'function')
+      ? (GK.shapeTrimmedLayers(stStyle, catKey) || [])
+      : [];
+    var shapeExcluded = shapeTrim.indexOf(layer) !== -1;
+    var isRequired = anyOnly ? (tempKey === 'any' ? true : isReq) : isReq;
+    var scopeAdmits = isRequired && !shapeExcluded;
     for (var rg = 0; !scopeAdmits && rg < spec.anyOf.length; rg++) {
       if ((spec.anyOf[rg] || []).indexOf(layer) !== -1) scopeAdmits = true;
     }
@@ -1541,7 +1554,13 @@
       if (!it || it.layer !== layer) continue;
       var isAnyTemp = it.temp.indexOf('any') !== -1;
       if (anyOnly) {
-        if (isAnyTemp && _matches(it, 'any', actKey)) hits.push(it);
+        // The any-temperature row still respects the requirement scope: a
+        // layer the trip's SHAPE excludes (a day trip has no Sleep, no Shelter,
+        // no dog-sleep) must not paint an any-temperature closet item as if it
+        // were advised. That is the same question the band rows ask — scopeAdmits
+        // — so a day simulation cannot show a sleeping pad it has already decided
+        // the trip does not need.
+        if (scopeAdmits && isAnyTemp && _matches(it, 'any', actKey)) hits.push(it);
         continue;
       }
       if (_matches(it, tempKey, actKey)) {
@@ -2817,7 +2836,7 @@
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
           '</div></td>' : '');
         for (var c1 = 0; c1 < cat.cols.length; c1++) {
-          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, 'any', ar.key, true) + '</td>';
+          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, (window.localStorage || {}).getItem(STORAGE_PREFIX + 'temp') || 'any', ar.key, true) + '</td>';
         }
         html += '</tr>';
       }
@@ -4245,21 +4264,6 @@
               _simOptHtml('data-weather-opt="gale" data-weather-ico="💨" data-weather-label="Gale"', '💨', _t('panel.gearOptimizer.wxOptGale', 'Gale / Strong Wind'), _t('panel.gearOptimizer.wxDescGale', 'Sustained gale (45 km/h) — the severe shell is advised'), _simWeather === 'gale') +
               _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'), _simWeather === 'snow') +
               _simOptHtml('data-weather-opt="storm" data-weather-ico="⛈️" data-weather-label="Storm"', '⛈️', _t('panel.gearOptimizer.wxOptStorm', 'Storm (rain + gale)'), _t('panel.gearOptimizer.wxDescStorm', 'Driving rain and gale at once — full protection'), _simWeather === 'storm') +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        // ── The SUN reading, its own pill ──────────────────────────────
-        // UV is orthogonal to the forecast pick beside it (a clear sky can be
-        // UV 2 or UV 10), so it gets its own control rather than a row inside
-        // "Forecast Weather". The high option states the ENGINE's threshold
-        // (`_simUviHigh`), so the copy names no number that could go stale.
-        '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-uv"><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
-          '<div class="sim-popover-picker" id="picker-uv">' +
-            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
-            '<div class="sim-picker-options">' +
-              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no eye-protection requirement'), _simUvi == null) +
-              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Requires eye protection and offers sunglasses'), _simUvi != null) +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -7242,7 +7246,6 @@
     }
     wireSimPill('#pill-temp', '#picker-temp');
     wireSimPill('#pill-weather', '#picker-weather');
-    wireSimPill('#pill-uv', '#picker-uv');
     wireSimPill('#pill-style', '#picker-style');
     wireSimPill('#pill-act', '#picker-act');
 
@@ -7304,20 +7307,6 @@
           _softRefreshAll();
         });
       })(wopts[wo]);
-    }
-
-    var uopts = container.querySelectorAll('[data-uv-opt]');
-    for (var uo = 0; uo < uopts.length; uo++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          // 'high' states the ENGINE's own threshold; 'none' states NO reading,
-          // which is a real answer (no stated index, no eyewear role) rather
-          // than a zero that would read as a measurement.
-          _simUvi = btn.getAttribute('data-uv-opt') === 'high' ? _simUviHigh() : null;
-          _saveState();
-          _softRefreshAll();
-        });
-      })(uopts[uo]);
     }
 
     var sopts = container.querySelectorAll('[data-style-opt]');

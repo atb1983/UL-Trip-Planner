@@ -293,14 +293,14 @@
       repair: ["repair", "tape", "patch", "sewing", "cord", "tenacious tape", "duct tape"],
       // Sunscreen and EYE protection are separate roles in both consumers
     // (GearKit.LAYER_LABELS.eyewear + GearPackCore's own LAYERS map), so
-    // 'sunglasses' belongs to `eyewear` and nowhere else — it used to sit in the
-    // `sun` list too, which meant an owned pair of sunglasses satisfied the
-    // SUNSCREEN requirement and the pack stopped asking for sunscreen.
+    // 'sunglasses' belongs to `acc` (Clothing Accessories), not to `eyewear` or
+    // `sun` — it used to sit in `eyewear`, which meant an owned pair of sunglasses
+    // satisfied the SUNSCREEN requirement and the pack stopped asking for sunscreen.
     //
     // `eyewear` comes BEFORE `sun` on purpose: the classifier walks these keys in
     // insertion order, the `sun` list opens with the bare token 'sun', and
     // 'sunglasses'.indexOf('sun') is 0 — so the order IS the precedence.
-    eyewear: ["sunglasses", "sunglass", "eye protection", "glacier glasses", "goggles"],
+    eyewear: ["eye protection", "glacier glasses", "goggles"],
     sun: ["sun", "sunscreen", "lip balm", "sun protection"],
       power: ["power bank", "battery", "cable", "solar", "charger", "cord"],
       hygiene: ["trowel", "wipes", "soap", "bidet", "sanitizer", "toothbrush", "toothpaste", "toilet paper"],
@@ -2189,23 +2189,6 @@
         description: "Broad-spectrum sweat-resistant UV protection for high-elevation ridge travel.",
       },
       {
-        id: "suggest-sunglasses",
-        name: "Sunglasses (UV400 / Cat 3-4)",
-        icon: "🕶️",
-        layer: "eyewear",
-        weightGrams: 30,
-        weightDisplay: "30 g",
-        tempBands: ["any"],
-        activities: ["any"],
-        isMust: false,
-        // The `sunOnly` flag is the catalog half of the eyewear role: the row is
-        // band-independent (`tempBands: ["any"]`), so without a gate it would be
-        // offered in every band of every trip. GearKit.suggestFor skips it
-        // unless the forecast STATES a UV index at or above uv.sunscreenMinUvi.
-        sunOnly: true,
-        description: "UV400 eye protection for high UV index days — snow, water and high-elevation glare double the exposure a bare forecast suggests.",
-      },
-      {
         id: "suggest-powerbank",
         name: "Ultralight 10,000 mAh Power Bank",
         icon: "🔋",
@@ -2229,6 +2212,21 @@
         isMust: true,
         description: "Ultralight aluminum digging trowel, biodegradeable soap, bidet cap, and sanitizer.",
       },
+    ],
+    Clothing: [
+      {
+        id: "suggest-sunglasses",
+        name: "Sunglasses (UV400 / Cat 3-4)",
+        icon: "🕶️",
+        layer: "acc",
+        weightGrams: 30,
+        weightDisplay: "30 g",
+        tempBands: ["any"],
+        activities: ["any"],
+        isMust: false,
+        sunOnly: true,
+        description: "UV400 eye protection for high UV index days — snow, water and high-elevation glare double the exposure a bare forecast suggests.",
+      }
     ],
     Companion: [
       {
