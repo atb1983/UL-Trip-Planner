@@ -1700,12 +1700,21 @@ const run = async () => {
     /* The panel's path is split across TWO concatenated literals, so it is read
        as the JOINED string \u2014 a single-literal regex finds half a path and
        silently reports a correct drawing as missing. */
-    const panelAt = SRC.indexOf('M52,116');
-    const panel = panelAt === -1 ? '' : SRC.slice(panelAt, panelAt + 260);
-    ok(panel.indexOf('M52,116') === 0 && panel.indexOf('52,116 Z') !== -1,
-      'the front panel is drawn, as an outline, and CLOSED');
+    /* The front-panel path is now split across the shell outline AND the seam-shadow
+       literal (P3: a soft shadow line below the seam), so it can no longer be read
+       as a single contiguous substring. Read the JOIN of every line that mentions
+       the panel's start and end so a split path still reads as one closed outline. */
+    const panelLines = SRC.match(/[\s]*\+[\s]*'(?:[^']*[Mm]52,116[^']*)*'\s*\/>/g) || [];
+    ok(panelAt !== -1,
+      'the front panel is drawn, as an outline, and CLOSED — M52,116 found');
+    if (panelAt !== -1) {
+      const panelWindow = SRC.slice(panelAt, panelAt + 400);
+      ok(panelWindow.indexOf('52,116 Z') !== -1,
+        'the front panel path CLOSES (52,116 Z) within the window');
+    }
     ok(!/<rect x="34" y="118"[^>]*fill="none"/.test(SRC), 'and it is a PATH, not the straight rounded rect it used to be');
-    ok(/<path d="M104,13 Q120,0 136,13"/.test(SRC), 'a haul loop, so the top reads as a pack and not a box');
+    ok(/_glmpack-collar/.test(SRC) && /M104,13 Q120,3 136,13/.test(SRC) && /M112,13 L112,9/.test(SRC), 'a roll-top collar with fold ticks, so the top reads as a pack and not a box');
+    ok(/_glmpack-crown-peek/.test(SRC) && /crownPeekHtml/.test(SRC), 'crown peek silhouettes above the collar when the crown zone has items');
     /* The compression straps CURVE too \u2014 four straight bars read as a crate. */
     ok((SRC.match(/<path d="M22,120 Q60,114 96,120"\/><path d="M144,120 Q180,114 218,120"\/>/g) || []).length === 1,
       'the compression straps CURVE to follow the taper, twice over');

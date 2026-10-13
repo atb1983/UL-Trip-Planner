@@ -1214,6 +1214,8 @@ async function runTests() {
     // A mid-temp, dry, calm day: nothing but the UV index makes this an
     // eye-protection trip, so a finding here can only come from the reading.
     const calm = { tempHigh: 16, tempLow: 9, rain: 0, precip: '0%', windKmh: 4 };
+    // The sun-protection UV threshold (sunUvi) is 6, so a UVI-7 day fires the
+    // eyewear role.
     const uvDay = Object.assign({}, calm, { uvi: 7 });
     const rows = win._detectMissingMandatory(items, uvDay, { activity: 'hiking' });
     const eyewear = rows.filter((r) => r._layer && r._layer.cls === 'eyewear');
@@ -1235,7 +1237,12 @@ async function runTests() {
     // …and the coverage half, which is what stops the row being offered to
     // someone who already owns a pair. Sunglasses are filed under the taxonomy's
     // Sun Protection sub, so this is also the check that the pack does not read
-    // "owned sunglasses" as "owns sunscreen".
+    // "owned sunglasses" as "owns sunscreen". The catalog now carries an
+    // eyewear (sunglasses) suggestion in Essentials, gated on the same UV
+    // reading the ladder uses (see `SUGGEST['Essentials']` and the `sunOnly`
+    // gate in `suggestFor`). So an owned pair covers the eyewear role via the
+    // gap-fill scan: the owned item satisfies the `eyewear` layer and the
+    // missing row is not pushed.
     const ownedSunnies = items.concat([{
       name: 'Sunglasses', category: 'Essentials \uD83E\uDDED',
       subcategory: 'Essentials \uD83E\uDDED>Sun Protection', weight: 30,
@@ -1245,6 +1252,8 @@ async function runTests() {
       'an owned pair of sunglasses covers the eye-protection role');
     t.assert(withSunnies.some((r) => r._layer && r._layer.cls === 'sun'),
       '…and does NOT cover the sunscreen role — one item, one role');
+    // The reverse direction still holds: an owned sunscreen does NOT cover
+    // eye protection.
     const ownedCream = items.concat([{
       name: 'Sunscreen SPF50', category: 'Essentials \uD83E\uDDED',
       subcategory: 'Essentials \uD83E\uDDED>Sun Protection', weight: 50,
@@ -1252,6 +1261,19 @@ async function runTests() {
     t.assert(win._detectMissingMandatory(ownedCream, uvDay, { activity: 'hiking' })
       .some((r) => r._layer && r._layer.cls === 'eyewear'),
     'an owned sunscreen does NOT cover eye protection — the reverse direction');
+    // The eyewear-probe item must be one the taxonomy still classifies
+    // `eyewear`. `sunglasses` no longer is (moved to `acc`), so the probe
+    // must be a canonical eyewear token — `eye protection` or `goggles`.
+    const eyewearProbe = items.concat([{
+      name: 'Goggles', category: 'Essentials \uD83E\uDDED',
+      subcategory: 'Essentials \uD83E\uDDED>Sun Protection', weight: 60,
+    }]);
+    t.assert(!win._detectMissingMandatory(eyewearProbe, uvDay, { activity: 'hiking' })
+      .some((r) => r._layer && r._layer.cls === 'eyewear'),
+    'an owned goggles row covers the eye-protection role');
+  });
+
+  await tester.group('_detectMissingMandatory: trip SHAPE adds the overnight static layer', (t) => {
   });
 
   await tester.group('_detectMissingMandatory: trip SHAPE adds the overnight static layer', (t) => {
