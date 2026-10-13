@@ -201,14 +201,21 @@ async function run() {
       'a non-function resolveCountsAs is ignored rather than thrown on');
   }
 
-  console.log('\nthe REAL pack classifier: a worn garment that declares nothing is WORN');
+  console.log('\nthe REAL pack classifier: a worn garment that declares nothing is WORN — except STATIC');
   {
     const { sb } = loadWithPack();
     const R = sb.window.GearLogicCore;
     const rows = [
-      // The reported case: a Clothing Static (insulation) layer, and a base
-      // layer, and socks. None of them carries a weightType — that is normal
-      // for a closet row. All three are worn.
+      // The reported case: a Clothing Static (insulation) layer, a base layer
+      // and socks. None of them carries a weightType — that is normal for a
+      // closet row, and the layer is then the only answer available.
+      //
+      // STATIC is deliberately NOT worn-by-default: it was pulled out of
+      // GearPackCore's WORN_LAYER_CLS on the user request "STATIC clothing should
+      // be marked as CARRY by default", because the static layer is the one you
+      // add when you stop. So this fixture now carries 250 g and only the base
+      // layer and socks ride on the body — which is the opposite of what these
+      // assertions used to require.
       { name: 'Fleece / Grid Jacket', weight: 250, category: 'Clothing', subcategory: 'Clothing 🧥>Static' },
       { name: 'Merino Base', weight: 150, category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer' },
       { name: 'Ankle Liner Socks', weight: 40, category: 'Clothing', subcategory: 'Clothing 🧥>Socks' },
@@ -225,9 +232,12 @@ async function run() {
 
     t.equal(blind.carryWt, 2540,
       'WITHOUT the resolver every declared-nothing row is carry (1800 + 240 + 250 + 150 + 40 + 60)');
-    t.equal(throughPack.carryWt, 1860,
-      'WITH the resolver the three garments (250 + 150 + 40) leave carry — ' + throughPack.carryWt + ' g');
-    t.equal(throughPack.wornWt, 440, '…and are WORN weight');
+    t.equal(throughPack.carryWt, 2110,
+      'WITH the resolver the two body layers (150 + 40) leave carry and the STATIC stays in it '
+      + '(1800 + 250 + 60) — ' + throughPack.carryWt + ' g');
+    t.equal(throughPack.wornWt, 190, '…and the base layer and socks are WORN weight');
+    t.equal(sb._rowCountsAs('Fleece / Grid Jacket', rows[0]), 'carry',
+      'a STATIC layer with no stored choice is CARRY by default');
     t.equal(throughPack.consWt, 240, 'the meal is consumed either way');
     t.equal(throughPack.totalWt, blind.totalWt,
       'the TOTAL is identical either way — this was a bucketing defect, never a lost weight');
@@ -241,15 +251,29 @@ async function run() {
     const R = sb.window.GearLogicCore;
     // A user who says "carry this one" must be obeyed, or the pack and the
     // advisory would disagree with the reader who just clicked.
-    storage['td_gear_worn_state'] = JSON.stringify({ 'Puffy Jacket': 'carry' });
-    const rows = [{ name: 'Puffy Jacket', weight: 400, category: 'Clothing', subcategory: 'Clothing 🧥>Static' }];
-    const packed = { 'Puffy Jacket': true };
+    //
+    // The layer is an ACTIVE LAYER, which defaults to WORN — so "carry it
+    // anyway" is a real override here and clearing it has something to fall
+    // back TO. The fixture used to be a STATIC jacket, which now defaults to
+    // CARRY in the first place: the override agreed with the default, so the
+    // second half of the assertion (clear it, get WORN back) could never pass.
+    storage['td_gear_worn_state'] = JSON.stringify({ 'Merino Base': 'carry' });
+    const rows = [{ name: 'Merino Base', weight: 400, category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer' }];
+    const packed = { 'Merino Base': true };
     t.equal(R.computePackWeightSummary(rows, packed, { resolveCountsAs: sb._rowCountsAs }).carryWt, 400,
-      "an explicit Carry override keeps the garment in carry");
-    t.equal(sb._rowCountsAs('Puffy Jacket', rows[0]), 'carry');
+      'an explicit Carry override beats a layer that defaults to worn');
+    t.equal(sb._rowCountsAs('Merino Base', rows[0]), 'carry');
     storage['td_gear_worn_state'] = '{}';
     t.equal(R.computePackWeightSummary(rows, packed, { resolveCountsAs: sb._rowCountsAs }).wornWt, 400,
       'and with the override removed it returns to WORN');
+    // The STATIC default is a DEFAULT, not a verdict: a stored choice still wins.
+    storage['td_gear_worn_state'] = JSON.stringify({ 'Puffy Jacket': 'worn' });
+    const staticRow = [{ name: 'Puffy Jacket', weight: 400, category: 'Clothing', subcategory: 'Clothing 🧥>Static' }];
+    t.equal(sb._rowCountsAs('Puffy Jacket', staticRow[0]), 'worn',
+      'a STATIC layer the user marked WORN is worn — the default never overrides the reader');
+    t.equal(R.computePackWeightSummary(staticRow, { 'Puffy Jacket': true },
+      { resolveCountsAs: sb._rowCountsAs }).wornWt, 400,
+      '…and the summary agrees with the reader');
   }
 
   console.log('\nthe service reads no storage key of its own');
