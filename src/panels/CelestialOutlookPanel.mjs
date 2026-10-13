@@ -2154,6 +2154,11 @@ function _openCelestialEventDetail(eventObj, opts) {
     window.globalRightInspector.openSubPanel('celestial-detail', {
       title: title,
       icon: icon,
+      // A TAPPED detail (a card handed us an event) is the whole reason the
+      // sheet is open, so closing it closes the sheet too — one close, not two.
+      // Browsing inside the panel and opening a row does NOT set this: there the
+      // condensed view is where the user wants to go back to.
+      closeParent: !!(opts && opts.closeParent),
       props: { html: detailHtml, event: eventObj }
     });
 
@@ -2356,22 +2361,17 @@ function _celDismissOpenDetail() {
     } else if (overlays[0].parentNode) {
       overlays[0].parentNode.removeChild(overlays[0]);
     }
-    // If opened as a direct tap-through, closing the detail should also close
-    // the inspector entirely so only one close is needed.
-    try {
-      if (typeof document !== 'undefined') {
-        var sheet = document.querySelector('#shell-inspector');
-        if (sheet && typeof sheet.querySelector === 'function') {
-          var slotEl = sheet.querySelector('[data-panel-id="celestial"], .rail-sheet [data-panel-id="celestial"]');
-          if (slotEl && slotEl.__celSingleClose) {
-            delete slotEl.__celSingleClose;
-            if (insp && typeof insp.close === 'function') {
-              insp.close();
-            }
-          }
-        }
-      }
-    } catch (_) { /* best-effort */ }
+    // Whether the SHEET closes with this detail is decided where the close
+    // happens: `openSubPanel({ closeParent })`, which the inspector honours in
+    // its own close handler. It used to be decided here, by setting a flag and
+    // reading it back from a different element — one carrying
+    // `[data-panel-id="celestial"]`, an attribute that exists nowhere in the
+    // inspector DOM (the sheet is named by id, `#sheet-celestial`), so the
+    // lookup always returned null and the whole path was dead code. Worse, the
+    // ✕ the user actually clicks is wired to the inspector's OWN close, which
+    // never consulted this function at all. Either way the user closed the
+    // detail and then had to close the condensed panel behind it (user report).
+    // Nothing to do here beyond closing the sub-panel.
   } catch (_) { /* best-effort — never break the mount */ }
 }
 
@@ -2397,8 +2397,11 @@ function _celOpenPendingEventDetail(slotEl, props, events, opts) {
   var target = hasEvents ? _celMatchIncomingEvent(events, props.event) : null;
   if (!target) target = _celEventFromPayload(props.event);
   if (!target) return;
-  _openCelestialEventDetail(target, { dismiss: false });
-  if (slotEl) slotEl.__celSingleClose = true;
+  // `closeParent`: this detail exists because a CARD handed us an event, so the
+  // condensed view behind it was never what the user opened — closing the detail
+  // closes the sheet too. A row opened from inside the panel goes through
+  // `_openCelestialEventDetail` without this, and the condensed view stays.
+  _openCelestialEventDetail(target, { dismiss: false, closeParent: true });
 }
 
 /**

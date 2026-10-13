@@ -1043,10 +1043,24 @@ export class InspectorSlot {
    * Reusable across the app: any caller with a registered panel id can open it
    * this way (Preferences "Configure" buttons, plugin tiles, quick actions).
    *
+   * By default closing the sub-panel reveals the sheet beneath. A caller that
+   * opened the sub-panel AS the whole point of the sheet — a card handing over
+   * an event, say — can pass `closeParent: true` so that one close ends it.
+   * That flag is honoured here rather than by the caller because the inspector
+   * builds the overlay and wires its own ✕ and Escape to its own `close()`; a
+   * panel asking from the outside cannot reach it. The Celestial Outlook
+   * tapped-detail did try, setting a flag on one element and reading it back
+   * from another carrying `[data-panel-id="celestial"]` — an attribute that
+   * exists nowhere in the inspector DOM (the sheet is named `#sheet-<panelId>`),
+   * so the lookup could never match, and the detail's ✕ never consulted the
+   * panel's code at all. The user closed the detail, then the condensed panel
+   * behind it. Hence the option.
+   *
    * @param {string} panelId — a registered panel id (e.g. 'inspiration-config')
    * @param {object} [opts]
    * @param {string} [opts.title] — header title (defaults to a prettified panelId)
    * @param {string} [opts.icon]  — header icon glyph
+   * @param {boolean} [opts.closeParent=false] — also close the sheet when this closes
    * @returns {HTMLElement|null} the overlay element, or null on failure
    */
   openSubPanel(panelId, opts) {
@@ -1112,6 +1126,12 @@ export class InspectorSlot {
       try { if (typeof panel.unmount === 'function') panel.unmount(); } catch (_) { /* best-effort */ }
       overlay.parentNode.removeChild(overlay);
       document.removeEventListener('keydown', onKey);
+      // A sub-panel that arrived as the WHOLE sheet's purpose (a tapped event
+      // handed over from a card) takes the sheet with it: after it, there is
+      // nothing for the user to be looking at but the panel they came from.
+      if (opts.closeParent) {
+        try { if (typeof this.close === 'function') this.close(); } catch (_) { /* best-effort */ }
+      }
     };
     overlay.querySelectorAll('[data-subpanel-close]').forEach(function (btn) {
       btn.addEventListener('click', close);

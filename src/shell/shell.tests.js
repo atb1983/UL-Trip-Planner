@@ -5319,6 +5319,37 @@ async function runTests() {
     t.assert(inspEl.children.indexOf(overlay) === -1, 'closeSubPanel removes the overlay from #shell-inspector');
     t.assert(i.closeSubPanel() === false, 'closeSubPanel returns false when no overlay open');
 
+    // User request: a sub-panel opened as the WHOLE reason the sheet is open
+    // (a card handed the inspector an event) must take the sheet with it, so
+    // closing it is ONE gesture. The behaviour lives here — inside the close
+    // the inspector wires to its own ✕ and Escape — because a panel cannot
+    // reach it from outside; that is exactly how the Celestial Outlook tapped
+    // detail ended up needing a second close.
+    function openWithCloseParent(closeParent) {
+      inspEl.classList.add('inspector-open');
+      i.isOpen = true;
+      const ov = i.openSubPanel('tap-detail', {
+        title: 'Event', icon: 'x', closeParent: closeParent,
+        props: { html: '<p>detail</p>' }
+      });
+      const btn = ov.querySelector('.insp-subpanel-close');
+      btn.click();
+      return ov;
+    }
+    i.registerPanel('tap-detail', { mount: function (el) { el.innerHTML = '<p>detail body</p>'; }, unmount: function () {} });
+
+    const tapOv = openWithCloseParent(true);
+    t.assert(inspEl.children.indexOf(tapOv) === -1,
+      'closeParent: the ✕ removes the sub-panel overlay');
+    t.assert(inspEl.classList.contains('inspector-open') === false && i.isOpen === false,
+      'closeParent: the same ✕ ALSO closes the inspector sheet (one close ends it)');
+
+    const browseOv = openWithCloseParent(false);
+    t.assert(inspEl.children.indexOf(browseOv) === -1,
+      'without closeParent the ✕ still removes the sub-panel overlay');
+    t.assert(inspEl.classList.contains('inspector-open') === true && i.isOpen === true,
+      'without closeParent the sheet STAYS open, so browsing the panel can go back');
+
     // unknown panel returns null (no throw)
     t.assert(i.openSubPanel('does-not-exist') === null, 'openSubPanel returns null for unknown panelId');
 
