@@ -1,10 +1,10 @@
 {
  "note": "ES values byte-identical to EN that are deliberately identical: units, proper nouns, brands, placeholders, emoji and format templates. Values here are ACCEPTED; growth beyond this list fails the gate. Recorded by audit-i18n-locale-parity.mjs.",
  "identical": [
-  "at.sidebar.briefing",
   "auth.name.placeholder",
   "auth.password.placeholder",
   "brand.copyright",
+  "dashboard.canvas.customizeSubtle",
   "dashboard.hero.chip.totalDist",
   "dashboard.inspector.sponsor.url",
   "dashboard.widget.stats.unit.kg",

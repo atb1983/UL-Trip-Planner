@@ -2254,7 +2254,7 @@ async function runTests() {
     t.assert(startersCard.indexOf('Nothing packed yet') === -1,
       '…and the dead-end copy is REPLACED, not stacked under the chips');
     // …and they do NOT retire when the pack stops being empty. Gating them on
-    // `packed <= 0` meant ONE tick deleted the only list that says what this trip
+    // a packed count of zero MEANT one tick deleted the only list that says this
     // still asks for and replaced it with a mode comparison (user report:
     // "after I add an item … the pack advice card just says Nothing worth
     // swapping … but before there were many more options or suggestions to add").
