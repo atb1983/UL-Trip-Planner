@@ -5522,10 +5522,6 @@ function atWireCanvasHead(canvas) {
     designerBtn.setAttribute('data-wired-head', '');
     designerBtn.addEventListener('click', function () {
       try {
-        // Live-trip lock (user request): once the trip has STARTED the
-        // itinerary is frozen — the designer must not be reopened to edit
-        // a deployed trip. Checked at click time (not just at mount) so a
-        // mid-session deploy can never be bypassed via a stale badge.
         var cs = tdTripConfirmState || atLoadConfirmState();
         if (cs && cs.tripState === 'active') {
           if (typeof window.globalShowToast === 'function') {
@@ -5533,13 +5529,39 @@ function atWireCanvasHead(canvas) {
               window.globalShowToast('\uD83D\uDD12 Trip has started — the itinerary is locked. Finish or discard the trip to plan a new one.', 'warning');
             } catch (_) {}
           }
+          try {
+            if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
+              globalThis._Logger.debug('[AT] back-designer: locked — tripState=active');
+            }
+          } catch (_) {}
           return;
         }
         if (typeof window !== 'undefined') { window.__tdEditActivePending = true; }
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('designing');
+          try {
+            if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
+              globalThis._Logger.debug('[AT] back-designer: opened designing mode');
+            }
+          } catch (_) {}
+        } else {
+          try {
+            if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+              globalThis._Logger.warn('[AT] back-designer: globalShellMode.set missing — designer open was not routed');
+            } else if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+              console.warn('[AT] back-designer: globalShellMode.set missing — designer open was not routed');
+            }
+          } catch (_) {}
         }
-      } catch (_) { /* defensive — never break nav on shellMode absence */ }
+      } catch (e) {
+        try {
+          if (globalThis._Logger && typeof globalThis._Logger.error === 'function') {
+            globalThis._Logger.error('[AT] back-designer: handler threw', e && e.stack || e);
+          } else if (typeof console !== 'undefined' && typeof console.error === 'function') {
+            console.error('[AT] back-designer: handler threw', e && e.stack || e);
+          }
+        } catch (_) {}
+      }
     });
   }
   // Sync the designer badge's locked state (label + aria-disabled) against

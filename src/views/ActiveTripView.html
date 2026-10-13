@@ -4710,24 +4710,15 @@
      [← Dashboard] [ identity ] — one control, one subject. */
   .at-canvas-title-group {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    /* Title and band are one block, so their gap is tighter than two separate
-       items would get. */
-    gap: 4px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
     flex: 1;
     min-width: 0;
-    /* On a narrow row the pair itself wraps rather than crushing: the band
-       drops under the title. Same behaviour as the Trip Designer's
-       .canvas-head-lead, so the two surfaces reflow alike. */
-    flex-wrap: wrap;
   }
-  /* Narrow rows: the head wraps and the group takes its OWN line, so the band
-     gets the full width instead of spilling past the head. Same fallback as
-     .canvas-head-lead. */
   @media (max-width: 640px) {
     .at-canvas-head { flex-wrap: wrap; }
-    .at-canvas-title-group { flex-basis: 100%; }
+    .at-canvas-title-group { width: 100%; }
   }
   .at-canvas-head > .ha-state-badge {
     margin-left: auto;
