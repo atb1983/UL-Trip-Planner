@@ -113,6 +113,42 @@ test.describe('Active Trip journey band', () => {
     expect(agreement.band).toBe(agreement.roadmap);
   });
 
+  test('the head is one navigation unit: one control, one identity block', async ({ page }) => {
+    await deployTrip(page);
+
+    const row = await page.evaluate(() => {
+      const head = document.querySelector('.at-canvas-head');
+      const group = head.querySelector('.at-canvas-title-group');
+      const edit = document.getElementById('at-btn-back-designer');
+      const cs = (el) => getComputedStyle(el);
+      const r = (el) => el.getBoundingClientRect();
+      return {
+        // ONE control that leaves the surface.
+        backButtons: Array.from(head.querySelectorAll('button')).map((b) => b.id),
+        // Title and band stack as one block, side by side with that control.
+        groupDirection: cs(group).flexDirection,
+        title: (group.querySelector('.at-canvas-title') || {}).textContent,
+        bandInsideGroup: !!group.querySelector('[data-prep-steps]'),
+        titleLeft: Math.round(r(group.querySelector('.at-canvas-title')).x),
+        bandLeft: Math.round(r(group.querySelector('[data-prep-steps]')).x),
+        // Editing the trip is an action on the trip, not a way out of the view.
+        editInHead: !!head.contains(edit),
+        editVisible: !!edit && !!(edit.offsetWidth || edit.offsetHeight),
+        editText: edit ? edit.textContent.trim() : null,
+      };
+    });
+
+    expect(row.backButtons).toEqual(['at-btn-back-dashboard']);
+    expect(row.editInHead).toBe(false);
+    expect(row.editVisible).toBe(true);
+    expect(row.editText).toBe('← Trip Designer');
+    expect(row.groupDirection).toBe('column');
+    expect(row.bandInsideGroup).toBe(true);
+    expect(row.title).toBe('Current Trip');
+    // Stacked AND left-aligned: the band sits under the title, not beside it.
+    expect(Math.abs(row.bandLeft - row.titleLeft)).toBeLessThanOrEqual(2);
+  });
+
   test('the roadmap translates like the band does, and keeps the same names', async ({ page }) => {
     // `td_locale` is the key atGetLocale() reads — the Active Trip's own
     // translator resolves through it, so this is the app's real locale seam

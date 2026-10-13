@@ -3172,17 +3172,36 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   // returns to the Trip Designer with the deployed draft restored.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ← Trip Designer breadcrumb badge');
-  // User request: the trip-state capsule (Planning & Prep / Live on Trail)
-  // lives in the canvas head — not the hero title stack — pushed all the
-  // way to the RIGHT: the title group closes before the badge, making the
-  // badge the head's LAST flex child (so the CSS margin-left: auto shoves
-  // it to the right edge). The hero no longer carries the meta sub-note.
+  // The trip-state capsule is GONE. It was a fourth vocabulary for the trip's
+  // stage ("Planning & Prep" / "Live on Trail" / "Completed Expedition",
+  // hardcoded English with no i18n keys) saying on the same row what the
+  // journey band already says. The band is now the only stage readout.
   const titleIdx = ct.indexOf('at-canvas-title');
-  const badgeIdx = ct.indexOf('at-hero-state-badge');
-  const groupCloseIdx = ct.indexOf('</div>', titleIdx);
-  tester.assert(titleIdx !== -1 && badgeIdx !== -1 && badgeIdx > groupCloseIdx,
-    'state badge sits AFTER the title group, as the last canvas-head child (far right)');
+  tester.assert(ct.indexOf('at-hero-state-badge') === -1,
+    'no trip-state capsule markup — the band owns the stage');
+  tester.assert(titleIdx !== -1, 'the surface title is still there');
   tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
+
+  // The head is ONE navigation unit: one control and one identity block. There
+  // used to be two identical "← X" badges here plus the title beside them,
+  // styled alike and pointing at different destinations.
+  const headStart = ct.indexOf('class="at-canvas-head"');
+  const headEnd = ct.indexOf('</div>', ct.indexOf('at-canvas-title-group', headStart));
+  const headSlice = ct.slice(headStart, headEnd);
+  tester.assert((headSlice.match(/class="at-qa-btn/g) || []).length === 1,
+    'the canvas head has exactly ONE back control (was two identical arrows)');
+  tester.assert(headSlice.includes('at-btn-back-dashboard')
+    && !headSlice.includes('at-btn-back-designer'),
+    'the one control is the one that leaves the surface');
+  // Editing the trip is an ACTION on the trip, not a way out of the view — so it
+  // lives in the hero footer with the other trip tools. It keeps its id, so
+  // every caller (openTripDesigner, TripDialerFullWidget) is untouched.
+  tester.assert(ct.includes('at-footer-edit-trip'),
+    '"Edit trip" moved into the hero footer, with the other trip actions');
+  // Title and band are ONE stacked identity block, not two items in a row.
+  tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: column;/.test(
+    fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'the title and the band stack as one identity block');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');

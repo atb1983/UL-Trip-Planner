@@ -4700,25 +4700,31 @@
     margin: 0;
     text-align: left;
   }
-  /* User request: the trip-state capsule sits in the canvas head, pushed
-     all the way to the RIGHT edge. The title group keeps the flexible
-     slot (title left-aligned) and the badge is the head's last flex
-     child with margin-left: auto — far right, vertically centered. */
+  /* ONE identity block: the surface name with the trip's journey directly
+     under it, stacked. Side by side they read as two separate things sitting
+     in the row ("Current Trip" here, the band there) and the row as a whole
+     read as loose items rather than one navigation unit. Stacked, the title
+     heads the band and the pair reads as a single thing you are looking at.
+
+     The column sits beside the one back control, so the head is now
+     [← Dashboard] [ identity ] — one control, one subject. */
   .at-canvas-title-group {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    /* Title and band are one block, so their gap is tighter than two separate
+       items would get. */
+    gap: 4px;
     flex: 1;
     min-width: 0;
-    /* The journey band rides the head row beside the title (user request) and
-       DROPS UNDER it when the row runs out of width — the same wrap the Trip
-       Designer's .canvas-head-lead uses, so the two surfaces reflow alike. */
+    /* On a narrow row the pair itself wraps rather than crushing: the band
+       drops under the title. Same behaviour as the Trip Designer's
+       .canvas-head-lead, so the two surfaces reflow alike. */
     flex-wrap: wrap;
   }
   /* Narrow rows: the head wraps and the group takes its OWN line, so the band
-     gets the full width instead of spilling past the head (this head carries
-     two back buttons AND the state badge, so it runs out of row before the
-     designer's does). Same fallback as .canvas-head-lead. */
+     gets the full width instead of spilling past the head. Same fallback as
+     .canvas-head-lead. */
   @media (max-width: 640px) {
     .at-canvas-head { flex-wrap: wrap; }
     .at-canvas-title-group { flex-basis: 100%; }

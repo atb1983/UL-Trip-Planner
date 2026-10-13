@@ -1442,6 +1442,7 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-tool-name">Journal</span>
       </button>
     </div>
+    <button type="button" class="at-qa-btn at-qa-btn-back at-footer-edit-trip" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>
     <span class="hf-tool-sep" aria-hidden="true"></span>
     <div class="hf-btn-group">
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
@@ -1787,8 +1788,16 @@ var AT_CANVAS_TEMPLATE =
   // src/views/ActiveTripView.html (.at-canvas-zone) for the rules.
   '<div class="at-canvas-zone">' +
   '<div class="at-canvas-head">' +
+    // ONE navigation control on this row. There used to be two identical
+    // "← X" badges here plus the surface title beside them, so the head read
+    // as three loose items rather than one navigation unit — and two arrows
+    // pointing at different destinations, styled alike, is the shape people
+    // misread. "← Dashboard" is the one that leaves the surface and it stays;
+    // "Edit plan" moved DOWN to the hero footer beside the other trip actions,
+    // because editing the trip is an ACTION on the trip, not a way out of the
+    // view. It keeps its id and its click handler, so every caller
+    // (openTripDesigner, TripDialerFullWidget) is untouched.
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
     // User request: the trip-state capsule (Planning & Prep / Live on
     // Trail / Completed Expedition) lives in the canvas head, not the hero
     // title stack — pushed all the way to the RIGHT edge (the title group
