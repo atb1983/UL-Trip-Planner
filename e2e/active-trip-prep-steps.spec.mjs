@@ -113,35 +113,42 @@ test.describe('Active Trip journey band', () => {
     expect(agreement.band).toBe(agreement.roadmap);
   });
 
-  test('the head is one navigation unit: one control, one identity block', async ({ page }) => {
+  test('the head is one navigation unit: the ways out, then the identity block', async ({ page }) => {
     await deployTrip(page);
 
     const row = await page.evaluate(() => {
       const head = document.querySelector('.at-canvas-head');
       const group = head.querySelector('.at-canvas-title-group');
       const edit = document.getElementById('at-btn-back-designer');
+      const dash = document.getElementById('at-btn-back-dashboard');
       const cs = (el) => getComputedStyle(el);
       const r = (el) => el.getBoundingClientRect();
       return {
-        // ONE control that leaves the surface.
         backButtons: Array.from(head.querySelectorAll('button')).map((b) => b.id),
-        // Title and band stack as one block, side by side with that control.
+        // Order is the contract: two ways out, then the thing you are looking at.
+        dashLeft: Math.round(r(dash).x),
+        editLeft: Math.round(r(edit).x),
+        groupLeft: Math.round(r(group).x),
+        editVisible: !!(edit.offsetWidth || edit.offsetHeight),
+        editText: edit ? edit.textContent.trim() : null,
+        // Title and band stack as one block.
         groupDirection: cs(group).flexDirection,
         title: (group.querySelector('.at-canvas-title') || {}).textContent,
         bandInsideGroup: !!group.querySelector('[data-prep-steps]'),
         titleLeft: Math.round(r(group.querySelector('.at-canvas-title')).x),
         bandLeft: Math.round(r(group.querySelector('[data-prep-steps]')).x),
-        // Editing the trip is an action on the trip, not a way out of the view.
-        editInHead: !!head.contains(edit),
-        editVisible: !!edit && !!(edit.offsetWidth || edit.offsetHeight),
-        editText: edit ? edit.textContent.trim() : null,
       };
     });
 
-    expect(row.backButtons).toEqual(['at-btn-back-dashboard']);
-    expect(row.editInHead).toBe(false);
+    // Both back badges live in the head — they are distinct actions, and the
+    // designer one is stateful (locked once the trip starts), so they sit side
+    // by side rather than being merged or split across the surface.
+    expect(row.backButtons).toEqual(['at-btn-back-dashboard', 'at-btn-back-designer']);
     expect(row.editVisible).toBe(true);
     expect(row.editText).toBe('← Trip Designer');
+    // …and in that order, left to right, before the identity block.
+    expect(row.dashLeft).toBeLessThan(row.editLeft);
+    expect(row.editLeft).toBeLessThan(row.groupLeft);
     expect(row.groupDirection).toBe('column');
     expect(row.bandInsideGroup).toBe(true);
     expect(row.title).toBe('Current Trip');

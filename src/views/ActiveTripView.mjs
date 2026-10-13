@@ -1442,7 +1442,6 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-tool-name">Journal</span>
       </button>
     </div>
-    <button type="button" class="at-qa-btn at-qa-btn-back at-footer-edit-trip" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>
     <span class="hf-tool-sep" aria-hidden="true"></span>
     <div class="hf-btn-group">
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
@@ -1788,28 +1787,35 @@ var AT_CANVAS_TEMPLATE =
   // src/views/ActiveTripView.html (.at-canvas-zone) for the rules.
   '<div class="at-canvas-zone">' +
   '<div class="at-canvas-head">' +
-    // ONE navigation control on this row. There used to be two identical
-    // "← X" badges here plus the surface title beside them, so the head read
-    // as three loose items rather than one navigation unit — and two arrows
-    // pointing at different destinations, styled alike, is the shape people
-    // misread. "← Dashboard" is the one that leaves the surface and it stays;
-    // "Edit plan" moved DOWN to the hero footer beside the other trip actions,
-    // because editing the trip is an ACTION on the trip, not a way out of the
-    // view. It keeps its id and its click handler, so every caller
-    // (openTripDesigner, TripDialerFullWidget) is untouched.
+    // THE TWO WAYS OUT, then the thing you are looking at. Placing them
+    // together is what makes the row read as one navigation unit: they are both
+    // back badges, and a back badge parked on its own halfway down a hero
+    // footer reads as a stray control. They follow the identity block, which is
+    // the surface name with the trip's journey stacked under it — one subject,
+    // stacked, rather than three loose items in a row.
+    //
+    // The two are NOT the same action and must not read as one. "← Dashboard"
+    // leaves the surface; "← Trip Designer" opens the plan, and it is stateful
+    // — it becomes a locked 🔒 "Trip started" while the trip is underway, and
+    // "New trip" once it is finished (atSyncCanvasHeadLock). That behaviour is
+    // why the pair can sit side by side but can never collapse into a single
+    // back control. The designer button keeps its id and its click handler, so
+    // every caller (openTripDesigner, TripDialerFullWidget) is unaffected by
+    // where it sits.
+    //
+    // The trip-state capsule that used to follow the band is GONE: it was a
+    // fourth vocabulary for the trip's stage ("Planning & Prep" / "Live on
+    // Trail" / "Completed Expedition", hardcoded English, no i18n keys) saying
+    // on this row what the band already says. The band is the only stage
+    // readout now.
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
-    // User request: the trip-state capsule (Planning & Prep / Live on
-    // Trail / Completed Expedition) lives in the canvas head, not the hero
-    // title stack — pushed all the way to the RIGHT edge (the title group
-    // takes the flexible slot, the badge is the head's last flex child).
-    // Hydrated by atHydrateHeroState — same bind.
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       '<h2 class="at-canvas-title">Current Trip</h2>' +
-      // The trip's stages ON THE HEAD ROW beside the title — the SAME band the
-      // Trip Designer renders (PrepSteps.mjs), with Depart current because this
-      // surface is where step 3 happens. The group is the head's flexible slot
-      // and wraps, so below the width where the band fits beside the title it
-      // drops under it on both surfaces alike.
+      // The trip's stages, under the title, from the SAME band the Trip
+      // Designer renders (PrepSteps.mjs) — re-stated from the real trip state on
+      // every sync (atRefreshPrepStepsBand), so it cannot claim a stage the trip
+      // has not reached.
       AT_PREP_STEPS_BAND +
     '</div>' +
   '</div>' +

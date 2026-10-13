@@ -3182,22 +3182,50 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assert(titleIdx !== -1, 'the surface title is still there');
   tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
 
-  // The head is ONE navigation unit: one control and one identity block. There
-  // used to be two identical "← X" badges here plus the title beside them,
-  // styled alike and pointing at different destinations.
+  // The head is ONE navigation unit: the ways out, then the thing you are
+  // looking at. The two back badges sit TOGETHER, immediately left of the
+  // identity block — that adjacency is the whole arrangement. A single control
+  // was tried and is wrong: the designer badge is stateful (locked "Trip
+  // started" once the trip is underway, "New trip" when finished), so merging
+  // the two would delete a behaviour, and splitting them across the surface was
+  // what made the row read as loose items.
   const headStart = ct.indexOf('class="at-canvas-head"');
   const headEnd = ct.indexOf('</div>', ct.indexOf('at-canvas-title-group', headStart));
   const headSlice = ct.slice(headStart, headEnd);
-  tester.assert((headSlice.match(/class="at-qa-btn/g) || []).length === 1,
-    'the canvas head has exactly ONE back control (was two identical arrows)');
+  tester.assert((headSlice.match(/class="at-qa-btn/g) || []).length === 2,
+    'the canvas head carries both back badges (they are distinct actions)');
   tester.assert(headSlice.includes('at-btn-back-dashboard')
-    && !headSlice.includes('at-btn-back-designer'),
-    'the one control is the one that leaves the surface');
-  // Editing the trip is an ACTION on the trip, not a way out of the view — so it
-  // lives in the hero footer with the other trip tools. It keeps its id, so
-  // every caller (openTripDesigner, TripDialerFullWidget) is untouched.
-  tester.assert(ct.includes('at-footer-edit-trip'),
-    '"Edit trip" moved into the hero footer, with the other trip actions');
+    && headSlice.includes('at-btn-back-designer'),
+    'both live in the head');
+  // Order: Dashboard, then Trip Designer, then the identity block. Asserted by
+  // position, because "grouped before the subject" is the contract and either
+  // order of the two would still satisfy a membership-only check.
+  const iDash = headSlice.indexOf('at-btn-back-dashboard');
+  const iDesigner = headSlice.indexOf('at-btn-back-designer');
+  const iGroup = headSlice.indexOf('at-canvas-title-group');
+  tester.assert(iDash !== -1 && iDesigner !== -1 && iGroup !== -1
+    && iDash < iDesigner && iDesigner < iGroup,
+    'the two ways out come first, then the identity block — the row reads as one navigation unit');
+  // The band lives INSIDE the title group (stacked under the title), not beside
+  // it — the title heads the band, and the two are one subject.
+  //
+  // Read from the SOURCE, not from `ct`: this sandbox does not load
+  // PrepSteps.mjs, so AT_PREP_STEPS_BAND resolves to '' and the resolved
+  // template has no band in it at all. Checking `ct` here would pass or fail on
+  // whether a stub happened to be loaded rather than on where the band goes.
+  const atSource = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const titleGroup = /'<div class="at-canvas-title-group">'\s*\+([\s\S]*?)'<\/div>'\s*\+/.exec(atSource);
+  tester.assert(!!titleGroup
+    && titleGroup[1].indexOf('at-canvas-title') !== -1
+    && titleGroup[1].indexOf('AT_PREP_STEPS_BAND') !== -1,
+    'the title and the journey band are ONE group — the band inside it, not beside it');
+  // The band is emitted exactly ONCE in the template — a second emission would
+  // put a second journey band on the surface, which is the drift this whole
+  // arrangement exists to prevent.
+  tester.assert((atSource.match(/\bAT_PREP_STEPS_BAND \+/g) || []).length === 1,
+    'the band is emitted exactly once — one band per surface, never a second');
+  tester.assert(!ct.includes('at-footer-edit-trip'),
+    'the designer badge is not duplicated into the hero footer');
   // Title and band are ONE stacked identity block, not two items in a row.
   tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: column;/.test(
     fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
