@@ -3116,11 +3116,24 @@ async function runTests() {
       && /event\.tag !== 'td-outbox-flush'/.test(swSrc)
       && /postMessage\(\{ type: 'td-outbox-flush' \}\)/.test(swSrc),
       'service worker relays the outbox Background Sync tag to page clients');
-    t.assert(/notif-cfg-perm/.test(panelSrc)
-      && /data-notif-perm-btn/.test(panelSrc),
-      'config panel renders the browser-permission row with a request button');
-    t.assert(/requestPermissionIfNeeded\(\)\.then/.test(panelSrc),
-      'config panel requests permission explicitly (not only first-notify)');
+    // 590bd510 removed the browser-permission row and its Request button from
+    // NotificationsConfigPanel: the app no longer asks the browser for
+    // notification permission, because the in-app feed and toast work without
+    // it. These two assertions used to REQUIRE that row and went red when the
+    // feature was deleted without them. They now pin the deletion.
+    //
+    // Native permission is NOT gone: `NotificationCenter.permissionState` and
+    // `requestPermissionIfNeeded` stay for Capacitor/Electron, which is what
+    // the assertion above still checks. What must not come back is the
+    // browser-facing row in the config panel.
+    t.assert(!/notif-cfg-perm/.test(panelSrc)
+      && !/data-notif-perm-btn/.test(panelSrc),
+      'config panel has NO browser-permission row or request button (590bd510)');
+    t.assert(!/requestPermissionIfNeeded\(\)\.then/.test(panelSrc),
+      'and the config panel never calls requestPermissionIfNeeded itself');
+    t.assert(/permissionState = function/.test(ncSrc)
+      && /requestPermissionIfNeeded = function/.test(ncSrc),
+      'native permission still lives on NotificationCenter for Capacitor/Electron');
   });
 
   // ─── The DELAYED test alert (user request) + honest labelling ─────────

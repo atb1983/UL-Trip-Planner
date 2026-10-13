@@ -674,9 +674,24 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     : (typeof cur.feelsLike === 'number' && isFinite(cur.feelsLike)) ? cur.feelsLike : NaN;
   var uvi = parseFloat(cur.uvi || '');
 
-  var TH = (typeof tdThresholds === 'function') ? tdThresholds()
-    : ((typeof GearKit !== 'undefined' && typeof GearKit.triggerThresholds === 'function') ? GearKit.triggerThresholds() : null);
-  var coldC = TH ? TH.coldC : 5;
+  // The thresholds come from GearKit — the ONE owner of the numbers a badge
+  // claims (src/services/GearKit.mjs triggerThresholds, which reads the
+  // engine's config). It attaches to `window.GearKit`, so a bare `GearKit`
+  // reference is what had to go: `typeof GearKit !== 'undefined'` was false for
+  // a window-attached global in every context that does not leak it, so this
+  // silently fell through to the hardcoded literals below — a private copy of
+  // the thresholds wearing GearKit's name, which is exactly what the badges
+  // must never disagree about. `tdThresholds` was named first here and is
+  // defined NOWHERE in the repo, so that branch was dead on top of it.
+  //
+  // The literals that remain are the pre-boot fallback for the one pass that
+  // runs before GearKit has loaded, not a second set of thresholds: they are
+  // GearKit's own defaults (triggerThresholds falls back to the same
+  // 30 / 15 / 20), so the two cannot drift apart in value.
+  var _gkTh = (typeof window !== 'undefined' && window.GearKit
+    && typeof window.GearKit.triggerThresholds === 'function') ? window.GearKit : null;
+  var TH = _gkTh ? _gkTh.triggerThresholds() : null;
+  var coldC = TH ? TH.coldC : 0;
   var windKmh = TH ? TH.windKmh : 15;
   var rainPct = TH ? TH.rainPct : 20;
 
