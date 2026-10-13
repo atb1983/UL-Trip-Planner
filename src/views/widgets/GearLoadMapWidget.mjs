@@ -1472,7 +1472,7 @@ function distributionHtml(m, state) {
    fix is not a better drawing \u2014 it is a landscape box. See
    `FIG_DOG_DRAW_H` and the companion rule in the stylesheet, where the dog gets
    the layer's FULL width and its chips move BELOW it instead of beside it. */
-var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 56 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
   + '<ellipse cx="28" cy="24" rx="13" ry="19" fill="none" stroke="rgba(167,139,250,0.60)" stroke-width="2"/>'
   + '<path d="M28,42 L28,50" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
   + '<path d="M9,54 Q28,44 47,54 L45,140 Q28,151 11,140 Z" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
