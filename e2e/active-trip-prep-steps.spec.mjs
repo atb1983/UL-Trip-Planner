@@ -113,6 +113,50 @@ test.describe('Active Trip journey band', () => {
     expect(agreement.band).toBe(agreement.roadmap);
   });
 
+  test('the roadmap translates like the band does, and keeps the same names', async ({ page }) => {
+    // `td_locale` is the key atGetLocale() reads — the Active Trip's own
+    // translator resolves through it, so this is the app's real locale seam
+    // rather than a hand-set attribute.
+    await page.evaluate(() => {
+      try { window.localStorage.setItem('td_locale', 'es'); } catch (e) { /* blocked */ }
+    });
+    await deployTrip(page);
+    // Re-hydrate so the roadmap resolves its labels under the new locale, the
+    // same path a locale switch takes.
+    await page.evaluate(() => {
+      if (typeof window.globalUpdateTripUI === 'function') {
+        window.globalUpdateTripUI(document.getElementById('shell-canvas'));
+      }
+    });
+    await page.waitForTimeout(1200);
+
+    const es = await page.evaluate(() => {
+      const read = (sel) => {
+        const el = document.querySelector(sel);
+        return el ? el.textContent.trim() : null;
+      };
+      const bandLabels = Array.from(
+        document.querySelectorAll('.at-canvas-title-group .prep-lbl')).map((n) => n.textContent.trim());
+      const roadLabels = Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
+        .map((n) => n.textContent.trim());
+      return {
+        band: bandLabels,
+        roadmap: roadLabels,
+        roadHooks: Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
+          .map((n) => n.getAttribute('data-i18n')),
+      };
+    });
+
+    // Each roadmap step carries the band's own i18n key, so the two rows cannot
+    // drift into different words in any locale.
+    expect(es.roadHooks).toEqual([
+      'designer.steps.prep', 'designer.steps.ontrail', 'designer.steps.wrap',
+    ]);
+    expect(es.roadmap).toEqual(es.band.slice(1));
+    // Spanish, not the English literals the template ships.
+    expect(es.roadmap).toEqual(['Informe', 'En Ruta', 'Cierre']);
+  });
+
   test('starting the trip moves the band to On Trail', async ({ page }) => {
     await deployTrip(page);
     expect((await readBand(page)).stage).toBe('brief');

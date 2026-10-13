@@ -103,6 +103,22 @@ tester.group('PrepSteps — API surface and per-surface stages', (t) => {
     'the Active Trip has NO fixed stage — it states the trip state it is in');
   t.assert(PS.stageIndex('ontrail') === 2 && PS.stageIndex('nope') === -1,
     'stageIndex resolves a stage and rejects an unknown one');
+
+  // stepFor is how a surface showing the stages in ANOTHER shape stops
+  // retyping them. The Active Trip's roadmap is the band's last three stages,
+  // and it used to carry its own English literals — untranslated, next to a band
+  // that was fully keyed, which is how "Depart" and "On Trail" came to name the
+  // same moment two ways.
+  t.assertEq(PS.stepFor('wrap'), { key: 'wrap', num: '4', i18n: 'designer.steps.wrap', label: 'Wrap' },
+    'stepFor returns the whole stage, i18n key included');
+  t.assertEq(PS.stepFor('brief').i18n, 'designer.steps.prep',
+    'Brief still carries its original prep key — same key, no rename');
+  t.assertEq(PS.stepFor('depart'), null, 'a retired stage resolves to nothing');
+  t.assertEq(PS.stepFor('nope'), null, 'and so does a key the band never had');
+  ['brief', 'ontrail', 'wrap'].forEach((k) => {
+    t.assert(/^[a-z]/.test(PS.stepFor(k).i18n),
+      k + ' hands a real i18n key, so a translated surface can use it');
+  });
 });
 
 // ─── 1b. Machine trip state -> band stage ────────────────────────────────────
@@ -335,7 +351,11 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
   const atGroupAt = atSrc.indexOf('class="at-canvas-title-group"');
   const atTitleAt = atSrc.indexOf('<h2 class="at-canvas-title">');
   const atBandAt = atSrc.indexOf('AT_PREP_STEPS_BAND +');
-  const atBadgeAt = atSrc.indexOf('data-bind="at-hero-state-badge"');
+  // The trip-state capsule that used to follow the band is gone, so the band
+  // is now the last thing in the head: there is no longer a second readout of
+  // the stage competing with it on the same row.
+  t.assert(atSrc.indexOf('at-hero-state-badge') === -1,
+    'the trip-state capsule is gone — it was a FOURTH vocabulary saying what the band says');
   t.assert(atSrc.indexOf('AT_PREP_STEPS_BAND') !== -1
     && atSrc.indexOf('TripPrepSteps.stageForTripState') !== -1,
     'the Active Trip renders the same band, at the stage its trip state maps to');
@@ -346,9 +366,20 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
     'scoped to the Active Trip\'s own title group, so it cannot re-state the designer\'s band');
   t.assert(atSrc.indexOf('atDeriveTripState()') !== -1,
     'the stage comes from the app\'s real trip state, not a guess');
-  t.assert(atGroupAt !== -1 && atTitleAt !== -1 && atBandAt !== -1 && atBadgeAt !== -1
-    && atGroupAt < atTitleAt && atTitleAt < atBandAt && atBandAt < atBadgeAt,
-    'and rides the head row in its title group, beside "Current Trip" and before the state badge');
+
+  // The roadmap reads its three names from the band instead of retyping them.
+  t.assert(atSrc.indexOf('TripPrepSteps.stepFor') !== -1
+    && /stageLabel\('brief', 'Brief'\)/.test(atSrc)
+    && /stageLabel\('ontrail', 'On Trail'\)/.test(atSrc)
+    && /stageLabel\('wrap', 'Wrap'\)/.test(atSrc),
+    'the roadmap\'s three step names come from the band, with the literals as fallback only');
+  t.assert(/label\.setAttribute\('data-i18n', def\.i18nKey\)/.test(atSrc),
+    'and it stamps the i18n key on the node — the roadmap TRANSLATES like the band does');
+  t.assert(!/\{ key: 'ontrail', label: 'On Trail'/.test(atSrc),
+    'no untranslated literal is left where the stage name was');
+  t.assert(atGroupAt !== -1 && atTitleAt !== -1 && atBandAt !== -1
+    && atGroupAt < atTitleAt && atTitleAt < atBandAt,
+    'and rides the head row in its title group, beside "Current Trip"');
   t.assert(atBandAt !== -1 && atBandAt < atSrc.indexOf('AT_HERO_TEMPLATE +'),
     'still above the hero, so the journey reads before the trip detail');
 
