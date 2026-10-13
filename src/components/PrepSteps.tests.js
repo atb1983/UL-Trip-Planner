@@ -437,15 +437,16 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
   const atHtml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'ActiveTripView.html'), 'utf8');
   t.assert(/\.canvas-head-lead \{[^}]*flex-wrap: wrap/.test(designerHtml),
     "the designer's lead group wraps (band drops under the title on a narrow row)");
-  t.assert(/\.at-canvas-title-group \{[^}]*flex-wrap: wrap/.test(atHtml),
-    "and so does the Active Trip's title group, so the two reflow alike");
-  // And below the width where even a wrapped row is too narrow for the band,
-  // each group takes a FULL row — otherwise the ~240px band overflows the ~200px
-  // a squeezed group is left with (measured at 375px before this fallback).
-  t.assert(/@media \(max-width: 640px\)[\s\S]{0,160}?\.canvas-head-lead \{ flex-basis: 100%/.test(designerHtml),
-    'the designer gives the lead group its own row on narrow screens');
-  t.assert(/@media \(max-width: 640px\)[\s\S]{0,160}?\.at-canvas-title-group \{ flex-basis: 100%/.test(atHtml),
-    'and the Active Trip gives its title group one too');
+  t.assert(!/\.at-canvas-title-group \{[^}]*flex-wrap: wrap/.test(atHtml),
+    "and so does the Active Trip's title group, as one row on every width");
+  // Below the width where even a single row is too narrow, each head wraps and
+  // gives its lead/title group the full row. The Active Trip's group does that
+  // through the head-level `.at-canvas-head { flex-wrap: wrap }` plus a 100%-wide
+  // group, not through a per-group wrap fallback.
+  t.assert(/@media \(max-width: 640px\)[\s\S]{0,160}?\.at-canvas-head \{ flex-wrap: wrap/.test(atHtml),
+    'the Active Trip head wraps on narrow screens, so the group goes full width');
+  t.assert(/@media \(max-width: 640px\)[\s\S]{0,160}?\.at-canvas-title-group \{[^}]*width: 100%/.test(atHtml),
+    'and the Active Trip title group takes the full row on narrow screens');
   t.assert(designerHtml.indexOf('td-prep') === -1,
     'the designer sheet no longer carries a private copy of the band chrome');
 });

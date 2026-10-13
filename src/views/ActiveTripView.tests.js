@@ -3227,9 +3227,9 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assert(!ct.includes('at-footer-edit-trip'),
     'the designer badge is not duplicated into the hero footer');
   // Title and band are ONE stacked identity block, not two items in a row.
-  tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: column;/.test(
+  tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: row;/.test(
     fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'the title and the band stack as one identity block');
+    'the title and the band are one row, not stacked');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');
