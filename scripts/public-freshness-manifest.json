@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e990f46e8c852455",
+      "dest": "bfbac4dddf049454",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -51,7 +51,7 @@
         "src/components/PluginCatalog.generated.html": "0b4407034c8c86bc",
         "src/components/PluginsManager.html": "31f162d14f6c67b9",
         "src/components/PreferencesPanel.html": "715b5e45ca485e3c",
-        "src/components/PrepSteps.mjs": "79edacb33efd3198",
+        "src/components/PrepSteps.mjs": "320f4412d0e19355",
         "src/components/RecentLocations.html": "b361ae5cdb22c625",
         "src/components/SetLocationPicker.css": "651d043f0cf41a60",
         "src/components/SetLocationPicker.mjs": "1408a0650f118b3e",
@@ -100,7 +100,7 @@
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
-        "src/panels/CelestialOutlookPanel.mjs": "58a71390f97dce32",
+        "src/panels/CelestialOutlookPanel.mjs": "5d985d12780ea00f",
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "06541d0789406390",
         "src/panels/CrewPanel.css": "b1c71682fb92c3d8",
@@ -130,8 +130,8 @@
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
         "src/panels/NotificationFeedPanel.css": "391cc24dd722c6c9",
         "src/panels/NotificationFeedPanel.mjs": "fb5364192dad872d",
-        "src/panels/NotificationsConfigPanel.css": "3869b9a9956935a5",
-        "src/panels/NotificationsConfigPanel.mjs": "b764edfe65a30b08",
+        "src/panels/NotificationsConfigPanel.css": "cf14f9035fcd8c29",
+        "src/panels/NotificationsConfigPanel.mjs": "b820337f24922c90",
         "src/panels/PitchGuidePanel.css": "abf141e0a89e1b6b",
         "src/panels/PitchGuidePanel.mjs": "43d40fcf73d7d491",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
@@ -162,7 +162,7 @@
         "src/services/gearNameKey.mjs": "849e5f6b43b772b5",
         "src/shared/EventImageHelper.mjs": "b1431c0fe6db6fab",
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
-        "src/shell/InspectorSlot.mjs": "acac71a16fc70a9c",
+        "src/shell/InspectorSlot.mjs": "1a4a0ca56912fb3b",
         "src/shell/TripDialedBridge.mjs": "ba1e46f69f996dbd",
         "src/shell/chrome/ChromeMounts.mjs": "0ebec7ba024b83b0",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
@@ -228,9 +228,9 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "49e296f6d4580227",
+        "src/utils/ver.html": "ace6f3b42741213a",
         "src/views/ActiveTripView.html": "4c294b4ba4b86dfa",
-        "src/views/ActiveTripView.mjs": "6c0e42516983ce52",
+        "src/views/ActiveTripView.mjs": "755172055101166b",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "099de3997747247a",
         "src/views/DashboardView.mjs": "771d89351fac78e9",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2266200ee02ae9ac",
+      "dest": "b7d40426da6cebf8",
       "inputs": {
         "src/views/Landing.html": "115422eba848527a"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "3479a7c4e2e226b6",
+      "dest": "16f51e77a282c439",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
