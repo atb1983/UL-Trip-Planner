@@ -5319,6 +5319,17 @@ function atReadJournalNotes() {
         } catch (_) { /* legacy key also corrupt — fall through */ }
       }
     }
+    // NO stored notes at all is the EMPTY state, not corruption. This branch
+    // used to return without touching the flag, and the flag is only cleared on
+    // a successful PARSE (above) or a legacy migration — so a reader who hit a
+    // corrupt store once could click Reset, watch the key disappear, and be
+    // shown the same "your saved notes couldn't be read" notice forever. The
+    // notice offers Reset; Reset has to be the way out of it.
+    //
+    // Deliberately inside the `try` and not the `catch`: storage being
+    // UNAVAILABLE is a different thing from storage being empty, and that case
+    // must keep whatever it knew rather than silently clearing a real fault.
+    _atJournalCorrupt = null;
   } catch (_) { /* localStorage unavailable — fall through */ }
   return [];
 }

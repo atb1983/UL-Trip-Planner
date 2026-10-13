@@ -188,6 +188,28 @@ tester.group('PrepSteps — setStage re-states a band already on the page', (t) 
   PS.setStage(same, 'ontrail');
   t.assertEq(same._swapped, null, 're-stating the stage already on screen is a no-op');
 
+  // The id must survive the swap even when the element exposes ONLY
+  // getAttribute — no `.id` property. `setStage` once read `bandEl.id`, which a
+  // real element has and a stand-in may not; the replacement then came back as
+  // `id="prep-steps"` and every lookup by the surface's own id stopped resolving
+  // at the first re-state. A real browser never showed this — only a stand-in did.
+  const attrOnly = {
+    _stage: 'brief',
+    _swapped: null,
+    get outerHTML() { return this._swapped; },
+    set outerHTML(v) { this._swapped = v; },
+    getAttribute(name) {
+      if (name === 'data-prep-stage') return this._stage;
+      if (name === 'id') return 'td-prep-steps';
+      return null;
+    },
+  };
+  t.assert(typeof attrOnly.id === 'undefined', 'the stand-in really has no .id property');
+  t.assertEq(PS.setStage(attrOnly, 'wrap'), true, 'an attribute-only element is still re-stated');
+  t.assert(attrOnly._swapped.indexOf('id="td-prep-steps"') !== -1,
+    'and keeps its own id — reading `.id` alone would have reset it to the default '
+    + '(got ' + attrOnly._swapped.slice(0, 90) + ')');
+
   // Refusals: an unknown stage cannot render a band, and no element is no band.
   const bad = fakeBand('at-prep-steps', 'brief');
   t.assertEq(PS.setStage(bad, 'briefing'), false, 'an unknown stage is refused');

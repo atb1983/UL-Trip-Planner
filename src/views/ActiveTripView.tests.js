@@ -9676,6 +9676,17 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
         get innerHTML() { return this._html; },
         set textContent(v) { bodyHtml.push(v); },
         get textContent() { return bodyHtml[bodyHtml.length - 1] || ''; },
+        // A real element answers a query for what it just rendered, and
+        // `atRenderLatestNote` reaches back into the same node for the Reset
+        // button after writing the corrupt notice. A stub that cannot answer it
+        // made the group throw `body.querySelector is not a function`, which
+        // aborted the REST OF THIS FILE — roughly two thousand assertions after
+        // this group never ran.
+        querySelector: function (inner) {
+          if (inner !== '[data-at-journal-reset]') return null;
+          if (String(this._html || '').indexOf('data-at-journal-reset') === -1) return null;
+          return { addEventListener: function () {} };
+        },
       };
     }
     if (sel === '[data-bind="at-latest-note-time"]') {
@@ -9706,6 +9717,18 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
         _html: '',
         set innerHTML(v) { this._html = v; corruptBodyHtml.push(v); },
         get innerHTML() { return this._html; },
+        // A real element answers a query for what it just rendered, and
+        // `atRenderLatestNote` depends on it: after writing the corrupt notice it
+        // reaches back into the SAME node for the Reset button. The stub had no
+        // querySelector, so the group threw `body.querySelector is not a
+        // function`, which aborted the REST OF THIS FILE — roughly two thousand
+        // assertions after this group never ran. Standing in for a DOM node
+        // means answering a query for what that node contains.
+        querySelector: function (inner) {
+          if (inner !== '[data-at-journal-reset]') return null;
+          if (this._html.indexOf('data-at-journal-reset') === -1) return null;
+          return { addEventListener: function () {} };
+        },
       };
     }
     return null;
@@ -9726,13 +9749,24 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
         _html: '',
         set innerHTML(v) { this._html = v; afterResetHtml.push(v); },
         get innerHTML() { return this._html; },
+        // A real element answers a query for what it just rendered, and
+        // `atRenderLatestNote` reaches back into the same node for the Reset
+        // button after writing the corrupt notice. A stub that cannot answer it
+        // made the group throw `body.querySelector is not a function`, which
+        // aborted the REST OF THIS FILE — roughly two thousand assertions after
+        // this group never ran.
+        querySelector: function (inner) {
+          if (inner !== '[data-at-journal-reset]') return null;
+          if (String(this._html || '').indexOf('data-at-journal-reset') === -1) return null;
+          return { addEventListener: function () {} };
+        },
       };
     }
     return null;
   };
   sbCorrupt.window.atRenderLatestNote();
   tester.assertContains(afterResetHtml[afterResetHtml.length - 1] || '',
-    'No notes yet', 'after Reset the empty state returns');
+    'No notes yet', 'after Reset the empty state returns — Reset has to be the way OUT of the corrupt notice, not a key deletion that leaves the notice up');
 
   // AT-D2: write failure surfaces a toast (best-effort — we probe the
   // setItem throw path by injecting a failing localStorage).
@@ -9785,7 +9819,22 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     }
     return elementById[id];
   }
-  const latestNoteBody = { innerHTML: '' };
+  const latestNoteBody = {
+    _html: '',
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = v; },
+        // A real element answers a query for what it just rendered, and
+        // `atRenderLatestNote` reaches back into the same node for the Reset
+        // button after writing the corrupt notice. A stub that cannot answer it
+        // made the group throw `body.querySelector is not a function`, which
+        // aborted the REST OF THIS FILE — roughly two thousand assertions after
+        // this group never ran.
+        querySelector: function (inner) {
+          if (inner !== '[data-at-journal-reset]') return null;
+          if (String(this._html || '').indexOf('data-at-journal-reset') === -1) return null;
+          return { addEventListener: function () {} };
+        },
+  };
   const latestNoteTime = { textContent: '' };
   sandboxWindow.__document__ = {
     getElementById: getElementById,

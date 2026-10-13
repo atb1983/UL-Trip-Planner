@@ -73,7 +73,13 @@ function cleanFiles(extra = {}) {
     'docs/00-index/ROADMAP_STATUS.json5': '{ "evidence": ["docs/threat-model.md"] }\n',
     'docs/threat-model.md': '# Threat model\n\nCovers `server/app.js`.\n',
     'server/app.js': '// the app\n',
-    'docs/05-archive/legacy/README.md': '# archive\n\nPolicy; see `docs/00-index/AUDIT.md`.\n',
+    // `REQUIRED_DOCS` carries `docs/archive/README.md` — the archive's own
+    // README, which the gate needs to know it is pointed at something at all.
+    // The fixture still spelled the archive `docs/05-archive/`, so that probe was
+    // MISSING and every "clean corpus" case below failed with `probe-missing`.
+    // The fixture was out of date, not the gate: ARCHIVE_DIR is `docs/archive/`
+    // and the probe name is `ARCHIVE_DIR + 'README.md'` (audit-doc-inventory.mjs).
+    'docs/archive/README.md': '# archive\n\nPolicy; see `docs/00-index/AUDIT.md`.\n',
     'docs/runbooks/local-development.md': '# local dev\n\nRun `server/app.js`.\n',
     'docs/runbooks/production-deploy.md': '# deploy\n\nDeploys `server/app.js`.\n',
     ...extra,
@@ -144,7 +150,11 @@ test('a comment-only manifest line is not an inventory entry either', () => {
 
 test('a missing manifest is itself a finding — there is nothing to check against', () => {
   const files = cleanFiles();
-  delete files['docs/roadmap-status.json5'];
+  // The manifest moved to `docs/00-index/ROADMAP_STATUS.json5` (that is the path
+  // REQUIRED_DOCS carries and the fixture seeds). This case still deleted
+  // `docs/roadmap-status.json5`, which is in neither list — so it deleted
+  // nothing and asserted "1 finding" against an empty result.
+  delete files['docs/00-index/ROADMAP_STATUS.json5'];
   const r = audit(padToFloor(files));
   const hits = kindsFor(r, 'dangling-manifest');
   assert.equal(hits.length, 1);
@@ -379,7 +389,7 @@ test('liveMentions is a plain substring test once provenance is blanked', () => 
 test('the floor and the probes describe a real corpus, not constants', () => {
   assert.ok(FLOOR >= 20, 'a floor below the real doc count would never fire');
   assert.ok(REQUIRED_DOCS.includes('AGENTS.md'));
-  assert.ok(REQUIRED_DOCS.includes('docs/roadmap-status.json5'),
+  assert.ok(REQUIRED_DOCS.includes('docs/00-index/ROADMAP_STATUS.json5'),
     'the manifest is the inventory — its absence is what this gate exists to notice');
   assert.ok(REQUIRED_DOCS.includes('docs/archive/README.md'),
     'the archive policy is part of the contract this gate enforces');
@@ -504,14 +514,24 @@ test('a finding key is stable across runs and unique per kind+subject', () => {
 });
 
 test('a growth-gated run of the LIVE repo blocks only on self-checks', () => {
-  // Not "passes": the repo has three missing anchors today, and the point of the
-  // split is that they are NOT quietly absorbed into the debt list.
   const r = runAudit();
   assert.ok(r.baselineCount > 0, 'the debt list is not empty — a gate with nothing to compare against is vacuous');
   assert.equal(r.newDebt.length, 0,
     'every debt finding in the live tree is recorded: ' + r.newDebt.map(findingKey).join(' | '));
-  assert.ok(r.selfChecks.length > 0, 'and the missing anchors are still reported as self-checks');
+  // Whatever self-checks the live tree DOES produce must be self-check kinds —
+  // i.e. reported, never baselinable.
+  //
+  // This deliberately does NOT require a self-check to exist. It used to
+  // (`> 0`, commented "the repo has three missing anchors today"), which asserted
+  // a transient state of the tree rather than the split: every required anchor is
+  // present now, so the live run is correctly silent and the assertion failed on
+  // the gate having nothing to complain about. A self-check appearing or not is
+  // the repo's business; the CONTRACT is the kind. The split itself is pinned on
+  // a fixture that deliberately drops a probe — see 'every required probe is
+  // checked, and a missing one is a finding'.
   for (const s of r.selfChecks) {
     assert.ok(SELF_CHECK_KINDS.includes(s.kind), s.kind + ' is not a self-check kind');
   }
+  assert.ok(!r.newDebt.some((d) => SELF_CHECK_KINDS.includes(d.kind)),
+    'no self-check is ever admitted as new debt — the instrument is not debt');
 });
