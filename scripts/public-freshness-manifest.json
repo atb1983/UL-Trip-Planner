@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c5d0f153c0921b13",
+      "dest": "06deb80285e6bf28",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -115,8 +115,8 @@
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "7e80eddd988c4b89",
         "src/panels/GearClosetPanel.mjs": "7dfafdbd15d5e669",
-        "src/panels/GearOptimizerPanel.css": "fbd2aed91c2e39e9",
-        "src/panels/GearOptimizerPanel.mjs": "1284d30135a7ef63",
+        "src/panels/GearOptimizerPanel.css": "adb50d0bc6e9215c",
+        "src/panels/GearOptimizerPanel.mjs": "9af4c355c392d74f",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -228,7 +228,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "2e98b7681cb1e65d",
+        "src/utils/ver.html": "f5bc4b68936fffb7",
         "src/views/ActiveTripView.html": "d3e5a0ebca7194ea",
         "src/views/ActiveTripView.mjs": "c385e0edc79a08ce",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "528575d03c2379f8",
+      "dest": "447f7d1931ac569d",
       "inputs": {
         "src/views/Landing.html": "115422eba848527a"
       }
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "d515c6dbe3ede6a8",
+      "dest": "638c18e97145056f",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

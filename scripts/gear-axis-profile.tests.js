@@ -186,10 +186,19 @@ async function runTests() {
     // The gate's own body, sliced so the pins below cannot be satisfied by a
     // comment or by a neighbour that happens to mention the same names.
     const gateFn = (src.match(/function _catHasActivityAxis[\s\S]*?\n  \}/) || [''])[0];
-    t.assert(/categoryAxisProfile\(cat\)[\s\S]*?actVaries/.test(gateFn),
+    t.assert(/_catProfile\(catKey\)[\s\S]*?actVaries/.test(gateFn),
       'D2 fixed: the gate reads the engine profile\u2019s `actVaries`');
     t.assert(gateFn.length > 80 && !/isKit/.test(gateFn),
       'D2 fixed: and it is NOT derived from `isKit` \u2014 that is the parity gate\u2019s projection contract, not a rendering switch (\u00a714.4)');
+    // ONE reader of the profile in the panel (\u00a714.5 adds a second CONSUMER \u2014 the
+    // rail marker \u2014 so the lookup is funnelled through one helper rather than
+    // growing a second call site that could drift in its guards).
+    const profileFn = (src.match(/function _catProfile[\s\S]*?\n  \}/) || [''])[0];
+    t.assert(/GK\.categoryAxisProfile\(cat\)/.test(profileFn),
+      '\u00a714.5: `_catProfile` is the panel\u2019s ONE reader of the engine profile');
+    const callSites = (src.match(/GK\.categoryAxisProfile\(/g) || []).length;
+    t.assert(callSites === 1,
+      '\u00a714.5: and the profile is looked up in exactly one place (found ' + callSites + ')');
     const calls = (src.match(/_catHasActivityAxis\(/g) || []).length;
     t.assert(calls >= 10,
       'D2 fixed: every call site reads the one gate (found ' + calls + ', expected \u2265 10)');

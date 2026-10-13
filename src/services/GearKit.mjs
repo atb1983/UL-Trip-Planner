@@ -684,6 +684,11 @@ function categoryAxisProfile(catKey) {
     tierTriggers: tiers.map(profileTierTrigger),
     tierAdds: tiers.map(function (t) { return (t.add || []).slice().join(' + '); }),
     anyOf: (spec.anyOf || []).length,
+    // The alternative groups THEMSELVES, not only how many there are. A surface
+    // that renders one row per role has to know that `tarp` is not a role the
+    // ladder always carries and not a tier it adds — it is one member of a group
+    // exactly one of which the trip takes, and only the group says so (§14.5).
+    anyOfGroups: (spec.anyOf || []).map(function (g) { return (g || []).slice(); }),
     rows: rows.length,
     actVariedRows: actVariedRows,
     // The DECLARED activity axis: an authored `act` array that names activities
