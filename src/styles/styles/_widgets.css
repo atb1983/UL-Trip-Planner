@@ -1659,3 +1659,325 @@
 }
 
 
+
+/* ── Calendar widget (Pro `calendar` plugin) ───────────────────────
+   Two surfaces share this block: the dashboard card (.wc-*) and the
+   expanded inspector list (.cal-*). Every colour comes from a token or
+   the plugin's own cyan tint (#06b6d4 = --accent), so the card paints
+   what the widget tint declares. Interactive rows are 44px tall and
+   carry a :focus-visible ring (AGENTS.md §5.2). */
+.widget-calendar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wc-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wc-ico {
+    font-size: var(--widget-font-md);
+    line-height: 1;
+}
+
+.wc-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 700;
+    font-size: var(--widget-font-md);
+    color: var(--text-primary);
+}
+
+.wc-badge {
+    margin-left: auto;
+    font-size: var(--widget-font-xs);
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(6, 182, 212, 0.16);
+    color: #22d3ee;
+    white-space: nowrap;
+}
+
+.wc-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wc-current {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(6, 182, 212, 0.08);
+    border: 1px solid rgba(6, 182, 212, 0.22);
+}
+
+.wc-pill {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #22d3ee;
+}
+
+.wc-current-name {
+    font-weight: 650;
+    font-size: var(--widget-font-sm);
+    color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wc-current-when {
+    margin-left: auto;
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.wc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.wc-row:hover {
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.22);
+}
+
+.wc-row:focus-visible,
+.wc-cta:focus-visible,
+.wc-open:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.wc-row-name {
+    font-size: var(--widget-font-sm);
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wc-row-when {
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.wc-more {
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary);
+    padding-left: 2px;
+}
+
+.wc-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.wc-empty-txt {
+    margin: 0;
+    font-size: var(--widget-font-sm);
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+.wc-cta,
+.wc-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(6, 182, 212, 0.32);
+    background: rgba(6, 182, 212, 0.12);
+    color: #22d3ee;
+    font-size: var(--widget-font-sm);
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.wc-cta:hover,
+.wc-open:hover {
+    background: rgba(6, 182, 212, 0.2);
+    border-color: rgba(6, 182, 212, 0.45);
+}
+
+.wc-foot {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.wc-offline {
+    font-size: var(--widget-font-xs);
+    color: var(--warning, #f59e0b);
+}
+
+/* ── Calendar expanded list (CalendarFullWidget) ──────────────────
+   Rows reuse the panel's export action; the dot encodes past/current/
+   upcoming by position AND label, never by colour alone (§5.2). */
+.at-insp-calendar-current:empty,
+.at-insp-calendar-list:empty {
+    display: none;
+}
+
+.cal-current {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(6, 182, 212, 0.08);
+    border: 1px solid rgba(6, 182, 212, 0.22);
+}
+
+.cal-current-pill {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #22d3ee;
+}
+
+.cal-current-name {
+    font-size: var(--widget-font-sm);
+    font-weight: 650;
+    color: var(--text-primary);
+}
+
+.cal-current-when {
+    margin-left: auto;
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.cal-list-title {
+    margin: 14px 0 8px;
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.cal-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.cal-row-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--text-tertiary);
+}
+
+.cal-row-dot--current {
+    background: #22d3ee;
+}
+
+.cal-row-dot--future {
+    background: var(--success, #22c55e);
+}
+
+.cal-row-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.cal-row-name {
+    font-size: var(--widget-font-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cal-row-when {
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cal-row-export {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(6, 182, 212, 0.28);
+    background: rgba(6, 182, 212, 0.1);
+    color: #22d3ee;
+    font-size: var(--widget-font-xs);
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cal-row-export:hover {
+    background: rgba(6, 182, 212, 0.2);
+}
+
+.cal-row-export:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.cal-empty {
+    margin: 0 0 10px;
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wc-row,
+    .wc-cta,
+    .wc-open {
+        transition: none !important;
+    }
+}

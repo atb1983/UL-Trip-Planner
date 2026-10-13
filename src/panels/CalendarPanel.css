@@ -1,0 +1,168 @@
+/* ==========================================================================
+   CalendarPanel.css — the Calendar plugin's panel (Pro).
+   --------------------------------------------------------------------------
+   Inlined into index-shell.html via <?!= include('src/panels/CalendarPanel.css'); ?>
+   (the same pattern as GearOptimizerPanel.css), so it lives in the ONE global
+   cascade: every rule is scoped under `.cp-*` and nothing here styles a bare
+   element (AGENTS.md §5.1 — an unscoped `button`/`input` rule leaks into every
+   other panel).
+   ========================================================================== */
+
+.cp-panel { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+.cp-hero {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(59, 130, 246, 0.08) 100%);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: var(--radius, 12px);
+}
+.cp-hero-main { display: flex; align-items: flex-start; gap: 14px; padding: 16px 16px 10px; }
+.cp-hero-ico { font-size: 26px; line-height: 1; }
+.cp-hero-txt { flex: 1; min-width: 0; }
+.cp-hero-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); }
+.cp-hero-sub { font-size: 12px; color: var(--text-secondary, #9aa7b8); margin-top: 2px; }
+.cp-hero-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 16px 14px; }
+.cp-hero-tools { display: flex; align-items: center; gap: 6px; }
+
+.cp-add {
+  min-height: 36px; padding: 0 14px; cursor: pointer;
+  background: var(--accent, #6366f1); color: #fff; font-weight: 700; font-size: 12.5px;
+  border: 1px solid transparent; border-radius: 9px; white-space: nowrap;
+}
+.cp-add:hover { filter: brightness(1.08); }
+.cp-add--ghost { background: transparent; color: var(--accent, #6366f1); border-color: currentColor; }
+
+.cp-icon-btn {
+  min-width: 36px; min-height: 36px; padding: 0 8px; cursor: pointer;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 9px;
+  font-size: 15px; line-height: 1;
+}
+.cp-icon-btn:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.18)); }
+
+/* ── ⋯ menu ────────────────────────────────────────────────────────────── */
+.cp-menu-wrap { position: relative; }
+.cp-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 210px;
+  display: flex; flex-direction: column; padding: 6px;
+  background: var(--surface-1, #141b26); border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+/* Menu items are real buttons: a real focus ring, a real hit area (44px tall)
+   and no reliance on :hover, which never fires on touch. */
+.cp-menu button {
+  display: block; width: 100%; min-height: 44px; padding: 0 10px; text-align: left; cursor: pointer;
+  background: transparent; color: var(--text-primary, #f8fafc); font-size: 12.5px;
+  border: 0; border-radius: 7px; font-family: inherit;
+}
+.cp-menu button:hover, .cp-menu button:focus-visible { background: rgba(255, 255, 255, 0.06); }
+
+/* ── Filter chips + search ─────────────────────────────────────────────── */
+.cp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; cursor: pointer;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 99px;
+  font-size: 12px; font-weight: 700;
+}
+.cp-chip.is-on { background: rgba(99, 102, 241, 0.18); border-color: var(--accent, #6366f1); color: var(--text-primary, #f8fafc); }
+.cp-chip-n { font-size: 10px; font-weight: 800; color: var(--text-tertiary, #64748b); }
+.cp-chip.is-on .cp-chip-n { color: var(--text-primary, #f8fafc); }
+.cp-search {
+  min-height: 36px; min-width: 160px; padding: 0 10px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-primary, #f8fafc);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 9px; font-size: 12.5px;
+}
+.cp-offline {
+  margin: 0 16px 12px; padding: 7px 10px; border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--warning, #f59e0b); font-size: 11.5px; font-weight: 600;
+}
+
+/* ── Month grid ────────────────────────────────────────────────────────── */
+.cp-view { display: flex; flex-direction: column; gap: 8px; }
+.cp-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-nav-lbl { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); }
+.cp-grid { display: flex; flex-direction: column; gap: 2px; }
+.cp-dow, .cp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cp-dow-c {
+  text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+  text-transform: uppercase; color: var(--text-tertiary, #64748b); padding: 4px 0;
+}
+.cp-day {
+  min-height: 68px; padding: 2px; border-radius: 8px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.03));
+  border: 1px solid transparent;
+}
+.cp-day.is-out { opacity: 0.45; }
+.cp-day.has-trips { background: rgba(99, 102, 241, 0.10); border-color: rgba(99, 102, 241, 0.28); }
+.cp-day.is-today { border-color: var(--accent, #6366f1); }
+.cp-day.is-sel { border-color: var(--accent, #6366f1); background: rgba(99, 102, 241, 0.20); }
+/* The day number is the cell's primary control. 44px tall so the touch target
+   clears the baseline even in a 7-column grid on a 320px phone (a day cell is
+   the one place a month grid cannot avoid being narrow). */
+.cp-day-num {
+  display: block; width: 100%; min-height: 44px; cursor: pointer;
+  background: transparent; border: 0; border-radius: 6px;
+  color: var(--text-secondary, #9aa7b8); font-size: 12px; font-weight: 800; font-family: inherit;
+}
+.cp-day.is-today .cp-day-num { color: var(--accent, #6366f1); }
+.cp-day-num:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary, #f8fafc); }
+.cp-day-list { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 2px; }
+.cp-pill {
+  display: flex; align-items: center; gap: 5px; width: 100%; min-height: 20px; padding: 0 5px; cursor: pointer;
+  background: rgba(99, 102, 241, 0.20); color: var(--text-primary, #f8fafc);
+  border: 0; border-radius: 5px; font-size: 10px; font-weight: 700; text-align: left; font-family: inherit;
+  overflow: hidden;
+}
+.cp-pill-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #6366f1); flex-shrink: 0; }
+.cp-more { font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); padding-left: 4px; }
+
+/* Status colours are ONE vocabulary: past / current / future are the same three
+   tones in the pills, the agenda badges and the day panel dots. */
+.cp-st--past .cp-pill-dot, .cp-pill-dot.cp-st--past { background: var(--text-tertiary, #64748b); }
+.cp-st--current .cp-pill-dot, .cp-pill-dot.cp-st--current { background: var(--success, #10b981); }
+.cp-st--future .cp-pill-dot, .cp-pill-dot.cp-st--future { background: var(--accent, #6366f1); }
+.cp-pill.cp-st--past { background: rgba(100, 116, 139, 0.20); }
+.cp-pill.cp-st--current { background: rgba(16, 185, 129, 0.20); }
+.cp-badge--past { color: var(--text-tertiary, #64748b); border-color: rgba(100, 116, 139, 0.45); }
+.cp-badge--current { color: var(--success, #10b981); border-color: rgba(16, 185, 129, 0.45); }
+.cp-badge--future { color: var(--accent, #818cf8); border-color: rgba(99, 102, 241, 0.45); }
+
+/* ── Day panel (the picked day, under the grid) ────────────────────────── */
+.cp-daypanel { border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 10px; padding: 10px 12px; }
+.cp-daypanel-head { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }
+.cp-daypanel-none { font-size: 11.5px; color: var(--text-tertiary, #64748b); }
+.cp-daypanel-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.cp-daypanel-nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-daypanel-loc { font-size: 11px; color: var(--text-tertiary, #64748b); }
+
+/* ── Agenda ────────────────────────────────────────────────────────────── */
+.cp-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cp-agenda-month { padding: 6px 2px 2px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-tertiary, #64748b); }
+.cp-agenda-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-left-width: 3px; border-radius: 10px;
+}
+.cp-agenda-row.cp-st--past { border-left-color: var(--text-tertiary, #64748b); }
+.cp-agenda-row.cp-st--current { border-left-color: var(--success, #10b981); }
+.cp-agenda-row.cp-st--future { border-left-color: var(--accent, #6366f1); }
+.cp-agenda-date { font-size: 11.5px; font-weight: 800; color: var(--text-secondary, #9aa7b8); min-width: 58px; }
+.cp-agenda-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cp-agenda-nm { font-size: 12.5px; font-weight: 700; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-agenda-meta { font-size: 10.5px; color: var(--text-tertiary, #64748b); }
+.cp-agenda-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border: 1px solid; border-radius: 99px; white-space: nowrap; }
+
+/* ── Empty state ───────────────────────────────────────────────────────── */
+.cp-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 14px; text-align: center; }
+.cp-empty-ico { font-size: 28px; }
+.cp-empty p { margin: 0; font-size: 12.5px; color: var(--text-secondary, #9aa7b8); }
+
+/* ── Reduced motion ────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .cp-pill, .cp-chip, .cp-add, .cp-icon-btn, .cp-day-num { transition: none; }
+}

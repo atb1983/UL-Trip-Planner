@@ -1,101 +1,678 @@
+/**
+ * CalendarPanel.mjs — the Calendar plugin's inspector panel (Pro).
+ * ==========================================================================
+ *
+ * Past, current and future trips on a MONTH grid or an AGENDA list, with the
+ * status filter, search, and calendar export the plugin promises.
+ *
+ * THREE OWNERSHIP RULES, and this panel is a READER in all three:
+ *
+ *   1. THE TRIPS. This panel does not own a trip store. It reads the SAME key
+ *      list the Stats panel, the Achievements panel and both repositories read
+ *      (`trip_dialed_pastLogs_cache`, `mission_history_logs`, `td_trips`,
+ *      `td_trip_logs`, `td_past_trips`) plus the live designer draft through
+ *      its documented reader. A second calendar-only copy of "my trips" is how
+ *      two surfaces start disagreeing about the same closet-less data.
+ *
+ *   2. THE EVENT SHAPE. `js/trip-calendar.mjs` (window.TripCalendar) is the ONE
+ *      owner of "what dates does this trip cover": start, span, all-day vs
+ *      timed, the ICS body and the Google URL. This panel asks `planEvent` and
+ *      never re-derives a date itself, so the calendar cannot show a different
+ *      week than the .ics it hands over.
+ *
+ *   3. THE VIEW STATE. `td_calendar_*` bare keys do not exist here: the panel
+ *      persists through `js/trip-dialed-storage.mjs` (TripDialedStorage,
+ *      `tripdialed.storage.v1.*`) like every other new surface (AGENTS.md
+ *      §4.3), so a versioned reset can clear it.
+ *
+ * THE PANEL IS NOT THE OWNER OF A TRIP EITHER. "Plan a trip" runs the shared
+ * create gate (`globalConfirmTripCreation` — it asks before replacing a draft
+ * you already have) and then mounts the Trip Designer on the day you clicked
+ * (`globalMountTripDesignerView(canvas, { startDateOverride })`, the same seam
+ * the Lunar panel uses). It deliberately does NOT write the designer draft to
+ * pre-fill a name: the draft has ONE writer (AGENTS.md §9.1 — the Gear Closet's
+ * non-owner write was retired for exactly this), and the designer takes no
+ * name/activity prop yet. That gap is recorded in the plugin doc rather than
+ * papered over with a write this surface has no business making.
+ *
+ * NO `import` statements — GAS include-pipeline gotcha (classic <script>).
+ */
+
 (function () {
   'use strict';
 
-  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (k, f) { return f || k; } };
-  var _allTrips = [];
-  var _currentMonth = new Date();
-  var _view = 'month'; // 'month'|'agenda'
-  var _search = '';
+  // ═══ i18n ═══════════════════════════════════════════════════════════════
+  // The established classic-include pattern: the shared panel bridge wraps
+  // globalT against the EN+ES dict with an English fallback, and absent the
+  // bridge (early boot, a unit sandbox) the fallback renders. Every string
+  // below therefore exists in js/i18n-dict.mjs twice.
+  var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (k, f) { return f || k; } };
+  function _t(key, fallback) {
+    if (_S && typeof _S.t === 'function') return _S.t(key, fallback || key);
+    return fallback || key;
+  }
 
+  // ═══ Escaping ═══════════════════════════════════════════════════════════
+  // Trip names, origins and activities are USER DATA. They reach the DOM at an
+  // output boundary, so every one of them is escaped here — text through
+  // `_esc`, attribute values through `_escAttr` (which also covers the quote
+  // that would otherwise terminate the attribute).
   function _esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  function _escAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 
-  function _loadTrips() {
+  // ═══ State ══════════════════════════════════════════════════════════════
+  var STATE_KEY = 'calendar.state';
+  /** The canonical trip sources — ONE list, shared with Stats / Achievements /
+   *  the repositories (see the header). Duplicates are dropped by id below. */
+  var TRIP_KEYS = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
+
+  var _view = 'month';        // 'month' | 'agenda'
+  var _cursor = null;         // { y, m } — the month on screen (0-based month)
+  var _status = 'all';        // 'all' | 'past' | 'current' | 'future'
+  var _search = '';           // live search text
+  var _selDay = '';           // 'YYYY-MM-DD' the user last picked, '' = none
+  var _menuOpen = false;
+  var _events = [];           // normalized, one per trip
+  var _wired = false;
+
+  // ═══ Persistence ════════════════════════════════════════════════════════
+  function _store() {
+    try { return (typeof window !== 'undefined' && window.TripDialedStorage) || null; } catch (_) { return null; }
+  }
+  function _readState() {
+    var st = _store();
+    var out = null;
+    try { if (st && typeof st.get === 'function') out = st.get(STATE_KEY, null); } catch (_) { out = null; }
+    return (out && typeof out === 'object') ? out : {};
+  }
+  function _writeState() {
+    var st = _store();
     try {
-      if (typeof window === 'undefined') return [];
-      var trips = [];
-      if (window.localStorage) {
-        var raw = window.localStorage.getItem('td_trips');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) trips = parsed;
-        }
-        raw = window.localStorage.getItem('td_past_trips');
-        if (raw) {
-          var parsed2 = JSON.parse(raw);
-          if (Array.isArray(parsed2)) trips = trips.concat(parsed2);
-        }
-        raw = window.localStorage.getItem('td_active_trip');
-        if (raw) {
-          try {
-            var at = JSON.parse(raw);
-            trips.push(at);
-          } catch (_) {}
-        }
+      if (st && typeof st.set === 'function') {
+        st.set(STATE_KEY, {
+          view: _view,
+          month: _cursor ? (_cursor.y + '-' + _pad2(_cursor.m + 1)) : '',
+          status: _status,
+        });
       }
-      return trips;
-    } catch (_) {
-      return [];
+    } catch (_) { /* private mode / quota — the panel still renders from memory */ }
+  }
+  function _restoreState() {
+    var s = _readState();
+    if (s.view === 'agenda' || s.view === 'month') _view = s.view;
+    if (s.status === 'past' || s.status === 'current' || s.status === 'future' || s.status === 'all') _status = s.status;
+    var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
+    if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
+  }
+
+  // ═══ Date helpers (pure — the tests drive these through the rendered HTML) ═
+  function _pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function _todayMs() {
+    var d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  function _dayKey(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + _pad2(d.getMonth() + 1) + '-' + _pad2(d.getDate());
+  }
+  function _dayKeyToMs(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  }
+  function _monthLabel(y, m) {
+    try {
+      return new Date(y, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    } catch (_) { return y + '-' + _pad2(m + 1); }
+  }
+  function _dayLabel(ms) {
+    try {
+      return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    } catch (_) { return _dayKey(ms); }
+  }
+  /** The 42-cell (6 × 7) window of a month, Monday-first, so a month always
+   *  renders the same number of rows and the grid does not jump when a month
+   *  starts on a Sunday. */
+  function _monthCells(y, m) {
+    var first = new Date(y, m, 1);
+    var startDow = (first.getDay() + 6) % 7;   // Monday = 0
+    var start = new Date(y, m, 1 - startDow);
+    var out = [];
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      out.push({ key: _dayKey(d.getTime()), ms: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), inMonth: d.getMonth() === m });
+    }
+    return out;
+  }
+  /** A trip is PAST / CURRENT / FUTURE against the day it starts and the day it
+   *  ends — a trip that started yesterday and ends tomorrow is CURRENT, not
+   *  past, which is the whole reason a calendar needs the plan's end date. */
+  function _classify(ev, todayMs) {
+    if (ev.endMs < todayMs) return 'past';
+    if (ev.startMs <= todayMs) return 'current';
+    return 'future';
+  }
+  function _statusLabel(status) {
+    if (status === 'past') return _t('panel.calendar.past', 'Past');
+    if (status === 'current') return _t('panel.calendar.current', 'Current');
+    if (status === 'future') return _t('panel.calendar.future', 'Upcoming');
+    return _t('panel.calendar.all', 'All');
+  }
+
+  // ═══ Reading the trips ══════════════════════════════════════════════════
+  function _parseList(raw) {
+    if (raw == null) return [];
+    var v = raw;
+    if (typeof v === 'string') {
+      try { v = JSON.parse(v); } catch (_) { return []; }
+    }
+    if (Array.isArray(v)) return v;
+    // A cache object keyed by id (the past-logs cache shape) still yields trips.
+    if (v && typeof v === 'object') {
+      var out = [];
+      for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) {
+        var row = v[k];
+        if (row && typeof row === 'object') out.push(row);
+      }
+      return out;
+    }
+    return [];
+  }
+  function _readTrips() {
+    var trips = [];
+    var ls = null;
+    try { ls = (typeof window !== 'undefined' && window.localStorage) || null; } catch (_) { ls = null; }
+    if (ls) {
+      for (var i = 0; i < TRIP_KEYS.length; i++) {
+        var rows = [];
+        try { rows = _parseList(ls.getItem(TRIP_KEYS[i])); } catch (_) { rows = []; }
+        for (var r = 0; r < rows.length; r++) if (rows[r] && typeof rows[r] === 'object') trips.push(rows[r]);
+      }
+    }
+    // The live draft — read through its OWN reader when the designer is loaded
+    // (the single reader for the draft key, AGENTS.md §9.1), so this panel never
+    // hardcodes the key.
+    try {
+      var draft = null;
+      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      if (draft && typeof draft === 'object') trips.push(draft);
+    } catch (_) { /* no draft reader — the stored trips are the answer */ }
+    return trips;
+  }
+  function _tripId(trip, ev) {
+    var id = (trip && (trip.id || trip.tripId || trip._id)) || '';
+    if (id) return String(id);
+    return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + _dayKey(ev.startMs);
+  }
+  /**
+   * One normalized EVENT per trip, through the shared event owner. A trip the
+   * event owner cannot plan (no usable start date) is DROPPED rather than
+   * placed on today: `TripCalendar.canExport` is the same guard the export
+   * buttons use, so the grid and the buttons agree about what is plannable.
+   */
+  function _collectEvents() {
+    var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
+    if (!TC || typeof TC.planEvent !== 'function') return [];
+    var trips = _readTrips();
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < trips.length; i++) {
+      var trip = trips[i];
+      var plan = null;
+      try { plan = TC.planEvent(trip); } catch (_) { plan = null; }
+      if (!plan) continue;
+      var startMs = Number(plan.startMs);
+      var endMs = Number(plan.endMs);
+      if (!isFinite(startMs) || !isFinite(endMs)) continue;
+      if (endMs < startMs) endMs = startMs;
+      var ev = {
+        id: _tripId(trip, { startMs: startMs }),
+        trip: trip,
+        name: String((TC.tripName ? TC.tripName(trip) : '') || trip.tripName || trip.title || trip.name || _t('panel.calendar.untitled', 'Untitled trip')),
+        activity: String((TC.tripActivity ? TC.tripActivity(trip) : '') || trip.activity || ''),
+        origin: String((TC.tripOrigin ? TC.tripOrigin(trip) : '') || trip.origin || trip.location || ''),
+        destination: String((TC.tripDestination ? TC.tripDestination(trip) : '') || trip.destination || ''),
+        startMs: startMs,
+        endMs: endMs,
+        allDay: !!plan.allDay,
+      };
+      if (seen[ev.id]) continue;
+      seen[ev.id] = true;
+      out.push(ev);
+    }
+    out.sort(function (a, b) { return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name)); });
+    return out;
+  }
+  function _searchHit(ev) {
+    if (!_search) return true;
+    var hay = (ev.name + ' ' + ev.activity + ' ' + ev.origin + ' ' + ev.destination).toLowerCase();
+    return hay.indexOf(_search) !== -1;
+  }
+  function _visibleEvents() {
+    var today = _todayMs();
+    var out = [];
+    for (var i = 0; i < _events.length; i++) {
+      var ev = _events[i];
+      if (_status !== 'all' && _classify(ev, today) !== _status) continue;
+      if (!_searchHit(ev)) continue;
+      out.push(ev);
+    }
+    return out;
+  }
+  /** The events covering one day. A multi-day trip paints on every day it
+   *  covers — that is the difference between a calendar and a list. */
+  function _eventsOnDay(dayMs, list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      var start = new Date(ev.startMs); start.setHours(0, 0, 0, 0);
+      var end = new Date(ev.endMs); end.setHours(0, 0, 0, 0);
+      if (dayMs >= start.getTime() && dayMs <= end.getTime()) out.push(ev);
+    }
+    return out;
+  }
+  function _counts() {
+    var today = _todayMs();
+    var c = { all: _events.length, past: 0, current: 0, future: 0 };
+    for (var i = 0; i < _events.length; i++) c[_classify(_events[i], today)]++;
+    return c;
+  }
+  function _isOffline() {
+    try { return typeof navigator !== 'undefined' && navigator && navigator.onLine === false; } catch (_) { return false; }
+  }
+
+  // ═══ Rendering ══════════════════════════════════════════════════════════
+  function _statusChip(status, count) {
+    var on = _status === status;
+    return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-status="' + status + '"'
+      + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + _esc(_statusLabel(status)) + '<span class="cp-chip-n">' + count + '</span></button>';
+  }
+  function _menuHtml() {
+    return '<div class="cp-menu-wrap">'
+      + '<button type="button" class="cp-icon-btn" data-cp-menu aria-haspopup="true" aria-expanded="' + (_menuOpen ? 'true' : 'false') + '"'
+      + ' title="' + _escAttr(_t('panel.calendar.more', 'More options')) + '" aria-label="' + _escAttr(_t('panel.calendar.more', 'More options')) + '">&#8943;</button>'
+      + (_menuOpen
+        ? '<div class="cp-menu" role="menu">'
+          + '<button type="button" role="menuitem" data-cp-export>' + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-today>' + _esc(_t('panel.calendar.goToToday', 'Go to today')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-toggle>' + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '</button>'
+          + '</div>'
+        : '')
+      + '</div>';
+  }
+  function _heroHtml() {
+    var c = _counts();
+    return '<div class="cp-hero">'
+      + '<div class="cp-hero-main">'
+      + '<span class="cp-hero-ico" aria-hidden="true">&#128197;</span>'
+      + '<div class="cp-hero-txt">'
+      + '<div class="cp-hero-title">' + _esc(_t('panel.calendar.title', 'Calendar')) + '</div>'
+      + '<div class="cp-hero-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
+      + '</div>'
+      + '<div class="cp-hero-acts">'
+      + '<button type="button" class="cp-add" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
+      + _menuHtml()
+      + '</div>'
+      + '</div>'
+      + '<div class="cp-hero-bar">'
+      + '<div class="cp-chips">'
+      + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current) + _statusChip('future', c.future)
+      + '</div>'
+      + '<div class="cp-hero-tools">'
+      + '<input type="search" class="cp-search" data-cp-search value="' + _escAttr(_search) + '"'
+      + ' placeholder="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '"'
+      + ' aria-label="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '" />'
+      + '<button type="button" class="cp-icon-btn" data-cp-toggle title="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '" aria-label="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '">'
+      + (_view === 'month' ? '&#128203;' : '&#128197;') + '</button>'
+      + '</div>'
+      + '</div>'
+      + (_isOffline() ? '<div class="cp-offline" role="status">' + _esc(_t('panel.calendar.offline', 'Offline — showing trips saved on this device.')) + '</div>' : '')
+      + '</div>';
+  }
+  function _monthNavHtml() {
+    return '<div class="cp-nav">'
+      + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(_t('panel.calendar.prevMonth', 'Previous month')) + '">&lsaquo;</button>'
+      + '<span class="cp-nav-lbl">' + _esc(_monthLabel(_cursor.y, _cursor.m)) + '</span>'
+      + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(_t('panel.calendar.nextMonth', 'Next month')) + '">&rsaquo;</button>'
+      + '</div>';
+  }
+  function _pillHtml(ev) {
+    return '<button type="button" class="cp-pill cp-st--' + _classify(ev, _todayMs()) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
+      + ' title="' + _escAttr(ev.name + (ev.activity ? ' · ' + ev.activity : '')) + '">'
+      + '<span class="cp-pill-dot" aria-hidden="true"></span><span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
+  }
+  function _monthHtml(list) {
+    var cells = _monthCells(_cursor.y, _cursor.m);
+    var today = _todayMs();
+    var dow = [_t('panel.calendar.dowMon', 'Mon'), _t('panel.calendar.dowTue', 'Tue'), _t('panel.calendar.dowWed', 'Wed'),
+      _t('panel.calendar.dowThu', 'Thu'), _t('panel.calendar.dowFri', 'Fri'), _t('panel.calendar.dowSat', 'Sat'), _t('panel.calendar.dowSun', 'Sun')];
+    var html = '<div class="cp-grid" role="grid" aria-label="' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '">'
+      + '<div class="cp-dow" role="row">';
+    for (var d = 0; d < 7; d++) html += '<span class="cp-dow-c" role="columnheader">' + _esc(dow[d]) + '</span>';
+    html += '</div>';
+    for (var w = 0; w < 6; w++) {
+      html += '<div class="cp-week" role="row">';
+      for (var c = 0; c < 7; c++) {
+        var cell = cells[w * 7 + c];
+        var dayEvents = _eventsOnDay(cell.ms, list);
+        var isToday = cell.ms === today;
+        var cls = 'cp-day' + (cell.inMonth ? '' : ' is-out') + (isToday ? ' is-today' : '')
+          + (_selDay && _selDay === cell.key ? ' is-sel' : '') + (dayEvents.length ? ' has-trips' : '');
+        // The day button's accessible name is composed first, then escaped ONCE
+        // (`_escAttr(dayLabel)`) — the count and the translated noun are inside
+        // that one boundary rather than interpolated next to it.
+        var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' ' + _t('panel.calendar.tripsLower', 'trips');
+        html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '">'
+          + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
+          + (isToday ? ' aria-current="date"' : '')
+          + ' aria-label="' + _escAttr(dayLabel) + '">'
+          + new Date(cell.ms).getDate() + '</button>'
+          + '<div class="cp-day-list">';
+        var max = 3;
+        for (var e = 0; e < dayEvents.length && e < max; e++) html += _pillHtml(dayEvents[e]);
+        if (dayEvents.length > max) html += '<span class="cp-more">+' + (dayEvents.length - max) + '</span>';
+        html += '</div></div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    return _monthNavHtml() + html;
+  }
+  function _agendaHtml(list) {
+    if (!list.length) return _emptyHtml();
+    var html = '<ul class="cp-agenda">';
+    var lastMonth = '';
+    var today = _todayMs();
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      var mk = _monthLabel(new Date(ev.startMs).getFullYear(), new Date(ev.startMs).getMonth());
+      if (mk !== lastMonth) {
+        lastMonth = mk;
+        html += '<li class="cp-agenda-month"><span>' + _esc(mk) + '</span></li>';
+      }
+      var st = _classify(ev, today);
+      var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
+      html += '<li class="cp-agenda-row cp-st--' + st + '" data-cp-trip="' + _escAttr(ev.id) + '">'
+        + '<div class="cp-agenda-date">' + _esc(_dayLabel(ev.startMs)) + '</div>'
+        + '<div class="cp-agenda-main">'
+        + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
+        + '<span class="cp-agenda-meta">'
+        + (ev.activity ? _esc(ev.activity) + ' · ' : '')
+        + days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days'))
+        + (ev.origin ? ' · ' + _esc(ev.origin) : '')
+        + '</span></div>'
+        + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
+        + '<button type="button" class="cp-icon-btn cp-agenda-exp" data-cp-export-trip="' + _escAttr(ev.id) + '"'
+        + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
+        + '</li>';
+    }
+    html += '</ul>';
+    return html;
+  }
+  function _emptyHtml() {
+    var msg = _events.length
+      ? _t('panel.calendar.noMatch', 'No trip matches this filter.')
+      : _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
+    return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">&#128197;</span><p>' + _esc(msg) + '</p>'
+      + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button></div>';
+  }
+  /** The day the user picked, listed under the grid. Picking a day is how a
+   *  month of pills becomes readable (and how a trip's own export is reached
+   *  on a phone, where a pill is one line of text). */
+  function _dayPanelHtml(list) {
+    if (!_selDay) return '';
+    var ms = _dayKeyToMs(_selDay);
+    if (ms == null) return '';
+    var rows = _eventsOnDay(ms, list);
+    var html = '<div class="cp-daypanel"><div class="cp-daypanel-head">' + _esc(_dayLabel(ms)) + '</div>';
+    if (!rows.length) {
+      html += '<div class="cp-daypanel-none">' + _esc(_t('panel.calendar.noTripsThatDay', 'Nothing planned that day.')) + '</div>';
+    } else {
+      for (var i = 0; i < rows.length; i++) {
+        var ev = rows[i];
+        html += '<div class="cp-daypanel-row">'
+          + '<span class="cp-pill-dot cp-st--' + _classify(ev, _todayMs()) + '" aria-hidden="true"></span>'
+          + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
+          + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
+          + '<button type="button" class="cp-icon-btn" data-cp-export-trip="' + _escAttr(ev.id) + '"'
+          + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
+          + '</div>';
+      }
+    }
+    return html + '</div>';
+  }
+  function _bodyHtml(list) {
+    list = list || _visibleEvents();
+    if (!_events.length) return _emptyHtml();
+    var wrap = _view === 'month'
+      ? _monthHtml(list) + _dayPanelHtml(list)
+      : _agendaHtml(list);
+    return '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
+  }
+
+  // ═══ Wire ═══════════════════════════════════════════════════════════════
+  function _find(slot, sel) {
+    try { return slot && slot.querySelector ? slot.querySelector(sel) : null; } catch (_) { return null; }
+  }
+  function _paint(slot) {
+    if (!slot) return;
+    var body = _find(slot, '[data-cp-body]');
+    var host = _find(slot, '[data-cp-root]');
+    if (body) {
+      body.innerHTML = _bodyHtml();
+      // The hero's own numbers + chips follow the same events the body shows.
+      var hero = _find(slot, '[data-cp-hero]');
+      if (hero) hero.innerHTML = _heroHtml();
+      // Re-mark the menu button's state without re-rendering the whole hero
+      // (the search field lives in there and must keep focus while typing).
+      return;
+    }
+    if (host) host.innerHTML = '<div data-cp-hero>' + _heroHtml() + '</div><div class="cp-body" data-cp-body>' + _bodyHtml() + '</div>';
+  }
+  function _paintBodyOnly(slot) {
+    var body = _find(slot, '[data-cp-body]');
+    if (body) body.innerHTML = _bodyHtml();
+  }
+  function _selectDay(slot, key) {
+    _selDay = (_selDay === key) ? '' : key;   // tapping the picked day clears it
+    _paintBodyOnly(slot);
+    var body = _find(slot, '[data-cp-body]');
+    if (body) body.innerHTML = _bodyHtml();
+  }
+  function _goMonth(slot, delta) {
+    var y = _cursor.y, m = _cursor.m + delta;
+    while (m < 0) { m += 12; y--; }
+    while (m > 11) { m -= 12; y++; }
+    _cursor = { y: y, m: m };
+    _selDay = '';
+    _writeState();
+    _paint(slot);
+  }
+  function _goToday(slot) {
+    var now = new Date();
+    _cursor = { y: now.getFullYear(), m: now.getMonth() };
+    _selDay = _dayKey(_todayMs());
+    _writeState();
+    _paint(slot);
+  }
+  function _toggleView(slot) {
+    _view = (_view === 'month') ? 'agenda' : 'month';
+    _writeState();
+    _paint(slot);
+  }
+  function _setStatus(slot, status) {
+    _status = status;
+    _writeState();
+    _paint(slot);
+  }
+  function _eventById(id) {
+    for (var i = 0; i < _events.length; i++) if (_events[i].id === id) return _events[i];
+    return null;
+  }
+  function _toast(msg, kind) {
+    try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info'); } catch (_) {}
+  }
+  function _exportTrip(id) {
+    var ev = _eventById(id);
+    var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
+    if (!ev || !TC || typeof TC.addToCalendar !== 'function') return;
+    var how = null;
+    try { how = TC.addToCalendar(ev.trip); } catch (_) { how = null; }
+    if (!how) _toast(_t('panel.calendar.exportFailed', 'This trip has no usable start date to export.'), 'warn');
+  }
+  function _exportUpcoming() {
+    var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
+    if (!TC || typeof TC.downloadIcs !== 'function') return;
+    var today = _todayMs();
+    var n = 0;
+    for (var i = 0; i < _events.length; i++) {
+      if (_classify(_events[i], today) === 'past') continue;
+      try { if (TC.downloadIcs(_events[i].trip)) n++; } catch (_) { /* one bad trip must not stop the rest */ }
+    }
+    _toast(n
+      ? _t('panel.calendar.exported', 'Exported {n} upcoming trip(s) as .ics.').replace('{n}', String(n))
+      : _t('panel.calendar.exportNothing', 'No upcoming trip to export.'), n ? 'success' : 'info');
+  }
+  /** The shared create gate + the designer's own mount seam (see the header):
+   *  the calendar opens the designer ON THE DAY THE USER CLICKED and writes no
+   *  draft of its own. */
+  function _planTrip(dayKey) {
+    var run = function () {
+      try {
+        if (typeof window !== 'undefined' && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+        }
+      } catch (_) { /* no shell bridge — the mount below is still attempted */ }
+      var go = function () {
+        try {
+          var canvas = document.getElementById('shell-canvas');
+          if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+            window.globalMountTripDesignerView(canvas, dayKey ? { startDateOverride: dayKey } : {});
+          }
+        } catch (_) { /* the designer reports its own failures */ }
+      };
+      try { setTimeout(go, 50); } catch (_) { go(); }
+    };
+    if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+      window.globalConfirmTripCreation(run);
+    } else {
+      run();
     }
   }
-
-  function _buildHero() {
-    return '<div class="panel-hero-tinted panel-hero-tint--indigo cp-hero" style="background: linear-gradient(135deg, rgba(99,102,241,0.25) 0%, rgba(59,130,246,0.10) 100%);">' +
-      '<div class="cp-hero-top" style="display:flex;align-items:flex-start;gap:16px;padding:20px 20px 10px 20px;">' +
-        '<div class="cp-hero-ico" aria-hidden="true">📅</div>' +
-        '<div class="cp-hero-body" style="flex:1;">' +
-          '<div class="cp-hero-title" style="font-size:20px;font-weight:800;">' + S.t('panel.calendar.title', 'Calendar') + '</div>' +
-          '<div class="cp-hero-sub" style="color:var(--text-secondary,#94a3b8);margin-top:4px;">' + S.t('panel.calendar.desc', 'Past, current, and future trips') + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="cp-hero-bar" style="display:flex;justify-content:space-between;align-items:center;padding:10px 20px 20px 20px;gap:12px;flex-wrap:wrap;">' +
-        '<div class="cp-actions" style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" class="cp-add" data-cp-add>' + S.t('panel.calendar.addTrip', 'Add Trip') + '</button>' +
-          '<button type="button" class="cp-menu" data-cp-menu aria-label="More options">⋯</button>' +
-        '</div>' +
-        '<div class="cp-bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
-          '<input type="search" class="cp-search" data-cp-search placeholder="' + S.t('panel.calendar.searchPlaceholder', 'Search trips...') + '" />' +
-          '<button type="button" class="cp-toggle" data-cp-toggle>' + S.t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)') + '</button>' +
-          '<button type="button" class="cp-today" data-cp-today>' + S.t('panel.calendar.goToToday', 'Go to today') + '</button>' +
-          '<button type="button" class="cp-export" data-cp-export>' + S.t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics') + '</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+  function _onClick(e) {
+    var target = (e && e.target) || null;
+    if (!target || typeof target.closest !== 'function') return;
+    var slot = this;
+    var hit = function (sel) { return target.closest(sel); };
+    var el;
+    if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; _paint(slot); return; }
+    if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
+    if (hit('[data-cp-today]')) { _goToday(slot); return; }
+    if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
+    if (hit('[data-cp-prev]')) { _goMonth(slot, -1); return; }
+    if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1); return; }
+    if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
+    if ((el = hit('[data-cp-day-pick]'))) { _selectDay(slot, el.getAttribute('data-cp-day-pick')); return; }
+    if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }
+    if ((el = hit('[data-cp-trip]'))) {
+      // A pill inside a day cell picks that day rather than guessing a trip
+      // detail surface this panel does not own.
+      var cell = el.closest('[data-cp-day]');
+      if (cell) _selectDay(slot, cell.getAttribute('data-cp-day'));
+      return;
+    }
+    if ((el = hit('[data-cp-add]'))) {
+      _planTrip(_selDay || '');
+      return;
+    }
+  }
+  function _onInput(e) {
+    var target = (e && e.target) || null;
+    if (!target || !target.hasAttribute || !target.hasAttribute('data-cp-search')) return;
+    _search = String(target.value || '').trim().toLowerCase();
+    _paintBodyOnly(this);
   }
 
-  function _buildBody() {
-    return '<div class="cp-body" data-cp-body style="padding:16px;">' +
-      '<div class="cp-view" data-cp-view="' + _view + '">' +
-        '<div class="cp-month">Calendar view (stub - trips loaded: ' + _allTrips.length + ')</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function _mount(slot, props) {
+  // ═══ Panel contract ═════════════════════════════════════════════════════
+  /**
+   * @param {Element} slot
+   * @param {object} [props] — `{ openAdd: true }` runs the add flow right after
+   *   the first render. The dashboard widget's empty state asks for exactly
+   *   that ("plan one"), and routing it through THIS panel is what keeps one
+   *   creation path: the same `globalConfirmTripCreation` gate and the same
+   *   designer mount seam, not a widget-local second one.
+   */
+  function mount(slot, props) {
     if (!slot) return;
-    _allTrips = _loadTrips();
-    slot.innerHTML = '<div class="cp-panel">' +
-      _buildHero() +
-      _buildBody() +
-    '</div>';
+    _restoreState();
+    if (!_cursor) {
+      var now = new Date();
+      _cursor = { y: now.getFullYear(), m: now.getMonth() };
+    }
+    _events = _collectEvents();
+    slot.innerHTML = '<div class="cp-panel" data-cp-root><div data-cp-hero>' + _heroHtml() + '</div>'
+      + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div></div>';
+    if (!_wired) {
+      if (typeof slot.addEventListener === 'function') {
+        slot.addEventListener('click', _onClick);
+        slot.addEventListener('input', _onInput);
+      }
+      _wired = true;
+    }
+    if (props && props.openAdd) {
+      try { _planTrip(_selDay || ''); } catch (_) { /* the designer reports its own failures */ }
+    }
   }
-
-  function _refresh(slot, props) {
+  function refresh(slot) {
     if (!slot) return;
+    _events = _collectEvents();
+    _paint(slot);
   }
-
-  function _unmount(slot) {
+  function unmount(slot) {
     if (!slot) return;
+    if (slot.removeEventListener) {
+      try { slot.removeEventListener('click', _onClick); } catch (_) {}
+      try { slot.removeEventListener('input', _onInput); } catch (_) {}
+    }
+    _wired = false;
     slot.innerHTML = '';
   }
+  function getContent() {
+    return '<div class="cp-panel" data-cp-root><div data-cp-hero>' + _heroHtml() + '</div>'
+      + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div></div>';
+  }
+
+  var CalendarPanel = {
+    id: 'calendar',
+    mount: mount,
+    refresh: refresh,
+    unmount: unmount,
+    getContent: getContent,
+    // ── Read seam for the widget surfaces ────────────────────────────────
+    // The dashboard widget and the expanded widget render the SAME trips this
+    // panel does. Handing them this reader (rather than letting each widget
+    // re-read the five trip keys and re-plan the events) is what keeps the
+    // widget and the panel from disagreeing about what is upcoming — the same
+    // "one owner per question" rule the rest of this file follows.
+    readEvents: function () { _events = _collectEvents(); return _events; },
+    statusOf: function (ev) { return _classify(ev, _todayMs()); },
+    // The full widget's per-row "Add to calendar" routes through this, so the
+    // export action (and its toast copy) has ONE owner. It reads `_events`,
+    // which `readEvents()` above keeps populated.
+    exportTrip: _exportTrip,
+  };
 
   if (typeof window !== 'undefined') {
-    window.CalendarPanel = {
-      mount: _mount,
-      refresh: _refresh,
-      unmount: _unmount
-    };
+    window.CalendarPanel = CalendarPanel;
   }
 })();
