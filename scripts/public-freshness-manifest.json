@@ -12,16 +12,16 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f8fbdc1791547286",
+      "dest": "c5d0f153c0921b13",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "1439e4b707de8da4",
+        "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
+        "fixtures/plugin-surfaces.json5": "60a5d70a884b5ed5",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -48,7 +48,7 @@
         "src/components/PastTripLogs.html": "53a8ff55509518ed",
         "src/components/PillPicker.css": "073824ba648c6974",
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
-        "src/components/PluginCatalog.generated.html": "0b4407034c8c86bc",
+        "src/components/PluginCatalog.generated.html": "43265dc97a6e11c2",
         "src/components/PluginsManager.html": "31f162d14f6c67b9",
         "src/components/PreferencesPanel.html": "715b5e45ca485e3c",
         "src/components/PrepSteps.mjs": "320f4412d0e19355",
@@ -116,7 +116,7 @@
         "src/panels/GearClosetPanel.css": "7e80eddd988c4b89",
         "src/panels/GearClosetPanel.mjs": "7dfafdbd15d5e669",
         "src/panels/GearOptimizerPanel.css": "fbd2aed91c2e39e9",
-        "src/panels/GearOptimizerPanel.mjs": "eb5849b55d9e4ee9",
+        "src/panels/GearOptimizerPanel.mjs": "1284d30135a7ef63",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -228,7 +228,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a962e28a0e17f170",
+        "src/utils/ver.html": "2e98b7681cb1e65d",
         "src/views/ActiveTripView.html": "d3e5a0ebca7194ea",
         "src/views/ActiveTripView.mjs": "c385e0edc79a08ce",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -251,7 +251,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "167cc421c1ca0be4",
+      "dest": "528575d03c2379f8",
       "inputs": {
         "src/views/Landing.html": "115422eba848527a"
       }
@@ -264,10 +264,10 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "1439e4b707de8da4",
+        "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
+        "fixtures/plugin-surfaces.json5": "60a5d70a884b5ed5",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -282,10 +282,10 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "1439e4b707de8da4",
+        "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
+        "fixtures/plugin-surfaces.json5": "60a5d70a884b5ed5",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -300,10 +300,10 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "1439e4b707de8da4",
+        "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
+        "fixtures/plugin-surfaces.json5": "60a5d70a884b5ed5",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -321,7 +321,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "269c746b49780b7e",
+      "dest": "d515c6dbe3ede6a8",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -368,9 +368,9 @@
     "src/components/PluginCatalog.generated.html": {
       "kind": "generated",
       "fix": "npm run build:plugins",
-      "dest": "0b4407034c8c86bc",
+      "dest": "43265dc97a6e11c2",
       "inputs": {
-        "fixtures/plugin-surfaces.json5": "1ec554898e6f1c4e",
+        "fixtures/plugin-surfaces.json5": "60a5d70a884b5ed5",
         "scripts/build-plugin-catalog.mjs": "68cbdf5069ce0934"
       }
     }

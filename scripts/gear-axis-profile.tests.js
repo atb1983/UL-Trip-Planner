@@ -15,10 +15,12 @@
  *   ▪ `--check` is driven with a synthetic profile, proving the
  *     declared-vs-behaviour disagreement is actually reported (a checker that
  *     never fires is the same null gate as any other);
- *   ▪ and the two defects that are CLAIMS ABOUT CODE — Companion's removed
- *     activity axis, and `all` carrying two labels on one screen — are pinned
- *     against the panel source, so fixing either one has to come back here and
- *     update §14 rather than silently leaving the spec lying.
+ *   ▪ and the two defects that were CLAIMS ABOUT CODE — Companion's removed
+ *     activity axis (D2 here, D1 in the doc), and `all` carrying two labels on
+ *     one screen (D3 here, D2 in the doc) — are pinned against the panel source
+ *     as FIXED, including the retirement of `_categoryHasActivities` itself and
+ *     the engine profile the replacement reads. Undoing either fix fails here,
+ *     so it cannot happen without the spec being revisited.
  *
  * Run:    node scripts/gear-axis-profile.tests.js
  */
@@ -169,13 +171,40 @@ async function runTests() {
       'the day kitchen declares no activity axis at all — the trim is the shape\u2019s alone');
   });
 
-  await tester.group('\u00a714.3 D2 holds and D3 is fixed \u2014 both pinned against the panel source', (t) => {
+  await tester.group('\u00a714.3 D2 is FIXED and D3 is fixed \u2014 both pinned against the panel source', (t) => {
     const src = fs.readFileSync(PANEL, 'utf8');
-    // D2 \u2014 STILL OPEN: the gate that removes Companion's live axis.
-    t.assert(/return catKey !== 'Companion' && catKey !== 'Sleep';/.test(src),
-      "D2 still holds: _categoryHasActivities removes Companion's activity axis");
-    t.assert(!/function _categoryHasActivities[\s\S]{0,200}isKit/.test(src),
-      'D2 is not yet derived from the profile (so \u00a714 is still open, not stale)');
+    // D2 \u2014 FIXED: the activity axis is the ENGINE's answer, and the panel keeps
+    // no list. Three halves, because "Companion got its picker back" can be true
+    // of a fourth hand-kept list that happens to answer correctly today: the old
+    // list has to be GONE, the function that held it DELETED (§14.4 retires
+    // `_categoryHasActivities` itself, not only its contents), and the gate has
+    // to READ the profile.
+    t.assert(!/catKey !== 'Companion' && catKey !== 'Sleep'/.test(src),
+      'D2 fixed: the hand-kept "no activity axis" list is gone from the panel');
+    t.assert(!/function _categoryHasActivities/.test(src),
+      'D2 fixed: `_categoryHasActivities` itself is deleted (\u00a714.4 retires it, not just its list)');
+    // The gate's own body, sliced so the pins below cannot be satisfied by a
+    // comment or by a neighbour that happens to mention the same names.
+    const gateFn = (src.match(/function _catHasActivityAxis[\s\S]*?\n  \}/) || [''])[0];
+    t.assert(/categoryAxisProfile\(cat\)[\s\S]*?actVaries/.test(gateFn),
+      'D2 fixed: the gate reads the engine profile\u2019s `actVaries`');
+    t.assert(gateFn.length > 80 && !/isKit/.test(gateFn),
+      'D2 fixed: and it is NOT derived from `isKit` \u2014 that is the parity gate\u2019s projection contract, not a rendering switch (\u00a714.4)');
+    const calls = (src.match(/_catHasActivityAxis\(/g) || []).length;
+    t.assert(calls >= 10,
+      'D2 fixed: every call site reads the one gate (found ' + calls + ', expected \u2265 10)');
+    // The engine half, so the gate has something to read, and the answer that
+    // makes D2 a fix rather than a rename: Companion yes, Sleep and Essentials no.
+    t.assert(typeof GearKit.categoryAxisProfile === 'function'
+      && GearKit.categoryAxisProfile('Companion').actVaries === true
+      && GearKit.categoryAxisProfile('Sleep').actVaries === false
+      && GearKit.categoryAxisProfile('Essentials').actVaries === false,
+      'D2 fixed: GearKit.categoryAxisProfile answers per category (Companion yes, Sleep/Essentials no)');
+    // And ONE owner: this script renders that profile rather than keeping the
+    // second reading of it that let the panel and the table disagree.
+    const scriptSrc = fs.readFileSync(path.join(ROOT, 'scripts/gear-axis-profile.mjs'), 'utf8');
+    t.assert(/return GK\.categoryAxisProfile\(catKey\);/.test(scriptSrc) && !/const planSig = /.test(scriptSrc),
+      '\u00a714.4: the script renders the engine profile instead of deriving a second copy of it');
     // D3 \u2014 FIXED: one state, ONE label. The two hand-computed `actLabel`s are
     // gone and a single `_activeActLabel()` owns it, so the simulator pill and
     // the pack summary can no longer disagree about the user's own filter. `all`

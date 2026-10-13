@@ -16,17 +16,22 @@
  *     list silently drops.
  *   • the panel's own `_categoryHasActivities` → Companion and Sleep have no
  *     activity axis. But Companion's SUGGESTIONS do vary by activity, so the
- *     picker it removes is the one that mattered, while it keeps the picker
+ *     picker it removed was the one that mattered, while it kept the picker
  *     for Essentials, where nothing varies.
  *
- * The fix is not a third list. It is ONE profile, and this file derives it.
+ * The fix was not a third list. It is ONE profile, and it now lives in the
+ * engine: `GearKit.categoryAxisProfile(catKey)` (the doc's §14.4), which the
+ * panel's activity gate reads and this file renders. THIS FILE NO LONGER
+ * DERIVES ANYTHING — it kept a second copy of the same reading while the
+ * profile was a spec, which is the drift the profile exists to end.
  *
  * THE POINT OF THE PROFILE: IT NEEDS NO NEW DATA
- * Every field below is already in the engine:
- *   tempTiers / baseLayers / anyOf  ← `LAYER_SETS[cat]`
- *   actVaries                       ← the `act` arrays in `SUGGEST[cat]`
- *   planVariesByTemp / planVariesByWeather ← what `requiredLayersForMode`
- *                                    actually returns across the axes
+ * Every field is already in the engine:
+ *   tempTiers / baseRoles / anyOf  ← `LAYER_SETS[cat]`
+ *   declaresActivityAxis           ← the `act` arrays in `SUGGEST[cat]`
+ *   planVariesByTemp / weatherVaries / suggestionsVaryByActivity
+ *                                  ← what the engine actually returns across
+ *                                    the axes
  * So this is a presentation unification, not a data migration: nothing has to
  * be authored for a category, because the engine already knows its shape.
  *
@@ -37,9 +42,8 @@
  * ladder is edited so that its tier stops mattering fails here instead of
  * quietly leaving a stale row in a document.
  *
- * NOT the panel's change: this derives and verifies. The panel reads the
- * profile (from the engine, once implemented) — nothing here is wired into a
- * gate, because the profile is a spec input, not a contract yet.
+ * Its remaining job is the SHAPE axis (§15.2/§15.3), which samples the engine
+ * directly and has no engine-owned home yet.
  *
  * Usage:
  *   node scripts/gear-axis-profile.mjs             # human table
@@ -70,99 +74,25 @@ export const ACTIVITIES = ['any', 'hiking', 'walk', 'running', 'cycling', 'campi
 /** Weather tokens that can move a requirement (the ladder's only weather input). */
 export const WEATHERS = ['dry', 'rain', 'snow', 'wind'];
 
-/** A human name for a temperature tier, for the doc table. */
-function tierTrigger(tier) {
-  const at = Number(tier.at);
-  if (!isFinite(at)) return '?';
-  if (at <= 0) return '≤ 0 °C';
-  return '≤ ' + at + ' °C';
-}
-
 /**
- * ONE profile for one category, derived from the engine.
+ * ONE profile for one category — THE ENGINE'S OWN (`GearKit.categoryAxisProfile`,
+ * the doc's §14.4). This file renders it; it does not derive it.
  *
  * static fields  — what the tables DECLARE
- *   baseLayers, tempTiers, tierTriggers, tierAdds, anyOf, actVariedRows
- * dynamic fields — what the engine DOES
- *   planVariesByTemp, planVariesByWeather, suggestionsVaryByActivity
+ *   baseRoles, tempTiers, tierTriggers, tierAdds, anyOf, actVariedRows
+ * measured fields — what the engine DOES
+ *   planVariesByTemp, weatherVaries, suggestionsVaryByActivity, actVaries
+ *
+ * The engine's table is read FOR the doc's table, so §14.2 cannot describe a
+ * different set of axes than the panel renders: both call one function. The
+ * wrapper adds nothing — it is the engine's profile, resolved through the `GK`
+ * the caller handed us.
  */
 export function categoryAxisProfile(GK, catKey) {
-  const spec = GK.LAYER_SETS[catKey] || { base: [], tiers: [], anyOf: [] };
-  const tiers = spec.tiers || [];
-
-  // ── static: the declared activity axis of the category's catalog rows ──
-  const rows = GK.SUGGEST[catKey] || [];
-  // A row "varies by activity" when it is pinned to specific activities
-  // rather than answering 'any'. A category whose every row is 'any' has no
-  // activity axis from its CATALOG, however many rows it has.
-  const actVariedRows = rows.filter((r) => {
-    const act = Array.isArray(r.act) ? r.act : [];
-    return act.length > 0 && act.indexOf('any') === -1;
-  }).length;
-  // A SHAPE used to be able to condition a role on the activity as well
-  // (`strategyShapePolicy.day` named the activities you cook on), so the
-  // declared axis was the union of the two and the shape half was read off
-  // `cookActivities`. That key is gone: the day kitchen is a plain trim on
-  // EVERY activity, because the trip you cook on is an overnight one and
-  // `overnight` declares no trim at all. The shape half of the union is
-  // therefore removed rather than left in place — a detector for a table key
-  // nothing declares matches nothing, and a check that silently stops
-  // detecting is indistinguishable from a clean result.
-  const declaresActivityAxis = actVariedRows > 0;
-
-  // ── dynamic: the plan across each axis ────────────────────────────────
-  // Sampled per ACTIVITY *and* per SHAPE, for the same reason on both axes: a
-  // plan is only "identical in all 8 bands" with respect to a trip. Sampling
-  // one fixed trip masked a real axis twice. First the activity, because a
-  // band-conditioned role can be triggered by one activity and not another.
-  // Then the SHAPE, which the day kitchen trim now does on every activity:
-  // with `shape` pinned to 'day' this sweep reported "Cook & Hydration
-  // declares 1 temperature tier but the plan is identical in all 8 bands" —
-  // true of a day trip and false of the category, because `winter-fuel` is
-  // still the ≤ 1 °C answer for a night out. A disagreement a shape trim can
-  // produce by itself is a disagreement about the SAMPLING, not the engine.
-  const planSig = (weather, act, shape) => BANDS.map((b) => {
-    const plan = GK.requiredLayersForMode(catKey, b, weather, 'recommended', shape, act);
-    return (plan.req || []).slice().sort().join(',');
-  });
-  const TRIPS = [];
-  for (const shape of SHAPES) for (const act of ACTIVITIES) TRIPS.push({ shape, act });
-  const drySigs = TRIPS.map((tr) => planSig('dry', tr.act, tr.shape));
-  const planVariesByTemp = drySigs.some((sigs) => new Set(sigs).size > 1);
-
-  // A category's weather axis: does ANY band get a different plan when the
-  // weather is not dry? Sampled per band, per activity AND per shape, so a
-  // single rain-only band counts wherever it happens to live.
-  const weatherVaries = WEATHERS.some((w) => w !== 'dry'
-    && TRIPS.some((tr, i) => planSig(w, tr.act, tr.shape).some((sig, bi) => sig !== drySigs[i][bi])));
-
-  // A category's activity axis, measured: do the suggestions differ when the
-  // caller changes ONLY the activity?
-  const suggSigs = ACTIVITIES.map((a) => {
-    let out;
-    try {
-      out = (GK.suggestFor(catKey, 'range12_15', a, 'recommended', 'day', '') || [])
-        .map((r) => r.item ? r.item.name : r.name).join('|');
-    } catch { out = 'ERR'; }
-    return out;
-  });
-  const suggestionsVaryByActivity = new Set(suggSigs).size > 1;
-
-  return {
-    catKey,
-    isKitToday: !!GK.isKit(catKey),
-    baseLayers: (spec.base || []).length,
-    tempTiers: tiers.length,
-    tierTriggers: tiers.map(tierTrigger),
-    tierAdds: tiers.map((t) => (t.add || []).slice().join(' + ')),
-    anyOf: (spec.anyOf || []).length,
-    actVariedRows,
-    declaresActivityAxis,
-    rows: rows.length,
-    planVariesByTemp,
-    weatherVaries,
-    suggestionsVaryByActivity,
-  };
+  if (!GK || typeof GK.categoryAxisProfile !== 'function') {
+    throw new Error('gear-axis-profile: GearKit.categoryAxisProfile is missing — the profile lives in the engine (§14.4), not here.');
+  }
+  return GK.categoryAxisProfile(catKey);
 }
 
 export function axisProfiles(GK) {
@@ -351,8 +281,8 @@ export function profileDisagreements(GK, profiles) {
 
 const COLUMNS = [
   ['Category', (p) => p.catKey],
-  ['`isKit` today', (p) => (p.isKitToday ? 'kit' : 'matrix')],
-  ['Base roles', (p) => p.baseLayers],
+  ['`isKit` today', (p) => (p.isKit ? 'kit' : 'matrix')],
+  ['Base roles', (p) => p.baseRoles],
   ['Temp tiers', (p) => (p.tempTiers ? p.tierTriggers.map((t, i) => `${t} → ${p.tierAdds[i]}`).join('; ') : '—')],
   ['alt group', (p) => (p.anyOf ? `${p.anyOf}` : '—')],
   ['Plan changes with temp', (p) => (p.planVariesByTemp ? '**yes**' : 'no')],
@@ -393,8 +323,8 @@ if (IS_CLI) {
     console.log(renderShapeTrims(shapes));
   } else {
     for (const p of profiles) {
-      console.log('\n' + p.catKey + '  (' + (p.isKitToday ? 'isKit: kit' : 'isKit: matrix') + ')');
-      console.log('  base roles      ' + p.baseLayers + (p.anyOf ? '  (+' + p.anyOf + ' alternative group)' : ''));
+      console.log('\n' + p.catKey + '  (' + (p.isKit ? 'isKit: kit' : 'isKit: matrix') + ')');
+      console.log('  base roles      ' + p.baseRoles + (p.anyOf ? '  (+' + p.anyOf + ' alternative group)' : ''));
       console.log('  temp tiers      ' + (p.tempTiers ? p.tierTriggers.map((t, i) => t + ' → ' + p.tierAdds[i]).join('; ') : 'none'));
       console.log('  plan varies     temp: ' + (p.planVariesByTemp ? 'YES' : 'no')
         + '   weather: ' + (p.weatherVaries ? 'YES' : 'no')
