@@ -144,7 +144,7 @@ Per category the ladder is declarative (`LAYER_SETS`, tiers keyed by band index
 | **Shelter** | `stakes` + **one of** `tent`/`tarp`/`bivy` | +`ground` from 0–2 °C down |
 | **Cook & Hydration** | `stove` `cookware` `filter` `bottle` | +`winter-fuel` from 0–2 °C down |
 | **Essentials** | `nav` `phone` `first` `light` `sun` `repair` | — (a day trip trims `light`, §15.2) |
-| **Companion** | `dog` | +`dog-sleep` from 0–2 °C down |
+| **Companion** | `dog` `dog-sleep` | — (a day trip trims `dog-sleep`, §15.2) |
 
 Shelter/Cook/Essentials/Other are **kit categories**: they render as a single
 checklist card, not a temperature matrix, so a tier crossing in one of them
@@ -292,7 +292,7 @@ apart.
 - **optional** — offered, not required. Badge reads *OPTIONAL — suggested*, ✦
   treatment.
 
-**`optional` has three sources, and they are not the same thing.** The tier is a
+**`optional` has two live sources, and they are not the same thing.** The tier is a
 property of a REQUIREMENT, so anything that puts a role on the `optional` list
 rather than the `req` list lands here:
 
@@ -300,27 +300,27 @@ rather than the `req` list lands here:
 |---|---|---|---|
 | the shape | the ladder's `optional` output | a role the *trip* adds just-in-case | "a night out brings this" |
 | the mode, ADD | `STRATEGY_CATEGORY_POLICY.recommended.addOptionalLayers` + `addOptionalBands` | Recommended only, at the named bands | "real advice at these bands, not a hard requirement" |
-| the mode, DEMOTE | `STRATEGY_CATEGORY_POLICY.ultralight.demoteLayers` | Ultralight only | "a base role this mode still OFFERS, at the lower tier" |
 
-The two mode routes are spelled differently on purpose:
+The mode's one live route:
 
 - **`addOptionalLayers: ['shell']` + `addOptionalBands: ['range15_18','gt18']`** —
   gives the wind-scoped `Packable Windbreaker` row a home in the ladder at the two
   hot bands; the bands keep it from leaking into cold advice where a shell is
   already required. Recommended-only *by construction*, so Ultralight's plan does
   not contain the layer at all — which keeps "ultralight is the floor" true.
-- **`demoteLayers: ['phone']`** — `phone` is a BASE `Essentials` role, so
-  Recommended requires it and Ultralight still OFFERS it as optional. Neither
-  alternative spelling works: `excludeLayers` would delete the role from
-  Ultralight entirely, and a per-mode catalogue `recommended` flag would put the
-  mode vocabulary inside the catalogue, which is what the shared `TIER` table
-  exists to prevent.
 
-**A demotion is a TIER change, never a removal** — the layer moves out of `req`
-and into the SAME `optional` list `addOptionalLayers` feeds, so every consumer
-reads one answer. Pinned in `GearKit.tests.js`: one role, one answer (never both
-`req` and `optional`), every OTHER base role survives the demotion, and the tier
-is mode-scoped not shape-scoped.
+**`demoteLayers` is still a supported mechanism, and no mode declares one.** It
+used to carry `['phone']` on Ultralight, on the theory that a role lowered to
+`optional` is "offered, not required". In practice **no surface paints an OFFER
+inside a required column**, so an Ultralight plan showed no phone at all (user
+report: "I don't see recommended a mobile phone"). A phone is navigation and
+emergency contact on every trip, so `phone` is now REQUIRED in every mode.
+`excludeLayers` was never the answer — it deletes the role outright — and a
+per-mode catalogue `recommended` flag would put the mode vocabulary inside the
+catalogue, which is what the shared `TIER` table exists to prevent. The demotion
+CODE path in `requiredLayersForMode` is untouched; there is simply no declarer.
+Pinned in `GearKit.tests.js` and `GearPackWidget.tests.js`: the phone is Essential
+in every mode, and a role is never both `req` and `optional`.
 
 The catalogue carries a **separate** flag, `recommended: true`, meaning "this is
 THE pick for this band" (the Down Jacket is the only `static` below 3 °C) — not
@@ -384,8 +384,8 @@ required layers nor the catalog at any band.
 |---|---|---|
 | `rain.advisoryMinPercent` (20%) | ladder | adds `shell` at any band |
 | `wind.advisoryMinKmh` (15) | ladder | adds `shell` at any band, hot ones included |
-| `rain.criticalMinPercent` (40%) | **catalog** | promotes the shell answer to the **Full Technical Shell**; required roles unchanged |
-| `wind.criticalMinKmh` (30) | **catalog** | same promotion (`wind.advisory.shell`'s `pickNameBy`) |
+| `rain.criticalMinPercent` (40%) | **catalog** | promotes the shell answer to the **Full Technical Shell**, and the `bottom` / `shoes` answers to their storm rows; required roles unchanged |
+| `wind.criticalMinKmh` (30) | **catalog** | same promotion (`wind.advisory.shell`'s `pickNameBy`, and the storm bottom/footwear rows, which carry both tokens) |
 | `thermal.hotTempC` (30 °C) | advisory | nothing — heat is already covered by the band |
 | `thermal.advisoryLowFeelC` (10 °C) | advisory | lighter end of the cold advice; the ladder bands the RAW temperature |
 | `thermal.criticalLowFeelC` (0 °C) | advisory | heavier end (Down over Fleece); no required role moves |
@@ -402,6 +402,41 @@ Shell, offered once critical) and `replaceOnSevere` (the Rain Shell and the
 Windbreaker, retired once critical). The deep-cold **Softshell carries neither**:
 it is its own bands' must-have, and a storm must not trade a wrong pick for no
 pick.
+
+**Critical severity re-answers `bottom` and `shoes` too.** A storm used to change
+one answer — the jacket — while a wet trip kept its mild-band trousers and its
+trail shoes, because `rain` forces the shell through the *ladder* (advisory rain
+already does) and nothing reached the other two roles. They now carry the same
+pair of flags as the shell: `replaceOnSevere` on the ordinary rows of the foot
+sports (`Insulated Pants`, `Softshell Pants`, `Trail Pants / Shorts`, the two
+running pairs, `Trail Running Shoes`, `Light Running Shoes`, `Trail Sandals`),
+and `severeOnly` storm rows to replace them — `Storm Pants` / `Storm Boots`, with
+lighter `UL Storm Pants` / `UL Storm Boots` for Ultralight. Three properties of
+that pair are decisions, not accidents:
+
+- **Both weather tokens.** `replaceOnSevere` is keyed on the SEVERITY, not on the
+token, so it retires the ordinary row on critical rain *and* critical wind. A
+storm row scoped to `['rain']` would therefore empty `bottom` and `shoes` — both
+REQUIRED at every band — in a dry gale. That is why the rows carry
+`weather: ['rain', 'wind']`, exactly as `Full Technical Shell` does.
+- **`temp: ['any']`.** `severeOnly` already scopes the row to one severity, and at
+a 30 °C downpour the ordinary shorts are retired just as the 5 °C softshell is, so
+a band list would be a second, invisible gate that empties the hot bands.
+- **No `replaceOnSevere` on the cycling rows.** There is no cycling storm garment
+to answer with, so retiring one would leave a required role with no pick at all —
+the hole `activityCoverageHoles` in `scripts/audit-gear-parity.mjs` sweeps for. A
+wet or windy ride keeps the shoes that fit the pedals; the cycling rain answer is
+its shell row.
+
+The storm rows also avoid the words the fixture's `keywords.rainy` / `keywords.windy`
+sets match on (rain / waterproof / shell, wind / shell). Those sets drive
+`missingAllOf` against the NAMES in a pack, so a row called *Rain Pants* would let
+a pair of trousers satisfy the rain-gear rule and silently retire the
+`rain.critical.shell` advice. The heavy row is deliberately un-gated by mode (a
+`strategies` list is an equality filter on the mode string, so gating the only
+answer a required role has would empty the column for a mode-less caller); the UL
+row is `strategies: ['ultralight']`, and Ultralight's pick policy then prefers it
+because it is the lighter of the two.
 
 **A bare token carries no magnitude**, so the simulator's `rain` is always
 `advisory` — severe gear is offered, never forced. The simulator's severity picks
@@ -782,10 +817,11 @@ nothing here is a roadmap item.
 
 ## 14. The per-category axis profile (spec — not yet implemented)
 
-> **Status: awaiting sign-off.** Nothing in this section ships as written. The
-> table is measured (`node scripts/gear-axis-profile.mjs`), every defect below is
-> read out of the source, and the open decisions in §14.6 need answers before the
-> panel is touched.
+> **Status: partly shipped, awaiting sign-off on the rest.** The axis profile
+> itself is still a spec — the open decisions in §14.6 need answers before the
+> panel is reworked — but §14.3's D2 (one state, two labels) is **fixed and
+> pinned**. The table is measured (`node scripts/gear-axis-profile.mjs`) and every
+> remaining defect below is read out of the source.
 
 ### 14.1 Why: two hand-kept lists, and both are wrong
 
@@ -813,7 +849,7 @@ authored data** for any category:
 | Shelter | kit | 1 | ≤ 1 °C → ground | 1 | **yes** | no | no |
 | Cook & Hydration | kit | 4 | ≤ 1 °C → winter-fuel | — | **yes** | no | no |
 | Essentials | kit | 6 | — | — | no | no | no |
-| Companion | matrix | 1 | ≤ 1 °C → dog-sleep | — | **yes** | no | **yes** |
+| Companion | matrix | 2 | — | — | no | no | **yes** |
 | Other | kit | 1 | — | — | no | no | no |
 
 **The static/dynamic agreement is the contract.** `--check` derives every axis
@@ -821,7 +857,7 @@ twice — read off the declared tables, and measured by calling the engine — a
 exits 1 if they disagree. That is what makes this table checkable rather than a
 claim.
 
-### 14.3 The three open defects, with evidence
+### 14.3 The defects, with evidence (D2 fixed)
 
 **D1 — the activity picker removed is the one that mattered.** Measured:
 Companion has **3 of 6** catalogue rows pinned to specific activities and its
@@ -829,15 +865,16 @@ suggestions *do* vary (`actVaries: yes`); Sleep's do not, and Essentials' do not
 despite the picker being kept. So the current gate removes a live axis and
 preserves a dead one.
 
-**D2 — one state, two labels, same screen.** `actLabel` is computed twice from
-the same `_activeAct`:
-- the simulator pill (`:4004`) → `_activeAct === 'all' ? 'All Activities' : …`
-- the pack summary / coverage bar (`:5395`) → `_activeAct === 'all' ? 'Hiking' : …`
-
-With `all` selected — the default, and what a category change leaves behind — the
-pill reads "All Activities" while the summary beside it reads "Hiking". One of
-those is a lie about the user's own filter, and it is the honest-looking one that
-is wrong (`all` means every activity).
+**D2 — one state, two labels, same screen. FIXED.** `actLabel` was computed
+twice from the same `_activeAct`: the simulator pill said "All Activities" for
+`all` while the pack summary badge beside it said "Hiking". One of those is a lie
+about the user's own filter, and it was the concrete-looking one — `all` means
+every activity. One `_activeActLabel()` now owns the label and both consumers
+read it, so `all` reads "All Activities" on both surfaces; a build with the
+activities plugin off reads "Any Activity", the same pseudo-activity
+`_activityAxis` answers with. Pinned in `scripts/gear-axis-profile.tests.js` (the
+`D3 fixed:` assertions — that file numbers the two-label defect D3 while this doc
+numbers it D2). `panel.gearOptimizer.hiking` is no longer read by any site.
 
 **D3 — `day` is the no-information default, not a user assertion.**
 `_simShape()` returns `day` whenever the simulator is **off**, and `_tripStyle()`
@@ -874,8 +911,9 @@ switch, and the deletion of `_categoryHasActivities`.
   carried"). Shelter and Cook keep their tier line instead of being flattened.
 - **The rail states the profile** (a `2 tiers` / `1 tier` / `any` marker) so the
   simplification is a declared property, not a surprise found after clicking.
-- **The simulator stops lying**: one `actLabel` for one `_activeAct`, and for a
-  category with no activity axis the pill *says* so.
+- **The simulator stops lying**: one `actLabel` for one `_activeAct` —
+  **shipped (§14.3 D2)**. Still to do is making the pill *say so* for a category
+  with no activity axis.
 - **Companion gets its activity picker back**; Sleep keeps the flat treatment.
 
 ### 14.6 Open decisions on the profile work
@@ -954,7 +992,7 @@ layer), and a `multi` that stopped at `normTripShape` would silently lose both.
 | Category | day: in shape? | overnight: in shape? | day: required (Recommended) | overnight: required (Recommended) |
 | --- | --- | --- | --- | --- |
 | Clothing | yes | yes | active, bottom, shoes, socks, acc | active, bottom, shoes, socks, acc, static |
-| Companion | yes | yes | dog | dog |
+| Companion | yes | yes | dog | dog, dog-sleep |
 | Sleep | **no** | yes | — | pad, bag, top, bottom, acc |
 | Shelter | **no** | yes | — | stakes, ground |
 | Cook & Hydration | yes | yes | filter, bottle | stove, cookware, filter, bottle |
@@ -1053,7 +1091,6 @@ Reachability per activity — the number that tells a trim from a deletion, and
 uniform across every activity, which is what "the shape decides" looks like:
 
 day:
-  Ultralight drops [Essentials] → nav,first,sun,repair
   kitchen by activity (stove / winter fuel):
     any      —      —            —         filter  bottle
     hiking   —      —            —         filter  bottle
@@ -1070,7 +1107,6 @@ overnight:
   Ultralight drops [Sleep] → pad,bag
   Ultralight drops [Shelter] → stakes
   Ultralight drops [Cook & Hydration] → cookware,filter,bottle
-  Ultralight drops [Essentials] → nav,first,light,sun,repair
   kitchen by activity (stove / winter fuel):
     any      stove  winter fuel  cookware  filter  bottle
     hiking   stove  winter fuel  cookware  filter  bottle

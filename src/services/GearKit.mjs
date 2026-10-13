@@ -1134,6 +1134,29 @@ function layerFor(item, catKey) {
   return classifierLayer(catKey, token, name) || 'Other';
 }
 
+// SUN-ONLY OWNED GEAR — the owned half of the catalog's `sunOnly` gate.
+//
+// A pair of sunglasses is the ONE accessory the engine gates on the sun
+// condition: the catalog row carries `sunOnly: true` and `suggestFor` drops it
+// unless the trip STATES a UV index at or above the engine threshold (see
+// `sunProtectionFires`). An item the user OWNS carries no such flag, and its
+// classifier layer is the always-required `acc` — so without this predicate the
+// closet quietly out-voted the forecast, and a cold, clear-sky trip with no
+// stated UV was still told to pack sunglasses because the user's own pair
+// filled the required accessory role (user report: "the app is still
+// recommending me sunglasses"). `isSunOnlyItem` is the name rule both halves
+// read, so the catalog gate and the owned gate cannot drift apart.
+//
+// Deliberately NOT the `eyewear` role's own tokens ('goggles', 'eye
+// protection', 'glacier glasses'): those ARE classified `eyewear`, and an
+// eyewear role is only ever required while the sun fires (the ladder adds it),
+// so they need no second gate. This predicate exists precisely for the
+// sunglasses an owner files as an ordinary accessory.
+function isSunOnlyItem(item) {
+  var n = String((item && item.name) || '').toLowerCase();
+  return n.indexOf('sunglass') !== -1 || n.indexOf('shades') !== -1;
+}
+
 // ═══ Coverage model — essential layers per category × band ═══════════════
 // The optimizer's matrix and the pack's missing-mandatory list both derive
 // from this: base layers are always required; tiers add more as it gets
@@ -1168,7 +1191,16 @@ var LAYER_SETS = {
       { at: 1, add: ['shell', 'static'] }
     ]
   },
-  'Companion': { anyOf: [], base: ['dog'], tiers: [{ at: 1, add: ['dog-sleep'] }] },
+  // `dog-sleep` is a BASE role — a night out needs the pet's bed whether or
+  // not the temperature is freezing (user report: "never recommends a sleep
+  // pad for the dog if overnight"). It used to be a tier at band ≤1
+  // (`{ at: 1, add: ['dog-sleep'] }`), so a mild overnight trip required the
+  // harness, the bowl and the pack and silently dropped the pad — the same
+  // "one trip, two answers" split the human's own Sleep category never had,
+  // because `pad` is a base role there. The DAY shape trims it
+  // (STRATEGY_SHAPE_POLICY.day.Companion), so the only trips that lose it are
+  // the ones with no night in them — a shape that genuinely does not sleep out.
+  'Companion': { anyOf: [], base: ['dog', 'dog-sleep'], tiers: [] },
   'Sleep': {
     anyOf: [],
     base: ['pad', 'bag'],
@@ -1276,23 +1308,15 @@ var STRATEGY_CATEGORY_POLICY = {
       excludeLayers: ['stove', 'winter-fuel'],
       suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
     },
-    // `demoteLayers` — A MODE can lower a base role's TIER without removing it.
-    //
-    // The phone is the case that needed this: it is a base Essentials role, so
-    // Recommended requires it, and an Ultralight plan should still OFFER it —
-    // but as optional, because an Ultralight kit counts every gram and not
-    // everyone carries a phone. `excludeLayers` would have deleted the role from
-    // Ultralight entirely (no phone advice at all) and a per-mode catalogue
-    // `recommended` flag would have put the mode vocabulary inside the catalog,
-    // which is exactly what the shared `TIER` table exists to prevent.
-    //
-    // A demotion is a TIER change, never a removal: the layer moves out of `req`
-    // and into the SAME `optional` list `addOptionalLayers` feeds, so every
-    // consumer reads one answer — "offered, not required" — and the surfaces
-    // that paint both lists keep painting both.
-    'Essentials': {
-      demoteLayers: ['phone']
-    }
+    // The phone USED to be demoted here (`'Essentials': { demoteLayers:
+    // ['phone'] }`), which moved it out of `req` and into `optional` for
+    // Ultralight. The intent was "offered, not required" — but no surface paints
+    // an OFFER inside a required column, so the practical effect was that an
+    // Ultralight plan never showed a phone at all (user report: "I don't see
+    // recommended a mobile phone"). A phone is navigation and emergency contact
+    // on every trip, so it stays REQUIRED in every mode. The `demoteLayers`
+    // mechanism is still supported by `requiredLayersForMode`; no mode declares
+    // one today.
   },
   recommended: {
     'Clothing': {
@@ -2416,21 +2440,41 @@ var SUGGEST = {
     // bottom — insulated deep cold, softshell mild, trail pants warm (foot
     // activities); padded cycling shorts/bibs when mild-hot, tights when cold
     // (cycling)
-    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true },
-    { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    //
+    // `replaceOnSevere` marks the ORDINARY answer of its own bands, and the two
+    // `Storm Pants` rows below are what replaces it once the forecast is
+    // critical — the same pair of flags the `shell` rows above carry, for the
+    // same reason: critical weather is supposed to change what ANSWERS a role,
+    // not only how loudly the trip is warned. BOTTOMS had no storm answer at
+    // all, so a 65% forecast retired nothing and the pack kept its mild-band
+    // softshell over the wet leg — the one layer a hardshell shells the shell
+    // for (user: "recommendations more clever — in rain I want the waterproof
+    // version").
+    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
+    { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
+    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
     // Running's own bottoms. The hiking `Trail Pants / Shorts` row covers two
     // garments and names neither, so a runner was handed hiking shorts; these
     // are the sport's two answers (tights when it is cold, shorts when it is
     // not) and they are what `shoes`/`socks` below are matched against.
-    { name: 'Running Tights',       icon: '👖', layer: 'bottom', wt: '190 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['running'] },
-    { name: 'Running Shorts',       icon: '🩳', layer: 'bottom', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'] },
+    { name: 'Running Tights',       icon: '👖', layer: 'bottom', wt: '190 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['running'], replaceOnSevere: true },
+    { name: 'Running Shorts',       icon: '🩳', layer: 'bottom', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'], replaceOnSevere: true },
+    // The two CYCLING rows carry NO `replaceOnSevere`, and that asymmetry is
+    // the decision rather than an oversight: `replaceOnSevere` is keyed on the
+    // SEVERITY and not on the token, so marking a row retires it at critical
+    // rain AND critical wind — and there is no cycling storm pant to answer
+    // with. Retiring one here would leave a REQUIRED role (`bottom` is a base
+    // role of every band) with no cycling pick at all, which is exactly the
+    // hole `activityCoverageHoles` exists to catch. A cyclist keeps the bottoms
+    // the weather does not change; the cycling RAIN answer is the shell row
+    // below (`Cycling Rain Shell`), which does have a stable answer in every
+    // condition.
     { name: 'Padded Cycling Shorts', icon: '🩳', layer: 'bottom', wt: '230 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Cycling Tights',       icon: '👖', layer: 'bottom', wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], recommended: true },
     // shoes — ALWAYS required: boots/trail runners for the cold/mild bands,
     // sandals for the hot bands. Cycling needs stiff-soled shoes, NOT sandals
     // (user report) — the cycling rows get their own pick at every band.
-    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true },
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
     // Running's own hot-band shoes. Taking `running` off the sandals row (the
     // user's report: no trail sandal for a run) removed running's ONLY answer at
     // 15–18 °C and >18 °C, and `shoes` is required at every band — so a 30 °C run
@@ -2439,14 +2483,16 @@ var SUGGEST = {
     // walking and hiking, where the sandals are the right hot-band answer, and a
     // 520 g trail shoe is not what a runner wears in the heat. A runner still
     // wears SHOES, just lighter ones.
-    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '280 g', temp: ['range15_18', 'gt18'], act: ['running'] },
+    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '280 g', temp: ['range15_18', 'gt18'], act: ['running'], replaceOnSevere: true },
     // Sandals are a WALKING/HIKING choice and are NOT offered to a runner:
     // nothing else in the row was activity-split, so a 30 °C run was handed
     // trail sandals (the user report). The axis already carried every other
     // sport's own answer, so this is the one token that makes the row say what
     // it means. `shoes` is still REQUIRED at every band, so a runner is not left
     // with an empty column — `Trail Running Shoes` answers it.
-    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
+    // Cycling's own shoes carry no `replaceOnSevere` — see the cycling bottoms
+    // above. A wet ride keeps the shoes that fit the pedals.
     { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // socks — ALWAYS required: merino for the cold/mild bands, liner socks
     // for the hot bands (foot activities); cycling socks at every band
@@ -2459,6 +2505,59 @@ var SUGGEST = {
     // inheriting the generic one.
     { name: 'Running Socks',            icon: '🧦', layer: 'socks', wt: '45 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
+    // ═══ THE STORM-GRADE BOTTOM AND FOOTWEAR ════════════════════════════════
+    // `weather: ['rain', 'wind']` on BOTH families, and the WIND half is the
+    // part that is not optional. `replaceOnSevere` above retires the ordinary
+    // row whenever the severity is critical, whatever made it critical — 40%+
+    // rain OR 30+ km/h wind (`weatherSeverity`) — so a storm row scoped to
+    // `['rain']` would leave `bottom` and `shoes` (both REQUIRED at every band)
+    // with no answer at all in a dry gale. That is the same reason the
+    // `Full Technical Shell` row above carries both tokens, and the check that
+    // would have caught the hole is `activityCoverageHoles` in
+    // `scripts/audit-gear-parity.mjs` — it sweeps every activity against every
+    // band, so a column that empties for one sport is a failure, not a taste.
+    //
+    // NAMES: deliberately free of the words the weather fixture's keyword lists
+    // match on (`keywords.rainy` = rain / waterproof / shell, `keywords.windy`
+    // = wind / shell). Those lists drive `missingAllOf` — "add the full
+    // technical shell when the pack carries no rain kit" — and they are matched
+    // against the NAMES in the pack, so calling this row 'Rain Pants' would let a
+    // pair of trousers satisfy the RAIN-SHELL rule and silently retire the
+    // fixture's `rain.critical.shell` advice. "Storm" is the honest word for the
+    // garment at the severity this row is gated to, and it collides with no
+    // keyword: the storm shell advice still fires off its own rule.
+    //
+    // `temp: ['any']` because the row only exists at critical severity. The
+    // band list would be a second, invisible gate on top of `severeOnly`: at a
+    // 30 °C downpour the ordinary row is retired just as it is at 5 °C, so a
+    // band-limited storm pant would empty the hot bands' column instead of
+    // answering them. Rank is unaffected — `pick` prefers a specific row, but
+    // every specific bottom is retired before this one is offered.
+    //
+    // MODE: the heavy row carries NO `strategies` gate, and the UL row is
+    // `strategies: ['ultralight']`. That combination is deliberate. A
+    // `strategies` list is an equality filter on the mode string, so a row
+    // gated to `['recommended']` is invisible to a caller that passes none —
+    // and `suggestFor(cat, band, act)` without a mode is a real call shape (it
+    // is how the tests ask, and how a surface with no mode input reads the
+    // catalog). Gating the ONLY answer a REQUIRED layer has would turn
+    // `bottom`/`shoes` into an empty column at exactly the forecast this row
+    // exists to answer, which is the `Light Rain Shell` lesson verbatim: a
+    // mode-gated answer to a required role is how the ultralight hole appeared.
+    // The un-gated heavy row is therefore the fallback for every mode, and the
+    // UL row is the lighter pick Ultralight's own policy (`pick` prefers the
+    // lightest in that mode) then selects. `act` covers the three foot sports
+    // whose ordinary rows were retired and no others: a cyclist's rows above are
+    // unmarked, so this row has no cycling work to do.
+    //
+    // `severeOnly` is the whole contract in the other direction: the pin in
+    // GearKit.tests.js proves these rows are offered in NO other weather, so a
+    // clear 30 °C day (or the keyword-blind fixtures sweep) never grows a
+    // storm pant it did not ask for.
+    { name: 'Storm Pants',          icon: '👖', layer: 'bottom', wt: '380 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
+    { name: 'UL Storm Pants',       icon: '👖', layer: 'bottom', wt: '150 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
+    { name: 'Storm Boots',          icon: '👟', layer: 'shoes',  wt: '620 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
+    { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
     { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
@@ -2701,7 +2800,17 @@ var SUGGEST = {
     // `sunOnly` gate in `suggestFor`). The ladder pushes `eyewear` into the
     // Essentials requirement set at the same threshold (see
     // `requiredLayersForBand`), so this is the catalog half of that role.
-    { name: 'Sunglasses',        icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
+    //
+    // Named apart from the Clothing accessory's `Sunglasses` row on purpose.
+    // The two rows are the SAME physical item answering two different roles,
+    // and the starter closet is seeded one item per catalog NAME (the importer
+    // upserts on it) — so an identical name would put TWO pairs of sunglasses
+    // in a new user's closet (measured: `Onboarding_Welcome.tests.js`'s
+    // "item names are unique" and "item count equals the gear catalog total"
+    // cannot both hold while the name is shared). This row keeps the
+    // `sunglass` substring so the sun-gated accessory row and this role row
+    // stay recognisably the same item to a reader.
+    { name: 'Sunglasses (Eye Protection)', icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Other': [
     { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },
@@ -2723,6 +2832,10 @@ var GearKit = {
   bandForTemp: bandForTemp,
   tempColorForDisplay: tempColorForDisplay,
   triggerThresholds: triggerThresholds,
+  // The sun-condition rule, exported so a surface can gate OWNED sun-only gear
+  // on the SAME verdict the ladder and the catalog use (see `isSunOnlyItem`) —
+  // a second threshold at the call site is how the two halves drift apart.
+  sunProtectionFires: sunProtectionFires,
   triggerBadges: triggerBadges,
   triggerBadgesHtml: triggerBadgesHtml,
   normWeather: normWeather,
@@ -2778,6 +2891,7 @@ var GearKit = {
   KIT_CATS: KIT_CATS,
   isKit: isKit,
   layerFor: layerFor,
+  isSunOnlyItem: isSunOnlyItem,
   estimatedWeight: estimatedWeight,
   TYPICAL_LAYER_ESTIMATE: TYPICAL_LAYER_ESTIMATE,
   LAYER_CLASSIFIER: LAYER_CLASSIFIER,

@@ -6776,10 +6776,13 @@ async function runTests() {
       'ghost does NOT land in the Clothing group');
   });
 
-  await tester.group('the phone is a recommendation: Essential in Recommended, optional in Ultralight', (t) => {
+  await tester.group('the phone is a recommendation: Essential in every mode', (t) => {
     // The phone is a base Essentials role, so it gap-fills a row like any other
-    // recommendation — and its TIER is the mode-scoped part: Recommended
-    // requires it, Ultralight offers it without requiring it.
+    // recommendation — and it stays REQUIRED in every mode. It USED to be
+    // demoted to optional in Ultralight, but no surface paints an OFFER inside a
+    // required column, so the practical effect was that an Ultralight plan
+    // showed no phone at all (user report: "I don't see recommended a mobile
+    // phone"). Both modes now state it as Essential.
     //
     // Asserted on the REASON, not the badge: both engine tiers paint the same
     // ✨ chip by design (`GearPackRender._recBadge` — "both engine tiers land on
@@ -6820,14 +6823,12 @@ async function runTests() {
       '…and it lives in the Essentials group, beside the map');
 
     const ultralightRow = rowOf(mountIn('ultralight'));
-    t.assert(ultralightRow !== '', 'PRECONDITION: Ultralight still advises a Mobile Phone row');
-    t.assert(!/\bEssential\b/.test(ultralightRow),
-      'Ultralight does NOT state the phone as Essential — the mode demotes the tier (row: '
+    t.assert(ultralightRow !== '', 'PRECONDITION: Ultralight advises a Mobile Phone row');
+    t.assert(/\bEssential\b/.test(ultralightRow),
+      'Ultralight states the phone as Essential too — a base role is not a mode trade (row: '
       + ultralightRow.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) + ')');
-    t.assert(/\bRecommended\b/.test(ultralightRow),
-      '…it states it as Recommended instead');
     // The negative half of the same claim, stated on the OTHER side: the mode
-    // must not have removed the role either, or "optional" would be a euphemism
+    // must not have removed the role either, or the tier would be a euphemism
     // for "gone".
     t.assert(/NOT IN CLOSET|data-gp-missing/.test(ultralightRow),
       'Ultralight still renders the phone as a gap-fill recommendation');

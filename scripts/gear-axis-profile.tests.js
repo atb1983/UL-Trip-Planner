@@ -169,18 +169,24 @@ async function runTests() {
       'the day kitchen declares no activity axis at all — the trim is the shape\u2019s alone');
   });
 
-  await tester.group('§14.3 D2 + D3 are claims about the panel source, pinned', (t) => {
+  await tester.group('\u00a714.3 D2 holds and D3 is fixed \u2014 both pinned against the panel source', (t) => {
     const src = fs.readFileSync(PANEL, 'utf8');
-    // D2: the gate that removes Companion's live axis.
+    // D2 \u2014 STILL OPEN: the gate that removes Companion's live axis.
     t.assert(/return catKey !== 'Companion' && catKey !== 'Sleep';/.test(src),
       "D2 still holds: _categoryHasActivities removes Companion's activity axis");
     t.assert(!/function _categoryHasActivities[\s\S]{0,200}isKit/.test(src),
-      'D2 is not yet derived from the profile (so §14 is still open, not stale)');
-    // D3: one state, two labels.
-    const pill = /var actLabel = _activeAct === 'all' \? _t\('panel\.gearOptimizer\.allActivities'[^\n]*/.test(src);
-    const summary = /var actLabel = _activitiesPluginEnabled\(\)[\s\S]{0,200}panel\.gearOptimizer\.hiking/.test(src);
-    t.assert(pill, 'D3 still holds: the simulator pill labels `all` as All Activities');
-    t.assert(summary, 'D3 still holds: the pack summary labels `all` as Hiking');
+      'D2 is not yet derived from the profile (so \u00a714 is still open, not stale)');
+    // D3 \u2014 FIXED: one state, ONE label. The two hand-computed `actLabel`s are
+    // gone and a single `_activeActLabel()` owns it, so the simulator pill and
+    // the pack summary can no longer disagree about the user's own filter. `all`
+    // reads "All Activities" in both (the summary used to read "Hiking").
+    t.assert(!/var actLabel = _activeAct === 'all'/.test(src)
+      && !/panel\.gearOptimizer\.hiking/.test(src),
+      'D3 fixed: no site hand-computes an `actLabel`, and the summary no longer renames `all` to Hiking');
+    t.assert(/function _activeActLabel\(\)[\s\S]{0,600}?panel\.gearOptimizer\.allActivities[\s\S]{0,200}?_actDisplay\(_activeAct\)/.test(src),
+      'D3 fixed: ONE `_activeActLabel()` owns the label, and `all` reads All Activities');
+    t.assert((src.match(/var actLabel = _activeActLabel\(\);/g) || []).length === 2,
+      'D3 fixed: both consumers (the simulator pill and the pack summary) read the one label');
   });
 
   await tester.group('\u00a715: the day-kitchen trim', (t) => {

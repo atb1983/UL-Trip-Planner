@@ -608,6 +608,26 @@
     return GK ? GK.actDisplay(id) : String(id == null ? '' : id);
   }
 
+  // ONE label for ONE `_activeAct`, and this is the ONLY place it is computed.
+  //
+  // The simulator pill and the pack summary each derived it themselves from the
+  // same state, and disagreed on its most common value: with `all` selected —
+  // the default, and what a category change leaves behind — the pill read "All
+  // Activities" while the summary badge beside it read "Hiking", on the same
+  // screen. One of those is a lie about the user's own filter, and it is the
+  // concrete-looking one: `all` means every activity, so it says so in both
+  // places. (doc §14.3 D2 / `scripts/gear-axis-profile.tests.js` D3.)
+  //
+  // A build with the activities plugin OFF has no activity axis at all, so it
+  // says that instead — the same `Any Activity` pseudo-activity `_activityAxis`
+  // answers with.
+  function _activeActLabel() {
+    if (!_activitiesPluginEnabled()) return _t('panel.gearOptimizer.anyActivity', 'Any Activity');
+    return _activeAct === 'all'
+      ? _t('panel.gearOptimizer.allActivities', 'All Activities')
+      : _actDisplay(_activeAct);
+  }
+
   // The user's custom-activity name, through the ONE owner (js/custom-activity.mjs)
   // via its frozen bridge — this panel is an INLINED include and cannot `import`
   // (PR-SEP-91). Read at CALL TIME.
@@ -1444,6 +1464,20 @@
     var anyOnly = !!opts.anyOnly;
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = opts.pool || _searchFiltered(cat.items);
+    // SUN-ONLY OWNED GEAR — the owned half of the catalog's `sunOnly` gate.
+    // An owned pair of sunglasses classifies into the ALWAYS-required `acc`
+    // role, so without this the closet out-voted the forecast: a cold, clear
+    // trip that states no UV was still told to pack sunglasses (user report:
+    // "the app is still recommending me sunglasses"). GearKit's `suggestFor`
+    // already gates the catalog row; `isSunOnlyItem` is the SAME name rule,
+    // applied here to the owned pool, and `_simUvi` is the same reading this
+    // surface hands the ladder and the catalog — so the two halves cannot
+    // disagree about the same trip.
+    var sunFires = !!(GK && typeof GK.sunProtectionFires === 'function'
+      && GK.sunProtectionFires(_simUvi, null));
+    if (!sunFires && GK && typeof GK.isSunOnlyItem === 'function') {
+      pool = pool.filter(function (it) { return !GK.isSunOnlyItem(it); });
+    }
     // WHAT THE SCENARIO ASKS FOR — decided before any gear is looked at, so
     // it can scope what kind of help a cell is even allowed to offer. Weather
     // is folded into this spec (rain/snow force the shell, wind forces it at
@@ -2942,6 +2976,14 @@
       if (layer !== shelterSystem) return null;
     }
 
+    // SUN-ONLY OWNED GEAR — the same owned half of GearKit's `sunOnly` gate the
+    // matrix cells apply (see `_resolveCell`): an owned pair of sunglasses must
+    // not fill the always-required accessory role on a trip that states no UV.
+    var sunFires = !!(GK && typeof GK.sunProtectionFires === 'function'
+      && GK.sunProtectionFires(_simUvi, null));
+    if (!sunFires && GK && typeof GK.isSunOnlyItem === 'function') {
+      pool = pool.filter(function (it) { return !GK.isSunOnlyItem(it); });
+    }
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
     // OWNED gear is trimmed by the trip's shape too, and this is the seam that
@@ -4094,7 +4136,7 @@
     var pillStyleIco = styleIcons[_simTripStyle] || '⛺';
     var pillStyleVal = styleLabels[_simTripStyle] || 'Overnight';
 
-    var actLabel = _activeAct === 'all' ? _t('panel.gearOptimizer.allActivities', 'All Activities') : _actDisplay(_activeAct);
+    var actLabel = _activeActLabel();
     var actIcon = ACT_BASE_ICONS[_activeAct] || '🏃';
     var tempDesc = _simTemp <= 0 ? _t('panel.gearOptimizer.freezing', 'Freezing') : _simTemp <= 8 ? _t('panel.gearOptimizer.chilly', 'Chilly') : _simTemp <= 15 ? _t('panel.gearOptimizer.mild', 'Mild') : _t('panel.gearOptimizer.warm', 'Warm');
 
@@ -5510,9 +5552,10 @@
     var strategyModeFallback = _mode === 'manual' ? 'Manual' : _mode === 'recommended' ? 'Recommended' : 'Ultralight';
     var strategyLabel = _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}')
       .replace('{mode}', _t(strategyModeKey, strategyModeFallback));
-    var actLabel = _activitiesPluginEnabled()
-      ? (_activeAct === 'all' ? _t('panel.gearOptimizer.hiking', 'Hiking') : _actDisplay(_activeAct))
-      : _t('panel.gearOptimizer.anyActivity', 'Any Activity');
+    // The SAME label the simulator pill states — one owner, two consumers (see
+    // `_activeActLabel`). This badge used to hand-roll its own and call `all`
+    // "Hiking".
+    var actLabel = _activeActLabel();
     var model = _packSummaryModel();
     var packedWt = model.packedWt;
     var wornWt = model.wornWt;
