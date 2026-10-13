@@ -7339,14 +7339,38 @@ function atHydrateStepper(canvas) {
   // the hint and "Insights & Warnings" in its aria-label — four words for one
   // destination in one banner, so nothing told the user whether the step, the
   // button and the panel were one thing or three. `at.roadmap.*` carries them.
+  // The three roadmap steps ARE the journey band's last three stages, so their
+  // NAMES come from the band (TripPrepSteps.stepFor) rather than from English
+  // literals typed in here. They used to be literals, untranslated while the
+  // band beside them was fully keyed — which is how the two rows came to name
+  // the same moment differently ("Depart" here, "On Trail" there) and why ES
+  // readers saw an English roadmap. `stageLabel` also carries the i18n key so
+  // the node is TRANSLATED, not just English-by-default: the template's static
+  // text is only the pre-boot fallback.
+  var _bandSteps = (typeof window !== 'undefined' && window.TripPrepSteps
+    && typeof window.TripPrepSteps.stepFor === 'function') ? window.TripPrepSteps : null;
+  // The TEXT is resolved through `_atT`, the same translator every other string
+  // on this card already uses. Stamping data-i18n alone was not enough: the
+  // walker had already run before hydration, so writing `def.label` put the
+  // English literal back over the translated text and the roadmap stayed
+  // English in ES — which is the bug this replaced. Resolving here means the
+  // node never holds an untranslated string in the first place.
+  var stageLabel = function (key, fallback) {
+    var st = _bandSteps && _bandSteps.stepFor(key);
+    if (!st) return { label: fallback, i18nKey: '' };
+    return { label: _atT(st.i18n, st.label), i18nKey: st.i18n };
+  };
+  var briefName = stageLabel('brief', 'Brief');
+  var ontrailName = stageLabel('ontrail', 'On Trail');
+  var wrapName = stageLabel('wrap', 'Wrap');
   var phaseDefs = [
-    { key: 'weather', label: 'Brief', icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
+    { key: 'weather', label: briefName.label, i18nKey: briefName.i18nKey, icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
       state: state === 'pre-deploy' ? (redPending ? _atT('at.roadmap.reviewAdvisories', 'Review advisories') : (forecastPending ? (yellowOnly ? cautionLabel : _atT('at.roadmap.confirmForecast', 'Confirm forecast')) : (gearStepActive ? _atT('at.roadmap.reviewGear', 'Review gear pack') : _atT('at.roadmap.readyToStart', 'Ready to start')))) : _atT('at.roadmap.briefComplete', 'Brief complete ✓'),
       cls: state === 'pre-deploy' ? 'active' : 'done' },
-    { key: 'ontrail', label: 'On Trail', icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
+    { key: 'ontrail', label: ontrailName.label, i18nKey: ontrailName.i18nKey, icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
       state: state === 'active' ? _atT('at.roadmap.inProgress', 'In progress') : (state === 'complete' ? _atT('at.roadmap.tripComplete', 'Trip complete ✓') : _atT('at.roadmap.locked', 'Locked')),
       cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
-    { key: 'summary', label: 'Wrap', icon: '🏁', title: _atT('at.roadmap.wrapTitle', 'Wrap — review the trip, journal, and gear audit'),
+    { key: 'summary', label: wrapName.label, i18nKey: wrapName.i18nKey, icon: '🏁', title: _atT('at.roadmap.wrapTitle', 'Wrap — review the trip, journal, and gear audit'),
       state: summaryLine,
       // The visible line may say where the trip ends; the accessible name keeps
       // the real roadmap state (and appends the destination when the two differ).
@@ -7401,7 +7425,15 @@ function atHydrateStepper(canvas) {
     var icon = rm.querySelector('.ha-si');
     if (icon) icon.textContent = def.icon;
     var label = rm.querySelector('.ha-sl');
-    if (label) label.textContent = def.label;
+    if (label) {
+      label.textContent = def.label;
+      // The i18n walker keys off data-i18n, so stamping it HERE is what makes
+      // the roadmap translate: the template's static text is the pre-boot
+      // fallback, and this hydration would otherwise overwrite a translated one
+      // with the English default on every sync.
+      if (def.i18nKey && typeof label.setAttribute === 'function') label.setAttribute('data-i18n', def.i18nKey);
+      else if (typeof label.removeAttribute === 'function') label.removeAttribute('data-i18n');
+    }
     atSetBind(canvas, 'rm-step-state-' + def.key, def.state);
     var chip = rm.querySelector('.ha-ss');
     if (chip && def.cls !== 'active' && chip.classList && chip.classList.contains('rm-pop')) chip.classList.remove('rm-pop');

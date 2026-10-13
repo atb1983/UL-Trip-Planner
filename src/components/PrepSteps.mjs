@@ -109,6 +109,20 @@
   }
 
   /**
+   * One stage by key — `{ key, num, i18n, label }` — or null.
+   *
+   * Published so a surface that shows the trip's stages in ANOTHER shape reads
+   * the names from here rather than retyping them. The Active Trip's roadmap
+   * (Brief → On Trail → Wrap) is the band's own last three stages; it used to
+   * carry its own English literals, untranslated, which is how "Depart" and
+   * "On Trail" came to name the same moment two ways on one screen.
+   */
+  function stepFor(key) {
+    var at = stageIndex(key);
+    return at === -1 ? null : STEPS[at];
+  }
+
+  /**
    * The stage a trip in `tripState` is at. An unknown state falls back to what
    * `pre-deploy` gives, because "still preparing" is the honest reading of a
    * state nobody recognises \u2014 and claiming a LATER stage for an unknown state
@@ -205,6 +219,7 @@
     TRIP_STATE_STAGES: TRIP_STATE_STAGES,
     stageForTripState: stageForTripState,
     stageIndex: stageIndex,
+    stepFor: stepFor,
     html: html,
     setStage: setStage
   };
