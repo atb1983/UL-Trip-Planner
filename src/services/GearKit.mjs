@@ -1935,8 +1935,8 @@ function weatherKey(weather) {
     // The UV index is part of a structured forecast too, and it selects a
     // catalog row (the eye-protection entry — see `sunOnly` in `suggestFor`),
     // so a key that dropped it would hand a UVI-8 trip the UVI-2 catalog.
-    var uv = weather.uvi != null && weather.uvi !== '' ? weather.uvi : null;
-    return '{' + String(rain) + ',' + String(wind) + (uv == null ? '' : ',' + String(uv)) + '}';
+    var uv = weather.uvi != null && weather.uvi !== '' ? String(weather.uvi) : null;
+    return '{' + String(rain) + ',' + String(wind) + (uv == null ? '' : ',' + uv) + '}';
   }
   return String(weather);
 }
@@ -2695,7 +2695,13 @@ var SUGGEST = {
     // and `eyewear` is a LADDER-fed role (see requiredLayersForBand) — it is
     // offered exactly while the trip's forecast states a sun-protection UV
     // index, so a mild trip is not advised to pack sunglasses.
-    { name: 'Sunscreen',        icon: '🧴', layer: 'sun',     wt: '50 g', temp: ['any'], act: ['any'] }
+    { name: 'Sunscreen',        icon: '🧴', layer: 'sun',     wt: '50 g', temp: ['any'], act: ['any'] },
+    // Eye protection for high-UV days — offered only when the forecast STATES
+    // a UV index at or above the engine's sun-protection threshold (see the
+    // `sunOnly` gate in `suggestFor`). The ladder pushes `eyewear` into the
+    // Essentials requirement set at the same threshold (see
+    // `requiredLayersForBand`), so this is the catalog half of that role.
+    { name: 'Sunglasses',        icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Other': [
     { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },

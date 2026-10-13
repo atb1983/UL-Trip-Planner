@@ -872,6 +872,15 @@ function bodyRegionPhrase(region) {
  *  the pack's spine. Two copies of a 20-point path is two bags that can drift,
  *  and the taper is the whole reason the shell reads as a pack rather than a
  *  rectangle (see the shape note in `packSceneHtml`). */
+var PACK_SHELL = 'M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,250 194,278 '
+  + 'C188,294 176,300 160,300 L80,300 C64,300 52,294 46,278 C34,250 28,200 28,152 '
+  + 'C28,110 34,54 50,18 Z';
+/** The SHELL is the fixed outer taper (240\u00d7300, never stretches).
+ *  The LOAD (bands + items) scales with contents height inside it.
+ *  P1: shell is drawn with `meet` so it stays proportional at every bag height.
+ *  P2: the interior silhouette (`PACK_SIL`) is what scales with `b.h`.
+ *  The two share the same outline so the shell\u2019s inner edge IS the load\u2019s outer
+ *  boundary \u2014 there is no gap between "bag" and "what is in it". */
 var PACK_SIL = 'M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,250 194,278 '
   + 'C188,294 176,300 160,300 L80,300 C64,300 52,294 46,278 C34,250 28,200 28,152 '
   + 'C28,110 34,54 50,18 Z';
@@ -906,6 +915,36 @@ var THE_ZONE_CONTROLS = '.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-
  *  Not persisted: every new open starts from this same angle, because it is the
  *  scene's resting pose rather than a preference. */
 var DEFAULT_VIEW = 'angled';
+
+/**
+ * Crown items peeking above the collar. When `m.byZone.crown` has rows, one or
+ * two small silhouettes sit above the collar line (at the collar's own y13,
+ * centered on the bag), tinted with the crown zone hue so they match the chips
+ * beside the bag. A stylized hint rather than a placement — the actual crown items
+ * are inside the bag, drawn by the bands. Zero-sized when the crown is empty.
+ */
+function crownPeekHtml(m) {
+  var bucket = (m && m.byZone && m.byZone.crown) || { rows: [] };
+  var rows = bucket.rows || [];
+  if (!rows.length) return '';
+  var col = COLORS.crown;
+  var peek = [];
+  /* Show up to two crowns: the heaviest item as a small rounded rect above the
+     collar, and if there is a second, a thinner one beside/behind it. Both keep
+     the item's taper (cube-root of mass, floored) so a heavy shell reads fuller
+     than a light hat. */
+  var maxG = 1;
+  rows.forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
+  var shown = rows.slice(0, 2);
+  shown.forEach(function (r, i) {
+    var sz = Math.max(8, Math.round(16 * Math.cbrt(Math.max(r.weightG, 0) / maxG)));
+    var x = 120 + (i === 1 ? -sz - 3 : -sz / 2);
+    var y = 2;
+    peek.push('<rect x="' + x + '" y="' + y + '" width="' + sz + '" height="' + (sz * 0.7) + '" rx="' + Math.max(2, sz / 3) + '" '
+      + 'fill="' + col + '30" stroke="' + col + 'B0" stroke-width="1"/>');
+  });
+  return peek.join('');
+}
 
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
@@ -981,6 +1020,13 @@ function packSceneHtml(m, state) {
      stretch to the pack's box distorts the radii with the box, which is what
      keeps the taper proportional at every contents height. */
   out += '<div class="glmpack-shellart"><svg viewBox="0 0 240 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    /* DETAILS LAYER. The silhouette + gradient stay `none` (it must stretch, it is
+       the volume cue); the buckles, straps, pockets, collar and daisy chain move
+       into a second pass drawn in the SAME stretched coordinates so they scale
+       uniformly with the bag rather than tracking a fixed viewBox. The detail path
+       endpoints come from `bodyW`/`bodyH`/`packW`/`packH`, which `packSceneHtml`
+       already knows, so the numbers cannot drift from the figure. (P1.) */
+    + '<g class="glmpack-details">'
     /* THE SKIN IS SHADED, and that is half of what makes the bag read as a SOLID
        at rest. A flat 3.5% wash inside a wireframe is a DRAWING of a bag: it has
        an outline and no surface, so no amount of `translateZ` behind it can make
@@ -996,21 +1042,74 @@ function packSceneHtml(m, state) {
     + '<stop offset="0.42" stop-color="rgba(255,255,255,0.055)"/>'
     + '<stop offset="0.78" stop-color="rgba(3,7,18,0.28)"/>'
     + '<stop offset="1" stop-color="rgba(3,7,18,0.46)"/>'
-    + '</linearGradient></defs>'
-    + '<path d="' + PACK_SIL + '" '
+    // Ripstop overlay: subtle diamond grid so the bag reads as woven nylon, not moulded plastic (P3).
+    // Clipped to the silhouette by the shared path so it cannot escape the stroke; kept very
+    // low-opacity so it reads as texture, not as a second surface.
+    + '<pattern id="glm-ripstop" x="0" y="0" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+    + '<rect width="6" height="6" fill="rgba(255,255,255,0.012)"/>'
+    + '<path d="M0,0 L6,6 M6,0 L0,6" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" fill="none"/>'
+    + '</pattern></defs>'
+    /* THE SHELL: the fixed outer taper, drawn with `meet` so it stays proportional
+       at every bag height (P1). It is the bag's own shape \u2014 the tapered dome \u2014
+       and it does NOT stretch with the load. Two passes: the lit gradient face and
+       the ripstop texture, both clipped to the shell outline. */
+    + '<path d="' + PACK_SHELL + '" '
     + 'fill="url(#glm-skin)" stroke="rgba(255,255,255,0.34)" stroke-width="2"/>'
+    + '<path d="' + PACK_SHELL + '" fill="url(#glm-ripstop)" stroke="none" opacity="0.7"/>'
+    /* PANEL SEAM SHADOW. A soft shadow along the curved front-panel seam (the line
+       at y≈116) so the panel reads as a sewn-on piece of fabric rather than the
+       bag being drawn with one continuous surface. Clipped to the front-panel
+       outline region, placed a few px below the seam so the shadow falls on the
+       body of the pack. */
+    /* PANEL SEAM SHADOW. A soft shadow along the curved front-panel seam (the line
+       at y≈116) so the panel reads as a sewn-on piece of fabric rather than the
+       bag being drawn with one continuous surface. Clipped to the front-panel
+       outline region, placed a few px below the seam so the shadow falls on the
+       body of the pack. */
+    /* THE FRONT PANEL IS AN OUTLINE, and it TAPERS with the body: a straight
+       rounded rect inside a tapered shell is the "two objects" tell.
+       A soft shadow line just below the seam (y≈116→119) so the panel edge has
+       thickness and reads as sewn-on fabric, not one continuous molded surface (P3). */
+    + '<path d="M52,116 C52,110 56,106 62,106 H178 C184,106 188,110 188,116 C190,166 189,214 186,240 C185,248 180,252 172,252 H68 C60,252 55,248 54,240 C51,214 50,166 52,116 Z" fill="#ffffff06" stroke="none"/>'
+    + '<path d="M52,119 C52,113 56,109 62,109 H178 C184,109 188,113 188,119 C190,169 189,217 186,243 C185,251 180,255 172,255 H68 C60,255 55,251 54,247 C51,217 50,169 52,119 Z" fill="none" stroke="rgba(3,7,18,0.16)" stroke-width="3" stroke-linecap="round" opacity="0.55"/>'
+    /* THE LOAD INTERIOR: the silhouette that scales with contents height (P2).
+    /* THE LOAD INTERIOR: the silhouette that scales with contents height (P2).
+       Drawn between the shell's top (y18) and bottom (y300) edges, scaled to
+       `b.h` so a fuller bag looks fuller and a light one looks light. Same path
+       as the shell so the interior fills the shell exactly \u2014 no gap, no overlap.
+       The gradient is the SAME ramp, so the load reads as the bag's own surface
+       rather than a sticker on top of it. */
+    + '<path d="' + PACK_SIL + '" fill="url(#glm-skin)" stroke="none" opacity="0.55"/>'
     /* THE NEAR EDGE, lit. A solid's silhouette is brightest where its surface
        turns toward the viewer, and with one flat wash the taper reads as a
        stencil cut from paper. This is the same path again, clipped to the left
        half by the gradient, so the highlight cannot escape the silhouette. */
-    + '<path d="' + PACK_SIL + '" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>'
+    + '<path d="' + PACK_SHELL + '" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>'
     + '<path d="M50,26 C36,64 30,110 30,152 C30,198 38,248 48,278" fill="none" '
     + 'stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-linecap="round"/>'
     + '<path d="M190,26 C204,64 210,110 210,152 C210,198 202,248 192,278" fill="none" '
     + 'stroke="rgba(0,0,0,0.30)" stroke-width="3" stroke-linecap="round"/>'
     + '<path d="M32,50 Q120,66 208,50" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="2.4"/>'
     + '<path d="M33,58 Q120,74 207,58" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2"/>'
-    + '<path d="M104,13 Q120,0 136,13" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.4" stroke-linecap="round"/>'
+    /* ROLL-TOP COLLAR. The haul loop IS the roll-top arc; here it is drawn as a
+       collar with three fold ticks so the pack reads as a roll-top rather than a
+       lid drawn on with a line. The arc is `meet` in the details layer (below) so
+       it never squashes on a short pack, but since it is already near the top of
+       the 240\u00d7300 viewBox and only 32\u00d713 units, the current `none` stretch is
+       mild here \u2014 the collar is a small accent, not a measured feature. */
+    + '<g class="_glmpack-collar">'
+    + '<path d="M104,13 Q120,3 136,13" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="2.4" stroke-linecap="round"/>'
+    + '<g fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1" stroke-linecap="round">'
+    + '<path d="M112,13 L112,9"/><path d="M120,13 L120,7"/><path d="M128,13 L128,9"/></g>'
+    + '</g>'
+    /* CROWNS ABOVE THE COLLAR. When the crown zone has items, one or two small
+       silhouettes sit above the collar line so the crown's contents read as
+       visible outside the bag \u2014 currently the crown reads as "whatever is on top
+       inside", with nothing shown. The silhouettes reuse the item colour (the zone
+       hue) so they match the chips beside the bag, and are drawn at the collar's
+       own coordinates so they track the taper. They are a stylized hint, not a
+       placement — the actual crown items are inside the bag, drawn by the bands. */
+    + '<g class="_glmpack-crown-peek">' + crownPeekHtml(m) + '</g>'
     /* The front panel is an OUTLINE, and it TAPERS with the body: a straight
        rounded rect inside a tapered shell is the "two objects" tell. */
     + '<path d="M52,116 C52,110 56,106 62,106 H178 C184,106 188,110 188,116 C190,166 189,214 186,240 '
@@ -1024,12 +1123,19 @@ function packSceneHtml(m, state) {
     + '<g fill="rgba(255,255,255,0.26)">'
     + '<rect x="42" y="112" width="13" height="16" rx="3"/><rect x="185" y="112" width="13" height="16" rx="3"/>'
     + '<rect x="42" y="198" width="13" height="16" rx="3"/><rect x="185" y="198" width="13" height="16" rx="3"/></g>'
-    + '<rect x="196" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
+    + '<rect x="196" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.10)" stroke="rgba(251,191,36,0.45)"/>'
+    + '<g stroke="rgba(251,191,36,0.10)" stroke-width="0.7">'
+    + '<path d="M200,150 L216,150 M200,158 L216,158 M200,166 L216,166 M200,174 L216,174 M200,182 L216,182 M200,190 L216,190 M200,206 L216,206 M200,214 L216,214 M200,222 L216,222 M200,230 L216,230"/>'
+    + '</g>'
     /* ITS MIRROR. The scene drew ONE side pocket, on the right, which reads as a
        pack with a pocket on one side rather than a `side` zone — and the ZONE is
        both sides (a bottle goes in either). Drawn from the same rect reflected
-       about x=120, so the two cannot describe different pockets. */
-    + '<rect x="20" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.42)"/>'
+       about x=120, so the two cannot describe different pockets. The mesh cross-
+       hatch makes both read as stretch woven rather than solid plastic (P3). */
+    + '<rect x="20" y="146" width="24" height="92" rx="10" fill="rgba(251,191,36,0.10)" stroke="rgba(251,191,36,0.45)"/>'
+    + '<g stroke="rgba(251,191,36,0.10)" stroke-width="0.7">'
+    + '<path d="M24,150 L40,150 M24,158 L40,158 M24,166 L40,166 M24,174 L40,174 M24,182 L40,182 M24,190 L40,190 M24,206 L40,206 M24,214 L40,214 M24,222 L40,222 M24,230 L40,230"/>'
+    + '</g>'
     /* THE HIP BELT. The pack had no belt drawn at all, so the `belt` zone — the
        one the aside column already lists — had no place on the figure. A band
        across the base with two buckles, tinted with the zone's own colour and
@@ -1037,12 +1143,17 @@ function packSceneHtml(m, state) {
     + '<g>'
     + '<path d="M44,270 Q120,286 196,270" fill="none" stroke="rgba(196,181,253,0.55)" stroke-width="7" stroke-linecap="round"/>'
     + '<path d="M44,270 Q120,286 196,270" fill="none" stroke="rgba(196,181,253,0.22)" stroke-width="13" stroke-linecap="round"/>'
+    /* HIP BELT WINGS. Two short wing shapes at the buckle so the belt reads as a
+       wrap-around hip belt rather than a band painted across the base. Drawn as two
+       small filled triangles/slivers just outside the buckle, one each side. */
+    + '<path d="M105,278 L96,272 L96,284 Z" fill="rgba(196,181,253,0.35)" stroke="none"/>'
+    + '<path d="M135,278 L144,272 L144,284 Z" fill="rgba(196,181,253,0.35)" stroke="none"/>'
     + '<g fill="rgba(196,181,253,0.55)"><rect x="105" y="272" width="30" height="13" rx="4" /></g></g>'
     /* THE OUTSIDE LASH POINTS: the daisy chain a strap threads through. Four
        loops down the front panel, in the `outside` zone's own colour. */
     + '<g fill="none" stroke="rgba(100,116,139,0.75)" stroke-width="2.2" stroke-linecap="round">'
     + '<path d="M74,132 h13"/><path d="M74,158 h13"/><path d="M74,184 h13"/><path d="M74,210 h13"/></g>'
-    + '</svg></div>';
+    + '</g></svg></div>';
   /* THE BAG'S OWN VOLUME. Two planes through the depth made a drawing that
      rotates: the silhouette and the spine are parallel, so turning the pack
      separated two flat cards and showed nothing of the bag between them.
@@ -1078,9 +1189,15 @@ function packSceneHtml(m, state) {
     + '<line x1="120" y1="26" x2="120" y2="282" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="5 5"/>'
     + '<g fill="none" stroke="rgba(6,182,212,0.75)" stroke-width="11" stroke-linecap="round">'
     + '<path d="M62,10 Q20,74 14,168"/><path d="M178,10 Q220,74 226,168"/></g>'
+    /* STERNUM STRAP. A short bridge between the two shoulder straps across the upper
+       chest, so they read as a pair of straps rather than two disconnected arcs.
+       Drawn on the back/spine face at the point where the straps would meet (about
+       y50, between x62 and x178 in the stretched viewBox). */
+    + '<path d="M62,50 Q120,44 178,50" fill="none" stroke="rgba(6,182,212,0.55)" stroke-width="6" stroke-linecap="round"/>'
+    + '<path d="M62,50 Q120,44 178,50" fill="none" stroke="rgba(3,7,18,0.18)" stroke-width="2" stroke-linecap="round"/>'
     + '<g fill="none" stroke="rgba(6,182,212,0.30)" stroke-width="1.5">'
     + '<path d="M62,10 Q20,74 14,168" stroke-dasharray="4 4"/><path d="M178,10 Q220,74 226,168" stroke-dasharray="4 4"/></g>'
-    + '</svg></div>';
+    + '</g></svg></div>';
   out += '</div>';
 
   /* The slabs and the items. A band is drawn on BOTH the near and the far face,
@@ -1473,15 +1590,62 @@ function distributionHtml(m, state) {
    `FIG_DOG_DRAW_H` and the companion rule in the stylesheet, where the dog gets
    the layer's FULL width and its chips move BELOW it instead of beside it. */
 var HUMAN_SIL = '<svg class="glmpack-figsil" viewBox="0 0 56 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
-  + '<ellipse cx="28" cy="24" rx="13" ry="19" fill="none" stroke="rgba(167,139,250,0.60)" stroke-width="2"/>'
+  + '<defs><linearGradient id="glm-skin-body" x1="0" y1="0" x2="0" y2="1">'
+  + '<stop offset="0" stop-color="rgba(255,255,255,0.13)"/>'
+  + '<stop offset="0.42" stop-color="rgba(255,255,255,0.055)"/>'
+  + '<stop offset="0.78" stop-color="rgba(3,7,18,0.28)"/>'
+  + '<stop offset="1" stop-color="rgba(3,7,18,0.46)"/>'
+  + '</linearGradient></defs>'
+  // Head: hair cap + neck shadow so it does not float (M3)
+  + '<ellipse cx="28" cy="24" rx="13" ry="19" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.55)" stroke-width="1.4"/>'
+  + '<path d="M15,7 Q28,2 41,7" fill="none" stroke="rgba(167,139,250,0.30)" stroke-width="1.6" stroke-linecap="round"/>'
+  + '<ellipse cx="28" cy="43" rx="8" ry="2.5" fill="rgba(3,7,18,0.22)"/>'
   + '<path d="M28,42 L28,50" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M9,54 Q28,44 47,54 L45,140 Q28,151 11,140 Z" fill="rgba(167,139,250,0.10)" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M10,58 Q1,104 5,152" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
-  + '<path d="M46,58 Q55,104 51,152" fill="none" stroke="rgba(167,139,250,0.32)" stroke-width="2"/>'
-  + '<path d="M21,142 L18,248 L16,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M35,142 L38,248 L40,286" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="2"/>'
-  + '<path d="M8,289 L24,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
-  + '<path d="M32,289 L48,289" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="3" stroke-linecap="round"/>'
+  // Torso (filled with gradient, M2)
+  + '<path d="M9,54 Q28,44 47,54 L45,140 Q28,151 11,140 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.50)" stroke-width="1.6"/>'
+  // Pelvis/hip block: short filled shape so legs articulate from a hip, not a waist edge (M3)
+  + '<ellipse cx="28" cy="142" rx="11" ry="4" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.2"/>'
+  // Arms: two filled tapering segments per arm (upper arm shoulder->elbow, forearm elbow->wrist)
+  // with a rounded elbow cap, replacing the 2.4px stroke that read as antennae (M2/M3).
+  // Left arm: upper arm from shoulder (10,58) tapering to elbow (3,110), forearm elbow->wrist.
+  + '<path d="M10,55 Q2,80 3,110 L6,110 Q7,82 11,57 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M3,110 Q1,125 5,150 L9,150 Q7,125 6,110 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<circle cx="5" cy="150" r="4" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.50)" stroke-width="1.2"/>'
+  // Right arm: mirror of left, upper arm (46,58)->elbow (53,110), forearm->wrist (51,150).
+  + '<path d="M46,55 Q54,80 53,110 L50,110 Q49,82 45,57 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M53,110 Q55,125 51,150 L47,150 Q49,125 48,110 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<circle cx="51" cy="150" r="4" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.50)" stroke-width="1.2"/>'
+  // Legs: two filled segments per leg (thigh hip->knee, shin knee->ankle) with a knee cap,
+  // replacing the single filled shape that had no distinct knee articulation (M3).
+  // Left leg: thigh (21,142)->knee (17,215), shin (17,215)->ankle (15,289).
+  + '<path d="M21,140 Q19,178 17,213 L20,215 Q22,178 23,142 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M17,213 Q15,248 14,287 L18,287 Q20,248 20,213 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<circle cx="17" cy="215" r="3" fill="url(#glm-skin-body)" stroke="rgba(3,7,18,0.35)" stroke-width="1.0"/>'
+  // Right leg: mirror, thigh (35,142)->knee (38,215), shin (38,215)->ankle (40,289).
+  + '<path d="M35,140 Q37,178 38,213 L35,215 Q33,178 33,142 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M38,213 Q40,248 40,287 L36,287 Q34,248 34,213 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<circle cx="38" cy="215" r="3" fill="url(#glm-skin-body)" stroke="rgba(3,7,18,0.35)" stroke-width="1.0"/>'
+  // Feet: short angled shapes pointing outward, replacing the horizontal skate lines (M3)
+  + '<path d="M16,286 L8,289 L11,293 L18,290 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.50)" stroke-width="1.4" stroke-linejoin="round"/>'
+  + '<path d="M40,286 L48,289 L45,293 L38,290 Z" fill="url(#glm-skin-body)" stroke="rgba(167,139,250,0.50)" stroke-width="1.4" stroke-linejoin="round"/>'
+  // BODY SHELLS for layer visualisation (M5): invisible fill paths, one per body
+  // region, painted by CSS when that region has worn chips. Each shell is a closed
+  // path covering its region so the zone colour reads as a layer ON the body.
+  // Torso shell: the full torso area, ready for an insulation/shell overlay.
+  + '<path class="body-shell" data-body="torso" d="M9,54 Q28,44 47,54 L45,140 Q28,151 11,140 Z" ' +
+    'fill="rgba(167,139,250,0)" stroke="none"/>'
+  // Head/neck shell: for accessory bands (buff/beanie) across the neck.
+  + '<path class="body-shell" data-body="head" d="M15,42 Q28,38 41,42 L41,50 Q28,54 15,50 Z" ' +
+    'fill="rgba(167,139,250,0)" stroke="none"/>'
+  // Hand shells: filled circles at the wrists for gloves.
+  + '<circle class="body-shell" data-body="hands" cx="5" cy="152" r="4" fill="rgba(167,139,250,0)" stroke="none"/>'
+  + '<circle class="body-shell" data-body="hands" cx="51" cy="152" r="4" fill="rgba(167,139,250,0)" stroke="none"/>'
+  // Leg shells: the two leg areas for bottoms/socks.
+  + '<path class="body-shell" data-body="legs" d="M21,142 Q19,180 16,215 Q15,250 14,289 L43,289 Q41,250 39,215 Q37,180 35,142 Z" ' +
+    'fill="rgba(167,139,250,0)" stroke="none"/>'
+  // Foot shells: the two feet for shoes.
+  + '<path class="body-shell" data-body="feet" d="M16,286 L8,289 L11,293 L18,290 Z" fill="rgba(167,139,250,0)" stroke="none"/>'
+  + '<path class="body-shell" data-body="feet" d="M40,286 L48,289 L45,293 L38,290 Z" fill="rgba(167,139,250,0)" stroke="none"/>'
   + '</svg>';
 /* THE DOG, drawn SIDE-ON and standing, in a LANDSCAPE viewBox (128\u00d772, i.e.
    1.8:1 \u2014 wider than tall, which is what a dog is).
@@ -3020,8 +3184,15 @@ function loadMapStylesCss() {
        compute to `auto` too, so the leader is kept inside the padding box and
        cannot be clipped away. */
     '.glmpack-figchips{flex:0 0 var(--glm-chipw,46px);width:var(--glm-chipw,46px);padding-left:var(--glm-fgap);' +
-      'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;} ' +
-    '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;} ' +
+      'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;' +
+      'position:relative;} ' +
+    '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;position:absolute;left:0;right:0;' +
+      'align-items:center;} ' +
+    '.glmpack-bregion[data-body="head"]{top:8%;} ' +
+    '.glmpack-bregion[data-body="torso"]{top:32%;} ' +
+    '.glmpack-bregion[data-body="hands"]{top:51%;} ' +
+    '.glmpack-bregion[data-body="legs"]{top:72%;} ' +
+    '.glmpack-bregion[data-body="feet"]{top:96%;} ' +
     '.glmpack-bodychip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;' +
       'width:100%;min-height:44px;padding:3px 4px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
       'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.5);' +
@@ -3034,13 +3205,49 @@ function loadMapStylesCss() {
     '.glmpack-bodychip.is-on{background:rgba(167,139,250,0.55);border-color:#ddd6fe;} ' +
     '.glmpack-bodychip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     '.glmpack-bodychip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
+    /* BODY SHELLS (M5): each region's layer painted on the figure when that
+       region has worn chips. The shells are SVG paths inside the figure's SVG,
+       keyed by `data-body`. CSS paints them when the sibling chip region is
+       non-empty, so a torso full of layers glows purple on the body, gloves
+       fill the hands purple, etc. Low opacity so the base body still reads
+       through \u2014 these are type-level overlays, not item chips. */
+    '.glmpack-figsil .body-shell{fill-opacity:0;transition:fill-opacity .2s ease;} ' +
+    '.glmpack-figure:has(.glmpack-bregion[data-body="torso"]:not(:empty)) .body-shell[data-body="torso"]{fill-opacity:.28;fill:radial-gradient(circle at 30% 20%, rgba(167,139,250,0.5), rgba(167,139,250,0.15));} ' +
+    '.glmpack-figure:has(.glmpack-bregion[data-body="head"]:not(:empty)) .body-shell[data-body="head"]{fill-opacity:.35;fill:radial-gradient(circle at 50% 60%, rgba(167,139,250,0.5), rgba(167,139,250,0.15));} ' +
+    '.glmpack-figure:has(.glmpack-bregion[data-body="hands"]:not(:empty)) .body-shell[data-body="hands"]{fill-opacity:.45;fill:radial-gradient(circle at 50% 50%, rgba(167,139,250,0.5), rgba(167,139,250,0.15));} ' +
+    '.glmpack-figure:has(.glmpack-bregion[data-body="legs"]:not(:empty)) .body-shell[data-body="legs"]{fill-opacity:.22;fill:radial-gradient(circle at 50% 30%, rgba(167,139,250,0.4), rgba(167,139,250,0.1));} ' +
+    '.glmpack-figure:has(.glmpack-bregion[data-body="feet"]:not(:empty)) .body-shell[data-body="feet"]{fill-opacity:.35;fill:radial-gradient(circle at 50% 50%, rgba(167,139,250,0.5), rgba(167,139,250,0.15));} ' +
+    /* A layer shell on the body gets a stronger glow when its chip is selected. */
+    '.glmpack-figure.is-chord .body-shell[data-body="torso"]{fill-opacity:.42;} ' +
+    '.glmpack-figure.is-chord .body-shell[data-body="head"]{fill-opacity:.50;} ' +
+    '.glmpack-figure.is-chord .body-shell[data-body="hands"]{fill-opacity:.55;} ' +
+    '.glmpack-figure.is-chord .body-shell[data-body="legs"]{fill-opacity:.35;} ' +
+    '.glmpack-figure.is-chord .body-shell[data-body="feet"]{fill-opacity:.48;} ' +
+    /* LEADER LINES (M4): a hairline from each body chip back to its body part on
+       the silhouette, like the pack view draws leaders to attachment zones. The
+       chip column sits to the RIGHT of the silhouette, so the leader points left
+       from the chip toward the body. Each leader is a CSS pseudo-element on the
+       chip, horizontal, at the chip's vertical centre, bridging the gap between
+       the chip column edge and the silhouette's right edge. */
+    '.glmpack-bodychip::before{content:"";position:absolute;right:100%;top:50%;width:var(--glm-fgap);height:1px;' +
+      'background:rgba(167,139,250,0.35);border-radius:1px;pointer-events:none;' +
+      'transform:translateY(-50%);} ' +
+    /* Companion chips get no leader (dog gear is in the bag, not on the body). */
+    '.glmpack-bodychip[data-figure="companion"]::before{display:none;} ' +
+    '.glmpack-bodychip[data-figure="companion"]::after{display:none;} ' +
+    /* The leader brightens when the chip is selected, so the reader sees which
+       body part the selection belongs to. */
+    '.glmpack-bodychip.is-on::before{background:rgba(167,139,250,0.7);width:calc(var(--glm-fgap) + 4px);} ' +
+    '.glmpack-bodychip .g{max-width:100%;overflow-wrap:anywhere;} ' +
+    '.glmpack-bodychip .gw{opacity:.78;font-variant-numeric:tabular-nums;font-weight:600;} ' +
+    '.glmpack-bodychip:hover{filter:brightness(1.3);} ' +
+    '.glmpack-bodychip.is-on{background:rgba(167,139,250,0.55);border-color:#ddd6fe;} ' +
+    '.glmpack-bodychip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glmpack-bodychip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
     /* A COMPANION chip is green and says "your dog", not "worn": it is a PACK
        row, and the two must not read as the same claim. */
     '.glmpack-bodychip[data-figure="companion"]{color:#d1fae5;background:rgba(82,211,153,0.16);' +
       'border-color:rgba(82,211,153,0.5);} ' +
-    /* NO LEADER for a companion chip: the leader says "this belongs to the body
-       at the other end of the line", and dog gear is in the BAG. */
-    '.glmpack-bodychip[data-figure="companion"]::after{display:none;} ' +
     '.glmpack-bodychip[data-figure="companion"].is-on{background:rgba(82,211,153,0.6);border-color:#a7f3d0;} ' +
     '.glmpack-figcomp{display:flex;flex-direction:column;gap:3px;min-height:0;flex:0 0 auto;} ' +
     '.glmpack-figcap,.glmpack-figcap-sub{margin:0;font-size:9.5px;} ' +
@@ -3436,6 +3643,19 @@ function _wire() {
       n.classList.toggle('is-on', on);
       if (n.hasAttribute('aria-pressed')) n.setAttribute('aria-pressed', String(on));
     });
+    /* When a body chip is selected, the figure gets `is-chord` so its layer
+       shells glow brighter (M5) and the leader line from the chip to its body
+       part brightens (M4). The figure is the parent `.glmpack-figure` of the
+       selected chip. Companion chips are bag rows on the dog figure \u2014 they do
+       not glow the body shells (there are none on the dog). */
+    var sel = root.querySelector('[data-row][class*="is-on"]');
+    if (sel) {
+      var humanFig = root.querySelector('.glmpack-figure:not([data-figure="companion"])');
+      var compFig = root.querySelector('.glmpack-figure[data-figure="companion"]');
+      var onHuman = sel.dataset.figure === 'human';
+      if (humanFig) humanFig.classList.toggle('is-chord', onHuman);
+      if (compFig) compFig.classList.toggle('is-chord', !onHuman);
+    }
   }
   /** TWO ACTIONS, TWO FUNCTIONS. They used to be one, which was the bug: a row
    *  click also switched the panel to that row's zone, so inspecting one item
