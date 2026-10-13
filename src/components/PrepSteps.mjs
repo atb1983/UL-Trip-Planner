@@ -64,6 +64,11 @@
  * The hook is stable and shared: a refresh asks for `[data-prep-steps]` scoped to
  * the surface it owns, which cannot collide with the other surface's band and
  * cannot go stale when a surface renames its id.
+ *
+ * Review trail: `proposal/prep-steps-capture/README.md` holds real-app captures
+ * of the band on both surfaces, before and after the head-row work, with what
+ * each one settled (the band and the Active Trip's roadmap naming the same
+ * stage) and how to reproduce them.
  */
 (function () {
   'use strict';
@@ -198,7 +203,13 @@
   function setStage(bandEl, stage) {
     if (!bandEl || stageIndex(stage) === -1) return false;
     if (bandEl.getAttribute && bandEl.getAttribute('data-prep-stage') === stage) return true;
-    var next = html(stage, { id: bandEl.id || undefined });
+    // Read the id through getAttribute, not `.id`. A DOM element exposes both,
+    // but anything standing in for one may only have getAttribute — and reading
+    // `.id` alone silently produced an undefined id, so the replacement band came
+    // back as `id="prep-steps"` and every lookup by the surface's own id (CSS,
+    // `#td-prep-steps`, aria) stopped resolving at the first re-state.
+    var id = (bandEl.getAttribute && bandEl.getAttribute('id')) || bandEl.id || undefined;
+    var next = html(stage, { id: id });
     if (!next) return false;
     if ('outerHTML' in bandEl) { bandEl.outerHTML = next; return true; }
     // No outerHTML (a stand-in element): fall back to replacing the parent's

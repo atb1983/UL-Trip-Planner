@@ -1,13 +1,15 @@
 # Journey band + surface head — captures of both surfaces (2026-10-12)
 
 Real app under the e2e harness, not mockups. Kept as the review trail for the
-stage-vocabulary and head-row work.
+stage-vocabulary and head-row work. The band itself is
+`src/components/PrepSteps.mjs`; the head rows are the canvas head in
+`src/views/ActiveTripView.mjs` and `js/views/trip-designer/state.mjs`.
 
 | file | what it shows |
 |---|---|
-| `3-active-trip-now.png` | Active Trip head, mid-work: the band already reads `① PLAN ✓ → ② BRIEF → ③ ON TRAIL → ④ WRAP` with **BRIEF** current and the roadmap below saying the same thing |
-| `4-designer-row.png` | Trip Designer head after the row change — one control, one stacked identity block |
-| `5-activetrip-row.png` | Active Trip head after the row change — same shape, one back control, "Edit trip" moved down to the hero footer |
+| `proposal/prep-steps-capture/3-active-trip-now.png` | Active Trip head, mid-work: the band already reads `① PLAN ✓ → ② BRIEF → ③ ON TRAIL → ④ WRAP` with **BRIEF** current, and the roadmap below agreeing |
+| `proposal/prep-steps-capture/4-designer-row.png` | Trip Designer head — one back badge, one stacked identity block |
+| `proposal/prep-steps-capture/5-activetrip-row.png` | Active Trip head — same shape: both ways out, then the surface name with the journey stacked under it |
 
 ## What each capture settled
 
@@ -19,9 +21,19 @@ Plan and Brief already ticked while the roadmap underneath said "Brief".
 `3-active-trip-now.png` is the fixed state: both rows read BRIEF.
 
 **The bands were already unified; the heads were not.** Identical chrome, one
-component. The real divergence was the head row — two identical `← X` badges
-plus a title plus a band. `4` and `5` are the one-control, one-identity-block
-result, and the two surfaces now read alike.
+component. The divergence was the head row, and it took two passes to get right.
+The first arrangement moved `← Trip Designer` down into the hero footer, on the
+reasoning that editing a trip is an action rather than a way out. On the page that
+reads backwards — a back badge parked on its own halfway down a footer looks like
+a stray control. It is back in the head, immediately left of the identity block.
+What survived from that pass is the part that was genuinely about the row: the
+title and the band are ONE stacked block, so the head reads
+
+    [← Dashboard] [← Trip Designer] [ CURRENT TRIP / ① Plan ✓ → … ]
+
+The two badges stay separate because they are separate: Dashboard leaves the
+surface, the designer badge opens the plan and is stateful — locked 🔒 "Trip
+started" while the trip is underway, "New trip" once it is finished.
 
 ## Reproducing these
 
@@ -29,11 +41,12 @@ The e2e harness serves `public/` **into memory at boot**, so a build that lands
 while it is running is not picked up — kill it first:
 
 ```
-pkill -f "e2e/harness.mjs"; npm run build; npx playwright test e2e/active-trip-prep-steps.spec.mjs
+pkill -f "e2e/harness.mjs"; npm run build
+npx playwright test e2e/active-trip-prep-steps.spec.mjs
 ```
 
 The app also needs `has_seen_welcome_message` seeded before load or the
 onboarding wizard covers the canvas, and the harness raises an error overlay for
 RPCs it does not implement (`getLastMissionState`), which has to be dismissed
-before an element screenshot is anything but blank. Both are handled inside the
-committed specs.
+before an element screenshot is anything but blank. Both are handled inside
+`e2e/active-trip-prep-steps.spec.mjs`.
