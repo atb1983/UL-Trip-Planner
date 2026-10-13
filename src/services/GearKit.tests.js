@@ -596,6 +596,88 @@ function run() {
     'every band the table does not state is answered by the catalog itself, so the two cannot drift');
   assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
 
+  // ── The per-category AXIS PROFILE (§14.4) ──────────────────────
+  // "Which axes does this category have?" used to be answered by two hand-kept
+  // lists — this file's `isKit` (a rendering shape) and the optimizer's own
+  // `_categoryHasActivities` — and neither matched the engine: that gate removed
+  // Companion's activity axis (three of its six catalog rows are activity-pinned)
+  // while preserving Essentials', where nothing varies (docs §14.1/§14.3 D1).
+  // The profile is the ONE answer, derived from `LAYER_SETS` + `SUGGEST`.
+  //
+  // The numbers below are the doc's §14.2 table, cell by cell — that table is
+  // rendered from this function by `scripts/gear-axis-profile.mjs`, so pinning it
+  // here is what keeps the printed table and the panel's gate from ever
+  // describing different category shapes.
+  {
+    assert.equal(typeof k.categoryAxisProfile, 'function',
+      'categoryAxisProfile is exported (the panel reads it as the activity gate)');
+    const PROFILE_TABLE = {
+      'Clothing': { isKit: false, baseRoles: 5, tempTiers: 2, anyOf: 0, planVariesByTemp: true, weatherVaries: true, actVaries: true, declaresActivityAxis: true },
+      'Sleep': { isKit: false, baseRoles: 2, tempTiers: 2, anyOf: 0, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      'Shelter': { isKit: true, baseRoles: 1, tempTiers: 1, anyOf: 1, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      'Cook & Hydration': { isKit: true, baseRoles: 4, tempTiers: 1, anyOf: 0, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      'Essentials': { isKit: true, baseRoles: 6, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      'Companion': { isKit: false, baseRoles: 2, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
+      'Other': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      'Backpack': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+    };
+    for (const cat of Object.keys(PROFILE_TABLE)) {
+      const want = PROFILE_TABLE[cat];
+      const got = k.categoryAxisProfile(cat);
+      assert.ok(got, cat + ': the profile exists (it is derived from LAYER_SETS)');
+      for (const field of Object.keys(want)) {
+        assert.equal(got[field], want[field],
+          cat + '.' + field + ' is ' + JSON.stringify(want[field]) + ' (got ' + JSON.stringify(got[field]) + ')');
+      }
+      assert.equal(got.catKey, cat, cat + ': the profile names its own category');
+      assert.equal(got.tierTriggers.length, got.tempTiers, cat + ': one trigger string per declared tier');
+    }
+    // The two rows D1 was about, spelled out so the fix cannot be undone by a
+    // catalogue edit that is otherwise reasonable: a category that GAINS a
+    // pinned row gains an axis (Companion), and one whose rows are uniformly
+    // `act: ["any"]` has none (Essentials) — which is what the panel's gate now
+    // reads instead of a list.
+    assert.equal(k.categoryAxisProfile('Companion').actVariedRows, 3,
+      'Companion pins 3 of its 6 catalog rows to activities (the live axis the old gate removed)');
+    assert.equal(k.categoryAxisProfile('Essentials').actVariedRows, 0,
+      'Essentials pins none (the dead axis the old gate preserved)');
+    // The declared and measured halves agree — the same contract `--check`
+    // enforces, asserted on the engine side so a divergence fails here too.
+    for (const cat of Object.keys(PROFILE_TABLE)) {
+      const p = k.categoryAxisProfile(cat);
+      assert.equal(p.declaresActivityAxis, p.suggestionsVaryByActivity,
+        cat + ': the declared activity axis matches the measured one');
+      assert.equal(p.actVaries, p.declaresActivityAxis || p.suggestionsVaryByActivity,
+        cat + ': actVaries is the OR of the two halves (the gate the panel reads)');
+    }
+    // The tier text the doc's table prints comes from here, so the strings are
+    // the contract rather than a detail of the renderer.
+    assert.equal(k.categoryAxisProfile('Shelter').tierTriggers.join(', '), '≤ 1 °C',
+      'Shelter states its tier trigger (the card rendering cannot show it)');
+    assert.equal(k.categoryAxisProfile('Shelter').tierAdds.join(', '), 'ground',
+      'and names the role it adds');
+    assert.equal(k.categoryAxisProfile('Cook & Hydration').tierAdds.join(', '), 'winter-fuel',
+      'Cook & Hydration states its winter-fuel tier');
+    assert.equal(k.categoryAxisProfile('Sleep').tierTriggers.join(', '), '≤ 2 °C, ≤ 0 °C',
+      'Sleep states both of its tiers');
+    assert.equal(k.categoryAxisProfile('Companion').baseLayers.join(','), 'dog,dog-sleep',
+      'Companion declares both of its base roles (the pet pad is not a tier)');
+    // Exactly one weather axis, which is the §14.2 table's own claim.
+    const weatherAxes = Object.keys(PROFILE_TABLE).filter((c) => k.categoryAxisProfile(c).weatherVaries);
+    assert.equal(weatherAxes.join(','), 'Clothing',
+      'Clothing is the only category whose plan moves with weather');
+    // A category the ladder does not know is not profiled: the caller gets the
+    // honest nothing and keeps its own default, rather than a profile invented
+    // from an empty `LAYER_SETS` entry.
+    assert.equal(k.categoryAxisProfile('Not A Category'), null,
+      'an unknown category has no profile (null, not an empty profile)');
+    assert.equal(k.categoryAxisProfile(null), null, 'and neither has a missing key');
+    // Memoised: the profile is asked for on every panel rebuild, and the measured
+    // half is a sweep — one identity per category is what makes that affordable.
+    assert.equal(k.categoryAxisProfile('Clothing'), k.categoryAxisProfile('Clothing'),
+      'the same profile object is returned for the same category (cached, measured once)');
+  }
+
   // ── Every weather trigger is WIRED, or declared advisory-only ──────────
   // The fixture's `weatherTriggers.triggerDispositions` is the contract, and
   // this block checks it in both directions (no undeclared threshold, no

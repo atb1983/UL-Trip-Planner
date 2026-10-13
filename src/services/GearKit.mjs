@@ -614,6 +614,134 @@ function fmtWt(g) {
 var KIT_CATS = ['Backpack', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
 function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
 
+// ═══ The per-category AXIS PROFILE — "which axes does this category have?" ══
+// ONE declaration for that question, derived from the engine's own tables
+// (docs/02-plugins/GEAR_OPTIMIZER_ENGINE.md §14). Two surfaces used to answer
+// it, in two hand-kept lists, and neither matched the engine: `isKit` above
+// decided the RENDERING shape, while the optimizer kept its own
+// `_categoryHasActivities` — a gate that removed Companion's activity axis
+// although three of its six catalog rows are pinned to specific activities,
+// and preserved the axis for Essentials, whose catalog is uniformly
+// `act: ['any']` (the doc's D1). Nothing here is authored per category: the
+// roles, the tiers and the alternative group come from `LAYER_SETS`, the
+// declared activity axis from `SUGGEST`, and the measured fields from calling
+// the engine's own ladder and catalog.
+//
+// THE STATIC HALF IS FREE, THE MEASURED HALF IS LAZY. A full measurement is a
+// sweep (2 shapes × 7 activities × 8 bands × 4 weathers of
+// `requiredLayersForMode`), which is fine for the CLI that prints the §14.2
+// table and wrong for a panel that only asks "does this category have an
+// activity axis?" on every rebuild. So the three measured fields are computed
+// on first read and cached on the profile, and `actVaries` — the one the panel
+// reads — costs only the catalog sample. The profile itself is cached per
+// category, so the static half is read once per session either way.
+var PROFILE_ACTIVITIES = ['any', 'hiking', 'walk', 'running', 'cycling', 'camping', 'climbing'];
+var PROFILE_WEATHERS = ['dry', 'rain', 'snow', 'wind'];
+var PROFILE_SHAPES = ['day', 'overnight'];
+var _catAxisProfiles = {};
+
+/** A tier's trigger as the doc's table states it (≤ 4 °C, …). */
+function profileTierTrigger(tier) {
+  var at = Number(tier && tier.at);
+  if (!isFinite(at)) return '?';
+  return at <= 0 ? '≤ 0 °C' : '≤ ' + at + ' °C';
+}
+
+/** One measured field, computed on first read and then kept on the profile. */
+function profileLazy(target, name, compute) {
+  var done = false;
+  var value;
+  Object.defineProperty(target, name, {
+    enumerable: true,
+    configurable: true,
+    get: function () {
+      if (!done) { value = compute(); done = true; }
+      return value;
+    }
+  });
+}
+
+function categoryAxisProfile(catKey) {
+  var key = catKey == null ? '' : String(catKey);
+  if (Object.prototype.hasOwnProperty.call(_catAxisProfiles, key)) return _catAxisProfiles[key];
+  var spec = LAYER_SETS[key];
+  // A category with no ladder is not profiled: the caller gets the honest
+  // "nothing to say" and keeps its own default (see the panel's gate).
+  if (!spec) { _catAxisProfiles[key] = null; return null; }
+  var tiers = spec.tiers || [];
+  var rows = SUGGEST[key] || [];
+  var actVariedRows = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var act = rows[i] && rows[i].act;
+    if (Array.isArray(act) && act.length && act.indexOf('any') === -1) actVariedRows++;
+  }
+  var profile = {
+    catKey: key,
+    isKit: isKit(key),
+    baseRoles: (spec.base || []).length,
+    baseLayers: (spec.base || []).slice(),
+    tempTiers: tiers.length,
+    tierTriggers: tiers.map(profileTierTrigger),
+    tierAdds: tiers.map(function (t) { return (t.add || []).slice().join(' + '); }),
+    anyOf: (spec.anyOf || []).length,
+    rows: rows.length,
+    actVariedRows: actVariedRows,
+    // The DECLARED activity axis: an authored `act` array that names activities
+    // rather than 'any'. This is the half `--check` compares against the
+    // measured one, so a row that is pinned but changes nothing is reported
+    // instead of quietly propping up a picker.
+    declaresActivityAxis: actVariedRows > 0
+  };
+  // The trips every measured field is sampled over. Per-activity AND per-shape
+  // for the same reason on both axes: a plan is only "identical in all 8 bands"
+  // with respect to a trip, and the day shape's trims are what move a role that
+  // temperature alone would not (`gear-axis-profile.mjs` records both cases).
+  var trips = [];
+  for (var s = 0; s < PROFILE_SHAPES.length; s++) {
+    for (var a = 0; a < PROFILE_ACTIVITIES.length; a++) {
+      trips.push({ shape: PROFILE_SHAPES[s], act: PROFILE_ACTIVITIES[a] });
+    }
+  }
+  var planSig = function (weather, act, shape) {
+    return TEMPS.map(function (b) {
+      var plan = requiredLayersForMode(key, b.key, weather, 'recommended', shape, act);
+      return (plan.req || []).slice().sort().join(',');
+    });
+  };
+  profileLazy(profile, 'planVariesByTemp', function () {
+    return trips.some(function (t) { return new Set(planSig('dry', t.act, t.shape)).size > 1; });
+  });
+  profileLazy(profile, 'weatherVaries', function () {
+    var drySigs = trips.map(function (t) { return planSig('dry', t.act, t.shape); });
+    return PROFILE_WEATHERS.some(function (w) {
+      return w !== 'dry' && trips.some(function (t, i) {
+        return planSig(w, t.act, t.shape).some(function (sig, bi) { return sig !== drySigs[i][bi]; });
+      });
+    });
+  });
+  profileLazy(profile, 'suggestionsVaryByActivity', function () {
+    var sigs = PROFILE_ACTIVITIES.map(function (act) {
+      var out;
+      try {
+        out = (suggestFor(key, 'range12_15', act, 'recommended', 'day', '') || [])
+          .map(function (r) { return r && r.item ? r.item.name : (r ? r.name : ''); }).join('|');
+      } catch (_) { out = 'ERR'; }
+      return out;
+    });
+    return new Set(sigs).size > 1;
+  });
+  // THE GATE the surfaces read, and it is the OR of the two halves on purpose.
+  // In a `--check`-clean tree they agree; when they do not, the DECLARED half
+  // wins for the UI, because the failure mode to avoid is a surface hiding an
+  // axis the catalog really has (D1's defect) rather than a surface offering
+  // one that happens to answer identically at the sampled band.
+  profileLazy(profile, 'actVaries', function () {
+    return profile.declaresActivityAxis || profile.suggestionsVaryByActivity;
+  });
+  _catAxisProfiles[key] = profile;
+  return profile;
+}
+
 // ═══ Layer labels — ONE vocabulary for naming a layer to the user ═════════
 // The layer KEY is the engine's own ('static', 'active', …). The DISPLAY label
 // belongs beside it here, because the two surfaces that name a layer had
@@ -2890,6 +3018,10 @@ var GearKit = {
   fmtWt: fmtWt,
   KIT_CATS: KIT_CATS,
   isKit: isKit,
+  // The ONE declaration of "which axes does this category have" (§14). Read by
+  // the optimizer's activity gate and rendered as the §14.2 table by
+  // `scripts/gear-axis-profile.mjs`; nothing else may keep a second list.
+  categoryAxisProfile: categoryAxisProfile,
   layerFor: layerFor,
   isSunOnlyItem: isSunOnlyItem,
   estimatedWeight: estimatedWeight,

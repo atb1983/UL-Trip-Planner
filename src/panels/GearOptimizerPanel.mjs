@@ -590,14 +590,29 @@
     } catch (_) { return true; }
   }
 
-  // Activity-independent categories (user request): Companion (dog gear)
-  // and Sleep (sleep system) are the same for every activity — a dog bowl or
-  // a sleeping pad doesn't care whether the trip is hiking or cycling. Their
-  // matrix collapses to the single 'any' pseudo-activity (like the
-  // plugin-off path): no activity chips, no per-activity rows, one row per
-  // temperature.
-  function _categoryHasActivities(catKey) {
-    return catKey !== 'Companion' && catKey !== 'Sleep';
+  // Does this category have an activity axis? The ENGINE answers it
+  // (`GearKit.categoryAxisProfile(...).actVaries`), derived from `LAYER_SETS`
+  // and the catalog's own `act` arrays — this panel keeps no list (docs §14.4:
+  // the profile replaces `_categoryHasActivities`, which was the second
+  // hand-kept list and the one that was wrong). A category with no axis
+  // collapses to the single 'any' pseudo-activity (like the plugin-off path):
+  // no per-activity chips, no Activity column, one row per temperature.
+  //
+  // The gate is `actVaries`, NOT `isKit`. `isKit` is the projection contract
+  // the parity gate's kit half reads (§13) and it is NOT a rendering switch: a
+  // matrix category can have no activity axis (Sleep — the axis it never had)
+  // and a kit category can have one the day its catalog gains an activity-pinned
+  // row. Deriving the axis from `isKit` is the spelling this repo already
+  // watched fail, which is why `gear-axis-profile.tests.js` forbids it.
+  //
+  // An unknown category, or a load with no GearKit at all, keeps the historical
+  // default (an axis): the engine's profile is the authority, and its absence is
+  // not evidence of a collapsed catalog.
+  function _catHasActivityAxis(catKey) {
+    var cat = catKey != null ? catKey : _activeCat;
+    if (!GK || typeof GK.categoryAxisProfile !== 'function') return true;
+    var profile = GK.categoryAxisProfile(cat);
+    return !!(profile && profile.actVaries);
   }
 
   function _normActivityId(label) {
@@ -653,10 +668,13 @@
   // defaults to the mounted category; the category rail asks per tab (it
   // counts every category, not just the active one).
   function _activityAxis(catKey) {
-    // Plugin disabled OR activity-independent category (Companion / Sleep)
-    // → single 'any' pseudo-activity; items match on temp only.
+    // Plugin disabled OR a category the engine profiles with NO activity axis
+    // → single 'any' pseudo-activity; items match on temp only. Which
+    // categories those are is `GearKit.categoryAxisProfile(...).actVaries`
+    // (Sleep today, and every kit category whose catalog is uniformly
+    // `act: ['any']`), never a list kept here.
     var cat = catKey != null ? catKey : _activeCat;
-    if (!_activitiesPluginEnabled() || !_categoryHasActivities(cat)) {
+    if (!_activitiesPluginEnabled() || !_catHasActivityAxis(cat)) {
       return [{ key: 'any', label: 'Any Activity', icon: '✨', cls: 'any', color: '#10b981' }];
     }
     var seen = {};
@@ -2545,7 +2563,7 @@
     // The Activity chip narrows the rows the same way it narrows this badge.
     // A category with no activity axis of its own is projected on its single
     // 'any' pseudo-row, which is what its cells render.
-    if (_activeAct !== 'all' && _categoryHasActivities(catKey)) {
+    if (_activeAct !== 'all' && _catHasActivityAxis(catKey)) {
       axis = axis.filter(function (a) { return a.key === _activeAct; });
     }
     var bandKeys = _visibleTempKeys();
@@ -2628,11 +2646,11 @@
         '</div></button>';
     }
     // One full activity axis for the mode projection (computed once; the
-    // axis is category-independent once a category HAS activities —
-    // Companion/Sleep/plugin-off answer the 'any' pseudo-activity).
+    // axis is category-independent once a category HAS an axis — a category
+    // with none, or the plugin off, answers the 'any' pseudo-activity).
     var axisFull = null;
     function actsFor(key) {
-      if (!_activitiesPluginEnabled() || !_categoryHasActivities(key)) return [{ key: 'any' }];
+      if (!_activitiesPluginEnabled() || !_catHasActivityAxis(key)) return [{ key: 'any' }];
       if (!axisFull) axisFull = _activityAxis(key);
       return axisFull;
     }
@@ -2746,10 +2764,10 @@
       acts.sort(function (a, b) { return actDir * String(a.label).localeCompare(String(b.label)); });
     }
     // When filtering by a single activity the Activity column is redundant
-    // (every row shows the same activity) — hide it. Activity-independent
-    // categories (Companion / Sleep) collapse to one 'any' row per
-    // temperature, so the column is redundant there too.
-    var showAct = _activeAct === 'all' && _categoryHasActivities(_activeCat);
+    // (every row shows the same activity) — hide it. A category with no
+    // activity axis collapses to one 'any' row per temperature, so the column
+    // is redundant there too.
+    var showAct = _activeAct === 'all' && _catHasActivityAxis(_activeCat);
     // Coverage states come from the full closet; during a search they would
     // contradict what the cells show, so hide them (search = pure lookup).
     var showState = !_searchQ;
@@ -3764,7 +3782,7 @@
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
       var catKey = TAXONOMY.ORDER[k];
       if (!_catInShape(catKey, true)) continue;
-      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+      var catAct = _catHasActivityAxis(catKey) ? targetAct : 'any';
       var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, seen, null, strategyMode);
       for (var i = 0; i < catItems.length; i++) {
         var it = catItems[i];
@@ -4671,7 +4689,7 @@
       for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
         var catKey = TAXONOMY.ORDER[k];
         if (!_catInShape(catKey, true)) continue;
-        var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+        var catAct = _catHasActivityAxis(catKey) ? targetAct : 'any';
         var items = _tablePackItems(catKey, matchedTemp.key, catAct, seen, null, strategyMode);
         var owned = _ownedNames(catKey);
         for (var i = 0; i < items.length; i++) {
@@ -5193,8 +5211,8 @@
   function _simPackRows() {
     var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
     // The simulated trip commits to ONE activity (the badge shows it):
-    // Hiking when 'all' is selected, otherwise the active filter; 'any' for
-    // activity-independent categories (Companion / Sleep) and plugin-off.
+    // Hiking when 'all' is selected, otherwise the active filter; 'any' for a
+    // category with no activity axis and for plugin-off.
     var targetAct = !_activitiesPluginEnabled() ? 'any'
       : (_activeAct === 'all' ? 'hiking' : _activeAct);
 
@@ -5211,7 +5229,7 @@
       // Everything the table would show for the simulated conditions gets
       // packed (user request) — closet hits, reuse AND suggestions, deduped
       // per category. Activity-independent categories match on 'any'.
-      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+      var catAct = _catHasActivityAxis(catKey) ? targetAct : 'any';
       var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, packSeen);
       if (!catItems.length) continue;
       for (var ri = 0; ri < catItems.length; ri++) {
@@ -5656,14 +5674,14 @@
     actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all" style="--act-c:#10b981">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
     // A single 'any' pseudo-activity is NOT a filter, so it is not offered as
     // one. Both producers of it - the Activities Customisation plugin disabled,
-    // and an activity-independent category (Companion / Sleep) - collapse
+    // and a category whose engine profile has no activity axis - collapse
     // _activityAxis to exactly [{key:'any'}] and _refresh already forces
-    // _activeAct back to 'all' for both, so the chip could never be selected:
+    // _activeAct back to 'all' for either, so the chip could never be selected:
     // it sat beside "All" offering a control that changes nothing. "All" is
     // also the only chip that then remains, and it is the active one. This is
-    // the contract _categoryHasActivities' own comment already claimed
-    // ("no activity chips") and did not deliver.
-    var actAxisTrivial = !_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat);
+    // the contract the engine's activity axis already states for this category
+    // ("no activity chips") — the gate is read, not restated.
+    var actAxisTrivial = !_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat);
     for (var a = 0; !actAxisTrivial && a < _ACTS.length; a++) {
       var ar = _ACTS[a];
       var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
@@ -5908,7 +5926,7 @@
     // No activity axis (plugin off or activity-independent category) → a
     // stale saved activity must not filter the collapsed 'any' matrix down
     // to nothing.
-    if (!_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat)) _activeAct = 'all';
+    if (!_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat)) _activeAct = 'all';
     return '<div class="gop-root">' +
       '<div class="sheet-condensed">' + _condensedHtml() + '</div>' +
       '<div class="sheet-full-only">' + _fullHtml() + '</div>' +
@@ -7702,7 +7720,7 @@
         for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
           var cKey = TAXONOMY.ORDER[k];
           if (!_catInShape(cKey, true)) continue;
-          var catAct = _categoryHasActivities(cKey) ? targetAct : 'any';
+          var catAct = _catHasActivityAxis(cKey) ? targetAct : 'any';
           var catItems = _tablePackItems(cKey, matchedTemp.key, catAct);
           if (catItems.length) {
             lines.push('\n[' + cKey.toUpperCase() + ']');

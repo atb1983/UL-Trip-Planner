@@ -15082,12 +15082,19 @@ async function runTests() {
     }
   });
 
-  await tester.group('GearOptimizerPanel: Companion + Sleep are activity-independent (no activity chrome)', async (t) => {
-    // User request: "for companion, sleep, we don't need to show the
-    // activities." Dog gear and sleep gear are the same for every activity,
-    // so those categories collapse to the single 'any' pseudo-activity — the
-    // activity chips row is hidden, the matrix has no Activity column, and
-    // the matrix renders one row per temperature (no per-activity rows).
+  await tester.group('GearOptimizerPanel: the activity axis is the ENGINE profile (Companion has one, Sleep does not)', async (t) => {
+    // User request (the original): "for companion, sleep, we don't need to show
+    // the activities." Measured against the catalog, that was half right. Sleep's
+    // rows are uniformly `act: ['any']`, so Sleep genuinely has no activity axis
+    // and still has none — one row per temperature. Companion's catalog pins
+    // THREE of its six rows to specific activities, so its suggestions really do
+    // vary: the picker the old hand-kept list removed was the live one, and the
+    // one it preserved (Essentials) was the dead one (docs §14.3 D1/D2).
+    //
+    // The gate is therefore no longer a list in this panel: it is
+    // `GearKit.categoryAxisProfile(catKey).actVaries`, derived from `LAYER_SETS`
+    // and the catalog's own `act` arrays. This group states the CONSEQUENCE per
+    // category, and reads the engine's answer to say why.
     const ls = (cat) => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': cat }[k] || null), setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const base = (extra) => Object.assign({
@@ -15110,21 +15117,57 @@ async function runTests() {
       return out;
     };
 
-    for (const cat of ['Companion', 'Sleep']) {
-      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls(cat) }));
+    // Companion — the axis is BACK (the D2 fix). Its matrix now carries one row
+    // per (band × activity), which is the same render path Clothing has always
+    // used; nothing here is Companion-specific code.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls('Companion') }));
       const slot = mount(win);
       const chips = slot.querySelector('#gop-act-chips');
-      t.assert(chips !== null && !chips.hasAttribute('hidden'),
-        cat + ': activity chips row visible');
-      // No Activity column header, no per-activity badges.
-      const txt = allText(slot);
+      t.assert(chips !== null && !chips.hasAttribute('hidden'), 'Companion: activity chips row visible');
       const actBadges = slot.querySelectorAll('.gop-act-badge');
       const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
-      t.assert(!hasPerActBadge, cat + ': no per-activity rows/badges (Hiking/Walk/Running/Cycling absent)');
-      // Still renders one row per temperature band.
+      t.assert(hasPerActBadge,
+        'Companion: per-activity rows/badges render (the axis the old hand-kept list removed)');
       const rows = slot.querySelectorAll('.gop-rule-row');
-      t.assert(rows.length >= 8, cat + ': matrix renders one row per temperature (got ' + rows.length + ')');
-      void txt;
+      t.assert(rows.length >= 8, 'Companion: matrix still renders one row per temperature band (got ' + rows.length + ')');
+      // …and the reason is the ENGINE's, not this test's: the same call the
+      // panel's gate makes.
+      const profile = win.GearKit && win.GearKit.categoryAxisProfile ? win.GearKit.categoryAxisProfile('Companion') : null;
+      t.assert(profile && profile.actVaries === true && profile.actVariedRows === 3,
+        'Companion: the engine profile is what says so (actVaries, from 3 pinned catalog rows)');
+    }
+
+    // Sleep — unchanged, and now for a STATED reason: no catalog row is pinned,
+    // the measured suggestions do not vary either, so the flat treatment is the
+    // profile's answer rather than a second list's.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls('Sleep') }));
+      const slot = mount(win);
+      const chips = slot.querySelector('#gop-act-chips');
+      t.assert(chips !== null && !chips.hasAttribute('hidden'), 'Sleep: activity chips row visible');
+      const actBadges = slot.querySelectorAll('.gop-act-badge');
+      const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
+      t.assert(!hasPerActBadge, 'Sleep: no per-activity rows/badges (Hiking/Walk/Running/Cycling absent)');
+      const rows = slot.querySelectorAll('.gop-rule-row');
+      t.assert(rows.length >= 8, 'Sleep: matrix renders one row per temperature (got ' + rows.length + ')');
+      const profile = win.GearKit && win.GearKit.categoryAxisProfile ? win.GearKit.categoryAxisProfile('Sleep') : null;
+      t.assert(profile && profile.actVaries === false && profile.suggestionsVaryByActivity === false,
+        'Sleep: the engine profile agrees — no declared row and no measured variation');
+    }
+
+    // A category whose catalog is uniformly `act: ["any"]` is the DEAD axis the
+    // old list preserved: Essentials loses the per-activity chips for the same
+    // reason Companion gained them. Pinned as behaviour, not as a second list.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls('Essentials') }));
+      const slot = mount(win);
+      const actBadges = slot.querySelectorAll('.gop-act-badge');
+      const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
+      t.assert(!hasPerActBadge, 'Essentials: no per-activity rows (its catalog has no activity axis)');
+      const profile = win.GearKit.categoryAxisProfile('Essentials');
+      t.assert(profile.actVaries === false && profile.declaresActivityAxis === false,
+        'Essentials: the engine profile is why — no pinned rows and nothing measured');
     }
 
     // Clothing still shows the full activity axis (control).

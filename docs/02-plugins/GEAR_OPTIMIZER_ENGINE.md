@@ -815,13 +815,17 @@ nothing here is a roadmap item.
 
 ---
 
-## 14. The per-category axis profile (spec — not yet implemented)
+## 14. The per-category axis profile
 
-> **Status: partly shipped, awaiting sign-off on the rest.** The axis profile
-> itself is still a spec — the open decisions in §14.6 need answers before the
-> panel is reworked — but §14.3's D2 (one state, two labels) is **fixed and
-> pinned**. The table is measured (`node scripts/gear-axis-profile.mjs`) and every
-> remaining defect below is read out of the source.
+> **Status: the profile shipped; the §14.5 rendering rework has not.**
+> `GearKit.categoryAxisProfile(catKey)` is now the ONE declaration of "which axes
+> does this category have" (§14.4) — the panel's activity gate reads it and
+> `scripts/gear-axis-profile.mjs` renders the table below from it, so the panel
+> and the table cannot describe different category shapes. Both defects are
+> fixed: D1 (the activity axis) and D2 (§14.3's two-labels defect, numbered D3 in
+> `gear-axis-profile.tests.js`). Still open: §14.5's *one row component for all
+> seven categories*, the rail marker, and §14.6's two decisions — and the gate
+> widening they come with, counted in §14.5.
 
 ### 14.1 Why: two hand-kept lists, and both are wrong
 
@@ -859,11 +863,17 @@ claim.
 
 ### 14.3 The defects, with evidence (D2 fixed)
 
-**D1 — the activity picker removed is the one that mattered.** Measured:
+**D1 — the activity picker removed is the one that mattered. FIXED.** Measured:
 Companion has **3 of 6** catalogue rows pinned to specific activities and its
 suggestions *do* vary (`actVaries: yes`); Sleep's do not, and Essentials' do not
-despite the picker being kept. So the current gate removes a live axis and
-preserves a dead one.
+despite the picker being kept. So the old gate removed a live axis and preserved
+a dead one. Both halves are now the engine's answer: Companion renders the full
+activity axis (per-activity columns and rows, exactly as Clothing does) and every
+category whose catalogue is uniformly `act: ["any"]` — Sleep, Essentials,
+Shelter, Cook & Hydration, Other and Backpack — collapses to the single 'any'
+pseudo-activity. `_categoryHasActivities` is DELETED, not corrected: its
+replacement, `_catHasActivityAxis(catKey)`, reads
+`GearKit.categoryAxisProfile(catKey).actVaries` and keeps no list.
 
 **D2 — one state, two labels, same screen. FIXED.** `actLabel` was computed
 twice from the same `_activeAct`: the simulator pill said "All Activities" for
@@ -890,31 +900,74 @@ Bottle, Food* (`panel-content.tests.js` 10e). Tier count and renderability are
 unrelated questions. What actually makes a required role invisible is the CATALOGUE
 having no row for it — §15.6.
 
-### 14.4 What the profile replaces
+### 14.4 What the profile replaces — SHIPPED
 
 One declaration, owned by the engine, replacing `isKit`'s rendering role and
 `_categoryHasActivities`:
 
 ```js
-GearKit.categoryAxisProfile(catKey) // → { baseRoles, tempTiers, tierTriggers,
-                                      //     anyOf, actVaries, weatherVaries }
+GearKit.categoryAxisProfile(catKey) // → { catKey, isKit, baseRoles, baseLayers,
+                                      //     tempTiers, tierTriggers, tierAdds,
+                                      //     anyOf, rows, actVariedRows,
+                                      //     declaresActivityAxis,   // declared
+                                      //     suggestionsVaryByActivity,
+                                      //     planVariesByTemp, weatherVaries,
+                                      //     actVaries }             // the gate
 ```
+
+It is derived, never authored: the roles, tiers and alternative group are read
+from `LAYER_SETS`, the declared activity axis from the catalog's own `act`
+arrays, and the rest by calling `requiredLayersForMode` / `suggestFor`. A
+category the ladder does not know answers `null` (the caller keeps its own
+default) and the result is cached per category.
+
+**The measured half is lazy.** A full measurement is a sweep (2 shapes × 7
+activities × 8 bands × 4 weathers), which the CLI wants and a panel rebuild does
+not; `planVariesByTemp`, `weatherVaries` and `suggestionsVaryByActivity` are
+computed on first read, and `actVaries` — the one the panel reads — costs only
+the catalogue sample. `actVaries` is the OR of the declared and measured halves
+on purpose: in a `--check`-clean tree they agree, and when they do not the
+declared half wins for the UI, because hiding an axis the catalogue really has
+is the defect this section exists to fix.
 
 `isKit` stays — it is the parity gate's projection contract (§13) and the kit
 half's name-comparison depends on it. What retires is its use as a *rendering*
-switch, and the deletion of `_categoryHasActivities`.
+switch, and `_categoryHasActivities` is deleted outright. The gate is therefore
+**not** derived from `isKit`, and `scripts/gear-axis-profile.tests.js` forbids
+that spelling: a matrix category can have no activity axis (Sleep) and a kit
+category can gain one the day its catalogue gains an activity-pinned row.
+
+`scripts/gear-axis-profile.mjs` no longer derives any of this — it renders the
+engine's profile and keeps the §15 shape machinery, which has no engine-owned
+home yet.
 
 ### 14.5 What the panel does with it
 
 - **Rows everywhere, honest content.** One row component for all seven
   categories. A row may carry no coverage cells; it then states why ("always
   carried"). Shelter and Cook keep their tier line instead of being flattened.
+  **NOT BUILT** — this is the remaining §14 work, and the one that needs §14.6's
+  rail-marker answer.
 - **The rail states the profile** (a `2 tiers` / `1 tier` / `any` marker) so the
   simplification is a declared property, not a surprise found after clicking.
+  **NOT BUILT** — §14.6's second decision.
 - **The simulator stops lying**: one `actLabel` for one `_activeAct` —
-  **shipped (§14.3 D2)**. Still to do is making the pill *say so* for a category
-  with no activity axis.
-- **Companion gets its activity picker back**; Sleep keeps the flat treatment.
+  **shipped (§14.3 D2)**. The pill no longer *contradicts* the axis either: for a
+  category with no axis it reads "All Activities" (or "Any Activity" with the
+  plugin off), which is now true rather than a second answer. An explicit
+  "this category has no activity axis" statement on the pill is still open — it
+  is presentation, and the chips row is already hidden for those categories.
+- **Companion gets its activity picker back** — **shipped (D1)**; Sleep keeps
+  the flat treatment, and so does every category whose catalogue has no activity
+  axis at all.
+- **The gate widening is deliberate and counted.** Four of the five newly
+  collapsed categories are kit checklists (Shelter, Cook & Hydration,
+  Essentials, Other, plus Backpack) whose catalogues are uniformly
+  `act: ["any"]`, so their picks cannot change — what changes is that their
+  activity chips row is hidden and `_activeAct` is forced back to `all` while
+  they are on screen, which is the treatment Sleep and Companion already had.
+  `audit:gear-parity`'s kit half is the check that this stayed true: it compares
+  every kit chip against the engine's own projection and reports 0 outside it.
 
 ### 14.6 Open decisions on the profile work
 
