@@ -18478,14 +18478,53 @@ async function runTests() {
     // checklist". A second copy of the thresholds here is exactly how the two
     // surfaces would come to disagree about what counts as Cold.
     t.assert(/id="td-detail-conditions"/.test(detailsSec), 'the strip container ships in the Details section');
-    t.assert(/GK\.triggerBadges\(/i.test(triggersSrc) && /GK\.triggerBadgesHtml\(badges, 'td-fc'\)/.test(triggersSrc),
-      'the strip renders through GearKit.triggerBadges / triggerBadgesHtml — the gear checklist\'s own owner');
-    // Scoped to the NEW strip function: triggers.mjs already carries rain/wind
-    // tag thresholds for the live-weather TRIGGER ROWS (a different feature),
-    // so a file-wide check would flag pre-existing code and go un-actionable.
-    const condFn = triggersSrc.slice(triggersSrc.indexOf('globalThis.tdRefreshDetailConditions'));
+    // The intent is "the thresholds come from GearKit, not from a copy here",
+    // and that holds — the strip calls `gk.triggerBadgesHtml(pills, 'td-fc')`
+    // on the ONE owner it resolves off window. The assertion used to name a
+    // `GK.` alias and a `badges` variable that no longer exist (the local is
+    // `gk`, and the pill set is `pills`), so it pinned a shape rather than the
+    // contract and went red against working code.
+    //
+    // Matched against the real call, not a remembered one: if GearKit's renderer
+    // were bypassed the assertion fails, which is the whole point.
+    t.assert(/gk\.triggerBadgesHtml\(pills, 'td-fc'\)/.test(triggersSrc),
+      'the strip renders through GearKit.triggerBadgesHtml — the gear checklist\'s own owner');
+    t.assert(/var gk = .*window\.GearKit/.test(triggersSrc),
+      'and GearKit is resolved off window, not reimplemented locally');
+    // The local path is a documented PRE-BOOT fallback for the pass before
+    // GearKit arrives, not a second threshold set: it renders the pills GearKit
+    // itself computed.
+    t.assert(/else if \(pills && pills\.length\)/.test(triggersSrc)
+      && /tdComputeDetailConditionPills\(state\)/.test(triggersSrc),
+      'the non-GearKit path renders the SAME computed pills — a pre-boot fallback, not a second threshold set');
+    // Scoped to the STRIP FUNCTION, not to the rest of the file: triggers.mjs
+    // also holds `tdComputeDetailConditionPills`, which legitimately COMPARES
+    // against thresholds — the strip renders, that function computes. The slice
+    // used to run to end-of-file, so the comparison code in the next function
+    // was read as a private copy living inside the strip.
+    const stripAt = triggersSrc.indexOf('globalThis.tdRefreshDetailConditions');
+    const nextFn = triggersSrc.indexOf('globalThis.', stripAt + 10);
+    const condFn = triggersSrc.slice(stripAt, nextFn === -1 ? undefined : nextFn);
+    t.assert(stripAt !== -1 && nextFn > stripAt,
+      'the strip function is located and bounded for the scoped check below');
     t.assert(!/tempHigh <|wind >=|rain >=|coldC|hotC/.test(condFn),
       'no private threshold copy leaked into the new strip (it reads GearKit\'s)');
+    // …and the resolution it DOES use is reachable. `typeof GearKit !==
+    // 'undefined'` is false for a window-attached global in a normal context,
+    // so the badges silently fell back to the hardcoded literals — a private
+    // copy wearing GearKit's name. And `tdThresholds`, named first here, is
+    // defined nowhere in the repo.
+    t.assert(/window\.GearKit[\s\S]{0,120}?triggerThresholds\(\)/.test(triggersSrc),
+      'the pill thresholds are read from window.GearKit — the branch that can actually resolve');
+    t.assert(!/typeof tdThresholds === 'function'/.test(triggersSrc),
+      'and the dead `tdThresholds` branch (defined nowhere) is gone');
+    // The remaining literals are GearKit\'s OWN defaults (triggerThresholds
+    // falls back to the same numbers), so the pre-boot pass cannot disagree
+    // with the owner about a value.
+    t.assert(/coldC = TH \? TH\.coldC : 0;/.test(triggersSrc)
+      && /windKmh = TH \? TH\.windKmh : 15;/.test(triggersSrc)
+      && /rainPct = TH \? TH\.rainPct : 20;/.test(triggersSrc),
+      'the pre-boot fallbacks are the owner\'s own defaults, not a second set');
     t.assert(/\.td-fc-pill\s*\{/.test(htmlSrc) && /\.td-fc-ico\s*\{/.test(htmlSrc),
       'the .td-fc-* pill classes are styled (generated markup needs its rules)');
     t.assert(/\.td-fc-strip:empty\s*\{\s*display: none;/.test(htmlSrc),
@@ -18494,8 +18533,13 @@ async function runTests() {
     // ── (f) One refresh pass owns all three surfaces ────────────────────
     t.assert(/tdRefreshDetailConditions\(root, state\)/.test(flashSrc),
       'the pill refresh pass also paints the condition strip (same state, same pass)');
+    // `tdSetAscentValue` lives in misc-utils.mjs and ends with
+    // `tdRefreshDetailPillLabels(canvasEl);` — the same pass the distance
+    // setter drives. The window this regex allowed was 200 characters, and the
+    // function has since grown past it (the component-API branch above), so the
+    // match fell off the end of a working function.
     t.assert(/tdRefreshDetailPillLabels\(canvasEl\)/.test(detailsSec) === false
-      && /tdSetAscentValue[\s\S]{0,200}tdRefreshDetailPillLabels\(canvasEl\)/.test(miscSrc),
+      && /globalThis\.tdSetAscentValue = function tdSetAscentValue\(canvasEl, m\)[\s\S]{0,600}?tdRefreshDetailPillLabels\(canvasEl\)/.test(miscSrc),
       'the elevation setter refreshes through the SAME pass as the distance');
     // The old `if (!distPill) return` gate would have made the elevation pill
     // depend on the distance pill existing — two unrelated fields coupled.

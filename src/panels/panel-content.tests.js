@@ -3601,12 +3601,22 @@ async function runTests() {
       const quietIdx = mountedHtml.indexOf('notif-quiet-hours');
       t.assert(headIdx !== -1 && quietIdx !== -1 && headIdx < quietIdx,
         'layout: mounted quiet hours card renders below the notif-cfg-head');
-      // Permission row actions: the badge + buttons live in a dedicated
-      // wrapper (no inline style) so the row grid can size the column.
-      t.assert(mountedHtml.indexOf('notif-cfg-perm-actions') !== -1,
-        'layout: permission row uses the notif-cfg-perm-actions wrapper');
+      // 590bd510 removed the browser-permission row outright: the app does not
+      // ask the browser for notification permission any more, so the row, its
+      // status badge and its Request button must NOT come back. These
+      // assertions used to require the row's layout wrapper and went red when
+      // the feature was deleted without its tests; they now pin the deletion,
+      // which is the contract that actually holds. Native permission is still
+      // owned by NotificationCenter for Capacitor/Electron — the IN-APP feed
+      // and toast work without it.
+      t.assert(mountedHtml.indexOf('notif-cfg-perm-actions') === -1
+        && mountedHtml.indexOf('notif-cfg-perm') === -1,
+        'permission row is GONE and stays gone (590bd510) — no browser-permission UI');
+      t.assert(mountedHtml.indexOf('notif.perm.request') === -1
+        && !/Request permission|Solicitar permiso/.test(mountedHtml),
+        'and no Request-permission control reappears anywhere in the panel');
       t.assert(mountedHtml.indexOf('<div style="display:flex;align-items:center;gap:6px;">') === -1,
-        'layout: no inline-styled actions container remains in the perm row');
+        'no inline-styled actions container remains');
       // The test-alert button must resolve its label (raw key was showing
       // because the dict entry was missing — lookupKey returns the key).
       t.assert(mountedHtml.indexOf('notif.perm.testAlert') === -1,
