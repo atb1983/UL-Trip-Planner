@@ -682,8 +682,22 @@ function run() {
     assert.equal(shellAnswers(w, MILD).indexOf('Full Technical Shell'), -1,
       `the Full Technical Shell is never offered at a mild band in ${label}`);
   }
-  assert.equal(k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day', { rainPercent: 70 })
-    .filter((s) => s.severeOnly).length, 1, 'exactly one storm-grade shell entry exists to be promoted');
+  // ONE storm-grade entry PER ROLE, counted by the role it answers rather than
+  // as a category total. The promotion flags are a pair (`replaceOnSevere` on
+  // the ordinary row, `severeOnly` on the storm one) and a category total can
+  // no longer state that: bottoms and footwear have their own storm rows now,
+  // and counting them in the shell's number would have "passed" a catalog that
+  // had lost the shell's promotion entirely. Counting per layer is the contract
+  // the shell half is really asserting — exactly one answer to be promoted for
+  // each role a critical forecast re-answers.
+  const stormGrade = (layer, w) => k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day', w)
+    .filter((s) => s.severeOnly && s.layer === layer).map((s) => s.name);
+  assert.equal(stormGrade('shell', { rainPercent: 70 }).length, 1,
+    'exactly one storm-grade shell entry exists to be promoted');
+  assert.equal(stormGrade('bottom', { rainPercent: 70 }).join(','), 'Storm Pants',
+    'exactly one storm-grade bottom exists to be promoted');
+  assert.equal(stormGrade('shoes', { rainPercent: 70 }).join(','), 'Storm Boots',
+    'exactly one storm-grade footwear entry exists to be promoted');
   // The deep-cold Softshell is the must-have shell of its own bands, and a
   // storm must not retire it: `replaceOnSevere` is on the Rain Shell and the
   // Windbreaker, never on the Softshell, because a wrong pick is better than
@@ -713,6 +727,127 @@ function run() {
   assert.equal(fx.weatherSeverity('wind'), 'advisory', "the simulator's bare wind token is advisory");
   assert.ok(shellAnswers({ rainPercent: 70 }, 'lt0').indexOf('Softshell') !== -1,
     'a storm at a freezing band still offers the band-appropriate Softshell');
+
+  // ── The same promotion on the BOTTOM and the SHOES ──────────────────────
+  // The shell pair above was the only role a critical forecast re-answered, and
+  // that was the gap: `rain` forces the shell through the ladder (advisory rain
+  // already does), so a wet trip changed its JACKET and kept the mild-band
+  // trousers and trail shoes it would have worn on a dry one. These pins hold
+  // the two new pairs to the same contract as the shell's — promoted at
+  // critical severity, inert everywhere else — and to the two constraints the
+  // wider layer set adds:
+  //
+  //   · WIND. `replaceOnSevere` retires the ordinary row on ANY critical
+  //     severity, so a storm row scoped to `['rain']` alone would empty a
+  //     REQUIRED role (`bottom` and `shoes` are base roles of every band) in a
+  //     dry gale. The rows carry both tokens for that reason, and the wind
+  //     case is pinned, not assumed.
+  //   · EVERY BAND. The rows are `temp: ['any']` because `severeOnly` already
+  //     scopes them: at 30 °C in a downpour the ordinary row is retired exactly
+  //     as it is at 5 °C, so a band-limited storm row would leave the hot bands
+  //     with nothing. The hot-band case is therefore pinned too, not just the
+  //     mild one the catalog's own comments talk about.
+  //   · CYCLING KEEPS ITS OWN ANSWER. Its rows carry no `replaceOnSevere`, so a
+  //     wet or windy ride is answered by the same garments as a clear one
+  //     rather than by a storm row that fits no pedal.
+  const layerAnswers = (w, t, act, mode, layer) => fx.suggestFor('Clothing', t, act, mode, 'day', w)
+    .filter((s) => s.layer === layer).map((s) => s.name).join(',');
+  const criticalWx = { rainPercent: THRESHOLDS.rain.criticalMinPercent };
+  const criticalWind = { windKmh: THRESHOLDS.wind.criticalMinKmh };
+  const ordinaryBands = { lt0: 'Insulated Pants', range8_12: 'Softshell Pants', gt18: 'Trail Pants / Shorts' };
+  for (const band of Object.keys(ordinaryBands)) {
+    // Advisory rain (the ladder's own trigger) must NOT promote: the catalog's
+    // ordinary answer stays exactly as it is on a dry day.
+    assert.equal(layerAnswers({ rainPercent: THRESHOLDS.rain.advisoryMinPercent }, band, 'hiking', 'recommended', 'bottom'),
+      ordinaryBands[band], `${band}: advisory rain keeps the ordinary bottom`);
+    // Critical rain promotes it, at EVERY band — including the hot ones, where
+    // the ordinary answer is shorts and nothing else is left to answer with.
+    assert.equal(layerAnswers(criticalRain, band, 'hiking', 'recommended', 'bottom'), 'Storm Pants',
+      `${band}: critical rain promotes the bottom to the storm row`);
+    assert.equal(layerAnswers(criticalRain, band, 'hiking', 'recommended', 'shoes'), 'Storm Boots',
+      `${band}: critical rain promotes the footwear to the storm row`);
+    // …and critical WIND does the same, which is the half that keeps the role
+    // from going empty in a dry gale.
+    assert.equal(layerAnswers(criticalWind, band, 'hiking', 'recommended', 'bottom'), 'Storm Pants',
+      `${band}: critical wind promotes the bottom too (else a required role has no answer)`);
+    assert.equal(layerAnswers(criticalWind, band, 'hiking', 'recommended', 'shoes'), 'Storm Boots',
+      `${band}: critical wind promotes the footwear too`);
+    // The boundary is the fixture's own number, inclusive, on both rails — the
+    // same two assertions the shell half makes, on the layer that now shares it.
+    for (const [label, oneUnder] of [
+      ['rain', { rainPercent: THRESHOLDS.rain.criticalMinPercent - 1 }],
+      ['wind', { windKmh: THRESHOLDS.wind.criticalMinKmh - 1 }],
+    ]) {
+      assert.equal(layerAnswers(oneUnder, band, 'hiking', 'recommended', 'bottom'), ordinaryBands[band],
+        `${band}: one point under the critical ${label} threshold stays ordinary`);
+    }
+  }
+  // Neither row is ever offered outside a critical forecast — the same
+  // negative direction the shell pins, because a storm pant on a clear 30 °C
+  // day is worse than the gap it was added for.
+  for (const w of ['clear', 'rain', 'wind', 'snow', { rainPercent: 0 }, { windKmh: 0 }, { uvi: 8 }]) {
+    const label = typeof w === 'object' ? JSON.stringify(w) : w;
+    for (const band of ['lt0', 'range8_12', 'gt18']) {
+      assert.equal(layerAnswers(w, band, 'hiking', 'recommended', 'bottom').indexOf('Storm Pants'), -1,
+        `Storm Pants is never offered in ${label} at ${band} — only a critical forecast earns it`);
+      assert.equal(layerAnswers(w, band, 'hiking', 'recommended', 'shoes').indexOf('Storm Boots'), -1,
+        `Storm Boots is never offered in ${label} at ${band} — only a critical forecast earns it`);
+    }
+  }
+  // Ultralight answers the same condition with its own lighter row, and that
+  // row is MODE-SCOPED rather than a second chip beside the heavy one. The
+  // heavy row is left un-gated on purpose: a `strategies` list is an equality
+  // filter on the mode string, so gating the only answer a REQUIRED role has
+  // would empty the column for a caller that passes no mode at all.
+  assert.equal(layerAnswers(criticalRain, 'range8_12', 'hiking', 'recommended', 'bottom'), 'Storm Pants',
+    'Recommended gets the heavy storm bottom and no UL chip');
+  assert.equal(layerAnswers(criticalRain, 'range8_12', 'hiking', 'ultralight', 'bottom'), 'Storm Pants,UL Storm Pants',
+    'Ultralight is offered its own lighter storm bottom as well');
+  assert.equal(layerAnswers(criticalRain, 'range8_12', 'hiking', 'ultralight', 'shoes'), 'Storm Boots,UL Storm Boots',
+    'Ultralight is offered its own lighter storm footwear as well');
+  const stormRow = (name) => k.SUGGEST.Clothing.filter((r) => r.name === name)[0];
+  assert.ok(stormRow('UL Storm Pants') && stormRow('UL Storm Boots') && stormRow('Storm Pants') && stormRow('Storm Boots'),
+    'the four storm rows are in the catalog (precondition for the weight pins below)');
+  assert.ok(k.wtNum(stormRow('UL Storm Pants')) < k.wtNum(stormRow('Storm Pants'))
+    && k.wtNum(stormRow('UL Storm Boots')) < k.wtNum(stormRow('Storm Boots')),
+    'each UL storm row is lighter than the heavy one — Ultralight\'s pick policy takes the lightest, so a rename with the same weight would make the extra row a second chip and nothing else');
+  // No mode argument at all is a real call shape (a surface with no mode input),
+  // and it must still find an answer for a required role at critical severity.
+  assert.equal(fx.suggestFor('Clothing', 'range8_12', 'hiking', undefined, 'day', criticalRain)
+    .filter((s) => s.layer === 'bottom').map((s) => s.name).join(','), 'Storm Pants',
+    'a mode-less caller still finds a required bottom at critical severity');
+  // The asymmetry, pinned in the direction that matters: a cyclist is answered
+  // by the same rows in every condition, and the storm rows never reach them.
+  for (const band of ['lt0', 'range8_12', 'gt18']) {
+    const dryBottom = layerAnswers('clear', band, 'cycling', 'recommended', 'bottom');
+    assert.equal(layerAnswers(criticalRain, band, 'cycling', 'recommended', 'bottom'), dryBottom,
+      `${band}: a cyclist keeps the same bottom in critical rain (its rows are deliberately unmarked)`);
+    assert.equal(layerAnswers(criticalRain, band, 'cycling', 'recommended', 'shoes'),
+      layerAnswers('clear', band, 'cycling', 'recommended', 'shoes'),
+      `${band}: a cyclist keeps the same shoes in critical rain`);
+    assert.equal(layerAnswers(criticalRain, band, 'cycling', 'recommended', 'bottom').indexOf('Storm Pants'), -1,
+      `${band}: the storm rows are scoped to the foot sports whose ordinary rows were retired`);
+  }
+  // Both rows answer a layer the LADDER requires at every band, so a promotion
+  // that ever left a role unanswered is a defect in the pair rather than a
+  // taste — the property `activityCoverageHoles` sweeps for.
+  for (const band of ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18']) {
+    const req = fx.requiredLayersForBand('Clothing', band, criticalRain).req;
+    assert.ok(req.indexOf('bottom') !== -1 && req.indexOf('shoes') !== -1,
+      `${band}: bottom and shoes are required layers, so a storm row that failed to answer would empty a column`);
+  }
+  // The names deliberately avoid the keyword sets the fixture's `missingAllOf`
+  // triggers match against: those are matched against the NAMES in the pack, so
+  // a row called 'Rain Pants' would satisfy the rain-gear rule and silently
+  // retire the `rain.critical.shell` advice that exists to add the storm shell.
+  const nameKeywords = [].concat(ENGINE_FIXTURE.weatherTriggers.keywords.rainy,
+    ENGINE_FIXTURE.weatherTriggers.keywords.windy);
+  for (const name of ['Storm Pants', 'UL Storm Pants', 'Storm Boots', 'UL Storm Boots']) {
+    for (const kw of nameKeywords) {
+      assert.equal(name.toLowerCase().indexOf(kw) === -1, true,
+        `${name} does not carry the keyword "${kw}" — a storm row must not satisfy a missing-gear trigger by its name`);
+    }
+  }
 
   // The advisory-only five, proven inert: a forecast that carries every one of
   // them at its most extreme value answers exactly like a clear day, at every
@@ -934,6 +1069,24 @@ function run() {
     '…while a cold NIGHT out still does (got ' + petColdNight.join(',') + ')');
   assert.notEqual(petColdDay.indexOf('dog'), -1,
     'and the rest of the Companion kit is untouched — the pet still brings its own gear');
+  // The pad is a NIGHT role at EVERY band, not only a freezing one. The report
+  // that started this ("never recommends a sleep pad for the dog if overnight")
+  // was a MILD night, where the old band tier `{ at: 1, add: ['dog-sleep'] }`
+  // silently dropped it: a warm overnight asked for the harness and the bowl
+  // and no bed. A base role plus the day trim is what makes the shape — not the
+  // temperature — the thing that decides whether a pet sleeps out.
+  for (const band of ['range8_12', 'gt18']) {
+    const petNight = k.requiredLayersForMode('Companion', band, 'clear', 'recommended', 'overnight').req;
+    assert.ok(petNight.indexOf('dog-sleep') !== -1,
+      `a ${band} NIGHT out asks a pet companion for its sleep pad (got ${petNight.join(',')})`);
+    const petDay = k.requiredLayersForMode('Companion', band, 'clear', 'recommended', 'day').req;
+    assert.equal(petDay.indexOf('dog-sleep'), -1,
+      `…and a ${band} day trip still does not`);
+    // Ultralight is not exempt: the base role is not a mode trade (a night out
+    // is still a night out, exactly like the headlamp).
+    assert.ok(k.requiredLayersForMode('Companion', band, 'clear', 'ultralight', 'overnight').req.indexOf('dog-sleep') !== -1,
+      `Ultralight ${band} night out still packs the pet sleep pad`);
+  }
   for (const [cat, spec] of Object.entries(overnightAdds)) {
     // The invariant that made this worth declaring: for every band, the
     // overnight requirement is the DAY requirement plus the declared roles —
@@ -2278,25 +2431,26 @@ function run() {
       '…and the required role now has a cycling answer at that band');
   }
 
-  // ── The PHONE: one role, two modes, two tiers ──────────────────────────────
-  // The phone is the case that needed a mode-scoped TIER. It is a base
-  // Essentials role (REQUIRED in Recommended), and Ultralight lowers it to
-  // optional without dropping it. Both halves are asserted, and the negative
-  // halves matter as much as the positive ones: a demotion that removed the
-  // role, or a flag that overrode the demotion, would each satisfy half of this
-  // block on their own.
+  // ── The PHONE: one role, every mode ────────────────────────────────────────
+  // The phone is a base Essentials role and it stays REQUIRED in every mode.
+  // It USED to be demoted to optional in Ultralight, on the theory that a
+  // demoted role is "offered, not required" — but no surface paints an OFFER
+  // inside a required column, so the practical effect was that an Ultralight
+  // plan showed no phone at all (user report: "I don't see recommended a mobile
+  // phone"). Both modes are asserted, so a demotion creeping back in (or a
+  // missing base role) fails here rather than in a screenshot.
   {
     const band = 'range8_12';
     const rec = k.requiredLayersForMode('Essentials', band, 'clear', 'recommended', 'overnight', 'any');
     const ult = k.requiredLayersForMode('Essentials', band, 'clear', 'ultralight', 'overnight', 'any');
     assert.ok(rec.req.includes('phone'), 'Recommended REQUIRES the phone role');
     assert.ok(!rec.optional.includes('phone'), '…and does not also offer it as optional (one role, one answer)');
-    assert.ok(!ult.req.includes('phone'), 'Ultralight does NOT require the phone');
-    assert.ok(ult.optional.includes('phone'), '…but still OFFERS it, at the optional tier');
-    // The base role survives, and so does every OTHER Essentials role: a
-    // demotion that moved more than the phone would be a much quieter bug.
+    assert.ok(ult.req.includes('phone'), 'Ultralight REQUIRES the phone too — it is navigation and emergency contact on every trip');
+    assert.ok(!ult.optional.includes('phone'), '…and does not ALSO offer it as optional (one role, one answer)');
+    // Every OTHER Essentials role survives too: a mode policy that removed more
+    // than it declared would be a much quieter bug.
     for (const layer of ['nav', 'first', 'sun', 'repair']) {
-      assert.ok(ult.req.includes(layer), `Ultralight still requires ${layer} (the demotion touched only the phone)`);
+      assert.ok(ult.req.includes(layer), `Ultralight still requires ${layer}`);
     }
 
     // The catalogue answers the role in BOTH modes, or Ultralight would offer a
@@ -2338,6 +2492,24 @@ function run() {
       '…and so is a GPS');
     assert.equal(k.layerFor({ name: 'Headlamp' }, 'Essentials'), 'light',
       '…and the headlamp is still a headlamp');
+  }
+
+  // ── SUN-ONLY OWNED GEAR: the owned half of the catalog's `sunOnly` gate ────
+  // An owned pair of sunglasses classifies into the always-required `acc`
+  // role, so without this predicate a cold, clear trip that states no UV was
+  // still told to pack them (user report: "the app is still recommending me
+  // sunglasses"). The predicate is the SAME name rule the catalog row's
+  // `sunOnly` flag stands for, kept in one place so the two halves — the
+  // catalog gate in `suggestFor` and the owned gate at every surface that
+  // paints closet gear — cannot drift apart. It is deliberately NARROW:
+  // goggles / "eye protection" are the `eyewear` role, which the ladder only
+  // requires while the sun fires, not a sun-only ACCESSORY.
+  assert.equal(typeof k.isSunOnlyItem, 'function', 'GearKit exports the sun-only owned-item predicate');
+  for (const name of ['Sunglasses', 'sunglasses', 'Sun Shades', 'Polarized Sunglasses']) {
+    assert.equal(k.isSunOnlyItem({ name }), true, `"${name}" is a sun-only owned item`);
+  }
+  for (const name of ['Beanie', 'Sun Hat', 'Buff', 'Goggles', 'Glacier Glasses', 'Sunscreen', '']) {
+    assert.equal(k.isSunOnlyItem({ name }), false, `"${name}" is NOT a sun-only owned item`);
   }
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);

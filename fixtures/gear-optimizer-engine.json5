@@ -187,10 +187,15 @@
       anyOfRule: [],
     },
     Companion: {
-      baseRequiredLayers: ["dog"],
-      temperatureTiers: [
-        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["dog-sleep"] },
-      ],
+      // `dog-sleep` is a BASE role: a night out needs the pet's bed whether or
+      // not the temperature is freezing (user report: "never recommends a sleep
+      // pad for the dog if overnight"). It used to be a tier at band <=1, so a
+      // mild overnight trip required the harness and the bowl and silently
+      // dropped the pad. The DAY shape trims it (strategyShapePolicy.day
+      // .Companion), so only the trips with no night in them lose it — the same
+      // shape/role split the human's own Sleep category uses.
+      baseRequiredLayers: ["dog", "dog-sleep"],
+      temperatureTiers: [],
       anyOfRule: [],
     },
     Sleep: {
@@ -329,20 +334,14 @@
           cookware: ["suggest-cold-soak-jar"],
         },
       },
-      // `demoteLayers` — a base role the mode still OFFERS, at the optional
-      // tier. The phone is the case that needed it: a phone is a base Essentials
-      // requirement in Recommended, and an Ultralight plan should still advise
-      // one — as optional, because an Ultralight kit counts every gram and not
-      // everyone carries a phone. `excludeLayers` would have deleted the role
-      // outright (no phone advice at all) and a per-mode catalogue `recommended`
-      // flag would have put the mode vocabulary inside the catalog, which is
-      // what the shared TIER table exists to prevent. A demotion is a TIER
-      // change, never a removal: the layer leaves the required set and joins the
-      // SAME `optional` list `addOptionalLayers` feeds, so every consumer reads
-      // one answer — offered, not required.
-      Essentials: {
-        demoteLayers: ["phone"],
-      },
+      // The phone USED to be demoted here (`Essentials: { demoteLayers:
+      // ["phone"] }`), moving it out of `req` and into `optional` for
+      // Ultralight. The intent was "offered, not required" — but no surface
+      // paints an OFFER inside a required column, so an Ultralight plan never
+      // showed a phone at all (user report: "I don't see recommended a mobile
+      // phone"). A phone is navigation and emergency contact on every trip, so
+      // it stays REQUIRED in every mode. The `demoteLayers` mechanism is still
+      // supported by GearKit's `requiredLayersForMode`; no mode declares one.
     },
     // Recommended's just-in-case layer: the hot-band windbreaker (user request
     // "even in hot conditions I think we should suggest a windbreaker just in

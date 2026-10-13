@@ -19249,6 +19249,42 @@ async function runTests() {
       'the cleared state the picker writes (\'\') restores as "no reading"');
   });
 
+  await tester.group('GearOptimizerPanel: an OWNED pair of sunglasses is sun-gated like the catalog row', async (t) => {
+    // The catalog half of the sun gate lives in GearKit (`sunOnly` in
+    // `suggestFor`); this is the OWNED half. An owned pair of sunglasses
+    // classifies into the ALWAYS-required `acc` role, so without the gate the
+    // closet out-voted the forecast: a clear trip that stated no UV was still
+    // told to pack sunglasses (user report: "the app is still recommending me
+    // sunglasses"). The gate is the READING, not the item — a high UV brings
+    // the owned pair back.
+    const SHADES = { id: 'c1', name: 'Sunglasses', category: 'Clothing', subcategory: 'Clothing>Accessories', bestForTemp: 'any', bestForActivity: 'hiking', weight: 30 };
+    const HOODY = { id: 'c2', name: 'Sun Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer', bestForTemp: 'gt18', bestForActivity: 'hiking', weight: 180 };
+    const state = (uvi) => {
+      const m = {
+        td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended',
+        td_gop_sim: '1', td_gop_temp: '20', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_act: 'hiking',
+      };
+      if (uvi !== undefined) m.td_gop_uvi = uvi;
+      return { getItem: (k) => (k in m ? m[k] : null), setItem() {}, removeItem() {} };
+    };
+    const render = (uvi) => String(loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: state(uvi),
+      cachedGearItems: [SHADES, HOODY],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    }).GearOptimizerPanel.getContent({}));
+
+    t.assert(render(undefined).indexOf('Sunglasses') === -1,
+      'with no stated UV the owned sunglasses are NOT painted as gear for a clear trip');
+    t.assert(render('6').indexOf('Sunglasses') !== -1,
+      '…and a stated high UV reading brings the owned pair back — the gate is the reading, not the item');
+    // The OTHER accessories are untouched: the gate is one name rule, not a
+    // blanket drop of the accessory column.
+    const own = render(undefined);
+    t.assert(own.indexOf('Accessories') !== -1,
+      'the Accessories column is still drawn — only the sun-only item was gated out');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

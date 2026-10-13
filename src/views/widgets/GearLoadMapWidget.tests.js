@@ -1700,18 +1700,15 @@ const run = async () => {
     /* The panel's path is split across TWO concatenated literals, so it is read
        as the JOINED string \u2014 a single-literal regex finds half a path and
        silently reports a correct drawing as missing. */
-    /* The front-panel path is now split across the shell outline AND the seam-shadow
-       literal (P3: a soft shadow line below the seam), so it can no longer be read
-       as a single contiguous substring. Read the JOIN of every line that mentions
-       the panel's start and end so a split path still reads as one closed outline. */
-    const panelLines = SRC.match(/[\s]*\+[\s]*'(?:[^']*[Mm]52,116[^']*)*'\s*\/>/g) || [];
-    ok(panelAt !== -1,
-      'the front panel is drawn, as an outline, and CLOSED — M52,116 found');
-    if (panelAt !== -1) {
-      const panelWindow = SRC.slice(panelAt, panelAt + 400);
-      ok(panelWindow.indexOf('52,116 Z') !== -1,
-        'the front panel path CLOSES (52,116 Z) within the window');
-    }
+    /* The front-panel OUTLINE is built from THREE concatenated string literals
+       (a tapering path split across the shell outline), so a single-literal
+       regex finds half a path and silently reports a correct drawing as missing.
+       Join the JS concatenation seams first, then read the path as one string. */
+    const joinedSvg = SRC.replace(/'\s*\n\s*\+\s*'/g, '');
+    ok(joinedSvg.indexOf('M52,116 C52,110 56,106 62,106 H178 C184,106 188,110 188,116 C190,166 189,214 186,240 C185,248 180,252 172,252 H68 C60,252 55,248 54,240 C51,214 50,166 52,116 Z') !== -1,
+      'the front panel is drawn, as an outline, and CLOSED — M52,116 … 52,116 Z');
+    ok(/52,116 Z"[\s\S]{0,90}?fill="none"/.test(joinedSvg),
+      'and the closed panel path is the stroked OUTLINE (fill="none"), not the filled seam shadow');
     ok(!/<rect x="34" y="118"[^>]*fill="none"/.test(SRC), 'and it is a PATH, not the straight rounded rect it used to be');
     ok(/_glmpack-collar/.test(SRC) && /M104,13 Q120,3 136,13/.test(SRC) && /M112,13 L112,9/.test(SRC), 'a roll-top collar with fold ticks, so the top reads as a pack and not a box');
     ok(/_glmpack-crown-peek/.test(SRC) && /crownPeekHtml/.test(SRC), 'crown peek silhouettes above the collar when the crown zone has items');
