@@ -1659,8 +1659,14 @@ async function runTests() {
       'AT everything-else slot renders the summary card');
     t.assert(atSlot._innerHTML.indexOf('gp-confirm-wrap') === -1 && atSlot._innerHTML.indexOf('gp-item-row') === -1,
       'AT everything-else slot has NO interactive checklist or confirm bar');
-    t.assert(atSlot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
-      'AT everything-else summary keeps the Edit Pack modal escape');
+    // No Edit Pack escape here, by design. `#slot-gearpack-at` resolves to the
+    // v2 status card, and v2 drops the Edit Pack affordance: the card's first
+    // shortcut is the Gear CHECKLIST, which is the edit path. This assertion
+    // used to require the escape, which is what the v2 rewrite removed.
+    t.assert(atSlot._innerHTML.indexOf('data-gp-action="edit-pack"') === -1,
+      'the AT everything-else v2 card carries NO Edit Pack escape — the checklist shortcut is the edit path');
+    t.assert(atSlot._innerHTML.indexOf('gp-summary-card--v2') !== -1,
+      '…because it is the v2 status card, which is what that rule is about');
 
     const dashSlot = buildMockSlot('#dw-secondary-grid');
     dashSlot.id = 'slot-gearpack';
@@ -15070,11 +15076,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     vm.runInContext(stripEsm(mjsSrc), sbPacked.sandbox);
     const atSlot = buildMockSlot();
     atSlot.id = 'slot-gearpack-at';
-    // Capture the summary wiring (the mock returns [] for unknown selectors,
-    // so the v2 action row must be asked for explicitly).
+    // Capture the summary wiring.
+    //
+    // The mock used to hand back a fabricated node for
+    // '[data-gp-action="edit-pack"]' on EVERY query, so `wired[...]` was
+    // populated whenever the widget merely ASKED for the button — and the
+    // assertion below, "no Edit Pack wiring in v2 header", was really asserting
+    // that the widget asked a question. It read as a wiring fact and was not
+    // one. The mock now answers from the mounted markup, so a node exists only
+    // if the card actually rendered the control: the question and the answer are
+    // the same thing again.
     const wired = {};
     atSlot.querySelectorAll = function (sel) {
       if (sel === '[data-gp-action="edit-pack"]') {
+        if ((atSlot._innerHTML || '').indexOf('data-gp-action="edit-pack"') === -1) return [];
         return [{ addEventListener: function (type, fn) { if (type === 'click') wired[sel] = fn; } }];
       }
       if (sel === '[data-gp-derived-hydration]') return [];
