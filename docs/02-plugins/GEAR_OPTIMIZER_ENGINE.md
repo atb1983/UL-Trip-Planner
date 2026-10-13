@@ -817,15 +817,17 @@ nothing here is a roadmap item.
 
 ## 14. The per-category axis profile
 
-> **Status: the profile shipped; the §14.5 rendering rework has not.**
-> `GearKit.categoryAxisProfile(catKey)` is now the ONE declaration of "which axes
-> does this category have" (§14.4) — the panel's activity gate reads it and
-> `scripts/gear-axis-profile.mjs` renders the table below from it, so the panel
-> and the table cannot describe different category shapes. Both defects are
-> fixed: D1 (the activity axis) and D2 (§14.3's two-labels defect, numbered D3 in
-> `gear-axis-profile.tests.js`). Still open: §14.5's *one row component for all
-> seven categories*, the rail marker, and §14.6's two decisions — and the gate
-> widening they come with, counted in §14.5.
+> **Status: shipped, with the matrix's own row emitter left in place.**
+> `GearKit.categoryAxisProfile(catKey)` is the ONE declaration of "which axes
+> does this category have" (§14.4) — the panel's activity gate reads it, the rail
+> states it (§14.5), and `scripts/gear-axis-profile.mjs` renders the table below
+> from it, so the panel and the table cannot describe different category shapes.
+> Both defects are fixed: D1 (the activity axis) and D2 (§14.3's two-labels
+> defect, numbered D3 in `gear-axis-profile.tests.js`). §14.5's row treatment and
+> rail marker are also shipped; what §14.5 records as still open is the MATRIX's
+> separate `<tr>` emitter. §14.6's first and second decisions are answered, the
+> third is answered *not in scope*; the gate widening came with the D1 fix and is
+> counted in §14.5.
 
 ### 14.1 Why: two hand-kept lists, and both are wrong
 
@@ -908,7 +910,7 @@ One declaration, owned by the engine, replacing `isKit`'s rendering role and
 ```js
 GearKit.categoryAxisProfile(catKey) // → { catKey, isKit, baseRoles, baseLayers,
                                       //     tempTiers, tierTriggers, tierAdds,
-                                      //     anyOf, rows, actVariedRows,
+                                      //     anyOf, anyOfGroups, rows, actVariedRows,
                                       //     declaresActivityAxis,   // declared
                                       //     suggestionsVaryByActivity,
                                       //     planVariesByTemp, weatherVaries,
@@ -943,14 +945,40 @@ home yet.
 
 ### 14.5 What the panel does with it
 
-- **Rows everywhere, honest content.** One row component for all seven
-  categories. A row may carry no coverage cells; it then states why ("always
-  carried"). Shelter and Cook keep their tier line instead of being flattened.
-  **NOT BUILT** — this is the remaining §14 work, and the one that needs §14.6's
-  rail-marker answer.
-- **The rail states the profile** (a `2 tiers` / `1 tier` / `any` marker) so the
-  simplification is a declared property, not a surprise found after clicking.
-  **NOT BUILT** — §14.6's second decision.
+- **Rows everywhere, honest content. SHIPPED for the kit categories.** They
+  rendered a CARD per column while the matrix rendered rows, so the same category
+  answered "what is this role" in two shapes. One builder (`_roleRowHtml`) emits
+  the row now, and a row that carries no coverage cells states WHY it has none —
+  which is the point, because a silent empty cell is what a flattened category
+  looks like:
+  - a TIER adds the role → the tier's own trigger is its line (`≤ 1 °C`), so
+    Shelter's `ground` and Cook's `winter-fuel` keep their tier line instead of
+    being flattened into "always carried";
+  - it is a member of an `anyOf` group → `one of 3 systems`;
+  - it is a BASE role → `always carried`;
+  - the ladder never requires it here → the engine's own second tier word,
+    `optional` (`TIER.OPTIONAL`), never a fourth label the panel invented.
+  All four readings come from `categoryAxisProfile`'s static half, so the profile
+  now carries `anyOfGroups` as well as the `anyOf` COUNT: "some member of this
+  group" is a fact about a role, and a count cannot state it.
+  `panel-content.tests.js` cross-checks every rendered row's reason against the
+  profile, per kit category — a second classification kept in the panel would
+  have to agree with the engine on every row, which is the same work as asking it.
+  **Still open:** the MATRIX keeps its own `<tr>` emitter. Its rows carry the band
+  cells a kit row has none of, so "one row component for all seven categories" is
+  met in SHAPE (all seven are row-shaped, and a matrix row's cells are the cells a
+  kit row says it does not have) but not in code — the two emitters are not one
+  function, and unifying them means extracting the matrix's resolver-driven cell
+  renderer (§13), not changing how anything renders.
+- **The rail states the profile** — **SHIPPED as a `2 tiers` / `1 tier` /
+  `any temp` marker** on every category tab, with the tier text (`≤ 4 °C →
+  gloves; ≤ 1 °C → shell + static`) and the activity axis in its title, so the
+  simplification is a declared property rather than a surprise found after
+  clicking (§14.6's second decision was taken as *ship it*). The marker reads
+  only the profile's STATIC half plus `actVaries`, the gate the panel already
+  asks; it deliberately does not read `planVariesByTemp` / `weatherVaries`,
+  whose first read runs the §14.4 sweep and would charge a rail that is rebuilt
+  on every filter change for a full measurement it never displays.
 - **The simulator stops lying**: one `actLabel` for one `_activeAct` —
   **shipped (§14.3 D2)**. The pill no longer *contradicts* the axis either: for a
   category with no axis it reads "All Activities" (or "Any Activity" with the
@@ -975,8 +1003,9 @@ home yet.
    It lives on the *shape* axis as a plain trim, not bound by activity and not left
    on the mode axis. `filter` and `bottle` are kept — water is not what a
    fastpacker drops — and food is a consumable (§12b), not a layer.
-2. **Does the rail marker ship, or only the row treatment?** The marker is the
-   difference between a stated property and a discovered one.
+2. ~~**Does the rail marker ship, or only the row treatment?**~~ — **answered:
+   both ship, and both have (§14.5).** The marker is the difference between a
+   stated property and a discovered one.
 3. **Is the rain→tarp rule in scope here?** It is not a profile question:
    `shelterSystemForBand(tempKey, mode)` takes no weather, so no weather→shelter
    rule exists at all. The valuable form is *"a rainy night prefers the tarp over

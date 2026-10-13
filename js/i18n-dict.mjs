@@ -3626,6 +3626,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.railTierAny': 'No temperature tiers — every role is rated for any temperature',
     'panel.gearOptimizer.railActVaries': 'Varies by activity',
     'panel.gearOptimizer.railActSame': 'Same for every activity',
+    // The kit role row's stated reason (docs §14.5): a kit row carries no
+    // per-band cells, so it says WHY it has none — from the engine profile.
+    'panel.gearOptimizer.rowTierTitle': 'Required from {trigger}',
+    'panel.gearOptimizer.rowAlt': 'one of {n} systems',
+    'panel.gearOptimizer.rowAltTitle': 'One of {n} alternatives — the trip takes one',
+    'panel.gearOptimizer.rowAlways': 'always carried',
+    'panel.gearOptimizer.rowAlwaysTitle': 'Required at every temperature band',
+    'panel.gearOptimizer.rowOptional': 'optional',
+    'panel.gearOptimizer.rowOptionalTitle': 'Not required — carried when the trip asks for it',
     // The pack-summary section head states GEAR and food separately: the food
     // rows ride along but are intake, so they carry their own count instead of
     // inflating the item tally the header is describing.
@@ -10158,6 +10167,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.railTierAny': 'Sin niveles de temperatura — cada rol sirve para cualquier temperatura',
     'panel.gearOptimizer.railActVaries': 'Varía según la actividad',
     'panel.gearOptimizer.railActSame': 'Igual para toda actividad',
+    'panel.gearOptimizer.rowTierTitle': 'Necesario desde {trigger}',
+    'panel.gearOptimizer.rowAlt': 'uno de {n} sistemas',
+    'panel.gearOptimizer.rowAltTitle': 'Una de {n} alternativas — el viaje elige una',
+    'panel.gearOptimizer.rowAlways': 'siempre se lleva',
+    'panel.gearOptimizer.rowAlwaysTitle': 'Necesario en todas las franjas de temperatura',
+    'panel.gearOptimizer.rowOptional': 'opcional',
+    'panel.gearOptimizer.rowOptionalTitle': 'No es obligatorio — se lleva cuando el viaje lo pide',
     'panel.gearOptimizer.foodItems': 'comida',
     'panel.gearOptimizer.total': 'total',
     'panel.gearOptimizer.noCoverage': 'sin cobertura',

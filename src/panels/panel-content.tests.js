@@ -10033,8 +10033,8 @@ async function runTests() {
         return s === -1 ? '' : h.slice(s, e === -1 ? h.length : e);
       };
       const kitHtml = kitHtmlFor({ td_gop_sim: '1', td_gop_style: 'overnight' });
-      t.assert((kitHtml.match(/gop-kit-card/g) || []).length === 5,
-        'owned Essentials renders one card per compatibility layer');
+      t.assert((kitHtml.match(/gop-role-row/g) || []).length === 5,
+        'owned Essentials renders one row per compatibility layer');
       t.assert((kitHtml.match(/data-chip-sug=/g) || []).length === 0,
         'owned compatible items suppress all same-layer catalog suggestions');
       t.assert((kitHtml.match(/data-chip-id=/g) || []).length === 5,
@@ -10048,9 +10048,9 @@ async function runTests() {
       // so it renders no card and no chip — while the other four are untouched,
       // which is what makes this a trim rather than a category gate.
       const dayKit = kitHtmlFor({ td_gop_sim: '1', td_gop_style: 'day' });
-      t.assert((dayKit.match(/gop-kit-card/g) || []).length === 4
+      t.assert((dayKit.match(/gop-role-row/g) || []).length === 4
         && dayKit.indexOf('Petzl Actik Core') === -1,
-        'a DAY trip drops the owned headlamp card — the trim reaches owned gear, not only suggestions');
+        'a DAY trip drops the owned headlamp row — the trim reaches owned gear, not only suggestions');
       t.assert(dayKit.indexOf('Silva Ranger Compass') !== -1
         && dayKit.indexOf('Adventure Medical Kit') !== -1,
         '...while the four roles a day trip does carry are untouched');
@@ -10968,9 +10968,11 @@ async function runTests() {
         return start === -1 ? '' : html.slice(start, end === -1 ? html.length : end);
       };
       // The label is `<icon> <Name>`, so the ROLE name is compared without the
-      // glyph — the icon is chrome, and a card is identified by its role.
-      const cardLabels = (html) => (html.match(/class="gop-kit-label">([^<]*)</g) || [])
-        .map((m) => m.replace(/^class="gop-kit-label">/, '').replace(/<$/, '').trim()
+      // glyph — the icon is chrome, and a ROW is identified by its role. Since
+      // §14.5 the kit categories render rows (`.gop-role-row`) through the one
+      // row component rather than a card per column.
+      const cardLabels = (html) => (html.match(/class="gop-role-label">([^<]*)</g) || [])
+        .map((m) => m.replace(/^class="gop-role-label">/, '').replace(/<$/, '').trim()
           .replace(/^\S+\s+/, ''));
       const shelterCold = cardLabels(kitHtml({ td_gop_cat: 'Shelter', td_gop_temp: '0', td_gop_style: 'overnight' }));
       t.assert(shelterCold.indexOf('Ground') !== -1,
@@ -11029,8 +11031,8 @@ async function runTests() {
         const start = html.indexOf('<div class="gop-kit-view"');
         const end = html.indexOf('<div class="gop-matrix-wrap"', start);
         const view = start === -1 ? '' : html.slice(start, end === -1 ? html.length : end);
-        return (view.match(/class="gop-kit-label">([^<]*)</g) || [])
-          .map((m) => m.replace(/^class="gop-kit-label">/, '').replace(/<$/, '').trim()
+        return (view.match(/class="gop-role-label">([^<]*)</g) || [])
+          .map((m) => m.replace(/^class="gop-role-label">/, '').replace(/<$/, '').trim()
             .replace(/^\S+\s+/, ''));
       };
       const dayRun = cookCards({ td_gop_sim: '1', td_gop_temp: '15', td_gop_style: 'day', td_gop_act: 'running' });
@@ -12550,8 +12552,8 @@ async function runTests() {
         'matrix chips use available width up to the 300px maximum');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
-      t.assert(/\.gop-kit-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
-        'wide kit cards retain their existing full-width chip behavior');
+      t.assert(/\.gop-role-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
+        'wide kit rows retain their existing full-width chip behavior');
       // Equal leading meta columns (user: "gop-row-meta all those columns
       // should have the same width"): the Temperature row-meta cell, its
       // group-header label cell and the header th all share the Activity
@@ -16730,6 +16732,219 @@ async function runTests() {
     }
   });
 
+  // ── The rail states the category's PROFILE (docs §14.5) ────────────────
+  // §14.4 gave the panel ONE answer to "which axes does this category have".
+  // The rail's half of §14.5 is to STATE it before the tab is chosen: a
+  // category with two temperature tiers reads `2 tiers`, one with a single tier
+  // reads `1 tier`, and one with none — every role rated for any temperature,
+  // which is the flat list it actually renders — reads `any temp`. The marker
+  // is read OFF the engine profile rather than from a second list, which is what
+  // the loop below measures: a hand-kept tier table would have to agree with
+  // `GearKit.categoryAxisProfile(cat).tempTiers` for every category AND every
+  // tier string, and agreeing with the engine on all of them is the same work as
+  // asking it.
+  await tester.group('GearOptimizerPanel: the rail states each category\u2019s temperature structure from the engine profile', async (t) => {
+    const ls = {
+      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'manual' }[k] || null),
+      setItem() {}, removeItem() {},
+    };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: ls,
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const rail = slot.querySelector('#gop-cat-rail');
+    t.assert(rail !== null, 'precondition: the rail renders');
+    // The rail writes the category through `_esc`, so an ampersand arrives as
+    // `Cook &amp; Hydration` — read every key back through the same unescaping
+    // rather than special-casing one category.
+    const catKeyOf = (tab) => String(tab.getAttribute('data-gop-cat') || '').replace(/&amp;/g, '&');
+    const tabs = rail.querySelectorAll('[data-gop-cat]').filter((el) => catKeyOf(el) !== 'all');
+    t.assert(tabs.length >= 7,
+      'precondition: the rail offers the canonical categories with the simulator off (got ' + tabs.length + ')');
+    const tabOf = (cat) => tabs.filter((el) => catKeyOf(el) === cat)[0];
+    const markerOf = (cat) => {
+      const tab = tabOf(cat);
+      return tab ? tab.querySelector('.gop-cat-axis') : null;
+    };
+    const markerText = (cat) => {
+      const m = markerOf(cat);
+      return m ? String(m.textContent || '').trim() : '';
+    };
+    const markerTitle = (cat) => {
+      const m = markerOf(cat);
+      return m ? String(m.getAttribute('title') || '') : '';
+    };
+    const expect = (tiers) => (tiers === 1 ? '1 tier' : tiers > 1 ? tiers + ' tiers' : 'any temp');
+
+    for (const tab of tabs) {
+      const cat = catKeyOf(tab);
+      const profile = win.GearKit.categoryAxisProfile(cat);
+      t.assert(profile !== null && profile !== undefined,
+        cat + ': the engine profiles every category the rail offers');
+      t.assert(tab.querySelectorAll('.gop-cat-axis').length === 1,
+        cat + ': exactly one profile marker on the tab');
+      const m = tab.querySelector('.gop-cat-axis');
+      t.assert(String(m.textContent || '').trim() === expect(profile.tempTiers),
+        cat + ': the marker is the engine\'s own tier answer (' + String(m.textContent || '').trim()
+          + ' for tempTiers=' + profile.tempTiers + ')');
+      t.assert(String(m.getAttribute('title') || '').indexOf(profile.actVaries ? 'Varies by activity' : 'Same for every activity') !== -1,
+        cat + ': the marker title states the activity axis the same profile declares');
+    }
+
+    // The tier lines the doc's §14.2 table prints, spelled out: they come from the
+    // profile's declared half, so a ladder edit that moved one is visible here
+    // rather than silently stale on the tab.
+    t.assert(markerText('Clothing') === '2 tiers'
+      && markerTitle('Clothing').indexOf('≤ 4 °C → gloves') !== -1
+      && markerTitle('Clothing').indexOf('≤ 1 °C → shell + static') !== -1,
+      'Clothing states its two tiers and what each one adds');
+    t.assert(markerText('Sleep') === '2 tiers'
+      && markerTitle('Sleep').indexOf('≤ 2 °C → top + bottom') !== -1,
+      'Sleep states its own two tiers');
+    t.assert(markerText('Shelter') === '1 tier'
+      && markerTitle('Shelter').indexOf('≤ 1 °C → ground') !== -1,
+      'Shelter states its single tier and the role it adds');
+    t.assert(markerText('Cook & Hydration') === '1 tier'
+      && markerTitle('Cook & Hydration').indexOf('winter-fuel') !== -1,
+      'Cook & Hydration states its winter-fuel tier');
+    t.assert(markerText('Essentials') === 'any temp'
+      && markerTitle('Essentials').indexOf('No temperature tiers') !== -1,
+      'Essentials declares no tiers at all — the flat any-temperature list it renders');
+    t.assert(markerText('Companion') === 'any temp'
+      && markerTitle('Companion').indexOf('Varies by activity') !== -1,
+      'Companion declares no temperature tiers while its picks DO move with the activity (both halves of one profile, on one tab)');
+
+    // Source half: the marker reads the profile, and keeps no tier table of its
+    // own. `isKit` is deliberately not in here — the kit/matrix split is the
+    // parity gate's projection question, not this marker's (§14.4).
+    const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    const markerFn = (src.match(/function _catRailAxisHtml[\s\S]*?\n  \}/) || [''])[0];
+    t.assert(markerFn.length > 400 && /profile\.tempTiers/.test(markerFn) && /profile\.actVaries/.test(markerFn),
+      'the marker reads the profile\'s static tier fields and the activity gate, and keeps no list of its own');
+    t.assert(!/isKit/.test(markerFn),
+      'and it does not reach for `isKit` — the kit/matrix split is not this marker\'s question (§14.4)');
+  });
+
+  // ── ONE role row for the kit categories (docs §14.5) ────────────────────
+  // The kit categories rendered a CARD per column while the matrix rendered
+  // rows, so the same category answered "what is this role" in two shapes. They
+  // render rows now, through one builder — and because a kit row carries no
+  // per-band cells, it STATES why. The reason comes from the engine profile's
+  // own static half (tier adds, alternative groups, base roles), which is what
+  // the per-row cross-check below measures: a second classification kept in the
+  // panel would have to agree with the profile for every row of every kit
+  // category, which is the same work as asking it.
+  await tester.group('GearOptimizerPanel: kit categories render role rows, and a row with no band cells states why', async (t) => {
+    const kitView = (state) => {
+      const store = Object.assign({
+        td_gop_view: 'table', td_gop_mode: 'recommended', td_gop_sim: '1', td_gop_style: 'overnight',
+      }, state);
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const html = String(win.GearOptimizerPanel.getContent({}));
+      const start = html.indexOf('<div class="gop-kit-view"');
+      const end = html.indexOf('<div class="gop-matrix-wrap"', start);
+      return { win, html: start === -1 ? '' : html.slice(start, end === -1 ? html.length : end) };
+    };
+    // Rows are contiguous siblings inside `.gop-role-list`, so splitting on the
+    // row tag is the reliable read (and it counts them in one pass).
+    const rowsOf = (html) => html.split('<div class="gop-role-row"').slice(1).map((chunk) => ({
+      layer: (/data-gop-role="([^"]*)"/.exec(chunk) || [])[1] || '',
+      why: ((/class="gop-role-why"[^>]*>([^<]*)</.exec(chunk) || [])[1] || '').trim(),
+      title: (/class="gop-role-why" title="([^"]*)"/.exec(chunk) || [])[1] || '',
+    }));
+    const expectWhy = (profile, layer) => {
+      for (let i = 0; i < profile.tierAdds.length; i++) {
+        if (String(profile.tierAdds[i] || '').split(' + ').indexOf(layer) !== -1) return profile.tierTriggers[i];
+      }
+      for (const group of profile.anyOfGroups) {
+        if (group.indexOf(layer) !== -1) return 'one of ' + group.length + ' systems';
+      }
+      if (profile.baseLayers.indexOf(layer) !== -1) return 'always carried';
+      return 'optional';
+    };
+
+    // 1. Every kit category renders rows, and NOT cards.
+    for (const cat of ['Shelter', 'Cook & Hydration', 'Essentials', 'Other']) {
+      const { html } = kitView({ td_gop_cat: cat });
+      t.assert(html.indexOf('gop-kit-view') !== -1, cat + ': the kit view renders');
+      t.assert(html.indexOf('gop-kit-card') === -1,
+        cat + ': no card survives — the kit categories render rows (§14.5)');
+      const rows = rowsOf(html);
+      t.assert(rows.length > 0, cat + ': it renders at least one role row');
+      t.assert((html.match(/class="gop-role-why"/g) || []).length === rows.length,
+        cat + ': every role row states a reason (got '
+          + (html.match(/class="gop-role-why"/g) || []).length + ' reasons for ' + rows.length + ' rows)');
+      t.assert(html.indexOf('class="gop-role-list"') !== -1,
+        cat + ': the rows are one list, not scattered blocks');
+    }
+
+    // 2. The stated reason is the ENGINE's classification, row by row.
+    for (const cat of ['Shelter', 'Cook & Hydration', 'Essentials', 'Other', 'Backpack']) {
+      const { win, html } = kitView({ td_gop_cat: cat });
+      const profile = win.GearKit.categoryAxisProfile(cat);
+      t.assert(profile !== null && profile !== undefined, cat + ': the engine profiles it');
+      const rows = rowsOf(html);
+      t.assert(rows.length > 0, cat + ': renders rows (got ' + rows.length + ')');
+      for (const row of rows) {
+        t.assert(row.why === expectWhy(profile, row.layer),
+          cat + '/' + row.layer + ': the row states the engine\'s own reason ("' + row.why
+            + '", expected "' + expectWhy(profile, row.layer) + '")');
+        t.assert(row.title !== '' && !/[<>]/.test(row.why),
+          cat + '/' + row.layer + ': the reason is plain text with a stated title (never markup in a text attribute, AGENTS.md §3.6)');
+      }
+    }
+
+    // 3. The four reasons, spelled out where a reader can see what they mean.
+    const sunRow = rowsOf(kitView({ td_gop_cat: 'Essentials' }).html).filter((r) => r.layer === 'sun')[0];
+    t.assert(sunRow !== undefined && sunRow.why === 'always carried',
+      'the Sun row says "always carried" — its role is a base role of the category');
+    const shelterCold = rowsOf(kitView({ td_gop_cat: 'Shelter', td_gop_temp: '0' }).html);
+    const groundRow = shelterCold.filter((r) => r.layer === 'ground')[0];
+    t.assert(groundRow !== undefined && groundRow.why === '≤ 1 °C',
+      'the Ground row keeps the TIER line that added it rather than being flattened into "always carried"');
+    const tentRow = shelterCold.filter((r) => r.layer === 'tent')[0];
+    t.assert(tentRow !== undefined && tentRow.why === 'one of 3 systems',
+      'the Tent row says it is one of the alternative group the trip picks from');
+    const cookCold = rowsOf(kitView({ td_gop_cat: 'Cook & Hydration', td_gop_temp: '0' }).html);
+    const fuelRow = cookCold.filter((r) => r.layer === 'winter-fuel')[0];
+    t.assert(fuelRow !== undefined && fuelRow.why === '≤ 1 °C',
+      'the Winter Fuel row keeps its own tier line');
+    t.assert(cookCold.map((r) => r.layer + '=' + r.why).join(', ')
+      === 'stove=always carried, winter-fuel=≤ 1 °C, cookware=always carried, filter=always carried, bottle=always carried',
+      'the whole Cook kitchen states its own reason per row, and food is no longer a column at all (rows: '
+        + cookCold.map((r) => r.layer + '=' + r.why).join(', ') + ')');
+    // The fourth state — a role the ladder does not name anywhere — would get the
+    // engine's second tier word rather than silence. It is UNREACHABLE with
+    // today's taxonomy (every rendered kit column is a role the projection
+    // offers, so it is a tier, an alternative or a base role), and it is pinned
+    // HERE as a source contract rather than dropped: "a row with no cells and no
+    // reason" is the state §14.5 exists to remove, and a future column must not
+    // be able to reintroduce it quietly.
+    const panelSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    const whyFn = (panelSrc.match(/function _roleWhyHtml[\s\S]*?\n  \}/) || [''])[0];
+    t.assert(whyFn.length > 200 && /rowTierTitle/.test(whyFn) && /rowAlt/.test(whyFn)
+      && /rowAlways/.test(whyFn) && /rowOptional/.test(whyFn),
+      'the row reason covers all four states (tier / alternative / base / not required) and can never return nothing');
+
+    // 4. The matrix half of "rows everywhere": the matrix categories still
+    //    render their own rows (which carry the band cells the kit rows have
+    //    none of), so all seven categories are row-shaped — only the matrix
+    //    rows have cells to fill.
+    const matrix = kitView({ td_gop_cat: 'Clothing' });
+    t.assert(rowsOf(matrix.html).length === 0, 'a matrix category renders no kit role rows');
+    t.assert(matrix.win.GearOptimizerPanel.getContent({}).indexOf('gop-rule-row') !== -1,
+      'and its own view is still rows (the matrix, whose rows carry the band cells)');
+  });
+
   // ── Shareable pack-summary body + Print / PDF seams ────────────────────
   // User: "make the summary modal body shareable and the Print/PDF button
   // too — so I can call it from other places." The SAME builders the modal
@@ -19222,12 +19437,13 @@ async function runTests() {
       globalShowToast() {}, globalShowConfirmDialogV2() {},
       globalShowAddGearModalWithPrefilledItem() {}, API: null,
     }).GearOptimizerPanel.getContent({}));
-    // The Eyewear card's own HTML (the kit view draws one card per column).
+    // The Eyewear row's own HTML (the kit view draws one row per column — the
+    // one row component, §14.5).
     const eyewearCard = (html) => {
       const i = html.indexOf('Eyewear</div>');
       if (i === -1) return '';
-      const from = html.lastIndexOf('<div class="gop-kit-card', i);
-      const next = html.indexOf('<div class="gop-kit-card', i);
+      const from = html.lastIndexOf('<div class="gop-role-row', i);
+      const next = html.indexOf('<div class="gop-role-row', i);
       return html.slice(from === -1 ? i : from, next === -1 ? html.length : next);
     };
 
@@ -19263,7 +19479,7 @@ async function runTests() {
       'an owned sunscreen does NOT cover the eyewear role — the Sunglasses suggestion is still offered');
     const sunCardOf = (html) => {
       const i = html.indexOf('Sun</div>');
-      return i === -1 ? '' : html.slice(html.lastIndexOf('<div class="gop-kit-card', i), html.indexOf('<div class="gop-kit-card', i));
+      return i === -1 ? '' : html.slice(html.lastIndexOf('<div class="gop-role-row', i), html.indexOf('<div class="gop-role-row', i));
     };
     t.assert(sunCardOf(sunscreenOnly).indexOf('Sunscreen') !== -1,
       'and the owned sunscreen is still the Sun Protection card (the roles do not swap)');

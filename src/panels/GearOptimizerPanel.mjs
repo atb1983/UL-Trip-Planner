@@ -590,13 +590,24 @@
     } catch (_) { return true; }
   }
 
+  // THE engine profile for a category (docs §14.4), or null when the ladder does
+  // not know the category or GearKit is not loaded. ONE reader: the activity gate
+  // below and the rail's profile marker both ask here, so the panel cannot grow
+  // a second reading of the same profile.
+  function _catProfile(catKey) {
+    var cat = catKey != null ? catKey : _activeCat;
+    if (!GK || typeof GK.categoryAxisProfile !== 'function') return null;
+    return GK.categoryAxisProfile(cat);
+  }
+
   // Does this category have an activity axis? The ENGINE answers it
-  // (`GearKit.categoryAxisProfile(...).actVaries`), derived from `LAYER_SETS`
-  // and the catalog's own `act` arrays — this panel keeps no list (docs §14.4:
-  // the profile replaces `_categoryHasActivities`, which was the second
-  // hand-kept list and the one that was wrong). A category with no axis
-  // collapses to the single 'any' pseudo-activity (like the plugin-off path):
-  // no per-activity chips, no Activity column, one row per temperature.
+  // (`GearKit.categoryAxisProfile(...).actVaries`, through `_catProfile` above),
+  // derived from `LAYER_SETS` and the catalog's own `act` arrays — this panel
+  // keeps no list (docs §14.4: the profile replaces `_categoryHasActivities`,
+  // which was the second hand-kept list and the one that was wrong). A category
+  // with no axis collapses to the single 'any' pseudo-activity (like the
+  // plugin-off path): no per-activity chips, no Activity column, one row per
+  // temperature.
   //
   // The gate is `actVaries`, NOT `isKit`. `isKit` is the projection contract
   // the parity gate's kit half reads (§13) and it is NOT a rendering switch: a
@@ -609,10 +620,9 @@
   // default (an axis): the engine's profile is the authority, and its absence is
   // not evidence of a collapsed catalog.
   function _catHasActivityAxis(catKey) {
-    var cat = catKey != null ? catKey : _activeCat;
-    if (!GK || typeof GK.categoryAxisProfile !== 'function') return true;
-    var profile = GK.categoryAxisProfile(cat);
-    return !!(profile && profile.actVaries);
+    var profile = _catProfile(catKey);
+    if (!profile) return true;
+    return !!profile.actVaries;
   }
 
   function _normActivityId(label) {
@@ -2636,6 +2646,44 @@
     _activeCat = 'Clothing';
   }
 
+  // ═══ The rail's PROFILE MARKER (docs §14.5) ═════════════════════════════
+  // The rail STATES the category's structure where the category is chosen, so a
+  // simplification is a declared property rather than something the user finds
+  // after clicking: one temperature tier renders as `1 tier`, two as
+  // `2 tiers`, and none at all as `any temp` — the flat any-temperature list a
+  // category with no tiers actually renders.
+  //
+  // Only the profile's STATIC half is read here (`tempTiers` plus the tier text)
+  // and `actVaries`, the same gate `_catHasActivityAxis` asks. `planVariesByTemp`
+  // and `weatherVaries` are deliberately NOT read: they are lazy MEASURED fields
+  // whose first read runs the full sweep (§14.4), and a rail that is rebuilt on
+  // every filter change must not pay for one.
+  //
+  // The title is plain text (never markup — AGENTS.md §3.6: a text attribute is
+  // TEXT) and states both the tiers with their triggers and whether the
+  // category's picks move with the activity.
+  function _catRailAxisHtml(catKey) {
+    var profile = _catProfile(catKey);
+    if (!profile) return '';
+    var tiers = profile.tempTiers;
+    var marker = tiers === 1 ? _t('panel.gearOptimizer.tierOne', '1 tier')
+      : tiers > 1 ? _t('panel.gearOptimizer.tierMany', '{n} tiers').replace('{n}', String(tiers))
+        : _t('panel.gearOptimizer.tierAny', 'any temp');
+    var detail = tiers
+      ? profile.tierTriggers.map(function (trig, i) {
+        var adds = profile.tierAdds[i];
+        return adds ? trig + ' \u2192 ' + adds : trig;
+      }).join('; ')
+      : '';
+    var title = detail
+      ? _t('panel.gearOptimizer.railTierLine', 'Temperature tiers: {detail}').replace('{detail}', detail)
+      : _t('panel.gearOptimizer.railTierAny', 'No temperature tiers \u2014 every role is rated for any temperature');
+    title += ' \u00B7 ' + (profile.actVaries
+      ? _t('panel.gearOptimizer.railActVaries', 'Varies by activity')
+      : _t('panel.gearOptimizer.railActSame', 'Same for every activity'));
+    return '<span class="gop-cat-axis" title="' + _escAttr(title) + '">' + _esc(marker) + '</span>';
+  }
+
   function _catRailHtml() {
     var html = '';
     if (_viewMode === 'compact') {
@@ -2685,6 +2733,7 @@
             '<span class="gop-nm">' + _esc(key) + '</span>' +
           '<div class="gop-cat-meta">' +
             '<span class="gop-cnt">' + viewItems.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
+            _catRailAxisHtml(key) +
             '<span class="gop-cat-wt">' + wtLabel + '</span>' +
           '</div>' +
         '</div>' +
@@ -3114,23 +3163,75 @@
       '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
       '<span class="gop-kit-meta">' + visibleItems.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (visibleItems.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
     '</div>';
-    html += '<div class="gop-kit-grid">';
+    html += '<div class="gop-role-list">';
     for (var pi = 0; pi < picks.length; pi++) {
       var col = picks[pi].col;
       var pick = picks[pi].pick;
-      html += '<div class="gop-kit-card">' +
-        '<div class="gop-kit-label">' + col.ico + ' ' + _esc(col.label) + '</div>' +
-        '<div class="gop-kit-items"><div class="gop-cell-chips">';
+      var rowChips = '';
       if (pick.pick) {
-        html += _ultraChipHtml(pick.pick, cat.icon, pick.pickIsSug, '');
+        rowChips += _ultraChipHtml(pick.pick, cat.icon, pick.pickIsSug, '');
       } else {
-        for (var k = 0; k < pick.items.length; k++) html += _kitChipHtml(pick.items[k], cat.icon);
-        for (var s2 = 0; s2 < pick.suggs.length; s2++) html += _sugChipHtml(pick.suggs[s2], cat.icon);
+        for (var k = 0; k < pick.items.length; k++) rowChips += _kitChipHtml(pick.items[k], cat.icon);
+        for (var s2 = 0; s2 < pick.suggs.length; s2++) rowChips += _sugChipHtml(pick.suggs[s2], cat.icon);
       }
-      html += '</div></div></div>';
+      html += _roleRowHtml(_activeCat, col, rowChips);
     }
     html += '</div>';
     return html;
+  }
+
+  // ═══ ONE role row (docs §14.5) ══════════════════════════════════════════
+  // The kit categories rendered a CARD per column while the matrix rendered
+  // ROWS, so the same category answered "what is this role" two ways. One builder
+  // emits the row now.
+  //
+  // A kit row carries NO band cells, and that is deliberate rather than
+  // unfinished: a kit role is projected at ONE band, so a per-band cell would be
+  // a second answer to a question already answered. Because the cells are absent,
+  // the row states WHY — and the reason is the engine's profile (§14.4), never a
+  // guess:
+  //   • a TIER adds it → the tier's own trigger IS its line, so Shelter's ground
+  //     and Cook's winter-fuel keep "≤ 1 °C" instead of being flattened into
+  //     "always carried";
+  //   • it is a member of an `anyOf` group → one of N systems the trip picks from;
+  //   • it is a BASE role → required at every band the shape keeps: always carried;
+  //   • none of the above → the ladder never requires it here, which is the
+  //     engine's own second tier word (`TIER.OPTIONAL`) and not a fourth label.
+  function _roleWhyHtml(catKey, layer) {
+    var profile = _catProfile(catKey);
+    if (!profile) return null;
+    for (var i = 0; i < profile.tierAdds.length; i++) {
+      if (String(profile.tierAdds[i] || '').split(' + ').indexOf(layer) === -1) continue;
+      var trigger = profile.tierTriggers[i];
+      return { text: trigger, title: _t('panel.gearOptimizer.rowTierTitle', 'Required from {trigger}').replace('{trigger}', trigger) };
+    }
+    for (var g = 0; g < profile.anyOfGroups.length; g++) {
+      var group = profile.anyOfGroups[g];
+      if (group.indexOf(layer) === -1) continue;
+      return {
+        text: _t('panel.gearOptimizer.rowAlt', 'one of {n} systems').replace('{n}', String(group.length)),
+        title: _t('panel.gearOptimizer.rowAltTitle', 'One of {n} alternatives — the trip takes one').replace('{n}', String(group.length))
+      };
+    }
+    if (profile.baseLayers.indexOf(layer) !== -1) {
+      return {
+        text: _t('panel.gearOptimizer.rowAlways', 'always carried'),
+        title: _t('panel.gearOptimizer.rowAlwaysTitle', 'Required at every temperature band')
+      };
+    }
+    return {
+      text: _t('panel.gearOptimizer.rowOptional', 'optional'),
+      title: _t('panel.gearOptimizer.rowOptionalTitle', 'Not required — carried when the trip asks for it')
+    };
+  }
+
+  function _roleRowHtml(catKey, col, chipsHtml) {
+    var why = _roleWhyHtml(catKey, col.key);
+    return '<div class="gop-role-row" data-gop-role="' + _escAttr(col.key) + '">' +
+      '<div class="gop-role-label">' + col.ico + ' ' + _esc(col.label) + '</div>' +
+      '<div class="gop-role-items"><div class="gop-cell-chips">' + chipsHtml + '</div></div>' +
+      (why ? '<div class="gop-role-why" title="' + _escAttr(why.title) + '">' + _esc(why.text) + '</div>' : '') +
+      '</div>';
   }
 
   // The Compact Spans card's COVERAGE badge — the SAME vocabulary the matrix

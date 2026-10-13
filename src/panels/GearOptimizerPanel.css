@@ -376,18 +376,31 @@
 .gop-kit-ico { font-size: 22px; }
 .gop-kit-name { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 15px; }
 .gop-kit-meta { font-size: 11px; color: var(--text-tertiary, #64748b); }
-.gop-kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.gop-kit-card {
+/* ── ONE role row per kit role (docs §14.5) ──
+   The kit categories used to render a card per column while the matrix
+   rendered rows. One row component now, so a role reads the same way in every
+   category: label, chips, and — because a kit row carries no per-band cells —
+   the reason it has none (`always carried`, a tier's own trigger, one of N
+   system alternatives, or the engine's optional tier). */
+.gop-role-list { display: flex; flex-direction: column; gap: 8px; }
+.gop-role-row {
+  display: grid; grid-template-columns: minmax(96px, 148px) 1fr auto; align-items: center; gap: 10px;
   background: linear-gradient(180deg, var(--gop-bg-surface), var(--gop-bg-card));
-  border: 1px solid var(--gop-border); border-radius: var(--radius, 12px); padding: 10px 12px;
+  border: 1px solid var(--gop-border); border-radius: var(--radius, 12px); padding: 9px 12px;
 }
-.gop-kit-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); margin-bottom: 8px; }
-.gop-kit-items .gop-cell-chips { flex-wrap: wrap; overflow: visible; }
-/* Kit cards have one chip per layer in a wide column — let each chip grow
-   to fill the card's width instead of hugging a 150px cap (user request:
-   take advantage of the available width). The name ellipsizes; badges and
-   the temp-bar stay in place. */
-.gop-kit-items .gop-chip { flex: 1 1 auto; max-width: none; min-width: 0; justify-content: flex-start; }
+.gop-role-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); }
+.gop-role-items .gop-cell-chips { flex-wrap: wrap; overflow: visible; }
+/* The row's stated reason. Dashed and quiet: it is a property of the role, not
+   a warning, and it must not compete with the chips beside it. */
+.gop-role-why {
+  font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); white-space: nowrap;
+  border: 1px dashed var(--gop-border); border-radius: 99px; padding: 2px 8px;
+}
+/* A role row has one chip per layer in a wide row — let each chip grow to fill
+   the row's width instead of hugging a 150px cap (user request: take advantage
+   of the available width). The name ellipsizes; badges and the temp-bar stay in
+   place. */
+.gop-role-items .gop-chip { flex: 1 1 auto; max-width: none; min-width: 0; justify-content: flex-start; }
 /* ── Compact view (span per activity, gaps kept visible) ── */
 .gop-compact { margin-top: 12px; }
 .gop-compact[hidden] { display: none; }
@@ -479,6 +492,14 @@
 .gop-cat-tab .gop-ico { font-size: 17px; }
 .gop-cat-tab .gop-nm { font-weight: 750; font-size: 12.5px; }
 .gop-cat-tab .gop-cnt { font-size: 9.5px; font-weight: 800; color: var(--text-tertiary, #64748b); background: var(--gop-chip-bg); border: 1px solid var(--gop-border); border-radius: 99px; padding: 1px 7px; }
+/* The rail's PROFILE marker (docs §14.5) — the category's temperature structure
+   stated before the tab is chosen, so a collapsed category is a declared
+   property rather than a surprise found after clicking. Dashed against the
+   counter's solid pill: this is a shape, not a count. */
+.gop-cat-tab .gop-cat-axis {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.2px; color: var(--text-tertiary, #64748b);
+  border: 1px dashed var(--gop-border); border-radius: 99px; padding: 1px 6px; white-space: nowrap;
+}
 .gop-cat-tab .gop-fill {
   position: absolute; left: 0; bottom: 0; height: 3px;
   background: var(--cat-c, var(--accent, #22d3ee)); border-radius: 0 2px 2px 0;
