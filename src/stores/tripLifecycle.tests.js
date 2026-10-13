@@ -309,10 +309,18 @@ async function main() {
       'GlobalCore does not reference the bridge at all — it only declares the properties');
   });
 
-  await t.group('12. the store is included, and consumers resolve it at CALL time', (g) => {
+  await t.group('12. the store is loaded, and consumers resolve it at CALL time', (g) => {
     const shell = read('src/views/index-shell.html');
-    g.assert(/include\('src\/stores\/tripLifecycle\.mjs'\)/.test(shell),
-      'index-shell.html includes src/stores/tripLifecycle.mjs');
+    // It used to be a GAS-style `<?!= include('src/stores/tripLifecycle.mjs') ?>` in
+    // the body and was migrated to a real ESM `import '/js/stores/tripLifecycle.mjs'`
+    // alongside lastApiResult. The assertion still looked for the include form
+    // and went red against the migrated shell. What the contract actually needs
+    // is "the shell loads the module exactly once, by either path" — the body
+    // include was DELETED rather than shadowed, so both halves are checked.
+    g.assert(/import '\/js\/stores\/tripLifecycle\.mjs';/.test(shell),
+      'index-shell.html imports src/stores/tripLifecycle.mjs as an ESM module');
+    g.assert(!/include\('src\/stores\/tripLifecycle\.mjs'\)/.test(shell),
+      'and the classic body include it replaced is gone, not shadowed (one load, one path)');
 
     for (const rel of FORMER_WRITERS) {
       const src = read(rel);

@@ -160,7 +160,33 @@ function createMockElement(tag) {
   };
 }
 
-function runSandbox(customGlobals = {}) {
+/**
+ * `now` — optionally freeze the clock the widget reads. This widget buckets its
+ * rows into phase labels BY THE HOUR ON THE CLOCK (phaseFor: h<6 is pre-dawn),
+ * and the "Depart now" re-pin stamps the REAL current time onto the depart row.
+ * So any assertion about which phase header renders depends on when the suite
+ * runs: with the wall clock at 02:49 the re-pinned depart row is hour 2, so the
+ * pre-dawn 🌅 header is correct and an assertion that it must be ABSENT fails.
+ * That is a fixture that only passes between 06:00 and midnight.
+ *
+ * Freezing the clock is the fix: the behaviour under test (a past depart
+ * re-pins, past events drop) is then the same at every hour.
+ */
+function frozenNow(hour, minute) {
+  const base = new Date();
+  base.setHours(hour, minute === undefined ? 0 : minute, 0, 0);
+  const RealDate = Date;
+  // A Date subclass whose no-arg constructor is the frozen instant and whose
+  // explicit-argument forms still work (the widget constructs dates from event
+  // times).
+  class FrozenDate extends RealDate {
+    constructor(...args) { if (args.length === 0) { super(base.getTime()); } else { super(...args); } }
+    static now() { return base.getTime(); }
+  }
+  return FrozenDate;
+}
+
+function runSandbox(customGlobals = {}, DateImpl = null) {
   const registered = {};
   const mockBaseWidget = {
     header: (emoji, title, meta, opts) => {
@@ -193,6 +219,10 @@ function runSandbox(customGlobals = {}) {
   };
   sandbox.window.window = sandbox.window;
   sandbox.window.document = sandbox.document;
+  // `Date` is NOT a property of the vm global by default in this sandbox, so the
+  // widget resolves the host realm's — which is what made the clock unfreezeable
+  // until now.
+  if (DateImpl) sandbox.Date = DateImpl;
 
   const ctx = vm.createContext(sandbox);
   vm.runInContext(fullSrc, ctx);
@@ -456,13 +486,21 @@ const tester = new SimpleTester();
         }))
       }
     };
-    const { sandbox } = runSandbox();
+    // The clock is frozen at 14:30 so the phase assertions mean the same thing
+    // at every hour the suite might run. See frozenNow(): the re-pinned depart
+    // row takes the CURRENT hour, and phaseFor buckets by it, so an unfrozen
+    // clock made "no pre-dawn header" true only between 06:00 and midnight.
+    const { sandbox } = runSandbox({}, frozenNow(14, 30));
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot, { multiDayData: todayDay });
 
     t.assert(slot.innerHTML.includes('Depart now'), 'Past depart re-pins to a "Depart now" row');
     t.assert(!slot.innerHTML.includes('Recommended depart'), 'No "Recommended depart" row when the planned time is past');
     t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
+    // The positive half, so the assertion above cannot pass by the widget simply
+    // never rendering a phase header.
+    t.assert(/wtf-phase-label">[🌅☀️🌤️🌙]/.test(slot.innerHTML),
+      'a phase header IS rendered — it is the pre-dawn one that is absent');
   });
 
   await tester.group('7c. Condensed row-filter pills toggle event categories in the list view', (t) => {

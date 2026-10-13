@@ -111,6 +111,48 @@ Findings land on the right plugin via:
 | 24 | `notifications` | Notifications | pro | — | — | 2 | 1 | stage 4 — not yet audited |
 | 25 | `sponsorslideshow` | Sponsor Slideshow | basic | 1 | — | — | — | stage 4 — not yet audited |
 
+### 5.2 Attributable debt
+
+Every gate baseline in the repo, attributed to the plugin that owns the file it
+measures. This table is NOT written by hand and NOT trusted: `audit:plugin-debt`
+derives each number from the gate baselines on every run and fails when the
+document and the authorities disagree. Paying down debt — or gaining a panel
+authority — therefore surfaces as a wrong number somebody has to update, rather
+than a table that quietly stops being true.
+
+- **C7 attr-escaping** — exact findings in the files this plugin owns.
+- **C11 font-contract** — unshipped-family + button typography files owned.
+- **`(platform / shared)`** — findings in baseline files NO plugin claims. This is
+  the row most likely to sit unpaid, and it is the one to read first.
+
+Regenerate with `node scripts/audit-plugin-debt.mjs --emit` and paste.
+
+| Owner | C7 attr-escaping (exact) | C11 font-contract (files owned) |
+|---|---|---|
+| `gearManager` | **20** | 2 unshipped-family + 1 button files (GearPackWidget.mjs) |
+| `weather` | **20** | 0 unshipped-family + 3 button files |
+| `lunar` | **8** | 0 unshipped-family + 0 button files |
+| `tripDialer` | **5** | 10 unshipped-family + 0 button files (TripDialerFullWidget.mjs) |
+| `adventureTeam` | **3** | 0 unshipped-family + 0 button files |
+| `achievements` | **2** | 0 unshipped-family + 0 button files |
+| `celestial` | **2** | 0 unshipped-family + 0 button files |
+| `notifications` | **2** | 0 unshipped-family + 0 button files |
+| `activities` | **1** | 0 unshipped-family + 0 button files |
+| `discovery` | **1** | 0 unshipped-family + 1 button files |
+| `insights` | **1** | 0 unshipped-family + 0 button files |
+| `lifetime` | **1** | 0 unshipped-family + 0 button files |
+| `map` | **1** | 0 unshipped-family + 1 button files |
+| `sky` | **1** | 0 unshipped-family + 0 button files |
+| `sponsorslideshow` | **1** | 0 unshipped-family + 1 button files |
+| `journal` | **0** | 2 unshipped-family + 1 button files (JournalFullWidget.mjs) |
+| `history` | **0** | 0 unshipped-family + 1 button files |
+| `locations` | **0** | 0 unshipped-family + 0 button files |
+| `network` | **0** | 0 unshipped-family + 0 button files |
+| `pitch` | **0** | 0 unshipped-family + 0 button files |
+| `system` | **0** | 0 unshipped-family + 0 button files |
+| `tips` | **0** | 0 unshipped-family + 0 button files |
+| `(platform / shared)` | **50** | 26 baseline file(s) no authority claims |
+
 ---
 
 ## 6. Stage 1 — `gearManager` (Gear Manager) — **COMPLETE**
