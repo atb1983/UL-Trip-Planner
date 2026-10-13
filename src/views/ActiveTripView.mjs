@@ -1803,7 +1803,6 @@ var AT_CANVAS_TEMPLATE =
       // drops under it on both surfaces alike.
       AT_PREP_STEPS_BAND +
     '</div>' +
-    '<span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>' +
   '</div>' +
   AT_HERO_TEMPLATE +
   // Filter bar (dashboard parity): the ⚙️ Customize button moved out of the
@@ -9699,24 +9698,6 @@ function atHydrateHeroTimer(canvas) {
     // when the planned start time has passed.
     if (subText === 'Start time passed' || (overdue && state === 'active')) timerStack.classList.add('warn');
     else timerStack.classList.remove('warn');
-  }
-  var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
-  if (badge) {
-    // Mockup v2 capsule wording: pre-deploy reads "Planning & Prep" (and
-    // "Ready to Depart" once both confirms land), active reads "Live on
-    // Trail", complete reads "Completed Expedition" — matches the status
-    // capsule labels in proposal/active_trip_hero_v2_mockup.html.
-    var badgeText;
-    if (state === 'pre-deploy') {
-      var _cs = tdTripConfirmState || atLoadConfirmState();
-      badgeText = (_cs && _cs.weatherConfirmed && _cs.packedComplete) ? 'Ready to Depart' : 'Planning & Prep';
-    } else if (state === 'active') {
-      badgeText = 'Live on Trail';
-    } else {
-      badgeText = 'Completed Expedition';
-    }
-    badge.textContent = badgeText;
-    badge.className = 'ha-state-badge ' + state;
   }
 }
 
