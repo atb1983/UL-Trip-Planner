@@ -173,12 +173,33 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(applied.state.startElev).toBe(120);
     expect(applied.state.endElev).toBe(340);
     // Waypoint badge counts the waypoints by their type.
+    //
+    // The GLYPHS are read from `POINT_TYPES`, the one canonical table the badge
+    // renders from, rather than typed in here. They used to be literals, and a
+    // deliberate vocabulary change (`shelter` ⛺ → 🛖, with the `camp` type gone)
+    // then read here as a product regression. The badge and the test were
+    // answering different questions; now both read the same source.
+    const glyphs = await page.evaluate(() =>
+      import('/js/route-ui-helpers.mjs').then((m) => {
+        const by = Object.fromEntries((m.POINT_TYPES || []).map((p) => [p.key, p.icon]));
+        return { water: by.water, summit: by.summit, shelter: by.shelter };
+      }));
     expect(applied.chip.waypoints).toContain('4 waypoints');
-    expect(applied.chip.waypoints).toContain('💧1');
-    expect(applied.chip.waypoints).toContain('⛰️1');
-    expect(applied.chip.waypoints).toContain('⛺1');
+    expect(applied.chip.waypoints).toContain(`${glyphs.water}1`);
+    expect(applied.chip.waypoints).toContain(`${glyphs.summit}1`);
+    expect(applied.chip.waypoints).toContain(`${glyphs.shelter}1`);
+    // …and the one the old literal named is genuinely gone from the vocabulary,
+    // so this cannot pass against a retired glyph.
+    expect(await page.evaluate(() =>
+      import('/js/route-ui-helpers.mjs').then((m) =>
+        !(m.POINT_TYPES || []).some((p) => p.key === 'camp'))),
+      'the camp point type is retired — shelter is the one that remains');
     // Conditions card: travel order, with the route's point types.
-    expect(applied.strip.join('→')).toBe('💧 Beck Head→⛰️ Summit Cairn→⛺ Base Camp');
+    // Same owner as the badge: the strip's per-point glyphs come from
+    // POINT_TYPES too, so this reads the canonical vocabulary rather than a
+    // remembered emoji.
+    expect(applied.strip.join('→'))
+      .toBe(`${glyphs.water} Beck Head→${glyphs.summit} Summit Cairn→${glyphs.shelter} Base Camp`);
     // The real map preview renders the route.
     expect(applied.leafletHostHidden).toBe(false);
     // Trip Summary mirrors it — the end point row is the one a loaded route

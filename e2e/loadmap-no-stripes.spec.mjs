@@ -215,19 +215,50 @@ test.describe('Pack Load Map: no layer in front of the load stripes it', () => {
     await page.waitForFunction(() => typeof window.GearLoadMap === 'object', null, { timeout: 60_000 });
     const opened = await page.evaluate((rows) => window.GearLoadMap.open({ rows }), DERIVED);
     expect(opened, 'the load map dialog opens').toBe(true);
-    await page.waitForSelector('.glmpack-att', { state: 'attached' });
+    // `.glmpack-att` is gone: the zone column beside the stage was folded INTO
+    // the bag, and each zone now carries its own item chips in its `edge`
+    // direction (`.glmpack-attfig-cl[data-att]`). The chip itself is the same
+    // control the column drew — same class, same `data-row` — so only the
+    // container moved. The spec was waiting on the old container and timed out
+    // on a component that had been working.
+    await page.waitForSelector('.glmpack-attfig-cl[data-att]', { state: 'attached' });
 
     const att = await page.evaluate(() => {
       const out = {};
-      [].forEach.call(document.querySelectorAll('.glmpack-att'), (card) => {
-        out[card.getAttribute('data-att')] = {
-          chips: [].map.call(card.querySelectorAll('.glmpack-chip'), (c) => c.getAttribute('data-row')).sort(),
-          note: (card.querySelector('.glmpack-att-note') || {}).textContent || '',
-          sum: (card.querySelector('.glmpack-att-sum') || {}).textContent || ''
-        };
+      // ACCUMULATE across a zone's figures, never last-wins. A zone can render
+      // more than one figure — `side` draws both a left and a right edge — and
+      // the side WITHOUT items is empty, so assigning by key meant the empty
+      // half silently overwrote the half holding the bottle.
+      [].forEach.call(document.querySelectorAll('.glmpack-attfig-cl[data-att]'), (card) => {
+        const z = card.getAttribute('data-att');
+        if (!out[z]) {
+          out[z] = {
+            chips: [],
+            figures: 0,
+            note: '',
+            sum: '',
+          };
+        }
+        out[z].figures++;
+        [].forEach.call(card.querySelectorAll('.glmpack-chip'), (c) => {
+          out[z].chips.push(c.getAttribute('data-row'));
+        });
+        // The head pill and the note are the zone's own, and live on whichever
+        // figure carries them.
+        if (!out[z].note) {
+          out[z].note = (card.querySelector('.glmpack-att-note') || {}).textContent || '';
+        }
+        if (!out[z].sum) {
+          out[z].sum = (card.querySelector('.glmpack-att-sum') || {}).textContent || '';
+        }
       });
+      Object.keys(out).forEach((z) => { out[z].chips.sort(); });
       return out;
     });
+    // Side draws BOTH edges, and only one of them carries items — so this also
+    // pins that the two halves are one zone, not two zones that happen to share
+    // an id.
+    expect(att.side.figures, 'the side zone draws its two edges as one zone').toBeGreaterThan(1);
 
     // Lid: all three reach it from their TYPE alone, with no packZone declared.
     expect(att.lid.chips, 'a map, a first-aid kit and a headlamp all derive to the LID')
