@@ -587,7 +587,7 @@ function _starterItemsHtml(group) {
  * rather than by a cap somebody else picked for them.
  *
  * The block is NOT an empty-pack affordance. It used to be gated on
- * `packed <= 0`, so ticking ONE item deleted the only list that says what this
+ * a packed count of zero, so ticking ONE item deleted the only list that says
  * trip still asks for and replaced it with a mode comparison (user report:
  * "after I add an item … the pack advice card just says Nothing worth swapping
  * … but before there were many more options or suggestions to add"). The list
