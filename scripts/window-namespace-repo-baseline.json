@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-11T17:28:46.215Z",
+  "updated": "2026-10-13T03:39:24.345Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1850,6 +1850,7 @@
       "SavedRoutesPanel",
       "TD_PRESETS_ENTRY_FLASH_DELAY_MS",
       "TD_PRESETS_FLASH_MS",
+      "TripOpportunityEngine",
       "WeatherDemoState",
       "WeatherService",
       "WidgetRegistry",
