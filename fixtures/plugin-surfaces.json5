@@ -233,6 +233,40 @@
   },
 
   // ══════════════════════════════════════════════════════════════════════
+  // 📅 CALENDAR (PRO)
+  // ══════════════════════════════════════════════════════════════════════
+  // Pro plugin: calendar view of past/current/future trips with Google
+  // Calendar export (export-only). Includes widget and full widget surfaces.
+
+  {
+    id: 'calendar',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Calendar',
+    shortLabel: 'Calendar',
+    color: 'indigo',
+    icon: '📅',
+    desc: 'Track past, current, and future trips in a calendar view with Google Calendar export. Works offline.',
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'calendar', label: 'Calendar' },
+      ],
+      widget: [
+        { slot: 'slot-calendar', span: 2, tint: 'indigo', label: 'Calendar', focus: ['returning', 'active'] },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'calendar', file: 'src/panels/CalendarPanel.mjs' },
+      ],
+      badge: [],
+    },
+    notifications: [],
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
   // 🌡️ WEATHER & ENVIRONMENT
   // ══════════════════════════════════════════════════════════════════════
 
