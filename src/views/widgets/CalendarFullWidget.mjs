@@ -1,17 +1,219 @@
-(function () {
-  'use strict';
+/**
+ * CalendarFullWidget.mjs — the expanded Calendar surface (Pro `calendar`).
+ * =====================================================================
+ *
+ * The inspector's own calendar chrome: the same trips the dashboard widget
+ * and the panel show, as upcoming + past lists with a per-trip
+ * "Add to calendar" action. It exists for the panels/rail that want the
+ * calendar CONTENT inside the inspector chrome rather than a month grid —
+ * the month/agenda views with search and the status filter stay in
+ * `CalendarPanel` (the rail tab + the dashboard widget's CTA both open it).
+ *
+ * ONE READER, ONE EXPORT ACTION. It asks `window.CalendarPanel.readEvents()`
+ * for the trips and `window.CalendarPanel.exportTrip(id)` for the `.ics` /
+ * provider handoff — the panel is the single owner of both, so the row here
+ * and the row there cannot export different dates (AGENTS.md §4.3; the event
+ * shape itself belongs to `js/trip-calendar.mjs`).
+ *
+ * Mount contract:
+ *   window.mountCalendarFull(slotEl, props) → fills slot.innerHTML
+ *   window.unmountCalendarFull(slotEl) → clears slot
+ *
+ * Conventions:
+ *   - Real ESM module: explicit `export`s; window bridge for legacy callers.
+ *   - `data-panel-name="calendar"` + `at-insp-panel` chrome — the FullWidget
+ *     inspector-mount contract (AGENTS.md §9.3).
+ */
 
-  function _render(props) {
-    props = props || {};
-    return '<div class="fullwidget-calendar" data-panel-name="CalendarPanel">' +
-      '  <div class="fw-title">Calendar</div>' +
-      '  <div class="fw-body">Full calendar view...</div>' +
-      '</div>';
+'use strict';
+
+var TEMPLATE =
+  '<div class="at-insp-panel" data-panel-name="calendar" id="at-insp-calendar" role="region" aria-labelledby="at-insp-calendar-title">' +
+    '<div class="at-insp-panel-head">' +
+      '<span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDCC5</span>' +
+      '<span class="at-insp-panel-title" id="at-insp-calendar-title" data-i18n="panel.calendar.title">Calendar</span>' +
+      '<span class="at-insp-panel-badge" data-bind="at-insp-calendar-badge">--</span>' +
+    '</div>' +
+    '<div class="at-insp-calendar-current" data-bind="at-insp-calendar-current"></div>' +
+    '<div class="at-insp-calendar-list" data-bind="at-insp-calendar-upcoming"></div>' +
+    '<div class="at-insp-calendar-list" data-bind="at-insp-calendar-past"></div>' +
+  '</div>';
+
+function _t(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v) return v;
+    }
+  } catch (_) { /* fall through to the literal */ }
+  return fallback || key;
+}
+
+function _esc(s) {
+  if (typeof s !== 'string') return String(s == null ? '' : s);
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function _fmtDate(ms) {
+  var d = new Date(ms);
+  var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return months[d.getMonth()] + ' ' + d.getDate();
+}
+
+function _panel() {
+  try { return (typeof window !== 'undefined' && window.CalendarPanel) || null; } catch (_) { return null; }
+}
+
+function _events() {
+  var p = _panel();
+  if (!p || typeof p.readEvents !== 'function') return [];
+  try { return p.readEvents() || []; } catch (_) { return []; }
+}
+
+function _status(ev) {
+  var p = _panel();
+  if (p && typeof p.statusOf === 'function') {
+    try { return p.statusOf(ev); } catch (_) { /* fall through */ }
   }
+  var d = new Date();
+  var today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (ev.endMs < today) return 'past';
+  if (ev.startMs <= today) return 'current';
+  return 'future';
+}
 
-  if (typeof window !== 'undefined') {
-    window.CalendarFullWidget = {
-      render: _render
+function _setBind(slotEl, key, value) {
+  if (!slotEl || !key || value == null) return;
+  try {
+    var el = slotEl.querySelector('[data-bind="' + key + '"]');
+    if (el) el.textContent = String(value);
+  } catch (_) { /* no slot yet — the render below is the fallback */ }
+}
+
+function _rowHtml(ev, status) {
+  var when = _fmtDate(ev.startMs) + ' \u2013 ' + _fmtDate(ev.endMs);
+  return '<div class="cal-row" data-cal-row="' + _esc(ev.id) + '">'
+    + '<span class="cal-row-dot cal-row-dot--' + _esc(status) + '" aria-hidden="true"></span>'
+    + '<span class="cal-row-main">'
+    + '<span class="cal-row-name">' + _esc(ev.name) + '</span>'
+    + '<span class="cal-row-when">' + _esc(when) + (ev.origin ? ' \u00b7 ' + _esc(ev.origin) : '') + '</span>'
+    + '</span>'
+    + '<button type="button" class="cal-row-export" data-cal-export="' + _esc(ev.id) + '"'
+    + ' data-i18n="panel.calendar.exportTrip">' + _esc(_t('panel.calendar.exportTrip', 'Add to calendar')) + '</button>'
+    + '</div>';
+}
+
+/** The three regions, built separately so each host keeps its own scroll
+ *  region; `buildFullHtml()` is the same markup concatenated, which is what
+ *  the tests read. */
+function _currentHtml(list) {
+  for (var i = 0; i < list.length; i++) {
+    var ev = list[i];
+    if (_status(ev) !== 'current') continue;
+    return '<div class="cal-current">'
+      + '<span class="cal-current-pill">' + _esc(_t('panel.calendar.current', 'Current')) + '</span>'
+      + '<span class="cal-current-name">' + _esc(ev.name) + '</span>'
+      + '<span class="cal-current-when">' + _esc(_fmtDate(ev.startMs) + ' \u2013 ' + _fmtDate(ev.endMs)) + '</span>'
+      + '</div>';
+  }
+  return '';
+}
+
+function _upcomingHtml(list) {
+  var rows = [];
+  for (var i = 0; i < list.length; i++) {
+    var st = _status(list[i]);
+    if (st === 'past' || st === 'current') continue;
+    rows.push(list[i]);
+  }
+  rows.sort(function (a, b) { return a.startMs - b.startMs; });
+  var html = '<h3 class="cal-list-title" data-i18n="widget.calendar.upcoming">' + _esc(_t('widget.calendar.upcoming', 'Upcoming')) + '</h3>';
+  if (!rows.length) {
+    return html + '<p class="cal-empty" data-i18n="widget.calendar.noUpcomingRows">' + _esc(_t('widget.calendar.noUpcomingRows', 'No upcoming trip.')) + '</p>';
+  }
+  for (var r = 0; r < rows.length; r++) html += _rowHtml(rows[r], _status(rows[r]));
+  return html;
+}
+
+function _pastHtml(list) {
+  var rows = [];
+  for (var i = 0; i < list.length; i++) if (_status(list[i]) === 'past') rows.push(list[i]);
+  // Past reads backward: the most recent trip is the one a reader wants first.
+  rows.sort(function (a, b) { return b.startMs - a.startMs; });
+  var html = '<h3 class="cal-list-title" data-i18n="panel.calendar.past">' + _esc(_t('panel.calendar.past', 'Past')) + '</h3>';
+  if (!rows.length) {
+    return html + '<p class="cal-empty" data-i18n="widget.calendar.noPastRows">' + _esc(_t('widget.calendar.noPastRows', 'No past trip yet.')) + '</p>';
+  }
+  for (var p = 0; p < rows.length; p++) html += _rowHtml(rows[p], 'past');
+  return html;
+}
+
+function buildFullHtml() {
+  var list = _events();
+  return _currentHtml(list) + _upcomingHtml(list) + _pastHtml(list);
+}
+
+function renderCalendarFull(slotEl) {
+  if (!slotEl) return;
+  var list = _events();
+  var upcomingCount = 0;
+  for (var i = 0; i < list.length; i++) if (_status(list[i]) !== 'past') upcomingCount++;
+  _setBind(slotEl, 'at-insp-calendar-badge', _t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(upcomingCount)));
+  try {
+    var cur = slotEl.querySelector('[data-bind="at-insp-calendar-current"]');
+    var up = slotEl.querySelector('[data-bind="at-insp-calendar-upcoming"]');
+    var past = slotEl.querySelector('[data-bind="at-insp-calendar-past"]');
+    if (cur) cur.innerHTML = _currentHtml(list);
+    if (up) up.innerHTML = _upcomingHtml(list);
+    if (past) past.innerHTML = _pastHtml(list);
+  } catch (_) { /* an unqueryable slot leaves the template in place */ }
+}
+
+function mountCalendarFull(slotEl, props) {
+  void props;
+  if (!slotEl) return;
+  slotEl.innerHTML = TEMPLATE;
+  renderCalendarFull(slotEl);
+  if (!slotEl._calWired && typeof slotEl.addEventListener === 'function') {
+    slotEl._calWired = true;
+    slotEl._calOnClick = function (e) {
+      var target = (e && e.target) || null;
+      if (!target || typeof target.closest !== 'function') return;
+      var btn = target.closest('[data-cal-export]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-cal-export');
+      var p = _panel();
+      // The panel owns the export action (and its toast copy); a missing
+      // panel means there is nothing to hand the trip to.
+      if (p && typeof p.exportTrip === 'function') {
+        try { p.exportTrip(id); } catch (_) { /* the panel reports its own failures */ }
+      }
     };
+    slotEl.addEventListener('click', slotEl._calOnClick);
   }
-})();
+}
+
+function unmountCalendarFull(slotEl) {
+  if (!slotEl) return;
+  if (slotEl._calOnClick && typeof slotEl.removeEventListener === 'function') {
+    try { slotEl.removeEventListener('click', slotEl._calOnClick); } catch (_) { /* best-effort */ }
+  }
+  slotEl._calWired = false;
+  slotEl._calOnClick = null;
+  slotEl.innerHTML = '';
+}
+
+if (typeof window !== 'undefined') {
+  window.CalendarFullTemplate = TEMPLATE;
+  window.mountCalendarFull = mountCalendarFull;
+  window.unmountCalendarFull = unmountCalendarFull;
+  if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+    window.WidgetRegistry.register('CalendarFull', {
+      mount: mountCalendarFull,
+      unmount: unmountCalendarFull
+    });
+  }
+}
+
+export { TEMPLATE, buildFullHtml, renderCalendarFull, mountCalendarFull, unmountCalendarFull };

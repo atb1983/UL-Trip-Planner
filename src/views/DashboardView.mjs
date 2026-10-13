@@ -585,6 +585,11 @@ var WIDGET_GRID_TEMPLATE = `
            read-only recap once the trip finishes; the rail + hero 📓 chip
            remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="indigo"></div>
+<!-- Calendar (Pro \`calendar\` plugin) — a dashboard grid widget, span 2 per
+            its surface declaration. The tint is the plugin's own cyan: a theme
+            \`indigo\` here would collide with the Lunar Phase card next to it
+            (\`audit:widget-plugins\` check 6). -->
+      <div id="slot-calendar" data-widget="Calendar" class="grid-span-2" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-light"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts
@@ -642,7 +647,7 @@ var WIDGET_GRID_TEMPLATE = `
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-notes',
-  'slot-history',
+  'slot-history', 'slot-calendar',
   'slot-lunar-phase', 'slot-gear-closet', 'slot-hydration',
   'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-celestial-outlook'];
@@ -671,6 +676,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-celestial-outlook': 'celestial',
   'slot-gear-closet': 'gearManager',
   'slot-hydration': 'weather',
+  'slot-calendar': 'calendar',
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -712,6 +718,7 @@ var WIDGET_NAME_TO_SLOTID = {
 
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
+  'Calendar': 'slot-calendar',
   'GearCloset': 'slot-gear-closet',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
@@ -754,6 +761,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-tips': 'Tips',
   'slot-notes': 'Notes',
   'slot-history': 'TripHistory',
+  'slot-calendar': 'Calendar',
   'slot-lunar-phase': 'LunarPhase',
   'slot-gear-closet': 'GearCloset',
   'slot-hydration': 'HydrationTracker',
@@ -767,7 +775,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
 };
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
-  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial',
+  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-calendar': 'planning', 'slot-lunar-phase': 'celestial',
   'slot-gear-closet': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-celestial-outlook': 'celestial',
@@ -1176,18 +1184,18 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
-      'slot-notes',
+      'slot-notes', 'slot-calendar',
       'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
-      'slot-gear-closet', 'slot-map',
+      'slot-gear-closet', 'slot-map', 'slot-calendar',
       'slot-skyline', 'slot-celestial-outlook', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
       'slot-notes',
-      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
+      'slot-history', 'slot-calendar', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
       'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };

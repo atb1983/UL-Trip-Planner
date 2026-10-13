@@ -14,6 +14,10 @@
  *   1. the ESM store modules answer 200 (build mirror exists),
  *   2. the window bridges are installed after load,
  *   3. no uncaught page error mentions the lifecycle during boot.
+ *
+ * Fourth contract (offline / cold cache): even when a store module fails
+ * (network error / 504 / offline), the boot handler must NOT throw and the
+ * loader must still be dismissed.
  */
 
 import { test, expect } from '@playwright/test';
@@ -62,4 +66,30 @@ test('shell boots: store modules load, TripLifecycle bridge installed, no lifecy
     }
   });
   expect(resumeOk, 'restoreFromStorage is callable after boot').toBe(true);
+});
+
+test('shell boots offline: store module fails but boot does NOT throw', async ({ page }) => {
+  const pageErrors = [];
+
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  // Simulate the store module returning 504 (offline, no cached copy) by
+  // aborting the request. This is the exact failure mode seen when the
+  // server is down and the SW has no hit for /js/stores/tripLifecycle.mjs.
+  await page.route('**/js/stores/tripLifecycle.mjs', (r) => r.abort());
+
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+
+  // The boot must not throw — no page error mentioning the lifecycle.
+  const lifecycleErrors = pageErrors.filter((e) => /TripLifecycle|restoreFromStorage|ApiResults/.test(e));
+  expect(lifecycleErrors, 'no uncaught lifecycle/bridge errors when store module fails').toEqual([]);
+
+  // The loader must still be dismissed (boot continued past the guarded read).
+  const loaderHidden = await page.evaluate(() => {
+    const loader = document.getElementById('loader');
+    return !loader || loader.classList.contains('hidden');
+  });
+  expect(loaderHidden, 'loader dismissed even when TripLifecycle module fails').toBe(true);
 });

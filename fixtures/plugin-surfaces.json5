@@ -244,7 +244,11 @@
     category: 'Planning Utilities',
     label: 'Calendar',
     shortLabel: 'Calendar',
-    color: 'indigo',
+    // 'cyan' — not 'indigo': `audit:widget-plugins` check 6 requires every
+    // plugin's base color to be distinct, and `lunar` already owns indigo.
+    // The widget surface below carries the same name (tint must equal the
+    // plugin color or be a `<color>-light` variant).
+    color: 'cyan',
     icon: '📅',
     desc: 'Track past, current, and future trips in a calendar view with Google Calendar export. Works offline.',
     isCard: true,
@@ -254,7 +258,7 @@
         { mode: 'dashboard', tab: 'calendar', label: 'Calendar' },
       ],
       widget: [
-        { slot: 'slot-calendar', span: 2, tint: 'indigo', label: 'Calendar', focus: ['returning', 'active'] },
+        { slot: 'slot-calendar', span: 2, tint: 'cyan', label: 'Calendar', focus: ['returning', 'active'] },
       ],
       active: [],
       designer: [],

@@ -735,6 +735,12 @@
   <?!= include('src/utils/GlobalPdf'); ?>
   <?!= include('src/utils/GearDataImporter'); ?>
   <script type="module"><?!= include('src/utils/offline-support-gate.mjs'); ?></script>
+  <!-- Boot-critical trip stores: each in its own module script so an
+       unrelated import failure in the big block cannot prevent the
+       window.TripLifecycle / window.ApiResults bridges from installing.
+       These have zero deps and publish side-effect globals at module scope. -->
+  <script type="module">import '/js/stores/lastApiResult.mjs';</script>
+  <script type="module">import '/js/stores/tripLifecycle.mjs';</script>
   <?!= include('src/onboarding/Onboarding_Welcome'); ?>
   <?!= include('src/onboarding/Onboarding_Handler'); ?>
   <!-- HydrationService is imported by DashboardController (ESM) from
@@ -1647,6 +1653,8 @@
   <style id="fs-css"><?!= include('src/panels/FontSizePanel.css'); ?></style>
   <!-- GearOptimizerPanel.css — canonical CSS -->
   <style id="go-css"><?!= include('src/panels/GearOptimizerPanel.css'); ?></style>
+  <!-- CalendarPanel.css — canonical CSS (Pro Calendar plugin panel) -->
+  <style id="cp-css"><?!= include('src/panels/CalendarPanel.css'); ?></style>
   <!-- HistoryPanel.css — canonical CSS -->
   <style id="hist-css"><?!= include('src/panels/HistoryPanel.css'); ?></style>
   <!-- InspirationConfigPanel.css — extracted inline styles -->
@@ -1731,22 +1739,15 @@
     import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     // The two trip stores that were CLASSIC <script> includes in the body
     // (`<?!= include('src/stores/lastApiResult.mjs')` /
-    // `.../tripLifecycle.mjs`), now on the ESM path.
-    //
-    // Moving them changes WHEN they evaluate — a module script is deferred, an
-    // in-body classic script runs during parse — so the reason this is safe is
-    // stated, not assumed:
-    //   • each installs its `window.*` bridge at module scope (lastApiResult.mjs
-    //     :274, tripLifecycle.mjs :293), so the bridge exists the moment the
-    //     module is evaluated, before any deferred consumer runs; and
-    //   • every consumer reaches it AT CALL TIME from inside a function — there
-    //     is not one module-scope read of `window.ApiResults` /
-    //     `window.TripLifecycle` in src/ or js/.
-    // The body includes they replace are deleted, not shadowed; the include-order
-    // audit re-measures the coupling graph either way
+    // `.../tripLifecycle.mjs`) have been moved to their OWN module scripts
+    // (see the blocks above Onboarding_Welcome) so an unrelated import failure
+    // in this block cannot take down the window.TripLifecycle / window.ApiResults
+    // bridges. The bridges are still installed at module scope, and every
+    // consumer reaches them AT CALL TIME from inside a function — there is not
+    // one module-scope read of `window.ApiResults` / `window.TripLifecycle` in
+    // src/ or js/. The body includes they replace are deleted, not shadowed;
+    // the include-order audit re-measures the coupling graph either way
     // (`npm run audit:include-order`).
-    import '/js/stores/lastApiResult.mjs';
-    import '/js/stores/tripLifecycle.mjs';
     // The shared locale reader + runtime string resolver. In-block consumers
     // below (ChromeMounts, RailMounts, TripMapPreviewCard) reference these
     // imported names instead of carrying their own copy of the
@@ -1811,6 +1812,7 @@
   <?!= include('src/panels/HistoryPanel.mjs'); ?>
   <?!= include('src/panels/WidgetPanel.mjs'); ?>
   <?!= include('src/panels/GearOptimizerPanel.mjs'); ?>
+  <?!= include('src/panels/CalendarPanel.mjs'); ?>
   <?!= include('src/panels/StatsPanel.mjs'); ?>
   <?!= include('src/panels/AchievementsPanel.mjs'); ?>
   <?!= include('src/panels/GearClosetPanel.mjs'); ?>
@@ -1857,6 +1859,7 @@
         if (window.HistoryPanel) window.globalRightInspector.registerPanel('trip-history', window.HistoryPanel);
         if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
         if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
+        if (window.CalendarPanel) window.globalRightInspector.registerPanel('calendar', window.CalendarPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
@@ -2081,6 +2084,11 @@
     import '/js/widgets/JournalFullWidget.mjs';
     import '/js/widgets/NotesWidget.mjs';
     import '/js/widgets/NotesFullWidget.mjs';
+    // Calendar (Pro `calendar` plugin) — the dashboard card and the expanded
+    // inspector surface. Both read the trips through window.CalendarPanel's
+    // readers, so the panel is the one owner of "what is upcoming".
+    import '/js/widgets/CalendarWidget.mjs';
+    import '/js/widgets/CalendarFullWidget.mjs';
     import '/js/widgets/TripRouteWidget.mjs';
     // TripRouteFullWidget — the inspector "Trip Route" panel. MUST load so the
     // card's whole-card tap + the gallery Full/Compact toggle resolve

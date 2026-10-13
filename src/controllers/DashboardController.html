@@ -357,7 +357,12 @@ window.addEventListener('load', function() {
   // halves of one fact maintained separately. The keys are unchanged:
   // globalPreferenceManager.KEYS.MISSION_LOCKED is 'is_mission_locked', the same
   // key the store owns.
-  (globalThis.TripLifecycle || window.TripLifecycle).restoreFromStorage();
+  var _tl = globalThis.TripLifecycle || window.TripLifecycle;
+  if (typeof _tl === 'object' && _tl && typeof _tl.restoreFromStorage === 'function') {
+    _tl.restoreFromStorage();
+  } else {
+    globalThis._Logger?.warn('[BOOT] TripLifecycle bridge missing — skipping instant-resume');
+  }
   const cachedResult = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT);
   // P1.6 SHELL DECOMMISSION: `showDashboardPref` (DASHBOARD_LOAD flag)
   // removed — the legacy Onboarding_Home is unreachable, so the
@@ -371,7 +376,12 @@ window.addEventListener('load', function() {
     // ONE owner for the current result (src/stores/lastApiResult.mjs). This
     // file used to publish it itself in five places, which is why the global
     // had six writers and no stated invariant.
-    (globalThis.ApiResults || window.ApiResults).set(cachedResult);
+    var _ar = globalThis.ApiResults || window.ApiResults;
+    if (typeof _ar === 'object' && _ar && typeof _ar.set === 'function') {
+      _ar.set(cachedResult);
+    } else {
+      globalThis._Logger?.warn('[BOOT] ApiResults bridge missing — skipping cached result');
+    }
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
       if (typeof window.globalEnterTripMode === 'function') {
