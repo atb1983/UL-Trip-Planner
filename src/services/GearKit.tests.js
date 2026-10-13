@@ -808,23 +808,25 @@ function run() {
   'a trip whose forecast states no UV index plans no eye-protection role (no reading, no role)');
   // The catalog half. The row is band-independent, so without the gate it would
   // be offered on every trip; it must appear exactly when the reading does.
-  const sunRows = (band, forecast) => fx.suggestFor('Essentials', band, 'hiking', 'recommended', 'day', forecast)
-    .filter((s) => s.layer === 'eyewear').map((s) => s.name);
+  // Sunglasses are now filed under Clothing > Accessories (layer 'acc'), so the
+  // catalog check looks at Clothing, not Essentials.
+  const sunRows = (band, forecast) => fx.suggestFor('Clothing', band, 'hiking', 'recommended', 'day', forecast)
+    .filter((s) => s.layer === 'acc' && s.name.toLowerCase().indexOf('sunglass') !== -1).map((s) => s.name);
   const uvForecast = { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV };
   assert.ok(sunRows('range5_8', uvForecast).length === 1,
-    `a UVI ${UV} forecast offers exactly one eye-protection row (got ${sunRows('range5_8', uvForecast).join(', ') || 'none'})`);
+    `a UVI ${UV} forecast offers exactly one sunglasses row (got ${sunRows('range5_8', uvForecast).join(', ') || 'none'})`);
   assert.equal(sunRows('range5_8', 'clear').length, 0,
-    'a token-only forecast (no UV reading anywhere) offers no eye-protection row');
+    'a token-only forecast (no UV reading anywhere) offers no sunglasses row');
   assert.equal(sunRows('range5_8', { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV - 1 }).length, 0,
-    'a sub-threshold UV index offers no eye-protection row');
+    'a sub-threshold UV index offers no sunglasses row');
   // Sunscreen stays what it was: unconditional, and a separate role from the
   // eyewear one, so neither item can stand in for the other.
   assert.ok(k.requiredLayersForBand('Essentials', 'range5_8', 'clear').req.indexOf('sun') !== -1,
     'the sunscreen role is still an unconditional Essentials base role');
   assert.equal(k.layerFor({ name: 'Sunscreen', category: 'Essentials' }, 'Essentials'), 'sun',
     'an owned sunscreen classifies as the SUNSCREEN role');
-  assert.equal(k.layerFor({ name: 'Sunglasses', category: 'Essentials' }, 'Essentials'), 'eyewear',
-    'an owned pair of sunglasses classifies as the EYE-protection role, never as sunscreen');
+  assert.equal(k.layerFor({ name: 'Sunglasses', category: 'Essentials' }, 'Essentials'), 'acc',
+    'an owned pair of sunglasses classifies as the ACCESSORY role, not eye protection');
 
   // Structural half of the same contract: the source that names a threshold
   // is the threshold that is wired into the engine.

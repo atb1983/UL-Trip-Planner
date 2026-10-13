@@ -3227,8 +3227,8 @@ function _scanTripTemps(dayArr, draft) {
     // below and read as the SUNSCREEN role — the pack would stop asking for
     // sunscreen the moment the user owned sunglasses (user request: recommend
     // sunglasses as sun protection).
-    if (rawName.indexOf('sunglass') >= 0 || rawName.indexOf('eye protection') >= 0 ||
-        rawName.indexOf('goggles') >= 0) return LAYERS.eyewear;
+    if (rawName.indexOf('eye protection') >= 0 || rawName.indexOf('goggles') >= 0) return LAYERS.eyewear;
+    if (rawName.indexOf('sunglass') >= 0) return LAYERS.accessory;
     // The OTHER role: a row that STATES the canonical Other category is that
     // category's row — the multi-tool, the pack liner — and wears its layer
     // ('Other · Kit'), never the generic `accessory` fallback. `LAYERS.other`,
@@ -3322,7 +3322,8 @@ function _scanTripTemps(dayArr, draft) {
     if (sub.indexOf('first aid') >= 0 || sub.indexOf('medical') >= 0 || sub.indexOf('med') >= 0) return LAYERS.first;
     if (sub.indexOf('lighting') >= 0 || sub.indexOf('light') >= 0 || sub.indexOf('headlamp') >= 0 || sub.indexOf('torch') >= 0) return LAYERS.light;
     if (sub.indexOf('repair') >= 0 || sub.indexOf('tool') >= 0 || sub.indexOf('knife') >= 0) return LAYERS.repair;
-    if (sub.indexOf('sunglass') >= 0 || sub.indexOf('eyewear') >= 0) return LAYERS.eyewear;
+    if (sub.indexOf('sunglass') >= 0) return LAYERS.accessory;
+    if (sub.indexOf('eyewear') >= 0) return LAYERS.eyewear;
     if (sub.indexOf('sun') >= 0) return LAYERS.sun;
     if (sub.indexOf('dog') >= 0 || sub.indexOf('pet') >= 0 || sub.indexOf('companion') >= 0) return LAYERS.dog;
     if (sub.indexOf('carry') >= 0 || sub.indexOf('pack') >= 0 || sub.indexOf('backpack') >= 0) return LAYERS.carry;

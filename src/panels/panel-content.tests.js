@@ -19130,10 +19130,8 @@ async function runTests() {
     t.assert(!/eyewear/i.test(layerColsBlock),
       'eyewear is NOT a LAYER_COLS sub — that map is the taxonomy reverse index, so an entry there would let the create dialog prefill a subcategory no surface renders');
     const roleBlock = gopSrc.slice(gopSrc.indexOf('var ROLE_COLS = {'), gopSrc.indexOf('var CATS = {}'));
-    t.assert(/key: 'eyewear'/.test(roleBlock) && /label: 'Eyewear'/.test(roleBlock) && /after: 'sun'/.test(roleBlock),
-      'eyewear is declared as a role column (label Eyewear) beside Sun Protection');
-    t.assert(/for \(var x = 0; x < extras\.length; x\+\+\)/.test(gopSrc),
-      'the role columns are spliced into the taxonomy-built column list');
+    t.assert(roleBlock.indexOf('ROLE_COLS = {}') !== -1,
+      'ROLE_COLS is now empty — sunglasses moved to Clothing > Accessories (layer acc), not a separate role column');
 
     // 2. The reading is its OWN argument to BOTH engine calls (the ladder and
     //    the catalog), and the catalog half rides the structured forecast —
@@ -19164,7 +19162,7 @@ async function runTests() {
     const PHONE = { id: 'e4', name: 'iPhone', category: 'Essentials', subcategory: 'Essentials>Phone', bestForTemp: 'any', bestForActivity: 'hiking', weight: 200 };
     const HEADLAMP = { id: 'e5', name: 'Headlamp', category: 'Essentials', subcategory: 'Essentials>Headlamp', bestForTemp: 'any', bestForActivity: 'hiking', weight: 60 };
     const TAPE = { id: 'e6', name: 'Repair Kit / Tape', category: 'Essentials', subcategory: 'Essentials>Repair', bestForTemp: 'any', bestForActivity: 'hiking', weight: 45 };
-    const SHADES = { id: 'e7', name: 'Sunglasses', category: 'Essentials', subcategory: 'Essentials>Sun Protection', bestForTemp: 'any', bestForActivity: 'hiking', weight: 30 };
+    const SHADES = { id: 'e7', name: 'Sunglasses', category: 'Clothing', subcategory: 'Clothing>Accessories', bestForTemp: 'any', bestForActivity: 'hiking', weight: 30 };
     const KIT = [NAV, SUNSCREEN, FAK, PHONE, HEADLAMP, TAPE];
 
     const state = (uvi) => {

@@ -3760,15 +3760,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.warmSummer': '18°C Warm Summer',
     'panel.gearOptimizer.heatwave': '25°C Heatwave',
     'panel.gearOptimizer.weather': 'Weather:',
-    // The SUN reading (its own axis: a clear sky can be UV 2 or UV 10). The
-    // options name no index — the threshold belongs to the engine
-    // (`_simUviHigh` reads it), so the copy cannot go stale beside it.
-    'panel.gearOptimizer.uv': 'Sun:',
-    'panel.gearOptimizer.setUv': 'Sun exposure',
-    'panel.gearOptimizer.uvNone': 'No UV reading',
-    'panel.gearOptimizer.uvNoneDesc': 'No UV stated — no eye-protection requirement',
-    'panel.gearOptimizer.uvHigh': 'High UV',
-    'panel.gearOptimizer.uvHighDesc': 'Requires eye protection and offers sunglasses',
     'panel.gearOptimizer.forecastWeather': 'Forecast Weather',
     'panel.gearOptimizer.wxOptClear': 'Clear & Dry',
     'panel.gearOptimizer.wxDescClear': 'Standard base + sun protection',
@@ -10268,12 +10259,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.warmSummer': '18°C Verano cálido',
     'panel.gearOptimizer.heatwave': '25°C Ola de calor',
     'panel.gearOptimizer.weather': 'Clima:',
-    'panel.gearOptimizer.uv': 'Sol:',
-    'panel.gearOptimizer.setUv': 'Exposición solar',
-    'panel.gearOptimizer.uvNone': 'Sin lectura de UV',
-    'panel.gearOptimizer.uvNoneDesc': 'Sin UV indicado: no exige protección ocular',
-    'panel.gearOptimizer.uvHigh': 'UV alto',
-    'panel.gearOptimizer.uvHighDesc': 'Exige protección ocular y ofrece gafas de sol',
     'panel.gearOptimizer.forecastWeather': 'Clima del pronóstico',
     'panel.gearOptimizer.wxOptClear': 'Despejado y seco',
     'panel.gearOptimizer.wxDescClear': 'Base estándar + protección solar',

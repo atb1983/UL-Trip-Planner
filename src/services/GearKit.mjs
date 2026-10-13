@@ -756,7 +756,7 @@ var LAYER_CLASSIFIER = {
     // would stop asking for sunscreen the moment the user owned a pair.
     // 'sunglasses' deliberately appears in ONE list (this one); it used to sit
     // in both.
-    eyewear: ['sunglasses', 'sunglass', 'eye protection', 'glacier glasses', 'goggles'],
+    eyewear: ['eye protection', 'glacier glasses', 'goggles'],
     sun: ['sun', 'sunscreen', 'lip balm', 'sun protection'],
     power: ['power bank', 'battery', 'cable', 'solar', 'charger', 'cord'],
     hygiene: ['trowel', 'wipes', 'soap', 'bidet', 'sanitizer', 'toothbrush', 'toothpaste', 'toilet paper']
@@ -1125,8 +1125,9 @@ function layerFor(item, catKey) {
     // files a sun item under the SAME 'Sun Protection' sub an eyewear item gets
     // (GearTaxonomy's Essentials subs are frozen), so a pair of sunglasses saved
     // with sub 'Sun Protection' is only distinguishable by its name.
-    if (token.indexOf('sunglass') >= 0 || token.indexOf('eyewear') >= 0 ||
-        name.indexOf('sunglass') >= 0 || name.indexOf('eye protection') >= 0 || name.indexOf('goggles') >= 0) return 'eyewear';
+    if (token.indexOf('eye protection') >= 0 || token.indexOf('goggles') >= 0 ||
+        name.indexOf('eye protection') >= 0 || name.indexOf('goggles') >= 0) return 'eyewear';
+    if (token.indexOf('sunglass') >= 0 || name.indexOf('sunglass') >= 0) return 'acc';
     if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('hat') >= 0) return 'sun';
     return classifierLayer(catKey, token, name);
   }
@@ -2545,7 +2546,12 @@ var SUGGEST = {
     // that sweep exists).
     { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'] },
     { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
-    { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
+    { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
+    // Eye protection for high-UV days — offered only when the forecast STATES
+    // a UV index at or above the engine's sun-protection threshold (see the
+    // `sunOnly` gate in suggestFor). Filed under Accessories so it renders in
+    // the Clothing matrix column, not as a separate role column.
+    { name: 'Sunglasses',          icon: '🕶️', layer: 'acc', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Cook & Hydration': [
     { id: 'suggest-ul-stove', name: 'UL Canister Stove', icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
@@ -2689,8 +2695,7 @@ var SUGGEST = {
     // and `eyewear` is a LADDER-fed role (see requiredLayersForBand) — it is
     // offered exactly while the trip's forecast states a sun-protection UV
     // index, so a mild trip is not advised to pack sunglasses.
-    { name: 'Sunscreen',        icon: '🧴', layer: 'sun',     wt: '50 g', temp: ['any'], act: ['any'] },
-    { name: 'Sunglasses',       icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
+    { name: 'Sunscreen',        icon: '🧴', layer: 'sun',     wt: '50 g', temp: ['any'], act: ['any'] }
   ],
   'Other': [
     { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },
