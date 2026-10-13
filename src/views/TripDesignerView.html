@@ -106,12 +106,20 @@
      and it WRAPS: below the width where the band fits beside the title, the
      band drops under it (the picture the canvas had before the band moved
      into the head) instead of squeezing the title or the tools. */
+  /* ONE identity block, matching the Active Trip's .at-canvas-title-group: the
+     surface name with the trip's journey directly under it, stacked. Side by
+     side they read as two separate items in the row; stacked, the title heads
+     the band and the head becomes [← Dashboard] [ identity ] — one control, one
+     subject. The Trip Designer already had a single back button, so the two
+     surfaces now read alike. */
   .canvas-head-lead {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
     flex: 1;
     min-width: 0;
+    /* On a narrow row the pair itself wraps rather than crushing. */
     flex-wrap: wrap;
   }
 
