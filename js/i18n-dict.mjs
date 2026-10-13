@@ -3617,6 +3617,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.cellsChecked': 'cells checked',
     'panel.gearOptimizer.item': 'item',
     'panel.gearOptimizer.items': 'items',
+    // The category rail's PROFILE marker (docs §14.5): the temperature structure
+    // the engine's per-category profile declares, stated on the tab.
+    'panel.gearOptimizer.tierOne': '1 tier',
+    'panel.gearOptimizer.tierMany': '{n} tiers',
+    'panel.gearOptimizer.tierAny': 'any temp',
+    'panel.gearOptimizer.railTierLine': 'Temperature tiers: {detail}',
+    'panel.gearOptimizer.railTierAny': 'No temperature tiers — every role is rated for any temperature',
+    'panel.gearOptimizer.railActVaries': 'Varies by activity',
+    'panel.gearOptimizer.railActSame': 'Same for every activity',
     // The pack-summary section head states GEAR and food separately: the food
     // rows ride along but are intake, so they carry their own count instead of
     // inflating the item tally the header is describing.
@@ -6557,8 +6566,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.selectItem': 'Pick an item below\u2026',
     'widget.gearPack.sameCategory': 'SAME CATEGORY',
     'dashboard.hero.lastTrip': 'Last trip: ',
-
-  },
+    // The Calendar panel's English keys. These were inserted AFTER the `en`
+    // object's closing brace, so they sat at the dict's top level and the
+    // English locale never received them (the panel only rendered because its
+    // `_t(key, 'English')` fallback supplied the same text): `audit:i18n-parity`
+    // reported all seven as `missing-en`. Same values, moved inside the locale
+    // they belong to.
     'panel.calendar.title': 'Calendar',
     'panel.calendar.desc': 'Past, current, and future trips',
     'panel.calendar.addTrip': 'Add Trip',
@@ -6566,6 +6579,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.goToToday': 'Go to today',
     'panel.calendar.toggleView': 'Toggle view (Month/Agenda)',
     'panel.calendar.searchPlaceholder': 'Search trips...',
+
+  },
   es: {
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',
@@ -10136,6 +10151,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.cellsChecked': 'celdas revisadas',
     'panel.gearOptimizer.item': 'artículo',
     'panel.gearOptimizer.items': 'artículos',
+    'panel.gearOptimizer.tierOne': '1 nivel',
+    'panel.gearOptimizer.tierMany': '{n} niveles',
+    'panel.gearOptimizer.tierAny': 'cualquier temp',
+    'panel.gearOptimizer.railTierLine': 'Niveles de temperatura: {detail}',
+    'panel.gearOptimizer.railTierAny': 'Sin niveles de temperatura — cada rol sirve para cualquier temperatura',
+    'panel.gearOptimizer.railActVaries': 'Varía según la actividad',
+    'panel.gearOptimizer.railActSame': 'Igual para toda actividad',
     'panel.gearOptimizer.foodItems': 'comida',
     'panel.gearOptimizer.total': 'total',
     'panel.gearOptimizer.noCoverage': 'sin cobertura',
