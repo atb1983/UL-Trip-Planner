@@ -3617,12 +3617,17 @@ async function runTests() {
         'and no Request-permission control reappears anywhere in the panel');
       t.assert(mountedHtml.indexOf('<div style="display:flex;align-items:center;gap:6px;">') === -1,
         'no inline-styled actions container remains');
-      // The test-alert button must resolve its label (raw key was showing
-      // because the dict entry was missing — lookupKey returns the key).
-      t.assert(mountedHtml.indexOf('notif.perm.testAlert') === -1,
-        'i18n: test-alert button shows a resolved label, not the raw key');
-      t.assert(mountedHtml.indexOf('>Test alert<') !== -1 || mountedHtml.indexOf('>Probar alerta<') !== -1,
-        'i18n: test-alert label resolves to EN or ES copy');
+      // User request: the Test alert row (button + armed countdown/cancel
+      // state) is removed outright — the panel no longer offers an in-app
+      // trigger for a delayed test notification. Pin the deletion so the
+      // row, its button and its raw i18n key cannot come back as dead UI.
+      // NotificationCenter.testAlert() itself stays as the programmatic
+      // API (owned by the shell tests, not this panel).
+      t.assert(mountedHtml.indexOf('notif-cfg-test') === -1
+        && mountedHtml.indexOf('notif-cfg-test-btn') === -1
+        && mountedHtml.indexOf('data-notif-test-btn') === -1
+        && mountedHtml.indexOf('notif.perm.testAlert') === -1,
+        'test-alert row is GONE and stays gone — no row, button or raw key');
     } catch (e) {
       t.assert(false, 'layout: mount runs without throwing (' + (e && e.message ? e.message : 'ok') + ')');
     }

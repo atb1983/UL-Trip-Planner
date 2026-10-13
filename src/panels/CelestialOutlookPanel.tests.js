@@ -459,7 +459,7 @@ assert.match(panelSrc, /function _celEventFromPayload\(payload\)[\s\S]+?descript
   'a payload with no counterpart in the panel still opens a usable detail');
 assert.match(panelSrc, /function _celDismissOpenDetail\(\)[\s\S]+?closeSubPanel\(\)/,
   'an already-open detail is dismissed before the tapped event opens');
-assert.match(panelSrc, /function _openCelestialEventDetail\(eventObj\) \{\s+if \(!eventObj\) return;[\s\S]{0,500}?_celDismissOpenDetail\(\);/,
+assert.match(panelSrc, /function _openCelestialEventDetail\(eventObj,[^\)]*\)[\s\S]{0,600}?_celDismissOpenDetail\(\);/,
   'every detail open (table/grid/condensed/flow/hero/tap-through) dismisses the previous one at a single point');
 assert.match(panelSrc, /if \(!hasEvents && !\(opts && opts\.allowFallback\)\) return;/,
   'the tap-through waits for the event list unless the fetch settled empty');

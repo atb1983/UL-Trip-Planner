@@ -355,14 +355,6 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
     +     '</div>'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +   '</div>'
-    +   '<div class="notif-cfg-row notif-cfg-test">'
-    +     '<span class="notif-cfg-row-icon" aria-hidden="true">🔔</span>'
-    +     '<div class="notif-cfg-body">'
-    +       '<div class="notif-cfg-title">Test alert</div>'
-    +       '<div class="notif-cfg-desc">Send a test notification to verify alerts work. Fires after a short delay so you can switch tabs.</div>'
-    +     '</div>'
-    +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn>' + _t('notif.perm.testAlert', 'Test alert') + '</button>'
-    +   '</div>'
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
     +   '<div class="notif-cfg-search-empty" data-notif-search-empty hidden role="status">' + _t('notif.search.noResults', 'No notifications match your search.') + '</div>'
     + '</div>';
@@ -595,61 +587,6 @@ if (searchInput) {
       });
     }
   }
-  _wireTestAlertButton(slotEl);
-}
-
-// Wire the test alert button (delayed so user can switch tabs to verify).
-function _wireTestAlertButton(slotEl) {
-  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-  var testBtn = slotEl.querySelector('[data-notif-test-btn]');
-  if (!testBtn) return;
-  var testIdleLabel = testBtn.textContent;
-  var countdownTimer = null;
-  var setTestState = function (pending, secondsLeft) {
-    if (!testBtn) return;
-    testBtn.textContent = pending
-      ? _t('notif.perm.testAlertCancel', 'Cancel ({n}s)', { n: secondsLeft })
-      : testIdleLabel;
-    testBtn.setAttribute('aria-pressed', pending ? 'true' : 'false');
-    testBtn.classList.toggle('is-armed', pending);
-  };
-  testBtn.setAttribute('aria-pressed', 'false');
-
-  testBtn.addEventListener('click', function () {
-    if (typeof window === 'undefined' || !window.NotificationCenter
-        || typeof window.NotificationCenter.testAlert !== 'function') return;
-    if (window.NotificationCenter.cancelTestAlert
-        && typeof window.NotificationCenter.cancelTestAlert === 'function'
-        && window.NotificationCenter.cancelTestAlert()) {
-      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-      setTestState(false, 0);
-      return;
-    }
-    var handle = window.NotificationCenter.testAlert();
-    if (!handle || !handle.delayMs) { setTestState(false, 0); return; }
-    var secondsLeft = Math.max(1, Math.round(handle.delayMs / 1000));
-    setTestState(true, secondsLeft);
-    if (typeof window.globalShowToast === 'function') {
-      try {
-        window.globalShowToast(
-          _t('notif.testAlert.armedTitle', '⏱ Test alert armed'),
-          _t('notif.testAlert.armedBody', 'Arrives in {n}s. Switch tabs to check it survives.', { n: secondsLeft }),
-          'info', 5000);
-      } catch (_) {}
-    }
-    try {
-      countdownTimer = setInterval(function () {
-        secondsLeft--;
-        if (secondsLeft <= 0) {
-          clearInterval(countdownTimer);
-          countdownTimer = null;
-          setTestState(false, 0);
-          return;
-        }
-        setTestState(true, secondsLeft);
-      }, 1000);
-    } catch (_) {}
-  });
 }
 
 function notificationsConfigPanelUnmount() { /* no-op */ }

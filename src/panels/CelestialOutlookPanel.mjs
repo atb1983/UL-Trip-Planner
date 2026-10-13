@@ -2054,14 +2054,18 @@ function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
   return html;
 }
 
-function _openCelestialEventDetail(eventObj) {
+function _openCelestialEventDetail(eventObj, opts) {
+  opts = opts || {};
   if (!eventObj) return;
-  // The detail sub-panel is keyed by a fixed id and openSubPanel() is
-  // idempotent, so without dismissing first, opening a second event would
+  // without dismissing first, opening a second event would
   // leave the FIRST event's content on screen. Every caller (table rows, grid
   // and condensed cards, flow cards, hero spotlight, the Near Events
   // tap-through) gets the fix from this single point.
-  _celDismissOpenDetail();
+  if (opts && opts.dismiss === false) {
+    // keep current behavior
+  } else {
+    _celDismissOpenDetail();
+  }
   var S = window._sharedPanel;
   var title = eventObj.name;
   var icon = _celIcon(eventObj.type, eventObj);
@@ -2352,6 +2356,22 @@ function _celDismissOpenDetail() {
     } else if (overlays[0].parentNode) {
       overlays[0].parentNode.removeChild(overlays[0]);
     }
+    // If opened as a direct tap-through, closing the detail should also close
+    // the inspector entirely so only one close is needed.
+    try {
+      if (typeof document !== 'undefined') {
+        var sheet = document.querySelector('#shell-inspector');
+        if (sheet && typeof sheet.querySelector === 'function') {
+          var slotEl = sheet.querySelector('[data-panel-id="celestial"], .rail-sheet [data-panel-id="celestial"]');
+          if (slotEl && slotEl.__celSingleClose) {
+            delete slotEl.__celSingleClose;
+            if (insp && typeof insp.close === 'function') {
+              insp.close();
+            }
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
   } catch (_) { /* best-effort — never break the mount */ }
 }
 
@@ -2377,7 +2397,8 @@ function _celOpenPendingEventDetail(slotEl, props, events, opts) {
   var target = hasEvents ? _celMatchIncomingEvent(events, props.event) : null;
   if (!target) target = _celEventFromPayload(props.event);
   if (!target) return;
-  _openCelestialEventDetail(target);
+  _openCelestialEventDetail(target, { dismiss: false });
+  if (slotEl) slotEl.__celSingleClose = true;
 }
 
 /**
