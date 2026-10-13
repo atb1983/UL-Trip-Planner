@@ -494,7 +494,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.perm.allowed': 'Allowed',
     'notif.perm.blocked': 'Blocked',
     'notif.perm.request': 'Request permission',
-    'notif.perm.testAlert': 'Test alert',
     // The feed's SOURCE chip. It used to read "Browser" for anything shown
     // through the Notification API, which reads as Web Push — but every one of
     // those is PAGE-INITIATED (`registration.showNotification` called by the
@@ -509,7 +508,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.perm.testAlertHint': 'Fires in 10s so you can switch tabs and check it survives.',
     'notif.testAlert.armedTitle': '⏱ Test alert armed',
     'notif.testAlert.armedBody': 'Arrives in {n}s. Switch tabs to check it survives.',
-    'notif.perm.testAlertCancel': 'Cancel ({n}s)',
     'notif.perm.grantedToast': 'Notifications allowed 🎉',
     'notif.group.selectAll': 'Select all',
     'notif.soon.label': 'Not yet active',
@@ -7206,7 +7204,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.perm.allowed': 'Permitido',
     'notif.perm.blocked': 'Bloqueado',
     'notif.perm.request': 'Solicitar permiso',
-    'notif.perm.testAlert': 'Probar alerta',
     'notif.feed.source.onDevice': 'En este dispositivo',
     'notif.feed.source.inApp': 'Solo en la app',
     'notif.testAlert.title': '🔔 Alerta de prueba',
@@ -7214,7 +7211,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.perm.testAlertHint': 'Se dispara en 10 s para que cambies de pestaña y lo compruebes.',
     'notif.testAlert.armedTitle': '⏱ Prueba programada',
     'notif.testAlert.armedBody': 'Llega en {n} s. Cambia de pestaña para comprobarlo.',
-    'notif.perm.testAlertCancel': 'Cancelar ({n} s)',
     'notif.perm.grantedToast': 'Notificaciones permitidas 🎉',
     'notif.group.selectAll': 'Seleccionar todo',
     'notif.soon.label': 'Aún no disponible',

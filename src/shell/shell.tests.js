@@ -3233,8 +3233,6 @@ async function runTests() {
     const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationsConfigPanel.mjs'), 'utf8');
     t.assert(!/even when the tab is in the background/.test(panelSrc),
       'the permission row no longer promises background delivery');
-    t.assert(/cancelTestAlert/.test(panelSrc) && /is-armed/.test(panelSrc),
-      'the test button becomes a cancellable countdown');
   });
 
   await tester.group('NotificationCenter: setting a reminder confirms in the in-app feed (user request)', (t) => {
