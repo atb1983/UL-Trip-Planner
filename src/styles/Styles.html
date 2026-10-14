@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-14T18:11:44.912Z
+  Generated: 2026-10-14T19:09:34.211Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4465,6 +4465,22 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     line-height: 1;
 }
 
+/* Brand-SVG card icons (user request 2026-10): a plugin that ships a brand
+   SVG (assets/svg/plugins/<name>.svg) renders it where the emoji glyph used
+   to sit, so the card is not stuck with a font's idea of "calendar". Sized to
+   the emoji's own box so the header row keeps its rhythm. */
+.widget .w-h .w-emoji .w-emoji-img {
+    display: block;
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+
+.widget[data-widget-state="mini"] .w-h .w-emoji .w-emoji-img {
+    width: 16px;
+    height: 16px;
+}
+
 /* Title — mirrors .ov-card-title: compact uppercase */
 .widget .w-h .w-title {
     font-family: 'Sora', sans-serif;
@@ -4706,6 +4722,14 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     font-size: 15px;
     line-height: 1;
     display: inline-block;
+}
+
+/* Same brand-SVG seam as the header, at the preview row's own size. */
+.widget-mini-preview .mp-ico .mp-ico-img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
 }
 
 .widget-mini-preview .mp-k {
@@ -6033,18 +6057,46 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     gap: 8px;
 }
 
-.wc-current {
+/* ── Today ────────────────────────────────────────────────────────────
+   The trip you are on, or the honest absence of one. It replaced the old
+   "Current" block: that block restated the name and dates this line already
+   carries, and could not state the progress ("Day 3 of 5") a bare range
+   leaves out. It is a real button — with the footer CTA retired it is one of
+   the card's two routes into the panel. */
+.wc-today {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
     padding: 10px;
     border-radius: 10px;
     background: rgba(6, 182, 212, 0.08);
     border: 1px solid rgba(6, 182, 212, 0.22);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
 }
 
-.wc-pill {
+.wc-today:hover {
+    background: rgba(6, 182, 212, 0.14);
+}
+
+/* Nothing planned: informational, so no pointer affordance and no tint. */
+.wc-today--none {
+    cursor: default;
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+
+.wc-today-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wc-today-k {
     font-size: var(--widget-font-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -6052,7 +6104,17 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     color: #22d3ee;
 }
 
-.wc-current-name {
+.wc-today--none .wc-today-k {
+    color: var(--text-tertiary, #64748b);
+}
+
+.wc-today-dates {
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary, #64748b);
+    white-space: nowrap;
+}
+
+.wc-today-name {
     font-weight: 650;
     font-size: var(--widget-font-sm);
     color: var(--text-primary);
@@ -6062,11 +6124,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     white-space: nowrap;
 }
 
-.wc-current-when {
-    margin-left: auto;
+.wc-today-when {
     font-size: var(--widget-font-xs);
     color: var(--text-secondary);
-    white-space: nowrap;
 }
 
 .wc-rows {
@@ -6098,8 +6158,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .wc-row:focus-visible,
-.wc-cta:focus-visible,
-.wc-open:focus-visible {
+.wc-today:focus-visible,
+.wc-cta:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
 }
@@ -6139,8 +6199,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     line-height: 1.4;
 }
 
-.wc-cta,
-.wc-open {
+.wc-cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -6156,15 +6215,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     transition: background 0.15s, border-color 0.15s;
 }
 
-.wc-cta:hover,
-.wc-open:hover {
+.wc-cta:hover {
     background: rgba(6, 182, 212, 0.2);
     border-color: rgba(6, 182, 212, 0.45);
-}
-
-.wc-foot {
-    display: flex;
-    justify-content: flex-end;
 }
 
 .wc-offline {
@@ -6302,8 +6355,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 @media (prefers-reduced-motion: reduce) {
     .wc-row,
-    .wc-cta,
-    .wc-open {
+    .wc-today,
+    .wc-cta {
         transition: none !important;
     }
 }

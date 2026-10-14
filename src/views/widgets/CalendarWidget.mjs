@@ -2,9 +2,11 @@
  * CalendarWidget.mjs — dashboard Calendar widget (Pro `calendar` plugin).
  * ======================================================================
  *
- * The compact view of the trip calendar: the trip you are on (if any), the
- * next trips, and one CTA into the panel where the full month grid, the
- * agenda, the search and the `.ics` export live.
+ * The compact view of the trip calendar: what TODAY holds (the trip you are on,
+ * with its day-of-trip progress), then the next trips. Every row — including
+ * the today line — opens the panel, where the full month grid, the agenda, the
+ * search and the `.ics` export live. There is no footer CTA: it repeated a tap
+ * the rows already offer (user request 2026-10).
  *
  * WHERE THE DATA COMES FROM — the panel, on purpose. This widget does not
  * re-read the five trip keys and re-plan the events; it asks
@@ -26,6 +28,8 @@
  * Conventions:
  *   - Real ESM module: explicit `export`s; window bridge kept for legacy callers.
  *   - `data-panel-name="calendar"` on the root — the inspector-mount contract.
+ *   - Icon: the plugin's brand SVG (`assets/svg/plugins/calendar.svg`), never
+ *     the 📅 glyph, which prints a "17" day number in Apple's emoji font.
  *   - Strings: `data-i18n` keys on static labels (the reapply walker
  *     translates them on a locale flip) + `_t()` for the values composed at
  *     render time. Reused panel keys are shared on purpose — same words, one
@@ -61,12 +65,53 @@ function _esc(s) {
     .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Two-digit day, locale-independent (the row is a compact summary; the panel
- *  owns the localized month name). */
+// The plugin's brand SVG. `fixtures/plugin-surfaces.json5` declares the glyph
+// fallback (🗓️) for the catalogue; this is the mark the card itself paints,
+// and it is the same path the rail tab, the Widget Gallery and the panel hero
+// use, so all four show one icon. The 📅 glyph it replaces rendered a printed
+// day number ("17") on Apple's emoji font — the wrong fact for a card whose
+// header states the dates it actually found (user request 2026-10).
+var BRAND_ICON = 'assets/svg/plugins/calendar.svg';
+function _iconHtml(cls) {
+  return '<img class="' + cls + '" src="' + BRAND_ICON + '" alt="" aria-hidden="true" draggable="false">';
+}
+
+/** The active locale, from the same key the shell writes (`td_locale`). The
+ *  widget composes dates at render time, so it cannot rely on the walker. */
+function _locale() {
+  try {
+    var saved = (typeof localStorage !== 'undefined' && localStorage.getItem('td_locale')) || '';
+    if (saved === 'es' || saved === 'en') return saved;
+  } catch (_) { /* no storage — try the navigator below */ }
+  try {
+    var nav = (typeof navigator !== 'undefined' && navigator && navigator.language) || '';
+    if (/^es/i.test(nav)) return 'es';
+  } catch (_) { /* the fallback is English */ }
+  return 'en';
+}
+
+/** Short date — locale-aware through `toLocaleDateString`, with the fixed
+ *  English table as the pre-Intl fallback. The card states real dates (a trip
+ *  range, a trip's start), so "Oct 20" must not appear in a Spanish card. */
 function _fmtDate(ms) {
   var d = new Date(ms);
+  try {
+    var out = d.toLocaleDateString(_locale() === 'es' ? 'es-ES' : 'en-US', { month: 'short', day: 'numeric' });
+    if (out) return out;
+  } catch (_) { /* fall through to the table */ }
   var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return months[d.getMonth()] + ' ' + d.getDate();
+}
+
+/** Short weekday from the SHARED panel vocabulary (`panel.calendar.dowMon`…):
+ *  the card and the panel spell the days the same way, in both locales, from
+ *  one set of entries (AGENTS.md §9.7). Indexed by `getDay()` (0 = Sunday). */
+var DOW_KEYS = ['panel.calendar.dowSun', 'panel.calendar.dowMon', 'panel.calendar.dowTue',
+  'panel.calendar.dowWed', 'panel.calendar.dowThu', 'panel.calendar.dowFri', 'panel.calendar.dowSat'];
+var DOW_FALLBACK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function _dow(ms) {
+  var d = new Date(ms);
+  return _t(DOW_KEYS[d.getDay()], DOW_FALLBACK[d.getDay()]);
 }
 
 function _startOfDay(ms) {
@@ -92,6 +137,31 @@ function _endsIn(ev, todayMs) {
   if (d <= 0) return _t('widget.calendar.endsToday', 'ends today');
   if (d === 1) return _t('widget.calendar.endsTomorrow', 'ends tomorrow');
   return _t('widget.calendar.endsInDays', 'ends in {n} days').replace('{n}', String(d));
+}
+
+/** How many days the trip covers, inclusive — the divisor of "Day n of t". */
+function _spanDays(ev) {
+  return Math.max(1, Math.round((_startOfDay(ev.endMs) - _startOfDay(ev.startMs)) / 86400000) + 1);
+}
+
+/** Which day of the trip TODAY is (1-based), clamped into the span so a trip
+ *  with a stale end date still reads "Day 5 of 5" rather than "Day 9 of 5". */
+function _dayIndex(ev, todayMs) {
+  var total = _spanDays(ev);
+  var i = _daysBetween(ev.startMs, todayMs) + 1;
+  if (i < 1) i = 1;
+  if (i > total) i = total;
+  return i;
+}
+
+/** "Day 3 of 5" — the progress a bare date range cannot state. A single-day
+ *  trip has no meaningful fraction, so it says so instead of "Day 1 of 1". */
+function _progress(ev, todayMs) {
+  var total = _spanDays(ev);
+  if (total <= 1) return _t('widget.calendar.oneDay', 'One day');
+  return _t('widget.calendar.dayOf', 'Day {n} of {t}')
+    .replace('{n}', String(_dayIndex(ev, todayMs)))
+    .replace('{t}', String(total));
 }
 
 function _panel() {
@@ -170,7 +240,7 @@ function buildWidgetHtml(props) {
   // `.widget-calendar` root got neither, so the card painted with no chrome
   // and went blank when collapsed.
   var head = '<div class="w-h">'
-    + '<span class="w-emoji" aria-hidden="true">📅</span>'
+    + '<span class="w-emoji" aria-hidden="true">' + _iconHtml('w-emoji-img') + '</span>'
     + '<span class="w-title" id="wc-title" data-i18n="panel.calendar.title">Calendar</span>'
     + '<span class="w-meta">' + _esc(_t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(up.length))) + '</span>'
     + '</div>';
@@ -182,7 +252,7 @@ function buildWidgetHtml(props) {
   else if (rows.length) miniTxt = rows[0].name + ' · ' + _relative(rows[0], todayMs);
   else miniTxt = _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
   var mini = '<div class="widget-mini-preview wc-mini">'
-    + '<span class="mp-ico" aria-hidden="true">📅</span>'
+    + '<span class="mp-ico" aria-hidden="true">' + _iconHtml('mp-ico-img') + '</span>'
     + '<span class="wc-mini-txt">' + _esc(miniTxt) + '</span>'
     + '</div>';
 
@@ -198,20 +268,36 @@ function buildWidgetHtml(props) {
       + '<button type="button" class="wc-cta" data-wc-action="add" data-i18n="panel.calendar.addTrip">' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
       + '</div>';
   } else {
+    // ── Today, then what is next ─────────────────────────────────────────
+    // The trip you are on IS today's answer, so it is stated ONCE here: the
+    // card used to render a separate "Current" block whose name and dates this
+    // line now carries, plus the progress a date range alone cannot state
+    // ("Day 3 of 5" — user request 2026-10). The line is a button: with the
+    // retired footer CTA it is one of the card's two routes into the panel.
     body = '';
     if (current) {
-      body += '<div class="wc-current">'
-        + '<span class="wc-pill">' + _esc(_t('panel.calendar.current', 'Current')) + '</span>'
-        + '<span class="wc-current-name">' + _esc(current.name) + '</span>'
-        + '<span class="wc-current-when">' + _esc(_fmtDate(current.startMs) + ' \u2013 ' + _fmtDate(current.endMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
+      body += '<button type="button" class="wc-today" data-wc-action="open">'
+        + '<span class="wc-today-top">'
+        + '<span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span>'
+        + '<span class="wc-today-dates">' + _esc(_fmtDate(current.startMs) + ' \u2013 ' + _fmtDate(current.endMs)) + '</span>'
+        + '</span>'
+        + '<span class="wc-today-name">' + _esc(current.name) + '</span>'
+        + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
+        + '</button>';
+    } else {
+      body += '<div class="wc-today wc-today--none">'
+        + '<span class="wc-today-top"><span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span></span>'
+        + '<span class="wc-today-name">' + _esc(_t('widget.calendar.nothingToday', 'Nothing planned today')) + '</span>'
         + '</div>';
     }
     if (rows.length) {
       body += '<div class="wc-rows">';
       for (var r = 0; r < rows.length && r < 3; r++) {
+        // The weekday leads the row: it is the fact a person plans around, and
+        // it is what makes "Oct 20" mean something at a glance.
         body += '<button type="button" class="wc-row" data-wc-action="open">'
           + '<span class="wc-row-name">' + _esc(rows[r].name) + '</span>'
-          + '<span class="wc-row-when">' + _esc(_fmtDate(rows[r].startMs) + ' \u00b7 ' + _relative(rows[r], todayMs)) + '</span>'
+          + '<span class="wc-row-when">' + _esc(_dow(rows[r].startMs) + ', ' + _fmtDate(rows[r].startMs) + ' \u00b7 ' + _relative(rows[r], todayMs)) + '</span>'
           + '</button>';
       }
       body += '</div>';
@@ -221,17 +307,12 @@ function buildWidgetHtml(props) {
     }
   }
 
-  var foot = '<div class="wc-foot">'
-    + '<button type="button" class="wc-open" data-wc-action="open" data-i18n="widget.calendar.open">'
-    + _esc(_t('widget.calendar.open', 'Open calendar')) + '</button>'
-    + '</div>';
-
   var offline = _isOffline()
     ? '<div class="wc-offline" role="status">' + _esc(_t('panel.calendar.offline', 'Offline \u2014 showing trips saved on this device.')) + '</div>'
     : '';
 
   return '<div class="widget widget-calendar" data-panel-name="calendar" role="region" aria-labelledby="wc-title">'
-    + head + mini + '<div class="wc-body">' + body + '</div>' + offline + foot
+    + head + mini + '<div class="wc-body">' + body + '</div>' + offline
     + '</div>';
 }
 

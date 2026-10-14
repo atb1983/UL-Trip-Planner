@@ -6632,6 +6632,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.noMatch': 'No trip matches this filter.',
     'panel.calendar.noTripsThatDay': 'Nothing planned that day.',
     'widget.calendar.badgeUpcoming': '{n} upcoming',
+    // The card's own today line and the day-of-trip progress it states
+    // (user request 2026-10: the date range alone did not say where in the
+    // trip you are).
+    'widget.calendar.today': 'Today',
+    'widget.calendar.nothingToday': 'Nothing planned today',
+    'widget.calendar.dayOf': 'Day {n} of {t}',
+    'widget.calendar.oneDay': 'One day',
     'widget.calendar.startsToday': 'starts today',
     'widget.calendar.startsTomorrow': 'starts tomorrow',
     'widget.calendar.startsInDays': 'in {n} days',
@@ -6643,7 +6650,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.noUpcomingRows': 'No upcoming trip.',
     'widget.calendar.noPastRows': 'No past trip yet.',
     'widget.calendar.moreUpcoming': '+{n} more upcoming',
-    'widget.calendar.open': 'Open calendar',
 
   },
   es: {
@@ -6682,6 +6688,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.noMatch': 'Ningún viaje coincide con este filtro.',
     'panel.calendar.noTripsThatDay': 'Nada planificado ese día.',
     'widget.calendar.badgeUpcoming': '{n} próximos',
+    'widget.calendar.today': 'Hoy',
+    'widget.calendar.nothingToday': 'Nada planificado hoy',
+    'widget.calendar.dayOf': 'Día {n} de {t}',
+    'widget.calendar.oneDay': 'Un día',
     'widget.calendar.startsToday': 'empieza hoy',
     'widget.calendar.startsTomorrow': 'empieza mañana',
     'widget.calendar.startsInDays': 'en {n} días',
@@ -6693,7 +6703,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.noUpcomingRows': 'No hay viajes próximos.',
     'widget.calendar.noPastRows': 'Todavía no hay viajes pasados.',
     'widget.calendar.moreUpcoming': '+{n} próximos más',
-    'widget.calendar.open': 'Abrir calendario',
     'lunar.today': 'Hoy',
     'lunar.forecast': 'Previsión lunar',
     'lunar.currentPhase': 'Fase actual',

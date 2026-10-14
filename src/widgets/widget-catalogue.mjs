@@ -34,7 +34,7 @@
       // cyan #06b6d4), not a one-off gallery hex: `audit:widget-plugins` check 6
       // requires each plugin's color to be distinct (indigo is `lunar`'s) and
       // the widget tint to be that color or a `<color>-light` variant.
-      { id: 'slot-calendar', label: 'Calendar', icon: '📅', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'calendar', tier: 'pro', desc: 'Past, current, and future trips in a month grid or agenda, with .ics export.' },
+      { id: 'slot-calendar', label: 'Calendar', icon: '🗓️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'calendar', tier: 'pro', desc: 'Past, current, and future trips in a month grid or agenda, with .ics export.' },
       // User request: Elevation Profile is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-elevation-at via its own profiles, not the dashboard catalogue).
@@ -234,7 +234,10 @@
       'ultralight': '🪶',
       'journal': '📓',
       'pitch': '⛺',
-      'calendar': '📅',
+      // Copy of the fixture's `icon` (check 7 holds this map to byte-equality
+      // with fixtures/plugin-surfaces.json5): the spiral pad, not 📅 — the 📅
+      // glyph prints a "17" day number on Apple's emoji font.
+      'calendar': '🗓️',
     };
 
     // ── Plugin icon SVGs (user request 2026-08) ───────────────────────────
@@ -266,7 +269,8 @@
       'weather': 'weather.svg',
       'sponsorslideshow': 'sponsor.svg',
       'insights': 'score.svg',
-      'map': 'routes.svg'
+      'map': 'routes.svg',
+      'calendar': 'calendar.svg'
     };
     var PLUGIN_SVG_PATHS = {};
     Object.keys(PLUGIN_SVG).forEach(function (pid) {

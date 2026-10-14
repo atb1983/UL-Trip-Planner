@@ -249,7 +249,15 @@
     // The widget surface below carries the same name (tint must equal the
     // plugin color or be a `<color>-light` variant).
     color: 'cyan',
-    icon: '📅',
+    // '🗓️' — the spiral calendar pad, NOT '📅'. The 📅 glyph renders a printed
+    // day number ("17") on Apple's emoji font, which is the wrong fact for a
+    // plugin whose header states the dates it actually found (user request
+    // 2026-10). This glyph is the fallback where an emoji is still required
+    // (the plugin card + the gallery tile); every calendar surface that draws
+    // its own icon renders the brand SVG instead
+    // (src/assets/svg/plugins/calendar.svg). `__WIDGET_PLUGIN_ICONS` in
+    // src/widgets/widget-catalogue.mjs is a byte-equal COPY of this value.
+    icon: '🗓️',
     desc: 'Track past, current, and future trips in a calendar view with Google Calendar export. Works offline.',
     isCard: true,
     location: 'plugin',

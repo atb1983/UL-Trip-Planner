@@ -30,7 +30,12 @@
 var TEMPLATE =
   '<div class="at-insp-panel" data-panel-name="calendar" id="at-insp-calendar" role="region" aria-labelledby="at-insp-calendar-title">' +
     '<div class="at-insp-panel-head">' +
-      '<span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDCC5</span>' +
+      // The plugin's brand SVG, not the 📅 glyph (which prints a "17" day
+      // number on Apple's emoji font). `.panel-icon-img` is the shared 26px
+      // box defined in src/styles/styles/_panel-primitives.css.
+      '<span class="at-insp-panel-icon" aria-hidden="true">' +
+        '<img class="panel-icon-img" src="assets/svg/plugins/calendar.svg" alt="" draggable="false">' +
+      '</span>' +
       '<span class="at-insp-panel-title" id="at-insp-calendar-title" data-i18n="panel.calendar.title">Calendar</span>' +
       '<span class="at-insp-panel-badge" data-bind="at-insp-calendar-badge">--</span>' +
     '</div>' +

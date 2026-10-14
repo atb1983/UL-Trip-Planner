@@ -128,9 +128,14 @@ function buildSandbox(opts) {
     console,
     window: win,
     Date,
-    navigator: { onLine: opts.onLine !== false },
+    // `language` defaults to English so the locale-aware `_fmtDate` renders the
+    // en-US shape; `locale` (below) pins `td_locale`, the key the shell writes.
+    navigator: { onLine: opts.onLine !== false, language: opts.language || 'en-US' },
     setTimeout, clearTimeout,
   };
+  if (opts.locale) {
+    sb.localStorage = { getItem: (k) => (k === 'td_locale' ? opts.locale : null) };
+  }
   vm.createContext(sb);
   vm.runInContext(stripEsm(mjsSrc), sb, { filename: 'CalendarWidget.mjs' });
   return sb;
@@ -251,9 +256,33 @@ async function runTests() {
       '`.w-h` is a DIRECT child (first — the row the registry keeps on collapse)');
     t.assert(kids.some(c => c.split(/\s+/).indexOf('widget-mini-preview') !== -1),
       '`.widget-mini-preview` is a DIRECT child (the second row the registry keeps)');
-    t.assert(kids.some(c => c.split(/\s+/).indexOf('wc-body') !== -1)
-      && kids.some(c => c.split(/\s+/).indexOf('wc-foot') !== -1),
-      'the body and footer are direct children (hidden — not lost — on collapse)');
+    t.assert(kids.some(c => c.split(/\s+/).indexOf('wc-body') !== -1),
+      'the body is a direct child (hidden — not lost — on collapse)');
+    // The footer CTA is retired (user request 2026-10): its own rows already
+    // open the panel, so a fourth card child that only repeated them is gone.
+    t.assert(kids.every(c => c.split(/\s+/).indexOf('wc-foot') === -1),
+      'no footer row exists any more');
+    t.assert(slot.innerHTML.indexOf('wc-open') === -1,
+      'the retired "Open calendar" CTA is not rendered');
+  });
+
+  await tester.group('brand icon: the card paints the plugin SVG, never 📅', (t) => {
+    const sb = buildSandbox({ panel: mkPanel([event('c', 'On Trail Now', -1, 2)]) });
+    const slot = buildMockSlot();
+    sb.window.mountCalendarWidget(slot);
+    const html = slot.innerHTML;
+    const src = 'assets/svg/plugins/calendar.svg';
+    t.assert(html.split(src).length - 1 === 2,
+      'the header and the collapsed preview both point at the brand SVG');
+    t.assert(/class="w-emoji"[^>]*><img class="w-emoji-img"/.test(html),
+      'the header icon is the SVG img inside .w-emoji');
+    t.assert(/class="mp-ico"[^>]*><img class="mp-ico-img"/.test(html),
+      'the preview icon is the SVG img inside .mp-ico');
+    // The 📅 glyph prints a printed day number ("17") on Apple's emoji font.
+    t.assert(html.indexOf('\uD83D\uDCC5') === -1,
+      'no 📅 glyph survives anywhere in the card');
+    t.assert(slot.innerHTML.indexOf('alt=""') !== -1 && /aria-hidden="true"/.test(html),
+      'the icon is decorative (empty alt + aria-hidden)');
   });
 
   await tester.group('mount renders the empty state with an Add Trip CTA', (t) => {
@@ -266,7 +295,7 @@ async function runTests() {
     t.assert(slot.innerHTML.indexOf('0 upcoming') !== -1, 'the badge counts zero');
   });
 
-  await tester.group('populated state: current trip leads, then upcoming rows', (t) => {
+  await tester.group('populated state: today leads, then upcoming rows', (t) => {
     const sb = buildSandbox({ panel: mkPanel([
       event('cur', 'On Trail Now', -1, 2),
       event('n1', 'Next Ridge', 5, 7),
@@ -277,13 +306,47 @@ async function runTests() {
     sb.window.mountCalendarWidget(slot);
     const html = slot.innerHTML;
     t.assert(html.indexOf('On Trail Now') !== -1, 'the current trip is rendered');
-    t.assert(html.indexOf('wc-current') !== -1, 'the current trip uses the current block');
+    t.assert(html.indexOf('wc-today') !== -1
+      && html.indexOf('class="wc-current"') === -1,
+      'the trip you are on is stated by the today line, not a second block');
+    t.assert(html.indexOf('wc-today--none') === -1,
+      'the informational "nothing today" variant is not used while a trip is on');
     t.assert(html.indexOf('Next Ridge') !== -1 && html.indexOf('Far Coast') !== -1,
       'both upcoming trips render as rows');
     t.assert(html.indexOf('Long Gone') === -1, 'a past trip is not offered as upcoming');
     // The badge counts the non-past set, which INCLUDES the trip you are on
     // (it is not past) — current + the two future rows.
     t.assert(html.indexOf('3 upcoming') !== -1, 'the badge counts the non-past trips');
+    // The rows LEAD with the weekday: the fact a person plans around.
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(dayMs(5)).getDay()];
+    t.assert(html.indexOf(wd + ', ') !== -1, 'each upcoming row leads with its weekday');
+  });
+
+  await tester.group('today line: trip progress, a one-day trip, and the empty case', (t) => {
+    // -1 → 2 is a 4-day trip, and today is its 2nd day.
+    const on = buildSandbox({ panel: mkPanel([event('c', 'On Trail Now', -1, 2)]) });
+    const onSlot = buildMockSlot();
+    on.window.mountCalendarWidget(onSlot);
+    t.assert(onSlot.innerHTML.indexOf('Day 2 of 4') !== -1,
+      'a multi-day trip states which day of it today is');
+
+    // A single-day trip has no meaningful fraction: "Day 1 of 1" is noise.
+    const one = buildSandbox({ panel: mkPanel([event('d', 'Day Hike', 0, 0)]) });
+    const oneSlot = buildMockSlot();
+    one.window.mountCalendarWidget(oneSlot);
+    t.assert(oneSlot.innerHTML.indexOf('One day') !== -1,
+      'a one-day trip says so instead of "Day 1 of 1"');
+
+    // No trip covers today: the line still renders, and says so honestly.
+    const none = buildSandbox({ panel: mkPanel([event('n', 'Next Ridge', 5, 7)]) });
+    const noneSlot = buildMockSlot();
+    none.window.mountCalendarWidget(noneSlot);
+    t.assert(noneSlot.innerHTML.indexOf('wc-today--none') !== -1,
+      'with nothing on today the line renders in its informational variant');
+    t.assert(noneSlot.innerHTML.indexOf('Nothing planned today') !== -1,
+      'and it says there is nothing planned');
+    t.assert(noneSlot.innerHTML.indexOf('Day 1 of 1') === -1,
+      'no trip means no fake progress');
   });
 
   await tester.group('collapsed reading: current / next / empty', (t) => {
@@ -350,31 +413,42 @@ async function runTests() {
     t.assert(dict && dict.en && dict.es, 'precondition: the i18n dict loaded');
 
     const evs = [event('cur', 'On Trail Now', -1, 2), event('n1', 'Next Ridge', 5, 7)];
+    // The same two dates the card composes, through the same API it uses — the
+    // assertion is "the widget localized it", not "ICU prints these 7 chars".
+    const enDate = new Date(dayMs(5)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const esDate = new Date(dayMs(5)).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
 
     // (a) English — the dict resolves every string the card composes.
-    const en = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'en') });
+    const en = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'en'), locale: 'en' });
     const enSlot = buildMockSlot();
     en.window.mountCalendarWidget(enSlot);
     const enHtml = enSlot.innerHTML;
     t.assert(enHtml.indexOf('2 upcoming') !== -1, 'en: badge is the pluralized phrase, not a key');
+    t.assert(enHtml.indexOf('Day 2 of 4') !== -1, 'en: today states the day-of-trip progress');
     t.assert(enHtml.indexOf('ends in 2 days') !== -1,
       'en: the current trip reads its end as a phrase');
     t.assert(enHtml.indexOf('in 5 days') !== -1, 'en: the next trip reads its start as a phrase');
-    t.assert(enHtml.indexOf('Open calendar') !== -1, 'en: the footer CTA is a word');
+    t.assert(enHtml.indexOf('Today') !== -1, 'en: the today line is labelled');
+    t.assert(enHtml.indexOf(enDate) !== -1, 'en: the row carries the en-US date');
     t.assert(visibleMarkup(enHtml).indexOf('widget.calendar.') === -1
       && visibleMarkup(enHtml).indexOf('panel.calendar.') === -1,
       'en: no raw key is visible in the DOM');
 
-    // (b) Spanish — the SAME calls resolve through the es locale.
-    const es = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'es') });
+    // (b) Spanish — the SAME calls resolve through the es locale, including the
+    // dates the widget composes itself (toLocaleDateString, not a fixed table).
+    const es = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'es'), locale: 'es' });
     const esSlot = buildMockSlot();
     es.window.mountCalendarWidget(esSlot);
     const esHtml = esSlot.innerHTML;
     t.assert(esHtml.indexOf('2 próximos') !== -1, 'es: the badge is Spanish');
+    t.assert(esHtml.indexOf('Día 2 de 4') !== -1, 'es: the progress is Spanish');
     t.assert(esHtml.indexOf('termina en 2 días') !== -1, 'es: the current end reads Spanish');
     t.assert(esHtml.indexOf('en 5 días') !== -1, 'es: the next start reads Spanish');
-    t.assert(esHtml.indexOf('Abrir calendario') !== -1, 'es: the footer CTA is Spanish');
-    t.assert(esHtml.indexOf('Actual') !== -1, 'es: the current pill is Spanish');
+    t.assert(esHtml.indexOf('Hoy') !== -1, 'es: the today line is Spanish');
+    t.assert(esHtml.indexOf(esDate) !== -1 && esHtml.indexOf(enDate) === -1,
+      'es: the trip date is localized, not the English month table');
+    t.assert(esHtml.indexOf('wc-foot') === -1 && esHtml.indexOf('wc-open') === -1,
+      'es: the retired footer CTA is gone in both locales');
     t.assert(visibleMarkup(esHtml).indexOf('widget.calendar.') === -1
       && visibleMarkup(esHtml).indexOf('panel.calendar.') === -1,
       'es: no raw key is visible in the DOM');
@@ -389,8 +463,8 @@ async function runTests() {
     const echoHtml = echoSlot.innerHTML;
     t.assert(echoHtml.indexOf('2 upcoming') !== -1,
       'an echoed key falls back to the English literal');
-    t.assert(echoHtml.indexOf('Open calendar') !== -1,
-      'the footer CTA falls back to the English literal too');
+    t.assert(echoHtml.indexOf('Day 2 of 4') !== -1,
+      'the today line falls back to the English literal too');
     t.assert(visibleMarkup(echoHtml).indexOf('widget.calendar.') === -1,
       'a bridge that echoes keys never leaks one into the card');
   });
