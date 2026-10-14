@@ -19680,10 +19680,16 @@ async function runTests() {
       .map((s) => s.slice('data-cp-cond-trip="'.length, -1));
     t.assert(ids.length === 2, 'the digest rows carry the trip ids the click handler reads');
 
-    const rowId = ids[1];
-    listeners.click[0].call(slotStub, {
-      target: { closest: (sel) => (sel === '[data-cp-cond-trip]' ? { getAttribute: () => rowId } : null) },
+    // Fire a delegated click as if the pointer hit `sel`; `attr` is served by
+    // the element the handler reads its own data from.
+    const fire = (sel, attr) => listeners.click[0].call(slotStub, {
+      target: {
+        closest: (s) => (s === sel ? { getAttribute: () => (attr === undefined ? null : attr) } : null),
+      },
     });
+
+    const rowId = ids[1];
+    fire('[data-cp-cond-trip]', rowId);
     t.assert(classes.indexOf('fullscreen') !== -1,
       'tapping a digest row expands the rail sheet (the full view takes over)');
     const [ty, tm] = iso(6).split('-').map(Number);
@@ -19694,11 +19700,54 @@ async function runTests() {
       'the full view opens with the tapped trip already on screen');
 
     classes.length = 0;
-    listeners.click[0].call(slotStub, {
-      target: { closest: (sel) => (sel === '#cp-open-full' ? {} : null) },
-    });
+    fire('#cp-open-full');
     t.assert(classes.indexOf('fullscreen') !== -1,
       'the open-full CTA expands the sheet even when the shared wiring is absent');
+
+    // ── reaching a distant month: the year steps, the label's picker, Today ─
+    // The complaint this answers: a month 18 steps away (or any month in
+    // another year) used to cost one click per month, and the label was a dead
+    // span. These drive the real handlers and read the repainted grid.
+    const monthLabelOf = (y, m) => new Date(y, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth();
+
+    fire('[data-cp-picker]');
+    t.assert((panes.body.innerHTML.match(/data-cp-pick-month=/g) || []).length === 12,
+      'the nav label opens a 12-month picker (the fast path to a distant month)');
+    t.assert(panes.body.innerHTML.indexOf('role="dialog"') !== -1
+      && panes.body.innerHTML.indexOf('aria-expanded="true"') !== -1,
+      'the picker is a labelled dialog and the label button reports that it is open');
+
+    const box = panes.body.innerHTML.slice(panes.body.innerHTML.indexOf('data-cp-picker-box'));
+    t.assert(box.indexOf('>' + curY + '<') !== -1,
+      'the picker opens on the year already on screen, not on a default');
+    t.assert(new RegExp('cp-pick-m is-on"[^>]*data-cp-pick-month="' + curM + '"').test(box),
+      'the month on screen is marked as current inside the picker');
+
+    listeners.keydown[0].call(slotStub, { key: 'Escape', target: { closest: () => null } });
+    t.assert(panes.body.innerHTML.indexOf('data-cp-picker-box') === -1,
+      'Escape closes the picker (a dialog must not strand the keyboard)');
+
+    fire('[data-cp-next-year]');
+    t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY + 1, curM)) !== -1,
+      'the guillemet steps a whole YEAR — the year on screen moves by one');
+
+    fire('[data-cp-today]');
+    t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY, curM)) !== -1,
+      'Today returns the grid to the current month (always one tap from the nav)');
+
+    fire('[data-cp-picker]');
+    fire('[data-cp-pick-year]', '-1');
+    t.assert(panes.body.innerHTML.indexOf('>' + (curY - 1) + '<') !== -1,
+      'the picker browses years without leaving the dialog');
+
+    fire('[data-cp-pick-month]', '0');
+    t.assert(panes.body.innerHTML.indexOf('data-cp-picker-box') === -1,
+      'picking a month closes the picker');
+    t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY - 1, 0)) !== -1,
+      'picking a month jumps the grid straight to it (one click, not a walk)');
 
     panel.unmount(slotStub);
     t.assert(own === '', 'unmount clears the slot');

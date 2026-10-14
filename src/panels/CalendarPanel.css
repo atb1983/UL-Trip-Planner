@@ -6,15 +6,20 @@
    cascade: every rule is scoped under `.cp-*` and nothing here styles a bare
    element (AGENTS.md §5.1 — an unscoped `button`/`input` rule leaks into every
    other panel).
+
+   Palette: the canonical accent family (`--accent` / rgba(6,182,212,…)) plus
+   `--success` / `--text-tertiary` for the past/current/future vocabulary, and
+   the shared radius/shadow tokens. No new colour is invented here.
    ========================================================================== */
 
 .cp-panel { display: flex; flex-direction: column; gap: 12px; }
 
 /* ── Hero ──────────────────────────────────────────────────────────────── */
 .cp-hero {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(59, 130, 246, 0.08) 100%);
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.20) 0%, rgba(59, 130, 246, 0.07) 100%);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   border-radius: var(--radius, 12px);
+  box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.3));
 }
 .cp-hero-main { display: flex; align-items: flex-start; gap: 14px; padding: 16px 16px 10px; }
 .cp-hero-ico { font-size: 26px; line-height: 1; }
@@ -27,27 +32,32 @@
 
 .cp-add {
   min-height: 36px; padding: 0 14px; cursor: pointer;
-  background: var(--accent, #6366f1); color: #fff; font-weight: 700; font-size: 12.5px;
-  border: 1px solid transparent; border-radius: 9px; white-space: nowrap;
+  background: var(--accent, #06b6d4); color: #04222b; font-weight: 800; font-size: 12.5px;
+  border: 1px solid transparent; border-radius: var(--radius-sm, 8px); white-space: nowrap;
+  transition: filter 0.15s ease, transform 0.15s ease;
 }
 .cp-add:hover { filter: brightness(1.08); }
-.cp-add--ghost { background: transparent; color: var(--accent, #6366f1); border-color: currentColor; }
+.cp-add:active { transform: translateY(1px); }
+.cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 700; }
 
+/* Every icon control in the panel shares one hover/active/focus vocabulary. */
 .cp-icon-btn {
-  min-width: 36px; min-height: 36px; padding: 0 8px; cursor: pointer;
+  min-width: 34px; min-height: 34px; padding: 0 8px; cursor: pointer;
   background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 9px;
-  font-size: 15px; line-height: 1;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px);
+  font-size: 15px; line-height: 1; font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.cp-icon-btn:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.18)); }
+.cp-icon-btn:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); background: rgba(255, 255, 255, 0.07); }
+.cp-icon-btn:active { background: rgba(6, 182, 212, 0.14); color: var(--accent, #06b6d4); }
 
 /* ── ⋯ menu ────────────────────────────────────────────────────────────── */
 .cp-menu-wrap { position: relative; }
 .cp-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 210px;
   display: flex; flex-direction: column; padding: 6px;
-  background: var(--surface-1, #141b26); border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-  border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  background: var(--surface-2, #0f1624); border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  border-radius: var(--radius, 12px); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
 }
 /* Menu items are real buttons: a real focus ring, a real hit area (44px tall)
    and no reliance on :hover, which never fires on touch. */
@@ -64,41 +74,117 @@
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; cursor: pointer;
   background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 99px;
-  font-size: 12px; font-weight: 700;
+  font-size: 12px; font-weight: 700; font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.cp-chip.is-on { background: rgba(99, 102, 241, 0.18); border-color: var(--accent, #6366f1); color: var(--text-primary, #f8fafc); }
+.cp-chip:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); }
+.cp-chip.is-on { background: rgba(6, 182, 212, 0.18); border-color: var(--accent, #06b6d4); color: var(--text-primary, #f8fafc); }
 .cp-chip-n { font-size: 10px; font-weight: 800; color: var(--text-tertiary, #64748b); }
-.cp-chip.is-on .cp-chip-n { color: var(--text-primary, #f8fafc); }
+.cp-chip.is-on .cp-chip-n { color: var(--accent, #06b6d4); }
 .cp-search {
   min-height: 36px; min-width: 160px; padding: 0 10px;
   background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-primary, #f8fafc);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 9px; font-size: 12.5px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px); font-size: 12.5px;
+  font-family: inherit;
 }
+.cp-search::placeholder { color: var(--text-tertiary, #64748b); }
+.cp-search:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; border-color: var(--accent, #06b6d4); }
 .cp-offline {
-  margin: 0 16px 12px; padding: 7px 10px; border-radius: 8px;
+  margin: 0 16px 12px; padding: 7px 10px; border-radius: var(--radius-sm, 8px);
   background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
   color: var(--warning, #f59e0b); font-size: 11.5px; font-weight: 600;
 }
 
 /* ── Month grid ────────────────────────────────────────────────────────── */
 .cp-view { display: flex; flex-direction: column; gap: 8px; }
-.cp-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cp-nav-lbl { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); }
-.cp-grid { display: flex; flex-direction: column; gap: 2px; }
-.cp-dow, .cp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+
+/* The nav: a bracketed stepper (year, month, [label], month, year) plus an
+   always-visible Today. The label is a BUTTON that opens the month/year
+   picker — stepping one month at a time was the only way to reach a distant
+   month, and it could not cross a year without twelve taps. */
+.cp-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cp-nav-step {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px);
+}
+.cp-nav-step .cp-icon-btn { background: transparent; border-color: transparent; min-width: 30px; padding: 0 4px; }
+.cp-nav-step .cp-icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.cp-nav-lbl {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; cursor: pointer;
+  background: transparent; color: var(--text-primary, #f8fafc); border: 1px solid transparent;
+  border-radius: 6px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 13.5px;
+  transition: background 0.15s ease, border-color 0.15s ease; white-space: nowrap;
+}
+.cp-nav-lbl:hover { background: rgba(255, 255, 255, 0.06); }
+.cp-nav-lbl[aria-expanded="true"] { background: rgba(6, 182, 212, 0.16); border-color: var(--accent, #06b6d4); }
+.cp-nav-caret { font-size: 9px; line-height: 1; color: currentColor; opacity: 0.75; }
+.cp-nav-today {
+  min-height: 32px; padding: 0 12px; cursor: pointer;
+  background: rgba(6, 182, 212, 0.14); color: var(--accent, #06b6d4);
+  border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 99px;
+  font-size: 12px; font-weight: 700; font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cp-nav-today:hover { background: rgba(6, 182, 212, 0.24); }
+
+/* The month/year picker, anchored under the nav. Same card grammar as the ⋯
+   menu so the two popovers read as one family. */
+.cp-picker {
+  /* Anchored to the nav's LEFT edge: that is where the label button sits, so
+     the card opens under the control the user pressed. */
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 6;
+  width: min(266px, 94%); display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--surface-2, #0f1624); border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  border-radius: var(--radius, 12px); box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+}
+.cp-picker-year { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cp-picker-year-lbl {
+  font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 14.5px;
+  color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums;
+}
+.cp-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+/* Month cells are 44px tall: this is a target grid, and the touch baseline
+   applies to each cell rather than to the card. */
+.cp-pick-m {
+  min-height: 44px; cursor: pointer;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 7px;
+  font-size: 12px; font-weight: 700; font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.cp-pick-m:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); background: rgba(255, 255, 255, 0.07); }
+.cp-pick-m.is-on { background: rgba(6, 182, 212, 0.18); border-color: var(--accent, #06b6d4); color: var(--text-primary, #f8fafc); }
+.cp-picker-today {
+  min-height: 40px; cursor: pointer;
+  background: rgba(6, 182, 212, 0.14); color: var(--accent, #06b6d4);
+  border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 7px;
+  font-size: 12px; font-weight: 700; font-family: inherit;
+}
+.cp-picker-today:hover { background: rgba(6, 182, 212, 0.24); }
+
+.cp-grid { display: flex; flex-direction: column; gap: 3px; }
+.cp-dow, .cp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cp-dow-c {
   text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
   text-transform: uppercase; color: var(--text-tertiary, #64748b); padding: 4px 0;
 }
 .cp-day {
-  min-height: 68px; padding: 2px; border-radius: 8px;
+  min-height: 68px; padding: 2px; border-radius: var(--radius-sm, 8px);
   background: var(--surface-1, rgba(255, 255, 255, 0.03));
   border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
+/* Weekends read as weekends: a quieter cell, never a different colour meaning. */
+.cp-day.is-weekend { background: rgba(255, 255, 255, 0.055); }
 .cp-day.is-out { opacity: 0.45; }
-.cp-day.has-trips { background: rgba(99, 102, 241, 0.10); border-color: rgba(99, 102, 241, 0.28); }
-.cp-day.is-today { border-color: var(--accent, #6366f1); }
-.cp-day.is-sel { border-color: var(--accent, #6366f1); background: rgba(99, 102, 241, 0.20); }
+.cp-day.is-out.is-weekend { background: var(--surface-1, rgba(255, 255, 255, 0.03)); }
+/* A day with trips is tinted; a day with SEVERAL says so as well, so a busy
+   weekend is legible before the pills are read. */
+.cp-day.has-trips { background: rgba(6, 182, 212, 0.10); border-color: rgba(6, 182, 212, 0.28); }
+.cp-day.is-dense { box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.55); }
+.cp-day.is-today { border-color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.16); }
+.cp-day.is-sel { border-color: var(--accent, #06b6d4); box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.35); }
 /* The day number is the cell's primary control. 44px tall so the touch target
    clears the baseline even in a 7-column grid on a 320px phone (a day cell is
    the one place a month grid cannot avoid being narrow). */
@@ -106,36 +192,46 @@
   display: block; width: 100%; min-height: 44px; cursor: pointer;
   background: transparent; border: 0; border-radius: 6px;
   color: var(--text-secondary, #9aa7b8); font-size: 12px; font-weight: 800; font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.cp-day.is-today .cp-day-num { color: var(--accent, #6366f1); }
-.cp-day-num:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary, #f8fafc); }
+.cp-day.is-today .cp-day-num { color: var(--accent, #06b6d4); }
+.cp-day-num:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary, #f8fafc); }
 .cp-day-list { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 2px; }
 .cp-pill {
   display: flex; align-items: center; gap: 5px; width: 100%; min-height: 20px; padding: 0 5px; cursor: pointer;
-  background: rgba(99, 102, 241, 0.20); color: var(--text-primary, #f8fafc);
+  background: rgba(6, 182, 212, 0.20); color: var(--text-primary, #f8fafc);
   border: 0; border-radius: 5px; font-size: 10px; font-weight: 700; text-align: left; font-family: inherit;
   overflow: hidden;
+  transition: filter 0.15s ease;
 }
+.cp-pill:hover { filter: brightness(1.15); }
 .cp-pill-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #6366f1); flex-shrink: 0; }
+.cp-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #06b6d4); flex-shrink: 0; }
 .cp-more { font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); padding-left: 4px; }
 
 /* Status colours are ONE vocabulary: past / current / future are the same three
    tones in the pills, the agenda badges and the day panel dots. */
 .cp-st--past .cp-pill-dot, .cp-pill-dot.cp-st--past { background: var(--text-tertiary, #64748b); }
 .cp-st--current .cp-pill-dot, .cp-pill-dot.cp-st--current { background: var(--success, #10b981); }
-.cp-st--future .cp-pill-dot, .cp-pill-dot.cp-st--future { background: var(--accent, #6366f1); }
+.cp-st--future .cp-pill-dot, .cp-pill-dot.cp-st--future { background: var(--accent, #06b6d4); }
 .cp-pill.cp-st--past { background: rgba(100, 116, 139, 0.20); }
 .cp-pill.cp-st--current { background: rgba(16, 185, 129, 0.20); }
 .cp-badge--past { color: var(--text-tertiary, #64748b); border-color: rgba(100, 116, 139, 0.45); }
 .cp-badge--current { color: var(--success, #10b981); border-color: rgba(16, 185, 129, 0.45); }
-.cp-badge--future { color: var(--accent, #818cf8); border-color: rgba(99, 102, 241, 0.45); }
+.cp-badge--future { color: var(--accent, #06b6d4); border-color: rgba(6, 182, 212, 0.45); }
 
 /* ── Day panel (the picked day, under the grid) ────────────────────────── */
-.cp-daypanel { border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 10px; padding: 10px 12px; }
-.cp-daypanel-head { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }
+.cp-daypanel { border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius, 12px); padding: 10px 12px; background: var(--surface-1, rgba(255, 255, 255, 0.03)); }
+.cp-daypanel-head {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px;
+  color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+}
 .cp-daypanel-none { font-size: 11.5px; color: var(--text-tertiary, #64748b); }
-.cp-daypanel-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.cp-daypanel-row { display: flex; align-items: center; gap: 8px; min-height: 40px; border-radius: var(--radius-sm, 8px); padding: 0 4px; }
+.cp-daypanel-row + .cp-daypanel-row { border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06)); }
+.cp-daypanel-row:hover { background: rgba(255, 255, 255, 0.04); }
 .cp-daypanel-nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-daypanel-loc { font-size: 11px; color: var(--text-tertiary, #64748b); }
 
@@ -146,12 +242,14 @@
   display: flex; align-items: center; gap: 10px; padding: 8px 10px;
   background: var(--surface-1, rgba(255, 255, 255, 0.03));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  border-left-width: 3px; border-radius: 10px;
+  border-left-width: 3px; border-radius: var(--radius, 12px);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
+.cp-agenda-row:hover { background: rgba(255, 255, 255, 0.055); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); }
 .cp-agenda-row.cp-st--past { border-left-color: var(--text-tertiary, #64748b); }
 .cp-agenda-row.cp-st--current { border-left-color: var(--success, #10b981); }
-.cp-agenda-row.cp-st--future { border-left-color: var(--accent, #6366f1); }
-.cp-agenda-date { font-size: 11.5px; font-weight: 800; color: var(--text-secondary, #9aa7b8); min-width: 58px; }
+.cp-agenda-row.cp-st--future { border-left-color: var(--accent, #06b6d4); }
+.cp-agenda-date { font-size: 11.5px; font-weight: 800; color: var(--text-secondary, #9aa7b8); min-width: 58px; font-variant-numeric: tabular-nums; }
 .cp-agenda-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cp-agenda-nm { font-size: 12.5px; font-weight: 700; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-agenda-meta { font-size: 10.5px; color: var(--text-tertiary, #64748b); }
@@ -175,15 +273,29 @@
 
 /* Digest rows. The dot states the trip's state, and the row's meta line states
    it in words as well — never colour alone (§5.2). */
-.cp-cond-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.cp-cond-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.12); }
 .cp-cond-dot.cp-st--past { background: var(--text-tertiary, #64748b); }
-.cp-cond-dot.cp-st--current { background: var(--success, #10b981); }
-.cp-cond-dot.cp-st--future { background: var(--accent, #06b6d4); }
-.cp-cond-item:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.cp-cond-dot.cp-st--current { background: var(--success, #10b981); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+.cp-cond-dot.cp-st--future { background: var(--accent, #06b6d4); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18); }
 .cp-cond-none, .cp-cond-more { padding: 2px 2px 8px; font-size: 12px; color: var(--text-secondary, #9aa7b8); }
 .cp-cond-more { color: var(--text-tertiary, #64748b); font-size: 11.5px; }
 
+/* ── Keyboard: ONE focus ring for every control this panel owns ─────────── */
+.cp-add:focus-visible,
+.cp-icon-btn:focus-visible,
+.cp-chip:focus-visible,
+.cp-nav-lbl:focus-visible,
+.cp-nav-today:focus-visible,
+.cp-pick-m:focus-visible,
+.cp-picker-today:focus-visible,
+.cp-day-num:focus-visible,
+.cp-pill:focus-visible,
+.cp-cond-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
 /* ── Reduced motion ────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .cp-pill, .cp-chip, .cp-add, .cp-icon-btn, .cp-day-num { transition: none; }
+  .cp-pill, .cp-chip, .cp-add, .cp-icon-btn, .cp-day-num, .cp-nav-lbl, .cp-nav-today,
+  .cp-pick-m, .cp-agenda-row, .cp-day { transition: none; }
 }
