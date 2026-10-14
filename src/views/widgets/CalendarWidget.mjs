@@ -37,11 +37,19 @@
 // ═══ i18n ═════════════════════════════════════════════════════════════════
 // Prefer the shell bridge; fall back to the English literal so the widget
 // still renders in a sandbox (unit tests, pre-boot).
+//
+// `v !== key` is a missing-key guard, not a formality. `window.globalT` is
+// `lookupKey(key, dict, locale)`, and lookupKey ECHOES the key for an entry the
+// dictionary does not declare (`js/i18n-bridge.mjs`) — so without the guard an
+// undeclared key renders as itself and the card printed
+// `widget.calendar.startsToday` where "starts today" belonged. Treating the
+// echoed key as "no translation" keeps the English literal instead. Same guard
+// as TripHistoryWidget, `_sharedPanel.t()`, and the `[data-i18n]` walker.
 function _t(key, fallback) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       var v = window.globalT(key);
-      if (v) return v;
+      if (v && v !== key) return v;
     }
   } catch (_) { /* fall through to the literal */ }
   return fallback || key;

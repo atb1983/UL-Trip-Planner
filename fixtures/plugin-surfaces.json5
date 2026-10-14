@@ -258,7 +258,10 @@
         { mode: 'dashboard', tab: 'calendar', label: 'Calendar' },
       ],
       widget: [
-        { slot: 'slot-calendar', span: 2, tint: 'cyan', label: 'Calendar', focus: ['returning', 'active'] },
+        // One column, like every sibling card — the card is a summary + a CTA,
+        // not a two-column surface (user request 2026-10). DashboardView.mjs
+        // carries the same span on the static #slot-calendar markup.
+        { slot: 'slot-calendar', span: 1, tint: 'cyan', label: 'Calendar', focus: ['returning', 'active'] },
       ],
       active: [],
       designer: [],

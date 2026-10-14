@@ -43,7 +43,11 @@ function _t(key, fallback) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       var v = window.globalT(key);
-      if (v) return v;
+      // `v !== key`: lookupKey echoes an undeclared key rather than returning
+      // undefined (`js/i18n-bridge.mjs`), so an unguarded lookup paints the key
+      // itself into the badge/list. Fall through to the English literal
+      // instead — the same guard the card widget and `_sharedPanel.t()` use.
+      if (v && v !== key) return v;
     }
   } catch (_) { /* fall through to the literal */ }
   return fallback || key;

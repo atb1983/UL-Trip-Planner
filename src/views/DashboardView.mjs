@@ -585,11 +585,14 @@ var WIDGET_GRID_TEMPLATE = `
            read-only recap once the trip finishes; the rail + hero 📓 chip
            remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="indigo"></div>
-<!-- Calendar (Pro \`calendar\` plugin) — a dashboard grid widget, span 2 per
-            its surface declaration. The tint is the plugin's own cyan: a theme
-            \`indigo\` here would collide with the Lunar Phase card next to it
-            (\`audit:widget-plugins\` check 6). -->
-      <div id="slot-calendar" data-widget="Calendar" class="grid-span-2" data-widget-cat="planning" data-widget-tint="cyan"></div>
+<!-- Calendar (Pro \`calendar\` plugin) — a dashboard grid widget, one grid
+            column like every sibling card (user request: "it should use 1
+            slot"; the summary + CTA fit a single column). The tint is the
+            plugin's own cyan: a theme \`indigo\` here would collide with the
+            Lunar Phase card next to it (\`audit:widget-plugins\` check 6). The
+            span is declared once in fixtures/plugin-surfaces.json5 — keep the
+            two in step or the catalogue-created slot disagrees with this one. -->
+      <div id="slot-calendar" data-widget="Calendar" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-light"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts

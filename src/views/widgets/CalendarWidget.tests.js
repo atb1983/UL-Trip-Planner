@@ -19,6 +19,9 @@
  *   6. Collapsed reading — current / next / empty.
  *   7. Delegated click routes to the panel (open vs add).
  *   8. Unmount clears the slot and detaches.
+ *   9. Localization — the card renders words, never raw keys (en + es).
+ *  10. Dict coverage — every key the plugin's three surfaces reference is
+ *      declared in BOTH locales.
  *
  * Run:    node src/views/widgets/CalendarWidget.tests.js
  */
@@ -28,6 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
@@ -114,7 +118,9 @@ function buildSandbox(opts) {
   const strings = opts.strings || {};
   const panel = opts.panel || null;
   const win = {
-    globalT(k) { return Object.prototype.hasOwnProperty.call(strings, k) ? strings[k] : undefined; },
+    globalT: opts.globalT || function (k) {
+      return Object.prototype.hasOwnProperty.call(strings, k) ? strings[k] : undefined;
+    },
     CalendarPanel: panel,
     globalRightInspector: opts.inspector || null,
   };
@@ -141,6 +147,48 @@ function mkPanel(events) {
       return 'future';
     },
   };
+}
+
+// ─── Localization helpers ────────────────────────────────────────────────
+
+/**
+ * A faithful `window.globalT`, wired to the REAL dict.
+ *
+ * The shell defines `globalT = (key) => lookupKey(key, dict, locale)` and
+ * `lookupKey` ECHOES the key for an entry the dictionary does not declare
+ * (`js/i18n-bridge.mjs`). The plain stub in `buildSandbox` returns
+ * `undefined` for a missing key instead, which is why the raw-key defect
+ * shipped unnoticed: the real bridge hands `_t` the key itself, so an
+ * unguarded `_t` painted `widget.calendar.startsToday` into the card.
+ */
+function mkGlobalT(dict, locale) {
+  return function (key) {
+    const loc = (dict && dict[locale]) || {};
+    if (loc[key] != null) return loc[key];
+    const en = (dict && dict.en) || {};
+    if (en[key] != null) return en[key];
+    return key;
+  };
+}
+
+/** The markup with every `data-i18n*` attribute value removed — i.e. what a
+ *  reader actually sees, so a legitimately-keyed ATTRIBUTE does not read as
+ *  an untranslated text node. */
+function visibleMarkup(html) {
+  return String(html).replace(/data-i18n(?:-[a-z]+)?="[^"]*"/g, '');
+}
+
+/** Dotted i18n key at a translate call site (`_t('a.b')` / `globalT('a.b')`).
+ *  The dot is required so non-i18n string literals such as
+ *  `globalShellMode.set('designing')` are not mistaken for keys. */
+function referencedKeys(src) {
+  const out = [];
+  const re = /(?:\b_t|\bglobalT|\blookupKey)\(\s*'([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)'/g;
+  let m;
+  while ((m = re.exec(src))) out.push(m[1]);
+  const attrRe = /data-i18n(?:-[a-z]+)?="([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)"/g;
+  while ((m = attrRe.exec(src))) out.push(m[1]);
+  return out;
 }
 
 function mkTarget(action) {
@@ -292,6 +340,86 @@ async function runTests() {
     sb.window.unmountCalendarWidget(slot);
     t.assert(slot.innerHTML === '', 'unmount clears innerHTML');
     t.assert((slot._listeners.click || []).length === 0, 'unmount removes the delegated listener');
+  });
+
+  // ── 9. Localization ────────────────────────────────────────────────────
+  await tester.group('localization: the card renders words, never raw keys', async (t) => {
+    const mod = await import(pathToFileURL(
+      path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs')).href);
+    const dict = mod.default;
+    t.assert(dict && dict.en && dict.es, 'precondition: the i18n dict loaded');
+
+    const evs = [event('cur', 'On Trail Now', -1, 2), event('n1', 'Next Ridge', 5, 7)];
+
+    // (a) English — the dict resolves every string the card composes.
+    const en = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'en') });
+    const enSlot = buildMockSlot();
+    en.window.mountCalendarWidget(enSlot);
+    const enHtml = enSlot.innerHTML;
+    t.assert(enHtml.indexOf('2 upcoming') !== -1, 'en: badge is the pluralized phrase, not a key');
+    t.assert(enHtml.indexOf('ends in 2 days') !== -1,
+      'en: the current trip reads its end as a phrase');
+    t.assert(enHtml.indexOf('in 5 days') !== -1, 'en: the next trip reads its start as a phrase');
+    t.assert(enHtml.indexOf('Open calendar') !== -1, 'en: the footer CTA is a word');
+    t.assert(visibleMarkup(enHtml).indexOf('widget.calendar.') === -1
+      && visibleMarkup(enHtml).indexOf('panel.calendar.') === -1,
+      'en: no raw key is visible in the DOM');
+
+    // (b) Spanish — the SAME calls resolve through the es locale.
+    const es = buildSandbox({ panel: mkPanel(evs), globalT: mkGlobalT(dict, 'es') });
+    const esSlot = buildMockSlot();
+    es.window.mountCalendarWidget(esSlot);
+    const esHtml = esSlot.innerHTML;
+    t.assert(esHtml.indexOf('2 próximos') !== -1, 'es: the badge is Spanish');
+    t.assert(esHtml.indexOf('termina en 2 días') !== -1, 'es: the current end reads Spanish');
+    t.assert(esHtml.indexOf('en 5 días') !== -1, 'es: the next start reads Spanish');
+    t.assert(esHtml.indexOf('Abrir calendario') !== -1, 'es: the footer CTA is Spanish');
+    t.assert(esHtml.indexOf('Actual') !== -1, 'es: the current pill is Spanish');
+    t.assert(visibleMarkup(esHtml).indexOf('widget.calendar.') === -1
+      && visibleMarkup(esHtml).indexOf('panel.calendar.') === -1,
+      'es: no raw key is visible in the DOM');
+
+    // (c) The missing-key guard. A bridge that echoes the key (exactly what
+    // `lookupKey` does for an undeclared entry) must fall back to the English
+    // literal — NOT paint the key. This is the assertion the pre-fix `_t`
+    // (`if (v) return v;`) failed: it rendered `widget.calendar.startsToday`.
+    const echo = buildSandbox({ panel: mkPanel(evs), globalT: (k) => k });
+    const echoSlot = buildMockSlot();
+    echo.window.mountCalendarWidget(echoSlot);
+    const echoHtml = echoSlot.innerHTML;
+    t.assert(echoHtml.indexOf('2 upcoming') !== -1,
+      'an echoed key falls back to the English literal');
+    t.assert(echoHtml.indexOf('Open calendar') !== -1,
+      'the footer CTA falls back to the English literal too');
+    t.assert(visibleMarkup(echoHtml).indexOf('widget.calendar.') === -1,
+      'a bridge that echoes keys never leaks one into the card');
+  });
+
+  // ── 10. Dict coverage ──────────────────────────────────────────────────
+  // The plugin spans three surfaces that each carry their own English literal
+  // as a `_t(key, 'English')` fallback, which is why an undeclared key was
+  // invisible in English and only surfaced as a raw key (widgets) or as
+  // English text (panel) in Spanish. Gate the declaration itself.
+  await tester.group('dict coverage: every referenced key is declared in en + es', async (t) => {
+    const mod = await import(pathToFileURL(
+      path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs')).href);
+    const dict = mod.default;
+    const root = path.join(__dirname, '..', '..', '..');
+    const targets = [
+      path.join(__dirname, 'CalendarWidget.mjs'),
+      path.join(__dirname, 'CalendarFullWidget.mjs'),
+      path.join(root, 'src', 'panels', 'CalendarPanel.mjs'),
+    ];
+
+    for (const file of targets) {
+      const label = path.relative(root, file);
+      const keys = Array.from(new Set(referencedKeys(fs.readFileSync(file, 'utf8'))));
+      // A regex that stopped matching would make this group pass vacuously.
+      t.assert(keys.length >= 8, `${label}: found the call-site keys (${keys.length})`);
+      const missing = keys.filter((k) => dict.en[k] == null || dict.es[k] == null);
+      t.assert(missing.length === 0,
+        `${label}: every key is declared in both locales${missing.length ? ' — missing: ' + missing.join(', ') : ''}`);
+    }
   });
 
   return tester.report();
