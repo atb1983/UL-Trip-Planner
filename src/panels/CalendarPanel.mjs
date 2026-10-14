@@ -80,6 +80,8 @@
   var _search = '';           // live search text
   var _selDay = '';           // 'YYYY-MM-DD' the user last picked, '' = none
   var _menuOpen = false;
+  var _pickerOpen = false;    // the month/year picker behind the nav label
+  var _pickerYear = 0;        // the year the picker browses; synced to the cursor when it opens
   var _events = [];           // normalized, one per trip
   var _wired = false;
 
@@ -353,11 +355,58 @@
       + (_isOffline() ? '<div class="cp-offline" role="status">' + _esc(_t('panel.calendar.offline', 'Offline — showing trips saved on this device.')) + '</div>' : '')
       + '</div>';
   }
+  /** A month's own name, or the short form: locale-driven like `_monthLabel`,
+   *  never a hardcoded English list (§5.5). `new Date(y, m, 1)` keeps it off
+   *  the ICU short/narrow month tables' timezone edges. */
+  function _monthName(m, style) {
+    try { return new Date(2000, m, 1).toLocaleDateString(undefined, { month: style || 'long' }); }
+    catch (_) { return String(m + 1); }
+  }
+  /** The month/year picker. Reaching a month 18 clicks away (or a year that is
+   *  not adjacent) used to mean stepping one month at a time, and the label was
+   *  a dead `<span>` — so the sheet could not answer "where does this trip
+   *  sit?" without a long walk. The label is now the button that opens this,
+   *  kept in the full pane like the rest of the grid. */
+  function _pickerHtml() {
+    if (!_pickerOpen) return '';
+    var months = '';
+    for (var m = 0; m < 12; m++) {
+      var on = (m === _cursor.m && _pickerYear === _cursor.y);
+      // Composed first, escaped ONCE (the same shape the day button uses): an
+      // attribute value is a plain string, so the whole name passes through one
+      // `_escAttr` boundary rather than being concatenated inside it.
+      var mLabel = _monthName(m) + ' ' + _pickerYear;
+      months += '<button type="button" class="cp-pick-m' + (on ? ' is-on' : '') + '" data-cp-pick-month="' + m + '"'
+        + ' aria-label="' + _escAttr(mLabel) + '"'
+        + (on ? ' aria-current="true"' : '') + '>' + _esc(_monthName(m, 'short')) + '</button>';
+    }
+    return '<div class="cp-picker" data-cp-picker-box role="dialog" aria-label="' + _escAttr(_t('panel.calendar.monthPicker', 'Choose a month')) + '">'
+      + '<div class="cp-picker-year">'
+      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="-1" aria-label="' + _escAttr(_t('panel.calendar.prevYear', 'Previous year')) + '">&laquo;</button>'
+      + '<span class="cp-picker-year-lbl" aria-live="polite">' + _pickerYear + '</span>'
+      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="1" aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
+      + '</div>'
+      + '<div class="cp-picker-grid">' + months + '</div>'
+      + '<button type="button" class="cp-picker-today" data-cp-pick-today>' + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + '</div>';
+  }
+  /** The stepper + the label button + Today. `&laquo;`/`&raquo;` are a whole
+   *  YEAR, `&lsaquo;`/`&rsaquo;` a month — five targets that cover both "the
+   *  next week" and "two summers from now" without a dialog. */
   function _monthNavHtml() {
     return '<div class="cp-nav">'
+      + '<div class="cp-nav-step">'
+      + '<button type="button" class="cp-icon-btn" data-cp-prev-year aria-label="' + _escAttr(_t('panel.calendar.prevYear', 'Previous year')) + '">&laquo;</button>'
       + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(_t('panel.calendar.prevMonth', 'Previous month')) + '">&lsaquo;</button>'
-      + '<span class="cp-nav-lbl">' + _esc(_monthLabel(_cursor.y, _cursor.m)) + '</span>'
+      + '<button type="button" class="cp-nav-lbl" data-cp-picker aria-haspopup="dialog" aria-expanded="' + (_pickerOpen ? 'true' : 'false') + '"'
+      + ' aria-label="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + ': ' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '">'
+      + _esc(_monthLabel(_cursor.y, _cursor.m))
+      + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
       + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(_t('panel.calendar.nextMonth', 'Next month')) + '">&rsaquo;</button>'
+      + '<button type="button" class="cp-icon-btn" data-cp-next-year aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
+      + '</div>'
+      + '<button type="button" class="cp-nav-today" data-cp-today>' + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + _pickerHtml()
       + '</div>';
   }
   function _pillHtml(ev) {
@@ -381,7 +430,9 @@
         var dayEvents = _eventsOnDay(cell.ms, list);
         var isToday = cell.ms === today;
         var cls = 'cp-day' + (cell.inMonth ? '' : ' is-out') + (isToday ? ' is-today' : '')
-          + (_selDay && _selDay === cell.key ? ' is-sel' : '') + (dayEvents.length ? ' has-trips' : '');
+          + (c >= 5 ? ' is-weekend' : '')
+          + (_selDay && _selDay === cell.key ? ' is-sel' : '')
+          + (dayEvents.length ? ' has-trips' : '') + (dayEvents.length > 1 ? ' is-dense' : '');
         // The day button's accessible name is composed first, then escaped ONCE
         // (`_escAttr(dayLabel)`) — the count and the translated noun are inside
         // that one boundary rather than interpolated next to it.
@@ -494,24 +545,91 @@
     if (!slot) return;
     var cond = _find(slot, '[data-cp-cond]');
     if (cond) cond.innerHTML = _condensedInnerHtml();
-    if (_find(slot, '[data-cp-body]')) { _paintFull(slot); return; }
+    if (_find(slot, '[data-cp-body]')) { _paintFull(slot); _syncDocCloser(slot); return; }
     var host = _find(slot, '[data-cp-root]');
     if (host) host.innerHTML = _shellHtml();
+    _syncDocCloser(slot);
   }
   function _paintBodyOnly(slot) {
     var body = _find(slot, '[data-cp-body]');
     if (body) body.innerHTML = _bodyHtml();
   }
   function _selectDay(slot, key) {
+    _closePopovers();
     _selDay = (_selDay === key) ? '' : key;   // tapping the picked day clears it
     _paintBodyOnly(slot);
     var body = _find(slot, '[data-cp-body]');
     if (body) body.innerHTML = _bodyHtml();
   }
+  /** Shut both popovers (the ⋯ menu and the month/year picker). ONE closer, so
+   *  a new popover cannot forget to dismiss the other. */
+  function _closePopovers() { _menuOpen = false; _pickerOpen = false; }
+
+  // Outside-click. Registered only while a popover is open and removed the
+  // moment both are shut: a document listener that outlives its popover is a
+  // leak, and `unmount` drops it as a last resort.
+  var _docCloser = null;
+  function _syncDocCloser(slot) {
+    var open = !!(_menuOpen || _pickerOpen);
+    if (open && !_docCloser) {
+      _docCloser = function (e) {
+        var t = e && e.target;
+        try {
+          if (t && typeof t.closest === 'function'
+            && (t.closest('.cp-menu') || t.closest('.cp-picker')
+              || t.closest('[data-cp-menu]') || t.closest('[data-cp-picker]'))) return;
+        } catch (_) { /* a target without closest cannot be inside the popover */ }
+        _closePopovers();
+        _paint(slot);
+      };
+      try { document.addEventListener('click', _docCloser); } catch (_) { /* no document */ }
+    } else if (!open && _docCloser) {
+      try { document.removeEventListener('click', _docCloser); } catch (_) {}
+      _docCloser = null;
+    }
+  }
+  function _dropDocCloser() {
+    if (!_docCloser) return;
+    try { document.removeEventListener('click', _docCloser); } catch (_) {}
+    _docCloser = null;
+  }
+  /** The picker's own state: open/closed and the year it browses. It opens on
+   *  the month already on screen (the user's context), not on today. */
+  function _togglePicker(slot) {
+    _pickerOpen = !_pickerOpen;
+    if (_pickerOpen) { _menuOpen = false; _pickerYear = _cursor.y; }
+    _paint(slot);
+    if (_pickerOpen) _focusPicker(slot);
+  }
+  /** Focus the month the grid is already on (the user's context) rather than
+   *  the first cell: opening a picker must not move the keyboard to January.
+   *  Falls back to the first cell, then to the dialog itself. */
+  function _focusPicker(slot) {
+    var box = _find(slot, '[data-cp-picker-box]');
+    var pick = null;
+    try {
+      pick = box && box.querySelector ? (box.querySelector('[data-cp-pick-month].is-on') || box.querySelector('[data-cp-pick-month]')) : null;
+    } catch (_) { pick = null; }
+    try {
+      if (pick && typeof pick.focus === 'function') pick.focus();
+      else if (box && typeof box.focus === 'function') box.focus();
+    } catch (_) { /* focus is best-effort */ }
+  }
+  /** Jump the grid to a month of the browsed year and close the picker. The
+   *  picked day is cleared: it belonged to the month the user just left. */
+  function _pickMonth(slot, m) {
+    if (!(m >= 0 && m <= 11)) return;
+    _closePopovers();
+    _cursor = { y: _pickerYear, m: m };
+    _selDay = '';
+    _writeState();
+    _paint(slot);
+  }
   function _goMonth(slot, delta) {
     var y = _cursor.y, m = _cursor.m + delta;
     while (m < 0) { m += 12; y--; }
     while (m > 11) { m -= 12; y++; }
+    _closePopovers();
     _cursor = { y: y, m: m };
     _selDay = '';
     _writeState();
@@ -519,17 +637,21 @@
   }
   function _goToday(slot) {
     var now = new Date();
+    _closePopovers();
     _cursor = { y: now.getFullYear(), m: now.getMonth() };
+    _pickerYear = _cursor.y;
     _selDay = _dayKey(_todayMs());
     _writeState();
     _paint(slot);
   }
   function _toggleView(slot) {
+    _closePopovers();
     _view = (_view === 'month') ? 'agenda' : 'month';
     _writeState();
     _paint(slot);
   }
   function _setStatus(slot, status) {
+    _closePopovers();
     _status = status;
     _writeState();
     _paint(slot);
@@ -599,7 +721,21 @@
     // owns this CTA; this branch is the honest fallback for a sandbox or a
     // build without that helper, so the button is never a dead control.
     if (hit('#cp-open-full')) { _revealFull(slot); return; }
-    if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; _paint(slot); return; }
+    // The nav's own controls: the label opens the month/year picker, the
+    // guillemets step a YEAR, the chevrons a month, and Today is always one tap
+    // away rather than buried in the ⋯ menu.
+    if (hit('[data-cp-picker]')) { _togglePicker(slot); return; }
+    if ((el = hit('[data-cp-pick-month]'))) { _pickMonth(slot, Number(el.getAttribute('data-cp-pick-month'))); return; }
+    if ((el = hit('[data-cp-pick-year]'))) {
+      _pickerYear += Number(el.getAttribute('data-cp-pick-year')) || 0;
+      _paint(slot);
+      _focusPicker(slot);
+      return;
+    }
+    if (hit('[data-cp-pick-today]')) { _goToday(slot); return; }
+    if (hit('[data-cp-prev-year]')) { _goMonth(slot, -12); return; }
+    if (hit('[data-cp-next-year]')) { _goMonth(slot, 12); return; }
+    if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; if (_menuOpen) _pickerOpen = false; _paint(slot); return; }
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
@@ -633,6 +769,17 @@
     var target = (e && e.target) || null;
     if (!target || typeof target.closest !== 'function') return;
     var key = e && e.key;
+    // Escape closes whichever popover is open and hands focus back to the
+    // control that opened it — a dialog must not strand the keyboard (§5.2).
+    if (key === 'Escape' || key === 'Esc') {
+      if (!_menuOpen && !_pickerOpen) return;
+      var wasPicker = _pickerOpen;
+      _closePopovers();
+      _paint(this);
+      var back = _find(this, wasPicker ? '[data-cp-picker]' : '[data-cp-menu]');
+      try { if (back && typeof back.focus === 'function') back.focus(); } catch (_) { /* best-effort */ }
+      return;
+    }
     if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return;
     var el = target.closest('[data-cp-cond-trip]');
     if (!el) return;
@@ -693,6 +840,8 @@
       try { slot.removeEventListener('keydown', _onKeydown); } catch (_) {}
     }
     _wired = false;
+    _closePopovers();
+    _dropDocCloser();
     slot.innerHTML = '';
   }
   // ═══ The two sheets ══════════════════════════════════════════════════════
