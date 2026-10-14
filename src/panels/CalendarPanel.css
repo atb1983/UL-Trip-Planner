@@ -32,14 +32,19 @@
 .cp-hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 18px 16px; }
 .cp-hero-tools { display: flex; align-items: center; gap: 8px; }
 
+/* The sheet's one primary action, so it wears the accent family rather than a
+   flat chip: accent → accent-blue gradient, a soft accent shadow, and dark ink
+   that clears contrast on BOTH ends of the gradient. */
 .cp-add {
-  min-height: 36px; padding: 0 14px; cursor: pointer;
-  background: var(--accent, #06b6d4); color: #04222b; font-weight: 800; font-size: 12.5px;
-  border: 1px solid transparent; border-radius: var(--radius-sm, 8px); white-space: nowrap;
-  transition: filter 0.15s ease, transform 0.15s ease;
+  min-height: 36px; padding: 0 15px; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
+  color: #04222b; font-weight: 800; font-size: 12.5px;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: var(--radius-sm, 8px); white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.28);
+  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
-.cp-add:hover { filter: brightness(1.08); }
-.cp-add:active { transform: translateY(1px); }
+.cp-add:hover { filter: brightness(1.08); box-shadow: 0 8px 22px rgba(6, 182, 212, 0.36); }
+.cp-add:active { transform: translateY(1px); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.28); }
 .cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 700; }
 
 /* Every icon control in the panel shares one hover/active/focus vocabulary. */
@@ -97,6 +102,12 @@
   background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
   color: var(--warning, #f59e0b); font-size: 11.5px; font-weight: 600;
 }
+
+/* ── The sheet's body ──────────────────────────────────────────────────── */
+/* The fullscreen sheet removes its own body padding (Shell.html), so the panel
+   supplies the inset its hero already uses — the grid and the day panel line up
+   with the title above them instead of touching the sheet's edges. */
+.cp-body { padding: 0 18px 18px; }
 
 /* ── Month grid ────────────────────────────────────────────────────────── */
 .cp-view { display: flex; flex-direction: column; gap: 12px; }
@@ -235,6 +246,11 @@
 }
 .cp-daypanel-none { font-size: 11.5px; color: var(--text-tertiary, #64748b); }
 .cp-daypanel-row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: var(--radius-sm, 8px); padding: 0 6px; }
+.cp-daypanel-open {
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;
+  min-height: 44px; padding: 0; background: transparent; border: 0; color: inherit;
+  text-align: left; cursor: pointer; font-family: inherit;
+}
 .cp-daypanel-row + .cp-daypanel-row { border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06)); }
 .cp-daypanel-row:hover { background: rgba(255, 255, 255, 0.04); }
 .cp-daypanel-nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -243,6 +259,14 @@
 /* ── Agenda ────────────────────────────────────────────────────────────── */
 .cp-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .cp-agenda-month { padding: 10px 2px 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-tertiary, #64748b); }
+/* The row is a container of two real controls: the trip (opens its detail) and
+   the export button. A button inside a button is invalid markup, so the row's
+   content is the button and the export sits BESIDE it, never inside. */
+.cp-agenda-open {
+  display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;
+  padding: 0; background: transparent; border: 0; color: inherit;
+  text-align: left; cursor: pointer; font-family: inherit;
+}
 .cp-agenda-row {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px;
   background: var(--surface-1, rgba(255, 255, 255, 0.03));
@@ -303,8 +327,18 @@
 .cp-picker-today:focus-visible,
 .cp-day-num:focus-visible,
 .cp-pill:focus-visible,
+.cp-agenda-open:focus-visible,
+.cp-daypanel-open:focus-visible,
 .cp-cond-item:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Narrow sheets (a phone, the rail's collapsed width) ───────────────── */
+@media (max-width: 480px) {
+  .cp-body { padding: 0 12px 14px; }
+  .cp-hero-main { padding: 14px 12px 10px; }
+  .cp-hero-bar { padding: 0 12px 12px; }
+  .cp-offline { margin: 0 12px 12px; }
 }
 
 /* ── Reduced motion ────────────────────────────────────────────────────── */

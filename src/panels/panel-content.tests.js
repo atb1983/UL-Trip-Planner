@@ -19796,6 +19796,28 @@ async function runTests() {
     t.assert(!!todayEv && winToday.CalendarPanel.statusOf(todayEv) === 'current',
       'a trip whose first day is TODAY is current, not upcoming (day-based, like the grid)');
 
+    // ── tapping a listed trip opens the SHARED trip detail ────────────────
+    // The seam HistoryPanel's rows open (`window._sharedPanel.openTripDetail`),
+    // and the row is a real button — not a div with a click handler — so the
+    // keyboard reaches it for free.
+    const opened = [];
+    win3._sharedPanel.openTripDetail = (trip) => { opened.push(trip); return true; };
+    fire('[data-cp-toggle]');                       // month → agenda
+    const agendaRow = (panes.body.innerHTML.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
+    t.assert(/<button type="button" class="cp-agenda-open" data-cp-open-trip="/.test(agendaRow),
+      'an agenda row is a real button that opens the trip');
+    t.assert(agendaRow.indexOf('</button><button type="button" class="cp-icon-btn cp-agenda-exp"') !== -1,
+      'the export button sits BESIDE the trip button, never nested inside it');
+    fire('[data-cp-open-trip]', rowId);
+    t.assert(opened.length === 1 && opened[0] && opened[0].tripName === 'Next weekend',
+      'the row hands its trip record to the shared detail seam');
+
+    fire('[data-cp-toggle]');                       // agenda → month
+    fire('[data-cp-day-pick]', iso(-1));
+    const dayRow = (panes.body.innerHTML.match(/<div class="cp-daypanel-row">[\s\S]*?<\/div><\/div>/) || [''])[0];
+    t.assert(/<button type="button" class="cp-daypanel-open" data-cp-open-trip="/.test(dayRow),
+      'a listed day-panel trip is a button that opens the same shared detail');
+
     panel.unmount(slotStub);
     t.assert(own === '', 'unmount clears the slot');
 
@@ -19808,6 +19830,15 @@ async function runTests() {
       'fullscreen shows the full pane and hides the digest (the shell swap, made explicit)');
     t.assert(/\.cp-cond-item:focus-visible/.test(css),
       'a digest row carries a visible focus ring (it is a keyboard target)');
+    t.assert(/\.cp-body \{[^}]*padding: 0 18px 18px/.test(css),
+      'the sheet body is inset like the hero above it (the fullscreen sheet adds none)');
+    t.assert(/\.cp-add \{[^}]*linear-gradient\(135deg, var\(--accent/.test(css),
+      'the Add Trip button wears the accent family, not a flat chip');
+    t.assert(/\.cp-agenda-open \{[^}]*flex: 1/.test(css) && /\.cp-daypanel-open \{[^}]*flex: 1/.test(css),
+      'both row buttons fill their row, so the whole row is the target');
+    t.assert(css.indexOf('.cp-agenda-open:focus-visible') !== -1
+      && css.indexOf('.cp-daypanel-open:focus-visible') !== -1,
+      'both row buttons share the panel\'s ONE focus ring (they are keyboard targets)');
   });
 
   const ok = tester.report();
