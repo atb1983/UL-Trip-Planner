@@ -19577,6 +19577,9 @@ async function runTests() {
     const win = loadPanel('CalendarPanel.mjs', {
       localStorage: seedStorage,
       __renderPanelIcon: (id) => '<img class="panel-icon-img" data-icon-seam="' + id + '" alt="">',
+      // The canonical glyph seam (src/utils/UiKit.html). The panel must ask for
+      // its glyphs BY NAME through it rather than hand-inlining a pictograph.
+      globalIconSpan: (name, cls) => '<span class="ul-ico' + (cls ? ' ' + cls : '') + '" data-ico="' + name + '"></span>',
     }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
     const slot = win.document.createElement('div');
     win.document.body.appendChild(slot);
@@ -19630,6 +19633,18 @@ async function runTests() {
       'the full pane repeats no open-full CTA');
     t.assert((digest.match(/⛶/g) || []).length === 1,
       'the CTA draws ONE expand glyph (the label no longer repeats the icon\'s ⛶)');
+
+    // Glyphs come from the shared map, by name: the four state chips and the
+    // digest row's icon box. A hand-inlined pictograph here would be the icon
+    // drift the map exists to prevent.
+    ['calendar', 'flag', 'rocket', 'plane'].forEach((name) => {
+      t.assert(html.indexOf('data-ico="' + name + '"') !== -1,
+        'a state chip draws the map\'s "' + name + '" glyph through window.globalIconSpan');
+    });
+    t.assert(digest.indexOf('data-ico="rocket"') !== -1 && /cp-cond-ico--now/.test(digest),
+      'the digest row for the trip in progress draws its own glyph, in its own tint');
+    t.assert(html.indexOf('data-ico="sun"') !== -1,
+      'the Today control leads with the map\'s sun glyph');
     t.assert(full.indexOf('data-cp-hero') !== -1 && full.indexOf('data-cp-body') !== -1,
       'the full pane carries the hero + the body the panel repaints');
 
@@ -19748,6 +19763,12 @@ async function runTests() {
       'picking a month closes the picker');
     t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY - 1, 0)) !== -1,
       'picking a month jumps the grid straight to it (one click, not a walk)');
+
+    // The day panel lists the picked day's trips with the trip's activity glyph,
+    // read from the shared activity metadata (GearKit is injected by the loader).
+    fire('[data-cp-day-pick]', iso(-1));
+    t.assert(panes.body.innerHTML.indexOf('cp-act-ico') !== -1,
+      'a listed trip leads with its activity glyph from the shared activity metadata');
 
     panel.unmount(slotStub);
     t.assert(own === '', 'unmount clears the slot');

@@ -297,7 +297,7 @@
     var on = _status === status;
     return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-status="' + status + '"'
       + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
-      + _esc(_statusLabel(status)) + '<span class="cp-chip-n">' + count + '</span></button>';
+      + _ico(STATUS_ICON[status]) + _esc(_statusLabel(status)) + '<span class="cp-chip-n">' + count + '</span></button>';
   }
   function _menuHtml() {
     return '<div class="cp-menu-wrap">'
@@ -305,9 +305,9 @@
       + ' title="' + _escAttr(_t('panel.calendar.more', 'More options')) + '" aria-label="' + _escAttr(_t('panel.calendar.more', 'More options')) + '">&#8943;</button>'
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
-          + '<button type="button" role="menuitem" data-cp-export>' + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-today>' + _esc(_t('panel.calendar.goToToday', 'Go to today')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-toggle>' + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-today>' + _ico('sun') + _esc(_t('panel.calendar.goToToday', 'Go to today')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '</button>'
           + '</div>'
         : '')
       + '</div>';
@@ -326,6 +326,33 @@
     return '🗓️';
   }
 
+  /** A canonical glyph from the shared icon map (`src/utils/UiKit.html`) through
+   *  `window.globalIconSpan` — the ONE owner of these pictographs. The panel
+   *  never hand-inlines a glyph the map already carries (that is the icon-drift
+   *  audit's whole point), and the span it builds is `aria-hidden`, so every
+   *  label keeps the accessible name it already had. No map → '' (never a box). */
+  function _ico(name) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIconSpan === 'function') return window.globalIconSpan(name);
+    } catch (_) { /* no icon map — the label alone still reads */ }
+    return '';
+  }
+  /** The three trip states get the map's own glyphs: 🏁 finished, 🚀 the trip you
+   *  are on (the map's "active trip"), ✈️ what is still ahead. */
+  var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', future: 'plane' };
+  /** The glyph for a trip's activity, read from the shared activity metadata
+   *  (`window.GearKit.actMeta`, the same map the optimizer's chips use) so the
+   *  calendar cannot invent a second activity vocabulary. Named `actMeta`, never
+   *  a raw literal: an unmapped activity draws nothing rather than a wrong box. */
+  function _actIco(activity) {
+    if (!activity) return '';
+    try {
+      var GK = (typeof window !== 'undefined' && window.GearKit) || null;
+      var meta = GK && typeof GK.actMeta === 'function' ? GK.actMeta(activity) : null;
+      if (meta && meta.icon) return '<span class="cp-act-ico" aria-hidden="true">' + meta.icon + '</span>';
+    } catch (_) { /* no activity map — the row's words still say it */ }
+    return '';
+  }
   function _heroHtml() {
     var c = _counts();
     return '<div class="cp-hero">'
@@ -387,7 +414,7 @@
       + '<button type="button" class="cp-icon-btn" data-cp-pick-year="1" aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
       + '</div>'
       + '<div class="cp-picker-grid">' + months + '</div>'
-      + '<button type="button" class="cp-picker-today" data-cp-pick-today>' + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + '<button type="button" class="cp-picker-today" data-cp-pick-today>' + _ico('sun') + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
       + '</div>';
   }
   /** The stepper + the label button + Today. `&laquo;`/`&raquo;` are a whole
@@ -405,7 +432,7 @@
       + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(_t('panel.calendar.nextMonth', 'Next month')) + '">&rsaquo;</button>'
       + '<button type="button" class="cp-icon-btn" data-cp-next-year aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
       + '</div>'
-      + '<button type="button" class="cp-nav-today" data-cp-today>' + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + '<button type="button" class="cp-nav-today" data-cp-today>' + _ico('sun') + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
       + _pickerHtml()
       + '</div>';
   }
@@ -468,7 +495,7 @@
       var st = _classify(ev, today);
       var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
       html += '<li class="cp-agenda-row cp-st--' + st + '" data-cp-trip="' + _escAttr(ev.id) + '">'
-        + '<div class="cp-agenda-date">' + _esc(_dayLabel(ev.startMs)) + '</div>'
+        + '<div class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</div>'
         + '<div class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">'
@@ -506,6 +533,7 @@
       for (var i = 0; i < rows.length; i++) {
         var ev = rows[i];
         html += '<div class="cp-daypanel-row">'
+          + _actIco(ev.activity)
           + '<span class="cp-pill-dot cp-st--' + _classify(ev, _todayMs()) + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
@@ -888,7 +916,9 @@
     if (ev.activity) meta.push(_esc(ev.activity));
     meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
     return '<div class="panel-featured-item cp-cond-item" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
-      + '<div class="panel-featured-ico"><span class="cp-cond-dot cp-st--' + st + '" aria-hidden="true"></span></div>'
+      // The shared 34px icon box draws the state glyph; the meta line still
+      // STATES the state in words, so nothing here is glyph- or colour-only.
+      + '<div class="panel-featured-ico' + (st === 'current' ? ' cp-cond-ico--now' : '') + '">' + _ico(STATUS_ICON[st]) + '</div>'
       + '<div class="panel-featured-body">'
       + '<div class="panel-featured-name">' + _esc(ev.name) + '</div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'

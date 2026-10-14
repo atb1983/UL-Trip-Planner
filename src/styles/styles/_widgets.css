@@ -1695,7 +1695,7 @@
    `.w-meta` and `.widget-mini-preview`). Only the calendar's own body rows
    are declared below. */
 .widget-calendar {
-    gap: 8px;
+    gap: 10px;
 }
 
 /* The shared `.w-h` already draws its own separator AND a 10px bottom margin;
@@ -1716,7 +1716,18 @@
 .wc-body {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+}
+
+/* The trip's activity glyph (from the shared GearKit activity metadata) in a
+   row or the today block: decorative, aligned to the text it leads. */
+.wc-ico {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1;
+    margin-right: 6px;
+    flex-shrink: 0;
 }
 
 /* ── Today ────────────────────────────────────────────────────────────
@@ -1728,9 +1739,9 @@
 .wc-today {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     width: 100%;
-    padding: 10px;
+    padding: 12px;
     border-radius: 10px;
     background: rgba(6, 182, 212, 0.08);
     border: 1px solid rgba(6, 182, 212, 0.22);
@@ -1794,17 +1805,17 @@
 .wc-rows {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 
 .wc-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
     min-height: 44px;
-    padding: 8px 10px;
+    padding: 10px 12px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 10px;
@@ -1827,6 +1838,8 @@
 }
 
 .wc-row-name {
+    display: inline-flex;
+    align-items: center;
     font-size: var(--widget-font-sm);
     font-weight: 600;
     min-width: 0;
@@ -1844,7 +1857,7 @@
 .wc-more {
     font-size: var(--widget-font-xs);
     color: var(--text-tertiary);
-    padding-left: 2px;
+    padding-left: 4px;
 }
 
 .wc-empty {
