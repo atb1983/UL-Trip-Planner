@@ -853,6 +853,7 @@ function globalMountRail(container) {
       gear: 'assets/svg/plugins/gear closet.svg',
       'gear-checklist': 'assets/svg/plugins/gear closet.svg',
       'gear-optimizer': 'assets/svg/plugins/gear optimizer.svg',
+      calendar: 'assets/svg/plugins/calendar.svg',
       celestial: 'assets/svg/plugins/celestial outlook.svg',
       lunar: 'assets/svg/plugins/lunar phase.svg',
       stats: 'assets/svg/plugins/stats.svg',

@@ -314,7 +314,11 @@
     var c = _counts();
     return '<div class="cp-hero">'
       + '<div class="cp-hero-main">'
-      + '<span class="cp-hero-ico" aria-hidden="true">&#128197;</span>'
+      // The plugin's brand SVG (the path the rail tab, the gallery and both
+      // widget surfaces use), never the 📅 glyph — it prints a "17" day number
+      // in Apple's emoji font. `.panel-icon-img` is the shared 26px box.
+      + '<span class="cp-hero-ico" aria-hidden="true">'
+      + '<img class="panel-icon-img" src="assets/svg/plugins/calendar.svg" alt="" draggable="false"></span>'
       + '<div class="cp-hero-txt">'
       + '<div class="cp-hero-title">' + _esc(_t('panel.calendar.title', 'Calendar')) + '</div>'
       + '<div class="cp-hero-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
@@ -333,7 +337,7 @@
       + ' placeholder="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '"'
       + ' aria-label="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '" />'
       + '<button type="button" class="cp-icon-btn" data-cp-toggle title="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '" aria-label="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '">'
-      + (_view === 'month' ? '&#128203;' : '&#128197;') + '</button>'
+      + (_view === 'month' ? '&#128203;' : '&#128467;&#65039;') + '</button>'
       + '</div>'
       + '</div>'
       + (_isOffline() ? '<div class="cp-offline" role="status">' + _esc(_t('panel.calendar.offline', 'Offline — showing trips saved on this device.')) + '</div>' : '')
@@ -423,7 +427,9 @@
     var msg = _events.length
       ? _t('panel.calendar.noMatch', 'No trip matches this filter.')
       : _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
-    return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">&#128197;</span><p>' + _esc(msg) + '</p>'
+    return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">'
+      + '<img class="panel-icon-img" src="assets/svg/plugins/calendar.svg" alt="" draggable="false">'
+      + '</span><p>' + _esc(msg) + '</p>'
       + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button></div>';
   }
   /** The day the user picked, listed under the grid. Picking a day is how a

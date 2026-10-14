@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Paper Page -->
+    <linearGradient id="calPageGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#C7D2DE"/>
+    </linearGradient>
+
+    <!-- Cyan Header Band (the plugin's canonical tint) -->
+    <linearGradient id="calBandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A5F3FC"/>
+      <stop offset="45%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#0E7490"/>
+    </linearGradient>
+
+    <!-- Binder Rings -->
+    <linearGradient id="calRingGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="50%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Highlighted day tile -->
+    <linearGradient id="calTodayGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Glow behind the highlighted day -->
+    <radialGradient id="calGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .cal-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .cal-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .cal-cell { stroke: #94A3B8; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="442" rx="180" ry="16" fill="#0F172A" opacity="0.16"/>
+
+  <!-- Binding Rings -->
+  <rect x="146" y="70" width="26" height="72" rx="13" fill="url(#calRingGrad)" class="cal-bold"/>
+  <rect x="237" y="70" width="26" height="72" rx="13" fill="url(#calRingGrad)" class="cal-bold"/>
+  <rect x="328" y="70" width="26" height="72" rx="13" fill="url(#calRingGrad)" class="cal-bold"/>
+
+  <!-- Calendar Body -->
+  <rect x="66" y="110" width="368" height="306" rx="34" fill="url(#calPageGrad)" class="cal-bold"/>
+
+  <!-- Header Band -->
+  <path d="M 66 172 L 66 146 Q 66 110 102 110 L 398 110 Q 434 110 434 146 L 434 172 Z"
+        fill="url(#calBandGrad)" class="cal-bold"/>
+
+  <!-- Band Highlight -->
+  <path d="M 104 136 Q 250 124 396 136" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- Day Grid — 5 columns x 3 rows, plain day tiles -->
+  <rect x="106" y="202" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="166" y="202" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="226" y="202" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="286" y="202" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="346" y="202" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+
+  <rect x="106" y="258" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="166" y="258" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+
+  <!-- Today — the one highlighted cell -->
+  <circle cx="249" cy="278" r="34" fill="url(#calGlow)" opacity="0.35"/>
+  <rect x="226" y="258" width="46" height="40" rx="11" fill="url(#calTodayGrad)" class="cal-mid"/>
+
+  <rect x="286" y="258" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="346" y="258" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+
+  <rect x="106" y="314" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="166" y="314" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="226" y="314" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="286" y="314" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+  <rect x="346" y="314" width="46" height="40" rx="11" fill="#E2E8F0" class="cal-cell"/>
+
+  <!-- Trip markers — days that carry a trip (position + shape, never colour alone) -->
+  <circle cx="189" cy="222" r="6" fill="#0E7490"/>
+  <circle cx="309" cy="222" r="6" fill="#0E7490"/>
+  <circle cx="129" cy="334" r="6" fill="#22D3EE"/>
+  <circle cx="189" cy="334" r="6" fill="#22D3EE"/>
+  <circle cx="369" cy="278" r="6" fill="#22D3EE"/>
+
+  <!-- Today's own marker, punched out of the highlighted tile -->
+  <circle cx="249" cy="278" r="7" fill="#FFFFFF"/>
+</svg>
