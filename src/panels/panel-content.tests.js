@@ -3243,7 +3243,7 @@ async function runTests() {
     // the shell's dual-pane rules and silently break every fullscreen
     // toggle (condensed stuck visible when expanded, or full shown when
     // collapsed).
-    const sheetPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'FavouritesPanel.mjs', 'GearClosetPanel.mjs', 'LunarForecastPanel.mjs'];
+    const sheetPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'FavouritesPanel.mjs', 'GearClosetPanel.mjs', 'LunarForecastPanel.mjs', 'CalendarPanel.mjs'];
     const offenders = sheetPanels.filter(function (f) {
       return /sheet-(?:condensed|full-only)" style="[^"]*display:/.test(readSrc(path.join(__dirname, f), 'utf8'));
     });
@@ -19542,6 +19542,176 @@ async function runTests() {
     const own = render(undefined);
     t.assert(own.indexOf('Accessories') !== -1,
       'the Accessories column is still drawn — only the sun-only item was gated out');
+  });
+
+  // ─── Calendar panel: the condensed digest + the full sheet ───────────────
+  // The panel used to render its WHOLE agenda (chips, search, month grid)
+  // inside the narrow rail sheet. It now follows the Gear Closet / History /
+  // Crew convention: a digest in the sheet, the full view once the sheet is
+  // fullscreen. These assertions hold the two-pane contract, the digest's own
+  // rows and the ONE open-full CTA — the pieces a lost hunk would silently
+  // break (the panel still looks like a calendar either way).
+  await tester.group('CalendarPanel: condensed digest + full sheet are two panes of one shell', (t) => {
+    const mjs = readSrc(path.join(__dirname, 'CalendarPanel.mjs'), 'utf8');
+    const css = readSrc(path.join(__dirname, 'CalendarPanel.css'), 'utf8');
+
+    // Fixtures are RELATIVE to the real clock: the digest's whole job is to
+    // place "today" inside the trip list, so a frozen date would rot.
+    const iso = (offset) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + offset);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const trips = [
+      { tripName: 'On the road now', startDate: iso(-1), durationDays: 3, activity: 'cycle' },
+      { tripName: 'Next weekend', startDate: iso(6), durationDays: 2, activity: 'hike' },
+      { tripName: 'Last spring', startDate: iso(-40), durationDays: 2, activity: 'walk' },
+    ];
+    const seedStorage = {
+      getItem: (k) => (k === 'td_trips' ? JSON.stringify(trips) : null),
+      setItem: () => {}, removeItem: () => {},
+    };
+
+    // ── the digest the panel paints, through the ONE icon seam ────────────
+    const win = loadPanel('CalendarPanel.mjs', {
+      localStorage: seedStorage,
+      __renderPanelIcon: (id) => '<img class="panel-icon-img" data-icon-seam="' + id + '" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    const slot = win.document.createElement('div');
+    win.document.body.appendChild(slot);
+    win.CalendarPanel.mount(slot);
+    const html = slot.innerHTML || '';
+
+    t.assert(/class="cp-panel" data-cp-root/.test(html), 'mount paints the panel root');
+    t.assert(/class="sheet-condensed cp-cond"/.test(html) && /class="sheet-full-only cp-full"/.test(html),
+      'the shell holds BOTH panes: the condensed digest and the full sheet');
+    t.assert(html.indexOf('class="sheet-condensed') < html.indexOf('class="sheet-full-only'),
+      'the digest is the first pane (the order the shell swap reads)');
+    t.assert(!/sheet-(?:condensed|full-only)" style="[^"]*display:/.test(mjs),
+      'neither pane carries an inline display — the shell fullscreen rule must win');
+
+    const fullAt = html.indexOf('class="sheet-full-only');
+    const digest = html.slice(0, fullAt);
+    const full = html.slice(fullAt);
+
+    t.assert(/class="panel-condensed-header"/.test(digest) && /class="panel-condensed-title"/.test(digest),
+      'the digest opens with the canonical condensed header');
+    t.assert(digest.indexOf('data-icon-seam="calendar"') !== -1,
+      'the digest header draws the panel icon through window.__renderPanelIcon("calendar", …)');
+    t.assert(/window\.__renderPanelIcon\('calendar'/.test(mjs)
+      && mjs.indexOf('assets/svg/plugins/calendar.svg') === -1,
+      'the panel asks the catalogue for its icon and hardcodes no asset path');
+    t.assert((digest.match(/class="panel-mini-stat"/g) || []).length === 3,
+      'the digest states its counts in the shared 3-column mini-stats row');
+    t.assert(/class="panel-featured-title"/.test(digest) && /class="panel-featured"/.test(digest),
+      'the digest lists trips in the shared featured list');
+
+    // The rows: the trip you are ON leads, the next start follows, and a past
+    // trip is what the full view's filter owns — not a digest row.
+    const rowMarkup = digest.match(/<div class="panel-featured-item cp-cond-item"[^>]*>/g) || [];
+    t.assert(rowMarkup.length === 2,
+      'the digest lists the current trip and the next one, and stops there (rows: ' + rowMarkup.length + ')');
+    t.assert(digest.indexOf('On the road now') !== -1 && digest.indexOf('Last spring') === -1,
+      'the trip in progress is a digest row and a past trip is not');
+    t.assert(digest.indexOf('On the road now') < digest.indexOf('Next weekend'),
+      'the current trip is listed before the next start');
+    t.assert(rowMarkup.every((row) => /role="button"/.test(row) && /tabindex="0"/.test(row) && /data-cp-cond-trip="/.test(row)),
+      'every digest row is a keyboard target (role=button + tabindex + its trip id)');
+    t.assert(digest.indexOf('Current') !== -1,
+      'the row states the trip state in WORDS, not by the dot colour alone');
+
+    // ONE CTA, in the digest only: the shell hides the digest in fullscreen, so
+    // a CTA repeated in the full pane would enter a sheet that is already open.
+    t.assert((html.match(/id="cp-open-full"/g) || []).length === 1
+      && digest.indexOf('id="cp-open-full"') !== -1,
+      'exactly one open-full CTA, and it lives in the digest');
+    t.assert(full.indexOf('id="cp-open-full"') === -1,
+      'the full pane repeats no open-full CTA');
+    t.assert((digest.match(/⛶/g) || []).length === 1,
+      'the CTA draws ONE expand glyph (the label no longer repeats the icon\'s ⛶)');
+    t.assert(full.indexOf('data-cp-hero') !== -1 && full.indexOf('data-cp-body') !== -1,
+      'the full pane carries the hero + the body the panel repaints');
+
+    // `getContent()` is the inspector/shared-modal fallback and runs BEFORE
+    // any mount — it must establish the month itself rather than trusting a
+    // mount to have set the cursor.
+    const win2 = loadPanel('CalendarPanel.mjs', {
+      localStorage: seedStorage,
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    let raw = '';
+    try { raw = win2.CalendarPanel.getContent({}); } catch (err) {
+      raw = '';
+      t.assert(false, 'getContent() before any mount threw: ' + (err && err.message));
+    }
+    t.assert(/class="sheet-condensed cp-cond"/.test(raw) && /class="sheet-full-only cp-full"/.test(raw),
+      'getContent() renders the same two panes on the pre-mount path');
+
+    // ── the click paths: a row points the full view at ITS month and expands
+    //    the sheet; the CTA expands it too ────────────────────────────────
+    const listeners = {};
+    const panes = { body: { innerHTML: '' }, hero: { innerHTML: '' }, cond: { innerHTML: '' } };
+    const classes = [];
+    const wrapper = { classList: { add: (c) => { if (classes.indexOf(c) === -1) classes.push(c); } } };
+    let own = '';
+    const slotStub = {
+      get innerHTML() { return own; },
+      set innerHTML(v) { own = String(v); },
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener: () => {},
+      querySelector: (sel) => panes[sel] || null,
+      closest: (sel) => (sel === '.rail-sheet-wrapper' ? wrapper : null),
+    };
+    panes['[data-cp-body]'] = panes.body;
+    panes['[data-cp-hero]'] = panes.hero;
+    panes['[data-cp-cond]'] = panes.cond;
+    panes['[data-cp-root]'] = { set innerHTML(v) { own = String(v); } };
+
+    // A FRESH sandbox: `_wired` is module state, so a second mount in the
+    // first sandbox would skip addEventListener and register nothing.
+    const win3 = loadPanel('CalendarPanel.mjs', {
+      localStorage: seedStorage,
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    const panel = win3.CalendarPanel;
+    panel.mount(slotStub);
+    const ids = (own.match(/data-cp-cond-trip="[^"]+"/g) || [])
+      .map((s) => s.slice('data-cp-cond-trip="'.length, -1));
+    t.assert(ids.length === 2, 'the digest rows carry the trip ids the click handler reads');
+
+    const rowId = ids[1];
+    listeners.click[0].call(slotStub, {
+      target: { closest: (sel) => (sel === '[data-cp-cond-trip]' ? { getAttribute: () => rowId } : null) },
+    });
+    t.assert(classes.indexOf('fullscreen') !== -1,
+      'tapping a digest row expands the rail sheet (the full view takes over)');
+    const [ty, tm] = iso(6).split('-').map(Number);
+    const monthLabel = new Date(ty, tm - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    t.assert(panes.body.innerHTML.indexOf(monthLabel) !== -1,
+      'the row moved the full view to that trip\'s own month (' + monthLabel + ')');
+    t.assert(panes.body.innerHTML.indexOf('Next weekend') !== -1,
+      'the full view opens with the tapped trip already on screen');
+
+    classes.length = 0;
+    listeners.click[0].call(slotStub, {
+      target: { closest: (sel) => (sel === '#cp-open-full' ? {} : null) },
+    });
+    t.assert(classes.indexOf('fullscreen') !== -1,
+      'the open-full CTA expands the sheet even when the shared wiring is absent');
+
+    panel.unmount(slotStub);
+    t.assert(own === '', 'unmount clears the slot');
+
+    // ── the CSS swap the shell relies on (HistoryPanel / CrewPanel pattern) ─
+    const flat = css.replace(/\s+/g, '');
+    t.assert(flat.indexOf('.cp-panel.sheet-full-only{display:none') !== -1,
+      'the full pane is hidden while the sheet is collapsed');
+    t.assert(flat.indexOf('.rail-sheet-wrapper.fullscreen.cp-panel.sheet-full-only,.rail-sheet-panel.fullscreen.cp-panel.sheet-full-only{display:block!important') !== -1
+      && flat.indexOf('.rail-sheet-wrapper.fullscreen.cp-panel.sheet-condensed,.rail-sheet-panel.fullscreen.cp-panel.sheet-condensed{display:none!important') !== -1,
+      'fullscreen shows the full pane and hides the digest (the shell swap, made explicit)');
+    t.assert(/\.cp-cond-item:focus-visible/.test(css),
+      'a digest row carries a visible focus ring (it is a keyboard target)');
   });
 
   const ok = tester.report();

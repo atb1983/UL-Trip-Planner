@@ -6592,7 +6592,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportUpcoming': 'Export upcoming trips as .ics',
     'panel.calendar.goToToday': 'Go to today',
     'panel.calendar.toggleView': 'Toggle view (Month/Agenda)',
-    'panel.calendar.openFull': '⛶ Open calendar',
+    // No leading ⛶: the shared `.panel-open-full-btn` builder already renders
+    // one in its own icon span, so the label used to read "⛶ ⛶ Open calendar".
+    'panel.calendar.openFull': 'Open calendar',
     'panel.calendar.searchPlaceholder': 'Search trips...',
     // ── The rest of the `calendar` plugin's strings ──────────────────────
     // The panel, the dashboard widget and the Active-Trip full widget each
@@ -6631,6 +6633,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportNothing': 'No upcoming trip to export.',
     'panel.calendar.noMatch': 'No trip matches this filter.',
     'panel.calendar.noTripsThatDay': 'Nothing planned that day.',
+    // The condensed sheet's digest (the narrow rail view).
+    'panel.calendar.statTrips': 'Trips',
+    'panel.calendar.nextUp': 'Next up',
     'widget.calendar.badgeUpcoming': '{n} upcoming',
     // The card's own today line and the day-of-trip progress it states
     // (user request 2026-10: the date range alone did not say where in the
@@ -6659,7 +6664,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportUpcoming': 'Exportar viajes próximos como .ics',
     'panel.calendar.goToToday': 'Ir a hoy',
     'panel.calendar.toggleView': 'Cambiar vista (Mes/Agenda)',
-    'panel.calendar.openFull': '⛶ Abrir calendario',
+    'panel.calendar.openFull': 'Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
     'panel.calendar.current': 'Actual',
     'panel.calendar.past': 'Pasados',
@@ -6687,6 +6692,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportNothing': 'No hay viajes próximos para exportar.',
     'panel.calendar.noMatch': 'Ningún viaje coincide con este filtro.',
     'panel.calendar.noTripsThatDay': 'Nada planificado ese día.',
+    'panel.calendar.statTrips': 'Viajes',
+    'panel.calendar.nextUp': 'Lo próximo',
     'widget.calendar.badgeUpcoming': '{n} próximos',
     'widget.calendar.today': 'Hoy',
     'widget.calendar.nothingToday': 'Nada planificado hoy',
