@@ -1665,39 +1665,27 @@
    expanded inspector list (.cal-*). Every colour comes from a token or
    the plugin's own cyan tint (#06b6d4 = --accent), so the card paints
    what the widget tint declares. Interactive rows are 44px tall and
-   carry a :focus-visible ring (AGENTS.md §5.2). */
+   carry a :focus-visible ring (AGENTS.md §5.2).
+   The header, the badge and the collapsed preview are NOT here — they come
+   from the shared chrome (`.widget .w-h` / `.w-emoji` / `.w-title` /
+   `.w-meta` and `.widget-mini-preview`). Only the calendar's own body rows
+   are declared below. */
 .widget-calendar {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.wc-head {
-    display: flex;
-    align-items: center;
     gap: 8px;
 }
 
-.wc-ico {
-    font-size: var(--widget-font-md);
-    line-height: 1;
+/* The shared `.w-h` already draws its own separator AND a 10px bottom margin;
+   `gap` on the card would add to that, so the margin stands alone. */
+.widget-calendar > .w-h {
+    margin-bottom: 0;
 }
 
-.wc-title {
-    font-family: 'Sora', sans-serif;
-    font-weight: 700;
-    font-size: var(--widget-font-md);
-    color: var(--text-primary);
-}
-
-.wc-badge {
-    margin-left: auto;
-    font-size: var(--widget-font-xs);
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(6, 182, 212, 0.16);
-    color: #22d3ee;
+/* The collapsed reading — one line, shown only in the mini state (the shared
+   `.widget-mini-preview` rule owns the display switch). */
+.wc-mini-txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
