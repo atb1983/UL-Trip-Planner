@@ -512,16 +512,22 @@
       }
       var st = _classify(ev, today);
       var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
-      html += '<li class="cp-agenda-row cp-st--' + st + '" data-cp-trip="' + _escAttr(ev.id) + '">'
-        + '<div class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</div>'
-        + '<div class="cp-agenda-main">'
+      // Composed first, escaped ONCE — the row's spoken name is that ONE value
+      // rather than a sentence assembled inside the attribute.
+      var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
+      html += '<li class="cp-agenda-row cp-st--' + st + '">'
+        + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
+        + ' aria-label="' + _escAttr(openLabel) + '">'
+        + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
+        + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">'
         + (ev.activity ? _esc(ev.activity) + ' · ' : '')
         + days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days'))
         + (ev.origin ? ' · ' + _esc(ev.origin) : '')
-        + '</span></div>'
+        + '</span></span>'
         + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
+        + '</button>'
         + '<button type="button" class="cp-icon-btn cp-agenda-exp" data-cp-export-trip="' + _escAttr(ev.id) + '"'
         + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
         + '</li>';
@@ -550,11 +556,16 @@
     } else {
       for (var i = 0; i < rows.length; i++) {
         var ev = rows[i];
+        var st = _classify(ev, _todayMs());
+        var openLabel = ev.name + ' — ' + _statusLabel(st);
         html += '<div class="cp-daypanel-row">'
+          + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
+          + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
-          + '<span class="cp-pill-dot cp-st--' + _classify(ev, _todayMs()) + '" aria-hidden="true"></span>'
+          + '<span class="cp-pill-dot cp-st--' + st + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
+          + '</button>'
           + '<button type="button" class="cp-icon-btn" data-cp-export-trip="' + _escAttr(ev.id) + '"'
           + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
           + '</div>';
@@ -709,6 +720,28 @@
   function _toast(msg, kind) {
     try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info'); } catch (_) {}
   }
+  /** A listed trip opens the ONE shared trip detail — `_sharedPanel.openTripDetail`
+   *  (the documented builder plus its Add-to-calendar / Share / Replan actions),
+   *  the same surface HistoryPanel's rows open. The panel already holds the trip
+   *  record (`ev.trip`), so it hands that over rather than inventing a second
+   *  detail view. The read-only journal summary is the last resort, exactly as
+   *  it is for HistoryPanel — a row that does nothing is a dead control. */
+  function _openTripDetail(ev) {
+    if (!ev || !ev.trip) return;
+    try {
+      if (_S && typeof _S.openTripDetail === 'function' && _S.openTripDetail(ev.trip)) return;
+    } catch (_) { /* the detail view reports its own failures */ }
+    try {
+      var insp = (typeof window !== 'undefined' && window.globalRightInspector) || null;
+      if (insp && typeof insp.openSubPanel === 'function') {
+        insp.openSubPanel('journal', {
+          title: _t('widget.trip.detailsTitle', 'Trip Details'),
+          icon: '\uD83D\uDCD3',
+          props: { mode: 'summary', readOnly: true, trip: ev.trip },
+        });
+      }
+    } catch (_) { /* no detail surface on this host — the row still lists the trip */ }
+  }
   function _exportTrip(id) {
     var ev = _eventById(id);
     var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
@@ -790,9 +823,12 @@
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
     if ((el = hit('[data-cp-day-pick]'))) { _selectDay(slot, el.getAttribute('data-cp-day-pick')); return; }
     if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }
+    // A listed trip (agenda row, day-panel row) opens the SHARED trip detail.
+    if ((el = hit('[data-cp-open-trip]'))) { _openTripDetail(_eventById(el.getAttribute('data-cp-open-trip'))); return; }
     if ((el = hit('[data-cp-trip]'))) {
-      // A pill inside a day cell picks that day rather than guessing a trip
-      // detail surface this panel does not own.
+      // A pill inside a day cell picks that day: the pill is one line of text in
+      // a 7-column grid, so the day it belongs to is the honest target — and the
+      // day panel's own row is where that trip's detail is one press away.
       var cell = el.closest('[data-cp-day]');
       if (cell) _selectDay(slot, cell.getAttribute('data-cp-day'));
       return;
