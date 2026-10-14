@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5ec9252e33587335",
+      "dest": "4e42e6a69cd8e912",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
         "src/panels/BriefingPanel.css": "d390141a4cca37aa",
         "src/panels/BriefingPanel.mjs": "aab12ef99ac8e73f",
-        "src/panels/CalendarPanel.css": "96bc8dabc2a8801e",
-        "src/panels/CalendarPanel.mjs": "fb70acd2d8a10b5b",
+        "src/panels/CalendarPanel.css": "693d4172b344ab81",
+        "src/panels/CalendarPanel.mjs": "9eb5341dbd8314c5",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
@@ -230,7 +230,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "9e442cb55c313f6b",
+        "src/utils/ver.html": "d8936d1eba2896d8",
         "src/views/ActiveTripView.html": "d3e5a0ebca7194ea",
         "src/views/ActiveTripView.mjs": "c385e0edc79a08ce",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -245,7 +245,7 @@
         "src/views/index-shell.html": "54c9762f867dc29f",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "c76958a29c2a4feb",
-        "src/widgets/widget-catalogue.mjs": "5f0e4e223ea45707",
+        "src/widgets/widget-catalogue.mjs": "1049ab52475d149a",
         "src/widgets/widget-persistence.mjs": "04d77d259b53e889",
         "src/widgets/widget-renderer.mjs": "936d9f643eed3f7d"
       }
@@ -253,7 +253,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "57cfc430c5475f3e",
+      "dest": "5f5f24291ef4eceb",
       "inputs": {
         "src/views/Landing.html": "4d26061eda78b6f4"
       }
@@ -323,7 +323,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "def118aa4861c0a1",
+      "dest": "40d79796d85d3c22",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

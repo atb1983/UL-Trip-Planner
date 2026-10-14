@@ -310,15 +310,25 @@
         : '')
       + '</div>';
   }
+  /** The panel's icon, through the ONE seam every other panel uses
+   *  (`window.__renderPanelIcon`, src/widgets/widget-catalogue.mjs): it returns
+   *  the brand SVG `<img>` when the id has a match, else the emoji fallback.
+   *  📅 is deliberately NOT the fallback — it prints a "17" day number in
+   *  Apple's emoji font, which is the wrong fact for this panel. */
+  function _panelIcon() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
+        return window.__renderPanelIcon('calendar', '🗓️');
+      }
+    } catch (_) { /* no catalogue — the emoji still draws */ }
+    return '🗓️';
+  }
+
   function _heroHtml() {
     var c = _counts();
     return '<div class="cp-hero">'
       + '<div class="cp-hero-main">'
-      // The plugin's brand SVG (the path the rail tab, the gallery and both
-      // widget surfaces use), never the 📅 glyph — it prints a "17" day number
-      // in Apple's emoji font. `.panel-icon-img` is the shared 26px box.
-      + '<span class="cp-hero-ico" aria-hidden="true">'
-      + '<img class="panel-icon-img" src="assets/svg/plugins/calendar.svg" alt="" draggable="false"></span>'
+      + '<span class="cp-hero-ico" aria-hidden="true">' + _panelIcon() + '</span>'
       + '<div class="cp-hero-txt">'
       + '<div class="cp-hero-title">' + _esc(_t('panel.calendar.title', 'Calendar')) + '</div>'
       + '<div class="cp-hero-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
@@ -427,9 +437,7 @@
     var msg = _events.length
       ? _t('panel.calendar.noMatch', 'No trip matches this filter.')
       : _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
-    return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">'
-      + '<img class="panel-icon-img" src="assets/svg/plugins/calendar.svg" alt="" draggable="false">'
-      + '</span><p>' + _esc(msg) + '</p>'
+    return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">' + _panelIcon() + '</span><p>' + _esc(msg) + '</p>'
       + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button></div>';
   }
   /** The day the user picked, listed under the grid. Picking a day is how a
@@ -470,20 +478,25 @@
   function _find(slot, sel) {
     try { return slot && slot.querySelector ? slot.querySelector(sel) : null; } catch (_) { return null; }
   }
+  /** Repaint the FULL sheet only (body + hero). Used by paths that must not
+   *  disturb the digest — a digest row tap keeps its focus this way. */
+  function _paintFull(slot) {
+    var body = _find(slot, '[data-cp-body]');
+    if (body) body.innerHTML = _bodyHtml();
+    // The hero's own numbers + chips follow the same events the body shows.
+    // Re-marking it here does not disturb the search field: `_onInput` calls
+    // `_paintBodyOnly`, so typing never rebuilds the hero it lives in.
+    var hero = _find(slot, '[data-cp-hero]');
+    if (hero) hero.innerHTML = _heroHtml();
+  }
+
   function _paint(slot) {
     if (!slot) return;
-    var body = _find(slot, '[data-cp-body]');
+    var cond = _find(slot, '[data-cp-cond]');
+    if (cond) cond.innerHTML = _condensedInnerHtml();
+    if (_find(slot, '[data-cp-body]')) { _paintFull(slot); return; }
     var host = _find(slot, '[data-cp-root]');
-    if (body) {
-      body.innerHTML = _bodyHtml();
-      // The hero's own numbers + chips follow the same events the body shows.
-      var hero = _find(slot, '[data-cp-hero]');
-      if (hero) hero.innerHTML = _heroHtml();
-      // Re-mark the menu button's state without re-rendering the whole hero
-      // (the search field lives in there and must keep focus while typing).
-      return;
-    }
-    if (host) host.innerHTML = '<div data-cp-hero>' + _heroHtml() + '</div><div class="cp-body" data-cp-body>' + _bodyHtml() + '</div>';
+    if (host) host.innerHTML = _shellHtml();
   }
   function _paintBodyOnly(slot) {
     var body = _find(slot, '[data-cp-body]');
@@ -581,6 +594,11 @@
     var slot = this;
     var hit = function (sel) { return target.closest(sel); };
     var el;
+    if ((el = hit('[data-cp-cond-trip]'))) { _openCondTrip(slot, el.getAttribute('data-cp-cond-trip')); return; }
+    // In production the shared wiring (`_S.wireOpenFullBtn`, `_wireOpenFull`)
+    // owns this CTA; this branch is the honest fallback for a sandbox or a
+    // build without that helper, so the button is never a dead control.
+    if (hit('#cp-open-full')) { _revealFull(slot); return; }
     if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; _paint(slot); return; }
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot); return; }
@@ -608,6 +626,19 @@
     _search = String(target.value || '').trim().toLowerCase();
     _paintBodyOnly(this);
   }
+  /** Enter/Space on a digest row. The rows are `role="button"` + tabindex, so
+   *  they must answer the keyboard the way the click handler answers the
+   *  pointer (§5.2) — a div that only responds to taps is not a button. */
+  function _onKeydown(e) {
+    var target = (e && e.target) || null;
+    if (!target || typeof target.closest !== 'function') return;
+    var key = e && e.key;
+    if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return;
+    var el = target.closest('[data-cp-cond-trip]');
+    if (!el) return;
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    _openCondTrip(this, el.getAttribute('data-cp-cond-trip'));
+  }
 
   // ═══ Panel contract ═════════════════════════════════════════════════════
   /**
@@ -618,19 +649,29 @@
    *   creation path: the same `globalConfirmTripCreation` gate and the same
    *   designer mount seam, not a widget-local second one.
    */
+  /** The month on screen, defaulted to the current one. `mount` used to be the
+   *  only place that filled this in, so `getContent()` — the shared-modal and
+   *  inspector fallback — threw on a month view before any mount
+   *  (`_monthCells(_cursor.y …)` with `_cursor === null`). Both entry points
+   *  call this instead. */
+  function _ensureCursor() {
+    if (_cursor) return _cursor;
+    var now = new Date();
+    _cursor = { y: now.getFullYear(), m: now.getMonth() };
+    return _cursor;
+  }
+
   function mount(slot, props) {
     if (!slot) return;
     _restoreState();
-    if (!_cursor) {
-      var now = new Date();
-      _cursor = { y: now.getFullYear(), m: now.getMonth() };
-    }
+    _ensureCursor();
     _events = _collectEvents();
     slot.innerHTML = _shellHtml();
     if (!_wired) {
       if (typeof slot.addEventListener === 'function') {
         slot.addEventListener('click', _onClick);
         slot.addEventListener('input', _onInput);
+        slot.addEventListener('keydown', _onKeydown);
       }
       _wired = true;
     }
@@ -649,27 +690,156 @@
     if (slot.removeEventListener) {
       try { slot.removeEventListener('click', _onClick); } catch (_) {}
       try { slot.removeEventListener('input', _onInput); } catch (_) {}
+      try { slot.removeEventListener('keydown', _onKeydown); } catch (_) {}
     }
     _wired = false;
     slot.innerHTML = '';
   }
-  // The condensed sheet's markup — hero + body + the open-full footer. ONE
-  // builder for both `mount` and `getContent`, so the shared-modal fallback
-  // renders the same sheet the rail tab does.
-  function _shellHtml() {
-    return '<div class="cp-panel" data-cp-root><div data-cp-hero>' + _heroHtml() + '</div>'
+  // ═══ The two sheets ══════════════════════════════════════════════════════
+  // ONE builder pair for both `mount` and `getContent`, so the shared-modal
+  // fallback renders the same sheet the rail tab does.
+  //
+  // CONDENSED (`.sheet-condensed`) — the digest a narrow rail sheet shows, built
+  // from the canonical primitives in src/styles/styles/_panel-primitives.css
+  // (header + `.panel-mini-stats` + `.panel-featured` + the shared open-full
+  // CTA): the same skeleton GearClosetPanel and CelestialOutlookPanel build.
+  // Until now the panel rendered its WHOLE agenda — chips, search, month grid —
+  // inside the narrow sheet, where a digest is what fits (user request 2026-10).
+  //
+  // FULL (`.sheet-full-only`) — everything, swapped in by CalendarPanel.css
+  // once the enclosing sheet carries `.fullscreen` (the same swap HistoryPanel
+  // and CrewPanel use).
+  var COND_ROWS = 3;
+
+  /** The trips the digest lists: the one you are on first, then the next starts
+   *  in date order. Past trips are what the full view's filter owns. */
+  function _digestEvents() {
+    var today = _todayMs();
+    var up = [];
+    for (var i = 0; i < _events.length; i++) {
+      if (_classify(_events[i], today) === 'past') continue;
+      up.push(_events[i]);
+    }
+    up.sort(function (a, b) {
+      var ac = _classify(a, today) === 'current' ? 0 : 1;
+      var bc = _classify(b, today) === 'current' ? 0 : 1;
+      if (ac !== bc) return ac - bc;
+      return a.startMs - b.startMs;
+    });
+    return up;
+  }
+
+  /** One digest row. The status is stated in WORDS in the meta line, not by the
+   *  dot's colour alone (§5.2), and the row is a real keyboard target —
+   *  `role="button"` + tabindex here, Enter/Space in `_onKeydown`. */
+  function _digestRowHtml(ev) {
+    var st = _classify(ev, _todayMs());
+    var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
+    var meta = [_esc(_statusLabel(st))];
+    if (ev.activity) meta.push(_esc(ev.activity));
+    meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
+    return '<div class="panel-featured-item cp-cond-item" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
+      + '<div class="panel-featured-ico"><span class="cp-cond-dot cp-st--' + st + '" aria-hidden="true"></span></div>'
+      + '<div class="panel-featured-body">'
+      + '<div class="panel-featured-name">' + _esc(ev.name) + '</div>'
+      + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
+      + '</div>'
+      + '<div class="panel-featured-dist">' + _esc(_dayLabel(ev.startMs)) + '</div>'
+      + '</div>';
+  }
+
+  function _condensedInnerHtml() {
+    var c = _counts();
+    var rows = _digestEvents();
+    var html = '<div class="sheet-condensed cp-cond">'
+      + '<div class="panel-condensed panel-hero-tint--cyan">'
+      + '<div class="panel-condensed-header">'
+      + '<div class="panel-condensed-emoji">' + _panelIcon() + '</div>'
+      + '<div class="panel-condensed-title">' + _esc(_t('panel.calendar.title', 'Calendar')) + '</div>'
+      + '<div class="panel-condensed-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
+      + '</div>'
+      + '<div class="panel-mini-stats">'
+      + '<div class="panel-mini-stat"><div class="v v--accent">' + c.all + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + c.past + '</div><div class="l">' + _esc(_t('panel.calendar.past', 'Past')) + '</div></div>'
+      + '</div>'
+      + '<div class="panel-featured">'
+      + '<div class="panel-featured-title">' + _esc(_t('panel.calendar.nextUp', 'Next up')) + '</div>';
+    if (rows.length) {
+      for (var i = 0; i < rows.length && i < COND_ROWS; i++) html += _digestRowHtml(rows[i]);
+      if (rows.length > COND_ROWS) {
+        html += '<div class="cp-cond-more">'
+          + _esc(_t('widget.calendar.moreUpcoming', '+{n} more upcoming').replace('{n}', String(rows.length - COND_ROWS)))
+          + '</div>';
+      }
+    } else {
+      // "Nothing upcoming" and "nothing at all" are different facts, and the
+      // digest ignores the status filter — so a filtered-out list is never the
+      // reason a row is missing here.
+      html += '<div class="cp-cond-none">' + _esc(_events.length
+        ? _t('widget.calendar.noUpcomingRows', 'No upcoming trip.')
+        : _t('panel.calendar.empty', 'No trips yet \u2014 plan one and it appears here.')) + '</div>';
+    }
+    html += '</div>';                // .panel-featured
+    html += _openFullBtnHtml();
+    html += '</div></div>';          // .panel-condensed + .sheet-condensed
+    return html;
+  }
+
+  function _condensedHtml() {
+    return '<div data-cp-cond>' + _condensedInnerHtml() + '</div>';
+  }
+
+  function _fullHtml() {
+    return '<div class="sheet-full-only cp-full">'
+      + '<div data-cp-hero>' + _heroHtml() + '</div>'
       + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div>'
-      + '<div class="cp-footer">' + _openFullBtnHtml() + '</div></div>';
+      + '</div>';
+  }
+
+  function _shellHtml() {
+    return '<div class="cp-panel" data-cp-root>' + _condensedHtml() + _fullHtml() + '</div>';
   }
 
   function getContent() {
+    // `getContent` renders the FULL view too (the month grid reads `_cursor`),
+    // and it is called before any mount by the inspector/modal fallback — so it
+    // must establish the same baseline `mount` does rather than trusting it.
+    _restoreState();
+    _ensureCursor();
+    _events = _collectEvents();
     return _shellHtml();
+  }
+
+  /** Expand the enclosing rail sheet. `.rail-sheet-wrapper.fullscreen` is the
+   *  class the condensed/full swap keys off, and it is the same reveal the
+   *  shared open-full CTA performs. */
+  function _revealFull(slot) {
+    var wrapper = slot && slot.closest ? slot.closest('.rail-sheet-wrapper') : null;
+    if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
+  }
+
+  /** A digest row: point the FULL view at that trip's own day, then expand. The
+   *  month grid opens with the trip already selected, so the tap lands where
+   *  the row pointed rather than on today. The digest is left alone — a
+   *  keyboard user keeps focus on the row they pressed. */
+  function _openCondTrip(slot, id) {
+    var ev = _eventById(id);
+    if (ev) {
+      var d = new Date(ev.startMs);
+      _cursor = { y: d.getFullYear(), m: d.getMonth() };
+      _selDay = _dayKey(ev.startMs);
+      _status = 'all';       // never land on a filter that hides the tapped trip
+      _writeState();
+      _paintFull(slot);
+    }
+    _revealFull(slot);
   }
 
   // The open-full CTA. The markup comes from the shared bridge so the calendar
   // speaks the same CTA grammar as Stats / Map / Celestial / Achievements.
   function _openFullBtnHtml() {
-    var label = _t('panel.calendar.openFull', '⛶ Open calendar');
+    var label = _t('panel.calendar.openFull', 'Open calendar');
     if (typeof _S !== 'undefined' && typeof _S.buildOpenFullBtn === 'function') {
       return _S.buildOpenFullBtn('cp-open-full', label, '⛶');
     }

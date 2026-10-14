@@ -319,6 +319,9 @@
       'briefing': 'assets/svg/plugins/briefing.svg',
       'trip-designer': 'assets/svg/plugins/globe.svg',
       'trips': 'assets/svg/plugins/trips.svg',
+      // The calendar panel's own icon (sheet title + condensed header): the
+      // brand SVG the rail tab, the gallery and both widget surfaces draw.
+      'calendar': 'assets/svg/plugins/calendar.svg',
       'summary': 'assets/svg/plugins/summary.svg',
       'widgets': 'assets/svg/plugins/widget.svg',
       'trip-history': 'assets/svg/plugins/history.svg',
