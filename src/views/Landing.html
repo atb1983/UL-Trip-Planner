@@ -1930,7 +1930,7 @@
              src/components/PluginCatalog.generated.html by `npm run audit:landing`,
              so "20 free plugins" cannot outlive the catalogue it describes. -->
         <ul class="hero-stats" role="list">
-          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">20</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">21</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">0</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys needed</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat3.num">2</span><span class="hero-stat-label" data-i18n="hero.stat3.label">free modes</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat4.num">100%</span><span class="hero-stat-label" data-i18n="hero.stat4.label">offline-ready</span></li>
@@ -2162,7 +2162,7 @@
     <div class="container">
       <div class="section-header boxed-head">
         <h2 id="h-plugins-full"><span data-i18n="plugins.full.title">The Full Free Plugin Catalogue</span></h2>
-        <p data-i18n="plugins.full.subtitle">20 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 15, and the switch lives in Settings &mdash; no paywall, no upgrade prompt.</p>
+        <p data-i18n="plugins.full.subtitle">21 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 16 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.</p>
       </div>
       <details class="plugins-browse" id="plugins-browse">
         <summary class="plugins-browse-toggle"><span data-i18n="plugins.full.toggle">Browse every plugin</span> <span class="chev" aria-hidden="true">▾</span></summary>
@@ -2290,6 +2290,12 @@
             <span class="plugin-line-name" data-i18n="plugins.notifications.name">Notifications</span>
             <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
             <span class="plugin-line-desc" data-i18n="plugins.notifications.desc">Celestial events, weather advisories, water ahead, and trip-day reminders.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📅</span>
+            <span class="plugin-line-name" data-i18n="plugins.calendar.name">Calendar</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.calendar.desc">Track past, current, and future trips in a calendar view. Export upcoming trips to Google Calendar as .ics. Works offline.</span>
           </li>
         </ul>
       </details>
@@ -2601,7 +2607,7 @@
         'plugins.pitchTile.name': 'Pitch Guide',
         'plugins.pitchTile.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
         'plugins.full.title': 'The Full Free Plugin Catalogue',
-        'plugins.full.subtitle': '20 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 15 \u2014 and the switch lives in Settings, with no paywall and no upgrade prompt.',
+        'plugins.full.subtitle': '21 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 16, and the switch lives in Settings — no paywall, no upgrade prompt.',
         'plugins.full.toggle': 'Browse every plugin',
         'plugins.full.basicGroup': 'Basic \u2014 on for every account',
         'plugins.full.proGroup': 'Pro \u2014 one free switch away',
@@ -2634,6 +2640,8 @@
         'plugins.achievements.desc': 'Milestones and adventure goals tracked across your trips.',
         'plugins.history.name': 'Trip & Search History',
         'plugins.history.desc': 'Every completed trip and coordinate search, with activity and stats.',
+        'plugins.calendar.name': 'Calendar',
+        'plugins.calendar.desc': 'Track past, current, and future trips in a calendar view. Export upcoming trips to Google Calendar as .ics. Works offline.',
         'plugins.journal.name': 'Trip Journal',
         'plugins.journal.desc': 'Day-by-day notes, moods, highlights, and a trail log for every adventure.',
         'plugins.crew.name': 'Adventure Team',
@@ -2729,7 +2737,7 @@
         // The hero proof strip. `hero.stat1.num` is COUNTED from the app's
         // plugin catalogue by `npm run audit:landing`, so it cannot advertise a
         // number the app stopped having.
-        'hero.stat1.num': '20',
+        'hero.stat1.num': '21',
         'hero.stat1.label': 'free plugins',
         'hero.stat2.num': '0',
         'hero.stat2.label': 'API keys needed',
@@ -2821,7 +2829,7 @@
         'plugins.sky.name': 'Mapa del Cielo',
         'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
         'plugins.full.title': 'El Cat\u00e1logo Completo de Plugins Gratuitos',
-        'plugins.full.subtitle': '20 plugins opcionales, todos gratis. El modo B\u00e1sico muestra 5; Pro desbloquea los otros 15 \u2014 y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.',
+        'plugins.full.subtitle': '21 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 16 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.',
         'plugins.full.basicGroup': 'B\u00e1sico \u2014 activo en toda cuenta',
         'plugins.full.proGroup': 'Pro \u2014 a un cambio gratis de distancia',
         'plugins.full.toggle': 'Explorar todos los plugins',
@@ -2851,6 +2859,8 @@
         'plugins.achievements.desc': 'Hitos y metas de aventura registrados en tus viajes.',
         'plugins.history.name': 'Historial de Viajes y B\u00fasquedas',
         'plugins.history.desc': 'Cada viaje completado y cada b\u00fasqueda de coordenadas, con actividad y estad\u00edsticas.',
+        'plugins.calendar.name': 'Calendario',
+        'plugins.calendar.desc': 'Ver viajes pasados, actuales y futuros en un calendario. Exporta los pr\u00f3ximos a Google Calendar como .ics. Funciona sin conexi\u00f3n.',
         'plugins.journal.name': 'Diario de Viaje',
         'plugins.journal.desc': 'Notas d\u00eda a d\u00eda, estados de \u00e1nimo, momentos destacados y un registro de sendero por aventura.',
         'plugins.crew.name': 'Equipo de Aventura',
@@ -2932,7 +2942,7 @@
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
         'hero.webHint': '🌐 App web \u2014 se instala en tu pantalla de inicio y funciona sin conexi\u00f3n',
-        'hero.stat1.num': '20',
+        'hero.stat1.num': '21',
         'hero.stat1.label': 'plugins gratis',
         'hero.stat2.num': '0',
         'hero.stat2.label': 'claves API necesarias',
