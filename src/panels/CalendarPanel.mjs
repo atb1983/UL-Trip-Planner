@@ -154,12 +154,28 @@
     }
     return out;
   }
-  /** A trip is PAST / CURRENT / FUTURE against the day it starts and the day it
-   *  ends — a trip that started yesterday and ends tomorrow is CURRENT, not
-   *  past, which is the whole reason a calendar needs the plan's end date. */
+  /** Local midnight of a timestamp — the DAY a cell, a chip and a badge all
+   *  compare against. `setHours(0,0,0,0)` keeps the local day; the UTC day is a
+   *  different day east of Greenwich for part of every night. */
+  function _startOfDayMs(ms) {
+    var d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  /** A trip is PAST / CURRENT / FUTURE against the DAYS it covers — a trip that
+   *  started yesterday and ends tomorrow is CURRENT, not past, which is the
+   *  whole reason a calendar needs the plan's end date.
+   *
+   *  The comparison is by DAY, not by timestamp, because the grid paints by day:
+   *  a trip drawn on today's cell must not be filed under "Upcoming" beside it.
+   *  Timestamps disagreed exactly there — a date-only start is parsed at UTC
+   *  midnight, which is a couple of HOURS after local midnight east of
+   *  Greenwich, so a trip whose first day is today used to read 'future' while
+   *  the same trip was painted on today.
+   */
   function _classify(ev, todayMs) {
-    if (ev.endMs < todayMs) return 'past';
-    if (ev.startMs <= todayMs) return 'current';
+    if (_startOfDayMs(ev.endMs) < todayMs) return 'past';
+    if (_startOfDayMs(ev.startMs) <= todayMs) return 'current';
     return 'future';
   }
   function _statusLabel(status) {
@@ -463,7 +479,9 @@
         // The day button's accessible name is composed first, then escaped ONCE
         // (`_escAttr(dayLabel)`) — the count and the translated noun are inside
         // that one boundary rather than interpolated next to it.
-        var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' ' + _t('panel.calendar.tripsLower', 'trips');
+        var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' '
+          + _t(dayEvents.length === 1 ? 'panel.calendar.tripLower' : 'panel.calendar.tripsLower',
+            dayEvents.length === 1 ? 'trip' : 'trips');
         html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '">'
           + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
           + (isToday ? ' aria-current="date"' : '')

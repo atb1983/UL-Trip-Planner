@@ -6632,6 +6632,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.dowSun': 'Sun',
     'panel.calendar.day': 'day',
     'panel.calendar.days': 'days',
+    // Singular + plural pair for the day cell's accessible name ("1 trip",
+    // "2 trips") — the label is spoken, so "1 trips" is a grammar bug the
+    // grid showed on every one-trip day.
+    'panel.calendar.tripLower': 'trip',
     'panel.calendar.tripsLower': 'trips',
     'panel.calendar.exportTrip': 'Add to calendar',
     'panel.calendar.exportFailed': 'This trip has no usable start date to export.',
@@ -6696,6 +6700,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.dowSun': 'Dom',
     'panel.calendar.day': 'día',
     'panel.calendar.days': 'días',
+    'panel.calendar.tripLower': 'viaje',
     'panel.calendar.tripsLower': 'viajes',
     'panel.calendar.exportTrip': 'Añadir al calendario',
     'panel.calendar.exportFailed': 'Este viaje no tiene una fecha de inicio válida para exportar.',
