@@ -6587,6 +6587,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportUpcoming': 'Export upcoming trips as .ics',
     'panel.calendar.goToToday': 'Go to today',
     'panel.calendar.toggleView': 'Toggle view (Month/Agenda)',
+    'panel.calendar.openFull': '⛶ Open calendar',
     'panel.calendar.searchPlaceholder': 'Search trips...',
 
   },
@@ -6597,6 +6598,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportUpcoming': 'Exportar viajes próximos como .ics',
     'panel.calendar.goToToday': 'Ir a hoy',
     'panel.calendar.toggleView': 'Cambiar vista (Mes/Agenda)',
+    'panel.calendar.openFull': '⛶ Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
     'lunar.today': 'Hoy',
     'lunar.forecast': 'Previsión lunar',

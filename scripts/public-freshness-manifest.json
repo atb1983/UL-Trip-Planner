@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "02fdc49a69fb0d5e",
+      "dest": "267dd7c5095a5b0c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
         "src/panels/BriefingPanel.css": "d390141a4cca37aa",
         "src/panels/BriefingPanel.mjs": "aab12ef99ac8e73f",
-        "src/panels/CalendarPanel.css": "f66739b5f94b8e72",
-        "src/panels/CalendarPanel.mjs": "4ddab4e21f0bc687",
+        "src/panels/CalendarPanel.css": "96bc8dabc2a8801e",
+        "src/panels/CalendarPanel.mjs": "cbd50cac0cd4a735",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
@@ -230,7 +230,7 @@
         "src/utils/UiKit.html": "b0030b50e6542ecf",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "c2d7a974461f2bdf",
+        "src/utils/ver.html": "2da2d298609a8bc3",
         "src/views/ActiveTripView.html": "d3e5a0ebca7194ea",
         "src/views/ActiveTripView.mjs": "c385e0edc79a08ce",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -253,9 +253,9 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a37a90fae638d715",
+      "dest": "fe5ea72cce1decdc",
       "inputs": {
-        "src/views/Landing.html": "115422eba848527a"
+        "src/views/Landing.html": "4d26061eda78b6f4"
       }
     },
     "public/modals.html": {
@@ -323,7 +323,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "c1bd76b1d6253b83",
+      "dest": "409f24f60cd374dc",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

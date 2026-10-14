@@ -620,8 +620,7 @@
       _cursor = { y: now.getFullYear(), m: now.getMonth() };
     }
     _events = _collectEvents();
-    slot.innerHTML = '<div class="cp-panel" data-cp-root><div data-cp-hero>' + _heroHtml() + '</div>'
-      + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div></div>';
+    slot.innerHTML = _shellHtml();
     if (!_wired) {
       if (typeof slot.addEventListener === 'function') {
         slot.addEventListener('click', _onClick);
@@ -629,6 +628,7 @@
       }
       _wired = true;
     }
+    _wireOpenFull(slot);
     if (props && props.openAdd) {
       try { _planTrip(_selDay || ''); } catch (_) { /* the designer reports its own failures */ }
     }
@@ -647,9 +647,37 @@
     _wired = false;
     slot.innerHTML = '';
   }
-  function getContent() {
+  // The condensed sheet's markup — hero + body + the open-full footer. ONE
+  // builder for both `mount` and `getContent`, so the shared-modal fallback
+  // renders the same sheet the rail tab does.
+  function _shellHtml() {
     return '<div class="cp-panel" data-cp-root><div data-cp-hero>' + _heroHtml() + '</div>'
-      + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div></div>';
+      + '<div class="cp-body" data-cp-body>' + _bodyHtml() + '</div>'
+      + '<div class="cp-footer">' + _openFullBtnHtml() + '</div></div>';
+  }
+
+  function getContent() {
+    return _shellHtml();
+  }
+
+  // The open-full CTA. The markup comes from the shared bridge so the calendar
+  // speaks the same CTA grammar as Stats / Map / Celestial / Achievements.
+  function _openFullBtnHtml() {
+    var label = _t('panel.calendar.openFull', '⛶ Open calendar');
+    if (typeof _S !== 'undefined' && typeof _S.buildOpenFullBtn === 'function') {
+      return _S.buildOpenFullBtn('cp-open-full', label, '⛶');
+    }
+    return '<button type="button" class="panel-open-full-btn" id="cp-open-full"><span aria-hidden="true">⛶</span> ' + _esc(label) + '</button>';
+  }
+
+  // The reveal is the shared seam too: it expands the enclosing
+  // `.rail-sheet-wrapper`, which is exactly what every other condensed panel
+  // does. Wired once per mount — the footer survives `_paint` (only the hero
+  // and body re-render), so `refresh` must NOT wire again or each paint stacks
+  // another listener on the same button.
+  function _wireOpenFull(slot) {
+    if (!slot || typeof _S === 'undefined' || typeof _S.wireOpenFullBtn !== 'function') return;
+    _S.wireOpenFullBtn(slot, 'cp-open-full');
   }
 
   var CalendarPanel = {
