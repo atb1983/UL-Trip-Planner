@@ -103,6 +103,20 @@ function _fmtDate(ms) {
   return months[d.getMonth()] + ' ' + d.getDate();
 }
 
+/** The trip's activity glyph, read from the SHARED activity metadata
+ *  (`window.GearKit.actMeta(...).icon` — the same map the Gear Optimizer's chips
+ *  and pills read), so the card cannot invent a second activity vocabulary. No
+ *  map on this surface → nothing drawn, never a wrong glyph. */
+function _actGlyph(activity) {
+  if (!activity) return '';
+  try {
+    var GK = (typeof window !== 'undefined' && window.GearKit) || null;
+    var meta = GK && typeof GK.actMeta === 'function' ? GK.actMeta(activity) : null;
+    if (meta && meta.icon) return '<span class="wc-ico" aria-hidden="true">' + meta.icon + '</span>';
+  } catch (_) { /* no activity map — the row's own words still say it */ }
+  return '';
+}
+
 /** Short weekday from the SHARED panel vocabulary (`panel.calendar.dowMon`…):
  *  the card and the panel spell the days the same way, in both locales, from
  *  one set of entries (AGENTS.md §9.7). Indexed by `getDay()` (0 = Sunday). */
@@ -281,7 +295,7 @@ function buildWidgetHtml(props) {
         + '<span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span>'
         + '<span class="wc-today-dates">' + _esc(_fmtDate(current.startMs) + ' \u2013 ' + _fmtDate(current.endMs)) + '</span>'
         + '</span>'
-        + '<span class="wc-today-name">' + _esc(current.name) + '</span>'
+        + '<span class="wc-today-name">' + _actGlyph(current.activity) + _esc(current.name) + '</span>'
         + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
         + '</button>';
     } else {
@@ -296,7 +310,7 @@ function buildWidgetHtml(props) {
         // The weekday leads the row: it is the fact a person plans around, and
         // it is what makes "Oct 20" mean something at a glance.
         body += '<button type="button" class="wc-row" data-wc-action="open">'
-          + '<span class="wc-row-name">' + _esc(rows[r].name) + '</span>'
+          + '<span class="wc-row-name">' + _actGlyph(rows[r].activity) + _esc(rows[r].name) + '</span>'
           + '<span class="wc-row-when">' + _esc(_dow(rows[r].startMs) + ', ' + _fmtDate(rows[r].startMs) + ' \u00b7 ' + _relative(rows[r], todayMs)) + '</span>'
           + '</button>';
       }
