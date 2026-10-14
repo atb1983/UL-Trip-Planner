@@ -142,10 +142,40 @@ function buildWidgetHtml(props) {
   var todayMs = _startOfDay(Date.now());
   var up = _upcoming(list);
 
-  var head = '<div class="wc-head">'
-    + '<span class="wc-ico" aria-hidden="true">\uD83D\uDCC5</span>'
-    + '<span class="wc-title" data-i18n="panel.calendar.title">Calendar</span>'
-    + '<span class="wc-badge">' + _esc(_t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(up.length))) + '</span>'
+  // The upcoming set, split ONCE: the current trip leads, the rest are rows.
+  // The collapsed preview reads the same first fact the expanded card states.
+  var current = null;
+  var rows = [];
+  for (var i = 0; i < up.length; i++) {
+    if (_status(up[i]) === 'current') { current = up[i]; continue; }
+    rows.push(up[i]);
+  }
+
+  // ── Canonical widget chrome (the BaseWidget contract) ──────────────────
+  // The root carries the shared `.widget` card class — background, border,
+  // radius, padding, shadow and the `data-widget-tint` skin all live on it —
+  // the header is `.w-h` / `.w-emoji` / `.w-title` / `.w-meta`, and a
+  // `.widget-mini-preview` row is a DIRECT child. WidgetRegistry collapses a
+  // card by hiding every direct child except `.w-h` and
+  // `.widget-mini-preview`, and BaseWidget.installHeaderCollapse only matches
+  // a tap inside `.widget .w-h`. A panel-shaped `.wc-head` under a bare
+  // `.widget-calendar` root got neither, so the card painted with no chrome
+  // and went blank when collapsed.
+  var head = '<div class="w-h">'
+    + '<span class="w-emoji" aria-hidden="true">📅</span>'
+    + '<span class="w-title" id="wc-title" data-i18n="panel.calendar.title">Calendar</span>'
+    + '<span class="w-meta">' + _esc(_t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(up.length))) + '</span>'
+    + '</div>';
+
+  // The collapsed reading: the trip you are on, else the next one, else the
+  // empty line — the same first fact the expanded card leads with.
+  var miniTxt;
+  if (current) miniTxt = current.name + ' · ' + _endsIn(current, todayMs);
+  else if (rows.length) miniTxt = rows[0].name + ' · ' + _relative(rows[0], todayMs);
+  else miniTxt = _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
+  var mini = '<div class="widget-mini-preview wc-mini">'
+    + '<span class="mp-ico" aria-hidden="true">📅</span>'
+    + '<span class="wc-mini-txt">' + _esc(miniTxt) + '</span>'
     + '</div>';
 
   var body;
@@ -160,12 +190,6 @@ function buildWidgetHtml(props) {
       + '<button type="button" class="wc-cta" data-wc-action="add" data-i18n="panel.calendar.addTrip">' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
       + '</div>';
   } else {
-    var current = null;
-    var rows = [];
-    for (var i = 0; i < up.length; i++) {
-      if (_status(up[i]) === 'current') { current = up[i]; continue; }
-      rows.push(up[i]);
-    }
     body = '';
     if (current) {
       body += '<div class="wc-current">'
@@ -198,8 +222,8 @@ function buildWidgetHtml(props) {
     ? '<div class="wc-offline" role="status">' + _esc(_t('panel.calendar.offline', 'Offline \u2014 showing trips saved on this device.')) + '</div>'
     : '';
 
-  return '<div class="widget-calendar" data-panel-name="calendar">'
-    + head + '<div class="wc-body">' + body + '</div>' + offline + foot
+  return '<div class="widget widget-calendar" data-panel-name="calendar" role="region" aria-labelledby="wc-title">'
+    + head + mini + '<div class="wc-body">' + body + '</div>' + offline + foot
     + '</div>';
 }
 
