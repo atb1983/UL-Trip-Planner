@@ -19770,6 +19770,32 @@ async function runTests() {
     t.assert(panes.body.innerHTML.indexOf('cp-act-ico') !== -1,
       'a listed trip leads with its activity glyph from the shared activity metadata');
 
+    // A one-trip day's spoken name is singular. The label is read aloud, so
+    // "1 trips" was a grammar bug on every single-trip day in the grid. Back to
+    // the current month first — the picker above left the grid on another one.
+    fire('[data-cp-today]');
+    t.assert(/aria-label="[^"]*— 1 trip"/.test(panes.body.innerHTML),
+      'a day with one trip is announced as "1 trip" (singular)');
+    t.assert(!/aria-label="[^"]*— 1 trips"/.test(panes.body.innerHTML),
+      'no day is announced as "1 trips"');
+
+    // A trip whose FIRST day is today is CURRENT — the grid already paints it on
+    // today's cell, so filing it under "Upcoming" beside that cell is a lie. A
+    // timestamp comparison did exactly that for everyone east of Greenwich: a
+    // date-only start parses at UTC midnight, hours after local midnight.
+    const winToday = loadPanel('CalendarPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k === 'td_trips'
+          ? JSON.stringify([{ tripName: 'Starts today at nine', startDate: iso(0) + 'T09:00', durationDays: 2, activity: 'hike' }])
+          : null),
+        setItem: () => {}, removeItem: () => {},
+      },
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    const todayEv = winToday.CalendarPanel.readEvents()[0];
+    t.assert(!!todayEv && winToday.CalendarPanel.statusOf(todayEv) === 'current',
+      'a trip whose first day is TODAY is current, not upcoming (day-based, like the grid)');
+
     panel.unmount(slotStub);
     t.assert(own === '', 'unmount clears the slot');
 
