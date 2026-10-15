@@ -496,6 +496,65 @@ async function runTests() {
     }
   });
 
+  await tester.group('CalendarFullWidget: the digest ships one open-full CTA and wires it', async (t) => {
+    // The FullWidget mounts the inspector chrome (TEMPLATE) plus the bottom
+    // CTA. It is a SIBLING of the panel content, inside `.rail-sheet-body`,
+    // so the shell's fullscreen toggle owns the sheet chrome and the button
+    // only asks for it — the same contract GearCloset's #gc-open-full uses.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'CalendarFullWidget.mjs'), 'utf8');
+    const stripped = stripEsm(fullSrc);
+    const sb = { window: { globalT: (k) => k }, Date, navigator: { onLine: true, language: 'en-US' }, setTimeout, clearTimeout };
+    vm.createContext(sb);
+    vm.runInContext(stripped, sb, { filename: 'CalendarFullWidget.mjs' });
+
+    // A slot whose querySelector returns a real button stub for the CTA, so
+    // the mount's own `openFull.addEventListener('click', …)` actually fires.
+    let ctaClick = null;
+    const ctaStub = {
+      addEventListener: (type, fn) => { if (type === 'click') ctaClick = fn; },
+    };
+    const slot = {
+      _innerHTML: '',
+      _calWired: false,
+      _listeners: {},
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = String(v); },
+      addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+      removeEventListener() {},
+      querySelector(sel) { return sel === '#cf-open-full' ? ctaStub : null; },
+      closest() { return null; },
+    };
+    sb.window.mountCalendarFull(slot);
+    const html = slot.innerHTML;
+
+    t.assert(html.indexOf('panel-open-full-btn') !== -1,
+      'the digest renders the canonical panel-open-full-btn CTA');
+    t.assert(html.indexOf('id="cf-open-full"') !== -1,
+      'the CTA carries its own id (distinct from the panel\'s #cp-open-full)');
+    t.assert(html.indexOf('id="cp-open-full"') === -1,
+      'the FullWidget does not reuse the panel\'s open-full id (two same-named controls in one document is invalid)');
+    t.assert((html.match(/⛶/g) || []).length === 1,
+      'the CTA draws ONE expand glyph (the label does not repeat it)');
+    t.assert(html.indexOf('Open calendar') !== -1,
+      'the CTA reads "Open calendar" in English');
+    t.assert(typeof ctaClick === 'function',
+      'the CTA has its own click handler (a CTA with none is a dead button)');
+
+    // The handler asks the SHELL to expand — it never mounts anything. It
+    // finds the wrapper and toggles fullscreen, the same contract
+    // GearCloset's #gc-open-full uses.
+    let added = null;
+    const wrapper = { classList: { add: (c) => { added = c; }, remove: () => {}, contains: () => false } };
+    slot.closest = (sel) => (sel === '.rail-sheet-wrapper' ? wrapper : null);
+    ctaClick({ target: ctaStub });
+    t.assert(added === 'fullscreen',
+      'the open-full CTA asks the sheet to expand (fullscreen)');
+
+    // Unmount must detach the listener so a re-mount does not double-fire.
+    sb.window.unmountCalendarFull(slot);
+    t.assert(slot._calWired === false, 'unmount clears the wired flag');
+  });
+
   return tester.report();
 }
 

@@ -42,7 +42,18 @@ var TEMPLATE =
     '<div class="at-insp-calendar-current" data-bind="at-insp-calendar-current"></div>' +
     '<div class="at-insp-calendar-list" data-bind="at-insp-calendar-upcoming"></div>' +
     '<div class="at-insp-calendar-list" data-bind="at-insp-calendar-past"></div>' +
-  '</div>';
+'</div>' +
+  // The sheet's one primary action. It is a SIBLING of the panel content,
+  // inside `.rail-sheet-body`, so the shell's fullscreen toggle owns the
+  // sheet chrome and this button only asks for it — the same contract as
+  // GearCloset's `#gc-open-full` and the other panels'
+  // `panel-open-full-btn`. It is rendered in the digest (not the full pane):
+  // the full pane is already the expanded sheet, so a CTA there would be a
+  // button that does the thing that is already done. Distinct id from the
+  // panel's own `#cp-open-full` (the two surfaces never share a sheet, but
+  // two same-named controls in one document is invalid markup).
+  '<button type="button" class="panel-open-full-btn" id="cf-open-full">'
+    + '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.calendar.openFull', 'Open calendar')) + '</button>';
 
 function _t(key, fallback) {
   try {
@@ -200,6 +211,17 @@ function mountCalendarFull(slotEl, props) {
       }
     };
     slotEl.addEventListener('click', slotEl._calOnClick);
+    // The open-full CTA asks the SHELL to expand — it never mounts anything
+    // itself, so it is wired here rather than left to a global (the same
+    // contract GearCloset's #gc-open-full uses: find the wrapper, toggle
+    // fullscreen). A CTA with no handler is a dead button.
+    var openFull = slotEl.querySelector('#cf-open-full');
+    if (openFull && typeof openFull.addEventListener === 'function') {
+      openFull.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
   }
 }
 
