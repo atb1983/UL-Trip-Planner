@@ -88,9 +88,14 @@
     // as the emoji did — that is what keeps a swap layout-neutral. Insert the
     // value INSIDE the surrounding span/button (it is already aria-hidden); an
     // icon-only control MUST keep its own `aria-label`/`title`, never the glyph.
-    svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-      + '<path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>'
-      + '<path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>',
+svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+       + '<path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>'
+       + '<path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>',
+     // "Add / create" — a plus. The calendar's two create controls (Add Trip, Future
+     // trip) wear it so the affordance is visible at the 12–14px these buttons
+     // render at, where a word alone reads as a label rather than an action.
+     svgPlus: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+       + '<path d="M12 5v14"></path><path d="M5 12h14"></path></svg>',
     // "Open the full view" — the affordance a card header uses to hand off to
     // the widget's Full panel in the right sidebar (globalOpenWidgetFullPanel).
     // It is the stroke set's answer to the ⤢ glyph a header control used to draw

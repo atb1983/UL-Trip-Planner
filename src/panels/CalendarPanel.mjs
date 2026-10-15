@@ -380,7 +380,6 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-today>' + _ico('sun') + _esc(_t('panel.calendar.goToToday', 'Go to today')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '</button>'
           + '</div>'
         : '')
@@ -437,7 +436,7 @@
       + '<div class="cp-hero-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
       + '</div>'
       + '<div class="cp-hero-acts">'
-      + '<button type="button" class="cp-add" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
+      + '<button type="button" class="cp-add" data-cp-add>' + _ico('plus') + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
       + _futureBtnHtml('')
       + _menuHtml()
       + '</div>'
@@ -636,7 +635,7 @@
     return '<button type="button" class="cp-add' + (extraClass ? ' ' + extraClass : '') + '" data-cp-future'
       + (ok ? '' : ' disabled aria-disabled="true"')
       + ' title="' + _escAttr(ok ? label : _t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.')) + '"'
-      + ' aria-label="' + _escAttr(label) + '">' + _esc(label) + '</button>';
+      + ' aria-label="' + _escAttr(label) + '">' + _ico('plus') + _esc(label) + '</button>';
   }
   /** The day the user picked, listed under the grid. Picking a day is how a
    *  month of pills becomes readable (and how a trip's own export is reached
