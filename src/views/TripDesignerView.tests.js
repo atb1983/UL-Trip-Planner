@@ -11687,6 +11687,25 @@ async function runTests() {
       'the band secondary line rides the CARD hover too (one target, not one per band)');
     t.assert(/\.td-canvas-env-card:hover \.td-env-band--plan \.td-nowcast-detail[\s\S]{0,120}?opacity:\s*1/.test(htmlSrc),
       'and so does the nowcast\'s second line');
+    // The recommended start/return pills joined the same trigger (user request:
+    // they show "unless the user hovers over the card"). They are CONTROLS, not
+    // a line of text, so the hidden state must not leave invisible click targets
+    // (`pointer-events: none`) while the buttons stay in the TAB ORDER — that is
+    // what lets the `:focus-within` half of the card trigger reveal them to a
+    // keyboard reader who has no hover to perform.
+    t.assert(/\.td-canvas-env-card:hover \.td-env-actions[\s\S]{0,200}?opacity:\s*1/.test(htmlSrc),
+      'hovering the card reveals the recommended start/return pills');
+    t.assert(/\.td-env-actions\s*\{[^}]*pointer-events:\s*none/.test(htmlSrc)
+      && /\.td-canvas-env-card:focus-within \.td-env-actions[\s\S]{0,200}?pointer-events:\s*auto/.test(htmlSrc),
+      'the hidden pills are not click targets, and focus-within restores them for keyboard reach');
+    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,200}?\.td-env-actions\s*\{[^}]*opacity:\s*1/.test(htmlSrc),
+      'a touch device keeps the pills — there is no hover for it to perform');
+    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-actions\s*\{\s*transition:\s*none/.test(htmlSrc),
+      'reduced motion drops the pills\' reveal transition too');
+    // The row collapses rather than fading in place: it is a block of controls,
+    // and a reserved empty row under the weather tiles is the gap this avoids.
+    t.assert(/\.td-env-actions\s*\{[^}]*max-height:\s*0/.test(htmlSrc),
+      'the hidden row takes no height, so the card does not reserve an empty gap');
     // The trigger is the CLASS, not the id: the Briefing panel mounts this same
     // template as a clone under its own id, and an id-scoped rule would make the
     // clone behave differently from the canvas card.

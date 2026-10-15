@@ -264,9 +264,13 @@
      hidden and showing elements depending on where we hover over … can we unify
      them … when we hover over the whole card we show all the hidden elements at
      once").
-     So the trigger is the CARD, for all three, and `:focus-within` shares it —
-     which also means ONE keyboard stop reaches every hidden line, instead of
-     having to find the strip that owns each. The card selector is the CLASS
+     So the trigger is the CARD, for all of them, and `:focus-within` shares it
+     — which also means ONE keyboard stop reaches every hidden line, instead of
+     having to find the strip that owns each. A FOURTH element joined the same
+     trigger (user request: the recommended start/return pills "unless the user
+     hovers over the card"): unlike the other three it is a row of CONTROLS, so
+     it keeps its tab order while hidden and the `:focus-within` half of the
+     trigger is what reveals it to a keyboard reader. The card selector is the CLASS
      (`.td-canvas-env-card`), not the id: the Briefing panel mounts this same
      template as a clone under its own id, and a per-band rule would have made
      the clone behave differently from the canvas card.
@@ -1157,6 +1161,47 @@
     margin-top: 6px;
   }
   .td-env-actions[hidden] { display: none; }
+  /* Hidden until the card is engaged (user request: the pills "unless the user
+     hovers over the card"), on the SAME card-level trigger as the disclosed
+     lines above — one hover opens the whole card, and `:focus-within` opens it
+     for a keyboard reader, so a recommendation is never something the pointer
+     has to discover. Collapsed (max-height) rather than faded in place: this is
+     a block of controls, not a line of text, so leaving its height behind would
+     hold an empty gap under the weather tiles.
+     `pointer-events: none` while hidden is what stops the collapsed row from
+     behaving as an invisible click target — it does NOT remove the buttons from
+     the tab order, which is exactly what makes the `:focus-within` reveal
+     reachable by Tab. */
+  @media (hover: hover) and (pointer: fine) {
+    .td-env-actions {
+      max-height: 0;
+      margin-top: 0;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
+    }
+    .td-canvas-env-card:hover .td-env-actions,
+    .td-canvas-env-card:focus-within .td-env-actions {
+      max-height: 7em;
+      margin-top: 6px;
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  /* No pointer to hover with: the pills are stated, not hidden — a touch device
+     must not lose the card's actionable recommendations (same rule the wind and
+     rain metrics follow above). */
+  @media (hover: none) {
+    .td-env-actions {
+      max-height: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-actions { transition: none; }
+  }
   /* Nowcast row — next 60–120 min weather changes at a glance */
   .td-nowcast {
     display: flex;
