@@ -2983,6 +2983,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Full-widget sheet titles (the InspectorSlot prettifier would otherwise
     // split the raw registry id: "ForecastFull" → "Forecast Full").
     'shell.sheet.title.ForecastFull': 'Forecast Detail',
+    'shell.sheet.title.HydrationTrackerFull': 'Hydration & Nutrition',
     'widget.supportFull.rowFree': 'Free forever',
     'widget.supportFull.rowFreeSub': 'No ads, no paywall, no tracking.',
     'widget.supportFull.rowHikers': 'Built by hikers',
@@ -9670,6 +9671,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Detalles de la Ubicación',
     'shell.sheet.title.ForecastFull': 'Detalle del Pronóstico',
+    'shell.sheet.title.HydrationTrackerFull': 'Hidratación y Nutrición',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
     'widget.supportFull.rowHikers': 'Hecho por senderistas',

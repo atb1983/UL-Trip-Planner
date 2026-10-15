@@ -416,11 +416,26 @@ function () {
     slotEl.innerHTML = html;
     _fillMiniPreview(slotEl, miniPreview);
 
-    // Open the Trip History full panel on tap — wired here instead of an
+    // Open the Trip History full view on tap — wired here instead of an
     // inline onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
+    //
+    // The canonical seam, NOT globalShowPanel. 'trip-history' is a REGISTERED
+    // inspector panel, so globalShowPanel takes its modal branch (getContent →
+    // globalShowSharedModal) and dropped a full-screen overlay on top of the
+    // right panel the dashboard's own card-tap delegate was already mounting —
+    // two surfaces for one tap (user report). globalOpenWidgetFullPanel
+    // resolves the widget NAME through the same PANEL_MAP the grid delegate
+    // uses, so both routes land on the right panel and neither opens a modal.
+    // The stopPropagation keeps one tap = one mount, matching every other
+    // widget card's card-level handler.
     var thRoot = slotEl.querySelector('.trip-history-widget');
     if (thRoot) {
-      thRoot.addEventListener('click', function () {
+      thRoot.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof window.globalOpenWidgetFullPanel === 'function') {
+          try { if (window.globalOpenWidgetFullPanel('TripHistory')) return; } catch (_) { /* fall through */ }
+        }
+        // No inspector seam (sandbox / pre-load): the old modal route.
         if (typeof window.globalShowPanel === 'function') window.globalShowPanel('trip-history');
       });
     }
