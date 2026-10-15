@@ -1166,7 +1166,9 @@ function _ghostRow(name, entry) {
     return true;
   }
 
-  // The PETS on this trip, as member ids.
+  // The PETS on this trip — `[{ id, name, icon }]` — plus whether the ROSTER
+  // holds any pet at all, which is a different question and is what the
+  // companion pill needs (see `_companionPill`).
   //
   // The Companion gate and the estimate answer the same question ("is the dog
   // coming?") from the same two inputs: the crew roster and `draft.crew` — the
@@ -1190,30 +1192,43 @@ function _ghostRow(name, entry) {
   //
   // No `crew` statement → the whole roster, which is the app's historical
   // answer; `crew === 'solo'` → nobody (a trip MODE, not a member id).
-  function _tripPartyPetIds(draft) {
-    var crew = '';
-    try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
-    if (crew.toLowerCase() === 'solo') return [];
-    var ids = null;
-    if (crew) {
-      ids = crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
-    }
-    var out = [];
+  function _readPartnerRoster() {
     var raw = null;
     try { raw = window.localStorage && window.localStorage.getItem('crew_partners_list'); } catch (_) { raw = null; }
     var partners = null;
     try { partners = raw ? JSON.parse(raw) : null; } catch (_) { partners = null; }
-    if (!Array.isArray(partners)) return out;
+    return Array.isArray(partners) ? partners : [];
+  }
+
+  function _tripPartyPets(draft) {
+    var crew = '';
+    try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
+    var soloMode = crew.toLowerCase() === 'solo';
+    var ids = null;
+    if (crew && !soloMode) {
+      ids = crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+    }
+    var out = [];
+    var partners = _readPartnerRoster();
     for (var i = 0; i < partners.length; i++) {
       var p = partners[i];
       if (!p || typeof p !== 'object') continue;
       if (p.isActive === false) continue;
       var id = String(p.memberId || p.name || '');
       if (!id) continue;
+      if (soloMode) continue;
       if (ids && ids.indexOf(id) === -1) continue;
-      out.push(id);
+      out.push({ id: id, name: String(p.name || ''), icon: p.emoji || '🐕' });
     }
     return out;
+  }
+
+  function _hasRosterPet() {
+    var partners = _readPartnerRoster();
+    for (var i = 0; i < partners.length; i++) {
+      if (partners[i] && partners[i].isActive !== false) return true;
+    }
+    return false;
   }
 
   function _hasCompanionPet(draft) {
@@ -1248,8 +1263,8 @@ function _ghostRow(name, entry) {
           if (dogCb && dogCb.checked) return true;
         }
       }
-      // Otherwise: the pets actually on this trip (see _tripPartyPetIds).
-      return _tripPartyPetIds(draft || rawDraft).length > 0;
+      // Otherwise: the pets actually on this trip (see _tripPartyPets).
+      return _tripPartyPets(draft || rawDraft).length > 0;
     } catch (_) {}
     return false;
   }
@@ -4595,6 +4610,66 @@ function _scanTripTemps(dayArr, draft) {
       '</div>';
   }
 
+  // COMPANION pill for the trigger strip (user request): the party is a trigger
+  // too. It answers the question the Companion block itself cannot — "is my dog
+  // part of THIS pack?" — and it is the visible half of the gate: a pack with
+  // the dog on the trip grows a Companion group (bowl, booties), and one
+  // without it does not, which used to look arbitrary until this pill said why.
+  //
+  // Both states are stated, because both are decisions the user made:
+  //   • pet(s) on the trip → their name(s), Companion-green (#52d399 — the
+  //     canonical category colour, read from GearTaxonomy when the bridge is
+  //     there), one extra name becomes "+N" so a three-dog walk does not push
+  //     the temp pills off the row;
+  //   • a pet on the ROSTER but not on this trip → "Not this trip", neutral
+  //     grey. This is the case that confused the user (a solo hike whose pack
+  //     had grown dog gear), so the strip has to be able to say it out loud.
+  // No pet anywhere → no pill: there is nothing to state.
+  function _companionPill(draft) {
+    var pets = [];
+    try { pets = _tripPartyPets(draft); } catch (_) { pets = []; }
+    var hasRosterPet = false;
+    try { hasRosterPet = _hasRosterPet(); } catch (_) { hasRosterPet = false; }
+    if (!pets.length && !hasRosterPet) return '';
+    var label = _t('widget.gearpack.companionPill', 'Companion');
+    if (pets.length) {
+      var names = pets.slice(0, 2).map(function (p) { return p.name || ''; }).filter(Boolean);
+      var extra = pets.length - names.length;
+      var value = names.join(' · ');
+      if (extra > 0) {
+        value += (value ? ' ' : '') + '+' + extra;
+      }
+      if (!value) value = _t('widget.gearpack.companionComing', 'Coming');
+      var icon = _esc(pets[0].icon || '🐕');
+      var tint = _fcCompanionColor();
+      var tintStyle = tint
+        ? ' style="background:' + _fcHexToRgba(tint, 0.10) + ';border-color:' + _fcHexToRgba(tint, 0.30) + ';"'
+        : '';
+      var vStyle = tint ? ' style="color:' + tint + ';"' : '';
+      return '<div class="gp-fc-pill"' + tintStyle + '>' +
+        '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
+        '<span class="gp-fc-l">' + _esc(label) + '</span>' +
+        '<span class="gp-fc-v"' + vStyle + '>' + _esc(value) + '</span>' +
+        '</div>';
+    }
+    var absent = _t('widget.gearpack.companionNotOnTrip', 'Not this trip');
+    return '<div class="gp-fc-pill">' +
+      '<span class="gp-fc-ico" aria-hidden="true">🐾</span>' +
+      '<span class="gp-fc-l">' + _esc(label) + '</span>' +
+      '<span class="gp-fc-v">' + _esc(absent) + '</span>' +
+      '</div>';
+  }
+
+  // The Companion category's own colour, from the taxonomy bridge — the same
+  // green the Companion group header is tinted with, so the pill and the block
+  // it explains cannot wear two different greens.
+  function _fcCompanionColor() {
+    var tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    var cats = tax && tax.CATEGORIES ? tax.CATEGORIES : null;
+    var cat = cats && cats.Companion ? cats.Companion : null;
+    return (cat && cat.color) || '#52d399';
+  }
+
   // Trigger strip (user request): instead of a raw weather forecast (max /
   // min temp, wind, precip — "that is more like a weather forecast"), the
   // banner lists the CONDITIONS that drove the gear recommendations: cold /
@@ -4644,6 +4719,7 @@ function _scanTripTemps(dayArr, draft) {
   function _triggerStrip(ctx, draft, hasWeather, mini) {
     if (!ctx) return '';
     var actPill = _activityPill(draft);
+    var companionPill = _companionPill(draft);
     function pill(icon, label, value, color) {
       var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
       var vStyle = color ? ' style="color:' + color + ';"' : '';
@@ -4678,6 +4754,11 @@ function _scanTripTemps(dayArr, draft) {
       lead.push(gearTriggerBadgesHtml([badges[bi]], 'gp-fc'));
       leadKeys.push(badges[bi].key);
       if (badges[bi].key === 'gear.trigger.minTemp' && actPill) { lead.push(actPill); leadKeys.push('gp.activity'); }
+      // The companion follows the activity: both are trip facts rather than
+      // weather, and both answer "what shaped this pack?" — the activity in the
+      // gear the engine suggests, the companion in the Companion group that
+      // appears or does not.
+      if (badges[bi].key === 'gear.trigger.minTemp' && companionPill) { lead.push(companionPill); leadKeys.push('gp.companion'); }
     }
     if (mini) {
       // Collapsed-row mini strip: Min Temp leads (checklist driver), then

@@ -1728,6 +1728,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // not because the temperature ladder demands it — so the missing row says
     // "precaution" and carries no MUST badge.
     'widget.gearpack.overnightStatic': 'Overnight Precaution · One warm layer for the cool evening',
+    'widget.gearpack.companionPill': 'Companion',
+    'widget.gearpack.companionComing': 'Coming',
+    'widget.gearpack.companionNotOnTrip': 'Not this trip',
     'widget.gearpack.windShell': 'Wind Protection · {wind} of wind on the route',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
@@ -8542,6 +8545,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategyRecommended': 'Recomendado',
     'widget.gearpack.strategyUltralight': 'Ultraligero',
     'widget.gearpack.overnightStatic': 'Precaución nocturna · Una capa de abrigo para la noche fresca',
+    'widget.gearpack.companionPill': 'Compañero',
+    'widget.gearpack.companionComing': 'Viene',
+    'widget.gearpack.companionNotOnTrip': 'No en este viaje',
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
     'widget.gearpack.exportPdf': 'Exportar PDF',
     'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',

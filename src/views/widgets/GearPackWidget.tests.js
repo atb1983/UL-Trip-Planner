@@ -1253,6 +1253,90 @@ async function runTests() {
       'activity pill carries the GearKit hiking tint');
   });
 
+  await tester.group('the trigger strip states the COMPANION (the party is a trigger)', (t) => {
+    // User request: the party belongs in the strip next to the activity. It is
+    // the visible half of the Companion gate — the block appears or does not
+    // because of this decision, and before the pill the only way to see it was
+    // to notice the block.
+    const CREW = {
+      'td_gear_pack_strategy': 'recommended',
+      'crew_partners_list': JSON.stringify([
+        { memberId: 'prt-1', name: 'Rex', type: 'partner', emoji: '🐕', weight: 25, isActive: true },
+      ]),
+      'crew_explorers_list': JSON.stringify([
+        { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+        { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80 },
+      ]),
+    };
+    const withCrew = (extra) => Object.assign({}, CREW, extra);
+
+    // 1. The dog is ON this trip → the pill names it, in the Companion green.
+    let sb = buildSandbox({
+      storage: withCrew({
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'exp-1,prt-1' }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    let html = slot._innerHTML;
+    t.assert(html.indexOf('>Companion<') !== -1 && html.indexOf('>Rex<') !== -1,
+      'a pet on the trip renders the Companion → Rex pill');
+    t.assert(html.indexOf('#52d399') !== -1,
+      'the companion pill wears the canonical Companion green');
+
+    // 2. The dog is on the ROSTER but not on this trip → the pill says so. This
+    // is the case that read as arbitrary: the block was gone and nothing said
+    // why.
+    sb = buildSandbox({
+      storage: withCrew({
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'exp-1' }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    html = slot._innerHTML;
+    t.assert(html.indexOf('>Companion<') !== -1 && html.indexOf('>Not this trip<') !== -1,
+      'a pet left at home states "Not this trip" — the absence is a decision, not a gap');
+    t.assert(html.indexOf('>Rex<') === -1,
+      'and the pill does not name a pet that is not coming');
+
+    // 3. Solo mode → the same statement, from the trip's own mode.
+    sb = buildSandbox({
+      storage: withCrew({
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'solo' }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('>Not this trip<') !== -1,
+      'crew="solo" states the same thing');
+
+    // 4. No pet anywhere → no pill at all (nothing to state; the strip stays a
+    // weather + activity + shape strip).
+    sb = buildSandbox({
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1 &&
+      slot._innerHTML.indexOf('>Companion<') === -1,
+      'no pet on the roster → the strip carries no companion pill');
+
+    // 5. The strip's ORDER: the pill follows the Activity (both are trip facts,
+    // not weather) and precedes Max Temp — read from the dog-on-trip render.
+    const stripHtml = html;
+    const order = ['>Activity<', '>Companion<', '>Min Temp<'];
+    const positions = order.map((needle) => stripHtml.indexOf(needle));
+    t.assert(positions.every((p) => p !== -1), 'precondition: the activity + companion pills render');
+    t.assert(positions[1] > positions[0], 'the companion pill follows the activity pill');
+    t.assert(positions[2] < positions[1], 'and precedes the Max Temp pill (the row starts Min → Activity → Companion → Max)');
+  });
+
   await tester.group('mini card fits the 28px preview row (no clipped content)', (t) => {
     // User report: "gear pack widget -> active trip mini. shows some elements
     // offscreen or cutoff". The mini box is owned by ONE rule
