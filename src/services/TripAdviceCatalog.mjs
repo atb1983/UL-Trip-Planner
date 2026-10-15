@@ -664,7 +664,7 @@ var ADVICE_ITEMS = [
     category: 'gear',
     priority: 60,
     title: { en: 'Filter Clogged', es: 'Filtrador obstruido' },
-    emoji: ' 🪣',
+    emoji: '🪣',
     applies: {},
     summary: { en: 'Water treatment down.', es: 'Tratamiento de agua caído.' },
     steps: [
@@ -780,7 +780,7 @@ var ADVICE_ITEMS = [
     category: 'heat',
     priority: 25,
     title: { en: 'Dog Heat Exhaustion', es: 'Agotamiento por calor (perro)' },
-    emoji: '�',
+    emoji: '🐕',
     applies: { dogComing: true, heat: { min: 28 } },
     summary: { en: 'Dog overheating — cool fast.', es: 'Perro con calor.' },
     steps: [
@@ -828,7 +828,7 @@ var ADVICE_ITEMS = [
     category: 'animal',
     priority: 15,
     title: { en: 'Dog Snake Bite', es: 'Mordida de serpiente (perro)' },
-    emoji: '�',
+    emoji: '🐍',
     applies: { dogComing: true },
     summary: { en: 'Venomous bite — immediate care.', es: 'Mordida venenosa.' },
     steps: [
@@ -844,7 +844,7 @@ var ADVICE_ITEMS = [
     category: 'animal',
     priority: 30,
     title: { en: 'Wildlife Encounter', es: 'Encuentro con vida silvestre' },
-    emoji: '�',
+    emoji: '🐻',
     applies: {},
     summary: { en: 'Make space, don\u2019t run.', es: 'Espacio, no corras.' },
     steps: [
@@ -860,7 +860,7 @@ var ADVICE_ITEMS = [
     category: 'animal',
     priority: 15,
     title: { en: 'Snake Bite', es: 'Mordida de serpiente' },
-    emoji: '�',
+    emoji: '🐍',
     applies: {},
     summary: { en: 'Venomous bite — stay calm.', es: 'Mordida venenosa.' },
     steps: [
@@ -925,7 +925,7 @@ var ADVICE_ITEMS = [
     category: 'navigation',
     priority: 40,
     title: { en: 'Bridge Out / Landslide', es: 'Puente caído / alud' },
-    emoji: ' ⛔',
+    emoji: '⛔',
     applies: {},
     summary: { en: 'Trail barrier — backtrack or find alternate.', es: 'Barrera en sendero.' },
     steps: [

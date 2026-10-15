@@ -82,15 +82,54 @@ function buildPanel(opts) {
     querySelector: () => null,
     querySelectorAll: () => []
   };
+  // The panel wires its pills through ONE document-level delegated listener
+  // (there are no inline handlers any more), so the harness records what the
+  // panel registers and the pill group dispatches a real click through it.
+  const listeners = {};
   const document = {
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener: () => {}
+    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }
   };
   const sandbox = { window: win, document, console: win.console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
   vm.runInContext(panelSrc, sandbox, { filename: 'AdvicePanel.mjs' });
-  return { sandbox, win, slot };
+  return { sandbox, win, slot, listeners };
+}
+
+/**
+ * A DOM node just real enough for the filter: classList.toggle + getAttribute /
+ * setAttribute + the two querySelectorAll selectors the panel asks for. The
+ * root's querySelector serves the "nothing matches" note.
+ */
+function fakeNode(className, attrs, kids) {
+  const classes = new Set(String(className || '').split(/\s+/).filter(Boolean));
+  const a = Object.assign({}, attrs || {});
+  const children = kids || {};
+  const node = {
+    className,
+    parentNode: null,
+    hidden: false,
+    style: {},
+    attrs: a,
+    classList: {
+      toggle: (name, force) => {
+        const on = force === undefined ? !classes.has(name) : !!force;
+        if (on) classes.add(name); else classes.delete(name);
+        return on;
+      },
+      contains: (name) => classes.has(name)
+    },
+    getAttribute: (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : null),
+    setAttribute: (n, v) => { a[n] = String(v); },
+    querySelector: (sel) => (sel === '.af-empty' ? (children.empty || null) : null),
+    querySelectorAll: (sel) => {
+      if (sel.indexOf('advice-full-category') >= 0) return children.chips || [];
+      if (sel.indexOf('advice-full-card') >= 0) return children.cards || [];
+      return [];
+    }
+  };
+  return node;
 }
 
 /** The app's real translator behaves this way for an English user: a key that
@@ -101,10 +140,10 @@ function englishGlobalT(known) {
   };
 }
 
-function catalogWith(items) {
+function catalogWith(items, emergency) {
   return {
     resolveAdviceContext: () => ({ hasTrip: true, season: 'fall' }),
-    pickAdviceForTrip: () => ({ tips: items.slice(), emergency: [] })
+    pickAdviceForTrip: () => ({ tips: items.slice(), emergency: (emergency || []).slice() })
   };
 }
 
@@ -229,12 +268,30 @@ function catalogWith(items) {
       'advice.panel.noMatchingAdvice',
       'advice.panel.sos_button',
       'advice.panel.escalate_sos',
+      'advice.panel.categories',
+      'advice.panel.sosUnavailable',
       'advice.category.all'
     ];
     PANEL_KEYS.forEach((key) => {
       tester.assert(!!dict.en[key], 'EN entry exists for panel key ' + key);
       tester.assert(!!dict.es[key], 'ES entry exists for panel key ' + key);
     });
+
+    // The pills read these labels side by side, so a lower-cased EN value is
+    // visible ("animal" sat between "Navigation" and "Gear"). One rule, every
+    // label: the first letter is upper-case.
+    categories.concat(['all']).forEach((cat) => {
+      const en = dict.en['advice.category.' + cat];
+      tester.assert(!!en && en.charAt(0) === en.charAt(0).toUpperCase(),
+        'EN pill label for "' + cat + '" is capitalised (got ' + JSON.stringify(en) + ')');
+    });
+
+    // A glyph the catalogue lost renders as U+FFFD — four animal items shipped
+    // with one. The content must not carry it, and the panel must not print it
+    // if it ever comes back.
+    const brokenEmoji = (items || []).filter((item) => /\uFFFD/.test(String(item.emoji || '')) || /^\s|\s$/.test(String(item.emoji || '')));
+    tester.assert(brokenEmoji.length === 0,
+      'no catalogue emoji is a replacement char or padded (found ' + brokenEmoji.map((i) => i.id + '=' + JSON.stringify(i.emoji)).join(', ') + ')');
 
     // The rail-sheet head names this panel through the shell dictionary. Without
     // the key the prettifier derives "Advice" from the id, so the sheet header
@@ -258,6 +315,122 @@ function catalogWith(items) {
     try { win.AdvicePanel.mount(slot, {}); } catch (e) { mountThrew = e; }
     tester.assert(mountThrew === null, 'mount() does not throw without a catalogue');
     tester.assert(slot.innerHTML.indexOf('advice-full-wrap') >= 0, 'mount still renders the panel shell');
+  }
+
+  // ── 7. Category pills ────────────────────────────────────────────────────
+  console.log('\ncategory pills: real buttons, painted state, and a click that filters');
+  {
+    const { win, listeners } = buildPanel({
+      catalog: catalogWith(
+        [RAIN_ITEM, Object.assign({}, RAIN_ITEM, { id: 'heat-item', category: 'heat' })],
+        [Object.assign({}, RAIN_ITEM, { id: 'sos-item', category: 'emergency', escalate: { sos: true, note: { en: 'go now', es: 've ya' } } })]
+      ),
+      storage: { td_locale: 'en' }
+    });
+    const html = win.AdvicePanel.getContent({});
+
+    tester.assert(html.indexOf('onclick=') < 0,
+      'the panel HTML carries NO inline onclick (pills and SOS are delegated)');
+
+    const chipTags = html.match(/<button type="button" class="advice-full-category[^>]*>/g) || [];
+    const allChip = chipTags.find((t) => t.indexOf('data-category="all"') >= 0);
+    const rainChipTag = chipTags.find((t) => t.indexOf('data-category="rain"') >= 0);
+    tester.assert(!!allChip && allChip.indexOf('aria-pressed="true"') >= 0 && allChip.indexOf('active') >= 0,
+      'All renders as a real button, marked selected (active + aria-pressed="true")');
+    tester.assert(!!rainChipTag && rainChipTag.indexOf('aria-pressed="false"') >= 0 && rainChipTag.indexOf('active') < 0,
+      'a category pill renders unselected (aria-pressed="false", no .active)');
+    tester.assert(chipTags.length === 3, 'one pill per category plus All (got ' + chipTags.length + ')');
+
+    const cardTags = html.match(/<div class="advice-full-card[^>]*>/g) || [];
+    const rainCardTag = cardTags.find((t) => t.indexOf('data-category="rain"') >= 0);
+    const sosCardTag = cardTags.find((t) => t.indexOf('data-advice-group="emergency"') >= 0);
+    tester.assert(!!rainCardTag && rainCardTag.indexOf('data-advice-group="tips"') >= 0,
+      'tip cards carry their category AND their group (the filter target)');
+    tester.assert(!!sosCardTag && sosCardTag.indexOf('data-category="emergency"') >= 0,
+      'emergency cards are tagged as their own group');
+
+    // ── a real click, through the listener the panel itself registered ──
+    const clickFns = listeners.click || [];
+    tester.assert(clickFns.length === 1,
+      'exactly ONE document click listener is registered (delegated, not one per pill)');
+
+    const note = fakeNode('af-empty', {}, {});
+    const chips = ['all', 'rain', 'heat', 'storm'].map((c) => fakeNode('advice-full-category' + (c === 'all' ? ' active' : ''), { 'data-category': c }, {}));
+    const cards = [
+      fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain' }, {}),
+      fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat' }, {}),
+      fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency' }, {})
+    ];
+    const root = fakeNode('advice-full-wrap', {}, { chips, cards, empty: note });
+    const row = fakeNode('advice-full-chips', {}, {});
+    row.parentNode = root;
+    // Every chip hangs off the row, exactly as the rendered markup nests them —
+    // the listener walks up from the click target to find the panel body.
+    chips.forEach((c) => { c.parentNode = row; });
+    const rainChip = chips[1];
+
+    clickFns[0]({ target: rainChip });
+    tester.assert(rainChip.getAttribute('aria-pressed') === 'true' && rainChip.classList.contains('active'),
+      'clicking a pill marks it selected (aria-pressed="true" + .active) — the state the row never painted');
+    tester.assert(chips[0].getAttribute('aria-pressed') === 'false' && !chips[0].classList.contains('active'),
+      'the previously selected pill is cleared');
+    tester.assert(!cards[0].classList.contains('advice-hidden'), 'the matching card stays visible');
+    tester.assert(cards[1].classList.contains('advice-hidden'), 'a card from another category is hidden');
+    tester.assert(!cards[2].classList.contains('advice-hidden'), 'emergency advice is never filtered away');
+    tester.assert(note.hidden === true, 'the "nothing matches" note stays hidden while tips are visible');
+
+    // A chip whose category matches no card (the catalogue can change under a
+    // live panel) must unhide the note rather than leave an empty screen.
+    clickFns[0]({ target: chips[3] });
+    tester.assert(cards[0].classList.contains('advice-hidden') && cards[1].classList.contains('advice-hidden'),
+      'switching pills hides the previous category again');
+    tester.assert(note.hidden === false,
+      'a category with no matching card unhides the "nothing matches" note');
+
+    // Selecting a real category must survive a re-render — the state is painted
+    // into the chips at render time, not only by the click handler.
+    clickFns[0]({ target: chips[2] });   // heat (a card exists for it)
+    const remount = win.AdvicePanel.getContent({});
+    tester.assert(/class="advice-full-category active" data-category="heat" aria-pressed="true"/.test(remount),
+      'a re-render keeps the selected pill selected');
+    // Count pill BUTTONS, not the whole document: the injected stylesheet also
+    // mentions [aria-pressed="true"] in the .active rule.
+    tester.assert((remount.match(/<button type="button" class="advice-full-category[^>]*aria-pressed="true"/g) || []).length === 1,
+      'exactly one pill is selected after a re-render');
+
+    // A selection the next render cannot show a pill for falls back to All —
+    // never "every row hidden behind a category you cannot clear".
+    win._adviceOnCategorySelect('storm');
+    const afterGone = win.AdvicePanel.getContent({});
+    tester.assert(/class="advice-full-category active" data-category="all" aria-pressed="true"/.test(afterGone),
+      'a selection with no pill in the new render falls back to All');
+    tester.assert((afterGone.match(/<div class="advice-full-card[^>]*advice-hidden/g) || []).length === 0,
+      'and no card is left hidden behind it');
+
+    // ── SOS: the delegated hook runs the chain the inline handler carried ──
+    const sosBtn = fakeNode('af-sos-btn', { 'data-advice-sos': '' }, {});
+    let sosCalls = 0;
+    win.runEmergencySosAction = () => { sosCalls++; };
+    clickFns[0]({ target: sosBtn });
+    tester.assert(sosCalls === 1,
+      'the SOS button reaches runEmergencySosAction through the delegated listener');
+
+    delete win.runEmergencySosAction;
+    const toasts = [];
+    win.toast = (msg, tone) => toasts.push(msg + '|' + tone);
+    clickFns[0]({ target: sosBtn });
+    tester.assert(toasts.length === 1 && toasts[0] === 'SOS unavailable in this view|error',
+      'with no SOS seam the user gets the "unavailable" toast (hardcoded English inside the inline handler before)');
+  }
+
+  // ── 8. A glyph the catalogue lost never reaches the screen ──────────────
+  console.log('\nemoji: a broken catalogue glyph degrades to the generic card icon');
+  {
+    const broken = Object.assign({}, RAIN_ITEM, { id: 'broken-emoji', emoji: '\uFFFD' });
+    const { win } = buildPanel({ catalog: catalogWith([broken]), storage: { td_locale: 'en' } });
+    const html = win.AdvicePanel.getContent({});
+    tester.assert(html.indexOf('\uFFFD') < 0, 'U+FFFD is never rendered, whatever the catalogue holds');
+    tester.assert(html.indexOf('📄') >= 0, 'the card falls back to the generic advice icon');
   }
 
   const ok = tester.report();
