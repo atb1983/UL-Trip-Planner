@@ -1433,6 +1433,10 @@ var AT_HERO_TEMPLATE = `
         <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
         <span class="ha-tool-name">Journal</span>
       </button>
+      <button type="button" class="trip-chip ha-tool-chip" id="sc-hydration" aria-controls="at-side-hydration-panel" aria-expanded="false" title="Open Hydration & Nutrition">
+        <span class="trip-chip-ico" aria-hidden="true">🍱</span>
+        <span class="ha-tool-name">Hydration & Nutrition</span>
+      </button>
     </div>
     <span class="hf-tool-sep" aria-hidden="true"></span>
     <div class="hf-btn-group">
@@ -1881,9 +1885,19 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-card at-side-collapsible" id="at-side-gear-hydration" style="border-top:3px solid #38bdf8;">' +
           '<button type="button" class="at-side-collapse-btn" data-at-collapse="hydration" aria-expanded="true" aria-controls="at-side-hydration-content" aria-label="Collapse Hydration &amp; Nutrition Planner" title="Collapse">▾</button>' +
           '<div id="at-side-hydration-content"></div>' +
+        '</div>' +        '</div>' +
+      // Hydration & Nutrition side panel (user request): dedicated panel
+      // for the meal planner, registered under 'hydration-and-nutrition'
+      // id. Opens from the hero tool cluster button.
+      '<div class="at-side-panel at-side-hydration" id="at-side-hydration-panel" style="display:none;">' +
+        '<div class="at-side-head">' +
+          '<div class="at-side-title"><span class="emoji">🍱</span> Meal Planner</div>' +
+        '</div>' +
+        '<div class="at-side-card at-side-collapsible" id="at-side-hydration-content" style="padding:12px;">' +
+          '<p class="at-empty-state" data-i18n="widget.hydration.emptyState">No trip planned yet. Add a trip and set carry capacities to see the meal planner.</p>' +
         '</div>' +
       '</div>' +
-    '</aside>' +
+      '</aside>' +
     '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
   '</div>' +
   '</div>';
@@ -11392,7 +11406,8 @@ function atWireHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var tools = [
     { id: 'sc-gear', panel: 'gear-checklist', panelId: 'at-side-gear-panel' },
-    { id: 'sc-journal', panel: 'journal', panelId: 'at-side-journal-panel' }
+    { id: 'sc-journal', panel: 'journal', panelId: 'at-side-journal-panel' },
+    { id: 'sc-hydration', panel: 'hydration-and-nutrition', panelId: 'at-side-hydration-panel' }
   ];
   for (var i = 0; i < tools.length; i++) {
     (function (cfg) {
