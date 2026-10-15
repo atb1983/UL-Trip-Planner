@@ -326,7 +326,8 @@
       'widgets': 'assets/svg/plugins/widget.svg',
       'trip-history': 'assets/svg/plugins/history.svg',
       'tips': 'assets/svg/plugins/travel tips.svg',
-      'TipsFull': 'assets/svg/plugins/travel tips.svg'
+      'TipsFull': 'assets/svg/plugins/travel tips.svg',
+      'advice': 'assets/svg/plugins/travel tips.svg'
     };
     window.__PANEL_ICON_SVG = PANEL_ICON_SVG;
     window.__renderPanelIcon = function (id, fallback) {

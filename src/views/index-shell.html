@@ -441,6 +441,11 @@
        hazard downgrade was dead. Must boot before ActiveTripView scores
        and the Insights/Timeline widgets grade hazards. -->
   <script type="module" src="/js/services/WeatherHazards.mjs"></script>
+  <!-- TripAdviceCatalog (TripAdviceCatalog.mjs) — local, offline-first advice
+       catalog and rule engine (pickAdviceForTrip / resolveAdviceContext).
+       Loaded as its own ESM instance so it sets window.TripAdviceCatalog
+       before the AdvicePanel classic include tries to read it at runtime. -->
+  <script type="module" src="/js/services/TripAdviceCatalog.mjs"></script>
   <!-- EffortGrade (EffortGrade.mjs) — the ONE "how hard is this trip?"
        resolver (activity → walk low / hike mod / run+cycle high; `custom`
        reads customIntensity; a bare draft reads the `intensity` mirror). Its
@@ -1860,6 +1865,7 @@
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
   <?!= include('src/panels/HydrationAndNutritionTrackerPanel.mjs'); ?>
+  <?!= include('src/panels/AdvicePanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
@@ -1879,6 +1885,7 @@
         // resolves here rather than through the WidgetRegistry FullWidget
         // bridge (which would mount the tracker, not the planner).
         if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition', window.HydrationAndNutritionTrackerPanel);
+        if (window.AdvicePanel) window.globalRightInspector.registerPanel('advice', window.AdvicePanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);

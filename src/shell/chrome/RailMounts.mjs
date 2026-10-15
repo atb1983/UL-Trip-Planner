@@ -359,7 +359,7 @@ const DEPLOYED_TABS = [
   // through the shell's WidgetRegistry FullWidget bridge. That bridge is the
   // half of D17 this depends on: the Active Trip's copy of `globalShowPanel`
   // had no bridge, so even a listed tab could not have opened.
-  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },
+  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },  { id: 'advice',        icon: '💡', label: 'Trip Advice' },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -396,7 +396,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'advice'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.
@@ -516,7 +516,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition'];
+const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'advice'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -532,7 +532,7 @@ const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celest
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'advice'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no

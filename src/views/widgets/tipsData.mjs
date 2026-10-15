@@ -179,7 +179,34 @@ export const TIPS = [
     title: 'Fuel on the move',
     body: 'Pack salty and sweet snacks and eat before you are hungry — trail energy is a marathon, not a sprint.',
     when: function () { return true; }
-  }
+  },
+  { emoji: '📏', title: 'Structure the Long Day', body: 'For 20+ km days, split the route into segments with planned regroup points, and know your bail-out trails before the halfway mark.',
+    when: function (c) { return typeof c.distance === 'number' && c.distance >= 20; } },
+  { emoji: '⚖️', title: 'Question the Heavy Pack', body: 'A heavy pack drains energy fast. Re-weigh the maybe-items and drop anything you did not use on the last trip.',
+    when: function (c) { return typeof c.packWeight === 'number' && c.packWeight >= 14; } },
+  { emoji: '🐕', title: 'Dog on Trail', body: 'Carry extra water and a collapsible bowl, check paw pads at every rest, and leash up near livestock and blind corners.',
+    when: function (c) { return c.dogComing === true; } },
+  { emoji: '🧍', title: 'Hiking Solo', body: 'Share your plan with a contact, check in at trailheads, and consider a satellite messenger beyond cell coverage.',
+    when: function (c) { return c.crew === 'solo'; } },
+  { emoji: '🏃', title: 'High-Intensity Pacing', body: 'At high intensity, eat every 45–60 minutes and recover on descents — pushing every uphill burns the day fuel early.',
+    when: function (c) { return c.intensity === 'high'; } },
+  { emoji: '🧦', title: 'Beat blisters before they start',
+    body: 'Liner socks under wool socks, trimmed toenails, and tape the first hot spot the moment you feel it.',
+    when: function () { return true; } },
+  // ── Live-condition tips (from the hydrated weather result) ─────────
+  // The `when(ctx)` predicate reads the same fields that
+  // `resolveTripContext()` in `TrailTipsWidget.mjs` sets, so both
+  // surfaces stay in sync.
+  { emoji: '🥵', title: 'Hot Day Protocol', body: 'On 28 °C+ days carry an extra litre of water, wet a bandana at every stream, and rest in shade during the hottest hours.',
+    when: function (c) { return typeof c.tempC === 'number' && c.tempC > 28; } },
+  { emoji: '🧊', title: 'Cold Snap Ready', body: 'Below 5 °C, insulate your water bottle, pack a warm hat and gloves, and eat before bed — staying warm overnight starts with fuel.',
+    when: function (c) { return typeof c.tempC === 'number' && c.tempC < 5; } },
+  { emoji: '💨', title: 'Strong Wind Advisory', body: 'Wind speeds above 25 km/h expected. Secure loose gear, face tent door away from wind, and consider postponing exposed ridge traverses.',
+    when: function (c) { return typeof c.windSpeed === 'number' && c.windSpeed > 25; } },
+  { emoji: '☔', title: 'Rain Prep', body: 'Pack a pack cover and keep critical items in dry bags. If sustained rain is forecast, add a rain jacket and avoid camp set-up in low-lying areas.',
+    when: function (c) { return c.hasRain === true; } },
+  { emoji: '🧴', title: 'Extra SPF', body: 'UV index above 7 requires SPF 50+ sunscreen every 2 hours, lip balm with SPF, and UV-protective clothing — especially at high elevation.',
+    when: function (c) { return typeof c.uvIndex === 'number' && c.uvIndex > 7; } }
 ];
 
 function _isPluginEnabled(id) {
@@ -205,8 +232,28 @@ export function resolveTipsContext() {
     hasHome: false,
     hasWeatherKey: false,
     inactiveExtensions: [],
-    isPluginOff: function (id) { return !_isPluginEnabled(id); }
+    isPluginOff: function (id) { return !_isPluginEnabled(id); },
+    // Trip context fields (added so when() predicates for weather/activity tips work)
+    hasTrip: false,
+    activity: null,
+    isOvernight: false,
+    durationDays: 0,
+    intensity: null,
+    crew: null,
+    phase: 'pre-deploy',
+    distance: 0,
+    packWeight: 0,
+    startDate: null,
+    season: null,
+    tempC: null,
+    windSpeed: null,
+    hasRain: false,
+    precipIntensity: null,
+    uvIndex: null,
+    dogComing: false,
+    sleepMode: null
   };
+  // ... existing plugin/config resolution ...
   try {
     if (typeof window.globalGetUserTier === 'function') {
       var t = window.globalGetUserTier();
@@ -239,6 +286,61 @@ export function resolveTipsContext() {
       ctx.inactiveExtensions.push(p);
     }
   } catch (_) {}
+
+  // Trip context — reads defensively from the same seams as TrailTipsWidget
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      ctx.phase = window.atDeriveTripState();
+      ctx.hasTrip = ctx.phase !== 'pre-deploy' && ctx.phase !== 'planning';
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function' && window.localStorage) {
+      var raw = window.localStorage.getItem(window.tdDraftKey());
+      if (raw) {
+        var d = JSON.parse(raw) || {};
+        ctx.hasTrip = true;
+        ctx.activity = (d.activity || '').toString().toLowerCase();
+        ctx.durationDays = Number(d.durationDays) || 0;
+        ctx.isOvernight = ctx.durationDays >= 1;
+        ctx.intensity = d.intensity || null;
+        ctx.crew = d.crew || null;
+        ctx.distance = Number(d.distance) || 0;
+        ctx.packWeight = Number(d.packWeight) || 0;
+        ctx.startDate = d.startDate || null;
+        ctx.dogComing = (d.dogComing === true || d.dogComing === 'true');
+        if (d.sleepMode !== undefined && d.sleepMode !== null) ctx.sleepMode = Number(d.sleepMode);
+        if (ctx.startDate) {
+          var m = new Date(ctx.startDate).getMonth();
+          if (!isNaN(m)) {
+            ctx.season = (m >= 2 && m <= 4) ? 'spring'
+              : (m >= 5 && m <= 7) ? 'summer'
+                : (m >= 8 && m <= 10) ? 'fall' : 'winter';
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && typeof window.lastApiResult === 'object') {
+      var wx = window.lastApiResult.weather;
+      if (wx && wx.current) {
+        if (typeof wx.current.temp === 'number') ctx.tempC = wx.current.temp;
+        if (typeof wx.current.wind_speed === 'number') ctx.windSpeed = wx.current.wind_speed;
+        ctx.hasRain = (wx.current.weather && wx.current.weather[0] && wx.current.weather[0].main === 'Rain') || (wx.current.rain ? true : false);
+        if (wx.current.rain && typeof wx.current.rain['1h'] === 'number') {
+          ctx.precipIntensity = wx.current.rain['1h'];
+        }
+        if (typeof wx.current.uvi === 'number') ctx.uvIndex = wx.current.uvi;
+      }
+      var mp = window.lastApiResult.missionParams;
+      if (mp && typeof mp === 'object') {
+        if (mp.dogComing !== undefined) ctx.dogComing = (mp.dogComing === true || mp.dogComing === 'true');
+        if (mp.sleepMode !== undefined && mp.sleepMode !== null) ctx.sleepMode = Number(mp.sleepMode);
+      }
+    }
+  } catch (_) {}
+
   return ctx;
 }
 
