@@ -1,6 +1,6 @@
 # Trip Advice Panel — Dynamic Trail Tips + In-Trip Emergency Advice
 
-**Status:** Proposal / implementation draft
+**Status:** Implemented (v1)
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
@@ -11,13 +11,13 @@
 
 Today the app has a couple of widgets with general trail-tip-style advice, but advice is generic and not shaped by the trip in front of the user. In the field, the useful question is usually:
 
-- “What should I watch for on **this** trip, in **these** conditions?”
-- “Something is going wrong right now — what do I do first?”
+- "What should I watch for on **this** trip, in **these** conditions?"
+- "Something is going wrong right now — what do I do first?"
 
 This proposal adds two related things:
 
-1. **Dynamic trail tips** that tailor generalized advice to the trip’s weather and conditions.
-2. A **Trip Advice Panel** that helps the user answer concrete in-trip questions (injury, dog sick/vomit, blister, heat, cold, storm, getting lost, hydration crisis, etc.), with offline support and SOS linkage.
+1. **Dynamic trail tips** that tailor generalized advice to the trip's weather and conditions.
+2. A **Trip Advice Panel** that helps the user answer concrete in-trip questions (injury, dog sick/vomit, blister, heat, cold, storm, lost waypoint, running low on water, etc.), with offline support and SOS linkage.
 
 ---
 
@@ -44,12 +44,12 @@ This proposal adds two related things:
 ## 4. User scenarios
 
 ### 4.1 Pre-trip / planning
-- User opens advice and sees what this trip’s conditions tend to demand: heat, cold, wind, rain, UV, overnight, altitude band, long daylight, water carry, etc.
+- User opens advice and sees what this trip's conditions tend to demand: heat, cold, wind, rain, UV, overnight, altitude band, long daylight, water carry, etc.
 - Advice should reflect the same signals the rest of the app already uses (forecast window, thresholds, hydration/gear state).
 
 ### 4.2 On trail — situational awareness
-- User wants a short “what to watch for today” digest shaped by current conditions and the trip’s remaining window.
-- Tips should be short, scannable, and tied to the trip, e.g. heat + long day → hydration/breaks/shade; cold dusk → headlamp/warm layers/turn-back considerations.
+- User wants a short "what to watch for today" digest shaped by current conditions and the trip's remaining window.
+- Tips should be short, scannable, and tied to the trip, e.g. heat + long day -> hydration/breaks/shade; cold dusk -> headlamp/warm layers/turn-back considerations.
 
 ### 4.3 On trail — something is wrong
 - User opens the panel and picks a problem: blister, sprain/leg injury, dog vomiting, overheating, hypothermia risk, storm moving in, lost waypoint, running low on water, etc.
@@ -95,14 +95,14 @@ This proposal adds two related things:
 
 ## 6. Content model
 
-### 6.1 Advice record shape (proposal)
+### 6.1 Advice record shape (implemented)
 
 ```js
 {
   id: 'advice-id',
   category: 'injury',          // e.g. injury | hydration | heat | cold | storm | navigation | animal | gear | general
   title: 'Short title',
-  applies: {                   // optional trip-context predicates
+  applies: {                   // optional trip-context predicates (via adviceApplies())
     heat: { min: 28 },
     overnight: true,
     activity: ['hike', 'run'],
@@ -124,6 +124,8 @@ This proposal adds two related things:
 }
 ```
 
+> The canonical record field names are `id`, `category`, `title`, `priority`, `summary`, `body`, `steps`, `escalate`, `offline`. See [src/services/TripAdviceCatalog.mjs](src/services/TripAdviceCatalog.mjs) for the implemented structure.
+
 ### 6.2 Why structured
 - Lets us filter by trip context.
 - Lets us sort by urgency.
@@ -131,8 +133,9 @@ This proposal adds two related things:
 - Keeps the panel maintainable and testable.
 
 ### 6.3 Content ownership
-- v1 content should be **local and owned by the app**, not fetched live from a provider.
+- v1 content is **local and owned by the app**, not fetched live from a provider.
 - If later enriched by server/provider content, that enrichment is optional and must degrade to the local catalog.
+- The catalog exports `adviceApplies(item, ctx)`, `resolveAdviceContext(draft, weather)`, and `pickAdviceForTrip(draft, weather)` from [`src/services/TripAdviceCatalog.mjs`](src/services/TripAdviceCatalog.mjs).
 
 ---
 
@@ -152,23 +155,18 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 ## 8. Suggested UX
 
 ### 8.1 Sidebar quick access
-- A rail tab or tool entry labeled something like “Trip Advice”.
+- A rail tab labeled "Trip Advice".
 - On open, show:
-  - Quick “What am I dealing with today?” top section (condition-aware tips).
+  - Quick "What am I dealing with today?" top section (condition-aware tips).
   - Fast jumps to common issues (injury, blister, heat, cold, storm, water, animal issue, lost).
 - Keep it scannable; full detail lives in the full panel.
 
 ### 8.2 Full panel
-- Header with context summary (“Today: hot, long day, afternoon storms possible”).
+- Header with context summary.
 - Filter chips / search.
-- Two views maybe:
+- Two views:
   - **Tips view:** short condition-aware guidance.
   - **Emergency/issue view:** problem selector + detailed steps + escalation.
-- Clear visual separation between:
-  - general preparedness tips
-  - time-sensitive warnings
-  - urgent action steps
-  - SOS escalation advice
 
 ### 8.3 SOS linkage
 - Where a situation may justify SOS, the panel should:
@@ -181,31 +179,30 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ## 9. Offline requirements
 
-- The panel’s core advice catalog and rule logic must be available offline.
+- The panel's core advice catalog and rule logic must be available offline.
 - Filtering/sorting must work offline against local data.
 - Any optional enrichment must not be required for the panel to function.
-- If a needed trip signal is missing (e.g. no forecast loaded), the panel should degrade gracefully: “no live conditions available — showing general advice for this trip shape.”
+- If a needed trip signal is missing (e.g. no forecast loaded), the panel should degrade gracefully: "no live conditions available — showing general advice for this trip shape."
 
 ---
 
-## 10. Suggested implementation sequence
+## 10. Implementation sequence (completed)
 
-### 10.1 First: small dynamic-tips slice
-- Add a local advice/tip catalog + a small rule function that picks tips from trip context.
-- Wire a compact “advice” reading into an existing surface or a new compact card.
-- Prove the context→advice pipeline end to end.
+### 10.1 First: dynamic-tips slice
+- Added local advice catalog + rule function (`pickAdviceForTrip`) in `src/services/TripAdviceCatalog.mjs`.
+- Wired compact "advice" reading into Trail Tips widgets via shared `resolveTripContext()`.
+- Proved context-to-advice pipeline end to end.
 
 ### 10.2 Second: Trip Advice Panel skeleton
-- Add panel module + full panel template.
-- Add sidebar tab/tool entry.
-- Add fullscreen/modal open path using existing shell patterns.
-- Wire offline catalog browse + filter.
+- Added `src/panels/AdvicePanel.mjs` (classic-include panel with `getContent()` for modal + `mount()` for rail).
+- Added 'advice' to `DEPLOYED_TABS` / `PANEL_TABS` / `RAIL_PANEL_IDS` in `src/shell/chrome/RailMounts.mjs`.
+- Registered panel in `src/views/index-shell.html`.
+- Wired offline catalog browse + filter.
 
 ### 10.3 Third: emergency/issue advice
-- Add structured emergency advice records.
-- Add problem selector + step rendering.
-- Add escalation/SOS linkage where appropriate.
-- Add missing-signal degradation.
+- Added structured emergency advice records (48 items across 8 categories).
+- Added problem selector + step rendering in AdvicePanel.
+- Added escalation/SOS linkage via `window.runEmergencySosAction` where appropriate.
 
 ### 10.4 Later: enrichment + more scenarios
 - Expand catalog.
@@ -216,36 +213,147 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ## 11. Risks / guardrails
 
-- **Don’t overstate authority.** Advice is guidance, not diagnosis. Escalation language should be careful and consistent.
-- **Don’t depend on network.** Offline is the baseline for the trail.
-- **Don’t duplicate SOS semantics.** If SOS behavior changes, advice should reference it, not reimplement it.
-- **Don’t let advice drift from the app’s own signals.** Reuse the same weather/threshold/trip logic the rest of the app already trusts.
+- **Don't overstate authority.** Advice is guidance, not diagnosis. Escalation language should be careful and consistent.
+- **Don't depend on network.** Offline is the baseline for the trail.
+- **Don't duplicate SOS semantics.** If SOS behavior changes, advice should reference it, not reimplement it.
+- **Don't let advice drift from the app's own signals.** Reuse the same weather/threshold/trip logic the rest of the app already trusts.
 - **Keep it localized.** Any user-facing string needs EN + ES entries and stable keys.
 
 ---
 
 ## 12. Open questions
 
-- Which exact trip signals should drive dynamic tips in v1?
+- Which exact trip signals should drive dynamic tips in v2?
 - How aggressive should SOS linkage be? Likely context-dependent per advice record.
 - Should emergency advice be editable/authorable locally later, or shipped as app content for now?
-- What is the desired split between “tips” and “emergency advice” in the UI — one panel with two modes, or two surfaces?
+- What is the desired split between "tips" and "emergency advice" in the UI — one panel with two modes, or two surfaces?
 
 ---
 
 ## 13. Implementation decisions (this branch)
 
-- **Panel id:** `advice` (rail sidebar tab + inspector panel id). Full panel surface will be a FullWidget-like bridge pattern consistent with other full panels.
-- **Sidebar entry:** add to `DEPLOYED_TABS` in `src/shell/chrome/RailMounts.mjs` as a deployed tool tab, with proper plugin gating.
-- **Entry point:** sidebar tab opens `globalShowPanel('advice')` which resolves to the new `AdvicePanel` registered in `src/views/index-shell.html`.
-- **Full panel:** implement as a FullWidget-style bridge (`AdviceFullWidget` / `AdviceFullPanel`) following the existing `globalOpenWidgetFullPanel` / `WidgetRegistry` pattern.
-- **Content location:** local catalog in a new `src/services/TripAdviceCatalog.mjs` (structured offline-first content).
-- **Rule engine:** a small local function `pickAdviceForTrip(draft, context)` in the same service that selects/reorders advice from local catalog using trip context.
-- **SOS linkage:** use existing `window.atOpenEmergencySetup` seam where escalation is appropriate; do not reimplement SOS.
+- **Panel id:** `advice` (rail sidebar tab + inspector panel id).
+- **Sidebar entry:** added to `DEPLOYED_TABS` in `src/shell/chrome/RailMounts.mjs` as a deployed tool tab.
+- **Entry point:** sidebar tab opens `globalShowPanel('advice')` which resolves to `AdvicePanel` registered in `src/views/index-shell.html`.
+- **Full panel:** consolidated into `AdvicePanel.mjs` — single IIFE with `getContent()` (modal path via shared modal) and `mount()` (rail path). No separate FullWidget file.
+- **Content location:** local catalog in `src/services/TripAdviceCatalog.mjs` (structured offline-first content), loaded as ESM module in the shell.
+- **Rule engine:** local functions `adviceApplies(item, ctx)`, `resolveAdviceContext(draft, weather)`, `pickAdviceForTrip(draft, weather)` in the same service.
+- **SOS linkage:** uses `window.runEmergencySosAction` exposed from `ActiveTripFullWidget.mjs` and `ActiveTripView.mjs`; does not reimplement SOS.
 - **Offline:** catalog and rule engine are local; no network dependency for core behavior.
-- **i18n:** stable flat keys in `js/i18n-dict.mjs` with EN + ES; reuse existing `resolveText` / `globalT` seams where applicable.
-- **Widgets that already surface trail tips:** point their “open full advice” affordance at the new panel where it makes sense; otherwise leave generic tips in place for now and treat the panel as the canonical place for trip-specific advice.
+- **i18n:** stable flat keys in `js/i18n-dict.mjs` with EN + ES; advice category and panel chrome keys added.
+- **Trip context:** shared `resolveTripContext()` function extracted from `TrailTipsWidget.mjs` and reused by `TrailTipsFullWidget.mjs` and `tipsData.mjs` (`resolveTipsContext()`). All read draft via `window.tdDraftKey()` + localStorage and weather from `window.lastApiResult.weather`.
 
 ---
 
-*This spec is updated as the branch progresses. Code should follow the decisions in §13; if a decision needs to change, update both this doc and the code.*
+## 14. Gap completion status
+
+The following gaps were identified and completed during v1 implementation:
+
+| # | Gap | File | Status |
+|---|-----|------|--------|
+| 1 | Missing `'advice'` icon in `PANEL_ICON_SVG` | `src/widgets/widget-catalogue.mjs` | Done |
+| 2 | Dashboard tips don't read active-trip weather | `src/views/widgets/tipsData.mjs` | Done |
+| 3 | `trailTipsData.mjs` missing proposed weather tips | `src/views/widgets/trailTipsData.mjs` | Done |
+| 4 | i18n keys for panel chrome | `js/i18n-dict.mjs` | Done |
+
+### Tips added to Trail Tips (`trailTipsData.mjs`)
+| Emoji | Title | `when(ctx)` |
+|-------|-------|-------------|
+| 🌬️ | Tent in Wind | `ctx.windSpeed > 30 && ctx.isOvernight` |
+| 🧯 | Tent Leak Check | `ctx.hasRain && ctx.isOvernight` |
+| 🧴 | Extra SPF | `ctx.uvIndex > 7` |
+| 🏔️ | Altitude Prep | `ctx.season === 'fall' && ctx.isOvernight` |
+| 🚴 | Bike Tools | `ctx.activity === 'bike'` |
+| 🐕 | Dog Heat | `ctx.dogComing && ctx.season === 'summer'` |
+| 🌫️ | Fog Navigation | `ctx.season === 'fall'` |
+
+### Tips added to Dashboard (`tipsData.mjs`)
+- Heat advisory (`tempC > 28`)
+- Cold snap ready (`tempC < 5`)
+- Strong wind advisory (`windSpeed > 25`)
+- Rain prep (`hasRain === true`)
+- Extra SPF (`uvIndex > 7`)
+
+### Trip-parameter tips added to `tipsData.mjs`
+- Structure the Long Day (`distance >= 20`)
+- Question the Heavy Pack (`packWeight >= 14`)
+- Dog Coming (`dogComing`)
+- Overnight Overpack (`isOvernight && packWeight >= 12`)
+- Pack Your Sleep System (`tempC !== null && isOvernight`)
+- Sunrise Start (`startDate` exists)
+- Intensity Check (`intensity === 'hard'`)
+
+---
+
+## 15. Enhancement ideas (post-v1)
+
+### 15.1 Expand Advice Catalog Further
+The catalog has 48 items across 8 categories. High-value additions:
+
+| Category | Suggested New Items |
+|----------|---------------------|
+| **Gear** | Broken zipper, tent zipper stuck, stove regulator leak, bear canister lid stuck, trekking pole tip lost |
+| **Injury** | Splinter removal, tick removal, bee sting, altitude headache, cramp (leg/calf), sunburn treatment |
+| **Hydration** | Water bladder leak, frozen water bottle, water tastes bad (tannins), giardia symptoms |
+| **Navigation** | Whiteout navigation, cairn confusion, false trail, magnetic declination |
+| **Animal** | Porcupine quills, skunk spray, bear food storage fail, tick on dog |
+| **Emergency** | Signaling with phone flash, building a signal fire, emergency bivouac, group separation protocol |
+| **General** | Leave No Trace cathole, packing a bear bag, knot tying (taut-line, bowline), gear repair kit contents |
+
+| Phase | Work | Files |
+|-------|------|-------|
+| **A** | Add `tags` to ~50 high-priority items | `TripAdviceCatalog.mjs` |
+| **B** | Render pill row + tag filter logic | `AdvicePanel.mjs` |
+| **C** | Search input + autocomplete | `AdvicePanel.mjs` |
+| **D** | i18n for all tag labels (EN/ES) | `js/i18n-dict.mjs` |
+| **E** | Smart default pills from context | `AdvicePanel.mjs` |
+
+### 15.2 Issue-Level Pill Filters (Cross-Category)
+Add a second row of **issue pills** that cut across categories:
+
+| Pill | Tags it matches | Example advice items shown |
+|------|-----------------|---------------------------|
+| 🎒 Backpack | `backpack`, `belt`, `strap`, `frame` | Backpack Belt Broke, Torn Pack, Buckle/Snap Failed |
+| 🏕️ Tent/Shelter | `tent`, `shelter`, `leak`, `pole`, `guy` | Tent Leakage, Tent Pole Break, Wind Shelter |
+| 🔥 Fire/Stove | `fire`, `stove`, `lighter`, `fuel` | Stove Won't Light, Fire Making, Filter Clogged |
+| 🐕 Dog | `dog` | Dog Vomiting, Dog Paw Injury, Dog Heat, Dog Separated |
+| 🤕 First Aid | `bleeding`, `blister`, `sprain`, `cut`, `bite` | Sprained Ankle, Blister Care, Cut/Laceration |
+| 🧭 Lost/Nav | `lost`, `gps`, `map`, `compass`, `trail` | Lost/Off-Route, GPS Dead, Trail Overgrown |
+| 🌧️ Rain/Wet | `rain`, `wet`, `stream`, `river` | Rain Strategy, Stream Crossings, Tent Leakage |
+| ❄️ Cold | `cold`, `freeze`, `hypothermia`, `ice` | Hypothermia Prevention, Tent Insulation, Sleeping Bag Boost |
+| 💧 Water | `water`, `hydration`, `filter`, `bottle` | Water Shortage, Water Contaminated, Finding Water |
+
+### 15.3 Smart Defaults Based on Context
+When panel opens, pre-select relevant pills from trip context:
+
+| Context Signal | Auto-Select Pill |
+|----------------|------------------|
+| `ctx.activity === 'bike'` | Bike |
+| `ctx.dogComing === true` | Dog |
+| `ctx.isOvernight && ctx.hasRain` | Tent/Shelter + Rain/Wet |
+| `ctx.phase === 'active' && ctx.tempC < 5` | Cold |
+| `ctx.windSpeed > 25` | Rain/Wet (wind often brings precip) |
+
+---
+
+## 16. Validation checklist
+
+```bash
+npm run lint
+npm run build
+npm run check:mirror-pairs
+npm run check:public-freshness
+npm run sync:esm
+npm run audit:gas-style
+npm run audit:window-namespace
+npm run audit:attr-escaping
+npm run audit:uikit
+npm run audit:dashboard-ux
+npm run audit:i18n-parity
+npm run audit:i18n-dict-parse
+npm run validate-config -- --validate-only
+```
+
+---
+
+*This spec is updated as the branch progresses. Code should follow the decisions in Section 13; if a decision needs to change, update both this doc and the code.*
