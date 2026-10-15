@@ -562,7 +562,7 @@ async function runTests() {
     // User request (2026-08): Trip Insights & Warnings is gated by the
     // `insights` plugin toggle — when the plugin is disabled the widget
     // slot clears (WidgetRegistry._pluginUnavailable gate) and the AT-25
-    // inspector panel + Smart Insights rail tab hide. Safety-critical
+    // inspector panel hides. Safety-critical
     // advice notifications (tacticAdvice/crewMismatch) moved to the
     // always-on system plugin so they keep firing.
     var store = { 'plugin_insights': 'false' };

@@ -3556,9 +3556,10 @@ async function runTests() {
     // plus the pinned footer (Preferences) — in that order. The expected set
     // is stated once, as the ordered id list, so it pins the order AND the
     // count without a magic number that rots the next time a tab is added.
-    // The list includes Smart Insights and Trip Advice: both are declared
-    // `mode: 'deployed'` surfaces in fixtures/plugin-surfaces.json5 and both
-    // are painted here, so their absence would be the bug.
+    // Trip Advice is the declared `mode: 'deployed'` toolbar surface in
+    // fixtures/plugin-surfaces.json5 that the rail must paint, so its absence
+    // here would be the bug. (Smart Insights was the second; its tab and its
+    // fixture declaration were both removed — user request.)
     const expectedDeployedIds = [
       'briefing',                    // journey
       'active',
@@ -3568,7 +3569,6 @@ async function runTests() {
       'journal',
       'pitch',
       'map',
-      'insights',
       'advice',
       'preferences',                 // pinned footer
     ];
@@ -4527,17 +4527,14 @@ async function runTests() {
     const deployedTabs = sbDeployed.buildDeployedTabs();
     // The ⋯ trigger's read-only list for the deployed sidebar. Every id here is
     // a declared `mode: 'deployed'` surface in fixtures/plugin-surfaces.json5
-    // (or an app-owned core tab), and `insights` renders now because D17 gave
-    // the shell's globalShowPanel the WidgetRegistry bridge the tab needs to
-    // resolve — the AT's copy had no bridge, so even a listed tab could not have
-    // opened. See src/shell/deployed-rail-declared-tabs.tests.js, which reads
-    // the fixture and fails on the NEXT unrendered declaration, and which also
-    // asserts every id below lands in a section `renderRail` actually paints.
+    // (or an app-owned core tab). See src/shell/deployed-rail-declared-tabs.tests.js,
+    // which reads the fixture and fails on the NEXT unrendered declaration, and
+    // which also asserts every id below lands in a section `renderRail` paints.
     //
     // Order is DEPLOYED_TABS order (the middle list) + the pinned footer.
     const expectedDeployedTabIds = [
       'briefing', 'gear-checklist', 'hydration-and-nutrition', 'active', 'journal',
-      'pitch', 'map', 'insights', 'advice', 'summary', 'preferences',
+      'pitch', 'map', 'advice', 'summary', 'preferences',
     ];
     t.assert(Array.isArray(deployedTabs) && deployedTabs.length === expectedDeployedTabIds.length,
       `buildDeployedTabs returns the ${expectedDeployedTabIds.length} Active Trip sidebar tabs `

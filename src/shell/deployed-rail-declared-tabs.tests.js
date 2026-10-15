@@ -1,14 +1,20 @@
 /**
  * deployed-rail-declared-tabs.tests.js — audit D16, PR-SEP-11.
  *
- * The `insights` plugin declares
+ * The founding case: the `insights` plugin declared
  * `{ mode: 'deployed', tab: 'insights', label: 'Smart Insights' }` in
- * fixtures/plugin-surfaces.json5. That declaration was DEAD: the dynamic rail
- * skips every surface whose mode is not `dashboard` (`RailMounts.mjs:215`), so a
- * `deployed` surface is rendered only if it is ALSO listed in the hardcoded
- * `DEPLOYED_TABS` — and `pitch` is, while `insights` was not. The plugin had an
- * icon defined for the tab, and its panel rendered fine; the only thing missing
- * was the list entry.
+ * fixtures/plugin-surfaces.json5, and that declaration was DEAD — the dynamic
+ * rail skips every surface whose mode is not `dashboard` (`RailMounts.mjs:215`),
+ * so a `deployed` surface is rendered only if it is ALSO listed in the hardcoded
+ * `DEPLOYED_TABS`, and `pitch` was while `insights` was not. The plugin had an
+ * icon defined for the tab and a panel that rendered fine; the only thing
+ * missing was the list entry.
+ *
+ * That case was later resolved the OTHER way (user request): the Smart Insights
+ * tab was removed from the rail and its fixture declaration was removed with it,
+ * so no dead claim is left behind. The checks below are unchanged — they enforce
+ * the general rule the case demonstrates: a `deployed` declaration and a
+ * `DEPLOYED_TABS` entry are ONE decision, never two.
  *
  * So this is not a one-line omission. It is a SECOND list that has to agree with
  * the fixture, with nothing checking that it does — which is why the plugin
@@ -203,10 +209,10 @@ test('every deployed rail tab lands in a painted section (no orphan tab)', () =>
 });
 
 test('a plugin-gated deployed tab is gated by the rail, not shown unconditionally', () => {
-  // `insights` is a plugin whose own fixture comment says its surfaces are
-  // gated ("when the plugin is disabled the widget slot clears and the AT
-  // inspector panel hides"). A rail entry with no plugin mapping would render a
-  // tab claiming a surface its owner has withdrawn.
+  // A plugin-owned surface is gated by its owner: the `insights` fixture comment
+  // says its surfaces are gated ("when the plugin is disabled the widget slot
+  // clears and the AT inspector panel hides"). A rail entry with no plugin
+  // mapping would render a tab claiming a surface its owner has withdrawn.
   const fn = /function _deployedTabPluginId\(tabId\) \{([\s\S]*?)\n\}/.exec(RAIL);
   assert.ok(fn, '_deployedTabPluginId is gone from RailMounts');
   const mapped = [...fn[1].matchAll(/tabId\s*===\s*'([^']+)'\s*\)\s*return\s*'([^']+)'/g)]

@@ -310,7 +310,7 @@ const DEPLOYED_PINNED_TOP = [];
 //   Journey (DEPLOYED_PRIMARY_TAB_IDS): Briefing, Active, Summary
 //   Tools   (DEPLOYED_TOOL_TAB_IDS):    Gear Pack, Hydration & Nutrition,
 //                                       Journal, Pitch Guide, Map,
-//                                       Smart Insights, Trip Advice
+//                                       Trip Advice
 //   Bottom pinned:                      Preferences
 // INVARIANT: every id below MUST appear in exactly one of those two section
 // lists. `renderRail` splits the visible list by membership, so an id in
@@ -355,21 +355,19 @@ const DEPLOYED_TABS = [
   // dedicated globalOpenActiveTripMap seam (see _deployedOpenTool below) so
   // it opens as a full panel overlay instead of the AT side inspector.
   { id: 'map',             icon: '🗺️', label: 'Map'                  },
-  // Smart Insights — the `insights` plugin declares
-  // `{ mode: 'deployed', tab: 'insights', label: 'Smart Insights' }` in
-  // fixtures/plugin-surfaces.json5, and that declaration used to be DEAD: the
-  // dynamic rail skips every surface whose mode is not 'dashboard' (`:215`),
-  // so a 'deployed' surface is rendered only if it is ALSO listed here — and
-  // `pitch` is (see its comment above), `insights` was not. The plugin had an
-  // icon defined for the tab (`:281`) and a panel that renders fine
-  // (`InsightsFullWidget` registers with WidgetRegistry), so the only thing
-  // missing was the list entry.
+  // Smart Insights is NOT here: the tab was removed (user request). It had been
+  // re-listed to fix D16/D17 — and the `insights` plugin's fixture declaration
+  // `{ mode: 'deployed', tab: 'insights', label: 'Smart Insights' }` was removed
+  // with it. That pairing is deliberate: the dynamic rail skips every non-
+  // dashboard surface, so a `deployed` declaration is only ever rendered via
+  // this list. Leaving the declaration behind while dropping the entry is
+  // exactly the dead claim D16 was filed about, and
+  // deployed-rail-declared-tabs.tests.js fails on a declared-but-unrendered tab
+  // rather than letting it ship again.
   //
-  // It routes through `globalShowPanel('insights')` below, which resolves
-  // through the shell's WidgetRegistry FullWidget bridge. That bridge is the
-  // half of D17 this depends on: the Active Trip's copy of `globalShowPanel`
-  // had no bridge, so even a listed tab could not have opened.
-  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },
+  // The plugin itself is unchanged: its widget slot, its AT-25 inspector panel
+  // and the Trip Score it owns all stay, and the panel remains reachable through
+  // globalShowPanel('insights') (the WidgetRegistry FullWidget bridge).
   // Trip Advice → the `tips` plugin's deployed surface (`{ mode: 'deployed',
   // tab: 'advice', label: 'Trip Advice' }` in fixtures/plugin-surfaces.json5).
   // Gated by `_deployedTabPluginId` below: with Travel Tips switched off the
@@ -412,7 +410,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'insights', 'advice'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'advice'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.
@@ -463,12 +461,6 @@ function _deployedTabPluginId(tabId) {
   // the widget slots: the plugin off means the water/food estimate is gone, so
   // the planner has nothing to plan against.
   if (tabId === 'hydration-and-nutrition') return 'weather';
-  // Smart Insights belongs to the `insights` plugin, and the fixture is
-  // explicit that its surfaces are plugin-gated ("when the plugin is disabled
-  // the widget slot clears and the AT inspector panel hides"). Without this the
-  // tab would render even with the plugin switched off — the tab claiming a
-  // surface its own owner has withdrawn.
-  if (tabId === 'insights') return 'insights';
   // Trip Advice belongs to the `tips` plugin, whose deployed sidebar surface
   // declares it in fixtures/plugin-surfaces.json5. Same rule as every other
   // plugin-gated tool tab: the plugin off means the tab is not rendered.

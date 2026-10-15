@@ -703,9 +703,13 @@
     isCard: true,
     location: 'plugin',
     surfaces: {
-      sidebar: [
-        { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
-      ],
+      // The Smart Insights rail tab was REMOVED (user request). The declaration
+      // goes with it: the deployed rail paints a `mode: 'deployed'` surface only
+      // when that tab is also listed in RailMounts' DEPLOYED_TABS, so this entry
+      // without the list entry is a dead claim — the exact D16 defect
+      // (deployed-rail-declared-tabs.tests.js). The plugin keeps its widget
+      // slot, its AT-25 inspector panel and the Trip Score it owns.
+      sidebar: [],
       // User request (2026-08): the Trip Insights widget + AT-25 panel
       // are gated by the `insights` plugin toggle (no longer a base
       // always-on widget). When the plugin is disabled the widget slot
