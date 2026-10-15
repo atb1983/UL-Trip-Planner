@@ -1221,6 +1221,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.trailPartner': 'Trail partner',
     'widget.hydration.crewMember': 'Crew member',
     'widget.hydration.fuelTarget': 'Fuel target',
+    'widget.hydration.emptyState': 'No trip planned yet. Add a trip and set carry capacities to see the meal planner.',
     'widget.hydration.resupplyLabel': 'Resupply needed:',
     'widget.hydration.resupplyWater': 'gather {n}L water along the way',
     'widget.hydration.resupplyFood': 'gather {n}kg food along the way',
@@ -6591,7 +6592,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.desc': 'Past, current, and future trips',
     'panel.calendar.addTrip': 'Add Trip',
     'panel.calendar.exportUpcoming': 'Export upcoming trips as .ics',
-    'panel.calendar.goToToday': 'Go to today',
     'panel.calendar.toggleView': 'Toggle view (Month/Agenda)',
     // No leading ⛶: the shared `.panel-open-full-btn` builder already renders
     // one in its own icon span, so the label used to read "⛶ ⛶ Open calendar".
@@ -6702,8 +6702,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',
     'panel.calendar.addTrip': 'Añadir viaje',
+    'widget.hydration.emptyState': 'No hay un viaje planeado aún. Agrega un viaje y configura las capacidades de carga para ver el planificador de comidas.',
     'panel.calendar.exportUpcoming': 'Exportar viajes próximos como .ics',
-    'panel.calendar.goToToday': 'Ir a hoy',
     'panel.calendar.toggleView': 'Cambiar vista (Mes/Agenda)',
     'panel.calendar.openFull': 'Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
