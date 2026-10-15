@@ -96,11 +96,12 @@ tester.group('PrepSteps — API surface and per-surface stages', (t) => {
   // the surface asks for by name instead of composing a class list of its own.
   t.assertEq(PS.DESIGNER_STAGE_INCOMPLETE, 'plan',
     'and names the stage it is at while the plan is incomplete (still at Plan)');
-  // There is deliberately NO ACTIVE_TRIP_STAGE constant any more. The Active
-  // Trip's stage is a FUNCTION of the trip's state — a constant is exactly what
-  // made the band claim "Depart" to a trip that had not departed.
+  // There is deliberately NO ACTIVE_TRIP_STAGE constant. A surface's stage is
+  // DERIVED (the designer's readiness, or a trip state through
+  // `stageForTripState`); a constant is what once made the band claim "Depart"
+  // to a trip that had not departed.
   t.assertEq(PS.ACTIVE_TRIP_STAGE, undefined,
-    'the Active Trip has NO fixed stage — it states the trip state it is in');
+    'no surface stage is a fixed constant — it is derived');
   t.assert(PS.stageIndex('ontrail') === 2 && PS.stageIndex('nope') === -1,
     'stageIndex resolves a stage and rejects an unknown one');
 
@@ -173,18 +174,18 @@ tester.group('PrepSteps — setStage re-states a band already on the page', (t) 
   }
 
   t.assertEq(typeof PS.setStage, 'function', 'setStage is published');
-  const band = fakeBand('at-prep-steps', 'brief');
+  const band = fakeBand('td-prep-steps', 'brief');
   t.assertEq(PS.setStage(band, 'ontrail'), true, 'a band on the page is re-stated');
   t.assert(band._swapped !== null && band._swapped.indexOf('data-prep-stage="ontrail"') !== -1,
     'and the replacement markup states the new stage (got ' + band._swapped + ')');
-  t.assert(band._swapped.indexOf('id="at-prep-steps"') !== -1,
-    'keeping the id the surface already gave it');
+  t.assert(band._swapped.indexOf('id="td-prep-steps"') !== -1,
+    'keeping the id the host already gave it');
   t.assertEq(band._swapped.split('aria-current="step"').length - 1, 1,
     'exactly one current stage after the swap');
 
   // Idempotent: this runs on every sync, so an unchanged stage must not churn
   // the DOM.
-  const same = fakeBand('at-prep-steps', 'ontrail');
+  const same = fakeBand('td-prep-steps', 'ontrail');
   PS.setStage(same, 'ontrail');
   t.assertEq(same._swapped, null, 're-stating the stage already on screen is a no-op');
 
@@ -211,7 +212,7 @@ tester.group('PrepSteps — setStage re-states a band already on the page', (t) 
     + '(got ' + attrOnly._swapped.slice(0, 90) + ')');
 
   // Refusals: an unknown stage cannot render a band, and no element is no band.
-  const bad = fakeBand('at-prep-steps', 'brief');
+  const bad = fakeBand('td-prep-steps', 'brief');
   t.assertEq(PS.setStage(bad, 'briefing'), false, 'an unknown stage is refused');
   t.assertEq(bad._swapped, null, 'and the band on screen is left alone');
   t.assertEq(PS.setStage(null, 'wrap'), false, 'no element is a no-op, not a throw');
@@ -263,12 +264,13 @@ tester.group('PrepSteps — current stage is semantic and done is not colour-onl
   t.assertEq((designer.match(/data-i18n="designer\.steps\.done"/g) || []).length, 1,
     'the sr-only word appears once per completed stage');
 
-  // The Active Trip states whatever stage its trip state says — the whole point
-  // of the derived stage. Three states, three bands: each has exactly one
-  // current stage and the right number of completed steps behind it.
+  // A MACHINE trip state still maps onto a stage name, in this component's own
+  // vocabulary (the Active Trip's roadmap reads the names through `stepFor`).
+  // Three states, three bands: each has exactly one current stage and the right
+  // number of completed steps behind it.
   [['pre-deploy', 'Brief', 1], ['active', 'On Trail', 2], ['complete', 'Wrap', 3]]
     .forEach(([tripState, label, done]) => {
-      const band = PS.html(PS.stageForTripState(tripState), { id: 'at-prep-steps' });
+      const band = PS.html(PS.stageForTripState(tripState), { id: 'td-prep-steps' });
       t.assertEq((band.match(/class="prep-step done"/g) || []).length, done,
         tripState + ' trip: ' + done + ' completed stage(s)');
       t.assertEq((band.match(/class="prep-mark"/g) || []).length, done,
@@ -339,9 +341,9 @@ tester.group('PrepSteps — every hook it emits has EN + ES copy', (t) => {
   }
 });
 
-// ─── 8. Both hosts mount from this owner, and neither rewrites the markup ───
+// ─── 8. One host mounts from this owner, and it does not rewrite the markup ───
 
-tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel', (t) => {
+tester.group('PrepSteps — one owner, one host (the designer), outside the collapsible panel', (t) => {
   const designerSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
   const mountSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'mount.mjs'), 'utf8');
   const atSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'ActiveTripView.mjs'), 'utf8');
@@ -349,14 +351,16 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
 
   t.assert(idxSrc.indexOf("include('src/components/PrepSteps.mjs')") !== -1,
     'index-shell includes the component');
-  t.assert(designerSrc.indexOf('class="td-prep-steps"') === -1
-    && atSrc.indexOf('class="prep-steps"') === -1,
-    'neither surface hand-writes the band (the two copies that used to drift)');
+  t.assert(designerSrc.indexOf('class="td-prep-steps"') === -1,
+    'the designer does not hand-write the band (the copy that used to drift)');
+  t.assert(atSrc.indexOf('class="prep-steps"') === -1
+    && atSrc.indexOf('TripPrepSteps.html(') === -1,
+    'the Active Trip renders no band of its own (user request: designer only)');
   t.assert(designerSrc.indexOf('tdResolvePrepSteps') !== -1
     && /tdResolvePrepSteps\(tdResolveCanvasMapCard\(/.test(mountSrc),
     'the designer resolves it at mount, like the map card (hoisted import graph)');
-  // The band rides the canvas head row, beside the surface title, on BOTH
-  // surfaces (user request) — inside each head's wrapping lead/title group.
+  // The band rides the designer's canvas head row, beside the surface title —
+  // inside the head's wrapping lead group.
   // Scoped to the TEMPLATE — the host symbol is also declared at module scope
   // above it, so a bare indexOf would measure the declaration, not the usage.
   const tplAt = designerSrc.indexOf('globalThis.TRIPDESIGNER_TEMPLATE =');
@@ -370,24 +374,17 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
     'the designer host sits beside the title inside the head lead group, before the tools');
   t.assert(hostAt !== -1 && asideAt !== -1 && hostAt < asideAt,
     'and outside the side panel, so collapsing the panel cannot hide it');
-  const atGroupAt = atSrc.indexOf('class="at-canvas-title-group"');
-  const atTitleAt = atSrc.indexOf('<h2 class="at-canvas-title">');
-  const atBandAt = atSrc.indexOf('AT_PREP_STEPS_BAND +');
-  // The trip-state capsule that used to follow the band is gone, so the band
-  // is now the last thing in the head: there is no longer a second readout of
-  // the stage competing with it on the same row.
+  // The Active Trip does NOT render the band (user request, 2026-10): it stated
+  // the trip's stage twice — the band under "Current Trip" and the roadmap below
+  // — and the roadmap is the copy a user acts on. Its absence is asserted from
+  // the source, not the resolved `ct`, so it cannot come back unnoticed.
+  t.assert(atSrc.indexOf('AT_PREP_STEPS_BAND') === -1
+    && atSrc.indexOf('at-prep-steps') === -1
+    && atSrc.indexOf('atRefreshPrepStepsBand') === -1
+    && atSrc.indexOf('data-prep-steps') === -1,
+    'the Active Trip renders no band and re-states none');
   t.assert(atSrc.indexOf('at-hero-state-badge') === -1,
-    'the trip-state capsule is gone — it was a FOURTH vocabulary saying what the band says');
-  t.assert(atSrc.indexOf('AT_PREP_STEPS_BAND') !== -1
-    && atSrc.indexOf('TripPrepSteps.stageForTripState') !== -1,
-    'the Active Trip renders the same band, at the stage its trip state maps to');
-  t.assert(atSrc.indexOf('atRefreshPrepStepsBand') !== -1
-    && /atRefreshPrepStepsBand\(canvas\)/.test(atSrc),
-    'and RE-STATES it — the module-eval markup is a starting stage, not the answer');
-  t.assert(atSrc.indexOf('.at-canvas-title-group [data-prep-steps]') !== -1,
-    'scoped to the Active Trip\'s own title group, so it cannot re-state the designer\'s band');
-  t.assert(atSrc.indexOf('atDeriveTripState()') !== -1,
-    'the stage comes from the app\'s real trip state, not a guess');
+    'and still carries no trip-state capsule — the roadmap is the stage readout');
 
   // The roadmap reads its three names from the band instead of retyping them.
   t.assert(atSrc.indexOf('TripPrepSteps.stepFor') !== -1
@@ -399,11 +396,12 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
     'and it stamps the i18n key on the node — the roadmap TRANSLATES like the band does');
   t.assert(!/\{ key: 'ontrail', label: 'On Trail'/.test(atSrc),
     'no untranslated literal is left where the stage name was');
-  t.assert(atGroupAt !== -1 && atTitleAt !== -1 && atBandAt !== -1
-    && atGroupAt < atTitleAt && atTitleAt < atBandAt,
-    'and rides the head row in its title group, beside "Current Trip"');
-  t.assert(atBandAt !== -1 && atBandAt < atSrc.indexOf('AT_HERO_TEMPLATE +'),
-    'still above the hero, so the journey reads before the trip detail');
+  // ...and nowhere else: the designer's own head group is the band's one home,
+  // and the view that used to scope to its own title group no longer does.
+  const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+  t.assert(flashSrc.indexOf('.canvas-head-lead [data-prep-steps]') !== -1
+    && atSrc.indexOf('[data-prep-steps]') === -1,
+    'the designer\'s lead group is the band\'s only host (the Active Trip scopes nothing)');
 
   // The chrome is shared now: the stylesheet that both surfaces load owns it,
   // and the designer's own sheet no longer carries the old td-prep-* copy.
@@ -431,14 +429,16 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
   const bandRule = /(\.prep-steps \{)([\s\S]*?)\n \}/.exec(sharedCss);
   t.assert(!!bandRule && /margin: 0;/.test(bandRule[2]) && !/margin: 0 0 12px/.test(bandRule[2]),
     'the band carries no bottom margin now that it is a flex item on the head row');
-  // Both heads WRAP rather than squeeze — the designer's lead group and the
-  // Active Trip's title group — so a narrow row drops the band under the title
-  // on either surface instead of crushing the title or the tools.
+  // The designer's head lead group WRAPS rather than squeeze, so a narrow row
+  // drops the band under the title instead of crushing the title or the tools.
+  // The Active Trip's group keeps its own narrow-screen treatment (the head
+  // wraps and the group takes the full row) — it no longer holds a band, but its
+  // head layout is unchanged.
   const atHtml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'ActiveTripView.html'), 'utf8');
   t.assert(/\.canvas-head-lead \{[^}]*flex-wrap: wrap/.test(designerHtml),
     "the designer's lead group wraps (band drops under the title on a narrow row)");
   t.assert(!/\.at-canvas-title-group \{[^}]*flex-wrap: wrap/.test(atHtml),
-    "and so does the Active Trip's title group, as one row on every width");
+    "the Active Trip's identity group stays one row on every width");
   // Below the width where even a single row is too narrow, each head wraps and
   // gives its lead/title group the full row. The Active Trip's group does that
   // through the head-level `.at-canvas-head { flex-wrap: wrap }` plus a 100%-wide
@@ -453,7 +453,7 @@ tester.group('PrepSteps — one owner, two hosts, outside the collapsible panel'
 
 // ─── 9. One LOOKUP hook, independent of the per-surface id ───────────────────
 
-tester.group('PrepSteps — the band is found by its hook, not by a per-surface id', (t) => {
+tester.group('PrepSteps — the band is found by its hook, not by an id', (t) => {
   const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
 
   // The hook is the component's own contract, so it is on EVERY band it renders
@@ -463,9 +463,8 @@ tester.group('PrepSteps — the band is found by its hook, not by a per-surface 
     t.assert(/<div class="prep-steps" data-prep-steps /.test(PS.html(stage, { id: 'whatever' })),
       'the ' + stage + ' band carries data-prep-steps');
   }
-  t.assert(/class="prep-steps" data-prep-steps id="td-prep-steps"/.test(PS.html('brief', { id: 'td-prep-steps' }))
-    && /class="prep-steps" data-prep-steps id="at-prep-steps"/.test(PS.html('wrap', { id: 'at-prep-steps' })),
-    'the two surfaces keep their own ids — an id must stay unique per document');
+  t.assert(/class="prep-steps" data-prep-steps id="td-prep-steps"/.test(PS.html('brief', { id: 'td-prep-steps' })),
+    'the band carries the id its host gave it — an id must stay unique per document');
 
   // …and the designer resolves its band through the hook, scoped to its own head
   // group. Reaching for `#td-prep-steps` here is what made a shared component
