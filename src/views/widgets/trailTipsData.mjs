@@ -66,6 +66,8 @@ export const TRAIL_TIPS = [
     when: function (c) { return c.season === 'summer'; } },
   { emoji: '🍂', title: 'Fall Temperature Swings', body: 'Mornings near freezing, afternoons warm. Start layered, shed on the climb, and keep a warm layer for the summit.',
     when: function (c) { return c.season === 'fall'; } },
+  { emoji: '🏔️', title: 'Altitude Prep', body: 'Overnight in the shoulder season means a cold, thin night at elevation. Pack the warmer quilt, expect a slower pace, and set your turn-around before the climb.',
+    when: function (c) { return c.season === 'fall' && c.isOvernight === true; } },
   { emoji: '❄️', title: 'Winter Daylight Is Precious', body: 'Days are short — plan to be off exposed terrain before dark and carry a headlamp even on day hikes.',
     when: function (c) { return c.season === 'winter'; } },
   // ── Live-condition tips (from the hydrated weather result) ──────────
@@ -77,10 +79,19 @@ export const TRAIL_TIPS = [
     when: function (c) { return typeof c.windSpeed === 'number' && c.windSpeed > 25; } },
   { emoji: '☔', title: 'Rain Prep', body: 'Pack a pack cover and keep critical items in dry bags. If sustained rain is forecast, add a rain jacket and avoid camp set-up in low-lying areas.',
     when: function (c) { return c.hasRain === true; } },
+  // `hasRain` is a boolean/null signal in this ctx (TrailTipsWidget
+  // .resolveTripContext sets true/null, tipsData's builder true/false) — never
+  // a number. The previous `typeof c.hasRain === 'number' && c.hasRain > 0`
+  // test could therefore never be true, so this tip never rendered in any
+  // context. Read the field the way the sibling "Rain Prep" tip above does.
   { emoji: '🌫️', title: 'Fog Navigation', body: 'Reduce speed, use a compass or GPS backup, and keep the group together — visibility drops quickly in foggy conditions.',
-    when: function (c) { return c.season === 'fall' && typeof c.hasRain === 'number' && c.hasRain > 0; } },
+    when: function (c) { return c.season === 'fall' && c.hasRain === true; } },
   { emoji: '🧴', title: 'Extra SPF', body: 'UV index above 7 requires SPF 50+ sunscreen every 2 hours, lip balm with SPF, and UV-protective clothing — especially at high elevation.',
     when: function (c) { return typeof c.uvIndex === 'number' && c.uvIndex > 7; } },
+  { emoji: '🌬️', title: 'Tent in Wind', body: 'Wind above 30 km/h flattens an exposed pitch. Aim the door downwind, add every guy-line, and drop to a lower, sheltered site if you can.',
+    when: function (c) { return typeof c.windSpeed === 'number' && c.windSpeed > 30 && c.isOvernight === true; } },
+  { emoji: '🧯', title: 'Tent Leak Check', body: 'Rain plus an overnight stay finds every seam. Pitch the fly taut, re-seal the obvious wear points, and keep the sleep system in a dry bag.',
+    when: function (c) { return c.hasRain === true && c.isOvernight === true; } },
   // ── Trip-parameter tips (distance / weight / crew / intensity) ──────
   { emoji: '📏', title: 'Structure the Long Day', body: 'For 20+ km days, split the route into segments with planned regroup points, and know your bail-out trails before the halfway mark.',
     when: function (c) { return c.distance >= 20; } },
@@ -88,6 +99,10 @@ export const TRAIL_TIPS = [
     when: function (c) { return c.packWeight >= 14; } },
   { emoji: '🐕', title: 'Dog on Trail', body: 'Carry extra water and a collapsible bowl, check paw pads at every rest, and leash up near livestock and blind corners.',
     when: function (c) { return c.dogComing === true; } },
+  { emoji: '🐕‍🦺', title: 'Dog Heat', body: 'Summer heat is harder on a dog than on you. Start early, carry extra water and a bowl, and check the paw pads at every rest.',
+    when: function (c) { return c.dogComing === true && c.season === 'summer'; } },
+  { emoji: '🚴', title: 'Bike Tools', body: 'Carry a multi-tool, spare tube, tyre levers and a pump, and know how to fix a flat before it strands you mid-route.',
+    when: function (c) { return c.activity === 'bike'; } },
   { emoji: '🧍', title: 'Hiking Solo', body: 'Share your plan with a contact, check in at trailheads, and consider a satellite messenger beyond cell coverage.',
     when: function (c) { return c.crew === 'solo'; } },
   { emoji: '🏃', title: 'High-Intensity Pacing', body: 'At high intensity, eat every 45–60 minutes and recover on descents — pushing every uphill burns the day fuel early.',

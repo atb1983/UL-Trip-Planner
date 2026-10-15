@@ -24,8 +24,10 @@
   // Audit D14 (PR-SEP-10): records the tips this surface shows, so the
   // dialer's `tips_not_started` rule has a fact it can clear. TRAIL_TIPS rows
   // carry no `key` (emoji/title/body only), so the identity is the title,
-  // which is unique across all 42 — a renamed tip then reads as a new one,
-  // which is the honest outcome for a "have you seen this" list.
+  // which must stay unique across the pool — a renamed tip then reads as a new
+  // one, which is the honest outcome for a "have you seen this" list, but a
+  // duplicated title would silently merge two tips into one seen-marker.
+  // TrailTipsWidget.tests.js asserts that uniqueness.
   import { markTipViewed } from './trip-dialer-facts.mjs';
 
   function trailTipKey(tip) {

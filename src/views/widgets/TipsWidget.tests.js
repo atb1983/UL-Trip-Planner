@@ -11,6 +11,8 @@
  *      celestial extension surfaces the sky tip.
  *   5. Locale — en vs es via the widget dict keys.
  *   6. Unmount clears slot + clears the rotation interval.
+ *   7. Trip-parameter tips (overnight overpack / sleep system / sunrise start):
+ *      pooled, keyed, firing only on their signal, and translated EN + ES.
  *
  * Run:    node src/views/widgets/TipsWidget.tests.js
  */
@@ -20,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
@@ -288,6 +291,62 @@ async function runTests() {
     const pool = sb.sandbox.window._tipsFilterPool(ctx);
     t.assert(pool.some((tip) => tip.key === 'celestial'),
       'disabled celestial → pool includes the sky tip');
+  });
+
+  // The trip-parameter tips named in docs/03-features/TRIP_ADVICE_PANEL_SPEC.md
+  // §14. Each must sit in the SHARED pool with a `key`: the key is the tip's
+  // identity in the i18n lookup AND in the viewed-marker store (see the
+  // contract comment above TIPS in tipsData.mjs), so a keyless entry would be
+  // untranslatable and silently skipped by the write half.
+  await tester.group('trip-parameter tips: overnight overpack / sleep system / sunrise start', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: tipsI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const pool = sb.sandbox.TIPS;
+    t.assert(Array.isArray(pool) && pool.length > 0, 'precondition: the shared tips pool loaded');
+    const keyless = pool.filter((tip) => !tip.key).map((tip) => tip.title);
+    t.assert(keyless.length === 0,
+      'every tip in the pool carries a key (keyless: ' + (keyless.join(', ') || 'none') + ')');
+    const find = (title) => pool.find((tip) => tip.title === title);
+
+    const overpack = find('Overnight Overpack');
+    t.assert(overpack && overpack.key === 'overnightOverpack', 'Overnight Overpack exists with its key');
+    t.assert(overpack.when({ isOvernight: true, packWeight: 13 }) === true, 'overpack tip shows for a 13 kg overnighter');
+    t.assert(overpack.when({ isOvernight: false, packWeight: 13 }) === false, 'overpack tip hidden on a day trip');
+    t.assert(overpack.when({ isOvernight: true, packWeight: 8 }) === false, 'overpack tip hidden at 8 kg');
+
+    const sleep = find('Pack Your Sleep System');
+    t.assert(sleep && sleep.key === 'packSleepSystem', 'Pack Your Sleep System exists with its key');
+    t.assert(sleep.when({ tempC: 8, isOvernight: true }) === true, 'sleep-system tip shows for an overnighter with a forecast');
+    t.assert(sleep.when({ tempC: null, isOvernight: true }) === false, 'sleep-system tip hidden with no forecast');
+    t.assert(sleep.when({ tempC: 8, isOvernight: false }) === false, 'sleep-system tip hidden on a day trip');
+
+    const sunrise = find('Sunrise Start');
+    t.assert(sunrise && sunrise.key === 'sunriseStart', 'Sunrise Start exists with its key');
+    t.assert(sunrise.when({ startDate: '2026-10-05' }) === true, 'sunrise tip shows once the trip has a start date');
+    t.assert(sunrise.when({ startDate: null }) === false, 'sunrise tip hidden without a start date');
+
+    // The keys must resolve through the REAL bridge dict in BOTH locales — an
+    // entry present in only one locale leaves Spanish readers on the English
+    // fallback. (The shell reshapes the flat bridge dict into { en, es } for
+    // the widget, which is what `tipText` reads.)
+    const dict = (await import(pathToFileURL(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-dict.mjs')).href)).default;
+    [['overnightOverpack', overpack], ['packSleepSystem', sleep], ['sunriseStart', sunrise]].forEach((pair) => {
+      const key = pair[0];
+      const tip = pair[1];
+      ['title', 'body'].forEach((field) => {
+        const dictKey = 'dashboard.widget.tips.' + key + '.' + field;
+        t.assert(!!dict.en[dictKey], 'EN entry exists for ' + dictKey);
+        t.assert(!!dict.es[dictKey], 'ES entry exists for ' + dictKey);
+      });
+      const shaped = {};
+      ['title', 'body'].forEach((field) => {
+        const dictKey = 'dashboard.widget.tips.' + key + '.' + field;
+        shaped[dictKey] = { en: dict.en[dictKey], es: dict.es[dictKey] };
+      });
+      const es = sb.sandbox.tipText(tip, 'es', shaped);
+      t.assert(es.title !== tip.title, 'tipText resolves a Spanish title for ' + key + ' (not the English fallback)');
+      t.assert(!!es.title && es.title.length > 0, 'resolved Spanish title for ' + key + ' is non-empty');
+    });
   });
 
   await tester.group('locale="es" renders Spanish tip text without English leak', (t) => {

@@ -39,25 +39,37 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html
+  // and js/i18n-bridge.mjs: the canonical persisted key is `td_locale`.
+  //
+  // The previous implementation probed window.globalT('advice.panel.title') and
+  // treated "the key resolved" as Spanish. That probe answers *did the key
+  // resolve*, not *which locale is active*: for an ENGLISH user the key
+  // resolves to 'Trip Advice', which is not the key itself, so the panel
+  // concluded 'es'. Every catalogue field (title / summary / steps / note) is
+  // an { en, es } pair, so that one bad probe flipped the entire panel's
+  // advice text to Spanish for English readers.
+  //
+  // Cached per render cycle (_renderFull clears _localeCache) so the per-card
+  // text resolution does not hit localStorage once per string (audit 4.6).
+  var _localeCache = null;
   function _detectLocale() {
-    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      try {
-        var probe = window.globalT('advice.panel.title');
-        if (probe && probe !== 'advice.panel.title') return 'es';
-      } catch (_) {}
-    }
-    return (typeof navigator !== 'undefined' && String(navigator.language || '').toLowerCase().indexOf('es') === 0) ? 'es' : 'en';
+    if (_localeCache) return _localeCache;
+    try {
+      var saved = window.localStorage.getItem('td_locale');
+      if (saved === 'es' || saved === 'en') { _localeCache = saved; return saved; }
+    } catch (_) { /* localStorage may be unavailable */ }
+    return (_localeCache = 'en');
   }
 
   function _str(obj) {
     if (obj === null || obj === undefined) return '';
     if (typeof obj === 'string') return obj;
-    if (typeof obj === 'object' && obj[locale]) return obj[locale];
+    var loc = _detectLocale();
+    if (typeof obj === 'object' && obj[loc]) return obj[loc];
     if (typeof obj === 'object' && obj.en) return obj.en;
     return String(obj);
   }
-
-  var locale = _detectLocale();
 
   // ── Render helpers ──────────────────────────────────────────────────────
 
@@ -154,7 +166,6 @@
   var _activeCategory = null;
   var _visibleIds = null;
   var _allItems = [];
-  var _locale = _detectLocale();
 
   function _getContextAndItems() {
     var cat = (typeof window !== 'undefined' && window.TripAdviceCatalog) ? window.TripAdviceCatalog : null;
@@ -170,6 +181,9 @@
   }
 
   function _renderFull(data, activeCat) {
+    // Re-read the locale once per render so a locale flip between mounts is
+    // honoured, without paying a localStorage read per resolved string.
+    _localeCache = null;
     var ctx = data.ctx;
     var tips = data.tips;
     var emergency = data.emergency;

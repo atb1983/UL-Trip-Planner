@@ -357,9 +357,14 @@ window.addEventListener('load', function() {
   // halves of one fact maintained separately. The keys are unchanged:
   // globalPreferenceManager.KEYS.MISSION_LOCKED is 'is_mission_locked', the same
   // key the store owns.
-  var _tl = globalThis.TripLifecycle || window.TripLifecycle;
-  if (typeof _tl === 'object' && _tl && typeof _tl.restoreFromStorage === 'function') {
-    _tl.restoreFromStorage();
+  // Resolved AT CALL TIME, never captured into a variable. The store loads as a
+  // deferred ESM module, so a capture taken here can freeze `undefined` for the
+  // rest of the session on a fast boot — the shape `tripLifecycle.tests.js`
+  // group 12 gates, and the reason the `.clear()` sites below already look the
+  // seam up inline.
+  if (typeof (globalThis.TripLifecycle || window.TripLifecycle) === 'object'
+      && typeof (globalThis.TripLifecycle || window.TripLifecycle).restoreFromStorage === 'function') {
+    (globalThis.TripLifecycle || window.TripLifecycle).restoreFromStorage();
   } else {
     globalThis._Logger?.warn('[BOOT] TripLifecycle bridge missing — skipping instant-resume');
   }

@@ -34,7 +34,9 @@ function adviceApplies(advice, ctx) {
     }
   }
 
-  // cold check — {max: N} means tempC <= N
+  // cold check — {max: N} means tempC is at most N. Spelled out rather than
+  // written as a comparison because a bare `<` in a source comment is a fragile
+  // pattern for the include pipeline's parser (audit:parse5-fragile).
   if (applies.cold !== undefined && applies.cold !== null) {
     var cMax = typeof applies.cold === 'object' ? applies.cold.max : applies.cold;
     if (ctx.cold !== null && ctx.cold !== undefined && ctx.cold > cMax) return false;

@@ -15,6 +15,13 @@
  * believed it had a deployed tab for as long as it did not. These tests read the
  * fixture, so the next plugin that declares a `deployed` surface and is not
  * listed fails here instead of shipping another dead declaration.
+ *
+ * There is a THIRD list, and it is the one that hid `insights` a second time:
+ * `renderRail` does not paint `DEPLOYED_TABS`, it paints the tabs that appear in
+ * `DEPLOYED_PRIMARY_TAB_IDS` (journey) or `DEPLOYED_TOOL_TAB_IDS` (tools). A tab
+ * in `DEPLOYED_TABS` and in NEITHER section is listed in the ⋯ customize menu,
+ * resolves through `globalShowPanel`, and renders no button at all — invisible
+ * rather than broken. The partition test below is what catches that.
  */
 'use strict';
 
@@ -46,7 +53,26 @@ function renderedDeployedTabs() {
   return [...new Set([...body.matchAll(/\{\s*id:\s*'([^']+)'/g)].map((m) => m[1]))].sort();
 }
 
+/** Every quoted id in a `const NAME = ['a', 'b'];` list in the rail source. */
+function railListConst(name) {
+  const at = RAIL.indexOf('const ' + name + ' = [');
+  assert.notEqual(at, -1, name + ' is gone from RailMounts');
+  const open = RAIL.indexOf('[', at);
+  const close = RAIL.indexOf(']', open);
+  return [...RAIL.slice(open, close).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
+/** Every `tab: '…'` the fixture declares, whatever `mode:` it carries. */
+function declaredTabsAnyMode() {
+  const out = [];
+  const re = /tab:\s*'([^']+)'/g;
+  let m;
+  while ((m = re.exec(FIXTURE)) !== null) out.push(m[1]);
+  return [...new Set(out)].sort();
+}
+
 const DECLARED = declaredDeployedTabs();
+const DECLARED_ANY_MODE = declaredTabsAnyMode();
 const RENDERED = renderedDeployedTabs();
 
 // Tabs the rail owns, not a plugin's: the app's own surfaces, plus the two
@@ -106,13 +132,73 @@ test('the named exceptions are still exceptions (no stale exemptions)', () => {
   }
 });
 
+// Rendered deployed-rail ids whose plugin declares the same surface under a
+// DIFFERENT mode. The deployed rail is allowed to paint a surface the fixture
+// declares `mode: 'dashboard'`: that entry says where the tab sits on the
+// dashboards rail, while RailMounts paints the same panel id on the deployed
+// rail from its own hardcoded list (the dynamic rail skips every non-dashboard
+// surface, so a second `deployed` declaration would not be rendered by the
+// derived path either — it would only be a duplicate claim on one surface).
+//
+// This is a named EXCEPTION, not a blanket exemption: the alias must still name
+// a tab the fixture declares in SOME mode, so a typo'd id can never hide here,
+// and the entry retires itself the moment a `deployed` declaration appears.
+const RENDERED_ALIASES = {
+  'hydration-and-nutrition': 'the weather plugin declares this surface as mode: dashboard; the '
+    + 'deployed rail paints the same panel id from DEPLOYED_TABS',
+};
+
 test('the rail renders nothing the fixture has never heard of', () => {
   // The other direction, and the one that catches a typo'd id.
   for (const tab of RENDERED) {
     if (CORE.includes(tab)) continue;
-    assert.ok(DECLARED.includes(tab),
-      `the rail renders "${tab}" but no plugin declares a deployed surface for it — either a `
+    if (DECLARED.includes(tab)) continue;
+    const aliased = Object.prototype.hasOwnProperty.call(RENDERED_ALIASES, tab);
+    assert.ok(aliased && DECLARED_ANY_MODE.includes(tab),
+      `the rail renders "${tab}" but no plugin declares a surface for it in any mode — either a `
       + 'plugin declaration was dropped, or this id is a typo that can never resolve');
+  }
+});
+
+test('the rendered-id aliases are still aliases (no stale entries)', () => {
+  // An alias that outlives its reason hides the NEXT disagreement behind a name
+  // that used to be a real finding.
+  for (const tab of Object.keys(RENDERED_ALIASES)) {
+    assert.ok(RENDERED.includes(tab),
+      `"${tab}" is aliased as rendered but the rail no longer lists it in DEPLOYED_TABS — `
+      + 'remove the alias');
+    assert.ok(DECLARED_ANY_MODE.includes(tab),
+      `"${tab}" is aliased but the fixture no longer declares it in any mode — remove the alias`);
+    assert.ok(!DECLARED.includes(tab),
+      `"${tab}" now has a mode: 'deployed' declaration, so the alias is no longer needed — `
+      + 'remove it so the derived check covers this tab again');
+  }
+});
+
+test('every deployed rail tab lands in a painted section (no orphan tab)', () => {
+  // `renderRail`'s deployed branch splits the visible list into
+  // DEPLOYED_PRIMARY_TAB_IDS (journey) and DEPLOYED_TOOL_TAB_IDS (tools) and
+  // paints nothing outside them. A tab in DEPLOYED_TABS that appears in NEITHER
+  // is listed in the ⋯ customize menu and resolves through globalShowPanel, so
+  // nothing else fails — it just never renders. That is how `insights` shipped
+  // invisible while its plugin believed it had a deployed tab.
+  const PRIMARY = railListConst('DEPLOYED_PRIMARY_TAB_IDS');
+  const TOOLS = railListConst('DEPLOYED_TOOL_TAB_IDS');
+  assert.ok(PRIMARY.length >= 1 && TOOLS.length >= 1,
+    'the section lists parsed empty — every assertion below would be vacuous');
+  for (const tab of RENDERED) {
+    assert.ok(PRIMARY.includes(tab) || TOOLS.includes(tab),
+      `the rail lists "${tab}" but it is in neither DEPLOYED_PRIMARY_TAB_IDS nor `
+      + 'DEPLOYED_TOOL_TAB_IDS, so renderRail paints no button for it — add it to the section '
+      + 'it belongs to');
+  }
+  for (const tab of [...PRIMARY, ...TOOLS]) {
+    assert.ok(RENDERED.includes(tab),
+      `"${tab}" is listed as a rail section but is not in DEPLOYED_TABS — the section entry is dead`);
+  }
+  for (const tab of PRIMARY) {
+    assert.ok(!TOOLS.includes(tab),
+      `"${tab}" is in both sections — renderRail would paint it twice`);
   }
 });
 

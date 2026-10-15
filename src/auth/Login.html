@@ -1667,6 +1667,12 @@
       // My Notes list (base plugin) — user data that survives trip changes
       // but must be wiped on logout / account reset.
       'td_notes',
+      // The user's meal library (their own recipes + what each trip brings).
+      // Mirrors USER_OWNED_KEYS in js/trip-dialed-storage.mjs, whose comment is
+      // explicit that it is account-scoped: without this entry a sign-out left
+      // the previous account's recipes on the device, and the next account's
+      // meal planner opened on them.
+      'td_meal_library',
       // Widget collapse/expand layout (user request 2026-08): LOCAL-ONLY
       // keys (never server-synced) — wiped at account boundaries so a
       // fresh signup never inherits the prior account expanded widgets.

@@ -305,10 +305,20 @@ const DESIGNING_TABS = [];
 // rendered when this array is non-empty (see renderRailIfChanged).
 const DEPLOYED_PINNED_TOP = [];
 
-// Deployed (active trip) sidebar — 2 sections:
-//   Middle:       6 content tabs (Briefing, Gearlist, Active, Journal,
-//                 Pitch, Map) + Summary
-//   Bottom pinned: Preferences
+// Deployed (active trip) sidebar — one middle list, painted by `renderRail`
+// as two labelled sections plus a pinned footer:
+//   Journey (DEPLOYED_PRIMARY_TAB_IDS): Briefing, Active, Summary
+//   Tools   (DEPLOYED_TOOL_TAB_IDS):    Gear Pack, Hydration & Nutrition,
+//                                       Journal, Pitch Guide, Map,
+//                                       Smart Insights, Trip Advice
+//   Bottom pinned:                      Preferences
+// INVARIANT: every id below MUST appear in exactly one of those two section
+// lists. `renderRail` splits the visible list by membership, so an id in
+// neither list is silently never painted — the tab still shows in the ⋯
+// customize menu and still resolves through globalShowPanel, but the rail
+// renders no button for it. That is exactly how `insights` was lost; the
+// partition assertion in deployed-rail-declared-tabs.tests.js now fails on
+// the next one.
 // User requests: the pinned navigation tabs (Trip Designer / Exit to
 // Dashboard) were REMOVED — the Active Trip canvas head now carries the
 // breadcrumb badges (← Dashboard / ← Trip Designer) instead. The Route Map
@@ -359,7 +369,13 @@ const DEPLOYED_TABS = [
   // through the shell's WidgetRegistry FullWidget bridge. That bridge is the
   // half of D17 this depends on: the Active Trip's copy of `globalShowPanel`
   // had no bridge, so even a listed tab could not have opened.
-  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },  { id: 'advice',        icon: '💡', label: 'Trip Advice' },
+  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },
+  // Trip Advice → the `tips` plugin's deployed surface (`{ mode: 'deployed',
+  // tab: 'advice', label: 'Trip Advice' }` in fixtures/plugin-surfaces.json5).
+  // Gated by `_deployedTabPluginId` below: with Travel Tips switched off the
+  // tips widget goes away, so the tab must go with it rather than advertise a
+  // surface its owner has withdrawn.
+  { id: 'advice',          icon: '💡', label: 'Trip Advice'          },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -396,7 +412,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'advice'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'insights', 'advice'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.
@@ -453,6 +469,10 @@ function _deployedTabPluginId(tabId) {
   // tab would render even with the plugin switched off — the tab claiming a
   // surface its own owner has withdrawn.
   if (tabId === 'insights') return 'insights';
+  // Trip Advice belongs to the `tips` plugin, whose deployed sidebar surface
+  // declares it in fixtures/plugin-surfaces.json5. Same rule as every other
+  // plugin-gated tool tab: the plugin off means the tab is not rendered.
+  if (tabId === 'advice') return 'tips';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {

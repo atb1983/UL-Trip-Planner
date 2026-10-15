@@ -3482,8 +3482,15 @@ async function runTests() {
     freshMount(sbB, Object.assign({}, baseDraft, { durationDays: 5 }), 'duration change');
 
     // (c) Start date change → reset.
+    // The date must stay clearly in the FUTURE. This case used a hard-coded
+    // `2026-10-15T08:00`, which was future when it was written and is now
+    // TODAY — and a trip that has already started takes the
+    // `start_time_passed` branch instead of the departure-window one, so the
+    // weather suggestion this case asserts could no longer be produced. It
+    // still read as "a start date change", which is why it failed silently as
+    // the clock moved rather than at the moment the case stopped meaning that.
     let sbC = firstMount(mkLs(JSON.stringify(baseDraft)));
-    freshMount(sbC, Object.assign({}, baseDraft, { startDate: '2026-10-15T08:00' }), 'start date change');
+    freshMount(sbC, Object.assign({}, baseDraft, { startDate: '2027-09-15T08:00' }), 'start date change');
 
     // (d) Same trip on a fresh mount → dismissals PRESERVED (no spurious
     //     reset on a plain reload of the same trip).

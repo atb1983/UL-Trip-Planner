@@ -259,6 +259,11 @@ async function runTests() {
     t.assert(find('Beat the Midday Heat').when({ season: 'summer' }) === true, 'summer tip shows in summer');
     t.assert(find('Beat the Midday Heat').when({ season: 'winter' }) === false, 'summer tip hidden in winter');
     t.assert(find('Fall Temperature Swings').when({ season: 'fall' }) === true, 'fall tip shows in fall');
+    // Altitude Prep is gated on the shoulder season AND an overnight stay —
+    // both halves must be required, or it fires on every fall day walk.
+    t.assert(find('Altitude Prep').when({ season: 'fall', isOvernight: true }) === true, 'altitude tip shows for a fall overnighter');
+    t.assert(find('Altitude Prep').when({ season: 'fall', isOvernight: false }) === false, 'altitude tip hidden on a fall day trip');
+    t.assert(find('Altitude Prep').when({ season: 'summer', isOvernight: true }) === false, 'altitude tip hidden outside fall');
     t.assert(find('Winter Daylight Is Precious').when({ season: 'winter' }) === true, 'winter tip shows in winter');
     // Live-condition tips key off the hydrated current temperature.
     t.assert(find('Hot Day Protocol').when({ tempC: 32 }) === true, 'hot tip shows at 32 °C');
@@ -266,6 +271,28 @@ async function runTests() {
     t.assert(find('Cold Snap Ready').when({ tempC: -2 }) === true, 'cold tip shows at -2 °C');
     t.assert(find('Cold Snap Ready').when({ tempC: 15 }) === false, 'cold tip hidden at 15 °C');
     t.assert(find('Cold Snap Ready').when({}) === false, 'cold tip hidden when temp unknown');
+    // Live-condition wind / rain / fog / UV tips. Unlike temperature these key
+    // off the wind speed and the boolean-ish `hasRain` / `uvIndex` signals —
+    // which is what the Fog Navigation tip previously got wrong.
+    t.assert(find('Strong Wind Advisory').when({ windSpeed: 30 }) === true, 'wind tip shows at 30 km/h');
+    t.assert(find('Strong Wind Advisory').when({ windSpeed: 10 }) === false, 'wind tip hidden at 10 km/h');
+    t.assert(find('Rain Prep').when({ hasRain: true }) === true, 'rain tip shows when it is wet');
+    t.assert(find('Rain Prep').when({ hasRain: false }) === false, 'rain tip hidden when dry');
+    t.assert(find('Rain Prep').when({ hasRain: null }) === false, 'rain tip hidden when rain is unknown');
+    t.assert(find('Fog Navigation').when({ season: 'fall', hasRain: true }) === true, 'fog tip shows on a wet fall trip');
+    t.assert(find('Fog Navigation').when({ season: 'fall', hasRain: false }) === false, 'fog tip hidden on a dry fall trip');
+    t.assert(find('Fog Navigation').when({ season: 'summer', hasRain: true }) === false, 'fog tip hidden outside fall');
+    t.assert(find('Fog Navigation').when({ season: 'fall', hasRain: null }) === false, 'fog tip hidden when rain is unknown');
+    t.assert(find('Extra SPF').when({ uvIndex: 9 }) === true, 'UV tip shows above index 7');
+    t.assert(find('Extra SPF').when({ uvIndex: 3 }) === false, 'UV tip hidden at index 3');
+    t.assert(find('Extra SPF').when({ uvIndex: null }) === false, 'UV tip hidden when UV is unknown');
+    // Both tent tips need the overnight stay as well as their weather signal.
+    t.assert(find('Tent in Wind').when({ windSpeed: 35, isOvernight: true }) === true, 'tent-wind tip shows in 35 km/h wind on an overnighter');
+    t.assert(find('Tent in Wind').when({ windSpeed: 35, isOvernight: false }) === false, 'tent-wind tip hidden on a windy day trip');
+    t.assert(find('Tent in Wind').when({ windSpeed: 20, isOvernight: true }) === false, 'tent-wind tip hidden at 20 km/h');
+    t.assert(find('Tent Leak Check').when({ hasRain: true, isOvernight: true }) === true, 'tent-leak tip shows for a wet overnighter');
+    t.assert(find('Tent Leak Check').when({ hasRain: true, isOvernight: false }) === false, 'tent-leak tip hidden on a wet day trip');
+    t.assert(find('Tent Leak Check').when({ hasRain: false, isOvernight: true }) === false, 'tent-leak tip hidden when dry');
     // Trip-parameter tips: distance / pack weight / dog / crew / intensity.
     t.assert(find('Structure the Long Day').when({ distance: 25 }) === true, 'long-day tip shows at 25 km');
     t.assert(find('Structure the Long Day').when({ distance: 8 }) === false, 'long-day tip hidden at 8 km');
@@ -273,6 +300,11 @@ async function runTests() {
     t.assert(find('Question the Heavy Pack').when({ packWeight: 5 }) === false, 'heavy-pack tip hidden at 5 kg');
     t.assert(find('Dog on Trail').when({ dogComing: true }) === true, 'dog tip shows when dogComing');
     t.assert(find('Dog on Trail').when({ dogComing: false }) === false, 'dog tip hidden without a dog');
+    t.assert(find('Dog Heat').when({ dogComing: true, season: 'summer' }) === true, 'dog-heat tip shows for a summer trip with a dog');
+    t.assert(find('Dog Heat').when({ dogComing: true, season: 'winter' }) === false, 'dog-heat tip hidden outside summer');
+    t.assert(find('Dog Heat').when({ dogComing: false, season: 'summer' }) === false, 'dog-heat tip hidden without a dog');
+    t.assert(find('Bike Tools').when({ activity: 'bike' }) === true, 'bike tip shows for a bike trip');
+    t.assert(find('Bike Tools').when({ activity: 'hike' }) === false, 'bike tip hidden for a hike');
     t.assert(find('Hiking Solo').when({ crew: 'solo' }) === true, 'solo tip shows for solo crew');
     t.assert(find('Hiking Solo').when({ crew: 'partner' }) === false, 'solo tip hidden with a partner');
     t.assert(find('High-Intensity Pacing').when({ intensity: 'high' }) === true, 'intensity tip shows for high intensity');
@@ -317,6 +349,60 @@ async function runTests() {
     t.assert(ctx.dogComing === true, 'dogComing read from mission params');
     t.assert(ctx.sleepMode === 0, 'sleepMode read from mission params (got ' + ctx.sleepMode + ')');
     t.assert(ctx.phase === 'pre-deploy', 'phase from atDeriveTripState (got ' + ctx.phase + ')');
+  });
+
+  // Regression: the Fog Navigation tip tested `typeof c.hasRain === 'number'`,
+  // but resolveTripContext emits `hasRain` as true / null — so the guard could
+  // never be true and the tip never rendered for any trip. Assert against the
+  // REAL ctx the widget builds (not a hand-written one) so the field's actual
+  // type stays pinned to the predicate.
+  // `trailTipKey` identifies a row by its TITLE (`trail:<title>`), because the
+  // rows carry no `key`. Two rows sharing a title would therefore share ONE
+  // seen-marker, and the dialer's "have you seen the tips" count would treat
+  // them as a single tip. That contract is only enforced here.
+  await tester.group('every trail tip title is unique (the trailTipKey identity)', (t) => {
+    const { sandbox } = buildSandboxWithTips({});
+    const titles = sandbox.TRAIL_TIPS.map((tip) => tip.title);
+    const seen = {};
+    const dups = [];
+    titles.forEach((title) => {
+      t.assert(!!title && String(title).trim().length > 0, 'every tip carries a non-empty title');
+      if (seen[title]) dups.push(title);
+      seen[title] = true;
+    });
+    t.assert(dups.length === 0, 'no duplicate tip titles (duplicates: ' + (dups.join(', ') || 'none') + ')');
+    // The tip set the feature spec documents must actually exist in the pool.
+    ['Tent in Wind', 'Tent Leak Check', 'Altitude Prep', 'Bike Tools', 'Dog Heat'].forEach((title) => {
+      t.assert(titles.indexOf(title) >= 0, 'spec tip "' + title + '" exists in the pool');
+    });
+  });
+
+  await tester.group('Fog Navigation fires against the real hasRain ctx', (t) => {
+    const sb = buildSandboxWithTips({});
+    sb.sandbox.window.localStorage = {
+      getItem(k) {
+        if (k === 'td_shell_designer_draft') {
+          return JSON.stringify({ activity: 'hike', durationDays: 1, startDate: '2026-10-05' });
+        }
+        return null;
+      },
+      setItem() {}, removeItem() {},
+    };
+    sb.sandbox.window.lastApiResult = {
+      weather: { current: { temp: 12, wind_speed: 8, weather: [{ main: 'Rain' }], uvi: 2 } },
+    };
+    sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const ctx = sb.sandbox.resolveTripContext();
+    t.assert(ctx.season === 'fall', 'October startDate derives fall (got ' + ctx.season + ')');
+    t.assert(ctx.hasRain === true,
+      'resolved rain is the boolean true, not a number (got ' + typeof ctx.hasRain + ')' +
+      ' — a numeric test can never match it');
+    const fog = sb.sandbox.TRAIL_TIPS.find((tip) => tip.title === 'Fog Navigation');
+    t.assert(fog.when(ctx) === true, 'Fog Navigation renders for a wet fall trip');
+    // And the same ctx must NOT rouse tips whose condition is absent.
+    const spf = sb.sandbox.TRAIL_TIPS.find((tip) => tip.title === 'Extra SPF');
+    t.assert(spf.when(ctx) === false, 'Extra SPF stays hidden at UV index 2');
   });
 
   await tester.group('auto-rotate and hover-pause are functional', (t) => {

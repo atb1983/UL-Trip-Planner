@@ -1342,6 +1342,15 @@ if (typeof window !== 'undefined') {
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';
+    // Modal-header titles that are NOT the derived capitalisation of the panel
+    // id. The derivation below turns `advice` into "Advice", but every surface
+    // that opens it — the deployed rail tab, the plugin's own sidebar
+    // declaration, the panel's in-body heading — calls it "Trip Advice", so
+    // the header was the one place using a second name for the same panel.
+    // Only ids where the derived form is actually wrong belong here; every
+    // other panel keeps the derived title.
+    var TITLES = { advice: 'Trip Advice' };
+    var TITLE = TITLES[panelId] || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
     if (typeof window.globalShowSharedModal !== 'function') {
       console.warn('[globalShowPanel] globalShowSharedModal unavailable — cannot open modal for: ' + panelId);
       return;
@@ -1350,7 +1359,7 @@ if (typeof window !== 'undefined') {
       window.globalShowSharedModal({
         id: 'smc-panel-' + panelId,
         icon: ICON,
-        title: panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' '),
+        title: TITLE,
         bodyHtml: bodyHtml,
       });
     } catch (_) { /* best-effort */ }
