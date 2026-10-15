@@ -311,7 +311,7 @@ Dashboard and Active Trip widgets for adaptive mission control, departure readin
 
 #### Trip Insights — basic
 
-Active Trip Trip Insights & Warnings and Trip Score widgets, deployed Smart Insights sidebar panel, tactical warnings, gear logic advice, and safety highlights.
+Active Trip Trip Insights & Warnings and Trip Score widgets, tactical warnings, gear logic advice, and safety highlights. (The deployed Smart Insights rail tab was removed — user request; the widget, the AT-25 inspector panel and the Trip Score it owns remain.)
 
 **Suggestions:** distinguish safety-critical advice from optional coaching; show the data timestamp and rule inputs used to produce each warning.
 
