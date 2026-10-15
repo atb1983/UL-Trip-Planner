@@ -56,7 +56,7 @@
 .hnp-btn[disabled]{opacity:.55;cursor:default}
 .hnp-btn--quiet{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8)}
 .hnp-btn--quiet:hover{background:rgba(255,255,255,.09)}
-.hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
+.hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
 .hnp-step:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 .hnp-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-count{min-width:18px;text-align:center;font:850 12px Sora,Inter,sans-serif;color:#38bdf8}

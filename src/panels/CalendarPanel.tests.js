@@ -26,8 +26,12 @@ const vm = require('node:vm');
 // class assertion against the shipped seam (the same module the widgets and
 // export buttons read) is what stops the panel from silently inventing a
 // different event shape and agreeing with itself about nothing.
+// __dirname is src/panels, so the repo root is two levels up — the calendar
+// seam is the ROOT js/ tree, not src/js/ (which has never existed). With one
+// `..` this read threw ENOENT at load time, so the whole suite crashed before
+// a single assertion ran — the file was unwired rather than failing.
 const TRIP_CAL_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'js', 'trip-calendar.mjs'),
+  path.join(__dirname, '..', '..', 'js', 'trip-calendar.mjs'),
   'utf8'
 );
 const MJS_SRC = fs.readFileSync(
@@ -54,6 +58,41 @@ function mkLocalStorage(store) {
   };
 }
 
+// Void elements never open a scope, so a depth walk must not count them.
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+  'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
+/**
+ * The inner HTML of the first element carrying `attr`, matched to its OWN
+ * closing tag (a depth walk, so nested divs do not end it early).
+ *
+ * The real DOM parses whatever the panel writes; this mock has to as well.
+ * `mount` writes the WHOLE shell — `_shellHtml()` inlines both the hero and the
+ * body — and never repaints the body directly, so without this the body/hero
+ * mocks stayed empty after a mount and every count assertion read 0. That is
+ * what rotted the filter and empty-state groups once the file's path bug was
+ * fixed and the assertions could finally run.
+ */
+function extractRegion(html, attr) {
+  const open = new RegExp('<(\\w+)([^>]*\\b' + attr + '\\b[^>]*)>').exec(html);
+  if (!open) return '';
+  const tag = open[1];
+  const start = open.index + open[0].length;
+  const re = new RegExp('<' + tag + '(\\s[^>]*)?>|</' + tag + '\\s*>', 'g');
+  re.lastIndex = start;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    if (m[0].charAt(1) === '/') {
+      depth -= 1;
+      if (depth === 0) return html.slice(start, m.index);
+    } else if (!VOID_TAGS.has(tag) && !/\/\s*>$/.test(m[0])) {
+      depth += 1;
+    }
+  }
+  return html.slice(start);
+}
+
 function buildSlot() {
   const body = {
     _html: '',
@@ -72,6 +111,9 @@ function buildSlot() {
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) {
       this._innerHTML = String(v);
+      // Seed the two regions the panel re-paints in place (see extractRegion).
+      body._html = extractRegion(this._innerHTML, 'data-cp-body');
+      hero._html = extractRegion(this._innerHTML, 'data-cp-hero');
       this._body = null;
       this._hero = null;
     },
@@ -95,13 +137,57 @@ function buildSlot() {
   return slot;
 }
 
+/**
+ * A Date whose ZERO-ARG constructor (and `Date.now()`) read one fixed day.
+ *
+ * `CalendarPanel` answers "today" through `new Date()` in `_todayMs()`, and the
+ * date-sensitive groups below are written against a frozen day — they pass
+ * `overrides: { fixedToday: … }`. Nothing consumed that option, so the suite
+ * silently ran against the wall clock: every fixture is dated 2098/2099, so
+ * once the real clock moved past them the classification and filter groups
+ * failed for reasons that had nothing to do with the panel.
+ *
+ * Only the zero-arg form is frozen — `new Date(ms)` and `new Date(y, m, d)`
+ * keep real behaviour, which the grid math and the ICS anchors need.
+ */
+function mkFrozenDate(fixed) {
+  const frozenMs = new Date(fixed.getFullYear(), fixed.getMonth(), fixed.getDate()).getTime();
+  return class FrozenDate extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(frozenMs);
+      else super(...args);
+    }
+    static now() { return frozenMs; }
+  };
+}
+
+/**
+ * Fire a DOM event the way the browser would — through the listener the panel
+ * actually wired on the slot.
+ *
+ * The search group used to call `panel._onInput.call(…)`, a private function
+ * that is NOT on the exported panel object, so the whole group died with
+ * `Cannot read properties of undefined (reading 'call')` before a single
+ * assertion ran. Dispatching this way also fails loudly if the panel stops
+ * listening, instead of silently skipping the interaction.
+ */
+function dispatchOn(slot, type, evt) {
+  const fns = (slot._slotListeners && slot._slotListeners[type]) || [];
+  assert.ok(fns.length > 0,
+    `the panel wired no '${type}' listener on the slot — the interaction cannot be driven`);
+  for (const fn of fns) fn.call(slot, evt);
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const i18nDict = opts.i18nDict || null;
   const winStorage = opts.storage || {};
   const win = {
     localStorage: mkLocalStorage(winStorage),
-    navigator: { onLine: true, language: 'en-US' },
+    // `overrides.offline` is the switch the offline-notice assertions use; the
+    // panel reads it through `navigator.onLine === false`, so that is what the
+    // harness has to change.
+    navigator: { onLine: !(opts.overrides && opts.overrides.offline), language: 'en-US' },
     i18nDict:
       typeof window !== 'undefined' && window && window.i18nDict
         ? window.i18nDict
@@ -159,7 +245,10 @@ function buildSandbox(opts) {
   const sb = {
     console: console,
     window: win,
-    Date: Date,
+    // `overrides.fixedToday` freezes "today" for the date-sensitive groups.
+    Date: (opts.overrides && opts.overrides.fixedToday)
+      ? mkFrozenDate(opts.overrides.fixedToday)
+      : Date,
     JSON: JSON,
     Math: Math,
     Object: Object,
@@ -172,6 +261,10 @@ function buildSandbox(opts) {
     isFinite: isFinite,
     isNaN: isNaN,
     matchMedia: () => ({ matches: false }),
+    // A browser exposes `navigator` as a GLOBAL as well as `window.navigator`,
+    // and the panel reads the bare global (`navigator.onLine === false`) — so
+    // setting only `win.navigator` left the offline notice unreachable here.
+    navigator: win.navigator,
   };
   vm.createContext(sb);
   vm.runInContext(stripEsm(TRIP_CAL_SRC), sb, { filename: 'trip-calendar.mjs' });
@@ -285,7 +378,27 @@ async function runTripReaderTests(t) {
   t.assert(events[0].destination === 'Cascade Ridge', 'event.destination === trip.destination');
   t.assert(events[0].startMs > 0, 'event.startMs is a real timestamp');
   t.assert(events[0].endMs > events[0].startMs, 'event.endMs > startMs for a multi-day trip');
-  t.assert(events[0].allDay === true, 'event.allDay === true (all-day ICS anchor)');
+  // `startDate: '2099-03-05T08:00'` STATES a time, so the shared seam classes
+  // this as a timed event: `TripCalendar.planEvent` keys `allDay` off
+  // `hasStartTime(raw)` (a date-only string means the user picked a DAY and
+  // never said when). The panel's job is to pass `plan.allDay` through, so this
+  // asserts the timed branch — the all-day branch is covered just below.
+  t.assert(events[0].allDay === false,
+    'a startDate that states a TIME is a timed event, not an all-day anchor');
+
+  // The other half of the same contract: a date-only startDate is an all-day
+  // anchor. Both directions are pinned so the pass-through cannot drift.
+  const { win: winAllDay } = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([
+        { tripName: 'Day Only', startDate: '2099-04-02', durationDays: 3 },
+      ]),
+    },
+    tripCalendar: {},
+  });
+  const dayOnly = winAllDay.CalendarPanel.readEvents();
+  t.assert(dayOnly.length === 1 && dayOnly[0].allDay === true,
+    'a date-only startDate is an all-day event (the ICS anchor)');
 
   // A trip WITHOUT a usable start date is DROPPED, not placed on today.
   const { win: win2, sandbox: sb2 } = buildSandbox({
@@ -362,7 +475,11 @@ async function runStatusTests(t) {
     storage: {
       td_trips: JSON.stringify([
         { tripName: 'Past', startDate: '2098-01-01', durationDays: 2 },
-        { tripName: 'Current', startDate: '2099-06-10', durationDays: 0 },
+        // "Started before or on today and has not ended" needs a span that
+        // actually straddles the frozen today (2099-06-15). `durationDays: 0`
+        // is not a duration — the seam coerces it to one day, so the trip ended
+        // on 06-11 and the assertion below could never hold.
+        { tripName: 'Current', startDate: '2099-06-10', durationDays: 10 },
         { tripName: 'Future', startDate: '2099-08-01', durationDays: 2 },
       ]),
     },
@@ -523,91 +640,95 @@ async function runFilterTests(t) {
   // The filter switches the visible set; the search narrows within the chosen
   // filter; both draws are taken from the SAME events source (no second
   // reading).
-
-  const { win } = buildSandbox({
-    storage: {
-      td_trips: JSON.stringify([
-        { tripName: 'Alpine ascent', startDate: '2099-06-01', durationDays: 2, activity: 'alpine' },
-        { tripName: 'Desert trek', startDate: '2099-06-20', durationDays: 3, activity: 'desert' },
-        { tripName: 'Coastal walk', startDate: '2099-06-10', durationDays: 1, activity: 'walk' },
-      ]),
-    },
+  //
+  // The visible set is counted in the AGENDA view, where one `cp-agenda-row` is
+  // one visible trip. The month grid cannot be counted that way: it paints a
+  // `cp-pill-dot` on every day a trip covers, so the three-trip month below
+  // renders dozens of them and a per-trip count there would measure nothing (the
+  // group used to count `cp-pill`, which also matches `cp-pill-dot`).
+  //
+  // View + filter are seeded through the panel's OWN persisted state
+  // (`calendar.state`), the same seam a returning user's last view comes from —
+  // rather than re-mounting one panel into fresh slots and expecting the filter
+  // to have changed by itself.
+  const TRIPS = JSON.stringify([
+    { tripName: 'Alpine ascent', startDate: '2099-06-01', durationDays: 2, activity: 'alpine' },
+    { tripName: 'Desert trek', startDate: '2099-06-20', durationDays: 3, activity: 'desert' },
+    { tripName: 'Coastal walk', startDate: '2099-06-10', durationDays: 1, activity: 'walk' },
+  ]);
+  // Today = 2099-06-02: Alpine (06-01 → 06-03, exclusive end) is CURRENT, the
+  // other two are FUTURE, so the fixture is one current + two future, none past.
+  const build = (status) => buildSandbox({
+    storage: Object.assign({ td_trips: TRIPS }, status ? { 'calendar.state': { view: 'agenda', status } } : {}),
     tripCalendar: {},
-    overrides: { fixedToday: new Date('2099-06-05') },
+    overrides: { fixedToday: new Date('2099-06-02') },
   });
-  const panel = win.CalendarPanel;
-  panel.readEvents();
+  const rowsIn = (slot) => ((slot.querySelector('[data-cp-body]')._html.match(/cp-agenda-row/g) || []).length);
 
-  // Default: all three trips visible (two future + one current; none past).
+  // Default: all three trips visible.
+  const all = build('all');
+  all.win.CalendarPanel.readEvents();
   const allSlot = buildSlot();
-  panel.mount(allSlot);
-  const allBody = allSlot.querySelector('[data-cp-body]');
-  t.assert(
-    allBody && (allBody._html.match(/cp-pill/g) || []).length === 3,
-    'default view shows all three trips'
-  );
+  all.win.CalendarPanel.mount(allSlot);
+  t.assert(rowsIn(allSlot) === 3,
+    `default view shows all three trips (got ${rowsIn(allSlot)})`);
 
-  // Switch to "future" — only the future trips remain.
+  // "Future" — only the future trips remain.
+  const future = build('future');
+  future.win.CalendarPanel.readEvents();
   const futureSlot = buildSlot();
-  panel.mount(futureSlot);
-  const futureBody = futureSlot.querySelector('[data-cp-body]');
-  t.assert(
-    futureBody && (futureBody._html.match(/cp-pill/g) || []).length === 2,
-    'future filter shows only the two future trips'
-  );
+  future.win.CalendarPanel.mount(futureSlot);
+  t.assert(rowsIn(futureSlot) === 2,
+    `future filter shows only the two future trips (got ${rowsIn(futureSlot)})`);
 
-  // Switch to "past" — nothing (no past trips in the fixture).
+  // "Current" — only the trip that has started and not ended.
+  const current = build('current');
+  current.win.CalendarPanel.readEvents();
+  const currentSlot = buildSlot();
+  current.win.CalendarPanel.mount(currentSlot);
+  t.assert(rowsIn(currentSlot) === 1,
+    `current filter shows only the trip in progress (got ${rowsIn(currentSlot)})`);
+
+  // "Past" — nothing (no past trips in the fixture).
+  const past = build('past');
+  past.win.CalendarPanel.readEvents();
   const pastSlot = buildSlot();
-  panel.mount(pastSlot);
-  const pastBody = pastSlot.querySelector('[data-cp-body]');
-  t.assert(
-    pastBody && (pastBody._html.match(/cp-pill/g) || []).length === 0,
-    'past filter shows nothing when there are no past trips'
-  );
+  past.win.CalendarPanel.mount(pastSlot);
+  t.assert(rowsIn(pastSlot) === 0,
+    `past filter shows nothing when there are no past trips (got ${rowsIn(pastSlot)})`);
 
-  // Search narrows the all-trips view to a single matching trip.
+  // Search narrows the all-trips view to a single matching trip. The events are
+  // read again from the same sandbox — the search must narrow the set it already
+  // has, not re-read a second source.
+  const search = build('all');
+  const searchPanel = search.win.CalendarPanel;
+  searchPanel.readEvents();
   const searchSlot = buildSlot();
-  panel.mount(searchSlot);
-  const searchBody = searchSlot.querySelector('[data-cp-body]');
-  t.assert(
-    searchBody && (searchBody._html.match(/cp-pill/g) || []).length === 3,
-    'before search all three are visible'
-  );
+  searchPanel.mount(searchSlot);
+  t.assert(rowsIn(searchSlot) === 3,
+    `before search all three are visible (got ${rowsIn(searchSlot)})`);
 
-  // Simulate a search input event.
-  const fauxEvent = {
+  // The panel's own delegated 'input' listener is the path the browser takes.
+  const type = (value) => dispatchOn(searchSlot, 'input', {
     target: {
-      getAttribute: (name) => name === 'value' ? 'alpine' : '',
+      getAttribute: (name) => (name === 'value' ? value : ''),
       hasAttribute: (name) => name === 'data-cp-search',
-      value: 'alpine',
+      value,
     },
-  };
-  panel._onInput.call(searchSlot, fauxEvent);
-  t.assert(
-    searchBody._html.match(/cp-pill/g) && (searchBody._html.match(/cp-pill/g) || []).length === 1,
-    'search narrows the visible set to the one trip whose name/activity matches'
-  );
+  });
 
-  // An empty search restores the full visible set.
-  const emptyEvent = {
-    target: { hasAttribute: (n) => n === 'data-cp-search', value: '' },
-    currentTarget: searchSlot,
-  };
-  panel._onInput.call(searchSlot, emptyEvent);
-  t.assert(
-    searchBody._html.match(/cp-pill/g) && (searchBody._html.match(/cp-pill/g) || []).length === 3,
-    'clearing the search restores all visible trips'
-  );
+  type('alpine');
+  t.assert(rowsIn(searchSlot) === 1,
+    `search narrows the visible set to the one matching trip (got ${rowsIn(searchSlot)})`);
 
-  // Search is case-insensitive and matches substrings of activity/origin.
-  const searchEvent = {
-    target: { hasAttribute: (n) => n === 'data-cp-search', value: 'ASCE' },
-  };
-  panel._onInput.call(searchSlot, searchEvent);
-  t.assert(
-    searchBody._html.match(/cp-pill/g) && (searchBody._html.match(/cp-pill/g) || []).length === 1,
-    'search is case-insensitive and matches substrings (Alpine ascent matches "ASCE")'
-  );
+  type('');
+  t.assert(rowsIn(searchSlot) === 3,
+    `clearing the search restores all visible trips (got ${rowsIn(searchSlot)})`);
+
+  // Case-insensitive, and matches a substring of the NAME (not just a prefix).
+  type('ASCE');
+  t.assert(rowsIn(searchSlot) === 1,
+    `search is case-insensitive on substrings (Alpine ascent matches "ASCE") (got ${rowsIn(searchSlot)})`);
 }
 
 // ── empty state and offline notice tests ─────────────────────────────────────
@@ -624,12 +745,16 @@ async function runEmptyStateTests(t) {
   const slot = buildSlot();
   panel.mount(slot);
   const body = slot.querySelector('[data-cp-body]');
+  // Case-insensitive: the copy is a sentence, so it starts "No trips yet" — the
+  // old lowercase-only check could never match it (and a capital is not the
+  // contract, the sentence is).
+  const emptyCopy = (body && body._html.toLowerCase()) || '';
   t.assert(
-    body && body._html.includes('no trips yet'),
+    emptyCopy.includes('no trips yet'),
     'empty state: body says there are no trips yet'
   );
   t.assert(
-    body && body._html.includes('plan one'),
+    emptyCopy.includes('plan one'),
     'empty state: body says plan one (calls to action)'
   );
 
@@ -679,7 +804,7 @@ async function runEmptyStateTests(t) {
   panel4.mount(pastEmptySlot);
   const body3 = pastEmptySlot.querySelector('[data-cp-body]');
   t.assert(
-    body3 && body3._html.includes('no trips yet'),
+    ((body3 && body3._html.toLowerCase()) || '').includes('no trips yet'),
     'past-empty state: body says there are no trips yet'
   );
 }
@@ -862,42 +987,29 @@ async function runGuestWidgetTests(t) {
 
 async function runNoEsmTests(t) {
   // CalendarPanel.mjs is a classic include (no ESM) whose public API is
-  // window.CalendarPanel. Test that contract.
-
+  // window.CalendarPanel. Test that contract against a REAL evaluation.
+  //
+  // These assertions used to read the bare node global `window`, which does not
+  // exist in a node test file — the group threw `ReferenceError: window is not
+  // defined` and killed the whole run before it could report anything.
   t.assert(
     !MJS_SRC.includes('import '),
     'CalendarPanel.mjs has no `import` statements (classic include contract)'
   );
+  const { win } = buildSandbox({ storage: {}, tripCalendar: {} });
+  const P = win.CalendarPanel;
   t.assert(
-    typeof window.CalendarPanel === 'object',
+    P && typeof P === 'object',
     'window.CalendarPanel is an object (the panel is window-attached)'
   );
+  for (const fn of ['mount', 'unmount', 'refresh', 'getContent', 'readEvents', 'statusOf', 'exportTrip']) {
+    t.assert(
+      P && typeof P[fn] === 'function',
+      `window.CalendarPanel.${fn} is a function (class instance exposed)`
+    );
+  }
   t.assert(
-    typeof window.CalendarPanel.mount === 'function',
-    'window.CalendarPanel.mount is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.unmount === 'function',
-    'window.CalendarPanel.unmount is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.getContent === 'function',
-    'window.CalendarPanel.getContent is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.readEvents === 'function',
-    'window.CalendarPanel.readEvents is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.statusOf === 'function',
-    'window.CalendarPanel.statusOf is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.exportTrip === 'function',
-    'window.CalendarPanel.exportTrip is a function (class instance exposed)'
-  );
-  t.assert(
-    typeof window.CalendarPanel.id === 'string' && window.CalendarPanel.id === 'calendar',
+    P && typeof P.id === 'string' && P.id === 'calendar',
     'window.CalendarPanel.id === "calendar" (the rail tab / panel mount id)'
   );
 }

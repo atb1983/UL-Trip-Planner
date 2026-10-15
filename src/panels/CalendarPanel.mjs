@@ -98,7 +98,16 @@
   var _pickerOpen = false;    // the month/year picker behind the nav label
   var _pickerYear = 0;        // the year the picker browses; synced to the cursor when it opens
   var _events = [];           // normalized, one per trip
-  var _wired = false;
+  var _eventsLoaded = false;  // whether `_events` has been collected at least once
+  var _eventsSig = null;      // signature of the sources `_events` was collected from
+  // The element the delegated listeners are currently bound to — NOT a boolean.
+  // A boolean said "wired" while the listeners lived on ONE element, so a second
+  // mount into a DIFFERENT container (a re-opened inspector, the Active Trip
+  // side panel, the widget's own slot) rendered the calendar and then ignored
+  // every click, keystroke and search. Keying it on the element re-wires exactly
+  // when the element changes, and still never stacks a second listener on the
+  // same one (the reason the guard exists).
+  var _wiredSlot = null;
   // ── The future-trip form ────────────────────────────────────────────────
   // A plan is edited IN the panel, not in a dialog: the form is a block in the
   // body, so it survives every repaint (it re-renders from `_formDraft`, which
@@ -327,6 +336,50 @@
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
     out.sort(function (a, b) { return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name)); });
     return out;
+  }
+  /**
+   * Re-collect `_events` and mark it loaded. EVERY path that changes what the
+   * events are goes through here, so `readEvents()` (the widget's read seam) can
+   * hand out this one array instead of re-reading storage per call — the widget
+   * and the panel's own grid then cannot disagree, which is the whole point of
+   * the seam.
+   */
+  function _reloadEvents() {
+    _events = _collectEvents();
+    _eventsLoaded = true;
+    _eventsSig = _eventsSignature();
+    return _events;
+  }
+  /**
+   * A cheap signature of everything `_collectEvents()` reads: the raw trip keys,
+   * the planned-trip store, and the live draft's identity fields.
+   *
+   * `readEvents()` uses it to answer "has anything that changes the events
+   * happened?" without doing a full collect — which is what lets the reader keep
+   * ONE array identity between calls while still picking up a trip written to
+   * storage elsewhere. Both halves are asserted: identical reference when nothing
+   * changed, refreshed contents when something did.
+   */
+  function _eventsSignature() {
+    var parts = [];
+    try {
+      var ls = (typeof window !== 'undefined' && window.localStorage) || null;
+      if (ls) for (var i = 0; i < TRIP_KEYS.length; i++) parts.push(String(ls.getItem(TRIP_KEYS[i])));
+    } catch (_) { parts.push(''); }
+    try {
+      var PT = _planned();
+      parts.push(PT && typeof PT.list === 'function' ? JSON.stringify(PT.list()) : '');
+    } catch (_) { parts.push(''); }
+    try {
+      var draft = null;
+      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      parts.push(draft && typeof draft === 'object'
+        ? [draft.id || draft.tripId || '', draft.startDate, draft.durationDays,
+           draft.tripName || draft.title || draft.name || ''].join('|')
+        : '');
+    } catch (_) { parts.push(''); }
+    return parts.join('\u0000');
   }
   function _searchHit(ev) {
     if (!_search) return true;
@@ -919,7 +972,7 @@
       _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.'), 'warn');
       return;
     }
-    _events = _collectEvents();
+    _reloadEvents();
     _paint(slot);
     _toast(_t('panel.calendar.futureTripSaved', 'Future trip saved to your calendar.'), 'success');
   }
@@ -931,7 +984,7 @@
     _formError = '';
     _formDraft = {};
     try { _planned().remove(id); } catch (_) { /* the store reports its own failures */ }
-    _events = _collectEvents();
+    _reloadEvents();
     _paint(slot);
     _toast(_t('panel.calendar.futureTripDeleted', 'Future trip deleted.'), 'info');
   }
@@ -1273,14 +1326,29 @@
     return _cursor;
   }
 
+  /** Detach the five delegated listeners from one element. Safe on null, and
+   *  safe when the element never had them (the sandbox mocks have no removal). */
+  function _unwireSlotListeners(target) {
+    if (!target || !target.removeEventListener) return;
+    try { target.removeEventListener('click', _onClick); } catch (_) {}
+    try { target.removeEventListener('input', _onInput); } catch (_) {}
+    try { target.removeEventListener('change', _onInput); } catch (_) {}
+    try { target.removeEventListener('submit', _onSubmit); } catch (_) {}
+    try { target.removeEventListener('keydown', _onKeydown); } catch (_) {}
+  }
+
   function mount(slot, props) {
     if (!slot) return;
     _slotRef = slot;
     _restoreState();
     _ensureCursor();
-    _events = _collectEvents();
+    _reloadEvents();
     slot.innerHTML = _shellHtml();
-    if (!_wired) {
+    if (slot !== _wiredSlot) {
+      // Moving the wiring off the previous element: the panel's state is
+      // module-global, so it can only ever serve one container at a time.
+      _unwireSlotListeners(_wiredSlot);
+      _wiredSlot = slot;
       if (typeof slot.addEventListener === 'function') {
         slot.addEventListener('click', _onClick);
         slot.addEventListener('input', _onInput);
@@ -1291,7 +1359,6 @@
         slot.addEventListener('submit', _onSubmit);
         slot.addEventListener('keydown', _onKeydown);
       }
-      _wired = true;
     }
     _subscribePlanned(slot);
     _syncPlanned();
@@ -1322,7 +1389,7 @@
         _toast(_t('panel.calendar.futureTripSyncFailed', 'Saved on this device, but syncing failed \u2014 it will retry.'), 'warn');
         return;
       }
-      _events = _collectEvents();
+      _reloadEvents();
       _paint(slot);
     });
   }
@@ -1342,24 +1409,20 @@
     if (!slot) return;
     _slotRef = slot;
     _subscribePlanned(slot);
-    _events = _collectEvents();
+    _reloadEvents();
     _paint(slot);
     _syncPlanned();
   }
   function unmount(slot) {
     if (!slot) return;
-    if (slot.removeEventListener) {
-      try { slot.removeEventListener('click', _onClick); } catch (_) {}
-      try { slot.removeEventListener('input', _onInput); } catch (_) {}
-      try { slot.removeEventListener('change', _onInput); } catch (_) {}
-      try { slot.removeEventListener('submit', _onSubmit); } catch (_) {}
-      try { slot.removeEventListener('keydown', _onKeydown); } catch (_) {}
-    }
+    // Unwire the element that is actually bound — not necessarily the one passed
+    // (a mount that moved the wiring to a newer container leaves this one clean).
+    _unwireSlotListeners(_wiredSlot || slot);
     if (_plannedUnsub) {
       try { _plannedUnsub(); } catch (_) { /* best-effort */ }
       _plannedUnsub = null;
     }
-    _wired = false;
+    _wiredSlot = null;
     _formOpen = false;
     _formId = '';
     _formError = '';
@@ -1483,7 +1546,7 @@
     // must establish the same baseline `mount` does rather than trusting it.
     _restoreState();
     _ensureCursor();
-    _events = _collectEvents();
+    _reloadEvents();
     return _shellHtml();
   }
 
@@ -1544,7 +1607,15 @@
     // re-read the five trip keys and re-plan the events) is what keeps the
     // widget and the panel from disagreeing about what is upcoming — the same
     // "one owner per question" rule the rest of this file follows.
-    readEvents: function () { _events = _collectEvents(); return _events; },
+    // Returns the SAME array until something that changes the events runs (every
+    // such path calls `_reloadEvents()` above). Re-collecting here instead would
+    // hand the widget a fresher array than the grid the user is looking at — the
+    // two disagreeing is exactly what this seam exists to prevent.
+    readEvents: function () {
+      var sig = _eventsSignature();
+      if (!_eventsLoaded || sig !== _eventsSig) _reloadEvents();
+      return _events;
+    },
     statusOf: function (ev) { return _classify(ev, _todayMs()); },
     // The full widget's per-row "Add to calendar" routes through this, so the
     // export action (and its toast copy) has ONE owner. It reads `_events`,

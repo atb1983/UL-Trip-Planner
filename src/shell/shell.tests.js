@@ -584,6 +584,51 @@ async function runTests() {
     t.assert(i.isOpen === false, 'toggle() closes when open');
   });
 
+  // ─── 5a-1. globalShowPanel: the modal header names the panel the user clicked ──
+  // Regression: the deployed rail tab, the plugin's sidebar declaration and the
+  // panel's own in-body heading all call this surface "Trip Advice", while the
+  // shared-modal header derived "Advice" from the panel id — the one place using
+  // a second name for the same panel. The override is per-id, so a panel whose
+  // derived title is already right must not move.
+  await tester.group('globalShowPanel: advice modal header matches the label on every opening surface', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const captured = [];
+    // No AT router in this sandbox, so globalShowPanel goes straight to the
+    // modal path; capture what it asks the shared modal to render.
+    sb.window.globalShowSharedModal = function (opts) { captured.push(opts); };
+    // registerPanel requires mount(); getContent() is the modal-path hook.
+    sb.window.globalRightInspector.registerPanel('advice', {
+      id: 'advice',
+      mount: function () { return true; },
+      getContent: function () { return '<div class="advice-full-wrap">body</div>'; },
+    });
+    sb.window.globalRightInspector.registerPanel('celestial', {
+      id: 'celestial',
+      mount: function () { return true; },
+      getContent: function () { return '<div class="celestial-body">body</div>'; },
+    });
+
+    sb.window.globalShowPanel('advice');
+    sb.window.globalShowPanel('celestial');
+
+    t.assert(captured.length === 2,
+      `both opens reached the shared modal (got ${captured.length})`);
+    if (captured.length !== 2) return;
+    const advice = captured[0];
+    t.assert(advice.id === 'smc-panel-advice',
+      `the advice overlay keeps its overlay id (got ${advice.id})`);
+    t.assert(advice.title === 'Trip Advice',
+      `the advice modal header reads "Trip Advice", not the derived "Advice" (got "${advice.title}")`);
+    t.assert(advice.icon === '💡',
+      `the advice modal keeps its icon (got ${advice.icon})`);
+    t.assert(typeof advice.bodyHtml === 'string' && advice.bodyHtml.indexOf('advice-full-wrap') !== -1,
+      'the modal body is the panel content (so the card opens the full panel, not an inline wrap)');
+    t.assert(captured[1].title === 'Celestial',
+      `a panel whose derived title is already right is unchanged (got "${captured[1].title}")`);
+  });
+
   // ─── 5a-2. InspectorSlot: an Escape a DIALOG owns never collapses the sheet ──
   // Regression (found in the built app, closing the Saved Routes "Route details"
   // modal): this keydown listener is bound lazily when the inspector opens, so a
@@ -3469,7 +3514,7 @@ async function runTests() {
   });
 
   // ─── 23. globalMountRail: renders 4 tab buttons with aria-selected + role=tab ────
-  await tester.group('globalMountRail: renders vertical 4-tab tablist (Briefing/Gear/Journal/Ready)', (t) => {
+  await tester.group('globalMountRail: renders the deployed journey + tools + pinned sections', (t) => {
     const sb = buildSandbox();
     vm.runInContext(combined, sb);
     const container = buildMockContainer('shell-rail');
@@ -3492,15 +3537,34 @@ async function runTests() {
     // Rail cleanup (user requests): pinned nav (td-back / exit-dashboard)
     // moved to the Active Trip canvas-head breadcrumbs. The Route Map tab
     // was removed earlier, then re-introduced as a dedicated MAP tool tab
-    // (user request: active-trip route on the map). Deployed rail =
-    // 7 middle tabs (incl. the Pitch Guide + MAP tools) + Preferences
-    // bottom = 8 rail tabs.
-    t.assert(tabRoleMatches.length === 8,
-      `rail renders exactly 8 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'pitch', 'map', 'summary', 'preferences']) {
-      t.assert(html.includes('data-tab="' + tabId + '"'),
-        `rail renders a button with data-tab="${tabId}"`);
-    }
+    // (user request: active-trip route on the map).
+    //
+    // `renderRail` paints the deployed rail from TWO section lists
+    // (DEPLOYED_PRIMARY_TAB_IDS = journey, DEPLOYED_TOOL_TAB_IDS = tools)
+    // plus the pinned footer (Preferences) — in that order. The expected set
+    // is stated once, as the ordered id list, so it pins the order AND the
+    // count without a magic number that rots the next time a tab is added.
+    // The list includes Smart Insights and Trip Advice: both are declared
+    // `mode: 'deployed'` surfaces in fixtures/plugin-surfaces.json5 and both
+    // are painted here, so their absence would be the bug.
+    const expectedDeployedIds = [
+      'briefing',                    // journey
+      'active',
+      'summary',
+      'gear-checklist',              // tools
+      'hydration-and-nutrition',
+      'journal',
+      'pitch',
+      'map',
+      'insights',
+      'advice',
+      'preferences',                 // pinned footer
+    ];
+    const renderedDeployedIds = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(tabRoleMatches.length === expectedDeployedIds.length,
+      `rail renders exactly ${expectedDeployedIds.length} role=tab buttons (got ${tabRoleMatches.length})`);
+    t.assert(renderedDeployedIds.join(',') === expectedDeployedIds.join(','),
+      `deployed rail paints the journey + tools + pinned sections in order (got ${renderedDeployedIds.join(',')})`);
     for (const goneId of ['td-back', 'exit-dashboard']) {
       t.assert(html.indexOf('data-tab="' + goneId + '"') === -1,
         `removed rail tab data-tab="${goneId}" is gone`);
@@ -4449,16 +4513,25 @@ async function runTests() {
       sbDeployed
     );
     const deployedTabs = sbDeployed.buildDeployedTabs();
-    // Was 8; the Smart Insights tab was added by D16, whose `insights` plugin has
-    // declared a `deployed` surface since the fixture was written. It renders now
-    // because D17 gave the shell's globalShowPanel the WidgetRegistry bridge the
-    // tab needs to resolve — the AT's copy had no bridge, so even a listed tab
-    // could not have opened. See src/shell/deployed-rail-declared-tabs.tests.js,
-    // which reads the fixture and fails on the NEXT unrendered declaration.
-    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 9,
-      'buildDeployedTabs returns the 9 Active Trip sidebar tabs (incl. MAP + Smart Insights) (got ' + (deployedTabs && deployedTabs.length) + ')');
+    // The ⋯ trigger's read-only list for the deployed sidebar. Every id here is
+    // a declared `mode: 'deployed'` surface in fixtures/plugin-surfaces.json5
+    // (or an app-owned core tab), and `insights` renders now because D17 gave
+    // the shell's globalShowPanel the WidgetRegistry bridge the tab needs to
+    // resolve — the AT's copy had no bridge, so even a listed tab could not have
+    // opened. See src/shell/deployed-rail-declared-tabs.tests.js, which reads
+    // the fixture and fails on the NEXT unrendered declaration, and which also
+    // asserts every id below lands in a section `renderRail` actually paints.
+    //
+    // Order is DEPLOYED_TABS order (the middle list) + the pinned footer.
+    const expectedDeployedTabIds = [
+      'briefing', 'gear-checklist', 'hydration-and-nutrition', 'active', 'journal',
+      'pitch', 'map', 'insights', 'advice', 'summary', 'preferences',
+    ];
+    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === expectedDeployedTabIds.length,
+      `buildDeployedTabs returns the ${expectedDeployedTabIds.length} Active Trip sidebar tabs `
+      + `(got ${deployedTabs && deployedTabs.length})`);
     const deployedIds = deployedTabs.map(function (tab) { return tab.id; });
-    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,map,insights,summary,preferences',
+    t.assert(deployedIds.join(',') === expectedDeployedTabIds.join(','),
       'buildDeployedTabs lists the Active Trip buttons in rail order (got ' + deployedIds.join(',') + ')');
     t.assert(deployedTabs.every(function (tab) { return tab.pinned === true; }),
       'buildDeployedTabs marks every Active Trip tab pinned (fixed trip list — read-only in the menu)');

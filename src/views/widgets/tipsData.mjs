@@ -180,32 +180,45 @@ export const TIPS = [
     body: 'Pack salty and sweet snacks and eat before you are hungry — trail energy is a marathon, not a sprint.',
     when: function () { return true; }
   },
-  { emoji: '📏', title: 'Structure the Long Day', body: 'For 20+ km days, split the route into segments with planned regroup points, and know your bail-out trails before the halfway mark.',
+  // EVERY entry needs a `key`. It is the tip's identity in three places: the
+  // i18n lookup (`dashboard.widget.tips.<key>.title`), the viewed-marker the
+  // dialer's nudge reads (`td_tips_viewed`), and the widget pool the full panel
+  // and the dashboard card are asserted to agree on. A keyless tip could never
+  // be translated and was silently skipped by the write half — the pool and the
+  // marker then disagreed about how many tips exist.
+  { emoji: '📏', key: 'structureLongDay', title: 'Structure the Long Day', body: 'For 20+ km days, split the route into segments with planned regroup points, and know your bail-out trails before the halfway mark.',
     when: function (c) { return typeof c.distance === 'number' && c.distance >= 20; } },
-  { emoji: '⚖️', title: 'Question the Heavy Pack', body: 'A heavy pack drains energy fast. Re-weigh the maybe-items and drop anything you did not use on the last trip.',
+  { emoji: '⚖️', key: 'questionHeavyPack', title: 'Question the Heavy Pack', body: 'A heavy pack drains energy fast. Re-weigh the maybe-items and drop anything you did not use on the last trip.',
     when: function (c) { return typeof c.packWeight === 'number' && c.packWeight >= 14; } },
-  { emoji: '🐕', title: 'Dog on Trail', body: 'Carry extra water and a collapsible bowl, check paw pads at every rest, and leash up near livestock and blind corners.',
+  { emoji: '🎒', key: 'overnightOverpack', title: 'Overnight Overpack', body: 'Past 12 kg for a single night, most of the weight is the "just in case" pile. Weigh every optional item and leave what this trip will not use.',
+    when: function (c) { return c.isOvernight === true && typeof c.packWeight === 'number' && c.packWeight >= 12; } },
+  { emoji: '🛌', key: 'packSleepSystem', title: 'Pack Your Sleep System', body: 'An overnighter with a real forecast needs a pad and quilt rated for the expected low — a cold night ends trips early.',
+    when: function (c) { return typeof c.tempC === 'number' && c.isOvernight === true; } },
+  { emoji: '🌅', key: 'sunriseStart', title: 'Sunrise Start', body: 'Your trip has a start date. Plan to be walking at first light and check the sunrise time the night before.',
+    when: function (c) { return !!c.startDate; } },
+  { emoji: '🐕', key: 'dogOnTrail', title: 'Dog on Trail', body: 'Carry extra water and a collapsible bowl, check paw pads at every rest, and leash up near livestock and blind corners.',
     when: function (c) { return c.dogComing === true; } },
-  { emoji: '🧍', title: 'Hiking Solo', body: 'Share your plan with a contact, check in at trailheads, and consider a satellite messenger beyond cell coverage.',
+  { emoji: '🧍', key: 'hikingSolo', title: 'Hiking Solo', body: 'Share your plan with a contact, check in at trailheads, and consider a satellite messenger beyond cell coverage.',
     when: function (c) { return c.crew === 'solo'; } },
-  { emoji: '🏃', title: 'High-Intensity Pacing', body: 'At high intensity, eat every 45–60 minutes and recover on descents — pushing every uphill burns the day fuel early.',
+  { emoji: '🏃', key: 'highIntensityPacing', title: 'High-Intensity Pacing', body: 'At high intensity, eat every 45–60 minutes and recover on descents — pushing every uphill burns the day fuel early.',
     when: function (c) { return c.intensity === 'high'; } },
-  { emoji: '🧦', title: 'Beat blisters before they start',
-    body: 'Liner socks under wool socks, trimmed toenails, and tape the first hot spot the moment you feel it.',
-    when: function () { return true; } },
+  // ("Beat blisters before they start" used to appear here a second time,
+  // keyless and `when: () => true`, duplicating the `sockLayers` entry above —
+  // so opening Tips rendered the same tip twice, once of which was untracked.
+  // The keyed `sockLayers` entry above is the one that stays.)
   // ── Live-condition tips (from the hydrated weather result) ─────────
   // The `when(ctx)` predicate reads the same fields that
   // `resolveTripContext()` in `TrailTipsWidget.mjs` sets, so both
   // surfaces stay in sync.
-  { emoji: '🥵', title: 'Hot Day Protocol', body: 'On 28 °C+ days carry an extra litre of water, wet a bandana at every stream, and rest in shade during the hottest hours.',
+  { emoji: '🥵', key: 'hotDayProtocol', title: 'Hot Day Protocol', body: 'On 28 °C+ days carry an extra litre of water, wet a bandana at every stream, and rest in shade during the hottest hours.',
     when: function (c) { return typeof c.tempC === 'number' && c.tempC > 28; } },
-  { emoji: '🧊', title: 'Cold Snap Ready', body: 'Below 5 °C, insulate your water bottle, pack a warm hat and gloves, and eat before bed — staying warm overnight starts with fuel.',
+  { emoji: '🧊', key: 'coldSnapReady', title: 'Cold Snap Ready', body: 'Below 5 °C, insulate your water bottle, pack a warm hat and gloves, and eat before bed — staying warm overnight starts with fuel.',
     when: function (c) { return typeof c.tempC === 'number' && c.tempC < 5; } },
-  { emoji: '💨', title: 'Strong Wind Advisory', body: 'Wind speeds above 25 km/h expected. Secure loose gear, face tent door away from wind, and consider postponing exposed ridge traverses.',
+  { emoji: '💨', key: 'strongWindAdvisory', title: 'Strong Wind Advisory', body: 'Wind speeds above 25 km/h expected. Secure loose gear, face tent door away from wind, and consider postponing exposed ridge traverses.',
     when: function (c) { return typeof c.windSpeed === 'number' && c.windSpeed > 25; } },
-  { emoji: '☔', title: 'Rain Prep', body: 'Pack a pack cover and keep critical items in dry bags. If sustained rain is forecast, add a rain jacket and avoid camp set-up in low-lying areas.',
+  { emoji: '☔', key: 'rainPrep', title: 'Rain Prep', body: 'Pack a pack cover and keep critical items in dry bags. If sustained rain is forecast, add a rain jacket and avoid camp set-up in low-lying areas.',
     when: function (c) { return c.hasRain === true; } },
-  { emoji: '🧴', title: 'Extra SPF', body: 'UV index above 7 requires SPF 50+ sunscreen every 2 hours, lip balm with SPF, and UV-protective clothing — especially at high elevation.',
+  { emoji: '🧴', key: 'extraSpf', title: 'Extra SPF', body: 'UV index above 7 requires SPF 50+ sunscreen every 2 hours, lip balm with SPF, and UV-protective clothing — especially at high elevation.',
     when: function (c) { return typeof c.uvIndex === 'number' && c.uvIndex > 7; } }
 ];
 

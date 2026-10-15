@@ -775,15 +775,18 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
 
   // Time on trail, from the mission stamp — not " · Live".
   // The elapsed is measured from a stamp built as `Date.now() - 84 * 60000` at
-  // FIXTURE time against `Date.now()` again at RENDER time, so a minute ticking
-  // over between the two calls moves the answer by one. It passed or failed on a
-  // wall-clock minute boundary — it failed in a full-suite run and passed when the
-  // file ran alone seconds later.
+  // FIXTURE time against `Date.now()` again at RENDER time, so the two readings
+  // sit on either side of a wall-clock minute boundary — it failed in a
+  // full-suite run and passed when the file ran alone seconds later.
   //
-  // Tolerating exactly that one minute keeps the assertion sharp: 1h 2x is what a
-  // correct stamp produces either side of the gap, and anything else (1h 20m, an
-  // hour out, a missing head) still fails.
-  assert.match(html, /On trail 1h 2[45]m/,
+  // The tolerated band is 83–85 minutes, and the DOWNWARD end is the common one:
+  // `atLoadConfirmState` is a thunk, so the stamp is built `Date.now() - 84min`
+  // when the card CALLS it — after the render already captured its own `now`.
+  // The card floors (`Math.floor((nowMs - ms) / 60000)`), so any measurable gap
+  // between those two reads floors to 1h 23m; a minute boundary crossed the
+  // other way gives 1h 24m/1h 25m. Anything else — 1h 20m, an hour out, a
+  // missing head — still fails.
+  assert.match(html, /On trail 1h 2[345]m/,
     'the head states how long the trip has been running (got '
     + (/On trail [^<]*/.exec(html) || ['(none)'])[0] + ')');
   assert.doesNotMatch(html, /· Live/, 'the old live sub-label is gone');

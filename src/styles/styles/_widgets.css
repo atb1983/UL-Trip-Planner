@@ -1884,6 +1884,10 @@
     border: 1px solid rgba(6, 182, 212, 0.32);
     background: rgba(6, 182, 212, 0.12);
     color: #22d3ee;
+    /* A <button> does not inherit the page font — the UA stylesheet gives it
+       the platform UI font (Arial). Naming it is what keeps this CTA in Inter
+       like the card it sits in (audit:font-contract button-no-family). */
+    font-family: var(--font-inter, 'Inter'), sans-serif;
     font-size: var(--widget-font-sm);
     font-weight: 650;
     cursor: pointer;
@@ -2008,6 +2012,9 @@
     border: 1px solid rgba(6, 182, 212, 0.28);
     background: rgba(6, 182, 212, 0.1);
     color: #22d3ee;
+    /* Same reason as `.wc-cta`: a button never inherits the page font, so
+       without this the row's export label renders in the platform UI font. */
+    font-family: var(--font-inter, 'Inter'), sans-serif;
     font-size: var(--widget-font-xs);
     font-weight: 650;
     cursor: pointer;

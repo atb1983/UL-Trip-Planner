@@ -14816,6 +14816,88 @@ tester.group('Group 38-C — atRoutePanelToSideInspector honors noModal for lock
     'noModal briefing routing stays modal-free even with a stale session override');
 });
 
+// ─── Group 38-D: Trip Advice routes to the full modal, not inline ──────
+// User report: clicking 💡 Trip Advice on the Active Trip painted the
+// AdvicePanel's own markup (`class="advice-full-wrap"`) inline inside the AT
+// side inspector instead of opening a full modal panel the way the Gear Pack
+// / Journal / Pitch Guide full surfaces do. `advice` had no branch in the AT
+// router, so it fell through to the generic "mount the registered panel into
+// #at-canvas-inspector" fall-through.
+//
+// The fix: the router DECLINES the id (returns false) so the shell's
+// canonical panel-as-modal path takes over — InspectorSlot's globalShowPanel
+// → `panel.getContent(props)` → `globalShowSharedModal`. { noModal: true }
+// remains the inline escape hatch (mirrors gear-checklist / journal / pitch).
+tester.group('Group 38-D — Trip Advice routes to the full modal, not the inline side panel', function () {
+  function makeAdviceCtx() {
+    const win = makeDefaultSandboxWindow();
+    const mounted = [];
+    const inspector = {
+      innerHTML: '',
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      closest: function () { return null; },
+    };
+    const advicePanel = {
+      mount: function (el) {
+        mounted.push('mount');
+        el.innerHTML = '<div class="advice-full-wrap">AdvicePanel inline mount</div>';
+        return true;
+      },
+      getContent: function () {
+        return '<div class="advice-full-wrap">AdvicePanel modal body</div>';
+      },
+    };
+    win.globalRightInspector = {
+      getPanel: function (id) { return id === 'advice' ? advicePanel : null; },
+      mountPanel: function () { mounted.push('mountPanel'); return true; },
+    };
+    win.__document__ = {
+      getElementById: function (id) {
+        if (id === 'at-canvas-inspector') return inspector;
+        if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
+        return null;
+      },
+      querySelector: function () { return null; },
+      addEventListener: function () {}, body: {}, head: {},
+    };
+    const sandbox = runOrchestratorInSandbox(win);
+    return { sandbox: sandbox, inspector: inspector, mounted: mounted };
+  }
+
+  // User-initiated open: the router declines, so globalShowPanel proceeds to
+  // its registered-panel → getContent() → globalShowSharedModal path — the
+  // FULL modal panel, not an inline mount.
+  let ctx = makeAdviceCtx();
+  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('advice'), false,
+    'advice router declines the id so the shell opens the full modal (returns false)');
+  tester.assertEq(ctx.mounted.length, 0,
+    'advice is NOT mounted inline into the AT side inspector');
+  tester.assert(ctx.inspector.innerHTML.indexOf('advice-full-wrap') === -1,
+    'no advice-full-wrap markup is painted inline (the reported bug)');
+
+  // Mount-time / early-boot escape hatch: { noModal: true } still routes to
+  // the inline side panel (same contract as gear-checklist / journal / pitch).
+  ctx = makeAdviceCtx();
+  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('advice', { noModal: true }), true,
+    'noModal advice routing still mounts the inline side panel');
+  tester.assert(ctx.mounted.indexOf('mount') !== -1,
+    'noModal advice routing calls the registered panel mount()');
+  tester.assert(ctx.inspector.innerHTML.indexOf('advice-full-wrap') !== -1,
+    'noModal advice routing renders the panel inline (escape hatch preserved)');
+
+  // Source pin: the branch returns false BEFORE the generic inline
+  // fall-through it replaces (order matters — a later branch would never run).
+  const adviceSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const branchAt = adviceSrc.indexOf("if (panelName === 'advice' && !(options && options.noModal)) return false;");
+  const genericAt = adviceSrc.indexOf('// Any non-gear, non-journal, non-activetrip, non-map panel');
+  tester.assert(branchAt !== -1,
+    'Trip Advice declines user-initiated opens so the shell renders the full modal');
+  tester.assert(branchAt !== -1 && genericAt !== -1 && branchAt < genericAt,
+    'the advice branch sits BEFORE the generic inline fall-through it replaces');
+});
+
 // ─── Group 40: hero warning teaser removed ────────────────────────────
 // User request: the red .ov-hero-warn teaser (#at-ov-hero-warn) is no
 // longer needed in the hero — advisories surface on the confirm-weather
