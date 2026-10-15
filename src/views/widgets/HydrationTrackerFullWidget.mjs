@@ -14,7 +14,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces

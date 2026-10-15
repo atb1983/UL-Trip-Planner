@@ -36,6 +36,8 @@ function loadModule(window, code) {
 function buildSandbox() {
   const opened = [];
   const subpanels = [];
+  const fullPanels = [];
+  const shownPanels = [];
   const sandboxWindow = {
     BaseWidget: {
       header: () => '<div class="w-head"></div>',
@@ -47,6 +49,10 @@ function buildSandbox() {
     globalRightInspector: {
       openSubPanel: (panelId, opts) => { subpanels.push({ panelId, opts }); return true; },
     },
+    // The card tap resolves through the ONE full-view seam, and the modal
+    // route must stay untouched — see the card-tap contract below.
+    globalOpenWidgetFullPanel: (name) => { fullPanels.push(name); return true; },
+    globalShowPanel: (panelId) => { shownPanels.push(panelId); return true; },
     _sharedPanel: {
       openTripDetail: (trip) => { opened.push(trip); return { querySelector: () => null }; },
     },
@@ -60,6 +66,8 @@ function buildSandbox() {
     addEventListener() {},
     opened,
     subpanels,
+    fullPanels,
+    shownPanels,
   };
   return sandboxWindow;
 }
@@ -72,6 +80,9 @@ function mkSlot() {
     _listeners: {},
     _itemEls: [],
     _itemsScanned: false,
+    // The card root the widget binds its full-view tap to. Mocked as a real
+    // element so the contract below is about the WIRING, not about a string.
+    _root: { _listeners: {}, addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); } },
     addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
     querySelectorAll(sel) {
       if (sel === '.thw-item') {
@@ -94,7 +105,10 @@ function mkSlot() {
       }
       return [];
     },
-    querySelector() { return null; },
+    querySelector(sel) {
+      if (sel === '.trip-history-widget') return this._root;
+      return null;
+    },
   };
   return el;
 }
@@ -154,6 +168,45 @@ function mkSlot() {
   items[0]._click({ stopPropagation() {} });
   assert.strictEqual(w.opened.length, 1, 'no inspector → falls back to the shared trip-detail panel');
   assert.strictEqual(w.opened[0].name, 'Solo Ridge', 'fallback opens the clicked trip');
+}
+
+// ─── card tap: ONE surface, the right panel (not a modal over it) ──────
+// The card used to call globalShowPanel('trip-history'), and because
+// 'trip-history' is a REGISTERED inspector panel that seam takes its MODAL
+// branch — so a tap stacked a full-screen overlay on top of the right panel the
+// dashboard's card-tap delegate was already mounting. The card resolves through
+// the one full-view seam instead, and stops the click so one tap is one mount.
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{ name: 'Solo Ridge', activity: 'hike', distance: 12, completedAt: Date.now() }],
+  });
+  let stopped = 0;
+  const ev = { stopPropagation() { stopped++; } };
+  const tap = slot._root._listeners.click;
+  assert.ok(Array.isArray(tap) && tap.length === 1, 'the card binds exactly one click handler');
+  tap[0](ev);
+  assert.deepStrictEqual(w.fullPanels, ['TripHistory'],
+    'a card tap opens the widget full view through the canonical seam');
+  assert.deepStrictEqual(w.shownPanels, [],
+    'a card tap never opens the shared modal (that is what stacked on the right panel)');
+  assert.strictEqual(stopped, 1, 'the card tap stops propagation so one tap = one mount');
+}
+
+// ─── fallback: no full-view seam → the old modal route ─────────────────
+{
+  const w = buildSandbox();
+  delete w.globalOpenWidgetFullPanel;
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{ name: 'Solo Ridge', activity: 'hike', distance: 12, completedAt: Date.now() }],
+  });
+  slot._root._listeners.click[0]({ stopPropagation() {} });
+  assert.deepStrictEqual(w.shownPanels, ['trip-history'],
+    'without the full-view seam the card still opens trip history, via the modal route');
 }
 
 // ─── empty state unchanged ────────────────────────────────────────────

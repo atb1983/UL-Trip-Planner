@@ -28,8 +28,26 @@ const scenarioSource = fs.readFileSync(path.join(__dirname, '..', '..', 'service
 // place of the import, the same way the scenario service is inlined below.
 const gearCoreSource = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
-const source = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8')
-  .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m, effortGradeSource + '\n' + scenarioSource + '\n')
+const widgetSource = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8');
+// The scenario inline publishes ONLY the names the widget's own import
+// statement declares. A whole-module inline makes EVERY export a global, which
+// hid a real browser failure: `_scenarioControls` used DEFAULT_WATER_CARRY_L /
+// DEFAULT_FOOD_CARRY_KG, which the import list omitted, so every dashboard
+// mount of the full planner died with ReferenceError before rendering a byte
+// (the ⛶ expand button then opened an empty inspector). A real ES module binds
+// exactly what is imported — so the sandbox must too, or this class of bug is
+// invisible here and only shows up after a build.
+const scenarioImported = ((widgetSource.match(
+  /import\s+\{([^}]*)\}\s+from\s+'\/js\/services\/HydrationScenario\.mjs'/
+) || [, ''])[1]).split(',').map((n) => n.trim()).filter(Boolean);
+const scenarioInline =
+  '(function () {\n' + scenarioSource + '\nreturn {' +
+  scenarioImported.map((n) => n + ': ' + n).join(', ') + '};\n})()';
+const scenarioBindings = scenarioImported
+  .map((n) => 'var ' + n + ' = __scenarioExports.' + n + ';').join('\n');
+const source = widgetSource
+  .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m,
+    effortGradeSource + '\nvar __scenarioExports = ' + scenarioInline + ';\n' + scenarioBindings + '\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/GearPackCore\.mjs'\s*;?\s*/m, gearCoreSource + '\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
@@ -77,6 +95,24 @@ function assert(condition, message) {
   if (condition) passed++;
   else { failed++; console.error('FAIL: ' + message); }
 }
+
+// A symbol the service EXPORTS is not a symbol the widget HAS: the widget only
+// gets what its import statement names, so a use without an import is a
+// ReferenceError at mount time and nowhere else. Asserted up front, and named,
+// so the failure says which constant is missing instead of surfacing as a raw
+// stack from whichever mount runs first.
+(function everyScenarioSymbolIsImported() {
+  const serviceExports = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8')
+    .match(/export\s+\{([^}]*)\}/)[1]
+    .split(',').map((n) => n.trim()).filter(Boolean);
+  const body = widgetSource.replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/g, '');
+  const unimported = serviceExports.filter((n) =>
+    scenarioImported.indexOf(n) === -1 && new RegExp('\\b' + n + '\\b').test(body));
+  assert(unimported.length === 0,
+    'every HydrationScenario symbol the widget uses is in its import list' +
+    (unimported.length ? ' (used but not imported: ' + unimported.join(', ') + ')' : ''));
+})();
 
 (function defaultScenarioIsRealistic() {
   const result = calculate({ duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
@@ -251,11 +287,23 @@ function assert(condition, message) {
     'active trip: no live weather in sandbox → mild band fallback');
 
   // Dashboard (no shell mode): scenario controls render as before.
+  // The carry-capacity sliders read DEFAULT_WATER_CARRY_L /
+  // DEFAULT_FOOD_CARRY_KG from the scenario service, so this mount doubles as
+  // the regression for the missing-import ReferenceError that left the widget's
+  // ⛶ expand button opening an EMPTY inspector (the service inline above binds
+  // only what the widget imports, exactly as the browser does).
   const dashSlot = makeSlot();
-  window.mountHydrationTrackerFull(dashSlot, {});
+  let dashThrew = null;
+  try { window.mountHydrationTrackerFull(dashSlot, {}); } catch (err) { dashThrew = err; }
+  assert(dashThrew === null,
+    'dashboard mount throws nothing — every scenario-service symbol it uses is imported' +
+    (dashThrew ? ' (got: ' + dashThrew.message + ')' : ''));
   assert(dashSlot.innerHTML.indexOf('id="htfp-scenario-controls"') !== -1 &&
     dashSlot.innerHTML.indexOf('data-scenario-activity') !== -1,
     'dashboard: the .htfp-scenario simulators still render');
+  assert(dashSlot.innerHTML.indexOf('id="htfp-water-cap"') !== -1 &&
+    dashSlot.innerHTML.indexOf('id="htfp-food-cap"') !== -1,
+    'dashboard: the carry-capacity sliders render (the defaults the mount reads)');
 
   // User request: the dashboard mock scenario's settings are PERSISTED so
   // the planner reopens at the user's last picks (and the compact widget +
