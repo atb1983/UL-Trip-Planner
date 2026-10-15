@@ -1859,11 +1859,6 @@
   <?!= include('src/components/TripDialerCompanionCard.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
-  <!-- Hydration & Nutrition panel (water + food). A classic include, like the
-       panels around it, because it is registered by the block below before the
-       shell's inspector is wired; it reads its three owners (the scenario
-       bridge, mealLibraryStore, GearPackCore) through window at mount time and
-       imports nothing. -->
   <?!= include('src/panels/HydrationAndNutritionTrackerPanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
