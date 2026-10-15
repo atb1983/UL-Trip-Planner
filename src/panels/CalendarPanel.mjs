@@ -11,8 +11,18 @@
  *      list the Stats panel, the Achievements panel and both repositories read
  *      (`trip_dialed_pastLogs_cache`, `mission_history_logs`, `td_trips`,
  *      `td_trip_logs`, `td_past_trips`) plus the live designer draft through
- *      its documented reader. A second calendar-only copy of "my trips" is how
- *      two surfaces start disagreeing about the same closet-less data.
+ *      its documented reader, plus the FUTURE trips through their own store
+ *      (`js/planned-trips.mjs` → `window.PlannedTrips`). A second calendar-only
+ *      copy of "my trips" is how two surfaces start disagreeing about the same
+ *      closet-less data.
+ *
+ *      The "Future trip" control below is the ONE surface that CREATES a trip
+ *      record, and it still owns nothing: `PlannedTrips.save/remove` is the
+ *      writer, `planned_trips` is the server's collection, and this panel asks
+ *      the store. It exists because those other sources are trips that HAPPENED
+ *      (or the single draft being edited) — so "Upcoming" could only ever hold
+ *      the one trip in the designer, and a user planning two trips had nowhere
+ *      to put the second.
  *
  *   2. THE EVENT SHAPE. `js/trip-calendar.mjs` (window.TripCalendar) is the ONE
  *      owner of "what dates does this trip cover": start, span, all-day vs
@@ -34,6 +44,11 @@
  * non-owner write was retired for exactly this), and the designer takes no
  * name/activity prop yet. That gap is recorded in the plugin doc rather than
  * papered over with a write this surface has no business making.
+ *
+ * The future-trip record itself (fields, storage key, RPC surface, offline replay,
+ * removal plan) is documented in `docs/02-plugins/CALENDAR_FUTURE_TRIPS.md` — this
+ * file is the surface, `js/planned-trips.mjs` + `server/rpc/planned-trips.js` are
+ * the owners.
  *
  * NO `import` statements — GAS include-pipeline gotcha (classic <script>).
  */
@@ -84,6 +99,18 @@
   var _pickerYear = 0;        // the year the picker browses; synced to the cursor when it opens
   var _events = [];           // normalized, one per trip
   var _wired = false;
+  // ── The future-trip form ────────────────────────────────────────────────
+  // A plan is edited IN the panel, not in a dialog: the form is a block in the
+  // body, so it survives every repaint (it re-renders from `_formDraft`, which
+  // the field listeners keep current) and it is reachable in the narrow rail
+  // sheet without a second surface to keep in sync.
+  var _formOpen = false;
+  var _formId = '';           // '' = a new trip, else the planned id being edited
+  var _formDetails = false;   // the optional real fields are revealed
+  var _formError = '';        // i18n KEY of the validation failure, '' = none
+  var _formDraft = {};        // what the user has typed, as typed
+  var _plannedUnsub = null;   // the store subscription this mount owns
+  var _slotRef = null;        // the mounted slot, for focus restoration after a repaint
 
   // ═══ Persistence ════════════════════════════════════════════════════════
   function _store() {
@@ -204,6 +231,27 @@
     }
     return [];
   }
+  /** The user's FUTURE trips, from their ONE store. Resolved at CALL time: the
+   *  panel is an INLINED include and the store is a module script, so no include
+   *  order exists between them (the same reason every other bridge here is read
+   *  late). No store → no rows, and the control that would write one says so
+   *  rather than falling back to a second local key (AGENTS.md §4.3: the store is
+   *  the only writer, and a reimplementation is the bug that rule exists for). */
+  function _planned() {
+    try { return (typeof window !== 'undefined' && window.PlannedTrips) || null; } catch (_) { return null; }
+  }
+  function _plannedAvailable() {
+    var PT = _planned();
+    return !!(PT && typeof PT.save === 'function' && typeof PT.list === 'function');
+  }
+  function _plannedRecords() {
+    var PT = _planned();
+    if (!PT || typeof PT.list !== 'function') return [];
+    try {
+      var rows = PT.list();
+      return Array.isArray(rows) ? rows : [];
+    } catch (_) { return []; }
+  }
   function _readTrips() {
     var trips = [];
     var ls = null;
@@ -236,37 +284,47 @@
    * event owner cannot plan (no usable start date) is DROPPED rather than
    * placed on today: `TripCalendar.canExport` is the same guard the export
    * buttons use, so the grid and the buttons agree about what is plannable.
+   *
+   * `planned` marks a row the user still intends to TAKE (the future-trip store),
+   * which is what decides whether the row's second control edits it or exports it.
    */
+  function _planRecord(trip, planned, TC, out, seen) {
+    var plan = null;
+    try { plan = TC.planEvent(trip); } catch (_) { plan = null; }
+    if (!plan) return;
+    var startMs = Number(plan.startMs);
+    var endMs = Number(plan.endMs);
+    if (!isFinite(startMs) || !isFinite(endMs)) return;
+    if (endMs < startMs) endMs = startMs;
+    var ev = {
+      id: _tripId(trip, { startMs: startMs }),
+      trip: trip,
+      planned: !!planned,
+      name: String((TC.tripName ? TC.tripName(trip) : '') || trip.tripName || trip.title || trip.name || _t('panel.calendar.untitled', 'Untitled trip')),
+      activity: String((TC.tripActivity ? TC.tripActivity(trip) : '') || trip.activity || ''),
+      origin: String((TC.tripOrigin ? TC.tripOrigin(trip) : '') || trip.origin || trip.location || ''),
+      destination: String((TC.tripDestination ? TC.tripDestination(trip) : '') || trip.destination || ''),
+      startMs: startMs,
+      endMs: endMs,
+      allDay: !!plan.allDay,
+    };
+    if (seen[ev.id]) return;
+    seen[ev.id] = true;
+    out.push(ev);
+  }
   function _collectEvents() {
     var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
     if (!TC || typeof TC.planEvent !== 'function') return [];
-    var trips = _readTrips();
     var out = [];
     var seen = {};
-    for (var i = 0; i < trips.length; i++) {
-      var trip = trips[i];
-      var plan = null;
-      try { plan = TC.planEvent(trip); } catch (_) { plan = null; }
-      if (!plan) continue;
-      var startMs = Number(plan.startMs);
-      var endMs = Number(plan.endMs);
-      if (!isFinite(startMs) || !isFinite(endMs)) continue;
-      if (endMs < startMs) endMs = startMs;
-      var ev = {
-        id: _tripId(trip, { startMs: startMs }),
-        trip: trip,
-        name: String((TC.tripName ? TC.tripName(trip) : '') || trip.tripName || trip.title || trip.name || _t('panel.calendar.untitled', 'Untitled trip')),
-        activity: String((TC.tripActivity ? TC.tripActivity(trip) : '') || trip.activity || ''),
-        origin: String((TC.tripOrigin ? TC.tripOrigin(trip) : '') || trip.origin || trip.location || ''),
-        destination: String((TC.tripDestination ? TC.tripDestination(trip) : '') || trip.destination || ''),
-        startMs: startMs,
-        endMs: endMs,
-        allDay: !!plan.allDay,
-      };
-      if (seen[ev.id]) continue;
-      seen[ev.id] = true;
-      out.push(ev);
-    }
+    // Two sources, ONE planner: the trips that happened (plus the live draft),
+    // then the future trips the user wrote down. Planning both through
+    // `TripCalendar.planEvent` is what keeps a planned trip's span on the grid
+    // identical to the span in its .ics.
+    var trips = _readTrips();
+    for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen);
+    var future = _plannedRecords();
+    for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
     out.sort(function (a, b) { return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name)); });
     return out;
   }
@@ -380,6 +438,7 @@
       + '</div>'
       + '<div class="cp-hero-acts">'
       + '<button type="button" class="cp-add" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
+      + _futureBtnHtml('')
       + _menuHtml()
       + '</div>'
       + '</div>'
@@ -528,19 +587,56 @@
         + '</span></span>'
         + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
         + '</button>'
-        + '<button type="button" class="cp-icon-btn cp-agenda-exp" data-cp-export-trip="' + _escAttr(ev.id) + '"'
-        + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
+        + _rowActionHtml(ev, 'cp-agenda-exp')
         + '</li>';
     }
     html += '</ul>';
     return html;
+  }
+  /**
+   * A row's second control. WHICH action depends on what the row IS:
+   *
+   *   • a trip the user still intends to take (the future-trip store) can be
+   *     EDITED — this panel is its writer, and the form carries its delete;
+   *   • a trip that happened is exported to an external calendar, which is the
+   *     only action this surface has for a completed record.
+   *
+   * One control either way, so a phone-width row keeps two real targets instead
+   * of three cramped ones — and "Add to calendar" is still on the trip detail
+   * every row opens, so nothing became unreachable.
+   */
+  function _rowActionHtml(ev, extraClass) {
+    var cls = 'cp-icon-btn' + (extraClass ? ' ' + extraClass : '');
+    if (ev.planned) {
+      var edit = _t('panel.calendar.futureTripEdit', 'Edit future trip');
+      return '<button type="button" class="' + cls + '" data-cp-edit-trip="' + _escAttr(ev.id) + '"'
+        + ' title="' + _escAttr(edit) + '" aria-label="' + _escAttr(edit) + '">&#9998;</button>';
+    }
+    var label = _t('panel.calendar.exportTrip', 'Add to calendar');
+    return '<button type="button" class="' + cls + '" data-cp-export-trip="' + _escAttr(ev.id) + '"'
+      + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">&#8599;</button>';
   }
   function _emptyHtml() {
     var msg = _events.length
       ? _t('panel.calendar.noMatch', 'No trip matches this filter.')
       : _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
     return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">' + _panelIcon() + '</span><p>' + _esc(msg) + '</p>'
-      + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button></div>';
+      + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
+      // The empty state is exactly where "something far away, later" belongs, so
+      // both roads out of it are one press away.
+      + _futureBtnHtml('cp-add--ghost')
+      + '</div>';
+  }
+  /** The "Future trip" control. It is DISABLED (with the reason in its title)
+   *  when the store bridge is absent rather than opening a form that could not
+   *  save — a control must not be able to lie about what it did. */
+  function _futureBtnHtml(extraClass) {
+    var label = _t('panel.calendar.addFutureTrip', 'Future trip');
+    var ok = _plannedAvailable();
+    return '<button type="button" class="cp-add' + (extraClass ? ' ' + extraClass : '') + '" data-cp-future'
+      + (ok ? '' : ' disabled aria-disabled="true"')
+      + ' title="' + _escAttr(ok ? label : _t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.')) + '"'
+      + ' aria-label="' + _escAttr(label) + '">' + _esc(label) + '</button>';
   }
   /** The day the user picked, listed under the grid. Picking a day is how a
    *  month of pills becomes readable (and how a trip's own export is reached
@@ -566,8 +662,7 @@
           + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
           + '</button>'
-          + '<button type="button" class="cp-icon-btn" data-cp-export-trip="' + _escAttr(ev.id) + '"'
-          + ' title="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '" aria-label="' + _escAttr(_t('panel.calendar.exportTrip', 'Add to calendar')) + '">&#8599;</button>'
+          + _rowActionHtml(ev, '')
           + '</div>';
       }
     }
@@ -575,11 +670,271 @@
   }
   function _bodyHtml(list) {
     list = list || _visibleEvents();
-    if (!_events.length) return _emptyHtml();
+    // The future-trip form renders FIRST, above whatever the view shows, so it is
+    // never hidden behind a month grid or a long agenda — and it re-renders from
+    // `_formDraft` on every repaint, so a paint mid-edit loses nothing.
+    var form = _formHtml();
+    if (!_events.length) return form + _emptyHtml();
     var wrap = _view === 'month'
       ? _monthHtml(list) + _dayPanelHtml(list)
       : _agendaHtml(list);
-    return '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
+    return form + '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
+  }
+
+  // ═══ The future-trip form ═══════════════════════════════════════════════
+  /** The canonical activities, from the shared vocabulary (`GearKit.ACT_ID_LABELS`)
+   *  rather than a list of this panel's own: an activity the gear engine cannot
+   *  resolve reaches the catalog as itself, so a hand-typed one is a silent
+   *  vocabulary drift. No engine loaded → only the "not sure yet" option, which
+   *  invents nothing and still saves a valid trip. */
+  function _activityOptionsHtml(selected) {
+    var opts = '<option value=""' + (selected ? '' : ' selected') + '>'
+      + _esc(_t('panel.calendar.activityNone', 'Not sure yet')) + '</option>';
+    try {
+      var GK = (typeof window !== 'undefined' && window.GearKit) || null;
+      var labels = GK && GK.ACT_ID_LABELS;
+      if (labels && typeof labels === 'object') {
+        for (var id in labels) {
+          if (!Object.prototype.hasOwnProperty.call(labels, id)) continue;
+          var meta = (typeof GK.actMeta === 'function') ? GK.actMeta(id) : null;
+          var label = (meta && meta.label) || labels[id] || id;
+          opts += '<option value="' + _escAttr(id) + '"' + (selected === id ? ' selected' : '') + '>'
+            + _esc(label) + '</option>';
+        }
+      }
+    } catch (_) { /* no vocabulary loaded — the empty option alone is honest */ }
+    return opts;
+  }
+  function _fieldValue(key) {
+    var v = _formDraft[key];
+    return v == null ? '' : String(v);
+  }
+  /** One labelled text input. The label is a real `<label for>` with visible text
+   *  — never a placeholder standing in for a name (§5.2). */
+  function _fieldHtml(key, labelKey, fallback, opts) {
+    opts = opts || {};
+    var id = 'cp-f-' + key;
+    var label = _t(labelKey, fallback);
+    return '<label class="cp-field" for="' + id + '">'
+      + '<span class="cp-field-l">' + _esc(label) + '</span>'
+      + '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
+      + ' data-cp-field="' + key + '" value="' + _escAttr(_fieldValue(key)) + '"'
+      + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
+      + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
+      + (opts.placeholder ? ' placeholder="' + _escAttr(opts.placeholder) + '"' : '')
+      + (opts.required ? ' required aria-required="true"' : '')
+      + ' /></label>';
+  }
+  function _formHtml() {
+    if (!_formOpen) return '';
+    var editing = !!_formId;
+    var title = editing
+      ? _t('panel.calendar.futureTripEditTitle', 'Edit future trip')
+      : _t('panel.calendar.futureTripTitle', 'Plan a future trip');
+    var html = '<form class="cp-form" data-cp-form novalidate aria-labelledby="cp-form-title">'
+      + '<div class="cp-form-head">'
+      + '<span class="cp-form-ico" aria-hidden="true">' + _ico('plane') + '</span>'
+      + '<div class="cp-form-txt">'
+      + '<div class="cp-form-title" id="cp-form-title">' + _esc(title) + '</div>'
+      + '<div class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics \u2014 enough to put it on your calendar.')) + '</div>'
+      + '</div></div>'
+      + '<div class="cp-form-grid">'
+      + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true })
+      + '<label class="cp-field" for="cp-f-activity">'
+      + '<span class="cp-field-l">' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
+      + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
+      + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
+      + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true })
+      + '</div>';
+
+    // The optional REAL fields, behind one disclosure. They are the fields the
+    // shared trip-detail view and the calendar event already read (`durationDays`
+    // sets the span, `distanceKm`/`elevationGain` are its stat cards, `location`
+    // is its LOCATION line and the .ics LOCATION) — not a new vocabulary.
+    var detailsId = 'cp-f-details';
+    html += '<button type="button" class="cp-form-more" data-cp-form-more aria-expanded="'
+      + (_formDetails ? 'true' : 'false') + '" aria-controls="' + detailsId + '">'
+      + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
+    if (_formDetails) {
+      html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
+        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4 })
+        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8 })
+        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7 })
+        + _fieldHtml('location', 'panel.calendar.fieldLocation', 'Place', { maxlength: 200 })
+        + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000 })
+        + '</div>';
+    }
+
+    if (_formError) {
+      // `role="alert"` so the failure is announced the moment it appears — a
+      // submit that silently does nothing is the worst version of this form.
+      html += '<p class="cp-form-err" role="alert" data-cp-form-err>'
+        + _esc(_t(_formError, FORM_ERRORS[_formError] || '')) + '</p>';
+    }
+    html += '<div class="cp-form-acts">'
+      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_t('panel.calendar.futureTripSave', 'Save trip')) + '</button>'
+      + '<button type="button" class="cp-form-btn" data-cp-form-cancel>' + _esc(_t('panel.calendar.futureTripCancel', 'Cancel')) + '</button>'
+      + (editing
+        ? '<button type="button" class="cp-form-btn cp-form-btn--danger" data-cp-form-delete>'
+          + _esc(_t('panel.calendar.futureTripDelete', 'Delete trip')) + '</button>'
+        : '')
+      + '</div>'
+      + '</form>';
+    return html;
+  }
+  function _blankDraft() {
+    return {
+      name: '', activity: '',
+      // The day the user picked, else today: planning "some time far away" starts
+      // from what is already on screen rather than from an empty field.
+      startDate: _selDay || _dayKey(_todayMs()),
+      durationDays: '', distanceKm: '', elevationGain: '', location: '', notes: '',
+    };
+  }
+  function _draftFromRecord(rec) {
+    var draft = _blankDraft();
+    if (!rec) return draft;
+    draft.name = String(rec.name || '');
+    draft.activity = String(rec.activity || '');
+    draft.startDate = String(rec.startDate || draft.startDate);
+    var nums = ['durationDays', 'distanceKm', 'elevationGain'];
+    for (var i = 0; i < nums.length; i++) {
+      if (typeof rec[nums[i]] === 'number') draft[nums[i]] = String(rec[nums[i]]);
+    }
+    draft.location = String(rec.location || '');
+    draft.notes = String(rec.notes || '');
+    return draft;
+  }
+  /** The English fallback for each validation key. The key alone is NOT a usable
+   *  fallback: absent the dict bridge (`_t` answers the fallback) the form would
+   *  print `panel.calendar.futureTripNameRequired` at the user, which is how a
+   *  missing i18n entry reaches production as gibberish. */
+  var FORM_ERRORS = {
+    'panel.calendar.futureTripNameRequired': 'Give the trip a name.',
+    'panel.calendar.futureTripDateRequired': 'Pick a start date (YYYY-MM-DD).',
+    'panel.calendar.futureTripDaysInvalid': 'Days must be a number greater than 0.',
+    'panel.calendar.futureTripDistanceInvalid': 'Distance must be a number 0 or greater.',
+    'panel.calendar.futureTripElevationInvalid': 'Elevation gain must be a number 0 or greater.',
+  };
+  /** Read the typed numbers. `null` = left blank (stay unstated), `false` = typed
+   *  but unusable (the form says so rather than quietly dropping it). */
+  function _num(key, min, positive) {
+    var raw = String(_fieldValue(key)).trim();
+    if (!raw) return null;
+    var n = Number(raw);
+    if (!isFinite(n) || (positive ? n <= min : n < min)) return false;
+    return n;
+  }
+  function _focusForm() {
+    var input = _find(_slotRef, '#cp-f-name');
+    try { if (input && typeof input.focus === 'function') input.focus(); } catch (_) { /* best-effort */ }
+  }
+  function _openForm(slot, id) {
+    if (!slot) return;
+    if (!_plannedAvailable()) {
+      // No store bridge means no writer. Saying so is the whole point: a form
+      // that collected a trip and then had nowhere to put it would be worse than
+      // a control that refuses.
+      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.'), 'warn');
+      return;
+    }
+    _closePopovers();
+    _formId = id ? String(id) : '';
+    var existing = _formId ? _planned().get(_formId) : null;
+    // An unknown id (deleted on another device between the paint and the tap)
+    // opens an empty NEW trip rather than an editor for nothing.
+    if (_formId && !existing) _formId = '';
+    _formDraft = existing ? _draftFromRecord(existing) : _blankDraft();
+    // Editing opens with the optional fields already revealed — otherwise the
+    // values the user stored would look like they had vanished.
+    _formDetails = !!existing;
+    _formError = '';
+    _formOpen = true;
+    _paint(slot);
+    _focusForm();
+  }
+  function _closeForm(slot) {
+    _formOpen = false;
+    _formId = '';
+    _formError = '';
+    _formDraft = {};
+    _paint(slot);
+    // Focus returns to the control that opened the form, so the keyboard is not
+    // stranded on a button that no longer exists (§5.2 focus restoration).
+    var back = _find(slot, '[data-cp-future]');
+    try { if (back && typeof back.focus === 'function') back.focus(); } catch (_) { /* best-effort */ }
+  }
+  function _toggleFormDetails(slot) {
+    _formDetails = !_formDetails;
+    _paintBodyOnly(slot);
+    var toggle = _find(slot, '[data-cp-form-more]');
+    try { if (toggle && typeof toggle.focus === 'function') toggle.focus(); } catch (_) { /* best-effort */ }
+  }
+  /** Build the record from the typed draft, or set `_formError` and return null.
+   *  Validation lives HERE (client feedback, §5.3) as well as in the server's Zod
+   *  schema (security) — the two are not alternatives. */
+  function _draftRecord() {
+    var name = String(_fieldValue('name')).trim();
+    if (!name) { _formError = 'panel.calendar.futureTripNameRequired'; return null; }
+    var startDate = String(_fieldValue('startDate')).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) { _formError = 'panel.calendar.futureTripDateRequired'; return null; }
+    var days = _num('durationDays', 0, true);
+    if (days === false) { _formError = 'panel.calendar.futureTripDaysInvalid'; return null; }
+    var km = _num('distanceKm', 0, false);
+    if (km === false) { _formError = 'panel.calendar.futureTripDistanceInvalid'; return null; }
+    var elev = _num('elevationGain', 0, false);
+    if (elev === false) { _formError = 'panel.calendar.futureTripElevationInvalid'; return null; }
+    var record = { name: name, activity: String(_fieldValue('activity')).trim(), startDate: startDate };
+    if (_formId) record.id = _formId;
+    if (days !== null) record.durationDays = days;
+    if (km !== null) record.distanceKm = km;
+    if (elev !== null) record.elevationGain = elev;
+    var place = String(_fieldValue('location')).trim();
+    if (place) record.location = place;
+    var notes = String(_fieldValue('notes')).trim();
+    if (notes) record.notes = notes;
+    return record;
+  }
+  function _saveForm(slot) {
+    if (!_plannedAvailable()) return;
+    var record = _draftRecord();
+    if (!record) {
+      _paintBodyOnly(slot);
+      var err = _find(slot, '[data-cp-form-err]');
+      try { if (err && typeof err.focus === 'function') err.focus(); } catch (_) { /* the alert text is still announced */ }
+      return;
+    }
+    // Close BEFORE the write: the store announces the change synchronously, and
+    // that announcement repaints the panel. Closing first means that paint is
+    // already the finished state, so the user never sees the form flash back.
+    _formOpen = false;
+    _formId = '';
+    _formError = '';
+    _formDraft = {};
+    var stored = null;
+    try { stored = _planned().save(record); } catch (_) { stored = null; }
+    if (!stored) {
+      // The store refused it (it could not normalise a name/date the form had
+      // accepted — a contract break, not a user error): say so rather than
+      // reporting a save that did not happen.
+      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.'), 'warn');
+      return;
+    }
+    _events = _collectEvents();
+    _paint(slot);
+    _toast(_t('panel.calendar.futureTripSaved', 'Future trip saved to your calendar.'), 'success');
+  }
+  function _deleteForm(slot) {
+    if (!_plannedAvailable() || !_formId) return;
+    var id = _formId;
+    _formOpen = false;
+    _formId = '';
+    _formError = '';
+    _formDraft = {};
+    try { _planned().remove(id); } catch (_) { /* the store reports its own failures */ }
+    _events = _collectEvents();
+    _paint(slot);
+    _toast(_t('panel.calendar.futureTripDeleted', 'Future trip deleted.'), 'info');
   }
 
   // ═══ Wire ═══════════════════════════════════════════════════════════════
@@ -837,10 +1192,35 @@
       _planTrip(_selDay || '');
       return;
     }
+    // The future-trip form: open it (new or editing), toggle its optional
+    // fields, close it, or delete the plan it is showing.
+    if (hit('[data-cp-future]')) { _openForm(slot, ''); return; }
+    if ((el = hit('[data-cp-edit-trip]'))) { _openForm(slot, el.getAttribute('data-cp-edit-trip')); return; }
+    if (hit('[data-cp-form-more]')) { _toggleFormDetails(slot); return; }
+    if (hit('[data-cp-form-cancel]')) { _closeForm(slot); return; }
+    if (hit('[data-cp-form-delete]')) { _deleteForm(slot); return; }
+  }
+  /** The form is a real `<form>`, so the save is a `submit` — which is what gives
+   *  Enter in any field the same meaning as pressing Save, rather than the
+   *  browser's default (a page GET that would reload the shell). */
+  function _onSubmit(e) {
+    var target = (e && e.target) || null;
+    if (!target || typeof target.hasAttribute !== 'function' || !target.hasAttribute('data-cp-form')) return;
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    _saveForm(this);
   }
   function _onInput(e) {
     var target = (e && e.target) || null;
-    if (!target || !target.hasAttribute || !target.hasAttribute('data-cp-search')) return;
+    if (!target || !target.hasAttribute) return;
+    // A form field: keep the typed value in the draft, and do NOT repaint. The
+    // repaint is what would drop the caret mid-word; the draft is what makes the
+    // next repaint (a toggle, a save error, a store change) lossless.
+    if (target.hasAttribute('data-cp-field')) {
+      var key = target.getAttribute('data-cp-field');
+      if (key) _formDraft[key] = String(target.value == null ? '' : target.value);
+      return;
+    }
+    if (!target.hasAttribute('data-cp-search')) return;
     _search = String(target.value || '').trim().toLowerCase();
     _paintBodyOnly(this);
   }
@@ -854,6 +1234,10 @@
     // Escape closes whichever popover is open and hands focus back to the
     // control that opened it — a dialog must not strand the keyboard (§5.2).
     if (key === 'Escape' || key === 'Esc') {
+      // The form closes FIRST: it is the surface that holds typed input, and it
+      // deliberately does not close on an outside click (that would discard a
+      // half-written plan) — so Escape is its documented way out.
+      if (_formOpen) { _closeForm(this); return; }
       if (!_menuOpen && !_pickerOpen) return;
       var wasPicker = _pickerOpen;
       _closePopovers();
@@ -892,6 +1276,7 @@
 
   function mount(slot, props) {
     if (!slot) return;
+    _slotRef = slot;
     _restoreState();
     _ensureCursor();
     _events = _collectEvents();
@@ -900,28 +1285,87 @@
       if (typeof slot.addEventListener === 'function') {
         slot.addEventListener('click', _onClick);
         slot.addEventListener('input', _onInput);
+        // `change` too: a <select> and a date input both fire `input` in modern
+        // browsers but `change` is the one every engine guarantees, and the draft
+        // must not lose a field the user picked from a list.
+        slot.addEventListener('change', _onInput);
+        slot.addEventListener('submit', _onSubmit);
         slot.addEventListener('keydown', _onKeydown);
       }
       _wired = true;
     }
+    _subscribePlanned(slot);
+    _syncPlanned();
     _wireOpenFull(slot);
     if (props && props.openAdd) {
       try { _planTrip(_selDay || ''); } catch (_) { /* the designer reports its own failures */ }
     }
   }
+  /**
+   * Follow the future-trip store.
+   *
+   * Subscribed ONCE per mount and torn down in `unmount`: the store announces a
+   * change from a save this panel made AND from one another surface made, so the
+   * panel repaints the same list either way instead of showing a stale agenda.
+   * The list is re-collected (not patched) because the store is the owner of what
+   * the list IS — a panel that merged the change itself would be a second reader
+   * with its own idea of the merge.
+   */
+  function _subscribePlanned(slot) {
+    if (_plannedUnsub) return;
+    var PT = _planned();
+    if (!PT || typeof PT.subscribe !== 'function') return;
+    _plannedUnsub = PT.subscribe(function (type, payload) {
+      if (type === 'sync-failed') {
+        // The trip IS on this device (the write was optimistic) but the server
+        // has not taken it. Saying nothing would be the lie this path exists to
+        // prevent.
+        _toast(_t('panel.calendar.futureTripSyncFailed', 'Saved on this device, but syncing failed \u2014 it will retry.'), 'warn');
+        return;
+      }
+      _events = _collectEvents();
+      _paint(slot);
+    });
+  }
+  /** Ask the store for the server's list. Server-authoritative, local fallback
+   *  (§9.4): the panel has already painted from the device copy, so this only
+   *  refreshes it — and the store announces the result through the subscription
+   *  above, which is what repaints. */
+  function _syncPlanned() {
+    var PT = _planned();
+    if (!PT || typeof PT.refresh !== 'function') return;
+    try {
+      var p = PT.refresh();
+      if (p && typeof p.catch === 'function') p.catch(function () { /* the device copy is the answer */ });
+    } catch (_) { /* the device copy is the answer */ }
+  }
   function refresh(slot) {
     if (!slot) return;
+    _slotRef = slot;
+    _subscribePlanned(slot);
     _events = _collectEvents();
     _paint(slot);
+    _syncPlanned();
   }
   function unmount(slot) {
     if (!slot) return;
     if (slot.removeEventListener) {
       try { slot.removeEventListener('click', _onClick); } catch (_) {}
       try { slot.removeEventListener('input', _onInput); } catch (_) {}
+      try { slot.removeEventListener('change', _onInput); } catch (_) {}
+      try { slot.removeEventListener('submit', _onSubmit); } catch (_) {}
       try { slot.removeEventListener('keydown', _onKeydown); } catch (_) {}
     }
+    if (_plannedUnsub) {
+      try { _plannedUnsub(); } catch (_) { /* best-effort */ }
+      _plannedUnsub = null;
+    }
     _wired = false;
+    _formOpen = false;
+    _formId = '';
+    _formError = '';
+    _formDraft = {};
+    _slotRef = null;
     _closePopovers();
     _dropDocCloser();
     slot.innerHTML = '';

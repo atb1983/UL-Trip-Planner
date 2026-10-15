@@ -61,6 +61,23 @@ const INDEX_DEFINITIONS = [
     options: { unique: true },
     purpose: 'one draft per (user, draftKey)',
   },
+  // The user's FUTURE trips. `(userId, id)` is UNIQUE because that is the
+  // upsert key for a save and therefore what makes the offline outbox's replay
+  // idempotent — the same save replayed twice must update one document, never
+  // insert a second copy of the trip. `(userId, startDate)` backs the list
+  // read's sort (`listPlannedTrips`), which is soonest-first.
+  {
+    collection: 'planned_trips',
+    spec: { userId: 1, id: 1 },
+    options: { unique: true },
+    purpose: 'planned-trip upsert key (userId, id) — the offline outbox replays by id',
+  },
+  {
+    collection: 'planned_trips',
+    spec: { userId: 1, startDate: 1 },
+    options: {},
+    purpose: 'planned-trip listing order (soonest first) + account-deletion filter',
+  },
   {
     collection: 'poi_places',
     spec: { userId: 1, id: 1 },

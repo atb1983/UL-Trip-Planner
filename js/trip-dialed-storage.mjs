@@ -146,6 +146,10 @@
     'td_trips',
     'td_trip_logs',
     'td_past_trips',
+    // the user's FUTURE trips (js/planned-trips.mjs — the calendar's future-trip
+    // form). The device copy of a server-owned list: it is the previous account's
+    // itinerary, so on a shared browser a fresh signup must not inherit it.
+    'td_planned_trips',
     'td_discovery_places',
     // the discovery feed's own delete record (approx cells the user threw
     // away — see DiscoveryPanel DISMISSED_KEY): a leftover cell would filter

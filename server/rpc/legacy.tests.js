@@ -27,6 +27,7 @@ const { GEAR_METHODS } = require('./gear-items');
 const { CREW_METHODS } = require('./crew');
 const { FAVOURITE_METHODS } = require('./favourites');
 const { TRIP_STATE_METHODS } = require('./trip-state');
+const { PLANNED_TRIP_METHODS } = require('./planned-trips');
 const { GEAR_LOGIC_METHODS } = require('./gear-logic');
 const { ASTRO_METHODS } = require('./astro');
 const { LOCATION_METHODS } = require('./location');
@@ -46,6 +47,7 @@ async function run() {
     ...CREW_METHODS,
     ...FAVOURITE_METHODS,
     ...TRIP_STATE_METHODS,
+    ...PLANNED_TRIP_METHODS,
     ...GEAR_LOGIC_METHODS,
     ...ASTRO_METHODS,
     ...LOCATION_METHODS,
@@ -63,7 +65,7 @@ async function run() {
   // would make dispatch order decide behavior).
   assert.equal(domainMethods.size,
     [...LOGIC_RULE_METHODS, ...GEAR_METHODS, ...CREW_METHODS, ...FAVOURITE_METHODS,
-      ...TRIP_STATE_METHODS, ...GEAR_LOGIC_METHODS, ...ASTRO_METHODS, ...LOCATION_METHODS,
+      ...TRIP_STATE_METHODS, ...PLANNED_TRIP_METHODS, ...GEAR_LOGIC_METHODS, ...ASTRO_METHODS, ...LOCATION_METHODS,
       ...WEATHER_METHODS, ...RENDER_METHODS, ...JOURNAL_METHODS, ...USER_METHODS,
       ...MISC_METHODS, ...POI_METHODS].length,
     'no method may be claimed by more than one domain handler');

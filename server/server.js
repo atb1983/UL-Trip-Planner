@@ -48,6 +48,10 @@ const { createCrewHandler } = require('./rpc/crew');
 const { createFavouritesHandler } = require('./rpc/favourites');
 const { createPoisHandler } = require('./rpc/pois');
 const { createTripStateHandler } = require('./rpc/trip-state');
+// The user's FUTURE trips (the calendar's future-trip form) — a collection of
+// its own, so a draft reset or a trip-log archive cannot delete a trip the
+// user is still planning to take (`server/rpc/planned-trips.js`).
+const { createPlannedTripsHandler } = require('./rpc/planned-trips');
 const { createGearLogicHandler } = require('./rpc/gear-logic');
 // PR-A8 — astro domain handler: getLunarForecastData migrated out of the
 // legacy VM-context bridge (it was inventoried as `missing` — only the
@@ -299,6 +303,7 @@ const favouritesHandler = createFavouritesHandler({
 // not delete them), so they own their Mongo boundary like favourites do.
 const poisHandler = createPoisHandler({ getDb: () => db });
 const tripStateHandler = createTripStateHandler({ getDb: () => db });
+const plannedTripsHandler = createPlannedTripsHandler({ getDb: () => db });
 const gearLogicHandler = createGearLogicHandler({
   getDb: () => db,
   getGearLogicService: () => context.GearLogicService || globalThis.GearLogicService,
@@ -3079,6 +3084,18 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
     if (tripStateHandler.canHandle(method)) {
       try {
         const result = await tripStateHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    // Planned (future) trips — the second trip collection, and the reason it is
+    // not `trips`/`trip_drafts`/`trip_logs` is documented in the handler.
+    if (plannedTripsHandler.canHandle(method)) {
+      try {
+        const result = await plannedTripsHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
         const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';

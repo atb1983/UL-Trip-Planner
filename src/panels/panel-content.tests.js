@@ -506,6 +506,16 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const tdSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'trip-distance.mjs'), 'utf8');
     vm.runInContext(stripEsm(tdSrc), sandbox, { filename: 'trip-distance.mjs' });
   }
+  // Inject the ONE owner of the user's FUTURE trips (js/planned-trips.mjs)
+  // whenever the loaded module consumes it. CalendarPanel is an INLINED include
+  // and reads the frozen bridge at call time, so a sandbox that stubs the bridge
+  // by hand would assert against a mock instead of the shipping store — its
+  // merge rules (what survives a refresh, what the outbox holds) are exactly the
+  // behaviour worth testing through the real module.
+  if (src.indexOf('window.PlannedTrips') !== -1) {
+    const ptSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'planned-trips.mjs'), 'utf8');
+    vm.runInContext(stripEsm(ptSrc), sandbox, { filename: 'planned-trips.mjs' });
+  }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) whenever
   // the loaded module consumes it — the optimizer renders the SAME dialog the
   // Gear Pack shows on row hover (user request), so tests exercise the real
@@ -19839,6 +19849,249 @@ async function runTests() {
     t.assert(css.indexOf('.cp-agenda-open:focus-visible') !== -1
       && css.indexOf('.cp-daypanel-open:focus-visible') !== -1,
       'both row buttons share the panel\'s ONE focus ring (they are keyboard targets)');
+  });
+
+  // ─── Calendar panel: the FUTURE-trip form ────────────────────────────────
+  // "Future trip" is a SECOND control beside "Add Trip" (which still opens the
+  // designer). It is the panel's own writer for a trip the user intends to take,
+  // and it writes through the REAL store (`js/planned-trips.mjs`, injected by the
+  // loader) — so these assertions are about the shipping merge/validation rules,
+  // not about a stub that agrees with the panel by construction.
+  await tester.group('CalendarPanel: the future-trip form asks the basics and writes through the store', (t) => {
+    const css = readSrc(path.join(__dirname, 'CalendarPanel.css'), 'utf8');
+    const listeners = {};
+    const panes = { body: { innerHTML: '' }, hero: { innerHTML: '' }, cond: { innerHTML: '' } };
+    const toasts = [];
+    let own = '';
+    const slotStub = {
+      get innerHTML() { return own; },
+      set innerHTML(v) { own = String(v); },
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener: () => {},
+      querySelector: (sel) => panes[sel] || null,
+      closest: () => null,
+    };
+    panes['[data-cp-body]'] = panes.body;
+    panes['[data-cp-hero]'] = panes.hero;
+    panes['[data-cp-cond]'] = panes.cond;
+    panes['[data-cp-root]'] = { set innerHTML(v) { own = String(v); } };
+
+    const dayOf = (offset) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + offset);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+
+    // A REAL device copy: the store persists through the versioned key, so a
+    // no-op storage stub would make every assertion below read "nothing saved".
+    const device = new Map();
+    const deviceStorage = {
+      get length() { return device.size; },
+      key: (i) => [...device.keys()][i] ?? null,
+      getItem: (k) => (device.has(String(k)) ? device.get(String(k)) : null),
+      setItem: (k, v) => { device.set(String(k), String(v)); },
+      removeItem: (k) => { device.delete(String(k)); },
+    };
+    const win = loadPanel('CalendarPanel.mjs', {
+      localStorage: deviceStorage,
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+      globalShowToast: (msg, kind) => { toasts.push({ msg: String(msg), kind: kind }); },
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    const panel = win.CalendarPanel;
+    t.assert(!!win.PlannedTrips, 'the panel runs against the REAL future-trip store');
+    panel.mount(slotStub);
+
+    const fire = (sel, attr) => listeners.click[0].call(slotStub, {
+      target: { closest: (s) => (s === sel ? { getAttribute: () => (attr === undefined ? null : attr) } : null) },
+    });
+    // A field event as the browser would send it: the target knows its field and
+    // carries the typed value.
+    const type = (field, value) => {
+      const evt = { target: { hasAttribute: (a) => a === 'data-cp-field', getAttribute: () => field, value: value } };
+      listeners.input[0].call(slotStub, evt);
+    };
+    const submit = () => listeners.submit[0].call(slotStub, {
+      target: { hasAttribute: (a) => a === 'data-cp-form' },
+      preventDefault: () => {},
+    });
+
+    // Two controls, two jobs: Add Trip still mounts the designer, Future trip
+    // writes a record. Neither is hidden behind the other.
+    t.assert(own.indexOf('data-cp-add') !== -1 && own.indexOf('data-cp-future') !== -1,
+      'the hero offers Add Trip AND Future trip as separate controls');
+    t.assert(!/data-cp-future[^>]*disabled/.test(own),
+      'with the store loaded, the Future trip control is live');
+
+    // ── opening the form ─────────────────────────────────────────────────
+    fire('[data-cp-future]');
+    t.assert(/<form class="cp-form" data-cp-form/.test(own) === false
+      && panes.body.innerHTML.indexOf('data-cp-form') !== -1,
+      'tapping Future trip renders the form in the full sheet body');
+    const form = panes.body.innerHTML;
+    t.assert(form.indexOf('cp-form-title') !== -1 && form.indexOf('Plan a future trip') !== -1,
+      'the form states what it is for');
+    t.assert(/<label class="cp-field" for="cp-f-name"/.test(form),
+      'the name field has a real <label for> — not a placeholder standing in for a label');
+    t.assert(/id="cp-f-startDate"[^>]*type="date"/.test(form),
+      'the start date is a native date control (it yields the date-only ISO the event owner parses)');
+    t.assert(new RegExp('value="' + dayOf(0) + '"').test(form),
+      'the date defaults to today, so a plan starts from what is on screen');
+    t.assert(/<select[^>]*data-cp-field="activity"/.test(form),
+      'the activity is a select, so the vocabulary cannot drift from the gear engine');
+    t.assert(form.indexOf('data-cp-field="durationDays"') === -1,
+      'the optional real fields stay folded away until asked for');
+
+    // ── the disclosure keeps what the user typed ─────────────────────────
+    t.assert(/data-cp-form-more[^>]*aria-expanded="false"/.test(form),
+      'the disclosure reports its own state');
+    type('name', 'Picos traverse');
+    fire('[data-cp-form-more]');
+    const open = panes.body.innerHTML;
+    t.assert(open.indexOf('data-cp-field="durationDays"') !== -1
+      && open.indexOf('data-cp-field="distanceKm"') !== -1
+      && open.indexOf('data-cp-field="elevationGain"') !== -1
+      && open.indexOf('data-cp-field="location"') !== -1,
+      'the details disclosure reveals the real optional fields (days, distance, elevation, place)');
+    t.assert(/data-cp-form-more[^>]*aria-expanded="true"/.test(open),
+      'and reports that it is open');
+    t.assert(open.indexOf('value="Picos traverse"') !== -1,
+      'a repaint keeps what the user already typed (the draft is the source, not the DOM)');
+
+    // ── validation: the form says what is wrong, and saves nothing ───────
+    type('name', '');
+    submit();
+    t.assert(panes.body.innerHTML.indexOf('role="alert"') !== -1,
+      'a submit with no name is announced, not silently ignored');
+    t.assert(panes.body.innerHTML.indexOf('Give the trip a name.') !== -1,
+      'and it says which field is wrong');
+    t.assert(win.PlannedTrips.list().length === 0, 'nothing was written');
+
+    type('name', 'Picos traverse');
+    type('startDate', '02/11/2026');
+    submit();
+    t.assert(panes.body.innerHTML.indexOf('Pick a start date') !== -1,
+      'a non-ISO date is refused with the expected format');
+    t.assert(win.PlannedTrips.list().length === 0, 'and still nothing was written');
+
+    type('startDate', dayOf(30));
+    type('durationDays', '-2');
+    submit();
+    t.assert(panes.body.innerHTML.indexOf('Days must be a number greater than 0.') !== -1,
+      'a negative span is refused (it would paint a backwards span on the grid)');
+    t.assert(win.PlannedTrips.list().length === 0, 'and still nothing was written');
+
+    // ── a valid save ─────────────────────────────────────────────────────
+    toasts.length = 0;
+    type('durationDays', '4');
+    type('distanceKm', '41.5');
+    type('location', 'Picos de Europa');
+    type('activity', 'hiking');
+    submit();
+    const stored = win.PlannedTrips.list();
+    t.assert(stored.length === 1, 'a valid submit writes exactly one trip');
+    t.assert(stored[0].name === 'Picos traverse' && stored[0].startDate === dayOf(30),
+      'the name and the date are stored as typed');
+    t.assert(stored[0].durationDays === 4 && stored[0].distanceKm === 41.5,
+      'the optional numbers are stored as numbers');
+    t.assert(stored[0].activity === 'hiking' && stored[0].location === 'Picos de Europa',
+      'the activity and place are stored');
+    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1,
+      'the form closes once the trip is written');
+    t.assert(toasts.some((x) => x.kind === 'success'), 'and the user is told it was saved');
+
+    // ── the saved trip is a real event on the calendar ───────────────────
+    const evs = panel.readEvents();
+    const mine = evs.filter((e) => e.planned);
+    t.assert(mine.length === 1, 'the planned trip is collected as an event');
+    t.assert(mine[0].name === 'Picos traverse' && mine[0].activity === 'hiking',
+      'with the name and activity the form asked for');
+    t.assert(panel.statusOf(mine[0]) === 'future', 'and it is Upcoming, because its date says so');
+    t.assert(Math.round((mine[0].endMs - mine[0].startMs) / 86400000) === 4,
+      'the span the form asked for is the span the grid paints');
+
+    // ── the row edits the plan it owns ───────────────────────────────────
+    fire('[data-cp-toggle]');                       // month → agenda
+    const rowHtml = (panes.body.innerHTML.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
+    t.assert(rowHtml.indexOf('data-cp-edit-trip="' + mine[0].id + '"') !== -1,
+      'a planned trip offers EDIT (this panel is its writer)');
+    t.assert(rowHtml.indexOf('data-cp-export-trip="' + mine[0].id + '"') === -1,
+      'and not the completed-trip export — one control, the action that row actually has');
+    t.assert(rowHtml.indexOf('Upcoming') !== -1, 'the row states its state in words');
+
+    const opened = [];
+    win._sharedPanel.openTripDetail = (trip) => { opened.push(trip); return true; };
+    fire('[data-cp-open-trip]', mine[0].id);
+    t.assert(opened.length === 1 && opened[0].id === mine[0].id,
+      'the row still opens the ONE shared trip detail (behaviour unchanged for every row)');
+
+    fire('[data-cp-edit-trip]', mine[0].id);
+    const editForm = panes.body.innerHTML;
+    t.assert(editForm.indexOf('Edit future trip') !== -1, 'editing opens the same form, titled as an edit');
+    t.assert(editForm.indexOf('value="Picos traverse"') !== -1
+      && editForm.indexOf('value="41.5"') !== -1
+      && editForm.indexOf('value="Picos de Europa"') !== -1,
+      'pre-filled with what is stored, not with blanks');
+    t.assert(editForm.indexOf('data-cp-form-delete') !== -1,
+      'and it carries the delete (a plan you can no longer want must be removable)');
+    t.assert(editForm.indexOf('data-cp-field="distanceKm"') !== -1,
+      'an edit opens with its optional fields already revealed');
+
+    // ── editing is an update, not a second trip ──────────────────────────
+    type('name', 'Picos traverse (revised)');
+    submit();
+    t.assert(win.PlannedTrips.list().length === 1,
+      'saving an edit updates the trip instead of adding another');
+    t.assert(win.PlannedTrips.list()[0].name === 'Picos traverse (revised)', 'and the edit is what is stored');
+
+    // ── Escape is the form's way out, and it writes nothing ──────────────
+    fire('[data-cp-future]');
+    type('name', 'Never saved');
+    listeners.keydown[0].call(slotStub, { key: 'Escape', target: { closest: () => null } });
+    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1, 'Escape closes the form');
+    t.assert(win.PlannedTrips.list().length === 1, 'and discards the half-written plan rather than saving it');
+
+    // ── delete ───────────────────────────────────────────────────────────
+    fire('[data-cp-edit-trip]', win.PlannedTrips.list()[0].id);
+    fire('[data-cp-form-delete]');
+    t.assert(win.PlannedTrips.list().length === 0, 'delete removes the plan from the store');
+    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1, 'and closes the form');
+    t.assert(panel.readEvents().filter((e) => e.planned).length === 0,
+      'the calendar no longer shows it');
+
+    panel.unmount(slotStub);
+
+    // ── no store → the control refuses instead of lying ──────────────────
+    const winNoStore = loadPanel('CalendarPanel.mjs', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    delete winNoStore.PlannedTrips;
+    const noStorePanel = winNoStore.CalendarPanel;
+    const slot2 = {
+      get innerHTML() { return own; }, set innerHTML(v) { own = String(v); },
+      addEventListener: () => {}, removeEventListener: () => {},
+      querySelector: (sel) => panes[sel] || null, closest: () => null,
+    };
+    noStorePanel.mount(slot2);
+    t.assert(/data-cp-future[^>]*disabled aria-disabled="true"/.test(own),
+      'with no store bridge the Future trip control is disabled AND announced as unavailable');
+    t.assert(own.indexOf('Future trips are unavailable right now') !== -1,
+      'and it says WHY in its title rather than opening a form that could not save');
+    noStorePanel.unmount(slot2);
+
+    // ── the form's own CSS contract ──────────────────────────────────────
+    const flatCss = css.replace(/\s+/g, '');
+    t.assert(flatCss.indexOf('.cp-form{') !== -1, 'the form is a scoped block, not a bare element rule');
+    t.assert(css.indexOf('.cp-input:focus-visible') !== -1,
+      'every form control carries a visible focus ring');
+    t.assert(/\.cp-form-grid \{[^}]*repeat\(auto-fit, minmax\(150px/.test(css),
+      'the field grid collapses to one column on a narrow sheet rather than clipping the date control');
+    t.assert(css.indexOf('.cp-add--future') !== -1
+      && /\.cp-add--future \{[^}]*background: rgba\(6, 182, 212, 0.12\)/.test(css),
+      'the Future trip control is an outline, so it does not compete with the primary Add Trip fill');
+    t.assert(/\.cp-form-btn--danger \{[^}]*var\(--critical/.test(css),
+      'the delete button is drawn in the danger token (destructive is not a plain action)');
   });
 
   const ok = tester.report();

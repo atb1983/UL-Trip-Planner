@@ -1115,8 +1115,22 @@ function _tripDetailNum(trip, keys) {
     return null;
   }
 
+  /** A date-only ISO day (`2026-11-02`) — the future-trip store's canonical field. */
+  var TRIP_DETAIL_ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
   function _tripDetailTs(trip) {
     var ts = trip.endTs || trip.startTs || trip.completedAt || trip.date || trip.timestamp;
+    // A trip with none of the instant fields but a `startDate` (a planned trip from
+    // the calendar's future-trip form) still has a date, and it is the fact the
+    // detail view leads with. It is read as LOCAL midnight on purpose:
+    // `new Date('2026-11-02')` is UTC, which dates a Spain-based trip the 1st — the
+    // same date-honesty rule `js/trip-calendar.mjs` applies to this exact field. It
+    // sits LAST in precedence so no trip that already had a date changes how it is
+    // labelled.
+    if (ts == null && typeof trip.startDate === 'string') {
+      var day = TRIP_DETAIL_ISO_DAY.exec(trip.startDate.trim());
+      if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime();
+    }
     if (typeof ts !== 'number') {
       ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
     }

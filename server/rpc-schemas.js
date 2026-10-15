@@ -184,6 +184,33 @@ const getGearItems = z.tuple([]);
 const importGearItemsBulk = z.tuple([z.array(looseObj).max(100000)]);
 const saveTripDraft = z.tuple([z.string().optional(), looseObj]);
 const getTripDraft = z.tuple([z.string().optional()]);
+
+// Planned (future) trips — the user's own trip records in `planned_trips`.
+// A PRECISE object, not `looseObj`: the shape is known (the calendar's future-
+// trip form is its only writer), so an unknown key is a caller that has not
+// been reviewed rather than a legacy field to tolerate. Every bound is a real
+// one — the id is the client-generated upsert key, the date must be the
+// date-only ISO form the trip/CALENDAR event owner parses locally, and the
+// optional fields are the real trip fields the detail view already renders
+// (days → the event span, distance/elevation → its stat cards).
+const plannedTripId = z.string().trim().min(1).max(120);
+const plannedTripStartDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
+const plannedTrip = z.strictObject({
+  id: plannedTripId,
+  name: z.string().trim().min(1).max(200),
+  activity: z.string().trim().max(60).optional(),
+  startDate: plannedTripStartDate,
+  // A trip that is months away may be one day or forty; 365 bounds the span
+  // `planEvent` will paint across the grid.
+  durationDays: z.number().finite().positive().max(365).optional(),
+  distanceKm: z.number().finite().min(0).max(100000).optional(),
+  elevationGain: z.number().finite().min(0).max(30000).optional(),
+  location: z.string().trim().max(200).optional(),
+  notes: z.string().max(2000).optional(),
+});
+const savePlannedTrip = z.tuple([plannedTrip]);
+const deletePlannedTrip = z.tuple([plannedTripId]);
+const listPlannedTrips = z.tuple([]);
 const saveMissionState = z.tuple([looseObj]);
 const getMissionState = z.tuple([]);
 // Phase 37 PR-N: accept either a per-item boolean array (every item has
@@ -407,6 +434,10 @@ const rpcSchemas = {
   importGearItemsBulk,
   saveTripDraft,
   getTripDraft,
+  // ── planned (future) trips ─────────────────────────────────────────
+  listPlannedTrips,
+  savePlannedTrip,
+  deletePlannedTrip,
   saveMissionState,
   getMissionState,
   toggleMultipleItemsPacked,

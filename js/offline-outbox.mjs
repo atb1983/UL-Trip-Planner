@@ -53,7 +53,16 @@
     'mission.save': 'saveMissionState',
     'crew.save': 'saveCrewMember',
     'crew.delete': 'deleteCrewMember',
-    'crew.reorder': 'reorderCrewMembers'
+    'crew.reorder': 'reorderCrewMembers',
+    // v4: the planned (future) trip list — the calendar's future-trip form. Both
+    // are idempotent BY ID: `savePlannedTrip` upserts on the client-generated id
+    // (so a replayed save updates one document instead of adding a second trip)
+    // and `deletePlannedTrip` removes that id (so a replayed delete is a no-op).
+    // That is the property that makes them safe to queue at all. The payload is
+    // the RPC args array, unchanged, and `js/planned-trips.mjs` is the single
+    // enqueuer — the id in the idempotency key is the record's own id.
+    'planned.save': 'savePlannedTrip',
+    'planned.delete': 'deletePlannedTrip'
   };
 
   // ── Storage identifiers ──────────────────────────────────────────────

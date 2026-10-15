@@ -39,13 +39,18 @@
   min-height: 36px; padding: 0 15px; cursor: pointer;
   background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
   color: #04222b; font-weight: 800; font-size: 12.5px;
+  /* It states its own size/weight, so it must name a family too (`font` is not
+     inherited, so a rule that only sizes text renders in the platform UI font).
+     `inherit` is the same choice `.cp-icon-btn` makes: the button keeps the
+     panel's Inter rather than picking a second typeface. */
+  font-family: inherit;
   border: 1px solid rgba(255, 255, 255, 0.22); border-radius: var(--radius-sm, 8px); white-space: nowrap;
   box-shadow: 0 6px 18px rgba(6, 182, 212, 0.28);
   transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 .cp-add:hover { filter: brightness(1.08); box-shadow: 0 8px 22px rgba(6, 182, 212, 0.36); }
 .cp-add:active { transform: translateY(1px); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.28); }
-.cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 700; }
+.cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 700; font-family: inherit; }
 
 /* Every icon control in the panel shares one hover/active/focus vocabulary. */
 .cp-icon-btn {
@@ -284,6 +289,75 @@
 .cp-agenda-meta { font-size: 10.5px; color: var(--text-tertiary, #64748b); }
 .cp-agenda-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border: 1px solid; border-radius: 99px; white-space: nowrap; }
 
+/* ── The future-trip form ──────────────────────────────────────────────── */
+/* The panel's OWN trip writer: a plan the user is going to take, asked for in
+   the few facts a calendar needs. It is a block in the flow (not a popover), so
+   nothing here positions absolutely and nothing can be clipped by the sheet. */
+.cp-form {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.045));
+  border: 1px solid rgba(6, 182, 212, 0.28);
+  border-radius: var(--radius, 12px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.cp-form-head { display: flex; align-items: flex-start; gap: 10px; }
+.cp-form-ico { font-size: 18px; line-height: 1.2; color: var(--accent, #06b6d4); }
+.cp-form-txt { flex: 1; min-width: 0; }
+.cp-form-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); }
+.cp-form-hint { margin-top: 2px; font-size: 11.5px; color: var(--text-secondary, #9aa7b8); }
+
+/* One column on a phone, two when there is room: the fields are short and the
+   sheet is narrow, so a fixed two-column grid would clip the date control. */
+.cp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.cp-form-grid--more { margin-top: 2px; }
+.cp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cp-field-l { font-size: 11px; font-weight: 700; letter-spacing: 0.2px; color: var(--text-secondary, #9aa7b8); }
+.cp-input {
+  width: 100%; min-height: 40px; padding: 0 10px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.04));
+  color: var(--text-primary, #f8fafc);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.10));
+  border-radius: var(--radius-sm, 8px);
+  font-family: inherit; font-size: 13px;
+}
+.cp-input::placeholder { color: var(--text-tertiary, #64748b); }
+.cp-input:hover { border-color: var(--border-strong, rgba(255, 255, 255, 0.16)); }
+.cp-form-more {
+  align-self: flex-start; min-height: 32px; padding: 0 6px; cursor: pointer;
+  background: transparent; border: 0; border-radius: var(--radius-sm, 8px);
+  color: var(--accent, #06b6d4); font-family: inherit; font-size: 12px; font-weight: 700;
+}
+.cp-form-more:hover { background: rgba(6, 182, 212, 0.12); }
+.cp-form-err {
+  color: var(--critical, #f87171); font-size: 12px; font-weight: 600;
+}
+.cp-form-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-form-btn {
+  min-height: 36px; padding: 0 14px; cursor: pointer;
+  background: transparent; color: var(--text-secondary, #9aa7b8);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: var(--radius-sm, 8px);
+  font-family: inherit; font-size: 12.5px; font-weight: 700;
+}
+.cp-form-btn:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.20)); background: rgba(255, 255, 255, 0.06); }
+.cp-form-btn--danger { color: var(--critical, #f87171); border-color: rgba(248, 113, 113, 0.38); }
+.cp-form-btn--danger:hover { color: var(--critical, #f87171); border-color: var(--critical, #f87171); background: rgba(248, 113, 113, 0.10); }
+
+/* "Future trip" sits BESIDE the primary "Add Trip", so it must not compete with
+   it: an accent outline rather than a second accent fill. */
+.cp-add--future {
+  background: rgba(6, 182, 212, 0.12); color: var(--accent, #06b6d4);
+  border-color: rgba(6, 182, 212, 0.42); font-weight: 700; box-shadow: none;
+}
+.cp-add--future:hover { background: rgba(6, 182, 212, 0.20); filter: none; box-shadow: none; }
+.cp-add--future:active { background: rgba(6, 182, 212, 0.26); transform: none; box-shadow: none; }
+
+/* A disabled control states its own state: no hover reaction, and a hit target
+   the user can still read. */
+.cp-add:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+.cp-add:disabled:hover { filter: none; box-shadow: none; }
+
 /* ── Empty state ───────────────────────────────────────────────────────── */
 .cp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 30px 16px; text-align: center; }
 .cp-empty-ico { font-size: 28px; }
@@ -329,9 +403,17 @@
 .cp-pill:focus-visible,
 .cp-agenda-open:focus-visible,
 .cp-daypanel-open:focus-visible,
+.cp-input:focus-visible,
+.cp-form-more:focus-visible,
+.cp-form-btn:focus-visible,
 .cp-cond-item:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
+
+/* The form's Save button reuses .cp-add (the sheet's primary action), so it is
+   covered by the ring above; its own disabled state needs the accent-aware
+   shadow removed, which .cp-add:disabled already does. */
+.cp-form-err:focus-visible { outline: 2px solid var(--critical, #f87171); outline-offset: 2px; border-radius: var(--radius-sm, 8px); }
 
 /* ── Narrow sheets (a phone, the rail's collapsed width) ───────────────── */
 @media (max-width: 480px) {
@@ -344,5 +426,6 @@
 /* ── Reduced motion ────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .cp-pill, .cp-chip, .cp-add, .cp-icon-btn, .cp-day-num, .cp-nav-lbl, .cp-nav-today,
-  .cp-pick-m, .cp-agenda-row, .cp-day { transition: none; }
+  .cp-pick-m, .cp-agenda-row, .cp-day, .cp-form-more, .cp-form-btn { transition: none; }
+  .cp-add:active, .cp-add--future:active { transform: none; }
 }

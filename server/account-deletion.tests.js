@@ -31,6 +31,7 @@ const expectedNames = [
   'gear_items',
   'gear_logic_rules',
   'mission_states',
+  'planned_trips',
   'poi_places',
   'sheets',
   'trip_drafts',

@@ -1660,6 +1660,9 @@
       // manifest comment; wiped at account boundaries so a fresh signup
       // never inherits the previous account km)
       'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips',
+      // the user's FUTURE trips (js/planned-trips.mjs) — the device copy of a
+      // server-owned list; mirrors USER_OWNED_KEYS in js/trip-dialed-storage.mjs
+      'td_planned_trips',
       'td_discovery_places', 'td_discovery_dismissed',
       // My Notes list (base plugin) — user data that survives trip changes
       // but must be wiped on logout / account reset.

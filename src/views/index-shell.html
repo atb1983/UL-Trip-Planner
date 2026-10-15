@@ -474,6 +474,13 @@
        through window.TripCalendar at CALL time, so it imposes no include
        order on either consumer. -->
   <script type="module" src="/js/trip-calendar.mjs"></script>
+  <!-- The user's FUTURE trips (js/planned-trips.mjs → window.PlannedTrips). ONE
+       store, ONE writer, ONE bridge: the device copy (versioned storage key
+       td_planned_trips) plus the server list, with a failed persist queued
+       through OfflineOutbox. Loaded as a module SCRIPT like its siblings — the
+       calendar panel is an INLINED include and reads the bridge at CALL time, so
+       this imposes no include order on it. -->
+  <script type="module" src="/js/planned-trips.mjs"></script>
   <!-- Packing math: what the kcal target weighs PACKED, and which gas canister
        covers the trip (js/packing-math.mjs → window.PackingMath). Pure maths
        over NUTRITION_CONFIG.packingMath; read at call time, so it imposes no

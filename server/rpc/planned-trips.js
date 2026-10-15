@@ -1,0 +1,169 @@
+'use strict';
+
+/**
+ * server/rpc/planned-trips.js — the user's FUTURE trips.
+ * ==========================================================================
+ *
+ * A planned (future) trip is a trip record the user intends to take: a name, an
+ * activity and a START DATE, plus optional real trip fields (days, distance,
+ * elevation, place, notes). It is deliberately NOT:
+ *
+ *   • a `trip_drafts` document — a draft is in-progress editing state with ONE
+ *     active slot per user, and a draft reset must not delete a trip the user
+ *     is still planning to take;
+ *   • a `trips` document — that collection is the dashboard's write-only dump
+ *     of a whole gear payload (`POST /api/trips` inserts `r` verbatim, nothing
+ *     reads it back), so it has no document shape to read;
+ *   • a `trip_logs` row — a log is a trip that HAPPENED.
+ *
+ * So it owns its collection (`planned_trips`), its own uniqueness key
+ * (`userId + id` — the id the CLIENT generates, which is what makes the offline
+ * outbox replay idempotent), and an explicit allowlist projection out.
+ *
+ * The RPC transport owns allowlisting, Zod validation, authentication and HTTP
+ * response mapping. This module owns only user-scoped persistence — the
+ * `userId` here is the transport's authenticated AsyncLocalStorage identity,
+ * never a value from the request body.
+ */
+
+const PLANNED_TRIP_METHODS = new Set([
+  'listPlannedTrips',
+  'savePlannedTrip',
+  'deletePlannedTrip',
+]);
+
+/** A user may plan this many future trips. A bound, not a target. */
+const PLANNED_TRIP_LIMIT = 200;
+
+const COLLECTION = 'planned_trips';
+
+/**
+ * PR-R1.2-style explicit DTO. `_id`/`userId`/`createdAt` never leave the
+ * server; every field the client stored comes back, and nothing else does —
+ * a field added to the document must be named here or it silently stops
+ * round-tripping.
+ */
+function toPlannedTripDto(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  const id = doc.id != null ? String(doc.id) : '';
+  if (!id) return null;
+  const dto = {
+    id,
+    name: doc.name || '',
+    activity: doc.activity || '',
+    startDate: doc.startDate || '',
+  };
+  // Optional real fields: present only when the record actually carries them,
+  // so "not stated" stays distinguishable from a measured zero.
+  if (typeof doc.durationDays === 'number' && isFinite(doc.durationDays)) dto.durationDays = doc.durationDays;
+  if (typeof doc.distanceKm === 'number' && isFinite(doc.distanceKm)) dto.distanceKm = doc.distanceKm;
+  if (typeof doc.elevationGain === 'number' && isFinite(doc.elevationGain)) dto.elevationGain = doc.elevationGain;
+  if (doc.location) dto.location = doc.location;
+  if (doc.notes) dto.notes = doc.notes;
+  return dto;
+}
+
+/**
+ * The document this handler is willing to PERSIST, from the validated args.
+ * Identity and audit fields are the server's: a request that names `userId`,
+ * `_id`, `createdAt` or `updatedAt` cannot set them (the same contract the crew
+ * and trip-state handlers hold).
+ */
+function toDocument(trip, userId, now) {
+  const doc = {
+    userId,
+    id: String(trip.id).trim(),
+    name: String(trip.name).trim(),
+    activity: trip.activity ? String(trip.activity).trim() : '',
+    startDate: String(trip.startDate).trim(),
+    updatedAt: now,
+    createdAt: now,
+  };
+  if (typeof trip.durationDays === 'number') doc.durationDays = trip.durationDays;
+  if (typeof trip.distanceKm === 'number') doc.distanceKm = trip.distanceKm;
+  if (typeof trip.elevationGain === 'number') doc.elevationGain = trip.elevationGain;
+  if (trip.location) doc.location = String(trip.location).trim();
+  if (trip.notes) doc.notes = String(trip.notes).trim();
+  return doc;
+}
+
+function createPlannedTripsHandler({ getDb, now = () => new Date() }) {
+  if (typeof getDb !== 'function') throw new Error('createPlannedTripsHandler requires getDb().');
+  if (typeof now !== 'function') throw new Error('createPlannedTripsHandler requires now().');
+
+  return {
+    canHandle(method) {
+      return PLANNED_TRIP_METHODS.has(method);
+    },
+
+    async execute(method, args, userId) {
+      if (!PLANNED_TRIP_METHODS.has(method)) {
+        throw new Error(`Unsupported planned-trip RPC method: ${method}`);
+      }
+      if (typeof userId !== 'string' || !userId) {
+        throw new Error('A user ID is required for planned-trip operations.');
+      }
+
+      const db = getDb();
+      if (!db) throw new Error('Database is temporarily unavailable.');
+      const collection = db.collection(COLLECTION);
+
+      if (method === 'listPlannedTrips') {
+        // Bounded read with a stable sort: soonest first, so the calendar's own
+        // order is the server's order.
+        const docs = await collection
+          .find({ userId })
+          .sort({ startDate: 1, createdAt: 1 })
+          .limit(PLANNED_TRIP_LIMIT)
+          .toArray();
+        return (Array.isArray(docs) ? docs : []).map(toPlannedTripDto).filter(Boolean);
+      }
+
+      if (method === 'savePlannedTrip') {
+        const [trip] = args;
+        if (!trip || !trip.id || !trip.name || !trip.startDate) {
+          throw Object.assign(new Error('id, name and startDate are required'), { code: 'VALIDATION_ERROR' });
+        }
+        // Last-writer-wins upsert on the client-generated id: this is the
+        // property that makes an outbox replay of the same save a no-op rather
+        // than a duplicate trip. `$setOnInsert` keeps the ORIGINAL createdAt.
+        const doc = toDocument(trip, userId, now());
+        await collection.updateOne(
+          { userId, id: doc.id },
+          {
+            $set: {
+              name: doc.name,
+              activity: doc.activity,
+              startDate: doc.startDate,
+              updatedAt: doc.updatedAt,
+              // An omitted optional field is UNSTATED, and the update must say
+              // so: leaving the stored value in place would resurrect a
+              // distance the user just cleared.
+              durationDays: doc.durationDays,
+              distanceKm: doc.distanceKm,
+              elevationGain: doc.elevationGain,
+              location: doc.location,
+              notes: doc.notes,
+            },
+            $setOnInsert: { userId, id: doc.id, createdAt: doc.createdAt },
+          },
+          { upsert: true },
+        );
+        return { success: true, persisted: true, id: doc.id };
+      }
+
+      const [id] = args;
+      if (!id) throw Object.assign(new Error('id is required'), { code: 'VALIDATION_ERROR' });
+      await collection.deleteOne({ userId, id: String(id).trim() });
+      return { success: true, persisted: true, id: String(id).trim() };
+    },
+  };
+}
+
+module.exports = {
+  PLANNED_TRIP_METHODS,
+  PLANNED_TRIP_LIMIT,
+  PLANNED_TRIPS_COLLECTION: COLLECTION,
+  createPlannedTripsHandler,
+  toPlannedTripDto,
+};

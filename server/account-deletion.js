@@ -46,6 +46,11 @@ const USER_OWNED_COLLECTIONS = [
   { name: 'gear_logic_rules', filter: (userId) => ({ userId }) },
   { name: 'crew_members', filter: (userId) => ({ userId }) },
   { name: 'trip_drafts', filter: (userId) => ({ userId }) },
+  // The user's FUTURE trips (the calendar's future-trip form). User-owned like
+  // every other trip collection: account deletion must remove them and the
+  // export archive must include them, which is exactly what being listed here
+  // means for both flows.
+  { name: 'planned_trips', filter: (userId) => ({ userId }) },
   { name: 'mission_states', filter: (userId) => ({ userId }) },
   // Global POIs (map markers) — user-owned places, independent of any route.
   { name: 'poi_places', filter: (userId) => ({ userId }) },
