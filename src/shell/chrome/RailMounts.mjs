@@ -762,6 +762,11 @@ function globalMountRail(container) {
       discovery: 'rail-badge--cyan',
       stats: 'rail-badge--purple',
       achievements: 'rail-badge--amber',
+      // Calendar counts the trips the user still has ahead of them — a
+      // collection of their own plans, so it takes the same purple as
+      // favourites / saved-routes / stats rather than the amber of the two
+      // "something is outstanding" counters (gear pack, gear optimizer).
+      calendar: 'rail-badge--purple',
     };
 
     function _badgeClass(tabId) {
@@ -1436,6 +1441,56 @@ function wireDeployedKeyboardNav(container, tabList) {
 // the current count. Add new entries as more tabs need counters.
 // Functions are called lazily — only when the tab button with the
 // matching data-badge-for attribute is in the DOM.
+
+/**
+ * Today as a LOCAL date-only string (`YYYY-MM-DD`).
+ *
+ * Deliberately NOT `new Date().toISOString().slice(0, 10)`: that reads the UTC
+ * day, so a user west of Greenwich would keep yesterday's date for hours after
+ * midnight and the upcoming-trip count would be wrong for exactly the users most
+ * likely to plan a dawn start. A planned trip is authored as a date-only string
+ * in the user's own day (`js/planned-trips.mjs` stores nothing else), so the
+ * comparison has to be made in that same calendar.
+ * @param {Date} [d]
+ * @returns {string}
+ */
+function _localIsoDate(d) {
+  var date = d instanceof Date ? d : new Date();
+  var month = date.getMonth() + 1;
+  var day = date.getDate();
+  return date.getFullYear() + '-' + (month < 10 ? '0' + month : month) + '-' + (day < 10 ? '0' + day : day);
+}
+
+/**
+ * How many planned trips are still AHEAD of the user.
+ *
+ * A planned trip is upcoming while its START DAY has not arrived. That is the
+ * same rule the Calendar panel classifies its rows with (`CalendarPanel._classify`:
+ * a trip covering today is 'current', not 'future'), so the rail badge and the
+ * panel's own Upcoming chip cannot disagree about a trip that starts today.
+ *
+ * The comparison is a date-only string compare, which is exact here rather than
+ * an approximation: `normalize()` in `js/planned-trips.mjs` only ever STORES the
+ * date-only form, so this counter never has to parse a date, guess a timezone,
+ * or re-derive a trip's day span (the span belongs to `TripCalendar.planEvent`,
+ * and a trip's span is not what decides whether it has started).
+ *
+ * @param {Array} records - planned-trip records (the store's own list)
+ * @param {string} todayIso - today's local date-only string
+ * @returns {number}
+ */
+function _countUpcomingPlannedTrips(records, todayIso) {
+  if (!Array.isArray(records)) return 0;
+  var today = typeof todayIso === 'string' ? todayIso : _localIsoDate();
+  var upcoming = 0;
+  for (var i = 0; i < records.length; i++) {
+    var row = records[i];
+    if (!row || typeof row.startDate !== 'string') continue;
+    if (row.startDate > today) upcoming++;
+  }
+  return upcoming;
+}
+
 const BADGE_SOURCES = {
   'favourites': function () {
     try {
@@ -1635,6 +1690,25 @@ const BADGE_SOURCES = {
         return Array.isArray(routes) ? routes.length : 0;
       }
     } catch (_) { /* localStorage may be unavailable */ }
+    return 0;
+  },
+  'calendar': function () {
+    // The trips the user still has AHEAD of them, read from their ONE
+    // future-trip store (`js/planned-trips.mjs` → `window.PlannedTrips`).
+    //
+    // Read through the STORE, never the key: the store's own reader is the
+    // single reader of `td_planned_trips` (it is a versioned TripDialedStorage
+    // namespace, user-owned and wiped on sign-out), so parsing that key here
+    // would be a second reader with its own idea of the shape — the failure
+    // mode AGENTS.md §4.3 and §9.3 exist to prevent. A store that has not been
+    // evaluated yet (pre-boot) therefore reads 0 rather than guessing: 0 hides
+    // the badge, which is the honest "we do not know yet".
+    try {
+      if (typeof window !== 'undefined' && window.PlannedTrips &&
+          typeof window.PlannedTrips.list === 'function') {
+        return _countUpcomingPlannedTrips(window.PlannedTrips.list(), _localIsoDate());
+      }
+    } catch (_) { /* the store may be absent or unreadable */ }
     return 0;
   },
 };
@@ -1907,6 +1981,21 @@ function wireBadgeReactivity() {
   // refresh, re-sync the store-backed badge sources (favourites, gear).
   // Without this the favourites badge stays at 0 when the rail mounts
   // before preloadAppData() resolves (async repo read at boot).
+  // The calendar badge counts the future-trip store, which announces on its OWN
+  // bus channel (`PluginEventBus` channel 'planned-trips' from
+  // js/planned-trips.mjs) rather than on globalAppEventBus — so it takes its own
+  // subscription, wired once here with the rest of the reactivity. The count is
+  // RECOMPUTED from the store rather than taken from the payload: the store owns
+  // the list, and a payload-borne number would be a second opinion about it.
+  var plannedBus = window.PluginEventBus;
+  if (plannedBus && typeof plannedBus.on === 'function') {
+    try {
+      plannedBus.on('planned-trips', 'changed', function () {
+        updateBadge('calendar', BADGE_SOURCES['calendar']());
+      });
+    } catch (_) { /* an older bus without on() — the badge still syncs on mount */ }
+  }
+
   var store = window.appDataStore;
   if (store && typeof store.subscribe === 'function') {
     try { store.subscribe('favourites', function () { setTimeout(refreshAllBadges, 0); }); } catch (_) {}

@@ -2829,6 +2829,135 @@ async function runTests() {
       'rail widgets badge returns a count (enabled + visible), never the raw catalogue length');
   });
 
+  // ─── 22b.2. Calendar sidebar badge: how many planned trips are still ahead ──
+  // The badge answers ONE question — "how many trips do I still have coming" —
+  // and it answers it from the future-trip store, on the same day rule the
+  // Calendar panel classifies its rows with (a trip covering today is 'current',
+  // not 'future'). It must never become a second reader of the
+  // `td_planned_trips` key, and it must not fabricate a date: the comparison is
+  // made on LOCAL fields, so a user west of Greenwich does not keep yesterday's
+  // count for hours after midnight.
+  await tester.group('calendar sidebar badge counts the planned trips still ahead (date-only, local day)', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+
+    // One owner: the badge reads the store's list, and never opens the key.
+    // The scans below run over the SOURCE TEXT of the entry (comments included),
+    // so a key read smuggled in as documentation fails here too.
+    const calStart = railMountsSrc.indexOf("'calendar': function () {");
+    const calEnd = railMountsSrc.indexOf('\n};', calStart);
+    t.assert(calStart !== -1 && calEnd > calStart,
+      'RailMounts declares a `calendar` badge source');
+    const calendarSrc = (calStart === -1 || calEnd < calStart) ? '' : railMountsSrc.slice(calStart, calEnd);
+    // Comments talk ABOUT the key ("the store is its only reader"), so the scan
+    // for a real key read has to run over code, not prose.
+    const calCode = calendarSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    t.assert(/window\.PlannedTrips\.list/.test(calCode),
+      'the calendar badge reads the future-trip store bridge (js/planned-trips.mjs)');
+    t.assert(!/td_planned_trips/.test(calCode) && !/localStorage/.test(calCode),
+      'the calendar badge never opens the raw key — the store is its only reader');
+    t.assert(/_countUpcomingPlannedTrips\(/.test(calCode)
+      && /function _countUpcomingPlannedTrips/.test(railMountsSrc),
+      'the count lives in one pure helper (assertable on its own)');
+    // The day boundary is read from LOCAL fields; `toISOString` would be the UTC
+    // day, which is the wrong day for every user west of Greenwich after midnight.
+    const localStart = railMountsSrc.indexOf('function _localIsoDate');
+    const localEnd = railMountsSrc.indexOf('\n}\n', localStart);
+    const localSrc = (localStart === -1 || localEnd < localStart) ? '' : railMountsSrc.slice(localStart, localEnd);
+    t.assert(localStart !== -1 && /getFullYear/.test(localSrc) && !/toISOString/.test(localSrc),
+      'the calendar badge reads the LOCAL day (never a UTC toISOString day boundary)');
+    t.assert(/calendar:\s*'rail-badge--purple'/.test(railMountsSrc),
+      'the calendar badge carries the purple "your own collection" tone');
+
+    /** Today / +n days as a LOCAL date-only string — the independent reading the
+     *  source has to agree with (never reuses the source's own helper). */
+    const isoDay = (offsetDays) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${m}-${day}`;
+    };
+
+    const badge = { textContent: '0', style: { display: 'none' } };
+    const doc = Object.assign(buildMockDocument(), {
+      querySelector(sel) {
+        if (sel === '.rail-badge[data-badge-for="calendar"]') return badge;
+        return null;
+      },
+    });
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.refreshAllBadges = refreshAllBadges;' +
+      '\n;globalThis.wireBadgeReactivity = wireBadgeReactivity;\n',
+      sb
+    );
+
+    // Two upcoming (one far out, one tomorrow), one that started yesterday, one
+    // that starts TODAY (the panel calls that 'current'), one unusable row.
+    sb.window.PlannedTrips = {
+      list: () => [
+        { id: 'a', name: 'Far', startDate: '2999-01-01' },
+        { id: 'b', name: 'Tomorrow', startDate: isoDay(1) },
+        { id: 'c', name: 'Yesterday', startDate: isoDay(-1) },
+        { id: 'd', name: 'Today', startDate: isoDay(0) },
+        { id: 'e', name: 'No date' },
+      ],
+    };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '2' && badge.style.display === '',
+      'badge counts the trips that have not started yet, got "' + badge.textContent + '"');
+
+    // A trip the user added offline a second ago is on the device copy, so it is
+    // in the list the badge reads — no server round-trip is needed to see it.
+    sb.window.PlannedTrips = { list: () => [{ id: 'f', name: 'Weekend', startDate: isoDay(9) }] };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '1' && badge.style.display === '',
+      'a single upcoming trip shows 1');
+
+    // Nothing ahead → the badge HIDES (updateBadge owns the 0-hides rule for
+    // every counter; the calendar does not get its own hiding logic).
+    sb.window.PlannedTrips = { list: () => [{ id: 'g', name: 'Done', startDate: isoDay(-400) }] };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '0' && badge.style.display === 'none',
+      'no upcoming trips hides the badge (a finished trip drops off on its own)');
+
+    // Pre-boot / pre-store: 0 rather than a fabricated count.
+    delete sb.window.PlannedTrips;
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '0' && badge.style.display === 'none',
+      'no store yet (pre-boot) reads 0 and hides, never a guessed count');
+
+    // A store that throws is a broken read, not a crash in the rail.
+    sb.window.PlannedTrips = { list: () => { throw new Error('storage unavailable'); } };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '0',
+      'an unreadable store degrades to 0 instead of throwing into the rail render');
+
+    // Reactive path: the store announces on the PluginEventBus 'planned-trips'
+    // channel, so a save/delete made anywhere (panel, another tab) moves the
+    // badge without a panel pushing a number at the rail.
+    const handlers = {};
+    sb.window.PluginEventBus = {
+      on(channel, type, cb) { handlers[channel + ':' + type] = cb; return () => {}; },
+      emit() {},
+    };
+    sb.window.PlannedTrips = { list: () => [{ id: 'h', name: 'Spring', startDate: isoDay(30) }] };
+    sb.wireBadgeReactivity();
+    t.assert(typeof handlers['planned-trips:changed'] === 'function',
+      'the rail subscribes to the future-trip store\'s own channel (planned-trips:changed)');
+    handlers['planned-trips:changed']({ source: 'local' });
+    t.assert(badge.textContent === '1' && badge.style.display === '',
+      'a store change repaints the calendar badge (count recomputed from the store, not the payload)');
+    sb.window.PlannedTrips = { list: () => [] };
+    handlers['planned-trips:changed']({ source: 'local' });
+    t.assert(badge.textContent === '0' && badge.style.display === 'none',
+      'deleting the last upcoming trip hides the badge again');
+  });
+
   // ─── 22c. Phase 1 reactive badge wiring (reactive badge system): the
   // rail subscribes to app event bus announcements + store keyed
   // notifications instead of relying on panels pushing counts directly. ───

@@ -152,7 +152,11 @@ export const NOT_CACHEABLE = {
   getAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
   getShortAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
   getWeatherSources: 'a server-config capability probe; a cached copy could hide a source that was'
-    + ' just configured (and it is a tiny call made once when the Weather settings panel mounts)'
+    + ' just configured (and it is a tiny call made once when the Weather settings panel mounts)',
+  listPlannedTrips: 'js/planned-trips.mjs owns the device copy (its own versioned storage key, so it'
+    + ' renders synchronously AND offline) and refreshes it from this read; a second copy in AppCache'
+    + ' would let the two disagree about the same list — and the merge that keeps an offline-created'
+    + ' trip from being dropped would be reading the wrong one'
 };
 
 /** The policy for a method, or null when it is not declared (fail-closed). */

@@ -71,6 +71,9 @@
     "js/offline-outbox.mjs": [
       "OfflineOutbox"
     ],
+    "js/planned-trips.mjs": [
+      "PlannedTrips"
+    ],
     "js/pace-engine.mjs": [
       "PaceEngine"
     ],
