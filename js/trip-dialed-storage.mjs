@@ -124,6 +124,12 @@
     'crew_explorers_list',
     'crew_partners_list',
     'crew_partner_icon',
+    // The user's meal library: their own recipes with kcal/grams, favourites,
+    // and what each trip is bringing. One document, owned by
+    // src/stores/mealLibraryStore.mjs — a second writer would be a second
+    // library disagreeing with the first. Account-scoped: a sign-out must not
+    // leave another account's recipes behind.
+    'td_meal_library',
     // custom gear-logic rules (per-user) + their derived counters
     'gear_logic_overrides',
     'glm_rules_count',

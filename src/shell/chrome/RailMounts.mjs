@@ -278,6 +278,11 @@ const _ICON_FOR_TAB = {
   'crew': '👥',
   'weather': '🌤️',
   'hydration': '💧',
+  // Hydration & Nutrition — the meal planner's rail tab (weather plugin).
+  // 💧 is taken by the tracker's tab above, and the two are different
+  // questions (how much to drink vs what to eat), so they must not share a
+  // glyph. 🍱 is the meal plan's own icon everywhere else it appears.
+  'hydration-and-nutrition': '🍱',
   'insights': '🛡️',
   'trips': '📋',
   'trip-designer': '✏️',
@@ -316,6 +321,13 @@ const DEPLOYED_PINNED_TOP = [];
 const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '🌤️', label: 'Briefing'             },
   { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
+  // Hydration & Nutrition tool tab — user request 2026-10: the sidebar needs
+  // the same button the widget has. It opens the meal PLANNER (the plan, this
+  // trip's picks, the pantry, the shopping list) in the inspector, which is
+  // the half of "what do I carry" the Gear Pack cannot answer. Gated on the
+  // weather plugin, which owns the hydration surfaces in
+  // fixtures/plugin-surfaces.json5.
+  { id: 'hydration-and-nutrition', icon: '🍱', label: 'Hydration & Nutrition' },
   { id: 'active',          icon: '🚀', label: 'Active'              },
   // Journal tool icon = 📓 (the Journal identity across the hero/modal);
   // the 🥾 boot belongs to the stepper's On Trail step node only (user
@@ -384,7 +396,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.
@@ -430,6 +442,11 @@ function _deployedTabPluginId(tabId) {
   // surface (handbook §3 "In-App Map"; mirrors atMapPluginEnabled in
   // ActiveTripView — the map card hides when its plugin is disabled).
   if (tabId === 'map') return 'map';
+  // Hydration & Nutrition (meal planner) → the weather plugin, which owns
+  // every hydration surface in fixtures/plugin-surfaces.json5. Same rule as
+  // the widget slots: the plugin off means the water/food estimate is gone, so
+  // the planner has nothing to plan against.
+  if (tabId === 'hydration-and-nutrition') return 'weather';
   // Smart Insights belongs to the `insights` plugin, and the fixture is
   // explicit that its surfaces are plugin-gated ("when the plugin is disabled
   // the widget slot clears and the AT inspector panel hides"). Without this the
@@ -499,7 +516,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -515,7 +532,7 @@ const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celest
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no

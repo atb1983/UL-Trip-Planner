@@ -1662,6 +1662,11 @@
   <style id="go-css"><?!= include('src/panels/GearOptimizerPanel.css'); ?></style>
   <!-- CalendarPanel.css — canonical CSS (Pro Calendar plugin panel) -->
   <style id="cp-css"><?!= include('src/panels/CalendarPanel.css'); ?></style>
+  <!-- HydrationAndNutritionTrackerPanel.css — canonical CSS for the water +
+       food panel (opened by the Hydration & Nutrition widget's 🍽️ button and
+       by the sidebar's Hydration button). Scoped under .hnp so it cannot
+       reach a sibling panel. -->
+  <style id="hnp-css"><?!= include('src/panels/HydrationAndNutritionTrackerPanel.css'); ?></style>
   <!-- HistoryPanel.css — canonical CSS -->
   <style id="hist-css"><?!= include('src/panels/HistoryPanel.css'); ?></style>
   <!-- InspirationConfigPanel.css — extracted inline styles -->
@@ -1854,6 +1859,12 @@
   <?!= include('src/components/TripDialerCompanionCard.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
+  <!-- Hydration & Nutrition panel (water + food). A classic include, like the
+       panels around it, because it is registered by the block below before the
+       shell's inspector is wired; it reads its three owners (the scenario
+       bridge, mealLibraryStore, GearPackCore) through window at mount time and
+       imports nothing. -->
+  <?!= include('src/panels/HydrationAndNutritionTrackerPanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
@@ -1867,6 +1878,12 @@
         if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
         if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
         if (window.CalendarPanel) window.globalRightInspector.registerPanel('calendar', window.CalendarPanel);
+        // Hydration & Nutrition (water + food) — the panel the Hydration
+        // widget's 🍽️ button and the sidebar's Hydration tab open. Registered
+        // under a stable id so `globalShowPanel('hydration-and-nutrition')`
+        // resolves here rather than through the WidgetRegistry FullWidget
+        // bridge (which would mount the tracker, not the planner).
+        if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition', window.HydrationAndNutritionTrackerPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
@@ -2053,6 +2070,14 @@
     import '/js/widgets/ElevationProfileFullWidget.mjs';
     import '/js/widgets/HydrationTrackerWidget.mjs';
     import '/js/widgets/HydrationTrackerFullWidget.mjs';
+    // The meal library + planner, bridged for classic consumers (the
+    // Hydration & Nutrition panel is a classic include, so it reads them
+    // through window). One instance each: the store owns td_meal_library and
+    // the planner is pure, so a second copy would be a second library.
+    import * as MealLibrary from '/js/stores/mealLibraryStore.mjs';
+    import * as MealPlanner from '/js/services/MealPlanner.mjs';
+    window.MealLibrary = MealLibrary;
+    window.MealPlanner = MealPlanner;
     import '/js/widgets/GearCategoryWidget.mjs';
     import '/js/widgets/GearCategoryFullWidget.mjs';
     import '/js/widgets/TrailTipsWidget.mjs';

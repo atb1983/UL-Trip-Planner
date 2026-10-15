@@ -63,8 +63,18 @@
     // later updates swap values with zero animation.
     + '.htfp-results.htfp-fill-init .htfp-meter-fill{animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-results.htfp-fill-init .htfp-fuel-fill{animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}'
     + '@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
+    // Meal planner doorway (see _mealsCtaHtml): a plain card that states the
+    // one food figure this panel already owns and hands the workflow over.
+    + '.htfp-meals{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 11px;border:1px solid rgba(251,191,36,.22);border-radius:12px;background:linear-gradient(145deg,rgba(251,191,36,.09),rgba(255,255,255,.02))}'
+    + '.htfp-meals-ico{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:rgba(251,191,36,.14);font-size:16px;flex-shrink:0}'
+    + '.htfp-meals-main{min-width:0;flex:1}'
+    + '.htfp-meals-title{font:850 11px/1.2 Sora,Inter,sans-serif;color:#fde68a}'
+    + '.htfp-meals-copy{margin-top:3px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.4}'
+    + '.htfp-meals-btn{flex-shrink:0;width:auto;margin:0;padding:6px 11px;min-height:32px;border-radius:8px;border:1px solid rgba(251,191,36,.42);background:rgba(251,191,36,.14);color:#fde68a;font:800 9.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}'
+    + '.htfp-meals-btn:hover{background:rgba(251,191,36,.24);transform:translateY(-1px)}'
+    + '.htfp-meals-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
-    + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}'
 
   function _esc(value) {
     return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -568,6 +578,55 @@
     return { wrote: !!wrote, conflicts: _packedDerivedConflicts(names) };
   }
 
+  /**
+   * The meal planner's doorway.
+   *
+   * The food half of this panel — the plan, this trip's picks, the pantry and
+   * the shopping list — is a PANEL (`hydration-and-nutrition`,
+   * src/panels/HydrationAndNutritionTrackerPanel.mjs), not a section in here:
+   * it is a workflow with its own state ("I own this" / "got it"), and a
+   * workflow inside a read-only estimate card cannot be left open beside the
+   * thing it is planning against.
+   *
+   * So this card states the ONE food figure it already computes and offers the
+   * door. `globalShowPanel` is the canonical opener; the direct mount is the
+   * pre-load fallback (the panel is registered in index-shell.html, so both
+   * paths land on the same surface).
+   */
+  function _mealsCtaHtml(result) {
+    var kcal = result && typeof result.totalCalories === 'number' ? Math.round(result.totalCalories) : 0;
+    var foodKg = result && typeof result.foodKg === 'number' ? Number(result.foodKg).toFixed(2) + ' kg' : '';
+    var lead = kcal > 0
+      ? _t('widget.hydration.mealsCtaBasis', '{kcal} kcal and {kg} of food to cover — plan the meals, shop for them, and tick them off.')
+          .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg)
+      : _t('widget.hydration.mealsCtaNoTrip', 'Plan the meals this trip needs, then shop for them and tick them off.');
+    return '<div class="htfp-meals">'
+      + '<div class="htfp-meals-ico" aria-hidden="true">🍱</div>'
+      + '<div class="htfp-meals-main">'
+      + '<div class="htfp-meals-title">' + _esc(_t('widget.hydration.mealsCtaTitle', 'Meal plan & shopping list')) + '</div>'
+      + '<div class="htfp-meals-copy">' + _esc(lead) + '</div>'
+      + '</div>'
+      + '<button type="button" class="htfp-meals-btn" data-htfp-meals-open'
+      + ' aria-label="' + _esc(_t('widget.hydration.mealsCtaAria', 'Open the Hydration & Nutrition meal planner')) + '"'
+      + ' title="' + _esc(_t('widget.hydration.mealsCtaAria', 'Open the Hydration & Nutrition meal planner')) + '">'
+      + _esc(_t('widget.hydration.mealsCtaOpen', 'Open meal planner')) + '</button>'
+      + '</div>';
+  }
+
+  function _openMealsPanel() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        if (window.globalShowPanel('hydration-and-nutrition')) return;
+      }
+    } catch (_) { /* fall through to the direct mount */ }
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort — the sidebar button is the other way in */ }
+  }
+
   function _packStatusHtml(result, inTrip, adjust) {
     if (!inTrip) return '';
     if (!_pluginEnabled('gearManager')) return '';
@@ -703,6 +762,7 @@
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
       _resupplyHtml(result) +
+      _mealsCtaHtml(result) +
       _packingMathHtml(result) +
       _packStatusHtml(result, inTrip, adjust) +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
@@ -1140,6 +1200,12 @@
       // widget (user request: "same as when we click on the Gear chip"). The
       // CTA also stands in as the panel's opener for back-focus. Right-
       // inspector + deployed-tab fallbacks stay for non-AT mounts.
+      // Meal planner doorway → the hydration-and-nutrition inspector panel.
+      var mealsBtn = event.target.closest ? event.target.closest('[data-htfp-meals-open]') : null;
+      if (mealsBtn) {
+        _openMealsPanel();
+        return;
+      }
       var openGearBtn = event.target.closest ? event.target.closest('[data-htfp-open-gear]') : null;
       if (openGearBtn) {
         if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
