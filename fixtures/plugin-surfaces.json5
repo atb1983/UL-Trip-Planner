@@ -743,7 +743,9 @@
     isCard: true,
     location: 'plugin',
     surfaces: {
-      sidebar: [],
+      sidebar: [
+        { mode: 'deployed', tab: 'advice', label: 'Trip Advice' }
+      ],
       widget: [
         // User request: Today's Tips lives in "Everything else", not Focus.
         { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: [] },

@@ -66,6 +66,10 @@
       startDate: null,
       season: null,
       tempC: null,
+      windSpeed: null,
+      hasRain: null,
+      precipIntensity: null,
+      uvIndex: null,
       dogComing: false,
       sleepMode: null
     };
@@ -111,6 +115,13 @@
         var wx = window.lastApiResult.weather;
         if (wx && wx.current && typeof wx.current.temp === 'number') {
           ctx.tempC = wx.current.temp;
+        }
+        // Add wind/rain/UV fields from live weather result
+        if (wx && wx.current) {
+          ctx.windSpeed = wx.current.wind_speed || null;
+          ctx.hasRain = (wx.current.weather && wx.current.weather[0] && wx.current.weather[0].main === 'Rain') || (wx.current.rain ? true : null);
+          ctx.precipIntensity = wx.current.rain ? wx.current.rain['1h'] || null : null;
+          ctx.uvIndex = wx.current.uvi || null;
         }
         var mp = window.lastApiResult.missionParams;
         if (mp && typeof mp === 'object') {
@@ -283,6 +294,4 @@
       });
     }
   }
-// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
-// compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountTrailTipsWidget, unmountTrailTipsWidget };
+export { mountTrailTipsWidget, unmountTrailTipsWidget, resolveTripContext, relevantTips, shuffle, trailTipKey };
