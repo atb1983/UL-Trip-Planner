@@ -809,6 +809,16 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
 // TimerWidget and the completed-trip summary each already follow.
 test('TripDialerCompanionCard: the on-trail elapsed parses the deploy stamp through the canonical seam', () => {
   const asked = [];
+  // ONE clock for the card and the stamp. `_renderOnTrailCard` reads `nowMs`
+  // BEFORE it asks the seam for the deploy stamp, so a stamp built from its own
+  // `Date.now()` lands a fraction of a millisecond after that read and the
+  // card's `Math.floor((now - stamp) / 60000)` turns 120 minutes into 119. This
+  // test then passed or failed on whether the two reads shared a millisecond —
+  // it failed in a full-suite run ("On trail 1h 59m") and passed run alone.
+  // Pinning both ends to one `now` (the card's own `params.now` seam) makes the
+  // elapsed exact; the claim stays sharp, because 2h 1m, 2136h, an hour out or a
+  // missing head still fail.
+  const now = Date.now();
   const w = onTrailWindow({
     atLoadConfirmState: () => ({ mission_deployed_at: '07/10/2026 06:00' }),
     // The stub RECORDS the raw stamp it was handed: "the card delegates
@@ -816,7 +826,7 @@ test('TripDialerCompanionCard: the on-trail elapsed parses the deploy stamp thro
     // day-first behaviour is pinned in ActiveTripView.tests.js (Group 31-B).
     atParseDeployStamp: (raw) => {
       asked.push(raw);
-      return Date.now() - 2 * 3600000; // the truth: deployed 2h ago
+      return now - 2 * 3600000; // the truth: deployed exactly 2h before `now`
     },
   });
   const html = withWindow(w, () => renderCompanionCardHtml({
@@ -824,6 +834,7 @@ test('TripDialerCompanionCard: the on-trail elapsed parses the deploy stamp thro
     gear: PACKED_GEAR,
     phase: 'active',
     env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
+    now,
   }));
   assert.equal(asked.length, 1,
     'the confirm-state deploy stamp is parsed through atParseDeployStamp');
