@@ -353,35 +353,9 @@
   }
 
   function _bodyHtml(slot) {
-    var scen = _scenario();
-    var plan = _plan();
-    var tripKey = _tripKey();
-    var chosen = MEALS ? MEALS.getSelection(tripKey) : {};
-    var pantry = MEALS ? MEALS.getPantry(tripKey) : {};
-    var shopping = MEALS ? MEALS.getShopping(tripKey) : {};
-    var h = '<div class="hnp-head"><div class="hnp-head-ico" aria-hidden="true">🥤</div><div class="hnp-head-copy">' +
-      '<div class="hnp-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
-      '<div class="hnp-sub">' + _esc(plan && plan.kcalPerDay > 0
-        ? _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay))
-        : _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — set a destination and dates in the Trip Designer and these targets fill in.')) + '</div>' +
-      '</div></div>';
-    h += _needsHtml(scen);
-    if (!plan) {
-      h += '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.engineMissing', 'The meal planner engine has not loaded yet. Reload the page and try again.')) + '</div>';
-    } else {
-      h += '<div class="hnp-card"><div class="hnp-card-label"><span>' + _esc(_t('panel.hydrationNutrition.planTitle', 'Meal plan')) + '</span></div>' +
-        _slotsHtml(plan) + '</div>';
-      h += _chosenHtml(plan, chosen);
-    }
-    h += _shopHtml(_shopItems(chosen), pantry, shopping);
-    if (Object.keys(chosen || {}).length) {
-      h += '<div class="hnp-foot"><button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-clear="1">' +
-        _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button></div>';
-    }
-    h += '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
-      '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydrationNutrition.openFull', 'Open Full Planner')) + '</button>' +
-      '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
-    return h;
+    // Hydration and nutrition section removed per user request
+    // The section is entirely removed; only the CTA remains
+    return '';
   }
 
   // ═══ Pack writes (canonical seams only) ══════════════════════════════════
@@ -525,14 +499,11 @@
     var onGearChanged = function () { refresh(); };
 
     slotEl.addEventListener('click', onClick);
-    // The bottom CTA is the SHARED full-sheet control (AGENTS.md §4.4 — the
-    // shell owns fullscreen chrome). `_sharedPanel.wireOpenFullBtn` is what the
-    // Gear Closet's "Open Full Gear Closet" uses: the inspector sheet widens
-    // and this panel re-lays-out into it, rather than a second panel being
-    // mounted on top of the first.
-    if (_S && typeof _S.wireOpenFullBtn === 'function') {
-      try { _S.wireOpenFullBtn(slotEl, 'hnp-open-full'); } catch (_) { /* best-effort */ }
-    }
+    // No bottom CTA here: the panel's body carries no `panel-open-full-btn`
+    // (the sidebar's collapsible digest used to render one, and it was
+    // removed — the panel itself is the full surface, so a CTA that only
+    // asks the sheet to expand would be a button doing the thing already
+    // done). The shell's own fullscreen toggle owns the chrome.
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('td:meals-changed', onMealsChanged);
       window.addEventListener('td:gear-closet-changed', onGearChanged);
