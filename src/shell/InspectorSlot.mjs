@@ -1342,15 +1342,14 @@ if (typeof window !== 'undefined') {
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';
-    // Modal-header titles that are NOT the derived capitalisation of the panel
-    // id. The derivation below turns `advice` into "Advice", but every surface
-    // that opens it — the deployed rail tab, the plugin's own sidebar
-    // declaration, the panel's in-body heading — calls it "Trip Advice", so
-    // the header was the one place using a second name for the same panel.
-    // Only ids where the derived form is actually wrong belong here; every
-    // other panel keeps the derived title.
-    var TITLES = { advice: 'Trip Advice' };
-    var TITLE = TITLES[panelId] || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
+    // This modal header derives its title from the panel id. A panel that needs
+    // a different name carries it in the rail-sheet dictionary instead
+    // (`shell.sheet.title.<id>`, read by _sheetT) — that is where
+    // 'advice' → "Trip Advice" lives, because AdvicePanel sets `_isBridge` and
+    // therefore opens in the sheet rather than through this modal. The former
+    // per-id override map here held only that one entry, and the `_isBridge`
+    // branch above returns before this line, so it was unreachable.
+    var TITLE = panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
     if (typeof window.globalShowSharedModal !== 'function') {
       console.warn('[globalShowPanel] globalShowSharedModal unavailable — cannot open modal for: ' + panelId);
       return;
