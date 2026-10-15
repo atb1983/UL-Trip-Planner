@@ -4,6 +4,7 @@
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
+**Catalog:** 52 items across 11 categories (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general) in `src/services/TripAdviceCatalog.mjs`.
 
 ---
 
@@ -101,7 +102,8 @@ This proposal adds two related things:
 {
   id: 'advice-id',
   category: 'injury',          // e.g. injury | hydration | heat | cold | storm | navigation | animal | gear | general
-  title: 'Short title',
+  title: 'Short title',         // { en: '...', es: '...' } bilingual
+  emoji: '...',                 // optional icon
   applies: {                   // optional trip-context predicates (via adviceApplies())
     heat: { min: 28 },
     overnight: true,
@@ -109,22 +111,22 @@ This proposal adds two related things:
     // ...future: wind, rain, uv, altitude band, duration, etc.
   },
   priority: 1,                // lower = more urgent / first
-  summary: 'One-line what-this-means for this trip.',
+  summary: 'One-line what-this-means for this trip.',   // { en, es }
   steps: [
     'First thing to do.',
     'What to check next.',
     'When to stop or escalate.'
-  ],
+  ],                          // each step is { en, es }
   escalate: {
     sos: true,                // suggests SOS path is appropriate
-    note: 'Use the app SOS flow / emergency contact if ...'
-  },
-  offline: true,              // content is owned locally and usable offline
-  warnings: [],               // optional list of attached warning records
+    note: 'Use the app SOS flow / emergency contact if ...'  // { en, es }
+  }
+  // offline: true is implied — all catalog content is local and usable offline
+  // warnings: [] is not yet implemented
 }
 ```
 
-> The canonical record field names are `id`, `category`, `title`, `priority`, `summary`, `body`, `steps`, `escalate`, `offline`. See [src/services/TripAdviceCatalog.mjs](src/services/TripAdviceCatalog.mjs) for the implemented structure.
+> The canonical record fields are `id`, `category`, `title`, `priority`, `summary`, `steps`, `escalate`, `applies`, `emoji`. See [src/services/TripAdviceCatalog.mjs](src/services/TripAdviceCatalog.mjs) for the implemented structure.
 
 ### 6.2 Why structured
 - Lets us filter by trip context.
@@ -186,28 +188,42 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ---
 
-## 10. Implementation sequence (completed)
+## 10. Implementation sequence (v1 complete)
 
-### 10.1 First: dynamic-tips slice
+### 10.1 First: dynamic-tips slice ✅ DONE
 - Added local advice catalog + rule function (`pickAdviceForTrip`) in `src/services/TripAdviceCatalog.mjs`.
 - Wired compact "advice" reading into Trail Tips widgets via shared `resolveTripContext()`.
 - Proved context-to-advice pipeline end to end.
 
-### 10.2 Second: Trip Advice Panel skeleton
+### 10.2 Second: Trip Advice Panel skeleton ✅ DONE
 - Added `src/panels/AdvicePanel.mjs` (classic-include panel with `getContent()` for modal + `mount()` for rail).
 - Added 'advice' to `DEPLOYED_TABS` / `PANEL_TABS` / `RAIL_PANEL_IDS` in `src/shell/chrome/RailMounts.mjs`.
 - Registered panel in `src/views/index-shell.html`.
 - Wired offline catalog browse + filter.
 
-### 10.3 Third: emergency/issue advice
-- Added structured emergency advice records (48 items across 8 categories).
+### 10.3 Third: emergency/issue advice ✅ DONE
+- Added structured emergency advice records (52 items across 11 categories).
 - Added problem selector + step rendering in AdvicePanel.
 - Added escalation/SOS linkage via `window.runEmergencySosAction` where appropriate.
 
-### 10.4 Later: enrichment + more scenarios
-- Expand catalog.
+### 10.4 Later: enrichment + more scenarios ⏳ NOT DONE
+- Expand catalog (see §15.1).
 - Add more trip-context predicates.
 - Optionally add provider/server enrichment behind a feature flag, with local fallback.
+
+---
+
+## 10b. Remaining work (v1)
+
+| # | Item | File | Effort |
+|---|------|------|--------|
+| 1 | `warnings: []` field on advice records | `TripAdviceCatalog.mjs` | ~5 lines |
+| 2 | `offline: true` explicit field on advice records | `TripAdviceCatalog.mjs` | ~5 lines |
+| 3 | Filter by urgency/priority in panel UI | `AdvicePanel.mjs` | ~15 lines |
+| 4 | Search/select quick links for common problems | `AdvicePanel.mjs` | ~30 lines |
+| 5 | Missing-signal degradation text ("no live conditions available — showing general advice for this trip shape") | `AdvicePanel.mjs` | ~10 lines |
+| 6 | i18n keys for any panel chrome strings missing EN/ES | `js/i18n-dict.mjs` | verify |
+| 7 | Test coverage for `adviceApplies` / `pickAdviceForTrip` | new test file | ~50 lines |
 
 ---
 
@@ -251,10 +267,16 @@ The following gaps were identified and completed during v1 implementation:
 
 | # | Gap | File | Status |
 |---|-----|------|--------|
-| 1 | Missing `'advice'` icon in `PANEL_ICON_SVG` | `src/widgets/widget-catalogue.mjs` | Done |
-| 2 | Dashboard tips don't read active-trip weather | `src/views/widgets/tipsData.mjs` | Done |
-| 3 | `trailTipsData.mjs` missing proposed weather tips | `src/views/widgets/trailTipsData.mjs` | Done |
-| 4 | i18n keys for panel chrome | `js/i18n-dict.mjs` | Done |
+| 1 | Missing `'advice'` icon in `PANEL_ICON_SVG` | `src/widgets/widget-catalogue.mjs` | ✅ Done |
+| 2 | Dashboard tips don't read active-trip weather | `src/views/widgets/tipsData.mjs` | ✅ Done |
+| 3 | `trailTipsData.mjs` missing proposed weather tips | `src/views/widgets/trailTipsData.mjs` | ✅ Done |
+| 4 | i18n keys for panel chrome | `js/i18n-dict.mjs` | ✅ Done |
+| 5 | `resolveTripContext()` shared seam | `src/views/widgets/TrailTipsWidget.mjs` | ✅ Done |
+| 6 | `resolveTipsContext()` trip/weather fields | `src/views/widgets/tipsData.mjs` | ✅ Done |
+| 7 | `advice` rail tab + plugin surface | `RailMounts.mjs`, `plugin-surfaces.json5` | ✅ Done |
+| 8 | Panel registration in `index-shell.html` | `src/views/index-shell.html` | ✅ Done |
+| 9 | `TripAdviceCatalog.mjs` ESM module | `src/services/TripAdviceCatalog.mjs` | ✅ Done |
+| 10 | `AdvicePanel.mjs` classic-include panel | `src/panels/AdvicePanel.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |
@@ -288,7 +310,7 @@ The following gaps were identified and completed during v1 implementation:
 ## 15. Enhancement ideas (post-v1)
 
 ### 15.1 Expand Advice Catalog Further
-The catalog has 48 items across 8 categories. High-value additions:
+The catalog has 52 items across 11 categories. High-value additions:
 
 | Category | Suggested New Items |
 |----------|---------------------|
@@ -353,6 +375,24 @@ npm run audit:i18n-parity
 npm run audit:i18n-dict-parse
 npm run validate-config -- --validate-only
 ```
+
+### 16.1 Run status (v1)
+
+| Command | Status |
+|---------|--------|
+| `npm run lint` | ✅ 0 errors (5 pre-existing warnings) |
+| `npm run build` | ✅ 10 artifacts, 10,045 KB index.html |
+| `npm run validate-config -- --validate-only` | ✅ OK (6 pre-existing strict-mode warnings) |
+| `npm run sync:esm` | ✅ 91 files byte-identical |
+| `npm run check:mirror-pairs` | ⬜ not yet run |
+| `npm run check:public-freshness` | ⬜ not yet run |
+| `npm run audit:gas-style` | ⬜ not yet run |
+| `npm run audit:window-namespace` | ⬜ not yet run |
+| `npm run audit:attr-escaping` | ⬜ not yet run |
+| `npm run audit:uikit` | ⬜ not yet run |
+| `npm run audit:dashboard-ux` | ⬜ not yet run |
+| `npm run audit:i18n-parity` | ⬜ not yet run |
+| `npm run audit:i18n-dict-parse` | ⬜ not yet run |
 
 ---
 
