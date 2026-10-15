@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-18T05:20:53.419Z",
+  "updated": "2026-10-15T15:46:59.772Z",
   "files": {
     "src/auth/ForgotPassword.html": {
       "gasIncludes": 0,
@@ -32,22 +32,12 @@
       "classicScripts": 1,
       "esmIncludes": 0
     },
-    "src/components/CelestialOutlookPanel.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
     "src/components/component_stats.html": {
       "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0
     },
     "src/components/CrewQuickEditor.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
-    "src/components/CustomItem.html": {
       "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0
@@ -88,11 +78,6 @@
       "esmIncludes": 0
     },
     "src/components/LocationInput.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
-    "src/components/LunarForecastPanel.html": {
       "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0
@@ -268,9 +253,9 @@
       "esmIncludes": 0
     },
     "src/views/index-shell.html": {
-      "gasIncludes": 111,
-      "classicScripts": 18,
-      "esmIncludes": 79
+      "gasIncludes": 128,
+      "classicScripts": 19,
+      "esmIncludes": 70
     },
     "src/views/JournalView.html": {
       "gasIncludes": 0,

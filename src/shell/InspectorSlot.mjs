@@ -574,6 +574,7 @@ export class InspectorSlot {
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
+        'advice': '💡',
         'TipsFull': '💡',
         'TripRouteFull': '🗺️',
       };
@@ -1337,6 +1338,7 @@ if (typeof window !== 'undefined') {
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
       profile: '👤', 'set-location': '📍',
+      'advice': '💡',
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';
