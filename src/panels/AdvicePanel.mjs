@@ -4,11 +4,15 @@
  * Panel contract: { id, mount(slotEl, props), unmount(slotEl), refresh(slotEl, props), getContent(props) }
  *
  * Two entry paths:
- *   1. Sidebar tab → globalShowPanel('advice') → getContent() → shared-modal (fullscreen).
- *      getContent() returns fully-rendered HTML; the modal injects it as bodyHtml.
- *      Inline onclick handlers are app-static (category names, SOS) — no user
- *      data is interpolated (AGENTS.md §3.6).
+ *   1. Sidebar tab → globalShowPanel('advice') → mounts the rail SHEET (`_isBridge`).
+ *      getContent() stays as the panel's HTML contract for a caller that renders
+ *      it itself (the shared-modal path).
  *   2. Inspector rail → mount(slotEl) mounts into the rail side panel.
+ *
+ * NO inline handlers (AGENTS.md §5.3). The category pills and the SOS button
+ * carry `data-*` hooks; ONE document-level delegated listener drives both
+ * (`_wireOnce`), so the wiring survives the `innerHTML` re-render that mount()
+ * and refresh() each perform, and it covers either host.
  *
  * Data source: window.TripAdviceCatalog (set by src/services/TripAdviceCatalog.mjs
  * loaded as an ESM <script type="module"> in index-shell.html). If the catalog
@@ -101,20 +105,51 @@
     return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + weatherNote + '</em>' : '');
   }
 
-  function _renderCategoryChips(categories) {
-    var html = '';
+  // ── Category pills ──────────────────────────────────────────────────────
+  // A pill is a real <button aria-pressed>, the shape the shell's other filter
+  // chips use (.cel-filter-chip in CelestialOutlookPanel). It used to be a <div>
+  // with an inline onclick: not focusable, not keyboard-operable, and — because
+  // nothing ever painted the selection — the row LOOKED dead even on the clicks
+  // where the filter did run. The click itself is handled by the delegated
+  // listener at the bottom of this file.
+  function _chipHtml(cat, label, activeCat) {
+    var isActive = (activeCat || 'all') === cat;
+    return '<button type="button" class="advice-full-category' + (isActive ? ' active' : '') + '"' +
+      ' data-category="' + _esc(cat) + '"' +
+      ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
+      _esc(label) + '</button>';
+  }
+
+  function _renderCategoryChips(categories, activeCat) {
+    var html = _chipHtml('all', _t('advice.category.all', 'All'), activeCat);
     for (var i = 0; i < categories.length; i++) {
       var cat = categories[i];
       var label = _t('advice.category.' + cat, cat.charAt(0).toUpperCase() + cat.slice(1));
-      html += '<div class="advice-full-category" data-category="' + _esc(cat) + '"' +
-        ' onclick="window._adviceOnCategorySelect && window._adviceOnCategorySelect(\'' + _esc(cat) + '\')">' +
-        _esc(label) + '</div>';
+      html += _chipHtml(cat, label, activeCat);
     }
     return html;
   }
 
-  function _renderAdviceCard(rec) {
-    var emoji = rec.emoji || '📄';
+  // Which cards the active category hides. The emergency section is safety
+  // content and stays in view whatever the pills say (unchanged behaviour, now
+  // expressed as a class the filter can toggle).
+  function _cardHidden(cat, cardCat, group) {
+    if (group === 'emergency') return false;
+    return (cat || 'all') !== 'all' && cardCat !== cat;
+  }
+
+  // A glyph the catalogue lost would render as U+FFFD ("\uFFFD") or carry stray
+  // padding — that is exactly what four animal items shipped with. Normalise at
+  // the output boundary so a bad glyph degrades to the generic card icon instead
+  // of a replacement character.
+  function _emojiGlyph(raw) {
+    var g = String(raw == null ? '' : raw).trim();
+    if (!g || g.indexOf('\uFFFD') >= 0) return '📄';
+    return g;
+  }
+
+  function _renderAdviceCard(rec, group, activeCat) {
+    var emoji = _emojiGlyph(rec.emoji);
     var title = _str(rec.title);
     var summary = _str(rec.summary);
     var priority = rec.priority !== undefined && rec.priority !== null ? rec.priority : 999;
@@ -140,7 +175,11 @@
         '</div>';
     }
 
-    return '<div class="advice-full-card" data-advice-id="' + _esc(rec.id || '') + '">' +
+    var cardCat = rec.category || group || 'tips';
+    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat, group) ? ' advice-hidden' : '') + '"' +
+      ' data-advice-id="' + _esc(rec.id || '') + '"' +
+      ' data-advice-group="' + _esc(group || 'tips') + '"' +
+      ' data-category="' + _esc(cardCat) + '">' +
       '<span class="af-emoji" aria-hidden="true">' + emoji + '</span>' +
       '<div class="af-body">' +
         '<div class="af-title">' + _esc(title) + '</div>' +
@@ -154,16 +193,27 @@
 
   function _renderSosBar() {
     var btnLabel = '🚨 ' + _t('advice.panel.sos_button', 'Emergency SOS');
-    return '<div class="advice-full-sos" style="border-top:1px solid var(--critical,#e74c3c);padding-top:10px;margin-top:14px">' +
-      '<button type="button" class="af-sos-btn" style="width:100%;padding:10px;font-size:12px;font-weight:800;color:var(--critical,#e74c3c);border:1px solid var(--critical,#e74c3c);border-radius:8px;background:rgba(231,76,60,0.1);cursor:pointer"' +
-      ' onclick="if(typeof window.runEmergencySosAction===\'function\')window.runEmergencySosAction();else if(typeof window.atOpenEmergencySetup===\'function\')window.atOpenEmergencySetup();else{if(typeof window.toast===\'function\')window.toast(\'SOS unavailable in this view\',\'error\');}}">' +
-      btnLabel + '</button>' +
+    return '<div class="advice-full-sos">' +
+      '<button type="button" class="af-sos-btn" data-advice-sos>' + _esc(btnLabel) + '</button>' +
     '</div>';
+  }
+
+  // The SOS chain the inline handler used to carry, verbatim — including the
+  // honest "unavailable" toast, which was hardcoded English inside the handler
+  // and is a dictionary entry now.
+  function _runSos() {
+    try {
+      if (typeof window.runEmergencySosAction === 'function') { window.runEmergencySosAction(); return; }
+      if (typeof window.atOpenEmergencySetup === 'function') { window.atOpenEmergencySetup(); return; }
+      if (typeof window.toast === 'function') {
+        window.toast(_t('advice.panel.sosUnavailable', 'SOS unavailable in this view'), 'error');
+      }
+    } catch (_) { /* the SOS path is best-effort — never throw at the click site */ }
   }
 
   // ── Main render ─────────────────────────────────────────────────────────
 
-  var _activeCategory = null;
+  var _activeCategory = 'all';
   var _visibleIds = null;
   var _allItems = [];
 
@@ -187,18 +237,27 @@
     var ctx = data.ctx;
     var tips = data.tips;
     var emergency = data.emergency;
+    var cat = activeCat || 'all';
 
-    // Build the list: all emergency (SOS) items first, then tips
-    // If a category filter is active, show only matching tips
-    var visibleTips = tips;
-    if (activeCat && activeCat !== 'all') {
-      visibleTips = tips.filter(function (r) { return r.category === activeCat; });
-    }
-
-    // Get all categories that have items
+    // EVERY tip card renders, tagged with its own category. The pills then only
+    // toggle `.advice-hidden`, so selecting a category back can reveal cards a
+    // filtered re-render would never have put in the DOM — and the row answers
+    // instantly, with no scroll jump and no focus loss.
     var allCats = [];
     for (var i = 0; i < tips.length; i++) {
       if (tips[i].category && allCats.indexOf(tips[i].category) < 0) allCats.push(tips[i].category);
+    }
+    // A selection whose pill is not in THIS render falls back to All. Otherwise
+    // every tip would sit hidden behind a category the user can no longer clear
+    // from the row — the same rule CelestialOutlookPanel applies to its chips.
+    if (cat !== 'all' && allCats.indexOf(cat) < 0) {
+      cat = 'all';
+      _activeCategory = 'all';
+    }
+
+    var visibleTips = 0;
+    for (var v = 0; v < tips.length; v++) {
+      if (!_cardHidden(cat, tips[v].category || 'general', 'tips')) visibleTips++;
     }
 
     var html = '<style>' + _getCss() + '</style>';
@@ -206,30 +265,30 @@
 
     html += _renderHeader(ctx);
 
-    // Category chips
-    html += '<div class="advice-full-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;">';
-    html += '<div class="advice-full-category" data-category="all" onclick="window._adviceOnCategorySelect && window._adviceOnCategorySelect(\'all\')">' +
-      _t('advice.category.all', 'All') + '</div>';
-    html += _renderCategoryChips(allCats);
+    // Category pills — `<button aria-pressed>`, driven by the delegated
+    // listener; `_chipHtml` paints the current selection at render time so a
+    // re-mount (mount/refresh/nav) keeps the filter the user chose.
+    html += '<div class="advice-full-chips" role="group" aria-label="' +
+      _esc(_t('advice.panel.categories', 'Advice categories')) + '">';
+    html += _renderCategoryChips(allCats, cat);
     html += '</div>';
 
-    // Emergency items (SOS-triggered)
+    // Emergency items (SOS-triggered) — always shown, never filtered
     if (emergency.length > 0) {
-      html += '<div class="af-section-title" style="font-size:10px;font-weight:700;color:var(--critical,#e74c3c);margin:12px 0 6px;">🚨 ' +
+      html += '<div class="af-section-title">🚨 ' +
         _t('advice.panel.emergency', 'Emergency') + '</div>';
       for (var e = 0; e < emergency.length; e++) {
-        html += _renderAdviceCard(emergency[e]);
+        html += _renderAdviceCard(emergency[e], 'emergency', cat);
       }
     }
 
-    // Tips
-    if (visibleTips.length === 0) {
-      html += '<div class="af-empty" style="padding:20px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;">' +
-        _t('advice.panel.noMatchingAdvice', 'No advice matches this filter for your trip.') + '</div>';
-    } else {
-      for (var t = 0; t < visibleTips.length; t++) {
-        html += _renderAdviceCard(visibleTips[t]);
-      }
+    // The "nothing matches" note stays in the DOM with its `hidden` state set
+    // from the render, so the filter flips an attribute instead of re-rendering.
+    html += '<div class="af-empty"' + (visibleTips > 0 ? ' hidden' : '') + '>' +
+      _esc(_t('advice.panel.noMatchingAdvice', 'No advice matches this filter for your trip.')) + '</div>';
+
+    for (var t = 0; t < tips.length; t++) {
+      html += _renderAdviceCard(tips[t], 'tips', cat);
     }
 
     // SOS bar (always visible)
@@ -245,8 +304,26 @@
       '.advice-full-head .af-ic{font-size:20px}' +
       '.advice-full-head .af-title{font-family:Sora,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc)}' +
       '.advice-full-head .af-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px}' +
-      '.advice-full-category{display:inline-block;padding:6px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;font-size:10px;color:var(--text-secondary,#94a3b8);cursor:pointer;user-select:none}' +
-      '.advice-full-category.active{background:rgba(124,156,255,0.15);border-color:var(--accent,#7c9cff);color:var(--accent,#7c9cff)}' +
+      '.advice-full-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}' +
+      // The pills are <button>s, so they carry the same neutralisers as the
+      // shell's other chip rows: the legacy unscoped `_forms.css` button leaks
+      // (`width: 100%`, `margin-top: 25px`) would stretch the row and push every
+      // pill below its peers (AGENTS.md §5.2). `font-family: inherit` because a
+      // button does not inherit the panel's Inter by default.
+      '.advice-full-category{width:auto;min-width:0;margin:0;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:999px;font-family:inherit;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);cursor:pointer;user-select:none}' +
+      '.advice-full-category:hover{border-color:var(--accent,#7c9cff);color:var(--text-primary,#f8fafc)}' +
+      '.advice-full-category:focus-visible{outline:2px solid var(--accent,#7c9cff);outline-offset:2px}' +
+      '.advice-full-category.active,.advice-full-category[aria-pressed="true"]{background:rgba(124,156,255,0.15);border-color:var(--accent,#7c9cff);color:var(--accent,#7c9cff)}' +
+      // 32px is the shared chip height; a coarse pointer gets the 44px target.
+      '@media (pointer: coarse){.advice-full-category{min-height:44px}}' +
+      '.advice-full-card.advice-hidden{display:none}' +
+      '.af-section-title{font-size:10px;font-weight:700;color:var(--critical,#e74c3c);margin:12px 0 6px}' +
+      '.af-empty{padding:20px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px}' +
+      '.af-empty[hidden]{display:none}' +
+      '.advice-full-sos{border-top:1px solid var(--critical,#e74c3c);padding-top:10px;margin-top:14px}' +
+      '.af-sos-btn{width:100%;min-height:44px;margin:0;padding:10px;font-family:inherit;font-size:12px;font-weight:800;color:var(--critical,#e74c3c);border:1px solid var(--critical,#e74c3c);border-radius:8px;background:rgba(231,76,60,0.1);cursor:pointer}' +
+      '.af-sos-btn:hover{background:rgba(231,76,60,0.18)}' +
+      '.af-sos-btn:focus-visible{outline:2px solid var(--critical,#e74c3c);outline-offset:2px}' +
       '.advice-full-list{display:flex;flex-direction:column;gap:6px}' +
       '.advice-full-card{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px}' +
       '.advice-full-card .af-emoji{font-size:18px;line-height:1;flex-shrink:0;margin-top:1px}' +
@@ -277,6 +354,7 @@
     mount: function (slotEl, props) {
       if (!slotEl) return false;
       props = props || {};
+      _wireOnce();
       var data = _getContextAndItems();
       slotEl.innerHTML = _renderFull(data, _activeCategory);
       // Store items for runtime handlers
@@ -288,7 +366,7 @@
       if (slotEl) {
         slotEl.innerHTML = '';
       }
-      _activeCategory = null;
+      _activeCategory = 'all';
       _visibleIds = null;
       _allItems = [];
     },
@@ -299,31 +377,131 @@
 
     getContent: function (props) {
       props = props || {};
+      _wireOnce();
       var data = _getContextAndItems();
       _allItems = data.tips.concat(data.emergency);
-      return _renderFull(data, null);
+      return _renderFull(data, _activeCategory);
     }
   };
 
-  // ── Global handlers (for inline onclick in getContent HTML) ─────────────
+  // ── Pill + SOS wiring ───────────────────────────────────────────────────
+  //
+  // ONE document-level delegated listener, installed once. mount()/refresh()
+  // replace the panel body wholesale, so a per-chip listener would be dropped by
+  // every re-render; a delegated one is not, and it also reaches the
+  // shared-modal host that renders getContent() without ever mounting.
+  //
+  // The previous version of this block re-rendered the panel through
+  // `document.querySelector('.advice-full-wrap').parentNode` + panel.refresh().
+  // That query is document-wide, so any second copy of the markup (the modal
+  // host, a detached fragment) could answer first and the repaint landed on a
+  // node nobody was looking at — plus no chip was ever marked selected, which is
+  // why the row read as dead even when the filter ran.
 
+  var _HIDDEN_CLASS = 'advice-hidden';
+  var _docWired = false;
+
+  /** getAttribute that tolerates a host element without one (mock DOMs). */
+  function _attr(el, name) {
+    try { return (el && typeof el.getAttribute === 'function') ? el.getAttribute(name) : null; }
+    catch (_) { return null; }
+  }
+
+  /** The rendered panel body the clicked node belongs to, or null. */
+  function _findRoot(el) {
+    var node = el;
+    var guard = 0;
+    while (node && guard++ < 50) {
+      if (String(node.className == null ? '' : node.className).indexOf('advice-full-wrap') >= 0) return node;
+      if (typeof document !== 'undefined' && node === document) break;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  /**
+   * Apply a category to a rendered panel body: the pills carry the state
+   * (`aria-pressed` + `.active`), the cards carry the visibility
+   * (`.advice-hidden`), the note carries `hidden`.
+   *
+   * Toggling in place rather than re-rendering is deliberate: it keeps the row
+   * instant, holds the scroll position, and leaves the keyboard focused on the
+   * pill the user just pressed — none of which survives an innerHTML rewrite.
+   * It is the same shape the shell's other filter chips use (CelestialOutlookPanel).
+   */
+  function _applyCategoryFilter(root, cat) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    cat = cat || 'all';
+    _activeCategory = cat;
+
+    var chips = root.querySelectorAll('.advice-full-category');
+    for (var c = 0; c < chips.length; c++) {
+      var isActive = _attr(chips[c], 'data-category') === cat;
+      if (chips[c].classList && typeof chips[c].classList.toggle === 'function') {
+        chips[c].classList.toggle('active', isActive);
+      }
+      if (typeof chips[c].setAttribute === 'function') {
+        chips[c].setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
+    }
+
+    var cards = root.querySelectorAll('.advice-full-card');
+    var visibleTips = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var group = _attr(cards[i], 'data-advice-group');
+      var hidden = _cardHidden(cat, _attr(cards[i], 'data-category'), group);
+      if (cards[i].classList && typeof cards[i].classList.toggle === 'function') {
+        cards[i].classList.toggle(_HIDDEN_CLASS, hidden);
+      } else if (cards[i].style) {
+        cards[i].style.display = hidden ? 'none' : '';
+      }
+      if (!hidden && group !== 'emergency') visibleTips++;
+    }
+
+    var empty = (typeof root.querySelector === 'function') ? root.querySelector('.af-empty') : null;
+    if (empty) empty.hidden = (visibleTips > 0);
+    return true;
+  }
+
+  function _onDocumentClick(ev) {
+    var el = (ev && ev.target) || null;
+    var guard = 0;
+    while (el && guard++ < 50) {
+      if (_attr(el, 'data-advice-sos') !== null) { _runSos(); return; }
+      var cat = _attr(el, 'data-category');
+      if (cat !== null && String(el.className == null ? '' : el.className).indexOf('advice-full-category') >= 0) {
+        var root = _findRoot(el);
+        // No root means the node is not in a rendered panel — remember the
+        // choice rather than pretending to repaint something.
+        if (root) _applyCategoryFilter(root, cat);
+        else _activeCategory = cat;
+        return;
+      }
+      if (typeof document !== 'undefined' && el === document) break;
+      el = el.parentNode;
+    }
+  }
+
+  function _wireOnce() {
+    if (_docWired) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    _docWired = true;
+    try { document.addEventListener('click', _onDocumentClick); } catch (_) { /* mock document */ }
+  }
+
+  // ── Public seam ─────────────────────────────────────────────────────────
+  // For a caller that selects a category programmatically (no inline handler
+  // uses it any more): applies the filter to the panel body on screen.
   if (typeof window !== 'undefined') {
     window._adviceOnCategorySelect = function (cat) {
-      _activeCategory = cat;
-      // Re-render if mounted in a slot
-      if (typeof window.globalRightInspector !== 'undefined' &&
-          window.globalRightInspector &&
-          typeof window.globalRightInspector.getPanel === 'function') {
-        try {
-          var panel = window.globalRightInspector.getPanel('advice');
-          if (panel && typeof panel.refresh === 'function') {
-            var slot = document.querySelector('.advice-full-wrap');
-            if (slot) panel.refresh(slot.parentNode, {});
-          }
-        } catch (_) {}
-      }
+      var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+        ? document.querySelector('.advice-full-wrap')
+        : null;
+      if (!root) { _activeCategory = cat || 'all'; return false; }
+      return _applyCategoryFilter(root, cat);
     };
 
     window.AdvicePanel = AdvicePanel;
+    _wireOnce();
   }
 })();
