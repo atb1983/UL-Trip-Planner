@@ -22,7 +22,7 @@
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   border-radius: var(--radius, 12px);
   box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.3));
-  padding: 14px;
+  padding: 18px;
 }
 .cp-hero-main { display: flex; align-items: flex-start; gap: 14px; padding: 18px 18px 12px; }
 .cp-hero-ico { font-size: 26px; line-height: 1; }
