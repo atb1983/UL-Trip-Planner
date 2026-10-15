@@ -287,11 +287,11 @@ function assert(condition, message) {
     'active trip: no live weather in sandbox → mild band fallback');
 
   // Dashboard (no shell mode): scenario controls render as before.
-  // The carry-capacity sliders read DEFAULT_WATER_CARRY_L /
-  // DEFAULT_FOOD_CARRY_KG from the scenario service, so this mount doubles as
-  // the regression for the missing-import ReferenceError that left the widget's
-  // ⛶ expand button opening an EMPTY inspector (the service inline above binds
-  // only what the widget imports, exactly as the browser does).
+  // The scenario block is the SANDBOX (what the plan would look like under a
+  // different outing). Carry capacity per leg is NOT one of its controls
+  // (user request: the block was removed) — the estimate still reads a carry
+  // capacity, it just isn't a dial here — so this mount is the regression for
+  // the sliders coming back.
   const dashSlot = makeSlot();
   let dashThrew = null;
   try { window.mountHydrationTrackerFull(dashSlot, {}); } catch (err) { dashThrew = err; }
@@ -301,9 +301,11 @@ function assert(condition, message) {
   assert(dashSlot.innerHTML.indexOf('id="htfp-scenario-controls"') !== -1 &&
     dashSlot.innerHTML.indexOf('data-scenario-activity') !== -1,
     'dashboard: the .htfp-scenario simulators still render');
-  assert(dashSlot.innerHTML.indexOf('id="htfp-water-cap"') !== -1 &&
-    dashSlot.innerHTML.indexOf('id="htfp-food-cap"') !== -1,
-    'dashboard: the carry-capacity sliders render (the defaults the mount reads)');
+  assert(dashSlot.innerHTML.indexOf('htfp-controls--capacity') === -1 &&
+    dashSlot.innerHTML.indexOf('htfp-water-cap') === -1 &&
+    dashSlot.innerHTML.indexOf('htfp-food-cap') === -1 &&
+    dashSlot.innerHTML.indexOf('htfp-capacity-title') === -1,
+    'dashboard: the carry-capacity-per-leg block is gone (no sliders, no section label)');
 
   // User request: the dashboard mock scenario's settings are PERSISTED so
   // the planner reopens at the user's last picks (and the compact widget +

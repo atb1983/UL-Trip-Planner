@@ -1227,9 +1227,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.resupplyCta': 'Plan stops on the trip route',
     'widget.hydration.resupplyAria': 'Resupply plan',
     'widget.hydration.resupplyTitle': 'Resupply plan',
-    'widget.hydration.carryCapacity': 'Carry capacity per leg',
-    'widget.hydration.waterCarryCapacity': 'Water carry (L)',
-    'widget.hydration.foodCarryCapacity': 'Food carry (kg)',
     // The carry-limit family (user request: a cap on how much water/food can be
     // carried at once, with the plan naming where to top up). `resupplyLimit`,
     // `resupplyStopsNamed` and the two `resupplyLeg*` fragments are shared by
@@ -8151,9 +8148,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.foodToPack': 'Comida para llevar',
     'widget.hydration.nutritionLoad': 'Carga nutricional',
     'widget.hydration.estimateNote': 'Estimación para planificar, no una prescripción médica. Bebe según tu sed, ajusta a las condiciones y lleva una reserva. Las necesidades de las mascotas varían según especie, salud y calor.',
-    'widget.hydration.carryCapacity': 'Capacidad de transporte por etapa',
-    'widget.hydration.waterCarryCapacity': 'Agua que puedes llevar (L)',
-    'widget.hydration.foodCarryCapacity': 'Comida que puedes llevar (kg)',
     'widget.hydration.demandWarning': 'Este escenario es exigente: reparte los líquidos y sigue las recomendaciones locales sobre calor, altitud y salud.',
     'widget.hydration.compactTotal': 'total',
     'widget.hydration.perDay': 'por día',

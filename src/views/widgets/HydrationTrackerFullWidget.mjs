@@ -14,7 +14,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -303,11 +303,6 @@
         '</div>' +
         '<div class="htfp-control"><label class="htfp-control-label" for="htfp-duration">' + _esc(_t('widget.hydration.duration', 'Outing duration')) + '</label><div class="htfp-duration"><input id="htfp-duration" type="range" min="1" max="12" step="1" value="' + scenario.duration + '"><output class="htfp-duration-value" data-bind="htfp-duration-value">' + scenario.duration + 'h</output></div></div>' +
         '<div class="htfp-control"><label class="htfp-control-label" for="htfp-user-weight">' + _esc(_t('widget.hydration.yourWeight', 'Your weight')) + '</label><div class="htfp-duration"><input id="htfp-user-weight" type="range" min="35" max="200" step="1" value="' + scenario.userWeight + '"><output class="htfp-duration-value" data-bind="htfp-user-weight-value">' + scenario.userWeight + ' kg</output></div></div>' +
-      '</div>' +
-      '<div class="htfp-controls htfp-controls--capacity">' +
-        '<div class="htfp-section-label"><span id="htfp-capacity-title">' + _esc(_t('widget.hydration.carryCapacity', 'Carry capacity per leg')) + '</span></div>' +
-        '<div class="htfp-control"><label class="htfp-control-label" for="htfp-water-cap">' + _esc(_t('widget.hydration.waterCarryCapacity', 'Water carry (L)')) + '</label><div class="htfp-duration"><input id="htfp-water-cap" type="range" min="0.5" max="10" step="0.5" value="' + (scenario.waterCarryCapacityL || DEFAULT_WATER_CARRY_L) + '"><output class="htfp-duration-value" data-bind="htfp-water-cap-value">' + (scenario.waterCarryCapacityL || DEFAULT_WATER_CARRY_L).toFixed(1) + 'L</output></div></div>' +
-        '<div class="htfp-control"><label class="htfp-control-label" for="htfp-food-cap">' + _esc(_t('widget.hydration.foodCarryCapacity', 'Food carry (kg)')) + '</label><div class="htfp-duration"><input id="htfp-food-cap" type="range" min="0.25" max="5" step="0.25" value="' + (scenario.foodCarryCapacityKg || DEFAULT_FOOD_CARRY_KG) + '"><output class="htfp-duration-value" data-bind="htfp-food-cap-value">' + (scenario.foodCarryCapacityKg || DEFAULT_FOOD_CARRY_KG).toFixed(2) + 'kg</output></div></div>' +
       '</div>' +
     '</div>';
   }
