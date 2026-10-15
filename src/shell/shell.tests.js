@@ -584,23 +584,38 @@ async function runTests() {
     t.assert(i.isOpen === false, 'toggle() closes when open');
   });
 
-  // ─── 5a-1. globalShowPanel: the modal header names the panel the user clicked ──
-  // Regression: the deployed rail tab, the plugin's sidebar declaration and the
-  // panel's own in-body heading all call this surface "Trip Advice", while the
-  // shared-modal header derived "Advice" from the panel id — the one place using
-  // a second name for the same panel. The override is per-id, so a panel whose
-  // derived title is already right must not move.
-  await tester.group('globalShowPanel: advice modal header matches the label on every opening surface', (t) => {
+  // ─── 5a-1. globalShowPanel: a `_isBridge` panel opens as the full SHEET ──
+  // User report: Trip Advice opened as a small shared-modal card while the Gear
+  // Closet opens as the full rail sheet. The cause was structural, not visual:
+  // globalShowPanel mounts a panel in the sheet when it carries `_isBridge`
+  // (the WidgetRegistry FullWidget bridge, and BriefingPanel) and otherwise
+  // renders getContent() into the shared modal. AdvicePanel had no `_isBridge`,
+  // so it took the modal path.
+  //
+  // This group pins BOTH halves of the routing decision, because the bug was
+  // that only one of them was ever exercised: a `_isBridge` panel must reach
+  // mountPanel AND must not reach the shared modal, while a plain panel must
+  // still take the modal and keep its derived title.
+  //
+  // The panel-side half of the contract (`_isBridge` actually set on the
+  // shipped AdvicePanel, and its sheet-head label) is asserted in
+  // src/panels/AdvicePanel.tests.js, which loads the real panel module — a stub
+  // registered here could never catch the flag going missing.
+  await tester.group('globalShowPanel: `_isBridge` panel opens the rail sheet, plain panel keeps the modal', (t) => {
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
     const sb = buildSandbox({ document: buildMockDocument(containers) });
     vm.runInContext(combined, sb);
     const captured = [];
-    // No AT router in this sandbox, so globalShowPanel goes straight to the
-    // modal path; capture what it asks the shared modal to render.
+    // No AT router in this sandbox, so globalShowPanel runs its own routing.
     sb.window.globalShowSharedModal = function (opts) { captured.push(opts); };
+    // Record the routing decision without mounting: the sheet's chrome/mount are
+    // exercised by the sheet-head groups, so this stays a routing assertion.
+    const sheetMounts = [];
+    sb.window.globalRightInspector.mountPanel = function (id) { sheetMounts.push(id); return true; };
     // registerPanel requires mount(); getContent() is the modal-path hook.
     sb.window.globalRightInspector.registerPanel('advice', {
       id: 'advice',
+      _isBridge: true,
       mount: function () { return true; },
       getContent: function () { return '<div class="advice-full-wrap">body</div>'; },
     });
@@ -611,22 +626,19 @@ async function runTests() {
     });
 
     sb.window.globalShowPanel('advice');
-    sb.window.globalShowPanel('celestial');
+    t.assert(sheetMounts.indexOf('advice') !== -1,
+      `a _isBridge panel mounts in the rail sheet (mountPanel calls: ${JSON.stringify(sheetMounts)})`);
+    t.assert(captured.length === 0,
+      `a _isBridge panel does NOT open the shared-modal card (got ${captured.length})`);
 
-    t.assert(captured.length === 2,
-      `both opens reached the shared modal (got ${captured.length})`);
-    if (captured.length !== 2) return;
-    const advice = captured[0];
-    t.assert(advice.id === 'smc-panel-advice',
-      `the advice overlay keeps its overlay id (got ${advice.id})`);
-    t.assert(advice.title === 'Trip Advice',
-      `the advice modal header reads "Trip Advice", not the derived "Advice" (got "${advice.title}")`);
-    t.assert(advice.icon === '💡',
-      `the advice modal keeps its icon (got ${advice.icon})`);
-    t.assert(typeof advice.bodyHtml === 'string' && advice.bodyHtml.indexOf('advice-full-wrap') !== -1,
-      'the modal body is the panel content (so the card opens the full panel, not an inline wrap)');
-    t.assert(captured[1].title === 'Celestial',
-      `a panel whose derived title is already right is unchanged (got "${captured[1].title}")`);
+    sb.window.globalShowPanel('celestial');
+    t.assert(captured.length === 1 && captured[0].id === 'smc-panel-celestial',
+      `a plain panel still uses the shared modal (got ${captured.length} opens)`);
+    if (captured.length !== 1) return;
+    t.assert(sheetMounts.indexOf('celestial') === -1,
+      'a plain panel is not mounted in the sheet');
+    t.assert(captured[0].title === 'Celestial',
+      `a panel whose derived title is already right is unchanged (got "${captured[0].title}")`);
   });
 
   // ─── 5a-2. InspectorSlot: an Escape a DIALOG owns never collapses the sheet ──

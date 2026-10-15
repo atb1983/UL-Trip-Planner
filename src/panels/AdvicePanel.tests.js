@@ -121,6 +121,12 @@ function catalogWith(items) {
     ['mount', 'unmount', 'refresh', 'getContent'].forEach((fn) => {
       tester.assert(panel && typeof panel[fn] === 'function', 'panel implements ' + fn + '()');
     });
+    // Opens in the rail SHEET (the full modal panel the Gear Closet uses), not
+    // as a small shared-modal card. globalShowPanel mounts a panel in the sheet
+    // when it carries `_isBridge` and otherwise renders getContent() into the
+    // shared modal — so this one flag IS the difference the user reported.
+    tester.assert(panel && panel._isBridge === true,
+      'panel sets _isBridge (globalShowPanel then mounts the sheet, not the shared-modal card)');
     const mounted = panel.mount(slot, {});
     tester.assert(mounted === true, 'mount(slot) reports success');
     tester.assert(slot.innerHTML.indexOf('advice-full-wrap') >= 0, 'mount renders the panel body into the slot');
@@ -229,6 +235,14 @@ function catalogWith(items) {
       tester.assert(!!dict.en[key], 'EN entry exists for panel key ' + key);
       tester.assert(!!dict.es[key], 'ES entry exists for panel key ' + key);
     });
+
+    // The rail-sheet head names this panel through the shell dictionary. Without
+    // the key the prettifier derives "Advice" from the id, so the sheet header
+    // would be the one surface using a second name for the same panel.
+    tester.assert(dict.en['shell.sheet.title.advice'] === 'Trip Advice',
+      'the sheet head reads "Trip Advice" in EN (got "' + dict.en['shell.sheet.title.advice'] + '")');
+    tester.assert(!!dict.es['shell.sheet.title.advice'],
+      'the sheet head has an ES label (got "' + dict.es['shell.sheet.title.advice'] + '")');
   }
 
   // ── 6. Graceful degradation ──────────────────────────────────────────────

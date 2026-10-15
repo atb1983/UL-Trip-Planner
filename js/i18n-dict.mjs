@@ -2987,6 +2987,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Location Details',
+    // Trip Advice: the prettifier would derive "Advice" from the panel id, but
+    // the rail tab, the plugin's own sidebar declaration and the panel's
+    // in-body heading all say "Trip Advice".
+    'shell.sheet.title.advice': 'Trip Advice',
     // Full-widget sheet titles (the InspectorSlot prettifier would otherwise
     // split the raw registry id: "ForecastFull" → "Forecast Full").
     'shell.sheet.title.ForecastFull': 'Forecast Detail',
@@ -9794,6 +9798,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Detalles de la Ubicación',
+    'shell.sheet.title.advice': 'Consejos del Viaje',
     'shell.sheet.title.ForecastFull': 'Detalle del Pronóstico',
     'shell.sheet.title.HydrationTrackerFull': 'Hidratación y Nutrición',
     'widget.supportFull.rowFree': 'Gratis para siempre',

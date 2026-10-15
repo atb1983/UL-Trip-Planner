@@ -263,6 +263,17 @@
   var AdvicePanel = {
     id: 'advice',
 
+    // Open in the rail SHEET (the full modal panel the Gear Closet uses), never
+    // as a small shared-modal card. `globalShowPanel` mounts a panel in the
+    // sheet when it carries `_isBridge`; without it, a panel that implements
+    // `getContent()` falls through to the shared-modal path. BriefingPanel is
+    // the precedent for a plain (non-FullWidget) panel opting into the sheet.
+    //
+    // This is why the panel implements BOTH surfaces: `mount()` renders the
+    // sheet body (see the docblock above) and `getContent()` stays as the
+    // panel's HTML contract for callers that render it themselves.
+    _isBridge: true,
+
     mount: function (slotEl, props) {
       if (!slotEl) return false;
       props = props || {};
