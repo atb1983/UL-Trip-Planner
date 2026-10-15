@@ -351,18 +351,26 @@
   // Derived-row name pattern — used to prune stale plan-amount names from the
   // checklist without touching user inventory, and to recognize a row the user
   // has taken ownership of. It is built from the SAME labels the rows are
-  // WRITTEN with (`_t` over the three bases, each + its amount suffix), so it
+  // WRITTEN with (`_t` over the five bases, each + its amount suffix), so it
   // follows the active locale. A hardcoded English pattern was fine only while
   // the checklist keys were English too; the keys are the row names, so an
   // English-only pattern on a Spanish device could neither prune a stale amount
   // nor notice a row the user had packed.
+  //
+  // The two PET rows are here for the same reason the other three are: they are
+  // derived from the trip's party, so leaving the dog at home makes them stale
+  // exactly as a changed water figure does. Without them the checklist kept
+  // "Pet Water 0.3L" for an animal that is no longer on the trip — the one
+  // derived row family that outlived the reason it existed.
   function _derivedNameRe() {
     var base = function (key, fallback) {
       return String(_t(key, fallback)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     };
     return new RegExp('^(' + base('widget.gearPack.waterCarry', 'Water Carry') + ' \\d+(\\.\\d+)?L'
       + '|' + base('widget.gearPack.foodRations', 'Food Rations') + ' \\d+(\\.\\d+)?kg'
-      + '|' + base('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x\\d+)$');
+      + '|' + base('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x\\d+'
+      + '|' + base('widget.gearPack.petWater', 'Pet Water') + ' \\d+(\\.\\d+)?L'
+      + '|' + base('widget.gearPack.petFood', 'Pet Food') + ' \\d+(\\.\\d+)?kg)$');
   }
 
   // TWO-WAY (pack → planner): every pack mutation funnels through

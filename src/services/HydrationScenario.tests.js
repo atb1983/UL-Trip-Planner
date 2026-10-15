@@ -933,6 +933,70 @@ function assert(condition, message) {
     'a malformed roster is a solo trip');
 })();
 
+// ── WHO IS COMING ON THIS TRIP (the draft's own "Who" list) ───────────────
+// The roster is who you HAVE; `draft.crew` is who is COMING. They used to be
+// the same answer, so a solo hike carried a dog that stayed home: its water
+// and food in the estimate, and (through GearPackCore's Companion gate) a
+// Companion gear block with a "pack the dog's bowl" recommendation. The
+// designer already wrote `crew` for exactly this, and the Briefing crew cell,
+// the Trip Dialer companion card and the Trip Summary chip already honoured it.
+(function theDraftsCrewListNarrowsTheParty() {
+  const crew = {
+    crew_explorers_list: JSON.stringify([
+      { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+      { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80 },
+    ]),
+    crew_partners_list: JSON.stringify([
+      { memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 25 },
+    ]),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: (k) => (Object.prototype.hasOwnProperty.call(crew, k) ? crew[k] : null) },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  // The user's trip: solo, the dog left at home.
+  const soloTrip = sandbox.tripDraftScenario({ activity: 'hike', durationDays: 1, crew: 'exp-1' });
+  const soloNames = soloTrip.participants.map((m) => m.name);
+  assert(soloNames.indexOf('Rex') === -1,
+    'a dog on the roster who is not in the draft crew is NOT on the trip (got ' + JSON.stringify(soloNames) + ')');
+
+  // …and the pet's consumables leave the plan with it.
+  const soloResult = sandbox.calculateScenario(Object.assign(sandbox.tripDraftScenario({
+    activity: 'hike', durationDays: 1, crew: 'exp-1',
+  }), { resupplyDays: 1 }));
+  assert(soloResult.pets.length === 0 && soloResult.petWater === 0 && soloResult.petCalories === 0,
+    'a solo trip plans no pet water and no pet calories');
+  const soloRows = sandbox.deriveHydrationRows(soloResult, (k, f) => f).map((r) => r.name);
+  assert(soloRows.filter((n) => /^Pet (Water|Food)/.test(n)).length === 0,
+    'and derives no Pet Water / Pet Food gear rows (got ' + JSON.stringify(soloRows) + ')');
+
+  // The whole roster still comes when the draft states nothing — a draft that
+  // never went through the designer must not silently shrink a real trip.
+  assert(sandbox.tripDraftScenario({ activity: 'hike', durationDays: 1 }).participants.length === 2,
+    'a draft with no crew statement still plans the whole roster');
+  assert(sandbox.resolveTripParticipants({ crew: '   ' }).length === 2,
+    'a blank crew string is not a statement');
+
+  // The designer's solo MODE: a trip shape, not a member id, so it matches no
+  // roster entry and resolves to nobody but you.
+  assert(sandbox.tripDraftScenario({ activity: 'hike', durationDays: 1, crew: 'solo' }).participants.length === 0,
+    'crew="solo" is a solo trip — the leader alone');
+
+  // Selecting the dog brings it back: the resolver narrows, it does not ban.
+  const dogTrip = sandbox.tripDraftScenario({ activity: 'hike', durationDays: 1, crew: 'exp-1,prt-1' });
+  assert(dogTrip.participants.map((m) => m.name).indexOf('Rex') !== -1,
+    'a pet IN the crew list is on the trip');
+
+  // Ids that no longer exist on the roster contribute nobody (a stale CSV must
+  // not invent a phantom member).
+  assert(sandbox.resolveTripParticipants({ crew: 'exp-1,ghost-9' }).map((m) => m.name).join(',') === 'Ada',
+    'an unknown id in the crew list contributes nobody');
+})();
+
 // ── The shared member wording (two surfaces print it) ──────────────────────
 (function memberWordingIsShared() {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
