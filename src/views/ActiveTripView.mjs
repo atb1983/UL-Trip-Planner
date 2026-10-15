@@ -839,22 +839,14 @@ function _atIsOvernightTrip(draft) {
 // the SAME order as the Trip Designer's Where → What → Who → When sections.
 // The static mirror below keeps the sandbox/tests working when the
 // component isn't wired — syncChips hydrates by data-chip either way.
-// The journey band (Plan → Brief → On Trail → Wrap) — ONE owner: PrepSteps.mjs,
-// the same band the Trip Designer renders beside its own title.
-//
-// Built here at module-eval at the trip's FIRST stage, because this module is
-// loaded AFTER the include block that defines window.TripPrepSteps (same
-// contract as the chip row below); a sandbox without the component renders no
-// band rather than a false one. It is a STARTING stage, not the band's stage:
-// `atRefreshPrepStepsBand` re-states it from the real trip state on every sync,
-// because a trip that has not left is not on "On Trail" — the band used to be
-// frozen markup that said so forever.
-var AT_PREP_STEPS_BAND = (typeof window !== 'undefined' && window.TripPrepSteps
-  && typeof window.TripPrepSteps.html === 'function')
-  ? window.TripPrepSteps.html(window.TripPrepSteps.stageForTripState
-    ? window.TripPrepSteps.stageForTripState('pre-deploy')
-    : 'brief', { id: 'at-prep-steps' })
-  : '';
+// The journey band (Plan → Brief → On Trail → Wrap) is NOT rendered on this
+// surface. It is the Trip Designer's, beside the designer's own title
+// (PrepSteps.mjs → `td-prep-steps`), and the user asked for it off the Active
+// Trip. This surface stated the same stage twice: the band under "Current Trip"
+// at the top, and the three-phase roadmap below (atHydrateStepper), which names
+// those stages from the SAME owner (TripPrepSteps.stepFor) where they are
+// actionable. Removing the band removes the duplicate readout, not the stage:
+// the roadmap is what a user acts on.
 
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
   ? window.TripSummaryChips.CHIP_TEMPLATE
@@ -1790,9 +1782,8 @@ var AT_CANVAS_TEMPLATE =
     // THE TWO WAYS OUT, then the thing you are looking at. Placing them
     // together is what makes the row read as one navigation unit: they are both
     // back badges, and a back badge parked on its own halfway down a hero
-    // footer reads as a stray control. They follow the identity block, which is
-    // the surface name with the trip's journey stacked under it — one subject,
-    // stacked, rather than three loose items in a row.
+    // footer reads as a stray control. They follow the identity block — the
+    // surface name, rather than three loose items in a row.
     //
     // The two are NOT the same action and must not read as one. "← Dashboard"
     // leaves the surface; "← Trip Designer" opens the plan, and it is stateful
@@ -1803,20 +1794,16 @@ var AT_CANVAS_TEMPLATE =
     // every caller (openTripDesigner, TripDialerFullWidget) is unaffected by
     // where it sits.
     //
-    // The trip-state capsule that used to follow the band is GONE: it was a
-    // fourth vocabulary for the trip's stage ("Planning & Prep" / "Live on
-    // Trail" / "Completed Expedition", hardcoded English, no i18n keys) saying
-    // on this row what the band already says. The band is the only stage
-    // readout now.
+    // Two former stage readouts are gone from this row: the trip-state capsule
+    // ("Planning & Prep" / "Live on Trail" / "Completed Expedition", hardcoded
+    // English, no i18n keys) and, now, the journey band itself — that one is the
+    // Trip Designer's (user request). The stage a trip is really at is stated
+    // below by the roadmap's three phases, which name the same stages from the
+    // same owner.
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       '<h2 class="at-canvas-title">Current Trip</h2>' +
-      // The trip's stages, under the title, from the SAME band the Trip
-      // Designer renders (PrepSteps.mjs) — re-stated from the real trip state on
-      // every sync (atRefreshPrepStepsBand), so it cannot claim a stage the trip
-      // has not reached.
-      AT_PREP_STEPS_BAND +
     '</div>' +
   '</div>' +
   AT_HERO_TEMPLATE +
@@ -5569,10 +5556,6 @@ function atWireCanvasHead(canvas) {
   // a mid-session deploy (pre-deploy → active) locks the badge without a
   // canvas re-mount. Re-applying on every UI sync is idempotent.
 atSyncCanvasHeadLock(canvas);
-  // Journey band, same reason: the frozen module-eval markup states whatever
-  // stage the trip was in before this mount, so the first thing this canvas
-  // does is state the real one.
-  try { atRefreshPrepStepsBand(canvas); } catch (_) {}
   // ⚙️ Customize — reuses the dashboard's globalOpenDashboardCustomize
   // popover (generalized to resolve the ov-* grids in deployed mode).
   var custBtn = canvas.querySelector('#at-btn-customize');
@@ -7296,33 +7279,6 @@ function atHydrateStepperLegacy(canvas) {
   // Item 19: persist the tapped-step underline across hydrates (the loop
   // above rebuilds rm.className, wiping the .rm-step-tapped class).
   try { atApplyStepperTapHighlight(canvas); } catch (_) {}
-}
-
-// ── Journey band: state the stage the trip is REALLY at ────────────────
-// The band's vocabulary is Plan → Brief → On Trail → Wrap, and the mapping from
-// this app's three machine trip states lives with the band itself
-// (TripPrepSteps.stageForTripState) so no surface re-derives which name a state
-// wears. That re-derivation is how the band and the roadmap below came to
-// disagree — the band said "Depart" for what the roadmap called "On Trail", on
-// the same screen.
-//
-// `AT_PREP_STEPS_BAND` is frozen markup built at module-eval, so it states
-// whatever the trip state was then. This re-states it, and is idempotent, so it
-// belongs on the same sync that already re-derives the rest of the trip-scoped
-// chrome (the capsule, the roadmap, the deploy CTA) rather than on the one
-// transition that would have needed it.
-function atRefreshPrepStepsBand(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
-  if (!tp || typeof tp.setStage !== 'function' || typeof tp.stageForTripState !== 'function') return;
-  // Scoped to the Active Trip's own title group, the same reason the Trip
-  // Designer scopes to `.canvas-head-lead`: a shared band must never be
-  // re-stated through somebody else's container.
-  var band = canvas.querySelector('.at-canvas-title-group [data-prep-steps]');
-  if (!band) return;
-  var state = '';
-  try { state = atDeriveTripState(); } catch (_) { /* unprimed */ }
-  tp.setStage(band, tp.stageForTripState(state));
 }
 
 // ── Production three-phase roadmap hydration ────────────────────────
@@ -14695,9 +14651,6 @@ function globalUpdateTripUI(canvas) {
   // waiting for a canvas re-mount. Idempotent.
   try { atSyncCanvasHeadLock(canvas); } catch (_) {}
 
-  // Journey band: the stage follows the same trip state the capsule, roadmap
-  // and CTA above/below already re-derive on every sync.
-  try { atRefreshPrepStepsBand(canvas); } catch (_) {}
 
   // Stepper.
   atHydrateStepper(canvas);

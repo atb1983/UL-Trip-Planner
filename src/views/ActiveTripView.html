@@ -4700,14 +4700,13 @@
     margin: 0;
     text-align: left;
   }
-  /* ONE identity block: the surface name with the trip's journey directly
-     under it, stacked. Side by side they read as two separate things sitting
-     in the row ("Current Trip" here, the band there) and the row as a whole
-     read as loose items rather than one navigation unit. Stacked, the title
-     heads the band and the pair reads as a single thing you are looking at.
+  /* The head's identity slot: the surface name, held in the row beside the two
+     back controls, so the head reads as one navigation unit rather than loose
+     items — [← Dashboard][← Trip Designer][ Current Trip ].
 
-     The column sits beside the one back control, so the head is now
-     [← Dashboard] [ identity ] — one control, one subject. */
+     It used to also stack the trip's journey band under the title. The band is
+     the Trip Designer's alone now (user request), so this wrapper carries the
+     name by itself; the head's layout still hangs off it. */
   .at-canvas-title-group {
     display: flex;
     flex-direction: row;

@@ -86,13 +86,12 @@ globalThis.tdRefreshRequiredAttention = function tdRefreshRequiredAttention(canv
 globalThis.tdRefreshPrepSteps = function tdRefreshPrepSteps(canvasEl, state) {
   var tp = (typeof window !== 'undefined') ? window.TripPrepSteps : null;
   if (!tp || typeof tp.html !== 'function' || typeof tp.setStage !== 'function') return; // no component, no band
-  // The band's LOOKUP hook is `data-prep-steps`, not its id: the id is
-  // per-surface (`td-prep-steps` here, `at-prep-steps` on the Active Trip) and
-  // an id is a document-unique name, not an identity — reaching for it here made
-  // this refresh look like it owned a private copy of the band. The query is
-  // scoped to `.canvas-head-lead`, the designer's own head group, so it cannot
-  // reach the Active Trip's band (which rides `.at-canvas-title-group`) even
-  // when the completion pass is handed a root that holds both.
+  // The band's LOOKUP hook is `data-prep-steps`, not its id: the host names the
+  // id (`td-prep-steps`) and an id is a document-unique name, not an identity —
+  // reaching for it here made this refresh look like it owned a private copy of
+  // the band. The query is scoped to `.canvas-head-lead`, the designer's own head
+  // group, so a completion pass handed a wider root (the canvas) still resolves
+  // the ONE band instead of something else's.
   var SEL = '.canvas-head-lead [data-prep-steps]';
   // Same root hazard the pill labels carry: the completion pass is handed the
   // canvas on its own call paths and something else on others, so resolve the

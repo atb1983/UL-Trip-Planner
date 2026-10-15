@@ -1,9 +1,18 @@
 # Journey band + surface head — captures of both surfaces (2026-10-12)
 
+> **Since 2026-10-15 the band is the TRIP DESIGNER's alone.** The Active Trip
+> head no longer renders it (user request): that surface states the trip's stage
+> once, in the three-phase roadmap below, which reads its names from the band
+> component. The Active Trip captures below are the record of the head-row work
+> that led there, not the current layout. The live contracts are
+> `e2e/active-trip-prep-steps.spec.mjs` (the band is absent there, the roadmap
+> keeps the vocabulary) and `e2e/trip-designer-prep-steps.spec.mjs` (the band
+> states the designer's readiness).
+
 Real app under the e2e harness, not mockups. Kept as the review trail for the
 stage-vocabulary and head-row work. The band itself is
-`src/components/PrepSteps.mjs`; the head rows are the canvas head in
-`src/views/ActiveTripView.mjs` and `js/views/trip-designer/state.mjs`.
+`src/components/PrepSteps.mjs`, and its only host is the designer's canvas head
+(`js/views/trip-designer/state.mjs`).
 
 | file | what it shows |
 |---|---|
@@ -27,9 +36,13 @@ reasoning that editing a trip is an action rather than a way out. On the page th
 reads backwards — a back badge parked on its own halfway down a footer looks like
 a stray control. It is back in the head, immediately left of the identity block.
 What survived from that pass is the part that was genuinely about the row: the
-title and the band are ONE stacked block, so the head reads
+title and the band are ONE stacked block, so the designer's head reads
 
-    [← Dashboard] [← Trip Designer] [ CURRENT TRIP / ① Plan ✓ → … ]
+    [← Dashboard]  [ PLAN → BRIEF → ON TRAIL → WRAP ]
+    [ TRIP DESIGNER ]
+
+The Active Trip half of that arrangement is superseded: its identity group holds
+the surface name alone, and the two back badges sit before it.
 
 The two badges stay separate because they are separate: Dashboard leaves the
 surface, the designer badge opens the plan and is stateful — locked 🔒 "Trip

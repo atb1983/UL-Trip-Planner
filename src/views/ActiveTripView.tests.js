@@ -3172,13 +3172,14 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   // returns to the Trip Designer with the deployed draft restored.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ← Trip Designer breadcrumb badge');
-  // The trip-state capsule is GONE. It was a fourth vocabulary for the trip's
+  // The trip-state capsule is GONE. It was a third vocabulary for the trip's
   // stage ("Planning & Prep" / "Live on Trail" / "Completed Expedition",
-  // hardcoded English with no i18n keys) saying on the same row what the
-  // journey band already says. The band is now the only stage readout.
+  // hardcoded English with no i18n keys) saying on the same row what the journey
+  // band said. The band has since left this surface too (user request), so the
+  // stage is stated by the roadmap below and by nothing else up here.
   const titleIdx = ct.indexOf('at-canvas-title');
   tester.assert(ct.indexOf('at-hero-state-badge') === -1,
-    'no trip-state capsule markup — the band owns the stage');
+    'no trip-state capsule markup — the roadmap below owns the stage');
   tester.assert(titleIdx !== -1, 'the surface title is still there');
   tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
 
@@ -3206,30 +3207,32 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assert(iDash !== -1 && iDesigner !== -1 && iGroup !== -1
     && iDash < iDesigner && iDesigner < iGroup,
     'the two ways out come first, then the identity block — the row reads as one navigation unit');
-  // The band lives INSIDE the title group (stacked under the title), not beside
-  // it — the title heads the band, and the two are one subject.
-  //
-  // Read from the SOURCE, not from `ct`: this sandbox does not load
-  // PrepSteps.mjs, so AT_PREP_STEPS_BAND resolves to '' and the resolved
-  // template has no band in it at all. Checking `ct` here would pass or fail on
-  // whether a stub happened to be loaded rather than on where the band goes.
+  // NO journey band on this surface — it is the Trip Designer's alone (user
+  // request). The Active Trip stated the trip's stage twice: the band under
+  // "Current Trip" and the three-phase roadmap below, which is the copy a user
+  // acts on. Absence is asserted so the removal cannot silently reverse, and it
+  // is asserted on the SOURCE: this sandbox does not load PrepSteps.mjs, so `ct`
+  // has no band whether or not the view asks for one.
   const atSource = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const titleGroup = /'<div class="at-canvas-title-group">'\s*\+([\s\S]*?)'<\/div>'\s*\+/.exec(atSource);
-  tester.assert(!!titleGroup
-    && titleGroup[1].indexOf('at-canvas-title') !== -1
-    && titleGroup[1].indexOf('AT_PREP_STEPS_BAND') !== -1,
-    'the title and the journey band are ONE group — the band inside it, not beside it');
-  // The band is emitted exactly ONCE in the template — a second emission would
-  // put a second journey band on the surface, which is the drift this whole
-  // arrangement exists to prevent.
-  tester.assert((atSource.match(/\bAT_PREP_STEPS_BAND \+/g) || []).length === 1,
-    'the band is emitted exactly once — one band per surface, never a second');
+  tester.assert(!!titleGroup && titleGroup[1].indexOf('at-canvas-title') !== -1,
+    'the identity group still heads the row with the surface title');
+  tester.assert(!atSource.includes('AT_PREP_STEPS_BAND')
+    && !atSource.includes('at-prep-steps')
+    && !atSource.includes('atRefreshPrepStepsBand'),
+    'the Active Trip renders no journey band and re-states none (the band belongs to the designer)');
+  tester.assert(!ct.includes('data-prep-steps'),
+    'and the resolved canvas carries no band markup either');
+  // The roadmap still reads its stage names from the band's ONE vocabulary
+  // (TripPrepSteps.stepFor) — the removal took the markup away, not the words.
+  tester.assert(atSource.includes('window.TripPrepSteps'),
+    'the roadmap keeps naming its stages from the band component (one vocabulary)');
   tester.assert(!ct.includes('at-footer-edit-trip'),
     'the designer badge is not duplicated into the hero footer');
-  // Title and band are ONE stacked identity block, not two items in a row.
+  // The identity group is a row in the head (the name beside the ways out).
   tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: row;/.test(
     fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'the title and the band are one row, not stacked');
+    'the identity group sits in the head row, not stacked');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');

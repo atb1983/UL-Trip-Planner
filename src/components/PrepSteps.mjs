@@ -1,15 +1,22 @@
 /**
  * src/components/PrepSteps.mjs
  * ─────────────────────────────────────────────────────────────────────────
- * The trip's JOURNEY BAND — Plan → Brief → Depart — as ONE shared component.
+ * The trip's JOURNEY BAND — Plan → Brief → On Trail → Wrap — as ONE shared
+ * component: the Trip Designer renders it beside its own title.
  *
- * It used to be hand-written into the Trip Designer's PREVIEW panel, which
- * cost two things: collapsing that panel took the trip's stages with it, and
- * the Active Trip — the surface where step 3 actually happens — had no
- * equivalent at all. It now renders ON each surface's canvas head row, beside
- * the surface title (Trip Designer · Plan → Brief → Depart), from this single
- * owner — so the two can never disagree about the stages or the order. Each
- * head's lead/title group wraps, and below 640px takes a full row, so the band
+ * It used to be hand-written into the designer's PREVIEW panel, which cost two
+ * things: collapsing that panel took the trip's stages with it, and the band
+ * ended up existing twice (a designer copy and the Active Trip's). It now rides
+ * the designer's canvas head lead group, beside the surface title, from this
+ * single owner.
+ *
+ * The Active Trip no longer renders it (user request, 2026-10). That surface
+ * stated the trip's stage TWICE — here, under "Current Trip", and in the
+ * three-phase roadmap below — and the roadmap is the copy a user acts on. The
+ * roadmap still reads its three names from here (`stepFor`), so there is one
+ * vocabulary even though there is one band.
+ *
+ * The designer's lead group wraps, and below 640px takes a full row, so the band
  * drops under the title rather than overrunning a squeezed row.
  *
  * Steps are the trip's STAGES, not tabs: nothing here is clickable, so the
@@ -18,20 +25,19 @@
  * the done/current split is DERIVED from that index, so a band can no longer
  * ship classes that disagree with its own stage.
  *
- * The stage a surface is at can be a READINESS, and the designer's is: it is
- * at Plan until every required field is answered (the predicate its deploy CTA
- * reads) and at Brief from then on. Plan cannot be a completed step while
- * CREATE TRIP is disabled — the band would be claiming the plan is done while
- * the CTA beside it says it is not (user report: Plan wore the green ✓ with the
- * CTA disabled, and Brief was the highlighted stage the user had not reached).
- * Both designer stages are named here so the surface picks one instead of
- * composing a class list of its own; the band it renders carries
- * `data-prep-stage`, which is how a refresh knows which one is already on
- * screen.
+ * The stage the designer is at is a READINESS: it is at Plan until every
+ * required field is answered (the predicate its deploy CTA reads) and at Brief
+ * from then on. Plan cannot be a completed step while CREATE TRIP is disabled —
+ * the band would be claiming the plan is done while the CTA beside it says it is
+ * not (user report: Plan wore the green ✓ with the CTA disabled, and Brief was
+ * the highlighted stage the user had not reached). Both designer stages are
+ * named here so the designer picks one instead of composing a class list of its
+ * own; the band it renders carries `data-prep-stage`, which is how a refresh
+ * knows which one is already on screen.
  *
  * Accessibility contract (AGENTS §5.2):
  *   • `role="list"` + a translated name → a screen reader hears "Trip
- *     preparation steps, list, 3 items" and each stage is a `listitem`. Before
+ *     preparation steps, list, 4 items" and each stage is a `listitem`. Before
  *     this, the whole band was one bare text run ("Plan Brief Depart") and its
  *     aria-label was not exposed at all. It sits inside the canvas head now,
  *     which is chrome, not a landmark — the surface's `h2` stays the heading
@@ -57,18 +63,17 @@
  *
  * Attaches ONE documented global: window.TripPrepSteps.
  *
- * `data-prep-steps` is the band's LOOKUP hook, and it is not the `id`. An `id`
- * must be unique per document and each surface names its own (`td-prep-steps` /
- * `at-prep-steps`), which made the two surfaces' bands look like two components
- * when they are one — and pushed a refresh to find its band by a per-surface id.
- * The hook is stable and shared: a refresh asks for `[data-prep-steps]` scoped to
- * the surface it owns, which cannot collide with the other surface's band and
- * cannot go stale when a surface renames its id.
+ * `data-prep-steps` is the band's LOOKUP hook, and it is not the `id`. The host
+ * names the id (`td-prep-steps`, from the designer's own host element) and a
+ * refresh resolves the band through the hook scoped to the container it owns
+ * (`.canvas-head-lead`) — an `id` is a document-unique name, not an identity, and
+ * a refresh that reached for it would look like it owned a private copy of the
+ * band.
  *
  * Review trail: `proposal/prep-steps-capture/README.md` holds real-app captures
- * of the band on both surfaces, before and after the head-row work, with what
- * each one settled (the band and the Active Trip's roadmap naming the same
- * stage) and how to reproduce them.
+ * of the band, taken when the designer and the Active Trip both rendered it (it
+ * is the designer's alone now), with what each capture settled — the band and the
+ * roadmap naming the same stage — and how to reproduce them.
  */
 (function () {
   'use strict';
@@ -99,6 +104,11 @@
   // mapping lives HERE, beside the vocabulary it maps into, so no surface
   // re-derives which name a state wears: that re-derivation is how the band and
   // the roadmap came to disagree.
+  //
+  // Only the designer renders a band, and it asks for its stage by NAME
+  // (`DESIGNER_STAGE` / `DESIGNER_STAGE_INCOMPLETE`), so nothing in the app
+  // consumes this mapping today: it stays published as the component's own
+  // answer for "which stage is this trip at", and the suite exercises it.
   var TRIP_STATE_STAGES = {
     'pre-deploy': 'brief',
     'active': 'ontrail',
@@ -117,10 +127,11 @@
    * One stage by key — `{ key, num, i18n, label }` — or null.
    *
    * Published so a surface that shows the trip's stages in ANOTHER shape reads
-   * the names from here rather than retyping them. The Active Trip's roadmap
-   * (Brief → On Trail → Wrap) is the band's own last three stages; it used to
-   * carry its own English literals, untranslated, which is how "Depart" and
-   * "On Trail" came to name the same moment two ways on one screen.
+   * the names from here rather than retyping them — which is what the Active
+   * Trip's roadmap (Brief → On Trail → Wrap, the band's own last three stages)
+   * does now that it renders no band of its own. It used to carry its own
+   * English literals, untranslated, which is how "Depart" and "On Trail" came
+   * to name the same moment two ways on one screen.
    */
   function stepFor(key) {
     var at = stageIndex(key);
@@ -186,10 +197,9 @@
    * the same stage forever \u2014 including "Depart" for a trip that had not
    * departed. A surface that can move must call this.
    *
-   * It takes the BAND ELEMENT, not a root: each surface already knows how to
-   * find its own band (the Trip Designer scopes to `.canvas-head-lead`, the
-   * Active Trip to `.at-canvas-title-group`), and a root-scoped lookup is how a
-   * refresh ends up re-stating somebody else's band.
+   * It takes the BAND ELEMENT, not a root: the host already knows how to find
+   * its own band (the designer scopes to `.canvas-head-lead`), and a root-scoped
+   * lookup is how a refresh ends up re-stating somebody else's band.
    *
    * Swaps the whole element rather than editing the four steps in place,
    * because this component owns the band's markup \u2014 editing the classes here

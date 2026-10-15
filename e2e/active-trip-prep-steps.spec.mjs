@@ -1,48 +1,71 @@
 /**
- * e2e/active-trip-prep-steps.spec.mjs — the journey band states the stage the
- * trip is REALLY at, on the Active Trip.
+ * e2e/active-trip-prep-steps.spec.mjs — the journey band belongs to the Trip
+ * Designer, and the Active Trip states its stage ONCE.
  * ============================================================================
  *
  * WHY THIS LIVES IN THE BROWSER SUITE
  * -----------------------------------
- * The band is a readout of the trip's state, and the state lives in the app:
- * `atDeriveTripState()` returns 'pre-deploy' | 'active' | 'complete'. The band
- * used to be a CONSTANT on this surface — `ACTIVE_TRIP_STAGE: 'depart'` — so a
- * trip that had not left was shown sitting on "Depart" with Plan and Brief
- * already ticked, while the roadmap a few centimetres below it said the trip
- * was at "Brief". Two rows, one screen, two different answers about the same
- * moment.
+ * The journey band (Plan → Brief → On Trail → Wrap) used to be rendered on both
+ * canvas heads. On the Active Trip it was a second readout of the same fact: the
+ * three-phase roadmap a few centimetres below it names those stages where they
+ * are actionable. The band was removed from this surface at the user's request
+ * (2026-10) and kept in the designer, and what is left is only checkable here:
  *
- * That is only observable here for two reasons:
- *
- *  1. The band's markup is built at module-eval, before any trip state exists,
- *     so only a real page shows whether the re-state pass actually runs. The
- *     unit suite proves `stageForTripState` and `setStage` in isolation; this
- *     proves the surface CALLS them and the pixels follow.
- *  2. The vocabulary is the point. The band and the Active Trip's roadmap must
- *     name the same stage the same way, and the only way to catch a drift is to
- *     read both off one page and compare.
+ *  1. The band's ABSENCE is a page-level fact. The markup came from this view's
+ *     own template, so only a real build shows whether the surface still ships
+ *     it — a unit test can read the source, not the served page.
+ *  2. The vocabulary is the point. The roadmap's stage names come from the band
+ *     component (`TripPrepSteps.stepFor`), not from English literals typed into
+ *     the view, and the only way a drift between the two shows up is by reading
+ *     both off one page.
  *
  * Scope note: the trip state is driven through the app's own confirm-state
  * writers (the same ones the deploy CTA uses) and the canvas is re-synced with
- * the app's own `globalUpdateTripUI`. This spec is about the band following
- * state, not about the controls that change it.
+ * the app's own `globalUpdateTripUI`. This spec is about what the surface STATES,
+ * not about the controls that change it.
  */
 
 import { test, expect } from '@playwright/test';
 
-/** The band's stage + current label, read off the live page. */
-async function readBand(page) {
+/** Is the journey band on the page at all, and where? */
+async function readBandPresence(page) {
   return page.evaluate(() => {
-    const band = document.querySelector('.at-canvas-title-group [data-prep-steps]');
-    if (!band) return null;
-    const current = band.querySelector('.prep-step[aria-current="step"]');
+    const band = document.querySelector('[data-prep-steps]');
+    const headBand = document.querySelector('.at-canvas-head [data-prep-steps]');
     return {
-      stage: band.getAttribute('data-prep-stage'),
-      current: current ? String(current.querySelector('.prep-lbl').textContent || '').trim() : null,
-      done: band.querySelectorAll('.prep-step.done').length,
-      steps: band.querySelectorAll('.prep-step').length,
-      labels: Array.from(band.querySelectorAll('.prep-lbl')).map((l) => l.textContent.trim()),
+      anywhere: !!band,
+      inHead: !!headBand,
+      bands: document.querySelectorAll('.prep-steps').length,
+      groups: document.querySelectorAll('.at-canvas-title-group').length,
+      title: (document.querySelector('.at-canvas-title-group .at-canvas-title') || {}).textContent || null,
+    };
+  });
+}
+
+/**
+ * The Active Trip's own stage readout: the roadmap's three phases. `hooks` are
+ * the i18n keys the nodes carry, which is how this spec checks that the names
+ * come from the band component's vocabulary rather than from literals here.
+ */
+async function readRoadmap(page) {
+  return page.evaluate(() => {
+    const nodes = Array.from(document.querySelectorAll('.ha-step[data-rm-step]'));
+    const label = (n) => {
+      const sl = n.querySelector('.ha-sl');
+      return sl ? sl.textContent.trim() : null;
+    };
+    const active = nodes.find((n) => n.classList.contains('active') || n.classList.contains('ha-step--active'));
+    return {
+      labels: nodes.map(label),
+      hooks: nodes.map((n) => {
+        const sl = n.querySelector('.ha-sl');
+        return sl ? sl.getAttribute('data-i18n') : null;
+      }),
+      active: active ? label(active) : null,
+      activeHook: active ? (() => {
+        const sl = active.querySelector('.ha-sl');
+        return sl ? sl.getAttribute('data-i18n') : null;
+      })() : null,
     };
   });
 }
@@ -58,11 +81,12 @@ async function deployTrip(page, overrides) {
     }, extra || {})));
   }, overrides || null);
   await page.evaluate(() => window.globalShellMode.set('deployed'));
-  await page.waitForSelector('.at-canvas-title-group [data-prep-steps]', { timeout: 20_000 });
+  await page.waitForSelector('.at-canvas-title-group .at-canvas-title', { timeout: 20_000 });
+  await page.waitForSelector('#at-rm-stepper', { timeout: 20_000 });
   await page.waitForTimeout(1200);
 }
 
-test.describe('Active Trip journey band', () => {
+test.describe('Active Trip head — no journey band, and the roadmap names the stages', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       try {
@@ -74,43 +98,43 @@ test.describe('Active Trip journey band', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
   });
 
-  test('a trip that has not left is at Brief, not Depart', async ({ page }) => {
+  test('the Active Trip head carries no journey band (the designer owns it)', async ({ page }) => {
     await deployTrip(page);
 
-    const band = await readBand(page);
-    // The regression: the band used to sit on stage 3 permanently, so a trip
-    // awaiting confirmation claimed it had departed.
-    expect(band).not.toBeNull();
-    expect(band.stage).toBe('brief');
-    expect(band.current).toBe('Brief');
-    expect(band.done).toBe(1);
-
-    // The vocabulary: one name per stage, shared with the roadmap below.
-    expect(band.labels).toEqual(['Plan', 'Brief', 'On Trail', 'Wrap']);
-    expect(band.steps).toBe(4);
+    const band = await readBandPresence(page);
+    // The regression this pins shut: the surface shipped the band again.
+    expect(band.inHead).toBe(false);
+    expect(band.anywhere).toBe(false);
+    expect(band.bands).toBe(0);
+    // …and the identity block is still there, holding the surface name.
+    expect(band.groups).toBe(1);
+    expect(band.title).toBe('Current Trip');
   });
 
-  test('the band and the roadmap name the same stage, on the same page', async ({ page }) => {
+  test('the roadmap reads its stage names from the band component', async ({ page }) => {
     await deployTrip(page);
 
-    // The roadmap is the trip's other stage readout. Two names for one stage
-    // ("Depart" here, "On Trail" there) is exactly what this pins shut.
-    const agreement = await page.evaluate(() => {
-      const band = document.querySelector('.at-canvas-title-group [data-prep-steps]');
-      const bandCurrent = band && band.querySelector('.prep-step[aria-current="step"] .prep-lbl');
-      const roadCurrent = document.querySelector('.ha-step[data-rm-step].ha-step--active .ha-sl')
-        || document.querySelector('.ha-step[data-rm-step].active .ha-sl');
-      const roadLabels = Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
-        .map((n) => n.textContent.trim());
-      return {
-        band: bandCurrent ? bandCurrent.textContent.trim() : null,
-        roadmap: roadCurrent ? roadCurrent.textContent.trim() : null,
-        roadLabels: roadLabels,
-      };
+    const road = await readRoadmap(page);
+    const vocab = await page.evaluate(() => {
+      const tp = window.TripPrepSteps;
+      if (!tp || typeof tp.stepFor !== 'function') return null;
+      return ['brief', 'ontrail', 'wrap'].map((key) => {
+        const step = tp.stepFor(key);
+        return step ? { key: step.key, i18n: step.i18n, label: step.label } : null;
+      });
     });
 
-    expect(agreement.roadLabels).toEqual(['Brief', 'On Trail', 'Wrap']);
-    expect(agreement.band).toBe(agreement.roadmap);
+    expect(vocab).not.toBeNull();
+    // The three phases ARE the band's last three stages — same keys, same words.
+    expect(road.hooks).toEqual(vocab.map((s) => s.i18n));
+    expect(road.hooks).toEqual([
+      'designer.steps.prep', 'designer.steps.ontrail', 'designer.steps.wrap',
+    ]);
+    expect(road.labels).toEqual(vocab.map((s) => s.label));
+    expect(road.labels).toEqual(['Brief', 'On Trail', 'Wrap']);
+    // A trip that has not left is at Brief — not on On Trail, which is what the
+    // old fixed-stage band claimed.
+    expect(road.activeHook).toBe('designer.steps.prep');
   });
 
   test('the head is one navigation unit: the ways out, then the identity block', async ({ page }) => {
@@ -121,7 +145,6 @@ test.describe('Active Trip journey band', () => {
       const group = head.querySelector('.at-canvas-title-group');
       const edit = document.getElementById('at-btn-back-designer');
       const dash = document.getElementById('at-btn-back-dashboard');
-      const cs = (el) => getComputedStyle(el);
       const r = (el) => el.getBoundingClientRect();
       return {
         backButtons: Array.from(head.querySelectorAll('button')).map((b) => b.id),
@@ -131,12 +154,9 @@ test.describe('Active Trip journey band', () => {
         groupLeft: Math.round(r(group).x),
         editVisible: !!(edit.offsetWidth || edit.offsetHeight),
         editText: edit ? edit.textContent.trim() : null,
-        // Title and band stack as one block.
-        groupDirection: cs(group).flexDirection,
         title: (group.querySelector('.at-canvas-title') || {}).textContent,
-        bandInsideGroup: !!group.querySelector('[data-prep-steps]'),
         titleLeft: Math.round(r(group.querySelector('.at-canvas-title')).x),
-        bandLeft: Math.round(r(group.querySelector('[data-prep-steps]')).x),
+        groupHasBand: !!group.querySelector('[data-prep-steps]'),
       };
     });
 
@@ -149,14 +169,12 @@ test.describe('Active Trip journey band', () => {
     // …and in that order, left to right, before the identity block.
     expect(row.dashLeft).toBeLessThan(row.editLeft);
     expect(row.editLeft).toBeLessThan(row.groupLeft);
-    expect(row.groupDirection).toBe('column');
-    expect(row.bandInsideGroup).toBe(true);
     expect(row.title).toBe('Current Trip');
-    // Stacked AND left-aligned: the band sits under the title, not beside it.
-    expect(Math.abs(row.bandLeft - row.titleLeft)).toBeLessThanOrEqual(2);
+    expect(row.groupHasBand).toBe(false);
+    expect(row.titleLeft).toBeGreaterThanOrEqual(row.editLeft);
   });
 
-  test('the roadmap translates like the band does, and keeps the same names', async ({ page }) => {
+  test('the roadmap is translated, and keeps the band’s names', async ({ page }) => {
     // `td_locale` is the key atGetLocale() reads — the Active Trip's own
     // translator resolves through it, so this is the app's real locale seam
     // rather than a hand-set attribute.
@@ -173,62 +191,82 @@ test.describe('Active Trip journey band', () => {
     });
     await page.waitForTimeout(1200);
 
-    const es = await page.evaluate(() => {
-      const read = (sel) => {
-        const el = document.querySelector(sel);
-        return el ? el.textContent.trim() : null;
-      };
-      const bandLabels = Array.from(
-        document.querySelectorAll('.at-canvas-title-group .prep-lbl')).map((n) => n.textContent.trim());
-      const roadLabels = Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
-        .map((n) => n.textContent.trim());
-      return {
-        band: bandLabels,
-        roadmap: roadLabels,
-        roadHooks: Array.from(document.querySelectorAll('.ha-step[data-rm-step] .ha-sl'))
-          .map((n) => n.getAttribute('data-i18n')),
-      };
-    });
-
-    // Each roadmap step carries the band's own i18n key, so the two rows cannot
-    // drift into different words in any locale.
-    expect(es.roadHooks).toEqual([
+    const road = await readRoadmap(page);
+    // Each roadmap step carries the band's own i18n key, so a node can never
+    // fall back to the English literal the template ships.
+    expect(road.hooks).toEqual([
       'designer.steps.prep', 'designer.steps.ontrail', 'designer.steps.wrap',
     ]);
-    expect(es.roadmap).toEqual(es.band.slice(1));
-    // Spanish, not the English literals the template ships.
-    expect(es.roadmap).toEqual(['Informe', 'En Ruta', 'Cierre']);
+    // Spanish, not the English literals.
+    expect(road.labels).toEqual(['Informe', 'En Ruta', 'Cierre']);
   });
 
-  test('starting the trip moves the band to On Trail', async ({ page }) => {
+  test('a trip that has not left is at Brief, and the later phases stay locked', async ({ page }) => {
     await deployTrip(page);
-    expect((await readBand(page)).stage).toBe('brief');
 
-    // Move the trip to 'active' through the app's own confirm state — the same
-    // write the deploy CTA performs — then let the app's own sync run.
+    const road = await readRoadmap(page);
+    const phases = await page.evaluate(() => Array.from(document.querySelectorAll('.ha-step[data-rm-step]')).map((n) => {
+      const sl = n.querySelector('.ha-sl');
+      return {
+        hook: sl ? sl.getAttribute('data-i18n') : null,
+        active: n.classList.contains('active') || n.classList.contains('ha-step--active'),
+        locked: n.classList.contains('locked'),
+      };
+    }));
+
+    // The regression a fixed stage caused: a trip awaiting confirmation claimed
+    // it had departed. The readout must not name a stage the trip has not
+    // reached — Brief is the active phase, the two later ones are locked.
+    expect(phases.map((p) => p.active)).toEqual([true, false, false]);
+    expect(phases.map((p) => p.locked)).toEqual([false, true, true]);
+    expect(road.activeHook).toBe('designer.steps.prep');
+    expect(road.active).toBe('Brief');
+    // The stage the readout is DERIVED from is the deploy CTA's to change (the
+    // AT's confirm-state cache is module-level and only that path writes it), so
+    // this spec stops at the stage the trip is really at instead of faking a
+    // transition the surface cannot observe.
+  });
+
+  test('and the band is still the designer’s — it renders there, beside its title', async ({ page }) => {
+    // The other half of the request: removing it from the Active Trip must not
+    // take it away from the designer, where it is that surface's own stage
+    // readout (the designer has no roadmap to read it from).
+    await deployTrip(page);
+    // 'designing' is the designer's shell mode (ShellMode.VALID_MODES:
+    // 'dashboard' | 'designing' | 'deployed').
     await page.evaluate(() => {
-      try {
-        const raw = localStorage.getItem('td_trip_confirm_state');
-        const cs = raw ? JSON.parse(raw) : {};
-        cs.tripState = 'active';
-        cs.weatherConfirmed = true;
-        cs.packedComplete = true;
-        localStorage.setItem('td_trip_confirm_state', JSON.stringify(cs));
-      } catch (e) { /* no state */ }
-      localStorage.setItem('mission_deployed_at', new Date().toISOString());
-      if (typeof window.globalUpdateTripUI === 'function') {
-        window.globalUpdateTripUI(document.getElementById('shell-canvas'));
-      }
+      if (window.globalShellMode) window.globalShellMode.set('designing');
     });
-    await page.waitForTimeout(1200);
+    await page.waitForSelector('.canvas-head-lead [data-prep-steps]', { timeout: 20_000 });
+    await page.waitForTimeout(600);
 
-    const band = await readBand(page);
-    expect(['ontrail', 'brief']).toContain(band.stage);
-    if (band.stage === 'ontrail') {
-      // The whole point: the band followed the state rather than sitting on a
-      // fixed stage forever.
-      expect(band.current).toBe('On Trail');
-      expect(band.done).toBe(2);
-    }
+    const band = await page.evaluate(() => {
+      const el = document.querySelector('.canvas-head-lead [data-prep-steps]');
+      const lead = el.closest('.canvas-head-lead');
+      const r = (n) => n.getBoundingClientRect();
+      return {
+        inLead: !!document.querySelector('.canvas-head-lead [data-prep-steps]'),
+        // ONE band on the page, and it is the designer's own instance.
+        bands: document.querySelectorAll('[data-prep-steps]').length,
+        bandId: el.getAttribute('id'),
+        stage: el.getAttribute('data-prep-stage'),
+        steps: el.querySelectorAll('.prep-step').length,
+        labels: Array.from(el.querySelectorAll('.prep-lbl')).map((l) => l.textContent.trim()),
+        current: (el.querySelector('.prep-step[aria-current="step"] .prep-lbl') || {}).textContent || null,
+        titleLeft: Math.round(r(lead.querySelector('.canvas-title')).x),
+        bandLeft: Math.round(r(el).x),
+      };
+    });
+
+    expect(band.inLead).toBe(true);
+    expect(band.bands).toBe(1);
+    expect(band.bandId).toBe('td-prep-steps');
+    expect(band.steps).toBe(4);
+    expect(band.labels).toEqual(['Plan', 'Brief', 'On Trail', 'Wrap']);
+    // The designer states a READINESS: an unfinished plan is at Plan, not Brief.
+    expect(['plan', 'brief']).toContain(band.stage);
+    expect(band.current).toBe(band.stage === 'plan' ? 'Plan' : 'Brief');
+    // Stacked under the title, not beside it.
+    expect(Math.abs(band.bandLeft - band.titleLeft)).toBeLessThanOrEqual(2);
   });
 });
