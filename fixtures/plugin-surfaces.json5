@@ -300,6 +300,15 @@
       sidebar: [
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
         { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
+        // Hydration & Nutrition — the meal planner's own rail tab (user
+        // request 2026-10: the sidebar needs the button too, not just the
+        // widget's 🍽️). Dashboard mode mounts the dedicated inspector panel
+        // (`hydration-and-nutrition`, registered in index-shell.html) rather
+        // than the tracker's FullWidget, because the sidebar is the food half
+        // of the question: the plan, this trip's picks, the pantry and the
+        // shopping list. Icon comes from `_ICON_FOR_TAB.hydration-and-nutrition`
+        // in RailMounts.mjs (schema forbids an `icon` key here).
+        { mode: 'dashboard', tab: 'hydration-and-nutrition', label: 'Hydration & Nutrition', priority: 165 },
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'sky', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },

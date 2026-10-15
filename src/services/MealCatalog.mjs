@@ -1,0 +1,330 @@
+/**
+ * MealCatalog.mjs — the BUNDLED meal library (data, no logic).
+ * =============================================================================
+ * A reusable library of trail meals with recipes: what it is, what goes in it,
+ * how to make it, and the two numbers the planner matches against (kcal and dry
+ * grams per serving).
+ *
+ * WHY A CATALOG MODULE AND NOT A FIXTURE
+ * -------------------------------------
+ * `fixtures/*.json5` are read by the SERVER and inlined as window globals
+ * (nutrition-config, plugin-surfaces). A meal library is browser content with no
+ * server round trip, and the precedent for a browser-consumed catalog is a
+ * module: `GearTaxonomy.mjs` holds the taxonomy, `GearKit.mjs` holds SUGGEST.
+ * Same shape, same reason — the data ships with the code that reads it.
+ *
+ * THE SHAPE (one entry per meal)
+ * ------------------------------
+ *   id        stable key. `b_` bundled, `u_` user (the library store prefixes
+ *             user ids so a user meal can never shadow a bundled one).
+ *   slot      breakfast | trail | dinner — WHEN it is eaten, which is what the
+ *             planner allocates kcal to. A slot is a time of day, not a
+ *             temperature: the same slot has a cold and a hot option.
+ *   kind      cold | hot. `cold` needs no fuel and no stove, so it is the only
+ *             honest option on a trip whose pack drops stove + cookware (the
+ *             engine's day-trip policy) — `hot` on such a trip is a NOTE, not a
+ *             recommendation, and the planner says so rather than silently
+ *             contradicting the gear decision.
+ *   kcal      energy per serving (the number the planner matches).
+ *   grams     DRY weight per serving — the number that has to be carried. Wet
+ *             weight is meaningless in a pack.
+ *   temps     the weather bands it actually suits (GearKit temp keys), so a
+ *             freezing morning does not get a cold-soak breakfast suggested for
+ *             it. Empty = any.
+ *   en / es   the meal's own words. Bundled CONTENT is bilingual in the data
+ *             (like the plugin surfaces in fixtures/plugin-surfaces.json5);
+ *             the app's own UI strings live in the flat i18n dict instead.
+ *
+ * These are ORDERS OF MAGNITUDE for planning, not nutrition advice — the
+ * estimate's kcal is the authority and the planner only allocates it. See
+ * MealPlanner.mjs.
+ */
+
+export const MEAL_SLOTS = Object.freeze(['breakfast', 'trail', 'dinner']);
+
+export const MEAL_KINDS = Object.freeze(['cold', 'hot']);
+
+/**
+ * The bundled library. Ordered within each slot cold-first, so a render that
+ * takes the head of the list shows the option that needs nothing.
+ */
+export const BUNDLED_MEALS = Object.freeze([
+  // ── Breakfast ────────────────────────────────────────────────────────
+  {
+    id: 'b_oats_cold',
+    slot: 'breakfast',
+    kind: 'cold',
+    kcal: 520,
+    grams: 110,
+    temps: [],
+    icon: '🥣',
+    tags: ['no-cook', 'high-carb'],
+    en: {
+      name: 'Overnight oats & nut butter',
+      desc: 'Stirred together the night before; eats cold straight from the jar.',
+      ingredients: ['60 g rolled oats', '2 tbsp nut butter', '1 tbsp honey or syrup', '150 ml water', 'Pinch of salt'],
+      steps: ['Mix everything in a jar the night before.', 'Seal and leave out of a cold bag overnight.', 'Eat straight from the jar in the morning.'],
+    },
+    es: {
+      name: 'Avena nocturna y crema de frutos secos',
+      desc: 'Se mezcla la noche antes; se come fría directamente del bote.',
+      ingredients: ['60 g de copos de avena', '2 cdas de crema de frutos secos', '1 cda de miel o sirope', '150 ml de agua', 'Pizca de sal'],
+      steps: ['Mezcla todo en un bote la noche anterior.', 'Cierra y déjala fuera de la bolsa fría toda la noche.', 'Come del bote por la mañana.'],
+    },
+  },
+  {
+    id: 'b_chia_cold',
+    slot: 'breakfast',
+    kind: 'cold',
+    kcal: 380,
+    grams: 70,
+    temps: ['lt0', 'range0_2'],
+    icon: '🥛',
+    tags: ['no-cook', 'cold-morning'],
+    en: {
+      name: 'Chia & coconut pudding',
+      desc: 'The cold-morning one: no heat, and it does not freeze solid in the jar.',
+      ingredients: ['3 tbsp chia seeds', '200 ml coconut milk', '1 tbsp honey', 'Handful of berries'],
+      steps: ['Stir the chia into the coconut milk.', 'Rest 10 minutes, stir again to break the clumps.', 'Top with berries; sweeten to taste.'],
+    },
+    es: {
+      name: 'Pudin de chía y coco',
+      desc: 'El del frío: sin calor y no se congela en el bote.',
+      ingredients: ['3 cdas de semillas de chía', '200 ml de leche de coco', '1 cda de miel', 'Puñado de frutos rojos'],
+      steps: ['Mezcla la chía con la leche de coco.', 'Reposa 10 minutos y vuelve a batir para quitar grumos.', 'Añade los frutos rojos y endulza al gusto.'],
+    },
+  },
+  {
+    id: 'b_oats_hot',
+    slot: 'breakfast',
+    kind: 'hot',
+    kcal: 560,
+    grams: 120,
+    temps: [],
+    icon: '♨️',
+    tags: ['hot', 'one-pot'],
+    en: {
+      name: 'Oat porridge, honey & nuts',
+      desc: 'One pot, ten minutes, and the only breakfast that warms you through.',
+      ingredients: ['70 g oats', '250 ml water', '1 tbsp honey', '30 g nuts or seeds', 'Pinch of salt'],
+      steps: ['Bring the water to a boil, add the oats.', 'Simmer 8-10 minutes, stirring.', 'Sweeten and top with nuts.'],
+    },
+    es: {
+      name: 'Gachas de avena con miel y frutos secos',
+      desc: 'Una olla, diez minutos, y el único desayuno que te calienta de verdad.',
+      ingredients: ['70 g de avena', '250 ml de agua', '1 cda de miel', '30 g de frutos secos o semillas', 'Pizca de sal'],
+      steps: ['Hierve el agua y añade la avena.', 'Cocina 8-10 minutos removiendo.', 'Endulza y añade los frutos secos.'],
+    },
+  },
+  {
+    id: 'b_noodle_hot',
+    slot: 'breakfast',
+    kind: 'hot',
+    kcal: 610,
+    grams: 130,
+    temps: [],
+    icon: '🍜',
+    tags: ['hot', 'one-pot', 'high-carb'],
+    en: {
+      name: 'Noodle soup, miso style',
+      desc: 'Hot, salty, and it is really soup once the noodles are in.',
+      ingredients: ['80 g noodles', '1 tbsp miso or bouillon paste', '300 ml water', '1 tsp oil', 'Garlic / ginger to taste'],
+      steps: ['Boil the water with the bouillon paste.', 'Add the noodles; cook to the packet time.', 'Take off the heat, stir the miso in, add the oil.'],
+    },
+    es: {
+      name: 'Sopa de fideos al estilo miso',
+      desc: 'Caliente, salada, y es sopa de verdad cuando cede los fideos.',
+      ingredients: ['80 g de fideos', '1 cda de pasta de miso o consomé', '300 ml de agua', '1 cdta de aceite', 'Ajo o jengibre al gusto'],
+      steps: ['Hierve el agua con la pasta.', 'Añade los fideos y cuece según el paquete.', 'Retira del fuego, mezcla el miso y añade el aceite.'],
+    },
+  },
+
+  // ── Trail (eaten on the move, no cook) ───────────────────────────────
+  {
+    id: 't_bites_cold',
+    slot: 'trail',
+    kind: 'cold',
+    kcal: 240,
+    grams: 60,
+    temps: [],
+    icon: '🍪',
+    tags: ['no-cook', 'quick-energy'],
+    en: {
+      name: 'Date & nut energy bites',
+      desc: 'The trail snack that is also a meal. Roll them the night before.',
+      ingredients: ['100 g dates', '60 g nuts or seeds', '2 tbsp tahini or nut butter', '1 tbsp cocoa or cinnamon'],
+      steps: ['Chop or blitz the dates to a paste.', 'Mix everything and rest 10 minutes.', 'Roll into balls; keep cold or they go soft.'],
+    },
+    es: {
+      name: 'Bolas de dátil y frutos secos',
+      desc: 'La tentación del monte que además es comida. Enrúllalas la noche antes.',
+      ingredients: ['100 g de dátiles', '60 g de frutos secos o semillas', '2 cdas de tahini o crema de frutos secos', '1 cda de cacao o canela'],
+      steps: ['Trocea o tritura los dátiles hasta hacer una pasta.', 'Mezcla todo y reposa 10 minutos.', 'Forma bolas; mantenlas frías o se ablandan.'],
+    },
+  },
+  {
+    id: 't_wrap_cold',
+    slot: 'trail',
+    kind: 'cold',
+    kcal: 430,
+    grams: 90,
+    temps: [],
+    icon: '🌯',
+    tags: ['no-cook', 'one-hand'],
+    en: {
+      name: 'Tortilla wrap, nut butter & honey',
+      desc: 'One hand, no utensils, and it survives being squashed in a pack.',
+      ingredients: ['2 tortillas', '2 tbsp nut butter', '1 tbsp honey', 'Sliced banana or apple', 'Pinch of salt'],
+      steps: ['Spread, drizzle, layer, roll.', 'Wrap in paper if you have it.', 'Eat before it gets soggy.'],
+    },
+    es: {
+      name: 'Wrap de tortilla, crema de frutos secos y miel',
+      desc: 'Con una mano, sin cubiertos, y aguanta aplastado en la mochila.',
+      ingredients: ['2 tortillas', '2 cdas de crema de frutos secos', '1 cda de miel', 'Plátano o manzana en rodajas', 'Pizca de sal'],
+      steps: ['Unta, agrega, superpone y enrolla.', 'Envuélvelo en papel si tienes.', 'Cómelo antes de que se empape.'],
+    },
+  },
+  {
+    id: 't_ricecake_cold',
+    slot: 'trail',
+    kind: 'cold',
+    kcal: 260,
+    grams: 45,
+    temps: [],
+    icon: '🍘',
+    tags: ['no-cook', 'ultra'],
+    en: {
+      name: 'Rice cakes & honey',
+      desc: 'The 45 g option when the weight budget is the constraint, not appetite.',
+      ingredients: ['4 rice cakes', '2 tbsp honey or jam', 'Pinch of salt'],
+      steps: ['Carry them in a small bag so they do not crush.', 'Eat with water; the salt helps.'],
+    },
+    es: {
+      name: 'Galletas de arroz con miel',
+      desc: 'La opción de 45 g cuando el peso es la restricción y no el apetito.',
+      ingredients: ['4 galletas de arroz', '2 cdas de miel o mermelada', 'Pizca de sal'],
+      steps: ['Llévalas en una bolsita para que no se rompan.', 'Come con agua; la sal ayuda.'],
+    },
+  },
+  {
+    id: 't_trailmix_cold',
+    slot: 'trail',
+    kind: 'cold',
+    kcal: 300,
+    grams: 55,
+    temps: [],
+    icon: '🥜',
+    tags: ['no-cook', 'quick-energy'],
+    en: {
+      name: 'Trail mix & jerky',
+      desc: 'Not glamorous and reliably eaten when nothing else is.',
+      ingredients: ['80 g trail mix', '40 g jerky', 'Raisins or dried fruit'],
+      steps: ['Portion into two bags so you do not eat it all at once.', 'Keep the jerky out of the hot bag.'],
+    },
+    es: {
+      name: 'Frutos secos y cecina',
+      desc: 'Nada glamuroso y que se come siempre cuando no hay nada más.',
+      ingredients: ['80 g de mezcla de frutos secos', '40 g de cecina', 'Pasas o fruta seca'],
+      steps: ['Reparte en dos bolsas para no comértelo todo de golpe.', 'Saca la cecina de la bolsa caliente.'],
+    },
+  },
+
+  // ── Dinner ──────────────────────────────────────────────────────────
+  {
+    id: 'd_curry_hot',
+    slot: 'dinner',
+    kind: 'hot',
+    kcal: 700,
+    grams: 150,
+    temps: [],
+    icon: '🍛',
+    tags: ['hot', 'freeze-dried'],
+    en: {
+      name: 'Freeze-dried curry & rice',
+      desc: 'Hot water, wait, eat. The highest kcal-per-gram of anything here.',
+      ingredients: ['1 pouch freeze-dried curry', '60 g rice', '250 ml water'],
+      steps: ['Add the rice and water to the pouch.', 'Wait the time on the pouch — do not shortcut it.', 'Stir, rest 5 minutes, eat hot.'],
+    },
+    es: {
+      name: 'Curry liofilizado con arroz',
+      desc: 'Agua caliente, esperar, comer. El de más kcal por gramo de esta lista.',
+      ingredients: ['1 sobre de curry liofilizado', '60 g de arroz', '250 ml de agua'],
+      steps: ['Añade el arroz y el agua al sobre.', 'Espera el tiempo del sobre: no lo apures.', 'Remueve, reposa 5 minutos y come caliente.'],
+    },
+  },
+  {
+    id: 'd_pasta_hot',
+    slot: 'dinner',
+    kind: 'hot',
+    kcal: 680,
+    grams: 160,
+    temps: [],
+    icon: '🍝',
+    tags: ['hot', 'one-pot', 'high-carb'],
+    en: {
+      name: 'Pasta, olive oil & tomato',
+      desc: 'Boil water, cook pasta, pour oil over it. One pot if you are careful.',
+      ingredients: ['100 g pasta', '2 tbsp olive oil', '1 tbsp tomato paste', 'Salt, pepper, hard cheese'],
+      steps: ['Boil the pasta in the water you will use to drink the rest of.', 'Drain; stir through oil, tomato paste and seasoning.', 'Top with cheese if you packed some.'],
+    },
+    es: {
+      name: 'Pasta con aceite de oliva y tomate',
+      desc: 'Hierve agua, cuece la pasta, echa aceite. Una olla si tienes cuidado.',
+      ingredients: ['100 g de pasta', '2 cdas de aceite de oliva', '1 cda de pasta de tomate', 'Sal, pimienta, queso curado'],
+      steps: ['Cuece la pasta en el agua que luego beberás.', 'Escurre y mezcla con aceite, tomate y sazón.', 'Añade queso si llevaste.'],
+    },
+  },
+  {
+    id: 'd_tortellini_cold',
+    slot: 'dinner',
+    kind: 'cold',
+    kcal: 640,
+    grams: 170,
+    temps: ['range15_18', 'range18_24'],
+    icon: '🥗',
+    tags: ['cold-soak', 'warm-day'],
+    en: {
+      name: 'Cold-soak tortellini & olive oil',
+      desc: 'No boil: soak the pasta in cold water, drain, dress it. The one-pot hot-weather dinner.',
+      ingredients: ['120 g tortellini or gnocchi', '3 tbsp olive oil', 'Vinegar or lemon', 'Salt, pepper, dried herbs'],
+      steps: ['Cover the pasta with cold water and leave 20-30 minutes.', 'Drain and shake dry.', 'Toss with oil, vinegar and seasoning.'],
+    },
+    es: {
+      name: 'Tortellini en frío con aceite de oliva',
+      desc: 'Sin hervor: deja la pasta en agua fría, escurre y aliña. La cena de una olla para el calor.',
+      ingredients: ['120 g de tortellini o ñoquis', '3 cdas de aceite de oliva', 'Vinagre o limón', 'Sal, pimienta, hierbas secas'],
+      steps: ['Cubre la pasta con agua fría y deja 20-30 minutos.', 'Escurre y sacude bien.', 'Mezcla con aceite, vinagre y sazón.'],
+    },
+  },
+  {
+    id: 'd_couscous_cold',
+    slot: 'dinner',
+    kind: 'cold',
+    kcal: 520,
+    grams: 140,
+    temps: ['range18_24', 'range24_32'],
+    icon: '🥣',
+    tags: ['cold-soak', 'warm-day', 'no-cook'],
+    en: {
+      name: 'Cold-soak couscous & tuna',
+      desc: 'Couscous does not need heat at all — it only needs water and ten minutes.',
+      ingredients: ['80 g couscous', '1 tin tuna in olive oil', '1 tbsp olive oil', 'Lemon, salt, pepper'],
+      steps: ['Cover the couscous with cold water, 1:1 by volume.', 'Wait 10 minutes, fluff with a fork.', 'Stir through the tuna and oil; season.'],
+    },
+    es: {
+      name: 'Cuscús en frío con atún',
+      desc: 'El cuscús no necesita calor: solo agua y diez minutos.',
+      ingredients: ['80 g de cuscús', '1 lata de atún en aceite de oliva', '1 cda de aceite de oliva', 'Limón, sal, pimienta'],
+      steps: ['Cubre el cuscús con agua fría, 1:1 en volumen.', 'Espera 10 minutos y airea con un tenedor.', 'Mezcla con el atún y el aceite; sazona.'],
+    },
+  },
+]);
+
+/** One bundled entry by id, or null. */
+export function bundledMeal(id) {
+  const key = String(id == null ? '' : id);
+  for (let i = 0; i < BUNDLED_MEALS.length; i++) {
+    if (BUNDLED_MEALS[i].id === key) return BUNDLED_MEALS[i];
+  }
+  return null;
+}

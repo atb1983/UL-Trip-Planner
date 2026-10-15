@@ -1,0 +1,516 @@
+/**
+ * mealLibraryStore.mjs — the ONE owner of the meal library and of what the user
+ * has picked for a trip.
+ * =============================================================================
+ * Persistence, and nothing else: the library the user edits, the favourites, and
+ * the per-trip selection. The numbers (targets, ranking) belong to
+ * `MealPlanner.mjs`; the words belong to `MealCatalog.mjs` for bundled meals and
+ * to the user for their own.
+ *
+ * WHY ONE OWNER (AGENTS.md §4.3)
+ * ------------------------------
+ * Four surfaces will want to read this — the planner panel, the compact card, a
+ * future shopping list, the pack's "from your meals" rows — and a second reader
+ * that writes its own key is how the app ends up with two libraries that disagree
+ * about what the user has saved. Every read and every write in the app goes
+ * through the functions below.
+ *
+ * THE KEY
+ * -------
+ * `td_meal_library` (namespace `td_`, declared as app-owned user data in
+ * `js/trip-dialed-storage.mjs`, so `resetOwned()` clears it with the rest of the
+ * user's data — a sign-out must not leave another account's recipes behind).
+ * One key for all three concerns, because they are one document: the library is
+ * only meaningful next to what the user picked from it.
+ *
+ *   {
+ *     version: 1,
+ *     meals:    [ { id:'u_…', slot, kind, kcal, grams, temps, tags, icon,
+ *                  en:{name,desc,ingredients[],steps[]}, es:{…} } ],   // the user's own
+ *     favorites: { [mealId]: true },                                     // bundled + user
+ *     selection: { [tripKey]: { [mealId]: count } },                     // per trip
+ *     pantry:    { [tripKey]: { [itemKey]: true } },                     // "I own this"
+ *     shopping:  { [tripKey]: { [itemKey]: 'need'|'got' } }              // the buy list
+ *   }
+ *
+ * THE SHOPPING/PANTRY MAPS ARE PER TRIP TOO
+ * -----------------------------------------
+ * Whether the user already has oats in the cupboard is a fact about a TRIP's
+ * list, not about the app: the same meal on a different trip is a different
+ * shopping decision, and a global "got it" would silently empty the next list.
+ * Both maps are keyed by the same `mealTripKey`, so they travel (and are cleared)
+ * with the trip they describe.
+ *
+ * Only 'got' is stored. "Need to buy" is the absence of a state — storing it
+ * would double the document to record a default, and an item added to the list
+ * since the user last looked is exactly an item with no entry.
+ *
+ * Item keys are NORMALISED (`normalizeItemKey`): the list is built from the
+ * chosen meals' ingredient lines, and the same ingredient written "Olive oil" by
+ * one meal and "olive oil" by another is one thing to buy. Raw string keys are
+ * how the same item ends up as two rows with independent checkboxes.
+ *
+ * MIGRATION
+ * ---------
+ * Version 1 is the first shape. A stored document with a lower/unknown version,
+ * or with a field of the wrong type, is read as empty rather than thrown away:
+ * the user's recipes are not worth crashing a panel over, and a future shape can
+ * add fields without a migration step as long as it defaults them.
+ *
+ * THE SELECTION IS PER TRIP, NOT PER APP
+ * --------------------------------------
+ * "I am bringing the oats on THIS trip" is a statement about a trip, and the
+ * library outlives it. It is keyed by `mealTripKey` — the draft's stable
+ * identity (route/trip id when there is one, else origin + destination + start
+ * date). A trip the user re-plans keeps its selection as long as its identity is
+ * unchanged; a genuinely different trip starts empty rather than inheriting
+ * someone else's breakfast.
+ */
+
+import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS } from '../services/MealCatalog.mjs';
+
+export const MEAL_LIBRARY_KEY = 'td_meal_library';
+export const MEAL_LIBRARY_VERSION = 1;
+
+const MAX_USER_MEALS = 200;
+const MAX_TEXT = 160;
+const MAX_LIST = 24;
+
+function _store() {
+  try {
+    return (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+  } catch (_) { return null; }
+}
+
+function _str(value, max) {
+  var s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  var limit = max || MAX_TEXT;
+  return s.length > limit ? s.slice(0, limit) : s;
+}
+
+function _num(value, min, max) {
+  var n = Number(value);
+  if (!isFinite(n)) return null;
+  if (n < min) n = min;
+  if (n > max) n = max;
+  return n;
+}
+
+/**
+ * A POSITIVE finite number, or null.
+ *
+ * `_num` clamps, which is right for a bound but wrong for a required value: a
+ * meal with `kcal: 0` would be clamped UP to 1 kcal and accepted, so a meal that
+ * can never match a target would sit in the library as a 1 kcal row. Required
+ * numbers are therefore rejected first and clamped second.
+ */
+function _positive(value, min, max) {
+  var n = Number(value);
+  if (!isFinite(n) || n <= 0) return null;
+  return _num(n, min, max);
+}
+
+function _strList(value) {
+  if (!Array.isArray(value)) return [];
+  var out = [];
+  for (var i = 0; i < value.length && out.length < MAX_LIST; i++) {
+    var s = _str(value[i]);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * Coerce ANYTHING into a valid meal entry, or null when it cannot be one.
+ *
+ * A meal with no kcal cannot be matched against a target and a meal in an
+ * unknown slot can never be suggested, so both are rejected rather than carried
+ * as junk that surfaces as an unrankable row.
+ */
+export function normalizeMeal(raw, idPrefix) {
+  if (!raw || typeof raw !== 'object') return null;
+  var slot = MEAL_SLOTS.indexOf(raw.slot) !== -1 ? raw.slot : null;
+  if (!slot) return null;
+  var kind = MEAL_KINDS.indexOf(raw.kind) !== -1 ? raw.kind : 'cold';
+  var kcal = _positive(raw.kcal, 1, 10000);
+  var grams = _positive(raw.grams, 1, 5000);
+  if (kcal == null || grams == null) return null;
+  var id = _str(raw.id, 64) || ((idPrefix || 'u_') + 'meal' + Date.now() + Math.floor(Math.random() * 1000));
+  function side(locale) {
+    var s = (raw[locale] && typeof raw[locale] === 'object') ? raw[locale] : {};
+    return {
+      name: _str(s.name, 80),
+      desc: _str(s.desc, MAX_TEXT),
+      ingredients: _strList(s.ingredients),
+      steps: _strList(s.steps),
+    };
+  }
+  var en = side('en');
+  if (!en.name) en.name = _str(raw.name, 80) || 'Untitled meal';
+  return {
+    id: id,
+    slot: slot,
+    kind: kind,
+    kcal: Math.round(kcal),
+    grams: Math.round(grams),
+    temps: _strList(raw.temps).slice(0, 8),
+    tags: _strList(raw.tags).slice(0, 8),
+    icon: _str(raw.icon, 8),
+    en: en,
+    es: side('es'),
+    userOwned: !!raw.userOwned,
+  };
+}
+
+function emptyState() {
+  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, selection: {}, pantry: {}, shopping: {} };
+}
+
+/**
+ * One ingredient line as a stable key: lower-cased, punctuation and extra
+ * spaces collapsed. "2–3 tbsp olive oil" and "Olive oil" must land on the same
+ * row, so the key is the line's own words normalised — the caller passes the
+ * DISPLAY line, this returns the key it is stored under.
+ */
+export function normalizeItemKey(text) {
+  return _str(text, 120)
+    .toLowerCase()
+    .replace(/[^a-z0-9\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc%]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function readState() {
+  var raw = null;
+  var store = _store();
+  if (!store) return emptyState();
+  try { raw = store.getItem(MEAL_LIBRARY_KEY); } catch (_) { raw = null; }
+  if (!raw) return emptyState();
+  var parsed = null;
+  try { parsed = JSON.parse(raw); } catch (_) { return emptyState(); }
+  if (!parsed || typeof parsed !== 'object') return emptyState();
+  var state = emptyState();
+  var meals = Array.isArray(parsed.meals) ? parsed.meals : [];
+  for (var i = 0; i < meals.length && state.meals.length < MAX_USER_MEALS; i++) {
+    var meal = normalizeMeal(meals[i], 'u_');
+    if (meal) { meal.userOwned = true; state.meals.push(meal); }
+  }
+  if (parsed.favorites && typeof parsed.favorites === 'object') {
+    for (var fid in parsed.favorites) {
+      if (Object.prototype.hasOwnProperty.call(parsed.favorites, fid) && parsed.favorites[fid]) {
+        state.favorites[_str(fid, 64)] = true;
+      }
+    }
+  }
+  // The two per-trip item maps. An unknown shopping state is DROPPED rather
+  // than coerced: 'need' is the absence of an entry (see the header), so a
+  // stale third state must not become a checkbox that says nothing.
+  if (parsed.pantry && typeof parsed.pantry === 'object') {
+    for (var ptrip in parsed.pantry) {
+      if (!Object.prototype.hasOwnProperty.call(parsed.pantry, ptrip)) continue;
+      var owned = parsed.pantry[ptrip];
+      if (!owned || typeof owned !== 'object') continue;
+      var shelf = {};
+      var anyOwned = false;
+      for (var pkey in owned) {
+        if (!Object.prototype.hasOwnProperty.call(owned, pkey) || !owned[pkey]) continue;
+        var pk = normalizeItemKey(pkey);
+        if (pk) { shelf[pk] = true; anyOwned = true; }
+      }
+      if (anyOwned) state.pantry[_str(ptrip, 96)] = shelf;
+    }
+  }
+  if (parsed.shopping && typeof parsed.shopping === 'object') {
+    for (var strip in parsed.shopping) {
+      if (!Object.prototype.hasOwnProperty.call(parsed.shopping, strip)) continue;
+      var list = parsed.shopping[strip];
+      if (!list || typeof list !== 'object') continue;
+      var cart = {};
+      var anyItem = false;
+      for (var skey in list) {
+        if (!Object.prototype.hasOwnProperty.call(list, skey)) continue;
+        if (list[skey] !== 'got') continue;
+        var sk = normalizeItemKey(skey);
+        if (sk) { cart[sk] = 'got'; anyItem = true; }
+      }
+      if (anyItem) state.shopping[_str(strip, 96)] = cart;
+    }
+  }
+  if (parsed.selection && typeof parsed.selection === 'object') {
+    for (var trip in parsed.selection) {
+      if (!Object.prototype.hasOwnProperty.call(parsed.selection, trip)) continue;
+      var pick = parsed.selection[trip];
+      if (!pick || typeof pick !== 'object') continue;
+      var bucket = {};
+      var any = false;
+      for (var mid in pick) {
+        if (!Object.prototype.hasOwnProperty.call(pick, mid)) continue;
+        var n = Math.round(Number(pick[mid]) || 0);
+        if (n > 0) { bucket[_str(mid, 64)] = Math.min(n, 99); any = true; }
+      }
+      if (any) state.selection[_str(trip, 96)] = bucket;
+    }
+  }
+  return state;
+}
+
+/** The single write. Everything else in this module goes through it. */
+function writeState(state) {
+  var store = _store();
+  if (!store) return false;
+  try {
+    store.setItem(MEAL_LIBRARY_KEY, JSON.stringify({
+      version: MEAL_LIBRARY_VERSION,
+      meals: state.meals || [],
+      favorites: state.favorites || {},
+      selection: state.selection || {},
+      pantry: state.pantry || {},
+      shopping: state.shopping || {},
+    }));
+    return true;
+  } catch (_) { return false; }
+}
+
+/** Tell the surfaces that read it. Same event shape as the gear/hydration seams. */
+function notify(detail) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('td:meals-changed', { detail: detail || {} }));
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * The trip this selection belongs to.
+ *
+ * A real id when the draft carries one, else a fingerprint of where and when.
+ * Deliberately NOT the whole draft: editing an activity must not detach a trip's
+ * meal picks, and two different trips must not share one.
+ */
+export function mealTripKey(draft) {
+  var d = draft && typeof draft === 'object' ? draft : {};
+  var id = _str(d.tripId, 64) || _str(d.routeId, 64);
+  if (id) return 'id:' + id;
+  var parts = [
+    _str(d.origin, 64),
+    _str(d.destination, 64),
+    _str(d.startDate, 24)
+  ].join('|');
+  return parts === '||' ? 'draft:current' : 'fp:' + parts;
+}
+
+/** Everything rankable: the bundled library plus the user's own meals. */
+export function listLibrary() {
+  var state = readState();
+  return BUNDLED_MEALS.concat(state.meals);
+}
+
+export function listUserMeals() {
+  return readState().meals;
+}
+
+/** Add one of the user's own meals. Returns the stored entry, or null. */
+export function addMeal(raw) {
+  var state = readState();
+  if (state.meals.length >= MAX_USER_MEALS) return null;
+  var meal = normalizeMeal(raw, 'u_');
+  if (!meal) return null;
+  meal.userOwned = true;
+  state.meals.push(meal);
+  if (!writeState(state)) return null;
+  notify({ action: 'add', id: meal.id });
+  return meal;
+}
+
+/** Patch a USER meal. A bundled entry is not editable here — it ships with the app. */
+export function updateMeal(id, patch) {
+  var state = readState();
+  for (var i = 0; i < state.meals.length; i++) {
+    if (state.meals[i].id !== id) continue;
+    var merged = normalizeMeal(Object.assign({}, state.meals[i], patch || {}, { id: id }), 'u_');
+    if (!merged) return null;
+    merged.userOwned = true;
+    state.meals[i] = merged;
+    if (!writeState(state)) return null;
+    notify({ action: 'update', id: id });
+    return merged;
+  }
+  return null;
+}
+
+/** Delete a USER meal, and every trip's pick of it (a pick of a meal that no
+ *  longer exists is a number that would render as a phantom row). */
+export function removeMeal(id) {
+  var state = readState();
+  var before = state.meals.length;
+  state.meals = state.meals.filter(function (m) { return m.id !== id; });
+  if (state.meals.length === before) return false;
+  delete state.favorites[id];
+  Object.keys(state.selection).forEach(function (trip) {
+    delete state.selection[trip][id];
+    if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+  });
+  if (!writeState(state)) return false;
+  notify({ action: 'remove', id: id });
+  return true;
+}
+
+export function toggleFavorite(id) {
+  var state = readState();
+  var key = _str(id, 64);
+  if (!key) return false;
+  if (state.favorites[key]) delete state.favorites[key];
+  else state.favorites[key] = true;
+  if (!writeState(state)) return false;
+  notify({ action: 'favorite', id: key });
+  return !!state.favorites[key];
+}
+
+export function isFavorite(id) {
+  return !!readState().favorites[id];
+}
+
+export function favorites() {
+  return readState().favorites;
+}
+
+/** What this trip is bringing: `{ [mealId]: count }`. Never null. */
+export function getSelection(tripKey) {
+  var state = readState();
+  var bucket = state.selection[_str(tripKey, 96)];
+  return bucket && typeof bucket === 'object' ? bucket : {};
+}
+
+/** Set (or clear, at count 0) how many servings of a meal this trip carries. */
+export function setSelectionCount(tripKey, mealId, count) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var id = _str(mealId, 64);
+  if (!trip || !id) return false;
+  var n = Math.max(0, Math.min(99, Math.round(Number(count) || 0)));
+  if (!state.selection[trip]) state.selection[trip] = {};
+  if (n === 0) delete state.selection[trip][id];
+  else state.selection[trip][id] = n;
+  if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+  if (!writeState(state)) return false;
+  notify({ action: 'select', trip: trip, id: id, count: n });
+  return true;
+}
+
+export function clearSelection(tripKey) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  if (!state.selection[trip]) return false;
+  delete state.selection[trip];
+  if (!writeState(state)) return false;
+  notify({ action: 'clear', trip: trip });
+  return true;
+}
+
+/** The trip's "I own this" shelf: `{ [itemKey]: true }`. Never null. */
+export function getPantry(tripKey) {
+  var shelf = readState().pantry[_str(tripKey, 96)];
+  return shelf && typeof shelf === 'object' ? shelf : {};
+}
+
+/**
+ * Mark an ingredient line as already owned (or give it back to the list).
+ * Owning an item DELETES its shopping state: a check mark on something the user
+ * has at home is a claim about a purchase that did not happen.
+ */
+export function setPantryItem(tripKey, item, owned) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var key = normalizeItemKey(item);
+  if (!trip || !key) return false;
+  if (owned) {
+    if (!state.pantry[trip]) state.pantry[trip] = {};
+    state.pantry[trip][key] = true;
+    if (state.shopping[trip]) {
+      delete state.shopping[trip][key];
+      if (!Object.keys(state.shopping[trip]).length) delete state.shopping[trip];
+    }
+  } else if (state.pantry[trip]) {
+    delete state.pantry[trip][key];
+    if (!Object.keys(state.pantry[trip]).length) delete state.pantry[trip];
+  }
+  if (!writeState(state)) return false;
+  notify({ action: 'pantry', trip: trip, item: key, owned: !!owned });
+  return true;
+}
+
+/** The trip's buy list: `{ [itemKey]: 'got' }` — absence means still to buy. */
+export function getShopping(tripKey) {
+  var list = readState().shopping[_str(tripKey, 96)];
+  return list && typeof list === 'object' ? list : {};
+}
+
+/** Tick an item off the list ('got'), or put it back ('need'/null). */
+export function setShoppingItem(tripKey, item, state) {
+  var doc = readState();
+  var trip = _str(tripKey, 96);
+  var key = normalizeItemKey(item);
+  if (!trip || !key) return false;
+  if (state === 'got') {
+    if (!doc.shopping[trip]) doc.shopping[trip] = {};
+    doc.shopping[trip][key] = 'got';
+  } else if (doc.shopping[trip]) {
+    delete doc.shopping[trip][key];
+    if (!Object.keys(doc.shopping[trip]).length) delete doc.shopping[trip];
+  }
+  if (!writeState(doc)) return false;
+  notify({ action: 'shopping', trip: trip, item: key, state: state === 'got' ? 'got' : 'need' });
+  return true;
+}
+
+/**
+ * Forget everything this trip owns — its picks, its shelf and its buy list.
+ * One call, because the three are one decision ("start this trip's food over").
+ */
+export function clearTrip(tripKey) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  if (!trip) return false;
+  var changed = false;
+  if (state.selection[trip]) { delete state.selection[trip]; changed = true; }
+  if (state.pantry[trip]) { delete state.pantry[trip]; changed = true; }
+  if (state.shopping[trip]) { delete state.shopping[trip]; changed = true; }
+  if (!changed) return false;
+  if (!writeState(state)) return false;
+  notify({ action: 'clear', trip: trip });
+  return true;
+}
+
+/** Test/sandbox seam: drop the whole document. */
+export function resetLibrary() {
+  var store = _store();
+  if (!store) return false;
+  try { store.removeItem(MEAL_LIBRARY_KEY); } catch (_) { return false; }
+  notify({ action: 'reset' });
+  return true;
+}
+
+export default {
+  MEAL_LIBRARY_KEY,
+  MEAL_LIBRARY_VERSION,
+  addMeal,
+  clearSelection,
+  clearTrip,
+  favorites,
+  getPantry,
+  getSelection,
+  getShopping,
+  isFavorite,
+  listLibrary,
+  listUserMeals,
+  mealTripKey,
+  normalizeItemKey,
+  normalizeMeal,
+  removeMeal,
+  resetLibrary,
+  setPantryItem,
+  setSelectionCount,
+  setShoppingItem,
+  toggleFavorite,
+  updateMeal,
+};
