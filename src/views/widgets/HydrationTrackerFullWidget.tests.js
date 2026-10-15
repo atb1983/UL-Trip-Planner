@@ -96,8 +96,8 @@ function assert(condition, message) {
   else { failed++; console.error('FAIL: ' + message); }
 }
 
-// A symbol the service EXPORTS is not a symbol the widget HAS: the widget only
-// gets what its import statement names, so a use without an import is a
+// A symbol the service EXPORTS is not a symbol the module HAS: it only gets
+// what its import statement names, so a use without an import is a
 // ReferenceError at mount time and nowhere else. Asserted up front, and named,
 // so the failure says which constant is missing instead of surfacing as a raw
 // stack from whichever mount runs first.
@@ -106,11 +106,19 @@ function assert(condition, message) {
     path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8')
     .match(/export\s+\{([^}]*)\}/)[1]
     .split(',').map((n) => n.trim()).filter(Boolean);
-  const body = widgetSource.replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/g, '');
+  // Comments are PROSE about these symbols ("`rows` is the caller's own
+  // deriveHydrationRows(result, t) output"), and prose is not a use — so they
+  // come out before the scan. Block comments and whole-line `//` comments only:
+  // a trailing-comment strip would have to guess at regex literals
+  // (`/^https?:\/\//i`), and a false positive here is a wrong failure.
+  const codeOnly = (src) => src
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const body = codeOnly(widgetSource.replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/g, ''));
   const unimported = serviceExports.filter((n) =>
     scenarioImported.indexOf(n) === -1 && new RegExp('\\b' + n + '\\b').test(body));
   assert(unimported.length === 0,
-    'every HydrationScenario symbol the widget uses is in its import list' +
+    'HydrationTrackerFullWidget.mjs: every HydrationScenario symbol it uses is in its import list' +
     (unimported.length ? ' (used but not imported: ' + unimported.join(', ') + ')' : ''));
 })();
 
@@ -608,6 +616,23 @@ function assert(condition, message) {
     'auto mode: an unpacked (false) derived row does NOT trigger the hand-over');
   assert(tripUnpackedLs.html.indexOf('>AUTO<') !== -1,
     'auto mode: chip stays AUTO with an unpacked derived row');
+
+  // The PET rows are derived from the trip's PARTY, so leaving the dog at home
+  // makes them stale exactly as a changed water figure does — and they must
+  // leave the checklist with it (user report: a solo trip's Gear Pack still
+  // listed "Pet Water 0.3L" and "Pet Food 0.06kg" for a dog at home). An
+  // UNPACKED stale row is AUTO-owned, so AUTO prunes it; a PACKED one is the
+  // user's tick and survives to be resolved by hand, like any other.
+  const petStaleLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({
+    'Pet Water 0.3L': false, 'Pet Food 0.06kg': false,
+  }) } });
+  const petStaleChecklist = JSON.parse(petStaleLs.store['td_gear_checklist']);
+  assert(Object.keys(petStaleChecklist).filter((k) => /^Pet (Water|Food)/.test(k)).length === 0,
+    'unpacked Pet Water / Pet Food rows are pruned once the plan no longer derives them (got '
+    + JSON.stringify(Object.keys(petStaleChecklist)) + ')');
+  const petPackedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Pet Water 0.3L': true }) } });
+  assert(JSON.parse(petPackedLs.store['td_gear_checklist'])['Pet Water 0.3L'] === true,
+    'a PACKED pet row survives the prune — the user owns that tick');
 
   // MANUAL: no auto-write; the strip shows adjust steppers + an Add CTA, and
   // the checklist stays untouched until the user taps Add.

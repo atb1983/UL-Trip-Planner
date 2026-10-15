@@ -1166,12 +1166,78 @@ function _ghostRow(name, entry) {
     return true;
   }
 
+  // The PETS on this trip, as member ids.
+  //
+  // The Companion gate and the estimate answer the same question ("is the dog
+  // coming?") from the same two inputs: the crew roster and `draft.crew` — the
+  // Trip Designer's per-trip id CSV, which the Briefing crew cell, the Trip
+  // Dialer companion card and the Trip Summary chip already honour. Reading
+  // only the roster is what put a Companion block, and a "pack the dog's bowl"
+  // recommendation, into the pack of a solo trip whose owner had left the dog
+  // at home (user report) while the estimate had already excluded it.
+  //
+  // Read HERE rather than imported from the scenario service
+  // (`resolveTripParticipants`, which owns the same rule for the numbers) on
+  // purpose: this module has no imports, and every harness and gate that loads
+  // it — GearPackCore.tests, the widget suites, audit-gear-parity,
+  // audit-gear-vocab-drift — evaluates it as a STRIPPED source with only the
+  // GearKit / GearTaxonomy bridges present. A hard import throws there, and
+  // because this call sits inside a try/catch it would fail QUIETLY as "no
+  // pet", silently dropping Companion gear from those sweeps instead of
+  // failing loudly. Both readers are pinned to the same behaviour by tests on
+  // both sides (GearPackWidget.tests: "pet on the roster but not in the trip
+  // crew → Companion hidden"; HydrationScenario.tests: the same roster + draft).
+  //
+  // No `crew` statement → the whole roster, which is the app's historical
+  // answer; `crew === 'solo'` → nobody (a trip MODE, not a member id).
+  function _tripPartyPetIds(draft) {
+    var crew = '';
+    try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
+    if (crew.toLowerCase() === 'solo') return [];
+    var ids = null;
+    if (crew) {
+      ids = crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+    }
+    var out = [];
+    var raw = null;
+    try { raw = window.localStorage && window.localStorage.getItem('crew_partners_list'); } catch (_) { raw = null; }
+    var partners = null;
+    try { partners = raw ? JSON.parse(raw) : null; } catch (_) { partners = null; }
+    if (!Array.isArray(partners)) return out;
+    for (var i = 0; i < partners.length; i++) {
+      var p = partners[i];
+      if (!p || typeof p !== 'object') continue;
+      if (p.isActive === false) continue;
+      var id = String(p.memberId || p.name || '');
+      if (!id) continue;
+      if (ids && ids.indexOf(id) === -1) continue;
+      out.push(id);
+    }
+    return out;
+  }
+
   function _hasCompanionPet(draft) {
     try {
-      if (draft) {
-        if (draft.dogComing === true || draft.hasDog === true || draft.companionPet === true || draft.hasPet === true) return true;
-        if (Number(draft.petCount) > 0 || Number(draft.pets) > 0) return true;
-        if (draft.crew === 'dog' || draft.crew === 'pet' || draft.crew === 'pets') return true;
+      var rawDraft = null;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          var storedDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (storedDraft) {
+            var parsed = JSON.parse(storedDraft);
+            if (parsed && typeof parsed === 'object') rawDraft = parsed;
+          }
+        } catch (_) { rawDraft = null; }
+      }
+      // An EXPLICIT statement is a yes-answer and outranks any inference, in
+      // either draft (`dogComing` / `hasDog` / `petCount` are legacy fields but
+      // real ones — the trip designer has not always written `crew`).
+      var stated = [draft, rawDraft];
+      for (var si = 0; si < stated.length; si++) {
+        var d = stated[si];
+        if (!d) continue;
+        if (d.dogComing === true || d.hasDog === true || d.companionPet === true || d.hasPet === true) return true;
+        if (Number(d.petCount) > 0 || Number(d.pets) > 0) return true;
+        if (d.crew === 'dog' || d.crew === 'pet' || d.crew === 'pets') return true;
       }
       if (typeof window !== 'undefined') {
         if (window.lastApiResult && (window.lastApiResult.dogComing === true || Number(window.lastApiResult.petCount) > 0)) {
@@ -1181,23 +1247,9 @@ function _ghostRow(name, entry) {
           var dogCb = document.getElementById('dog-coming');
           if (dogCb && dogCb.checked) return true;
         }
-        if (window.localStorage) {
-          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-          if (rawDraft) {
-            var pd = JSON.parse(rawDraft);
-            if (pd && (pd.dogComing === true || pd.hasDog === true || pd.companionPet === true || Number(pd.petCount) > 0 || Number(pd.pets) > 0)) {
-              return true;
-            }
-          }
-          var rawPartners = window.localStorage.getItem('crew_partners_list');
-          if (rawPartners) {
-            var partners = JSON.parse(rawPartners);
-            if (Array.isArray(partners) && partners.some(function (p) { return p && p.isActive !== false; })) {
-              return true;
-            }
-          }
-        }
       }
+      // Otherwise: the pets actually on this trip (see _tripPartyPetIds).
+      return _tripPartyPetIds(draft || rawDraft).length > 0;
     } catch (_) {}
     return false;
   }
@@ -1369,10 +1421,14 @@ function _ghostRow(name, entry) {
   function _isCategoryAllowed(cat, draft) {
     // Companion gating (user request): the gear pack shows the Companion
     // category ONLY when the Adventure Team plugin (adventureTeam — the
-    // "adventure crew") is enabled AND at least one ACTIVE companion was
-    // added to the crew (_hasCompanionPet: draft pet flags, lastApiResult,
-    // or an active crew_partners_list pet). Inactive partners
-    // (isActive === false) never qualify; no pet and no crew → hidden.
+    // "adventure crew") is enabled AND a pet is actually ON THIS TRIP
+    // (_hasCompanionPet: an explicit draft statement, the #dog-coming
+    // checkbox / lastApiResult, or — the normal case — the trip's party as
+    // the scenario service resolves it, which narrows the crew roster by the
+    // draft's "Who" list). A dog on the roster who is not on the trip does
+    // not qualify, which is what a solo hike needed: the pack was growing a
+    // Companion block, and a "pack the dog's bowl" recommendation, for an
+    // animal that was never coming. No pet in the party → hidden.
     if (cat === 'Companion') {
       if (!_isPluginEnabled('adventureTeam')) return false;
       if (!_hasCompanionPet(draft)) return false;

@@ -8070,6 +8070,45 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') !== -1 && slot._innerHTML.indexOf('Dog Harness') !== -1,
       'active companion in the crew → Companion category renders');
+
+    // 5. The pet is on the ROSTER but NOT on this trip → hidden (user report:
+    // a solo hike grew a Companion block, and a "pack the dog's bowl"
+    // recommendation, for a dog the owner had left at home). The draft's own
+    // "Who" list is the statement about this trip, and the estimate reads the
+    // same resolver — so the two cannot disagree about who is coming.
+    sb = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'crew_explorers_list': JSON.stringify([
+          { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+          { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80 },
+        ]),
+        'crew_partners_list': JSON.stringify([{ memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 25, isActive: true }]),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', crew: 'exp-1' }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') === -1 && slot._innerHTML.indexOf('Dog Harness') === -1,
+      'pet on the roster but not in the trip crew → Companion hidden');
+
+    // 6. …and selecting the dog brings the block back: the gate narrows the
+    // roster by the trip, it does not ban the category.
+    sb = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'crew_explorers_list': JSON.stringify([
+          { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+          { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80 },
+        ]),
+        'crew_partners_list': JSON.stringify([{ memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 25, isActive: true }]),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', crew: 'exp-1,prt-1' }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') !== -1,
+      'pet IN the trip crew → Companion category renders again');
   });
 
   await tester.group('Sun hat does NOT satisfy the beanie recommendation (strict accessory match)', (t) => {

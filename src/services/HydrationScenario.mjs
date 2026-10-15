@@ -657,6 +657,47 @@ function readCrewMembers() {
 }
 
 /**
+ * WHO IS COMING ON THIS TRIP — the roster narrowed by the trip's own crew
+ * statement.
+ *
+ * The roster is the record that exists; `draft.crew` is the statement about
+ * THIS trip, and the two used to be conflated: every deployed trip planned for
+ * the whole roster, so a solo hike carried a dog that stayed home — its water
+ * and food in the estimate, a `Companion → Dog Gear` block in the Gear Pack
+ * (with a recommended bowl), and a "pack the dog's bowl" row for an animal that
+ * was never going to be there.
+ *
+ * `draft.crew` is the Trip Designer's "Who" list: a CSV of member ids, written
+ * by `wiring.mjs` and already honoured by the Briefing crew cell, the Trip
+ * Dialer companion card and the Trip Summary chip. The estimate did not read
+ * it, which is why those surfaces disagreed with the pack.
+ *
+ *   • no `crew` field → the whole roster (the app's historical answer; a draft
+ *     that never went through the designer states nothing, and inventing a
+ *     smaller party there would silently shrink a real trip's numbers)
+ *   • `crew === 'solo'` → nobody but you (the designer's solo mode — a trip
+ *     MODE, not a member id, so it matches no roster entry)
+ *   • otherwise → roster members whose id is in the list
+ *
+ * ONE resolver, because "is the dog on this trip" was answered independently
+ * by the estimate (whole roster) and by the Gear Pack's Companion gate (any
+ * active partner on the roster); two answers is how the pack grew a dog the
+ * estimate had already been told about, or the reverse.
+ *
+ * @param {Object} [draft] — the trip draft (any subset; only `crew` is read)
+ * @returns {Array<Object>} — readCrewMembers() entries that are on this trip
+ */
+function resolveTripParticipants(draft) {
+  var members = readCrewMembers();
+  var crew = '';
+  try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
+  if (!crew) return members;
+  if (crew.toLowerCase() === 'solo') return [];
+  var ids = crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+  return members.filter(function (member) { return ids.indexOf(member.id) !== -1; });
+}
+
+/**
  * A member's stated OPTIONAL inputs as a short human list ('' when they stated
  * nothing): '160 cm · 45 years · Female' for a person, 'Puppy' for an animal.
  *
@@ -930,12 +971,13 @@ function tripDraftScenario(draft, opts) {
   var userWeight = body.weight || toNumber(draft.userWeight, DEFAULTS.userWeight);
   // WHO IS COMING. A draft that states its own participants is authoritative (a
   // caller that has already resolved the party, e.g. the interactive planner
-  // with the user's ticks). Otherwise the CREW ROSTER decides — see
-  // `readCrewMembers`: the draft's `participants` field has no writer anywhere in
-  // the app, so reading only that planned every deployed trip for one person.
+  // with the user's ticks). Otherwise the trip's CREW decides: the roster
+  // narrowed by the draft's own "Who" list (`resolveTripParticipants` — see
+  // there for why reading only the roster planned every solo trip for the whole
+  // crew). The draft's `participants` field still has no writer in the app.
   var participants = Array.isArray(draft.participants) ? draft.participants : [];
   if (!participants.length) {
-    participants = readCrewMembers().map(function (member) {
+    participants = resolveTripParticipants(draft).map(function (member) {
       return Object.assign({}, member, { selected: true });
     });
   }
@@ -1173,4 +1215,4 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
