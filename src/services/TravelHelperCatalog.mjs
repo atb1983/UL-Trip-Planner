@@ -1750,7 +1750,1280 @@ var HELPER_ITEMS = [
         es: 'Quemadura con mareo, náuseas, dolor de cabeza o confusión es enfermedad por calor: usa el flujo SOS.'
       }
     }
-  }
+  },
+  // ── Activity records: CYCLING (plan §"Activity-specific records") ─────────
+  // A mechanical failure is the one trip problem the rider cannot walk away
+  // from and cannot walk out of easily: everything else in this catalogue is
+  // carried, a broken bike is carried twice. So this tranche is deliberately
+  // the biggest one, and it is split the way the field splits it:
+  //
+  //   • WHAT BROKE      — wheel, brakes, drivetrain, tyre, pedal/crank, cockpit
+  //   • WHAT YOU DO     — the field procedure for each, in the order it happens
+  //   • WHAT IT DOES    — head, body and heat on a bike
+  //   • WHAT YOU CARRY  — the bag, and the e-bike that ran out of battery
+  //
+  // `applies.activity: ['bike']` is what makes all of it reachable: the engine
+  // matches it against the trip's own activity label, so a cycling trip sees
+  // these and a hiking trip never does.
+  //
+  // Every field procedure carries the rule that decides it — repair if you have
+  // the part, walk if you do not, SOS when the walk is long — because the
+  // failure mode of this record set is a confident rider deciding to push on.
+  {
+    id: 'activity-bike-cleat-hot-foot',
+    category: 'gear',
+    priority: 46,
+    title: { en: 'Hot Foot From the Cleat', es: 'Pie quemado por la pedalea' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['bike', 'gear'],
+    summary: { en: 'A cleat that does not release turns a ride into a walk.', es: 'Una pedalea que no se suelta convierte el paseo en una caminata.' },
+    steps: [
+      { en: 'Stop and take the foot out of the shoe — riding in it is what injures the tendon, not the cleat.', es: 'Detente y saca el pie de la bota: rodar con ella puesta es lo que lesiona el tendón, no la pedalea.' },
+      { en: 'Check the cleat is fully engaged in the pedal before every restart. "Half in" is the position that catches.', es: 'Comprueba que la pedalea esté completamente encajada antes de volver a pedalear. "A medias" es la posición que engancha.' },
+      { en: 'Look for grit and dried mud in the cleat slot; the usual cause is a ride that started on a muddy drive.', es: 'Busca tierra y barro seco en la ranura de la pedalea; la causa habitual es salir con barro del camino.' },
+      { en: 'If it keeps catching with a clean cleat, the binding tension is too high — drop it a click, not the shoe size.', es: 'Si sigue enganchando con la pedalea limpia, la tensión del cierre está muy alta: bájala un clic, no el número de talla.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-cleat-position',
+    category: 'gear',
+    priority: 52,
+    title: { en: 'Where the Cleat Belongs', es: 'Dónde va la pedalea' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['bike', 'gear'],
+    summary: { en: 'Cleat fore-aft position decides whether your knees track over the pedals or in front of them.', es: 'La posición de la pedalea decide si tus rodillas pasan sobre los pedales o por delante.' },
+    steps: [
+      { en: 'The ball of the foot sits over the cleat, with the heel level and the shoe neither tilted nor flat.', es: 'La base del pie va sobre la pedalea, con el talón nivelado y la bota ni inclinada ni plana.' },
+      { en: 'Knees tracking behind the pedal at the top of the stroke means the cleat is too far forward.', es: 'Si las rodillas pasan por detrás del pedal en la pedalada alta, la pedalea está muy adelantada.' },
+      { en: 'Move it in small steps and ride a flat loop after each one — a change you cannot feel until it hurts is worse than the original.', es: 'Muévela en pasos pequeños y prueba en un llano después de cada cambio: un ajuste que no notas hasta que duele es peor que el original.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-cleat-stuck',
+    category: 'gear',
+    priority: 12,
+    title: { en: 'Cleat Stuck in the Pedal', es: 'Pedalea encajada en el pedal' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Shoes', 'Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A foot that will not come out mid-descent is a crash with a delay.', es: 'Un pie que no sale en una bajada es una caída con retardo.' },
+    steps: [
+      { en: 'Stop. Put a foot down. Never try to twist the bike out from under a stuck shoe on a slope.', es: 'Detente. Apoya un pie. Nunca intentes sacar la bici de debajo de una bota encajada en una pendiente.' },
+      { en: 'Look at the binding: with a loose cleat or tension turned down it releases immediately.', es: 'Mira el cierre: con la pedalea suelta o la tensión bajada se libera al instante.' },
+      { en: 'If it is genuinely welded, twist the heel out rather than the foot up — that is how an ankle goes.', es: 'Si de verdad está soldada, saca el talón girándolo en vez de subir el pie: así se hiere un tobillo.' },
+      { en: 'Ride the rest of the way with the pedal on the flat side, or walk. A jammed foot is not a ride-and-see.', es: 'Haz el resto del camino con el pedal del lado plano, o camina. Un pie encajado no es "pedalea y ya".' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A foot that will not release after a stop means the ankle goes with the bike — SOS if it stays locked.',
+        es: 'Un pie que no se libera tras parar significa que el tobillo va con la bici: SOS si sigue bloqueado.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-multitool-repairs',
+    category: 'gear',
+    priority: 44,
+    title: { en: 'What the Multi-Tool Is For', es: 'Para qué sirve la multi-herramienta' },
+    emoji: '🔧',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'One tool, five jobs: bolt, chain, quick link, spoke, and the odd lever.', es: 'Una herramienta, cinco trabajos: tornillo, cadena, eslabón, radio y la maneta que siempre falta.' },
+    steps: [
+      { en: 'Bolt head before anything else: a loose bolt is a crash and takes thirty seconds to fix.', es: 'Primero la cabeza del tornillo: un tornillo flojo es una caída y se arregla en treinta segundos.' },
+      { en: 'Keep the chain breaker in the bag, not in your pocket — a chain tool in a jersey pocket is one wrong move from destroying the tool.', es: 'Guarda el cortacadena en la mochila, no en el bolsillo: en el bolsillo, un movimiento torcido lo destruye.' },
+      { en: 'A spare quick link lives in the bag; a chain that cannot be rejoined is a walk, not a roadside puzzle.', es: 'Un eslabón de repuesto va en la mochila; una cadena que no se puede cerrar es andar, no un acertijo de carretera.' },
+      { en: 'Check the tool at the start of the day, not at the breakdown: a seized allen key is worth nothing in a valley.', es: 'Revisa la herramienta al empezar el día, no en la avería: una llave allen pegada no vale nada en un valle.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-broken-spoke',
+    category: 'gear',
+    priority: 42,
+    title: { en: 'Broken Spoke', es: 'Rota una radio' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'One broken spoke is a ride home on careful circles.', es: 'Una radio rota es volver a casa dando vueltas con cuidado.' },
+    steps: [
+      { en: 'Stop, and do not ride fast: a loose spoke can weave into the next one and take the rim with it.', es: 'Detente y no pedalees rápido: una radio suelta puede enredarse con la siguiente y带走 el llante.' },
+      { en: 'Shift to the gear that keeps the loose spoke on the slack side, and avoid hard pedal strokes.', es: 'Cambia a la marcha que deje la radio suelta en el lado flojo y evita tirones de pedal.' },
+      { en: 'A broken spoke at the hub, or several at once, ends the ride: the rim is losing shape.', es: 'Una radio rota en el buje, o varias a la vez, terminan la salida: el llante está perdiendo forma.' },
+      { en: 'Carry a spare spoke and the right length — a spoke from another wheel is usually the wrong length and will not tension.', es: 'Lleva una radio de repuesto del largo correcto: una de otra rueda suele tener otro largo y no tensa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-rim-dent',
+    category: 'gear',
+    priority: 45,
+    title: { en: 'Dented Rim', es: 'Llante abollado' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A knock you did not feel is often a rim you will feel.', es: 'Un golpe que no sentiste suele ser un llante que sí notarás.' },
+    steps: [
+      { en: 'Run a finger along the rim edge: a flat spot, or a brake pad that skips, is a dent.', es: 'Pasa el dedo por el borde del llante: un tramo plano, o una pastilla que salta, es un abollón.' },
+      { en: 'True it before the next ride — a bent rim pulls the brake track sideways and makes pads wear fast.', es: 'Endereza el llante antes de la siguiente salida: uno torcido jala la pista de frenada y gasta las pastillas.' },
+      { en: 'A dent at the spoke bed is a wheel problem; a dent at the braking surface is a rim problem. Say which.', es: 'Un abollón en la cara de las radios es problema de rueda; en la superficie de frenada, del llante. Di cuál es.' },
+      { en: 'Dents near the spoke holes, or anything that moves the wheel side to side, mean the wheel comes off and gets trued.', es: 'Los abollones cerca de los agujeros, o lo que haga que la rueda baile, obligan a desmontarla y enderezar.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-wheel-collapse',
+    category: 'gear',
+    priority: 8,
+    title: { en: 'Wheel Collapse', es: 'La rueda se hunde' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'The rim hitting the ground mid-ride is the moment the bike becomes cargo.', es: 'El llante tocando el suelo a mitad de ruta es el momento en que la bici pasa a ser carga.' },
+    steps: [
+      { en: 'Stop immediately and get off the bike — a collapsing wheel folds under the frame, not under you.', es: 'Detente y bájate: una rueda que se hunde se dobla bajo el cuadro, no bajo ti.' },
+      { en: 'Look at the axle and the dropouts first: a broken axle is a different problem from a bad wheel.', es: 'Mira primero el eje y las punteras: un eje roto es un problema distinto al de una rueda mala.' },
+      { en: 'No wheel, no ride. A collapsed wheel on a descent is the crash you came out here to avoid.', es: 'Sin rueda, no se rueda. Una rueda hundida en una bajada es la caída que viniste a evitar.' },
+      { en: 'Walk it, or call for a pickup: this is the breakdown where a "maybe it holds" costs far more than a lift.', es: 'Camina o pide que te recojan: esta es la avería en la que un "a ver si aguanta" cuesta mucho más que un transporte.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A wheel that folds under the frame ends the ride — use SOS if you are far from anywhere.',
+        es: 'Una rueda que se dobla bajo el cuadro termina la salida: usa SOS si estás lejos de todo.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-brake-pad-wear',
+    category: 'gear',
+    priority: 41,
+    title: { en: 'Worn Brake Pads', es: 'Pastillas de freno gastadas' },
+    emoji: '🛑',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A squeal means the pad is still there. Metal on metal does not.', es: 'Un chillido significa que la pastilla sigue. Metal contra metal no.' },
+    steps: [
+      { en: 'Check pad thickness when you can see the wear line — below it, the pad is finished.', es: 'Revisa el grosor de la pastilla cuando se vea la marca de desgaste; por debajo, está agotada.' },
+      { en: 'A grinding noise under braking is metal on rim: stop riding downhill and finish on the flat.', es: 'Un rechinido al frenar es metal contra llante: deja de hacer bajadas y termina por terreno llano.' },
+      { en: 'Carry the pads your type of brake needs; they are two grams and the reason you stop.', es: 'Lleva las pastillas que pide tu tipo de freno: pesan dos gramos y son la razón por la que paras.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-brake-squeal',
+    category: 'gear',
+    priority: 47,
+    title: { en: 'That Squeal Is Not Your Fault', es: 'Ese chillido no es culpa tuya' },
+    emoji: '🛑',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A contaminated or glazed pad squeals, and the fix is cleaning, not new parts.', es: 'Una pastilla contaminada o cristalizada chirría, y la solución es limpiarla, no comprar piezas.' },
+    steps: [
+      { en: 'Glazed pad: rub it clean with isopropyl alcohol on a cloth, then bed it in on a flat stretch.', es: 'Pastilla cristalizada: frótala con alcohol isopropílico en un paño y después asiéntala en un tramo llano.' },
+      { en: 'Contamination is usually chain lube: keep it off the rim and the pads.', es: 'La contaminación suele ser aceite de cadena: mantenlo lejos del llante y de las pastillas.' },
+      { en: 'Squeal that stops when you touch the brake is bedded in and harmless; squeal with no lever touched is wear or a bent rotor.', es: 'El chillido que para al tocar el freno es asentamiento normal; sin tocar nada, es desgaste o disco torcido.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-brake-wet',
+    category: 'gear',
+    priority: 43,
+    title: { en: 'Braking In The Wet', es: 'Frenar en mojado' },
+    emoji: '🌧️',
+    applies: { activity: ['bike'], rain: true },
+    covers: ['Essentials>Repair', 'Clothing>Shoes'],
+    tags: ['rain', 'bike', 'wet'],
+    summary: { en: 'A wet rim does not brake; a dirty one brakes badly. Both are fixable in a minute.', es: 'Un llante mojado no frena; uno sucio frena mal. Ambos se arreglan en un minuto.' },
+    steps: [
+      { en: 'Light the brake levers before the first descent — pressure clears water off the pads, not off the rim.', es: 'Acciona las levers antes de la primera bajada: la presión saca el agua de las pastillas, no del llante.' },
+      { en: 'Brake earlier and in shorter strokes on wet tarmac; grip falls and a panic stop is how you go down.', es: 'Frena antes y en tirones cortos sobre asfalto mojado; el agarre baja y una parada brusca es una caída.' },
+      { en: 'Muck in the rim bed is the common one: a cloth on the braking track, not just the pads.', es: 'El barro en lacanal del llante es el caso habitual: un paño por la pista de frenada, no solo por las pastillas.' },
+      { en: 'Give yourself double the stopping distance you think you have — that is the whole rule.', es: 'Cuenta el doble de distancia de frenada que crees tener: esa es toda la regla.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-brake-failure',
+    category: 'emergency',
+    priority: 5,
+    title: { en: 'No Brakes Going Down', es: 'Sin frenos bajando' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'This is the one failure that cannot be waited out.', es: 'Esta es la única avería que no se puede esperar.' },
+    steps: [
+      { en: 'Squeeze the levers hard and hold: a cable that has slipped in its clamp often re-seats under load.', es: 'Aprieta las levers a fondo y mantén: un cable que se ha salido de la abrazadera a menudo vuelve con carga.' },
+      { en: 'If there is one working brake, use it — gently, early, and only on the good side.', es: 'Si queda un freno, úsalo: con suavidad, antes de tiempo y solo por el lado bueno.' },
+      { en: 'Turn the bike across the slope, feet down, and let the speed go before the slope does it for you.', es: 'Gira la bici atravesada en la pendiente, apoya los pies y deja que se vaya la velocidad antes de que lo haga la pendiente por ti.' },
+      { en: 'One brake on a descent is not a "careful ride". Turn around, or walk the bike.', es: 'Un freno en bajada no es "conduzir con cuidado". Da la vuelta o camina con la bici.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'One brake downhill is a crash waiting for a gradient — turn around, or SOS if turning back is not possible.',
+        es: 'Un freno en bajada es una caída esperando pendiente: da la vuelta, o SOS si no puedes volver atrás.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-shifting-issues',
+    category: 'gear',
+    priority: 48,
+    title: { en: 'Shifting That Will Not Find A Gear', es: 'El cambio no encuentra marcha' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Shifting problems are almost always cable tension, not a broken derailleur.', es: 'Los problemas de cambio casi siempre son tensión del cable, no un cambio roto.' },
+    steps: [
+      { en: 'Unhook the cable from the derailleur, tension it by hand, then re-hook it a quarter turn tighter.', es: 'Suelta el cable del cambio, tensalo a mano y vuelve a engancharlo un cuarto de vuelta más apretado.' },
+      { en: 'Bare cable in a frame gouge means cable replacement, not tensioning — that is where it frays first.', es: 'Cable pelado en una soldadura significa cambiar el cable, no tensarlo: ahí se desgasta primero.' },
+      { en: 'Indexing that is fine up to three gears and wrong beyond means the limit screws drifted.', es: 'Si los cambios entran bien hasta la tercera y fallan después, los topes de índice se han movido.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chain-suck',
+    category: 'gear',
+    priority: 53,
+    title: { en: 'Chain Suck (Jump Shift)', es: 'Salto de cadena' },
+    emoji: '⛓️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A chain that jumps and drags teeth destroys a drivetrain one ride at a time.', es: 'Una cadena que salta y araña dientes destruye la transmisión paseo a paseo.' },
+    steps: [
+      { en: 'Jump shifting under load wears the chain; the same shift with the pedals barely turning is free.', es: 'Saltar la cadena con carga la gasta; el mismo cambio con los pedales casi parados no cuesta nada.' },
+      { en: 'A stretched chain jumps on worn cogs, and a new chain on old cogs does the same. Both need the cassette, not the chain.', es: 'Una cadena estirada salta en platos gastados, y una nueva en platos viejos también. Hacen falta los platos, no la cadena.' },
+      { en: 'Cross-chaining (big ring, biggest cog) is what makes it jump — take the front off it on climbs.', es: 'Cruzar.chain (plato grande, piñón más grande) es lo que provoca el salto: quita el plato en las cuestas.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chain-drop',
+    category: 'gear',
+    priority: 36,
+    title: { en: 'Dropped Chain', es: 'Cadena caída' },
+    emoji: '⛓️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Ten seconds on the ground, or a ride with a chain that rubs.', es: 'Diez segundos en el suelo, o un paseo con la cadena rozando.' },
+    steps: [
+      { en: 'Shift to the smallest cog, which opens the chain gap, before you put anything back.', es: 'Cambia al piñón más pequeño, que abre el hueco de la cadena, antes de colocar nada.' },
+      { en: 'Push the guide back so the chain sits straight on the teeth, then pedal forward gently.', es: 'Empuja la guía hacia atrás para que la cadena quede recta sobre los dientes y pedalea suave hacia delante.' },
+      { en: 'Riding on a dropped chain grinds the chainring and the derailleur cage; put it right now, not at the next stop.', es: 'Rodar con la cadena caída araña el plato y la cages del cambio; colócala bien ahora, no en la siguiente parada.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-cassette-wear',
+    category: 'gear',
+    priority: 55,
+    title: { en: 'Worn Cassette Cogs', es: 'Piñones gastados' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Shifting that gets worse with wear is the cassette, not your hands.', es: 'Un cambio que empeora con el uso es el cassette, no tus manos.' },
+    steps: [
+      { en: 'Shark-fin points on the cog teeth mean a new cassette is due.', es: 'Puntas en aleta de tiburón en los dientes significan cassette nuevo.' },
+      { en: 'A new chain on a worn cassette skips under power; a new cassette on a worn chain does the same.', es: 'Una cadena nueva en un cassette gastado salta con carga; un cassette nuevo en una cadena gastada también.' },
+      { en: 'Replace chain and cassette together, and check the chain wear gauge before buying either.', es: 'Cambia cadena y cassette a la vez, y mira el calibre de desgaste antes de comprar nada.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chain-lube',
+    category: 'gear',
+    priority: 58,
+    title: { en: 'Chain Lube', es: 'Lubricar la cadena' },
+    emoji: '🛢️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair', 'food'],
+    summary: { en: 'Dry chain is loud, slow, and expensive; ten minutes of lube is the cheapest repair there is.', es: 'Cadena seca: ruidosa, lenta y cara; diez minutos de lubricante son la reparación más barata que existe.' },
+    steps: [
+      { en: 'Wipe the old chain clean, put one drop per roller, and let it sit before riding.', es: 'Limpia la cadena vieja, pon una gota por eslabón y déjala reposar antes de rodar.' },
+      { en: 'Wipe off the excess — lube on the rim or brakes is worse than no lube at all.', es: 'Limpia el sobrante: lubricante en el llante o los frenos es peor que no poner nada.' },
+      { en: 'Wet and grit are what actually wear chains; wipe the chain after a wet ride, not just lube it.', es: 'Agua y tierra son lo que realmente gasta la cadena; límpala después de rodar en mojado, no solo lubriques.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-drivetrain-seizure',
+    category: 'emergency',
+    priority: 7,
+    title: { en: 'Drivetrain Seizure', es: 'Transmisión bloqueada' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A chain that will not turn is a stop, not a technical problem to solve while rolling.', es: 'Una cadena que no gira es una parada, no un problema técnico para resolver en marcha.' },
+    steps: [
+      { en: 'Stop and do not pedal through it: a frozen drivetrain is what shears the teeth off the cog.', es: 'Detente y no pedalees: una transmisión bloqueada es lo que arranca los dientes del piñón.' },
+      { en: 'Back-pedal gently to free a chain caught on something; if it does not move, the chain or cog is gone.', es: 'Pedalea hacia atrás con suavidad para liberar algo atrapado; si no se mueve, la cadena o el piñón están rotos.' },
+      { en: 'Walk it, or SOS. Nobody fixes a seized drivetrain alone in the middle of nowhere.', es: 'Camina, o SOS. Nadie arregla una transmisión bloqueada solo en mitad de la nada.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A seized drivetrain is a pickup, not a repair — SOS when the walk is long or the weather is turning.',
+        es: 'Una transmisión bloqueada es un transporte, no una reparación: SOS si la caminata es larga o el tiempo empeora.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-blowout',
+    category: 'gear',
+    priority: 33,
+    title: { en: 'Blowout And Tubeless Sealant', es: 'Pincha y líquido tubeless' },
+    emoji: '🛞',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A tubeless "flat" is usually a slow leak a squirt of sealant fixes.', es: 'Un "pinchazo" tubeless suele ser una fuga lenta que un chorro de líquido tapa.' },
+    steps: [
+      { en: 'Spin the wheel and listen for the hiss, or look for sealant at the valve — that is where a tubeless leak starts.', es: 'Gira la rueda y escucha el silbido, o busca líquido en la válvula: ahí empieza una fuga tubeless.' },
+      { en: 'Top the sealant up before inflating again: an empty tubeless tyre is a flat tyre waiting to happen.', es: 'Rellena el líquido antes de hinchar otra vez: una rueda tubeless vacía es un pinchazo anunciado.' },
+      { en: 'If the tyre holds air but the hiss does not stop, remove it and check the rim tape — tape gaps are the usual culprit.', es: 'Si la rueda aguanta pero el silbido no para, quítala y revisa la cinta del llante: los huecos de cinta son la causa habitual.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-valve-damage',
+    category: 'gear',
+    priority: 38,
+    title: { en: 'Damaged Valve', es: 'Válvula dañada' },
+    emoji: '🛞',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A bent valve core loses the tyre one pump at a time.', es: 'Un obús de válvula doblado pierde la rueda bomba a bomba.' },
+    steps: [
+      { en: 'A bent or sheared valve core is why a tubeless tyre goes flat with the tube in it.', es: 'Un obús doblado o cortado es la razón de que una tubeless puncture con cámara dentro.' },
+      { en: 'Check the stem sits perpendicular in the rim; a leaning stem is what shears the core.', es: 'Comprueba que la válvula quede perpendicular al llante; una inclinada es lo que corta el obús.' },
+      { en: 'Carry one tube and a valve core tool — either one turns a slow leak into a ride home.', es: 'Lleva una cámara y una herramienta de obús: cualquiera de las dos convierte una fuga lenta en volver a casa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-tire-failure-remote',
+    category: 'emergency',
+    priority: 6,
+    title: { en: 'Tire Failure, Far From Help', es: 'Falla de rueda lejos de ayuda' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'The decision is not repair or nothing — it is repair, walk, or ride.', es: 'La decisión no es reparar o nada: es reparar, caminar o rodar.' },
+    steps: [
+      { en: 'Assess first: with a plug, boot and pump, a cut tyre is a ride at low pressure. Without them, it is a walk.', es: 'Evalúa primero: con parche, botín y bomba, un corte es rodar a baja presión. Sin ellos, es caminar.' },
+      { en: 'Below what pressure the tyre starts coming off the rim, stop riding and walk.', es: 'Por debajo de la presión a la que la rueda empieza a salirse del llante, deja de rodar y camina.' },
+      { en: 'Time of day, distance to help and the weather decide this — a "nearly there" at dusk is a night in the woods.', es: 'La hora, la distancia a la ayuda y el tiempo lo deciden: un "casi está" al anochecer es una noche en el bosque.' },
+      { en: 'If walking is long and it is getting dark, SOS before it gets dark — not after.', es: 'Si caminar es largo y está oscureciendo, SOS antes de que oscurezca, no después.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A tyre you cannot hold air in, away from the road, is the situation SOS exists for.',
+        es: 'Una rueda en la que no puedes mantener aire, lejos de la carretera, es para lo que existe el SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-pedal-bearing',
+    category: 'gear',
+    priority: 39,
+    title: { en: 'Spinning Pedal Bearing', es: 'Pedal con rodadura suelta' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair', 'Clothing>Shoes'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A bearing that spins eats the cleat and the inside of the shoe.', es: 'Una rodadura que gira se come la pedalea y el interior de la bota.' },
+    steps: [
+      { en: 'Lift the pedal and see if the body rotates in its spindle: that is the bearing, not the pedal plate.', es: 'Levanta el pedal y mira si el cuerpo gira en su eje: eso es la rodadura, no la placa.' },
+      { en: 'Tighten the spindle correctly — bottoming it strips threads; there is a right tension and a range.', es: 'Aprieta el eje correctamente: pasarse pela las roscas; hay una tensión correcta y un rango.' },
+      { en: 'Creaking under load with a tight spindle means the bearing is gone; the pedal body gets replaced, not serviced.', es: 'Un crujido con carga y eje apretado significa que la rodadura está muerta; se cambia el cuerpo del pedal, no se repara.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-crank-loose',
+    category: 'gear',
+    priority: 26,
+    title: { en: 'Loose Crank Arm', es: 'Bielas sueltas' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A crank that moves under power takes the pedals and your ankle with it.', es: 'Una biela que se mueve con carga se lleva los pedales y el tobillo.' },
+    steps: [
+      { en: 'Sit on the bike and load the crank hard; a click under load is a failing crank bolt.', es: 'Siéntate en la bici y carga la biela a fondo; un chasquido con carga es un tornillo de biela que falla.' },
+      { en: 'Torque cranks properly with a torque wrench — a hand-tight crank arm is the common cause.', es: 'Aprieta las bielas con llave dinamométrica: una biela floja a mano es la causa habitual.' },
+      { en: 'A crank arm that has moved sideways is bent; that is a crash-risk part, not something to keep riding.', es: 'Una biela que se ha movido de lado está torcida; eso es una pieza de riesgo de caída, no algo con lo que seguir rodando.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-pedal-failure',
+    category: 'emergency',
+    priority: 9,
+    title: { en: 'Pedal Or Crank Failure', es: 'Falla de pedal o biela' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A pedal that comes off mid-stroke puts you down at speed.', es: 'Un pedal que se suelta a mitad de pedalada te tira al suelo a velocidad.' },
+    steps: [
+      { en: 'Stop riding immediately. Do not try one more descent to "make it back".', es: 'Deja de rodar de inmediato. No intentes una bajada más para "volver".' },
+      { en: 'A cracked crank arm or a stripped pedal thread means no pedalling at all, whatever the pedal body looks like.', es: 'Una biela agrietada o una rosca de pedal pelada significa no pedalear, por bueno que parezca el cuerpo del pedal.' },
+      { en: 'Walk it, or call for a lift — this is one of the two failures you cannot improvise your way out of.', es: 'Camina o pide transporte: es una de las dos averías de las que no se sale improvisando.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A crank or pedal that fails under you is an SOS ride, not a ride-and-see.',
+        es: 'Una biela o un pedal que falla bajo ti es un viaje con SOS, no un "rodamos y vemos".'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-bar-stem-loose',
+    category: 'gear',
+    priority: 24,
+    title: { en: 'Loose Handlebar Or Stem', es: 'Manillar o potencia sueltos' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'The front end going loose is felt in the hands before it is seen.', es: 'El frente que se afloja se nota en las manos antes de verse.' },
+    steps: [
+      { en: 'Front-load the bike in a safe place and check every cockpit bolt; a bar that creaks under a jump is loose.', es: 'Pon la bici delante en un sitio seguro y revisa cada tornillo; un manillar que cruje al saltar está flojo.' },
+      { en: 'Torque the stem bolts evenly and in the manufacturer\'s order — uneven torque twists the steerer.', es: 'Aprieta los tornillos de la potencia por igual y en el orden del fabricante: apretar a destajo tuerce la pipa.' },
+      { en: 'Check the steerer is not creaking when you load the bike; that is a headset or bearing problem, not a bolt.', es: 'Comprueba que la pipa no cruja al cargar la bici; eso es problema de juego o rodadura, no de tornillo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-saddle-slip',
+    category: 'gear',
+    priority: 45,
+    title: { en: 'Slipping Saddle', es: 'Sillín que se resbala' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair', 'Clothing>Shoes'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Saddle position is a safety setting: it decides your braking reach.', es: 'La posición del sillín es un ajuste de seguridad: decide cuánto alcanzas a frenar.' },
+    steps: [
+      { en: 'Saddle slip is a loose clamp or a dirty rail; clean the rails before you assume the clamp is the problem.', es: 'El sillín que se resbala es abrazadera floja o raíl sucio; limpia antes de asumir que es la abrazadera.' },
+      { en: 'Tighten the clamp bolt properly — it must grip the round rail, not the top of the post.', es: 'Aprieta bien el tornillo: debe morder el raíl redondo, no la parte superior de la tija.' },
+      { en: 'Keep a finger of grease on the rails: a saddle that creaks is a saddle that will slip under you on a descent.', es: 'Deja un dedo de grasa en los raíles: un sillín que cruje resbalará bajo ti en una bajada.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-cockpit-failure',
+    category: 'emergency',
+    priority: 10,
+    title: { en: 'Handlebar Or Seatpost Failure', es: 'Falla de manillar o tija' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A part you hold with your hands failing is the definition of an emergency.', es: 'Que falle una pieza que sujetas con las manos es la definición de una emergencia.' },
+    steps: [
+      { en: 'Stop immediately. A loose bar is a fork in the face on the next corner.', es: 'Detente de inmediato. Un manillar flojo es una horquilla en la cara en la siguiente curva.' },
+      { en: 'Do not ride holding the bar with one hand — if the stem is loose, the bar can rotate at any moment.', es: 'No rodes sujetando el manillar con una mano: si la potencia está floja, el manillar puede girar en cualquier momento.' },
+      { en: 'This ends the ride: walk it, or SOS.', es: 'Esto termina la salida: camina, o SOS.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A loose cockpit is a crash with no warning — SOS when walking is long.',
+        es: 'Un manillar flojo es una caída sin aviso: SOS si caminar es largo.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-saddle-sore',
+    category: 'injury',
+    priority: 49,
+    title: { en: 'Saddle Soreness', es: ' rozaduras del sillín' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Shoes', 'Clothing>Bottoms'],
+    tags: ['bike', 'blister', 'cut'],
+    summary: { en: 'Warmth plus friction is a blister waiting for the third hour.', es: 'Calor más fricción son una ampolla esperando la tercera hora.' },
+    steps: [
+      { en: 'Stop before it breaks the skin; a sore that opens is an infection risk, not a discomfort.', es: 'Detente antes de que se abra la piel; una rozadura que se abre es riesgo de infección, no una molestia.' },
+      { en: 'Wash, dry, and cover it — an open saddle sore in a saddlebag is how a ride ends in a clinic.', es: 'Lava, seca y tapa: una rozadura abierta dentro del sillín es como una salida acaba en una clínica.' },
+      { en: 'Chamois cream before the ride, not after — this is the one thing that actually prevents it.', es: 'Crema antes de rodar, no después: esto es lo único que la previene de verdad.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chamois-care',
+    category: 'general',
+    priority: 57,
+    title: { en: 'Chamois And Skin Care', es: 'Culotte y cuidado de la piel' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Bottoms'],
+    tags: ['bike'],
+    summary: { en: 'Friction rash is a fact of riding; an open sore is a decision you can avoid.', es: 'La irritación por fricción es unafacto de rodar; una herida abierta es una decisión evitable.' },
+    steps: [
+      { en: 'Change out of wet bibs at lunch — wet synthetic against skin is what turns a sore into a tear.', es: 'Cámbiate de culotte mojado al comer: la sintética mojada contra la piel es lo que convierte la rozadura en herida.' },
+      { en: 'Chamois that is too thick causes more problems than none; the fit matters more than the padding.', es: 'Un culotte demasiado grueso causa más problemas que ninguno; el ajuste importa más que el acolchado.' },
+      { en: 'Wash and dry the skin properly at the end of the day; a warm damp fold breeds infection.', es: 'Lava y seca bien la piel al final del día; un pliegue cálido y húmedo cría infección.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-infected-saddle-sore',
+    category: 'injury',
+    priority: 14,
+    title: { en: 'Infected Saddle Sore', es: 'Rozadura infectada' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['cut', 'blister'],
+    summary: { en: 'Redness spreading with fever is not a saddle problem any more.', es: 'Rojo que se extiende con fiebre ya no es un problema de sillín.' },
+    steps: [
+      { en: 'Stop riding. Every hour in the saddle worsens it.', es: 'Deja de rodar. Cada hora en el sillín lo empeora.' },
+      { en: 'Mark the edge of the redness with a pen: spreading is the signal, and it is measurable.', es: 'Marca el borde del rojo con un bolígrafo: que se extiende es la señal, y se puede medir.' },
+      { en: 'Yellow discharge, spreading redness, or fever with a wound means a clinic today, not a camp tonight.', es: 'Secreción amarilla, rojo que se extiende, o fiebre con una herida: clínica hoy, no campamento esta noche.' },
+      { en: 'Keep it clean and covered, and do not put a wet saddle back over it.', es: 'Mantenla limpia y tapada, y no vuelvas a poner un sillín mojado encima.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Spreading redness or fever with an open wound needs medical care — use the SOS flow.',
+        es: 'Rojo que se extiende o fiebre con una herida abierta necesita atención médica: usa el flujo SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-knee-overuse',
+    category: 'injury',
+    priority: 47,
+    title: { en: 'Cycling Knee Pain', es: 'Dolor de rodilla en bici' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['sprain'],
+    summary: { en: 'It builds over rides, so it tells you early and quietly.', es: 'Se acumula a lo largo de varias salidas, así que avisa pronto y en silencio.' },
+    steps: [
+      { en: 'Pain that builds through the ride and eases at rest is overuse: reduce load and volume, not just the ride.', es: 'Dolor que crece durante la salida y descansa al parar es sobreuso: reduce carga y volumen, no solo esa salida.' },
+      { en: 'Saddle too low loads the knee on the pedal stroke; too high pushes the hip instead.', es: 'El sillín bajo carga la rodilla en la pedalada; alto trabaja la cadera.' },
+      { en: 'Pain with a click or locking knee, or swelling that does not settle overnight, is a doctor, not another ride.', es: 'Dolor con clic o rodilla que se bloquea, o hinchazón que no baja en la noche, es médico, no otra salida.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-gearing-too-hard',
+    category: 'gear',
+    priority: 51,
+    title: { en: 'Gearing Too Hard For The Hill', es: 'Desarrollo demasiado duro para la cuesta' },
+    emoji: '⛰️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'If you cannot hold the saddle, you are on the wrong gear, not out of shape.', es: 'Si no puedes sujetar el sillín, llevas el cambio equivocado, no estás en forma.' },
+    steps: [
+      { en: 'Drop the gear before the gradient, not halfway up it — you cannot shift reliably under full load.', es: 'Baja el cambio antes de la pendiente, no a media subida: no puedes cambiar con toda la carga.' },
+      { en: 'A cadence that feels like a walk means you have the wrong gear; a real ride is a conversation, not a fight.', es: 'Una cadencia que parece un paseo significa cambio equivocado; rodar bien es una conversación, no una pelea.' },
+      { en: 'It saves the chain, your knees, and the rest of the ride more than any other habit on the bike.', es: 'Ahorra la cadena, las rodillas y el resto de la salida más que cualquier otro hábito en la bici.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-heat-exhaustion',
+    category: 'heat',
+    priority: 22,
+    title: { en: 'Cycling Heat Exhaustion', es: 'Agotamiento por calor en bici' },
+    emoji: '🥵',
+    applies: { activity: ['bike'], heat: { min: 28 } },
+    covers: ['Essentials>Sun Protection', 'Cook & Hydration>Hydration'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'A bike makes wind out of your own speed, and it hides how much you are sweating.', es: 'La bici crea viento con tu propia velocidad, y eso esconde cuánto sudas.' },
+    steps: [
+      { en: 'Drink before you are thirsty, and drink on descents too — thirst always arrives late.', es: 'Bebe antes de tener sed, y también en las bajadas: la sed siempre llega tarde.' },
+      { en: 'On a hot descent you sweat without feeling it; that is when the water bottle gets empty and unnoticed.', es: 'En una bajada caliente sudas sin notarlo; ahí la botella se vacía sin que te enteres.' },
+      { en: 'Headache, heavy legs and no sweat are the late signs — by then you have already lost too much.', es: 'Dolor de cabeza, piernas pesadas y sin sudor son las señales tardías; para entonces ya has perdido demasiado.' },
+      { en: 'Get into shade, drink, and cool the neck and wrists before you get back on.', es: 'A la sombra, bebe y enfría el cuello y las muñecas antes de volver a subir.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Confusion or collapse in the heat is heat stroke, not tiredness — use the SOS flow.',
+        es: 'Confusión o desmayo con calor es golpe de calor, no cansancio: usa el flujo SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-hydration',
+    category: 'hydration',
+    priority: 40,
+    title: { en: 'Water On The Bike', es: 'Agua en la bici' },
+    emoji: '💧',
+    applies: { activity: ['bike'], heat: { min: 25 } },
+    covers: ['Cook & Hydration>Bottle', 'Cook & Hydration>Hydration'],
+    tags: ['water', 'bottle', 'hydration'],
+    summary: { en: 'How you drink decides how much you actually get.', es: 'Cómo bebes decide cuánto bebes de verdad.' },
+    steps: [
+      { en: 'Small sips every ten minutes beats a litre at once: your stomach cannot absorb a full bottle mid-climb.', es: 'Sorbos pequeños cada diez minutos ganan a un litro de golpe: el estómago no absorbe una botella entera en plena subida.' },
+      { en: 'Drinking while riding is a skill worth practising before the day you need it.', es: 'Beber mientras se rueda es una habilidad que conviene practicar antes del día que la necesites.' },
+      { en: 'For anything over two hours, plain water is not enough: add electrolytes.', es: 'Para más de dos horas, el agua sola no basta: añade electrolitos.' },
+      { en: 'Carry the second bottle from the start of a hot day; you cannot buy water halfway up a climb.', es: 'Lleva la segunda botella desde el inicio de un día caluroso; no se compra agua a mitad de una subida.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-heat-illness',
+    category: 'emergency',
+    priority: 4,
+    title: { en: 'Heat Illness On The Bike', es: 'Enfermedad por calor en bici' },
+    emoji: '🚨',
+    applies: { activity: ['bike'], heat: { min: 30 } },
+    covers: ['Essentials>Sun Protection', 'Cook & Hydration>Hydration'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'When the rider stops sweating, that is not an improvement.', es: 'Que el ciclista deje de sudar no es una mejora.' },
+    steps: [
+      { en: 'Get off the bike, into shade, and lie down. Do not say "one more climb".', es: 'Bájate de la bici, a la sombra y túmbate. No digas "una subida más".' },
+      { en: 'Cool actively: water on the neck and chest, fanning, and cool cloths on the armpits and groin.', es: 'Enfría activamente: agua en el cuello y el pecho, abanicarte, y paños frescos en axilas e ingle.' },
+      { en: 'Confusion, vomiting, or a hot dry skin is heat stroke: SOS now.', es: 'Confusión, vómitos o piel caliente y seca es golpe de calor: SOS ahora.' },
+      { en: 'Heat stroke kills in hours; the difference is a phone call made early.', es: 'El golpe de calor mata en horas; la diferencia es una llamada hecha a tiempo.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Heat stroke is a medical emergency — cool them, then call for help immediately.',
+        es: 'El golpe de calor es una emergencia médica: enfríale y llama a alguien de inmediato.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-night-lights',
+    category: 'gear',
+    priority: 37,
+    title: { en: 'Lights For A Night Ride', es: 'Luces para rodar de noche' },
+    emoji: '🌙',
+    applies: { activity: ['bike'], overnight: true },
+    covers: ['Essentials>Headlamp'],
+    tags: ['night', 'gear'],
+    summary: { en: 'A front light only makes you invisible to the driver who did not look.', es: 'Una luz delantera sola te vuelve invisible para el conductor que no miró.' },
+    steps: [
+      { en: 'Front AND rear light, always, even on a lit road: drivers see the reflective patch, not the cyclist.', es: 'Luz delantera Y trasera, siempre, incluso en una vía iluminada: los conductores ven el reflejo, no al ciclista.' },
+      { en: 'A red rear light is the one that matters most; a white rear light is read as the front of another bike.', es: 'La luz trasera roja es la que más importa; una blanca se lee como la delantera de otra bici.' },
+      { en: 'Carry a spare light or a headlamp: the failure is always at the worst hour.', es: 'Lleva una luz de repuesto o un frontal: el fallo siempre ocurre a la peor hora.' },
+      { en: 'Reflectors on the wheels and pedals are cheap light: they show up where a lamp does not reach.', es: 'Los reflectantes de rueda y pedal son luz barata: se ven donde no llega la lámpara.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-descent-speed',
+    category: 'gear',
+    priority: 31,
+    title: { en: 'Coming Down At A Speed You Can Hold', es: 'Bajar a una velocidad que puedas sostener' },
+    emoji: '⛰️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'trail'],
+    summary: { en: 'A descent is where a bike earns the right to keep working tomorrow.', es: 'Una bajada es donde la bici se gana el permiso de seguir funcionando mañana.' },
+    steps: [
+      { en: 'Brake before the corner, not in it; trail braking keeps both hands available.', es: 'Frena antes de la curva, no dentro; el frenado en curva deja las dos manos libres.' },
+      { en: 'If the front wheel is washing, you are carrying too much speed — not braking enough.', es: 'Si la rueda delantera se va, llevas demasiada velocidad: no estás frenando lo suficiente.' },
+      { en: 'Both brakes together, at low pressure: the front brake is the one that stops a bike, the rear keeps it stable.', es: 'Los dos frenos a la vez y con poca presión: el delantero es el que para, el trasero mantiene la estabilidad.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-speed-wobble',
+    category: 'gear',
+    priority: 27,
+    title: { en: 'Speed Wobble', es: 'Tambaleo a alta velocidad' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Front wheel shaking that grows with speed is a fork problem, not a rider problem.', es: 'La horquilla temblando que crece con la velocidad es un problema de horquilla, no del ciclista.' },
+    steps: [
+      { en: 'Get out of the saddle and off the brakes: they change the load and hide or exaggerate it.', es: 'Sal del sillín y suelta los frenos: cambian la carga y lo ocultan o lo exageran.' },
+      { en: 'Steer gently straight ahead; fighting the wobble makes it worse.', es: 'Dirige con suavidad en línea recta; luchar contra el temblor lo empeora.' },
+      { en: 'Ease the speed off until it settles; a fork that shakes at speed is not a bike to push on.', es: 'Baja velocidad hasta que se calme; una horquilla que tiembla a velocidad no es una bici para forzar.' },
+      { en: 'If it returns after a wheel or tyre change, it is the headset bearing until proven otherwise.', es: 'Si vuelve tras cambiar rueda o neumático, es la rodadura de la pipa hasta que se demuestre lo contrario.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-cornering',
+    category: 'gear',
+    priority: 50,
+    title: { en: 'Picking The Line', es: 'Elegir la trazada' },
+    emoji: '🛣️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'trail'],
+    summary: { en: 'The line that keeps you upright is rarely the one you take by instinct.', es: 'La trazada que te mantiene de pie rara vez es la que tomas por instinto.' },
+    steps: [
+      { en: 'Aim where you want the front wheel to be three seconds before the corner.', es: 'Apunta a donde quieres la rueda delantera tres segundos antes de la curva.' },
+      { en: 'Look through the corner, not at it: a rider looking down sees the inside edge at speed.', es: 'Mira a través de la curva, no a la curva: quien mira abajo ve el borde interior a velocidad.' },
+      { en: 'On gravel, take the smoother line even if it feels wrong; loose edges are where the tyre lets go.', es: 'En grava, toma la línea más lisa aunque parezca equivocada; los bordes sueltos son donde el neumático pierde agarre.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-descent-crash',
+    category: 'emergency',
+    priority: 3,
+    title: { en: 'Crash Going Down', es: 'Caída en bajada' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['bike', 'cut', 'bleeding'],
+    summary: { en: 'A descent crash is faster, harder and further than the same fall on the flat.', es: 'Una caída en bajada es más rápida, más fuerte y más larga que la misma en llano.' },
+    steps: [
+      { en: 'Lie still for a minute before standing: adrenaline hides concussion, and standing is how it kills.', es: 'Túmbate un minuto antes de levantarte: la adrenalina oculta el golpe y levantarse es lo que mata.' },
+      { en: 'Get off the road first, then deal with the injuries — a second rider does not see you bleeding.', es: 'Sal primero de la carretera y luego atiende las heridas: otro ciclista no te ve sangrar.' },
+      { en: 'Check the bike only after you are sure about yourself; a bent frame is not an emergency, your head is.', es: 'Revisa la bici solo cuando estés seguro de ti mismo; un cuadro torcido no es una emergencia, tu cabeza sí.' },
+      { en: 'Any head strike, even without symptoms, ends the ride for the day.', es: 'Cualquier golpe en la cabeza, aunque no haya síntomas, termina la salida del día.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Head impact, loss of memory or confusion after a fall means SOS, not "walk it off".',
+        es: 'Golpe en la cabeza, pérdida de memoria o confusión tras una caída significa SOS, no "ya se me pasa".'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-clipless-practice',
+    category: 'injury',
+    priority: 53,
+    title: { en: 'Learning To Unclip', es: 'Aprender a soltar la pedalea' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['bike', 'gear'],
+    summary: { en: 'Falling off because you could not unclip is a training accident, not bad luck.', es: 'Caerse por no poder soltar la pedalea es un accidente de entrenamiento, no mala suerte.' },
+    steps: [
+      { en: 'Practise on grass with the bike leaning against a wall until the unclip is automatic.', es: 'Practica sobre hierba con la bici apoyada en un muro hasta que soltar sea automático.' },
+      { en: 'Say "unclip" out loud on every stop: the habit is what works under adrenaline.', es: 'Di "suelto" en voz alta en cada parada: el hábito es lo que funciona con adrenalina.' },
+      { en: 'Set the release tension so it needs a deliberate twist, not a hard yank — a yank twists an ankle.', es: 'Ajusta la tensión para que haga falta un giro deliberado, no un tirón: un tirón tuerce el tobillo.' },
+      { en: 'Shoes with a walking sole let you walk away from a stop instead of hopping.', es: 'Las botas con suela de marcha permiten alejarse andando de una parada en vez de a saltos.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-group-communication',
+    category: 'general',
+    priority: 56,
+    title: { en: 'Talking In A Group', es: 'Comunicarse en grupo' },
+    emoji: '🗣️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Navigation'],
+    tags: ['bike', 'trail', 'map'],
+    summary: { en: 'A group that does not talk crashes one rider at a time.', es: 'Un grupo que no se habla se estrellarous costó uno.' },
+    steps: [
+      { en: 'Call hazards out loud — "hole", "glass", "car" — and never rely on a hand signal nobody can see.', es: 'Avisa en voz alta de los peligros: "agujero", "cristal", "coche"; no confíes en una señal que nadie ve.' },
+      { en: 'The rider in front is not in charge: hazards are called by whoever sees them first.', es: 'El de delante no manda: avisa quien lo ve primero.' },
+      { en: 'Agree what happens when someone peels off, before the day, not during the descent.', es: 'Acordad qué pasa si alguien se sale, antes del día, no durante la bajada.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-pace-line',
+    category: 'general',
+    priority: 60,
+    title: { en: 'Riding In A Line', es: 'Rodar en fila' },
+    emoji: '🛣️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Navigation'],
+    tags: ['bike', 'trail'],
+    summary: { en: 'One file, small gaps: it is the difference between a group and a pile-up.', es: 'Fila india, con huecos cortos: la diferencia entre un grupo y una pila.' },
+    steps: [
+      { en: 'Two bike lengths behind, staggered slightly so nobody is exactly in a wheel track.', es: 'A dos largos de la bicicleta, algo escalonado para que nadie caiga justo en el surco de la rueda de delante.' },
+      { en: 'Single file for anything you cannot see past: bends, descents, gravel washes.', es: 'En fila para lo que no puedes ver más allá: curvas, bajadas, zonas de grava.' },
+      { en: 'Never overlap a wheel you cannot see; the crash is theirs and yours.', es: 'Nunca solapes una rueda que no ves: la caída es suya y tuya.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-road-rash',
+    category: 'injury',
+    priority: 34,
+    title: { en: 'Road Rash', es: 'Quemaduras de asfalto' },
+    emoji: '🚴',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Bottoms'],
+    tags: ['cut', 'bike'],
+    summary: { en: 'A slide at 25 km/h takes off skin, and grit gets into all of it.', es: 'Un deslizamiento a 25 km/h arranca piel, y la tierra entra en toda ella.' },
+    steps: [
+      { en: 'Rinse with clean water as soon as you can; grit left in a wound is how a graze becomes an infection.', es: 'Aclara con agua limpia cuanto antes; la tierra que queda es lo que convierte un rozón en infección.' },
+      { en: 'Wash the rest of the slide too — the painful bit is often not where the road took the skin.', es: 'Lava también el resto del deslizamiento: lo que más duele suele no ser donde el asfalto tocó.' },
+      { en: 'Cover it and keep it covered; a road rash that dries and cracks is a road rash that gets infected.', es: 'Tápala y manténla tapada; un rozón que seca y se agrieta se infecta.' },
+      { en: 'Rock and gravel in a knee wound are not road rash — grit there means a clinic.', es: 'Piedras y gravilla en una herida de rodilla no son rozón: si hay gravilla, clínica.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-helmet-impact',
+    category: 'gear',
+    priority: 32,
+    title: { en: 'After A Helmet Strike', es: 'Tras un golpe en el casco' },
+    emoji: '🪖',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Headlamp'],
+    tags: ['bike', 'gear', 'night'],
+    summary: { en: 'A cracked helmet that looks fine is the reason to throw away a good helmet.', es: 'Un casco agrietado que parece bien es la razón para tirar un casco bueno.' },
+    steps: [
+      { en: 'Replace any helmet that took a hard hit, even if the foam feels intact — foam is compressed invisibly.', es: 'Cambia cualquier casco que suffered un golpe fuerte, aunque la espuma parezca intacta: se comprime sin que se vea.' },
+      { en: 'Check for a dent on the shell: that is the impact that turned into a concussion.', es: 'Busca un abollón en la carcasa: ese es el golpe que acabó en concusión.' },
+      { en: 'No ride with a numb ear, ringing, or a headache that will not shift — those are the symptoms to take seriously.', es: 'No rodes con un oído dormido, zumbidos o un dolor de cabeza que no se va: esos son los síntomas a tomar en serio.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-head-injury',
+    category: 'emergency',
+    priority: 2,
+    title: { en: 'Head Injury On The Bike', es: 'Traumatismo craneal en bici' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>First Aid', 'Essentials>Mobile'],
+    tags: ['bike', 'cut', 'bleeding'],
+    summary: { en: 'A rider who is not themselves after a fall is the emergency, not the crash.', es: 'El CICLISTA que no es él mismo tras una caída es la emergencia, no la caída.' },
+    steps: [
+      { en: 'Do not let them get back on the bike, even if they insist — that is how a concussion becomes a coma.', es: 'No le dejes volver a la bici, aunque insista: así una conmoción se convierte en coma.' },
+      { en: 'Do not give alcohol, and do not leave them alone: a rider with a concussion can decline in twenty minutes.', es: 'No des alcohol ni lo dejes solo: un ciclista con conmoción puede empeorar en veinte minutos.' },
+      { en: 'Vomiting, worsening headache, drowsiness or confusion: SOS immediately.', es: 'Vómitos, dolor de cabeza que empeora, somnolencia o confusión: SOS de inmediato.' },
+      { en: 'Note the time of the crash and what happened — the rider cannot tell you later, and that is the point.', es: 'Anota la hora de la caída y lo ocurrido: después el ciclista no te lo podrá contar, y de eso se trata.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Any head injury with a change in behaviour is an SOS call. Do not wait for the symptoms to settle.',
+        es: 'Cualquier traumatismo craneal con cambio de conducta es una llamada SOS. No esperes a que los síntomas se calmen.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-breakdown-far',
+    category: 'gear',
+    priority: 38,
+    title: { en: 'Broken Down, Far From Anyone', es: 'Averiado, lejos de todos' },
+    emoji: '📍',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair', 'Essentials>Mobile'],
+    tags: ['bike', 'repair', 'gps'],
+    summary: { en: 'The repair is the easy part. Deciding what to do next is the hard one.', es: 'La reparación es lo fácil. Decidir qué hacer después es lo difícil.' },
+    steps: [
+      { en: 'Fix what you can in ten minutes, then stop: bikes with a twenty-minute repair are usually a different problem.', es: 'Arregla lo que puedas en diez minutos y para: las bicis que se resuelven en veinte minutos suelen ser otro problema.' },
+      { en: 'Send your location before your battery is the thing that dies; a phone at 3% is not a location.', es: 'Envía tu ubicación antes de que se muera la batería; un móvil al 3% no es una ubicación.' },
+      { en: 'A road bike is not a walker’s friend: plan for being off the road before you stop.', es: 'Una bici de carretera no es amiga del caminante: planea salir de la carretera antes de parar.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-stranded',
+    category: 'emergency',
+    priority: 11,
+    title: { en: 'Stranded On The Bike', es: 'Atrapado con la bici' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Mobile'],
+    tags: ['bike', 'gps', 'lost'],
+    summary: { en: 'Getting off the road is the first job; everything else can wait for it.', es: 'Salir de la carretera es lo primero; todo lo demás puede esperar a que lo hagas.' },
+    steps: [
+      { en: 'Get yourself and the bike off the carriageway before you diagnose anything.', es: 'Sácate tú y la bici de la calzada antes de diagnosticar nada.' },
+      { en: 'Text the location rather than calling: it works with one bar of signal and does not waste minutes talking.', es: 'Manda la ubicación por mensaje en vez de llamar: funciona con una barra de cobertura y no gasta minutos hablando.' },
+      { en: 'Plan for a wait: warmth, water and shelter matter more than the diagnosis.', es: 'Cuenta con esperar: abrigo, agua y refugio importan más que el diagnóstico.' },
+      { en: 'Battery, signal, and daylight are the three resources. Order your decisions by how fast they run out.', es: 'Batería, cobertura y luz son los tres recursos. Ordena las decisiones por lo rápido que se acaban.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Stranded with no signal, no water and dropping temperature is the SOS scenario itself.',
+        es: 'Atrapado sin cobertura, sin agua y con la temperatura bajando es el escenario del SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-broken-chain-repair',
+    category: 'gear',
+    priority: 28,
+    title: { en: 'Rejoining A Broken Chain', es: 'Reunir una cadena rota' },
+    emoji: '⛓️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A chain that splits is repairable in minutes — if the tool is in the bag.', es: 'Una cadena que se rompe se arregla en minutos, si la herramienta va en la mochila.' },
+    steps: [
+      { en: 'Find the break, file the burrs flat, and drop the chain on the right two cogs.', es: 'Encuentra la rotura, lija las rebabas y monta la cadena en los dos piñones correctos.' },
+      { en: 'Use a quick link: open the broken link, join with the new one, and check it runs freely by hand.', es: 'Usa un eslabón maestro: abre el enlace roto, únelo con el nuevo y comprueba a mano que corre libre.' },
+      { en: 'Without a quick link, shorten the chain with a chain tool instead — never tape a chain.', es: 'Sin eslabón maestro, acorta la cadena con el cortacadena: nunca tapes una cadena.' },
+      { en: 'A taped or knotted chain fails again within minutes, usually at the repair itself.', es: 'Una cadena tapada o atada vuelve a fallar en minutos, normalmente en la propia reparación.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chain-snapped-remote',
+    category: 'emergency',
+    priority: 13,
+    title: { en: 'Chain Snapped, Nowhere To Fix It', es: 'Cadena rota, sin dónde arreglarla' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A bike you cannot pedal is luggage with two wheels.', es: 'Una bici en la que no puedes pedalear es equipaje con dos ruedas.' },
+    steps: [
+      { en: 'Try the repair once, properly. A second attempt usually costs the remaining daylight.', es: 'Prueba la reparación una vez, bien. Un segundo intento suele costar la luz que queda.' },
+      { en: 'If it will not hold, you are walking: plan the distance against the daylight, not against your fitness.', es: 'Si no aguanta, vas a caminar: calcula la distancia con la luz que queda, no con tu forma física.' },
+      { en: 'Call for a pickup sooner than feels reasonable — the honest calculation is rarely "I can just walk it".', es: 'Pide transporte antes de lo que te parezca razonable: el cálculo honesto rara vez es "puedo ir andando".' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A bike you cannot pedal, away from a road, is a pickup — SOS if the walk is long or dark is coming.',
+        es: 'Una bici que no pedalea, lejos de una carretera, es un transporte: SOS si la caminata es larga o va a anochecer.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-chain-jammed',
+    category: 'gear',
+    priority: 29,
+    title: { en: 'Chain Jammed Behind The Cassette', es: 'Cadena encajada detrás del cassette' },
+    emoji: '⛓️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'The chain can jump behind the cassette after a drop; it is fixable without a shop.', es: 'La cadena puede saltar detrás del cassette tras una caída; se arregla sin taller.' },
+    steps: [
+      { en: 'Shift the derailleur forward so the cage takes the weight, then free the chain by hand.', es: 'Mueve el cambio hacia delante para que la catena quite el peso, y libera la cadena a mano.' },
+      { en: 'Pedal backwards gently while guiding the chain into place; never force the cage sideways.', es: 'Pedalea hacia atrás con suavidad guiando la cadena; nunca fuerces la catena de lado.' },
+      { en: 'If it is jammed against the spokes, the chain is around a spoke, not the cog: back the bike out of it before anything else.', es: 'Si está encajada contra los radios, la cadena está en un radio, no en el piñón: saca primero la bici de ahí.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-chain-spokes',
+    category: 'emergency',
+    priority: 18,
+    title: { en: 'Chain Jammed Against The Spokes', es: 'Cadena encajada en los radios' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A chain between the spokes locks the wheel as soon as you turn.', es: 'Una cadena entre los radios bloquea la rueda en cuanto giras.' },
+    steps: [
+      { en: 'Stop and do not pedal: turning the cranks threads the chain deeper into the spokes.', es: 'Detente y no pedalees: girar los pedales mete la cadena más hondo en los radios.' },
+      { en: 'Turn the cranks backwards to relieve tension, then free the chain from the wheel before moving the bike at all.', es: 'Gira los pedales hacia atrás para aflojar, y libera la cadena de la rueda antes de mover la bici.' },
+      { en: 'If the chain is kinked or the wheel is bent in the impact, the walk starts here.', es: 'Si la cadena está doblada o la rueda torcida por el golpe, la caminata empieza aquí.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A locked wheel in traffic is a real hazard — get yourself off the road before the bike.',
+        es: 'Una rueda bloqueada en tráfico es un peligro real: sal de la carretera antes que la bici.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-hanger-bent',
+    category: 'gear',
+    priority: 30,
+    title: { en: 'Bent Derailleur Hanger', es: 'Ala del cambio doblada' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A hanger is designed to bend so the frame does not; that is the whole point of it.', es: 'El ala está diseñada para doblarse en vez de que se doble el cuadro; ese es su sentido.' },
+    steps: [
+      { en: 'Sight the hanger from behind the wheel: the cage should be parallel to the cassette.', es: 'Mira el ala desde detrás de la rueda: la catena debe quedar paralela al cassette.' },
+      { en: 'Bend it back with an Allen key as a lever, in small movements, never with pliers on the body.', es: 'Endrézala con una llave allen como palanca, a movimientos cortos, nunca con alicates en el cuerpo.' },
+      { en: 'If it is cracked, replace it — a cracked hanger drops the derailleur into the spokes.', es: 'Si está agrietada, cámbiala: un ala agrietada tira el cambio a los radios.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-hanger-shifting',
+    category: 'gear',
+    priority: 33,
+    title: { en: 'Shifting Poorly After A Hit', es: 'Cambio raro después de un golpe' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'New, odd noises after a pothole usually mean the hanger moved.', es: 'Ruidos nuevos y raros después de un bache suelen significar que el ala se movió.' },
+    steps: [
+      { en: 'Check the hanger before touching any adjustment; everything else is built around it being true.', es: 'Revisa el ala antes de tocar ningún ajuste; todo lo demás depende de que esté recta.' },
+      { en: 'Shifting that skips in two gears with no pattern is a hanger problem, not a cable problem.', es: 'Un cambio que salta en dos|– marcha sin patrón es un problema de ala, no de cable.' },
+      { en: 'Do not compensate with barrel adjusters — that hides the bend and moves the problem.', es: 'No lo compenses con los tornados de índice: eso esconde el doblado y mueve el problema.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-tyre-boot',
+    category: 'gear',
+    priority: 21,
+    title: { en: 'Booting A Cut Tyre', es: 'Reforzar un neumático cortado' },
+    emoji: '🛞',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A tyre boot is a folded piece of anything stiff — and it buys you the ride home.', es: 'Un botín es cualquier cosa rígida doblada, y te compra la vuelta a casa.' },
+    steps: [
+      { en: 'Fold cash, a wrapper, or a piece of tyre boot into a wedge and push it inside the casing over the cut.', es: 'Dobla un billete, un envoltorio o un botín en cuña y mételo dentro de la cámara sobre el corte.' },
+      { en: 'Then patch the tube, not the tyre — a patch on a cut tyre peels off at the first bump.', es: 'Después para el tubo, no el neumático: un parche sobre un corte se despega en el primer bache.' },
+      { en: 'Ride slowly and check the pressure every ten minutes; a boot is a repair, not a fix.', es: 'Roda despacio y revisa la presión cada diez minutos; un botín es una reparación, no una solución.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-tyre-blowout-remote',
+    category: 'emergency',
+    priority: 15,
+    title: { en: 'Tyre Blowout Away From Anywhere', es: 'Pinchazo lejos de todo' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A blowout on descent changes the plan; a blowout on the flat only costs time.', es: 'Un reventón en bajada cambia el plan; en llano solo cuesta tiempo.' },
+    steps: [
+      { en: 'Get off the road before you touch the wheel; a wheel that is still spinning is not a wheel you can work on.', es: 'Sal de la carretera antes de tocar la rueda; una rueda que sigue girando no es una rueda en la que trabajar.' },
+      { en: 'Assess the cut: a single gash can be booted, a shredded sidewall cannot.', es: 'Evalúa el corte: una raja se puede reforzar, un flanco hecho jirones no.' },
+      { en: 'If the tyre is gone, stop riding: the rim is the next thing to go, and it is not replaceable on the road.', es: 'Si el neumático se ha ido, deja de rodar: el llante es lo siguiente, y no se cambia en la carretera.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'No tyre, no ride — call for help rather than risking the rim on the way down.',
+        es: 'Sin neumático no se rueda: pide ayuda antes de arriesgar el llante bajando.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-valve-torn',
+    category: 'gear',
+    priority: 26,
+    title: { en: 'Torn Valve Stem', es: 'Válvula rasgada' },
+    emoji: '🛞',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A cut stem bleeds air slowly, and slowly is what gets you home.', es: 'Una válvula cortada pierde aire despacio, y despacio es lo que te trae a casa.' },
+    steps: [
+      { en: 'Most likely cause is rim tape over the valve, or a long lever yanking the cap: check both.', es: 'La causa habitual es la cinta del llante sobre la válvula, o una palanca larga arrancando el capuchón: revisa ambas.' },
+      { en: 'Fit a fresh tube and set the valve perpendicular before inflating.', es: 'Monta una cámara nueva y deja la válvula perpendicular antes de hinchar.' },
+      { en: 'If it leaks again at the stem, move the position of the valve on the tube if you can — the stem itself is done.', es: 'Si vuelve a perder por la válvula, cambia la posición de la válvula en la cámara si puedes: el obús ya está gastado.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-tacoed-wheel',
+    category: 'gear',
+    priority: 25,
+    title: { en: 'Tacoed Wheel', es: 'Rueda en taco' },
+    emoji: '🚲',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A wheel bent into a taco can sometimes be trued in the field, and sometimes not.', es: 'Una rueda doblada en taco a veces se endereza en el campo, y a veces no.' },
+    steps: [
+      { en: 'Open the brake quick-release: a closed brake cannot be trued and will fight the whole process.', es: 'Abre el cierre del freno: un freno cerrado no se endereza y estorba todo el proceso.' },
+      { en: 'Push the high spot down with your knee or thumb, sighting along the rim from both sides.', es: 'Presiona el punto alto con la rodilla o el pulgar, mirando el llante desde los dos lados.' },
+      { en: 'Repeat, checking after each push: several small corrections beat one big one that puts it out of plane.', es: 'Repite comprobando cada vez: varias correcciones pequeñas valen más que una grande que lo saca del plano.' },
+      { en: 'If it is still out of plane, stop: a tacoed wheel that releases is a wheel that lets go at speed.', es: 'Si sigue fuera de plano, para: una rueda en taco que se libera es una rueda que se va a velocidad.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-tacoed-ride',
+    category: 'emergency',
+    priority: 16,
+    title: { en: 'A Tacoed Wheel Is Not Rideable', es: 'Una rueda en taco no se rueda' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'The reason to stop is not comfort: it is that the wheel may not hold.', es: 'La razón para parar no es la comodidad: es que la rueda puede no aguantar.' },
+    steps: [
+      { en: 'A wheel with a visible side-to-side wobble can fail suddenly, without warning, at speed.', es: 'Una rueda con bamboleo visible puede fallar de golpe, sin aviso, a velocidad.' },
+      { en: 'Do not descend on it. Walk the bike, or arrange a pickup before the gradient gets worse.', es: 'No bajes con ella. Camina con la bici, o busca transporte antes de que la pendiente empeore.' },
+      { en: 'If truing it held, ride gently to help and have it properly trued there.', es: 'Si el enderezado aguantó, rodad despacio hasta la ayuda y que lo enderecen bien allí.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A structurally bent wheel cannot be trusted at speed — SOS rather than a careful descent.',
+        es: 'Una rueda estructuralmente torcida no es fiable a velocidad: SOS antes que una bajada "con cuidado".'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-shift-cable',
+    category: 'gear',
+    priority: 31,
+    title: { en: 'Broken Shift Cable', es: 'Cable del cambio roto' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'No gears is not the end of the ride; no gears plus no chain is.', es: 'Sin cambios no es el final del paseo; sin cambios y sin cadena, sí.' },
+    steps: [
+      { en: 'Check for a frayed end near the lever — a snapped inner leaves the housing intact.', es: 'Busca un extremo deshilachado junto a la maneta: un cable interior snapping deja la funda entera.' },
+      { en: 'A broken cable leaves the derailleur at its limit: the chain sits in the hardest gear, not in no gear.', es: 'Un cable roto deja el cambio en su tope: la cadena se queda en la marcha más dura, no sin marcha.' },
+      { en: 'Use the H-limit screw or the barrel adjuster to set that one gear, and ride it in one gear for the day.', es: 'Usa el tope H o el tornado de índice para fijar esa marcha, y rueda todo el día en esa.' },
+      { en: 'Carry a spare inner cable: it is the single most useful roadside item on a bike.', es: 'Lleva un cable interior de repuesto: es lo más útil que puedes llevar en una bici para averías.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-stuck-gear',
+    category: 'gear',
+    priority: 34,
+    title: { en: 'Stuck In One Gear', es: 'Encajado en una marcha' },
+    emoji: '⚙️',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'One gear is rideable on the flat and not rideable on a climb.', es: 'Una marcha se puede en llano y no en una subida.' },
+    steps: [
+      { en: 'A cable snapped at the lever means the derailleur sits at the hardest cog and stays there.', es: 'Un cable roto en la maneta deja el cambio en el piñón más duro y ahí se queda.' },
+      { en: 'On a climb you will spin and stop: turn around rather than grinding a bike up in one gear.', es: 'En una subidavas a dar vueltas: da la vuelta antes que machacar la bici en una sola marcha.' },
+      { en: 'A damaged housing that has slipped inside can often be re-fitted: cut, re-seat, clamp.', es: 'Una funda dañada que se ha deslizado dentro a menudo se puede recolocar: corta, recoloca, aprieta.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-headset',
+    category: 'gear',
+    priority: 28,
+    title: { en: 'Loose Headset', es: 'Juego en la pipa' },
+    emoji: '🔩',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'Play in the steering is the bike telling you where the next failure is.', es: 'El juego en la dirección es la bici diciéndote dónde está la siguiente avería.' },
+    steps: [
+      { en: 'Brake the front wheel hard: the front end knocking under braking means a loose headset.', es: 'Frena la delantera a fondo: si el frente golpea al frenar, la pipa está floja.' },
+      { en: 'Loosen the stem side bolts, tighten the top cap until there is no play, then tighten the stem bolts evenly.', es: 'Afloja los tornillos laterales de la potencia, aprieta el tornillo superior hasta que no haya juego, y aprieta los laterales por igual.' },
+      { en: 'Notchy steering that feels better after a turn is a bearing, not an adjustment.', es: 'Una dirección con escalones que mejora al girar es rodadura, no un ajuste.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-seatpost-drop',
+    category: 'gear',
+    priority: 30,
+    title: { en: 'Seatpost Slipping Down', es: 'Tija que baja' },
+    emoji: '🔩',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A seatpost that drops mid-ride ends the ride in the same place every time.', es: 'Una tija que baja a mitad de paseo termina la salida en el mismo sitio siempre.' },
+    steps: [
+      { en: 'Almost always the clamp bolt is under-torqued or the round rail is greasy — clean it and re-torque.', es: 'Casi siempre el tornillo va flojo o el raíl tiene grasa: límpialo y reaprieta.' },
+      { en: 'Check the post is long enough; a post at its minimum insertion will slip whatever you do to the bolt.', es: 'Comprueba que la tija tiene largo suficiente: una tija en su mínimo se resbala hagas lo que hagas.' },
+      { en: 'Emergency stopgap if it slips again: a layer of tape above the clamp acts as a spacer.', es: 'Apaño de emergencia si vuelve a bajar: una capa de cinta sobre la abrazadera hace de separador.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-ebike-dead',
+    category: 'gear',
+    priority: 36,
+    title: { en: 'Dead E-Bike Battery', es: 'Batería de e-bike agotada' },
+    emoji: '🔋',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'gear'],
+    summary: { en: 'The bike still works. It is now a bike with no help.', es: 'La bici sigue funcionando. Ahora es una bici sin ayuda.' },
+    steps: [
+      { en: 'Switch to a lower gear before you feel it die: the assist cuts out hardest on a big ring and a big cog.', es: 'Cambia a una marcha más corta antes de que muera: el assistance se corta sobre todo en plato grande y piñón grande.' },
+      { en: 'Turn off the lights, display and any powered accessory to claw back range.', es: 'Apaga luces, pantalla y accesorios electricos para recuperar autonomía.' },
+      { en: 'Plan as a manual bike from that moment: your route, your speed and your water now assume no assist.', es: 'Planea como bici manual desde ese momento: ruta, ritmo y agua asumen ya sin asistencia.' },
+      { en: 'Weight is the hidden cost — the hardest part is the bike uphill, not the flat.', es: 'El peso es el coste oculto: lo más duro es la bici cuesta arriba, no en llano.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-pump-dead',
+    category: 'gear',
+    priority: 39,
+    title: { en: 'Electric Pump, No Charge', es: 'Bomba eléctrica sin carga' },
+    emoji: '🔋',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Repair'],
+    tags: ['bike', 'repair'],
+    summary: { en: 'A dead pump means a slow, tiring inflation — or no inflation at all.', es: 'Una bomba muerta significa un inflado lento y cansado, o directamente ningún inflado.' },
+    steps: [
+      { en: 'Carry a hand pump even with an electric one; it weighs less than the frustration of no pressure.', es: 'Lleva bomba manual aunque tengas eléctrica: pesa menos que la frustración de no tener presión.' },
+      { en: 'CO2 cartridges are a third option: fast, small, and useless once they are empty.', es: 'Las bombonas CO2 son una tercera opción: rápidas, pequeñas e inútiles cuando se acaban.' },
+      { en: 'Check the pump before the ride — a pump that only works fully charged is half a pump.', es: 'Revisa la bomba antes de salir: una que solo funciona con carga completa es media bomba.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-bike-ebike-remote',
+    category: 'emergency',
+    priority: 17,
+    title: { en: 'E-Bike Dead, Far From Home', es: 'E-bike muerta, lejos de casa' },
+    emoji: '🚨',
+    applies: { activity: ['bike'] },
+    covers: ['Essentials>Mobile', 'Essentials>Repair'],
+    tags: ['bike', 'gps'],
+    summary: { en: 'A heavy bike with no power is a planning problem before it is a walking problem.', es: 'Una bici pesada sin batería es un problema de planificación antes que de caminar.' },
+    steps: [
+      { en: 'Decide before you are tired: the assist-less weight on a long climb decides this ride.', es: 'Decide antes de estar cansado: el peso sin asistencia en una subida larga decide esta salida.' },
+      { en: 'Check whether the battery is only flat rather than dead — many resets after cooling off.', es: 'Comprueba si la batería está solo vacía y no muerta: muchas se recuperan tras enfriar.' },
+      { en: 'Turn it off and ride a few minutes before declaring it dead; some controllers reset under load.', es: 'Apágala y rueda unos minutos antes de darla por muerta: algunos códigos se reinician con carga.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Stranded on a heavy bike with no power is a pickup, not a fitness test.',
+        es: 'Atrapado en una bici pesada sin batería es un transporte, no una prueba de forma física.'
+      }
+    }
+  },
+  {
+    id: 'activity-bike-tool-kit',
+    category: 'gear',
+    priority: 40,
+    title: { en: 'The Bag That Fixes Most Bikes', es: 'La mochila que arregla casi todas las bicis' },
+    emoji: '🎒',
+    applies: { activity: ['bike'] },
+    covers: ['Backpack>Pack', 'Essentials>Repair'],
+    tags: ['bike', 'repair', 'backpack'],
+    summary: { en: 'Five small items cover almost every roadside failure on a bike.', es: 'Cinco objetos pequeños cubren casi todas las averías de carretera en una bici.' },
+    steps: [
+      { en: 'Manual pump, one or two tubes, tyre levers, and glueless patches: that is the tyre set.', es: 'Bomba manual, una o dos cámaras, palancas y parches sin pegamento: ese es el equipo de neumático.' },
+      { en: 'A multi-tool with the hex sizes your bike uses, plus a chain breaker for the drive side.', es: 'Una multi-herramienta con las medidas allen que usa tu bici, más cortacadena para la transmisión.' },
+      { en: 'A matching quick link, zip-ties and electrical tape: the three things that fix "other" things.', es: 'Un eslabón maestro del mismo tamaño, bridas y cinta aislante: las tres cosas que arreglan "otras cosas".' },
+      { en: 'Spare bolts for the bolts you would touch: a spare M5 is worth more than any gadget.', es: 'Tornillos de repuesto de los que vas a tocar: un M5 de más vale más que cualquier Gadget.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
 ];
 
 function pickHelperAdviceForTrip(draft, context) {
