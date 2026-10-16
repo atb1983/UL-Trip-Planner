@@ -19522,8 +19522,12 @@ async function runTests() {
     t.assert(!/eyewear/i.test(layerColsBlock),
       'eyewear is NOT a LAYER_COLS sub — that map is the taxonomy reverse index, so an entry there would let the create dialog prefill a subcategory no surface renders');
     const roleBlock = gopSrc.slice(gopSrc.indexOf('var ROLE_COLS = {'), gopSrc.indexOf('var CATS = {}'));
-    t.assert(roleBlock.indexOf('ROLE_COLS = {}') !== -1,
-      'ROLE_COLS is now empty — sunglasses moved to Clothing > Accessories (layer acc), not a separate role column');
+    t.assert(/ROLE_COLS = \{[\s\S]*?Essentials: \[\{ key: 'eyewear'/.test(roleBlock),
+      'ROLE_COLS carries the eye-protection ROLE column: the ladder requires `eyewear` while the reading states sun and the catalog row that answers it has layer `eyewear`, so without a column with that key the requirement AND the row had no cell between them');
+    t.assert(/after: 'sun'/.test(roleBlock),
+      'and it lands beside the Sun Protection sub it extends — the two sun-protection roles read as a pair, sunscreen then eyes');
+    t.assert(!/'acc'/.test(roleBlock) && !/key: 'sun'/.test(roleBlock),
+      'it is the EYE role and nothing else: sunglasses file under Clothing > Accessories (layer acc) and ride that column, and sunscreen already renders in the Sun Protection sub column (layer sun)');
 
     // 2. The reading is its OWN argument to BOTH engine calls (the ladder and
     //    the catalog), and the catalog half rides the structured forecast —
@@ -19618,19 +19622,37 @@ async function runTests() {
     t.assert(sunCardOf(sunscreenOnly).indexOf('Sunscreen') !== -1,
       'and the owned sunscreen is still the Sun Protection card (the roles do not swap)');
 
-    const ownedShades = render('6', KIT.concat([SHADES]));
-    const ownCard = eyewearCard(ownedShades);
-    t.assert(ownCard.indexOf('Sunglasses') !== -1,
-      'an owned pair of sunglasses answers the eyewear role');
-    t.assert(ownCard.indexOf('gop-chip-sug') === -1,
+    // The role's OWNED half is a real EYE-protection item — GearKit classifies
+    // by name (`eye protection` / `goggles`), and a pair of SUNGLASSES is an
+    // accessory (`acc`) that answers the Accessories column, so it is never
+    // painted here (one item, one cell — the pack and the ladder read the same
+    // classification).
+    const GOGGLES = { id: 'e8', name: 'Goggles', category: 'Essentials', subcategory: 'Essentials>Sun Protection', bestForTemp: 'any', bestForActivity: 'hiking', weight: 35 };
+    const ownGoggles = render('6', KIT.concat([GOGGLES]));
+    const goggleCard = eyewearCard(ownGoggles);
+    t.assert(goggleCard.indexOf('Goggles') !== -1 && goggleCard.indexOf('data-chip-layer="eyewear"') !== -1,
+      'an owned eye-protection item answers the eyewear role in its own cell');
+    t.assert(goggleCard.indexOf('gop-chip-sug') === -1,
       'and the catalog stops offering what the closet already holds (no NOT-IN-CLOSET chip beside an owned item)');
 
-    // The long-standing inventory rule is untouched: an owned eyewear item is
-    // closet inventory and shows whether or not a reading adds the requirement.
+    // The inventory rule is untouched — an eye-protection item is closet
+    // inventory whether or not a reading makes the ladder REQUIRE it. Goggles
+    // are not sun-only, so the row is drawn from the closet either way; the
+    // reading is what adds the requirement claim, not the chip.
+    const gogglesNoUvi = render(undefined, KIT.concat([GOGGLES]));
+    t.assert(eyewearCard(gogglesNoUvi).indexOf('Goggles') !== -1,
+      'with no UV stated an owned eye-protection item is still closet inventory');
+
+    // …while the SUNGLASSES pair is a different role in a different column: it
+    // is not painted in the Essentials view at all, and it makes no
+    // eye-protection claim in any state — the gate is the reading, not the item
+    // (its own column's gate is asserted in the group below).
+    const shadesHigh = render('6', KIT.concat([SHADES]));
     const shadesNoUvi = render(undefined, KIT.concat([SHADES]));
-    t.assert(eyewearCard(shadesNoUvi).indexOf('Sunglasses') !== -1
-      && eyewearCard(shadesNoUvi).indexOf('gop-chip-sug') === -1,
-      'with no UV stated an OWNED pair still renders as inventory, with no requirement claim');
+    t.assert(eyewearCard(shadesHigh).indexOf('gop-chip-sug') !== -1,
+      'a stated reading offers the catalog\'s eye-protection row while the closet holds none');
+    t.assert(shadesNoUvi.indexOf('Sunglasses') === -1,
+      'with no UV stated the owned pair is not painted as gear for a clear trip');
 
     // 4. A stored value that is not a reading is dropped, not coerced. '0' is
     //    a real index (a stated absence of sun), '' and 'null' are not.
