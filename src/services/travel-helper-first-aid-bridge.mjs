@@ -27,27 +27,35 @@
 
 'use strict';
 
-import { buildFirstAidKit, KIT_CATEGORY as _KIT_CATEGORY, KIT_SUBCATEGORY as _KIT_SUBCATEGORY } from './FirstAidKit.mjs';
+import {
+  buildFirstAidKit,
+  missingInputs,
+  normalizeInput,
+  KIT_CATEGORY as _KIT_CATEGORY,
+  KIT_SUBCATEGORY as _KIT_SUBCATEGORY
+} from './FirstAidKit.mjs';
 
 var _FIRST_AID_KIT_CATEGORY = (typeof _KIT_CATEGORY === 'string' ? _KIT_CATEGORY : 'Essentials');
 var _FIRST_AID_KIT_SUBCATEGORY = (typeof _KIT_SUBCATEGORY === 'string' ? _KIT_SUBCATEGORY : 'Essentials>First Aid');
 
-var _FAK = null;
+// The kit is reached through THIS module's own import (top of file), not
+// through a window global. That is the whole reason the bridge is a module:
+// index-shell.html loads it from the same `/js/services/` URL the kit module
+// lives at, so both resolve to ONE instance and no `window.__fa` publish is
+// needed. It used to read `window.__fa` — a global NOTHING in the app ever set
+// (only the bridge's own tests faked it), so every read answered "no kit" in
+// production while the tests stayed green.
 function _loadFirstAidKit() {
-  if (_FAK) return _FAK;
-  var w = (typeof window !== 'undefined') ? window : null;
-  try {
-    // The kit is loaded as its own ESM module and published on window.__fa
-    // (see index-shell.html). Any consumer that cannot reach the module
-    // instance uses that bridge, matching the existing FirstAidKit include
-    // pattern.
-    if (w && w.__fa && typeof w.__fa.buildFirstAidKit === 'function') {
-      _FAK = w.__fa;
-      return _FAK;
-    }
-  } catch (_) { /* best-effort: no kit plan when the bridge is absent */ }
-  return null;
+  return (typeof buildFirstAidKit === 'function') ? _KIT_API : null;
 }
+
+var _KIT_API = {
+  buildFirstAidKit: buildFirstAidKit,
+  normalizeInput: normalizeInput,
+  missingInputs: missingInputs,
+  KIT_CATEGORY: _KIT_CATEGORY,
+  KIT_SUBCATEGORY: _KIT_SUBCATEGORY
+};
 
 /** The section id the kit card appears under in the advice list. */
 var KIT_SECTION = 'safety';

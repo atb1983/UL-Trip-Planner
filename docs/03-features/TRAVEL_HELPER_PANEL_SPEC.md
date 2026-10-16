@@ -97,6 +97,14 @@ This proposal adds two related things:
 - **The two panes repaint differently, on purpose.** The full pane holds every card and repaints by toggling the two hidden classes, so scroll position and the pressed pill's focus survive. The digest holds a capped subset, so a toggle cannot express its verdict (select `Cold` and the three rows it happens to hold are the wrong three) — it re-renders its own list container, which sits *outside* the pill row for exactly that reason (`_refreshView`).
 - **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-tvh-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
 - **Both sections are named.** `💡 Tips` (`travelHelper.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
+- **The First Aid Kit is its own SECTION of the list, in both densities.** Its card is COMPOSED per trip (duration × conditions × companions) by `src/services/FirstAidKit.mjs`, so it cannot come from the catalogue: it reaches the panel through `src/services/travel-helper-first-aid-bridge.mjs`, which the shell loads as an ESM module (`window.TravelHelperFirstAidKit.readFirstAidKit(ctx)` — the panel is a classic include and cannot import it). It renders under `🩹 First Aid Kit` (`travelHelper.panel.firstAidSection`), carries the plan's steps in the full sheet, and offers **Add to Closet** (`travelHelper.panel.firstAidAddToCloset`), which opens the canonical Add Gear dialog pre-filled with the kit's name + the kit module's `Essentials > First Aid` pair. Three rules keep the link honest:
+  - the catalogue's `first-aid-kit-plan` record is a PLACEHOLDER (static summary, no steps, no plan). When the bridge answers with the real card the placeholder is dropped, so the kit never appears twice; with the kit module absent the placeholder is all there is, which is what keeps the module a **soft** dependency rather than a crash.
+  - the kit's category (`first-aid`, from the bridge) is fed to the pill row, because a card whose category has no pill cannot be filtered to — and `_normalizedCat` would bounce the row back to `All`.
+  - the card's action carries its own `data-gp-add-closet-*` attributes (a self-addressing action, like GearPack's) and is handled INSIDE the panel's delegated click walk, so it survives the `innerHTML` re-render that mount/refresh performs. The Kit Closet panel (not the shared modal) is the fallback when the Add Gear dialog is not on the page.
+
+### 5.5 First Aid Kit section — closet write path
+- The panel PRESENTS the plan; it does not write it. The action hands the name + category pair to `window.globalShowAddGearModalWithPrefilledItem` (GearEditDialog), which is the app's create path (the same seam GearPack's "+ Add to Closet" uses). Saving the item is the user's action inside that dialog.
+- The name sent is the kit's English canonical title (`First Aid Kit`) even for a Spanish reader: it becomes a gear item, and an item's name is data — the kit's own line names are English too (`Emergency Blanket`, `Vet Wrap`). The button label is translated.
 
 ---
 
@@ -267,6 +275,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 - **Offline:** catalog and rule engine are local; no network dependency for core behavior.
 - **i18n:** stable flat keys in `js/i18n-dict.mjs` with EN + ES; advice category and panel chrome keys added.
 - **Trip context:** shared `resolveTripContext()` function extracted from `TrailTipsWidget.mjs` and reused by `TrailTipsFullWidget.mjs` and `tipsData.mjs` (`resolveTipsContext()`). All read draft via `window.tdDraftKey()` + localStorage and weather from `window.lastApiResult.weather`.
+- **First Aid Kit link:** `src/services/FirstAidKit.mjs` (pure composition rules) + `src/services/travel-helper-first-aid-bridge.mjs` (the trip-context → kit-input adapter and the one card record), both loaded as ESM module includes in `src/views/index-shell.html`, and `window.TravelHelperFirstAidKit` baselined in `scripts/window-namespace-repo-baseline.json` as the panel's read. The bridge imports the kit module directly; it must NOT go back to a `window.__fa` global, which nothing in the app publishes — that dead read is what left the panel with no kit card at all (`src/services/travel-helper-first-aid-bridge.tests.js` pins it with a throwing `window.__fa` trap).
 
 ---
 
@@ -290,6 +299,7 @@ The following gaps were identified and completed during v1 implementation:
 | 13 | Filters cover the whole list, `💡 Tips` section header, pinned hero SOS button, legible card type scale | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css` | ✅ Done |
 | 14 | Condensed pane is a capped digest (3 + 3 compact rows, `+N more in the full view`, own repaint container); per-card escalation block removed | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
+| 15 | First Aid Kit section: bridge module include, per-trip card + section header, `first-aid` pill, Add to Closet (pre-filled Add Gear dialog) | `src/views/index-shell.html`, `src/services/travel-helper-first-aid-bridge.mjs`, `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |

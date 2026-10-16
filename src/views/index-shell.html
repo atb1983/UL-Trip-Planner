@@ -446,7 +446,22 @@
        Loaded as its own ESM instance so it sets window.TravelHelperCatalog
        before the TravelHelperPanel classic include tries to read it at runtime. -->
   <script type="module" src="/js/services/TravelHelperCatalog.mjs"></script>
+  <!-- FirstAidKit (FirstAidKit.mjs) — the ONE first-aid kit composition module
+       (duration x conditions x companions -> the kit's lines and grams). Real
+       ESM module, no DOM, no storage, no network: consumers import it through
+       the shared `/js/services/` URL, and the Travel Helper's bridge imports it
+       from here. Without this module the Travel Helper's kit card can only
+       report "no kit", which is what made the link dead before. -->
   <script type="module" src="/js/services/FirstAidKit.mjs"></script>
+  <!-- TravelHelperFirstAidKit (travel-helper-first-aid-bridge.mjs) — the Travel
+       Helper panel's read of that kit. The PANEL is a classic include, so it
+       cannot import the kit; this module adapts the panel's trip context into
+       the kit's input and publishes one window bridge
+       (`window.TravelHelperFirstAidKit.readFirstAidKit(ctx)`, baselined in
+       scripts/window-namespace-repo-baseline.json). It must boot BEFORE the
+       panel mounts or `_getContextAndItems` finds no bridge and silently
+       renders no kit card — the missing-link defect this include fixes. -->
+  <script type="module" src="/js/services/travel-helper-first-aid-bridge.mjs"></script>
   <!-- EffortGrade (EffortGrade.mjs) — the ONE "how hard is this trip?"
        resolver (activity → walk low / hike mod / run+cycle high; `custom`
        reads customIntensity; a bare draft reads the `intensity` mirror). Its
