@@ -134,6 +134,9 @@ function fakeNode(className, attrs, kids) {
       if (sel === '.tvh-empty') return children.empty || null;
       if (sel === '.tvh-search-clear') return children.clear || null;
       if (sel === '.tvh-search') return children.search || null;
+      // The condensed digest's list container — the node the filter re-renders
+      // instead of toggling classes (group 14).
+      if (sel === '.tvh-digest-list') return children.digest || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -308,7 +311,10 @@ function dictTranslator(dict, locale) {
       'travelHelper.panel.tipsSection',
       'travelHelper.panel.noMatchingAdvice',
       'travelHelper.panel.sos_button',
-      'travelHelper.panel.escalate_sos',
+      // What the condensed digest had no room for (the per-card
+      // 'travelHelper.panel.escalate_sos' key was retired WITH the block it
+      // printed — see the digest group, which asserts that block is gone).
+      'travelHelper.panel.moreInFull',
       'travelHelper.panel.categories',
       'travelHelper.panel.sosUnavailable',
       // The full sheet's own chrome: hero stat labels, the filter bar's search
@@ -931,8 +937,15 @@ function dictTranslator(dict, locale) {
     // emergency card is counted rather than exempted).
     tester.assert((remountViews.full.match(/tvh-text-hidden/g) || []).length === 2,
       'and paints the same verdict into the full view');
-    tester.assert((remountViews.condensed.match(/tvh-text-hidden/g) || []).length === 2,
-      'and into the condensed view');
+    // The condensed view CANNOT be repainted by toggling: it is a capped digest,
+    // so the card the query kept is not always a card it is holding. It
+    // re-renders its list instead, and the proof is that its one kept row
+    // carries no hidden class at all while the full view hides two of three.
+    const remountCondCards = remountViews.condensed.match(/<div class="tvh-card[^>]*>/g) || [];
+    tester.assert(remountCondCards.length === 1
+      && !/tvh-text-hidden|tvh-hidden/.test(remountCondCards[0]),
+      'the condensed digest repaints to the rows the query kept (' + remountCondCards.length
+        + ' row, no hidden classes) rather than hiding cards it still holds');
 
     // A fresh mount of the same panel must not resurrect the query.
     const fresh = buildPanel({
@@ -1082,6 +1095,127 @@ function dictTranslator(dict, locale) {
       'without a catalogue readAdvice() says NOT available \u2014 an empty list is not "this trip needs nothing"');
     tester.assert(bareData && bareData.tips.length === 0 && bareData.emergency.length === 0,
       'and reports no records (the host decides which sentence fits)');
+  }
+
+  // ── 14. The condensed DIGEST ─────────────────────────────────────────────
+  // User request: "we need to make this more concise — see gear closet full
+  // widget for reference." The condensed pane rendered the ENTIRE advice list
+  // (every emergency card with its numbered steps, then every tip) and the full
+  // pane rendered all of it again, so one open sheet carried ~2× 23 cards and
+  // the reader scrolled past all of it to reach the CTA. GearClosetPanel's
+  // condensed pane is the reference shape: a DIGEST (its "Top 3 Heaviest" rows)
+  // plus the CTA, with the table only in the full pane.
+  console.log('\ncondensed digest: 3 + 3 compact rows, the rest named and left to the CTA');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const manyTips = [];
+    for (let i = 0; i < 5; i++) {
+      manyTips.push(Object.assign({}, RAIN_ITEM, {
+        id: 'tip-' + i,
+        category: i % 2 ? 'heat' : 'rain',
+        title: { en: 'Tip ' + i, es: 'Consejo ' + i },
+        summary: { en: 'Summary ' + i, es: 'Resumen ' + i }
+      }));
+    }
+    const manyEmergency = [];
+    for (let i = 0; i < 4; i++) {
+      manyEmergency.push(Object.assign({}, RAIN_ITEM, {
+        id: 'em-' + i,
+        category: 'emergency',
+        title: { en: 'Emergency ' + i, es: 'Emergencia ' + i },
+        escalate: { sos: true, note: { en: 'go now ' + i, es: 've ya ' + i } }
+      }));
+    }
+    const { win, listeners } = buildPanel({
+      catalog: catalogWith(manyTips, manyEmergency, { hasTrip: true, phase: 'pre-deploy', season: 'fall' }),
+      storage: { td_locale: 'en' },
+      sharedT: tr
+    });
+    const html = win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+    const condCards = views.condensed.match(/<div class="tvh-card[^>]*>/g) || [];
+    const fullCards = views.full.match(/<div class="tvh-card[^>]*>/g) || [];
+
+    tester.assert(condCards.length === 6,
+      'the digest lists 3 emergency cards + 3 tips out of 9 (got ' + condCards.length + ')');
+    tester.assert(fullCards.length === 9,
+      'the full sheet still lists EVERY card (got ' + fullCards.length + ') — concision must not cost the full read');
+    tester.assert(condCards.every((t) => t.indexOf('tvh-card--digest') >= 0),
+      'every digest row carries the compact modifier');
+
+    // The steps are the length: 9 cards × 4 steps is what made the pane heavy.
+    tester.assert((views.condensed.match(/<ol class="tvh-steps">/g) || []).length === 0,
+      'the digest renders NO numbered steps (it is a glance; the full sheet is the read)');
+    tester.assert((views.full.match(/<ol class="tvh-steps">/g) || []).length === 9,
+      'the full sheet keeps the steps on every card');
+
+    // What the digest left out is NAMED, with the count, once — and only in the
+    // digest (the full sheet is holding all of it).
+    const moreLine = (views.condensed.match(/<div class="tvh-more">([^<]*)<\/div>/) || [])[1];
+    tester.assert(moreLine === '+3 more in the full view',
+      'the digest names what it left behind (got ' + JSON.stringify(moreLine) + ')');
+    tester.assert(!/tvh-more/.test(views.full), 'the full sheet says no such thing — it holds everything');
+    tester.assert(moreLine.indexOf('{n}') < 0,
+      'the placeholder is substituted before it reaches the user');
+
+    // The container the filter repaints, and the reason the pill row is outside
+    // it (a rewritten list must not take the pressed pill with it).
+    tester.assert(views.condensed.indexOf('tvh-digest-list') >= 0,
+      'the digest wraps its rows in the container the filter repaints');
+    tester.assert(views.condensed.indexOf('tvh-chips') < views.condensed.indexOf('tvh-digest-list'),
+      'and the pill row sits OUTSIDE it, so a repaint cannot steal focus from the pill it was pressed on');
+
+    // ── the escalation block is GONE (user decision) ──
+    // It printed one identical header per emergency card while the hero already
+    // pins a single SOS button — the button IS the escalation path.
+    tester.assert(html.indexOf('tvh-escalate') < 0 && html.indexOf('Escalation') < 0,
+      'no card prints an escalation block any more (the pinned SOS button is the escalation path)');
+    tester.assert(html.indexOf('go now') < 0,
+      'and a record\u2019s own escalate.note is not rendered either');
+    tester.assert(dict.en['travelHelper.panel.escalate_sos'] === undefined,
+      'the key that block read was retired with it (no dead dictionary entry)');
+    tester.assert(!!dict.en['travelHelper.panel.moreInFull'] && !!dict.es['travelHelper.panel.moreInFull'],
+      'the digest\u2019s own line has EN + ES entries');
+
+    // ── ONE click, both densities, each repainting its own way ──
+    const clickFns = listeners.click || [];
+    tester.assert(clickFns.length === 1, 'precondition: the one delegated click listener');
+    const note = fakeNode('tvh-empty', {}, {});
+    const chipAll = fakeNode('tvh-category active', { 'data-category': 'all' }, {});
+    const chipHeat = fakeNode('tvh-category', { 'data-category': 'heat' }, {});
+    const digestNode = fakeNode('tvh-digest-list', {}, {});
+    digestNode.innerHTML = 'the rows from the previous filter';
+    const condView = fakeNode('tvh-view sheet-condensed', {}, {
+      chips: [chipAll, chipHeat], digest: digestNode
+    });
+    const fullCardsFixture = [
+      fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'rain' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'heat' }, {})
+    ];
+    const fullView = fakeNode('tvh-view sheet-full-only', {}, {
+      chips: [fakeNode('tvh-category active', { 'data-category': 'all' }, {}),
+        fakeNode('tvh-category', { 'data-category': 'heat' }, {})],
+      cards: fullCardsFixture, empty: note
+    });
+    const root = fakeNode('tvh-wrap', {}, { views: [condView, fullView] });
+    [condView, fullView].forEach((v) => { v.parentNode = root; digestNode.parentNode = condView; });
+    const chipRow = fakeNode('tvh-chips', {}, {});
+    chipRow.parentNode = condView;
+    [chipAll, chipHeat].forEach((c) => { c.parentNode = chipRow; });
+
+    clickFns[0]({ target: chipHeat });
+    tester.assert(digestNode.innerHTML !== 'the rows from the previous filter',
+      'the digest RE-RENDERS its list for the selected category (a capped subset cannot be repainted by toggling)');
+    tester.assert(digestNode.innerHTML.indexOf('Tip 1') >= 0 && digestNode.innerHTML.indexOf('Tip 0') < 0,
+      'and the re-render holds the rows the category selects, not the ones it was holding');
+    tester.assert(!/tvh-hidden|tvh-text-hidden/.test(digestNode.innerHTML),
+      'nothing in the repainted digest is a hidden leftover (the digest never holds what it filtered out)');
+    tester.assert(chipHeat.getAttribute('aria-pressed') === 'true',
+      'the pill that was pressed is the pill that reads as selected');
+    tester.assert(fullCardsFixture[0].classList.contains('tvh-hidden')
+      && !fullCardsFixture[1].classList.contains('tvh-hidden'),
+      'and the full view still toggles in place \u2014 one click, two densities, neither re-rendered wholesale');
   }
 
   const ok = tester.report();

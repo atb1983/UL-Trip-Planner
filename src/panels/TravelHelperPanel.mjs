@@ -24,14 +24,37 @@
  * (src/shell/chrome/Shell.html: `.sheet-full-only{display:none}` +
  * `.rail-sheet-wrapper.fullscreen .sheet-full-only{display:block}`).
  *
- *   CONDENSED  the digest the rail sheet opens on: context line, category
- *              pills, emergency advice, the trip's tips, the SOS bar, and the
- *              canonical bottom "Open Full" CTA.
+ *   CONDENSED  the digest the rail sheet opens on: the context line, the
+ *              category pills, then the TOP 3 emergency cards and the TOP 3
+ *              tips as COMPACT rows (glyph + title + summary + priority — no
+ *              numbered steps), one "+N more in the full view" line, the SOS
+ *              bar, and the canonical bottom "Open Full" CTA. A DIGEST, not
+ *              the whole list rendered small: opening this pane used to cost
+ *              the reader every one of the ~23 cards of scrolling before they
+ *              reached the CTA, and the full pane then drew all of them again.
+ *              GearClosetPanel's condensed pane is the reference — its "Top 3
+ *              Heaviest" rows and its CTA, never its table.
  *   FULL       the expanded sheet: a plugin-tinted hero banner carrying the
  *              counts, the trip context and the PINNED SOS BUTTON (right side),
  *              a filter bar (search field + category pills), the emergency
- *              section, and the complete priority-ordered tip list under its
- *              own section header.
+ *              section, and EVERY card with its numbered steps under its own
+ *              section header. This is where the reading happens.
+ *
+ * NO ESCALATION BLOCK ON THE CARDS (user decision 2026-10). Each emergency card
+ * printed "Escalation: SOS available" plus its own trigger sentence — nine
+ * copies of one header, competing with the single SOS button the hero already
+ * pins. The pinned button IS the escalation path (its dialog carries the
+ * contact, the raw coordinates and the SOS protocol), so the printed block is
+ * gone. `escalate` stays ON the catalogue records; the panel stops drawing it,
+ * which means a record's `escalate.note` is no longer rendered anywhere.
+ *
+ * THE TWO VIEWS REPAINT DIFFERENTLY, ON PURPOSE. The full view holds every card
+ * and repaints by toggling the two hidden classes — no re-render, so the scroll
+ * position and the focused pill survive. The digest holds a CAPPED SUBSET, so a
+ * class toggle cannot express its verdict (select "Cold" and the three rows it
+ * happens to hold are the wrong three); it re-renders its own list container
+ * instead, which sits outside the pill row, so the press the user just made
+ * keeps focus (see _refreshView).
  *
  * FILTERS FILTER THE WHOLE LIST. The category pills and the search field apply
  * to every card — emergency included (user report: "the filters don't seem to
@@ -251,7 +274,20 @@
     return bits.join(' ').toLowerCase();
   }
 
-  function _renderAdviceCard(rec, group, activeCat) {
+  /** ONE card builder, two densities.
+   *
+   *  `compact` is the condensed digest's row: the glyph, the title, the summary
+   *  and the priority — and NOT the numbered steps, which are what makes a card
+   *  cost 5 lines instead of 2. The full sheet draws the same records at full
+   *  density, so the two views can never disagree about a card's content, its
+   *  category or its search haystack; only the density differs.
+   *
+   *  Both densities carry the same hooks (.tvh-card + data-tvh-*), because the
+   *  delegated filter reads them: a digest row that skipped them would be a row
+   *  the pills could not talk about.
+   *
+   *  No escalation block at all — see the docblock (user decision 2026-10). */
+  function _renderAdviceCard(rec, group, activeCat, compact) {
     var emoji = _emojiGlyph(rec.emoji);
     var title = _str(rec.title);
     var summary = _str(rec.summary);
@@ -260,7 +296,7 @@
     var priorityBadge = '<span class="tvh-priority' + (isUrgent ? ' urgent' : '') + '">' + priority + '</span>';
 
     var stepsHtml = '';
-    if (rec.steps && rec.steps.length) {
+    if (!compact && rec.steps && rec.steps.length) {
       stepsHtml = '<ol class="tvh-steps">';
       for (var i = 0; i < rec.steps.length; i++) {
         stepsHtml += '<li>' + _esc(_str(rec.steps[i])) + '</li>';
@@ -269,18 +305,10 @@
     }
 
     var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
-    var escalateHtml = '';
-    if (rec.escalate && rec.escalate.sos) {
-      var note = _str(rec.escalate.note);
-      escalateHtml = '<div class="tvh-escalate"><strong>🚨 ' +
-        _t('travelHelper.panel.escalate_sos', 'Escalation: SOS available') + '</strong>' +
-        (note ? '<div>' + _esc(note) + '</div>' : '') +
-        '</div>';
-    }
-
     var cardCat = rec.category || group || 'tips';
     var textHidden = !_matchesQuery(rec);
-    return '<div class="tvh-card' + (_cardHidden(activeCat, cardCat) ? ' tvh-hidden' : '') +
+    return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
+      (_cardHidden(activeCat, cardCat) ? ' tvh-hidden' : '') +
       (textHidden ? ' tvh-text-hidden' : '') + '"' +
       ' data-tvh-id="' + _esc(rec.id || '') + '"' +
       ' data-tvh-group="' + _esc(group || 'tips') + '"' +
@@ -291,7 +319,6 @@
         '<div class="tvh-title">' + _esc(title) + '</div>' +
         summaryHtml +
         stepsHtml +
-        escalateHtml +
       '</div>' +
       priorityBadge +
     '</div>';
@@ -342,6 +369,11 @@
   // replace the body wholesale, and the field has to come back filled.
   var _searchRaw = '';
   var _allItems = [];
+  // The records the LAST render drew ({ ctx, tips, emergency, available }).
+  // Module state rather than a DOM read: the digest's repaint needs the
+  // records, not the markup, and re-reading the catalogue at filter time could
+  // hand back a different list than the one on screen.
+  var _lastData = null;
 
   function _searchNorm() { return String(_searchRaw || '').trim().toLowerCase(); }
 
@@ -385,33 +417,70 @@
     return allCats;
   }
 
+  /** How many cards the DIGEST lists per section before it says "+N more in the
+   *  full view". Three and three: the digest is the glance, the full sheet is
+   *  the read. The dashboard card (TravelHelperWidget) caps the same way, at 2
+   *  + 3, and for the same reason. */
+  var DIGEST_CAP = 3;
+
+  /** One section's cards at the requested density, plus what the filter did to
+   *  them: `kept` is every card the filter keeps (whether or not the digest has
+   *  room to draw it) and `shown` is how many rows came out.
+   *
+   *  The two densities MUST NOT diverge on what they render:
+   *    - FULL renders every card and lets the two hidden classes carry the
+   *      filter's verdict. That is the whole point of its in-place repaint —
+   *      the nodes are all there, so nothing has to be rebuilt.
+   *    - The DIGEST renders only the rows it lists (capped, filter already
+   *      applied), because a card it left out has no node to un-hide. */
+  function _sectionCards(recs, group, cat, compact) {
+    var html = '';
+    var kept = 0;
+    var shown = 0;
+    var cap = compact ? DIGEST_CAP : 0;
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i];
+      var keep = !_cardHidden(cat, rec.category || group) && _matchesQuery(rec);
+      if (keep) kept++;
+      if (!compact) {
+        html += _renderAdviceCard(rec, group, cat, false);
+        continue;
+      }
+      if (!keep || (cap && shown >= cap)) continue;
+      shown++;
+      html += _renderAdviceCard(rec, group, cat, true);
+    }
+    return { html: html, kept: kept, shown: shown };
+  }
+
   /** The emergency block + the "nothing matches" note + the trip's tips under
-   *  their own section header.
+   *  their own section header, at the requested density (`compact` = the
+   *  condensed digest: capped rows, no steps, one "+N more" line).
    *  Shared by both views so they can never disagree about what the filter is
    *  showing; each view gets its own copy of the markup because it owns its own
    *  visibility (the shell hides one view entirely). */
-  function _renderSections(data, cat) {
+  function _renderSections(data, cat, compact) {
     var tips = data.tips;
     var emergency = data.emergency;
-    // The note answers "did the filter leave anything?", so it counts EVERY
-    // card the filter kept — both groups, since a category can match an
-    // emergency card (a 'cold' selection keeps the hypothermia card) and the
-    // note must not claim the screen is empty while that card is on it.
-    var visibleCards = 0;
-    for (var v = 0; v < tips.length; v++) {
-      if (!_cardHidden(cat, tips[v].category || 'general') && _matchesQuery(tips[v])) visibleCards++;
-    }
-    for (var em = 0; em < emergency.length; em++) {
-      if (!_cardHidden(cat, emergency[em].category || 'emergency') && _matchesQuery(emergency[em])) visibleCards++;
-    }
+
+    var em = _sectionCards(emergency, 'emergency', cat, compact);
+    var tp = _sectionCards(tips, 'tips', cat, compact);
+    // The note answers "did the filter leave anything?", so it counts EVERY card
+    // the filter kept — both groups, since a category can match an emergency
+    // card (a 'cold' selection keeps the hypothermia card) and the note must not
+    // claim the screen is empty while that card is on it. It counts `kept`, not
+    // `shown`: the digest's cap is not a filter verdict.
+    var visibleCards = em.kept + tp.kept;
 
     var html = '';
-    if (emergency.length > 0) {
+    // A labelled section with no rows under it reads as advice that failed to
+    // render, so in the digest the header tracks what the filter KEPT. The full
+    // sheet keeps the older rule (the header tracks the data) — its cards are
+    // all present, merely hidden.
+    if (emergency.length > 0 && (!compact || em.kept > 0)) {
       html += '<div class="tvh-section-title">🚨 ' +
         _esc(_t('travelHelper.panel.emergency', 'Emergency')) + '</div>';
-      for (var e = 0; e < emergency.length; e++) {
-        html += _renderAdviceCard(emergency[e], 'emergency', cat);
-      }
+      html += em.html;
     }
 
     // The "nothing matches" note stays in the DOM with its `hidden` state set
@@ -423,12 +492,21 @@
     // used to run straight on from the emergency cards with nothing naming it
     // (user report: "I don't see the tips"), and `.tvh-section-title--tips` — the
     // quieter modifier written for it — had no caller.
-    if (tips.length > 0) {
+    if (tips.length > 0 && (!compact || tp.kept > 0)) {
       html += '<div class="tvh-section-title tvh-section-title--tips">💡 ' +
         _esc(_t('travelHelper.panel.tipsSection', 'Tips')) + '</div>';
+      html += tp.html;
     }
-    for (var t = 0; t < tips.length; t++) {
-      html += _renderAdviceCard(tips[t], 'tips', cat);
+
+    // How much of the kept list the digest had no room for. ONE line for both
+    // sections (the dashboard card counts the same way, so the two surfaces
+    // never quote different totals), and it is not a filter result: it is what
+    // the full sheet is holding.
+    var more = visibleCards - (em.shown + tp.shown);
+    if (compact && more > 0) {
+      html += '<div class="tvh-more">' +
+        _esc(_t('travelHelper.panel.moreInFull', '+{n} more in the full view').replace('{n}', String(more))) +
+      '</div>';
     }
     return html;
   }
@@ -439,7 +517,11 @@
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
     html += _renderHeader(data.ctx);
     html += _renderChips(_categoriesIn(data.tips), cat);
-    html += _renderSections(data, cat);
+    // The digest's own list container. It exists so the filter has ONE node to
+    // repaint in this view (_refreshView re-renders it: a capped subset cannot
+    // be repainted by toggling classes), and so the pill row stays outside the
+    // thing that gets rewritten — which is what keeps the pressed pill focused.
+    html += '<div class="tvh-digest-list">' + _renderSections(data, cat, true) + '</div>';
     html += _renderSosBar();
     // The canonical bottom "Open Full" CTA (GearClosetPanel / CalendarPanel /
     // HistoryPanel …) — expands the SAME sheet rather than mounting a second
@@ -526,7 +608,7 @@
     var html = '<div class="sheet-full-only tvh-full tvh-view">';
     html += _renderHero(data);
     html += _renderFilterBar(data, cat);
-    html += _renderSections(data, cat);
+    html += _renderSections(data, cat, false);
     // No bottom SOS bar here: the hero owns the action in this view (asserted in
     // the tests as exactly ONE SOS button in the full view, so the action can
     // never be duplicated or lost).
@@ -560,6 +642,10 @@
     // honoured, without paying a localStorage read per resolved string.
     _localeCache = null;
     var cat = _normalizedCat(data);
+    // Remember the records these views were built from, so the digest can
+    // repaint its capped list on a filter change without a second read of the
+    // catalogue (_refreshView).
+    _lastData = data;
     return '<div class="tvh-wrap">' +
       _renderCondensed(data, cat) +
       _renderFull(data, cat) +
@@ -579,9 +665,12 @@
     // Same reason as _renderPanel: the locale is re-read once per render.
     _localeCache = null;
     var cat = _normalizedCat(data);
+    _lastData = data;
     return '<div class="tvh-wrap tvh-embed">' +
       _renderFilterBar(data, cat) +
-      _renderSections(data, cat) +
+      // Full density: this host (TravelHelperFullWidget) is the expanded read,
+      // and it has no digest container, so its cards toggle in place.
+      _renderSections(data, cat, false) +
     '</div>';
   }
 
@@ -619,6 +708,7 @@
       _activeCategory = 'all';
       _searchRaw = '';
       _allItems = [];
+      _lastData = null;
     },
 
     refresh: function (slotEl, props) {
@@ -747,6 +837,18 @@
       if (typeof chips[c].setAttribute === 'function') {
         chips[c].setAttribute('aria-pressed', isActive ? 'true' : 'false');
       }
+    }
+
+    // The digest view: re-render its list from the records the last render
+    // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
+    // section, so when the filter selects a card the digest is not holding,
+    // there is no node to un-hide and the view would show its old rows under a
+    // newly selected pill. The container sits outside the pill row, so the
+    // press that caused this keeps its focus.
+    var digestList = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-digest-list') : null;
+    if (digestList && _lastData && 'innerHTML' in digestList) {
+      digestList.innerHTML = _renderSections(_lastData, _activeCategory, true);
+      return true;
     }
 
     var cards = view.querySelectorAll('.tvh-card');
