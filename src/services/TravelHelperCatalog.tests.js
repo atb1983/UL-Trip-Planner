@@ -364,10 +364,16 @@ function tipsCtx(opts) {
     };
     t.assert(hikeRecords.length > 0 && hikeRecords.every((r) => cat.helperAdviceApplies(r, SATISFYING)),
       'every hike record fires for a hiking trip (' + hikeRecords.length + ')');
-    // And the negative half: the same records must stay out of a cycling trip.
-    const bikeAway = Object.assign({}, SATISFYING, { activity: 'Cycling 🚵' });
-    t.assert(hikeRecords.every((r) => cat.helperAdviceApplies(r, bikeAway) === false),
-      'and none of them fires for a cycling trip');
+    // And the negative half: a hike-only record must stay out of a cycling trip.
+    // (Records declaring BOTH stems — a guard dog meets a bike rider and a
+    // hiker alike — legitimately fire for both, so they are asserted separately.)
+    const bikeAway = Object.assign({}, SATISFYING, { activity: 'Cycling \u{1F6B4}' });
+    const hikeOnly = hikeRecords.filter((r) => ((r.applies && r.applies.activity) || []).indexOf('bike') < 0);
+    t.assert(hikeOnly.length > 0 && hikeOnly.every((r) => cat.helperAdviceApplies(r, bikeAway) === false),
+      'and no hike-ONLY record fires for a cycling trip (' + hikeOnly.length + ' checked)');
+    const hikeAndBike = hikeRecords.filter((r) => ((r.applies && r.applies.activity) || []).indexOf('bike') >= 0);
+    t.assert(hikeAndBike.length > 0 && hikeAndBike.every((r) => cat.helperAdviceApplies(r, bikeAway)),
+      'while a record declaring BOTH stems fires for both trips (' + hikeAndBike.length + ')');
     const runRecords = items.filter((r) => (r.applies && r.applies.activity || []).indexOf('run') >= 0);
     t.assert(runRecords.length > 0 && runRecords.every((r) => cat.helperAdviceApplies(r, Object.assign({}, SATISFYING, { activity: 'Running \u{1F3C3}' }))),
       'every run record fires for a running trip (' + runRecords.length + ')');
