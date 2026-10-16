@@ -1178,6 +1178,30 @@ function dictTranslator(dict, locale) {
     tester.assert(!!dict.en['travelHelper.panel.moreInFull'] && !!dict.es['travelHelper.panel.moreInFull'],
       'the digest\u2019s own line has EN + ES entries');
 
+    // ── the priority chip: only the URGENT marker survives ──
+    // User request: "hide <span class=\"tvh-priority\">10</span>". The bare
+    // number was the record's sort position (1…60) showing through — the list
+    // is already sorted, so it told the reader nothing. The red marker is a
+    // different claim and stays: it says the LEADING emergency card cannot
+    // wait. (The fixture record carries priority 1, so it is the urgent case;
+    // a second record at 10 is what the request named.)
+    const mixed = [
+      Object.assign({}, RAIN_ITEM, { id: 'urgent-tip', priority: 1 }),
+      Object.assign({}, RAIN_ITEM, { id: 'plain-tip', priority: 10, title: { en: 'Ten Priority', es: 'Diez' } })
+    ];
+    const { win: mixWin } = buildPanel({
+      catalog: catalogWith(mixed, [], { hasTrip: true, season: 'fall' }),
+      storage: { td_locale: 'en' },
+      sharedT: tr
+    });
+    const mixHtml = mixWin.TravelHelperPanel.getContent({});
+    tester.assert(/<span class="tvh-priority urgent">1<\/span>/.test(mixHtml),
+      'the URGENT marker still prints (priority 1)');
+    tester.assert(!/class="tvh-priority"/.test(mixHtml),
+      'and no card carries a bare priority chip (class="tvh-priority" alone) any more');
+    tester.assert(mixHtml.indexOf('>10</span>') < 0,
+      'the number itself is gone from the markup, not only its class');
+
     // ── ONE click, both densities, each repainting its own way ──
     const clickFns = listeners.click || [];
     tester.assert(clickFns.length === 1, 'precondition: the one delegated click listener');

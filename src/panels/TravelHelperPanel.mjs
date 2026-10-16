@@ -277,8 +277,8 @@
   /** ONE card builder, two densities.
    *
    *  `compact` is the condensed digest's row: the glyph, the title, the summary
-   *  and the priority — and NOT the numbered steps, which are what makes a card
-   *  cost 5 lines instead of 2. The full sheet draws the same records at full
+   *  and (when the record is urgent) its red marker — and NOT the numbered
+   *  steps, which are what makes a card cost 5 lines instead of 2. The full sheet draws the same records at full
    *  density, so the two views can never disagree about a card's content, its
    *  category or its search haystack; only the density differs.
    *
@@ -292,8 +292,16 @@
     var title = _str(rec.title);
     var summary = _str(rec.summary);
     var priority = rec.priority !== undefined && rec.priority !== null ? rec.priority : 999;
-    var isUrgent = priority <= 1;
-    var priorityBadge = '<span class="tvh-priority' + (isUrgent ? ' urgent' : '') + '">' + priority + '</span>';
+    // ONLY the urgent marker is printed (user request: "hide
+    // <span class=\"tvh-priority\">10</span>"). The bare chip was the card's
+    // sort position (1…60) leaking into the UI: it explained nothing to the
+    // reader, and its only consumer is the ordering, which the list already
+    // does by sorting. The red marker stays — "this one cannot wait" is a fact
+    // about the advice, not about the sort — and it sits on the leading
+    // emergency card, which is what the priority-1 record is.
+    var priorityBadge = priority <= 1
+      ? '<span class="tvh-priority urgent">' + priority + '</span>'
+      : '';
 
     var stepsHtml = '';
     if (!compact && rec.steps && rec.steps.length) {

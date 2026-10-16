@@ -375,7 +375,18 @@ const DEPLOYED_TABS = [
   // a surface its owner has withdrawn. The tab id stays `advice` (the panel id,
   // its dict keys and its RPC/catalogue all keep that name) — only the display
   // name is Travel Helper.
-  { id: 'travelHelper',          icon: '💡', label: 'Travel Helper'         },
+  //
+  // ICON 🆘 (user request): the tab reads as HELP/EMERGENCY, not as a tip. The
+  // lightbulb said "advice" while the surface's other half is the SOS path, and
+  // it was the quietest mark in the rail — the one button whose whole point is
+  // "find me fast under stress". The plugin's declared icon in
+  // fixtures/plugin-surfaces.json5 is the same glyph, so the Extensions card
+  // and the tab cannot disagree.
+  //
+  // POSITION: listed here (so the plugin gate, the ⋯ menu and _deployedOpenTool
+  // routing all keep working unchanged) but PAINTED in the fixed footer, right
+  // above Preferences — see DEPLOYED_FOOTER_TOOL_TAB_IDS.
+  { id: 'travelHelper',          icon: '🆘', label: 'Travel Helper'         },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -384,6 +395,20 @@ const DEPLOYED_PINNED_BOTTOM = [
   // deployed click handler.
   { id: 'preferences', icon: '⚙️', label: 'Preferences' },
 ];
+
+// Tool tabs that render in the FIXED footer block instead of the scrollable
+// middle — painted directly above the pinned Preferences button (user request:
+// "move it just above the preferences button", "easy to see").
+//
+// Travel Helper is the safety surface: as the last entry of the scrolling tool
+// list it was the one button that a short viewport (or a long plugin list on a
+// phone) could keep out of sight, which is the opposite of what an emergency
+// affordance needs. It stays in DEPLOYED_TABS and in DEPLOYED_TOOL_TAB_IDS, so
+// everything else about it is unchanged: the plugin gate still removes it with
+// its plugin, the ⋯ menu still lists it, its click still routes through
+// _deployedOpenTool, and it still opens a tool WITHOUT taking the active-tab
+// highlight. Only WHERE it is painted moved.
+const DEPLOYED_FOOTER_TOOL_TAB_IDS = ['travelHelper'];
 
 // Assemble the deployed (active trip) rail tabs in DOM order — the list the
 // ⋯ customize trigger shows in Active Trip mode (RailContextMenu.mjs).
@@ -877,6 +902,12 @@ function globalMountRail(container) {
         + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
         + '</span>';
     };
+    // The same copy WITHOUT the subtext, for the pinned footer (its items are a
+    // fixed 48/52px tall — see the bottomHtml comment). The label keeps its
+    // data-i18n hook, so the locale walker reaches it exactly as before.
+    const footerTabCopyHtml = (tab) => {
+      return '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + escapeRailText(_railTabLabel(tab)) + '</span></span>';
+    };
 
     // The Dashboard (overview) tab uses a dedicated "full robot" SVG mark
     // instead of the emoji; every other tab keeps its emoji glyph. The img
@@ -1000,7 +1031,12 @@ function globalMountRail(container) {
         // Build two explicit sections: the mandatory journey first, then
         // optional Gear Pack / Journal tools. Plugin-gated tools simply do
         // not render, so the lower section contains only available tools.
-        var deployedTabHtml = function (tab) {
+        // `opts.footerSlot` = painted in the pinned footer, which has room for
+        // one line of copy (see the bottomHtml comment). Everything else — the
+        // data-tab hook, the aria-label, the i18n attributes, the badge and the
+        // lock — is identical, so the footer button is the same button.
+        var deployedTabHtml = function (tab, opts) {
+          var footerSlot = !!(opts && opts.footerSlot);
           var badgeCls = 'rail-badge';
           if (typeof _badgeClass === 'function') badgeCls = _badgeClass(tab.id);
           var packStatus = tab.id === 'gear-checklist'
@@ -1021,20 +1057,36 @@ function globalMountRail(container) {
                 // here, so every lockable tab carries this element.
                 '<span class="rail-lock" data-lock-for="' + escapeRailText(tab.id) + '" aria-hidden="true">\u{1F512}</span>' +
               '</span>' +
-              railTabCopyHtml(tab) + packStatus +
+              (footerSlot ? footerTabCopyHtml(tab) : railTabCopyHtml(tab)) + packStatus +
             '</button>' +
           '</li>';
         };
         var visibleDeployedTabs = deployedTabsVisible();
         var primaryDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_PRIMARY_TAB_IDS.indexOf(tab.id) !== -1; });
-        var toolDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1; });
+        // The scrollable tools, MINUS the ones the footer paints (they would
+        // otherwise render twice — see DEPLOYED_FOOTER_TOOL_TAB_IDS).
+        var toolDeployedTabs = visibleDeployedTabs.filter(function (tab) {
+          return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1 && DEPLOYED_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) === -1;
+        });
+        var footerToolTabs = visibleDeployedTabs.filter(function (tab) {
+          return DEPLOYED_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) !== -1;
+        });
         scrollHtml = '<li class="rail-section-label" aria-label="' + _railT('sidebar.section.journey', 'Trip journey') + '" data-i18n="sidebar.section.journey" data-i18n-aria-label="sidebar.section.journey">' + _railT('sidebar.section.journey', 'Trip journey') + '</li>' +
           primaryDeployedTabs.map(deployedTabHtml).join('') +
           (toolDeployedTabs.length ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>' +
             '<li class="rail-section-label" aria-label="' + _railT('sidebar.section.tools', 'Trip tools') + '" data-i18n="sidebar.section.tools" data-i18n-aria-label="sidebar.section.tools">' + _railT('sidebar.section.tools', 'Trip tools') + '</li>' +
             toolDeployedTabs.map(deployedTabHtml).join('') : '');
-        // Build bottom pinned (Exit to Dashboard) with separator above
-        bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
+        // Build bottom pinned (Exit to Dashboard) with separator above, and the
+        // pinned TOOL tabs (Travel Helper) ahead of them — the footer reads
+        // "… map · 🆘 Travel Helper · ⚙ Preferences" from the top.
+        //
+        // These paint WITHOUT their subtext: the footer's items are a fixed
+        // 48px (compact) / 52px (labels) tall so the chrome never grows, and a
+        // two-line copy would be clipped by that height rather than fit it. The
+        // label plus the icon is what a footer slot can carry.
+        bottomHtml = sepMarker
+          + footerToolTabs.map(function (tab) { return deployedTabHtml(tab, { footerSlot: true }); }).join('')
+          + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
@@ -1254,8 +1306,17 @@ function globalMountRail(container) {
       wireDeployedKeyboardNav(container, deployedTabsVisible().filter(function (tab) {
         return DEPLOYED_PRIMARY_TAB_IDS.indexOf(tab.id) !== -1;
       }).concat(deployedTabsVisible().filter(function (tab) {
-        return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1;
+        return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1
+          && DEPLOYED_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) === -1;
       })));
+      // The pinned TOOL tabs live in the FOOTER tablist, so their arrow-key
+      // cycle is wired on that element. Without this the moved tab would be a
+      // button with tabindex="-1" and no roving handler in its own list —
+      // reachable by mouse and unreachable by keyboard (AGENTS.md §5.2), which
+      // is the one thing a safety affordance cannot be.
+      wireDeployedKeyboardNav(container, deployedTabsVisible().filter(function (tab) {
+        return DEPLOYED_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) !== -1;
+      }), '.rail-tablist-bottom');
 
       // Resolve the initial active tab.
       const initialTab = resolveActiveTab();
@@ -1424,15 +1485,19 @@ function globalMountRail(container) {
   }
 }
 
-/** Keyboard navigation for deployed middle tabs (roving tabindex + arrows).
- *  Listens on the scrollable middle tablist since the 3-section layout
- *  has separate .rail-tablist elements in pinned-top / scroll / pinned-bottom.
- *  Only the middle (DEPLOYED_TABS) tabs are keyboard-navigable — pinned
- *  items (Trip Designer, Exit to Dashboard) are navigation commands that
- *  are always mouse-clickable.
+/** Keyboard navigation for ONE deployed tablist (roving tabindex + arrows).
+ *  Listens on the given `.rail-tablist` element since the 3-section layout has
+ *  separate lists in pinned-top / scroll / pinned-bottom.
+ *
+ *  Called TWICE: once for the scrollable middle (journey + tools), and once for
+ *  the footer's `.rail-tablist-bottom` (the pinned TOOL tabs, see
+ *  DEPLOYED_FOOTER_TOOL_TAB_IDS). The pinned nav COMMANDS (Preferences, Exit to
+ *  Dashboard) are still mouse-only — unchanged, and not this change's business;
+ *  the tabs the footer paints FROM a tab list get a roving cycle because a
+ *  tabindex="-1" button with no handler in its own list has no keyboard route.
  */
-function wireDeployedKeyboardNav(container, tabList) {
-  const tablist = container.querySelector('.rail-tablist-scroll');
+function wireDeployedKeyboardNav(container, tabList, tablistSelector) {
+  const tablist = container.querySelector(tablistSelector || '.rail-tablist-scroll');
   if (!tablist) return;
   function isLocked(tab) {
     const btn = container.querySelector('.rail-tab[data-tab="' + tab.id + '"]');

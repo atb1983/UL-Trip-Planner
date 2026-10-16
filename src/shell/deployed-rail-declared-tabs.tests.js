@@ -183,20 +183,29 @@ test('the rendered-id aliases are still aliases (no stale entries)', () => {
 
 test('every deployed rail tab lands in a painted section (no orphan tab)', () => {
   // `renderRail`'s deployed branch splits the visible list into
-  // DEPLOYED_PRIMARY_TAB_IDS (journey) and DEPLOYED_TOOL_TAB_IDS (tools) and
-  // paints nothing outside them. A tab in DEPLOYED_TABS that appears in NEITHER
-  // is listed in the ⋯ customize menu and resolves through globalShowPanel, so
-  // nothing else fails — it just never renders. That is how `insights` shipped
-  // invisible while its plugin believed it had a deployed tab.
+  // DEPLOYED_PRIMARY_TAB_IDS (journey), DEPLOYED_TOOL_TAB_IDS (tools) and — new
+  // — DEPLOYED_FOOTER_TOOL_TAB_IDS (tools painted in the pinned footer block,
+  // above Preferences), and paints nothing outside them. A tab in
+  // DEPLOYED_TABS that appears in NONE of them is listed in the ⋯ customize menu
+  // and resolves through globalShowPanel, so nothing else fails — it just never
+  // renders. That is how `insights` shipped invisible while its plugin believed
+  // it had a deployed tab.
+  //
+  // The footer list is a SUBSET of the tools list, not a third section: a
+  // footer tab keeps its tool identity (its click routes through
+  // _deployedOpenTool and it does not take the active-tab highlight), and only
+  // where it is painted differs. Hence the subset check below — a footer id that
+  // is not a tool would render with tool behaviour that was never declared for
+  // it.
   const PRIMARY = railListConst('DEPLOYED_PRIMARY_TAB_IDS');
   const TOOLS = railListConst('DEPLOYED_TOOL_TAB_IDS');
+  const FOOTER_TOOLS = railListConst('DEPLOYED_FOOTER_TOOL_TAB_IDS');
   assert.ok(PRIMARY.length >= 1 && TOOLS.length >= 1,
     'the section lists parsed empty — every assertion below would be vacuous');
   for (const tab of RENDERED) {
     assert.ok(PRIMARY.includes(tab) || TOOLS.includes(tab),
-      `the rail lists "${tab}" but it is in neither DEPLOYED_PRIMARY_TAB_IDS nor `
-      + 'DEPLOYED_TOOL_TAB_IDS, so renderRail paints no button for it — add it to the section '
-      + 'it belongs to');
+      `the rail lists "${tab}" but it is in none of the painted sections, so renderRail paints `
+      + 'no button for it — add it to the section it belongs to');
   }
   for (const tab of [...PRIMARY, ...TOOLS]) {
     assert.ok(RENDERED.includes(tab),
@@ -205,6 +214,13 @@ test('every deployed rail tab lands in a painted section (no orphan tab)', () =>
   for (const tab of PRIMARY) {
     assert.ok(!TOOLS.includes(tab),
       `"${tab}" is in both sections — renderRail would paint it twice`);
+  }
+  for (const tab of FOOTER_TOOLS) {
+    assert.ok(TOOLS.includes(tab),
+      `"${tab}" is painted in the footer but is not a tool — it would keep the journey section's `
+      + 'behaviour (active-tab highlight, journey routing) that it was never declared with');
+    assert.ok(!PRIMARY.includes(tab),
+      `"${tab}" is in the footer AND the journey section — renderRail would paint it twice`);
   }
 });
 

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6a4baba00834df09",
+      "dest": "09ba52f70219ebde",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -21,7 +21,7 @@
         "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "0048551606ee0053",
+        "fixtures/plugin-surfaces.json5": "2c53137868c2f505",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -48,7 +48,7 @@
         "src/components/PastTripLogs.html": "53a8ff55509518ed",
         "src/components/PillPicker.css": "073824ba648c6974",
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
-        "src/components/PluginCatalog.generated.html": "1865348b7377c46f",
+        "src/components/PluginCatalog.generated.html": "a40cf5153f22cff8",
         "src/components/PluginsManager.html": "31f162d14f6c67b9",
         "src/components/PreferencesPanel.html": "715b5e45ca485e3c",
         "src/components/PrepSteps.mjs": "db567af7f9c1891c",
@@ -152,8 +152,8 @@
         "src/panels/SpaceInvadersPanel.mjs": "15ee91b8dcdca9be",
         "src/panels/StatsPanel.css": "1f8d4b1617a0b811",
         "src/panels/StatsPanel.mjs": "ef1d44e3d2f6c424",
-        "src/panels/TravelHelperPanel.css": "eb1203d593f1239c",
-        "src/panels/TravelHelperPanel.mjs": "1312720a8811cb9a",
+        "src/panels/TravelHelperPanel.css": "1e9cdc8d9d6d1349",
+        "src/panels/TravelHelperPanel.mjs": "6d33cdba2b332266",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -168,16 +168,16 @@
         "src/services/gearNameKey.mjs": "849e5f6b43b772b5",
         "src/shared/EventImageHelper.mjs": "b1431c0fe6db6fab",
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
-        "src/shell/InspectorSlot.mjs": "5e23c4e9b2d57ff2",
+        "src/shell/InspectorSlot.mjs": "484c8d5d26ac97a8",
         "src/shell/TripDialedBridge.mjs": "ba1e46f69f996dbd",
         "src/shell/chrome/ChromeMounts.mjs": "0ebec7ba024b83b0",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "25ee75032993186a",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
         "src/shell/chrome/OfflineGate.mjs": "875c622b85f3d112",
-        "src/shell/chrome/Rail.html": "278f4008bbd267b5",
+        "src/shell/chrome/Rail.html": "607cfd0afa39790e",
         "src/shell/chrome/RailContextMenu.mjs": "d1c57f857bd16e54",
-        "src/shell/chrome/RailMounts.mjs": "d316430440d1553d",
+        "src/shell/chrome/RailMounts.mjs": "81a604234f07da77",
         "src/shell/chrome/Shell.html": "787475f8885cde6c",
         "src/shell/chrome/SidebarState.mjs": "f25c91f231c2ab61",
         "src/shell/chrome/Topbar.html": "7643067a0cf5aae5",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "43a49f7fa13f67a1",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a524712488b6af87",
+        "src/utils/ver.html": "0885e0d0ea0baf5e",
         "src/views/ActiveTripView.html": "18f0b3938bb6c6ef",
         "src/views/ActiveTripView.mjs": "f664b0e5a9696fe8",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -249,7 +249,7 @@
         "src/views/index-shell.html": "76f030a4e48d862c",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "87fb85bb6afce98c",
-        "src/widgets/widget-catalogue.mjs": "0fbd86b9098f42c9",
+        "src/widgets/widget-catalogue.mjs": "fe2f70a08752236a",
         "src/widgets/widget-persistence.mjs": "04d77d259b53e889",
         "src/widgets/widget-renderer.mjs": "936d9f643eed3f7d"
       }
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d92299c3cf9ba14d",
+      "dest": "5b425d7f54032770",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -273,7 +273,7 @@
         "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "0048551606ee0053",
+        "fixtures/plugin-surfaces.json5": "2c53137868c2f505",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -291,7 +291,7 @@
         "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "0048551606ee0053",
+        "fixtures/plugin-surfaces.json5": "2c53137868c2f505",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -309,7 +309,7 @@
         "fixtures/gear-optimizer-engine.json5": "a514053de95c3f05",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "0048551606ee0053",
+        "fixtures/plugin-surfaces.json5": "2c53137868c2f505",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "08d871ae3d2cd5db",
+      "dest": "705512b4a8cbc0f5",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -374,9 +374,9 @@
     "src/components/PluginCatalog.generated.html": {
       "kind": "generated",
       "fix": "npm run build:plugins",
-      "dest": "1865348b7377c46f",
+      "dest": "a40cf5153f22cff8",
       "inputs": {
-        "fixtures/plugin-surfaces.json5": "0048551606ee0053",
+        "fixtures/plugin-surfaces.json5": "2c53137868c2f505",
         "scripts/build-plugin-catalog.mjs": "68cbdf5069ce0934"
       }
     }

@@ -574,9 +574,13 @@ export class InspectorSlot {
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
-        'travelHelper': '💡',
+        // One surface, one mark: these two name the Travel Helper plugin's own
+        // faces (its panel and the widget's inspector head), so they wear the
+        // same 🆘 its rail tab and its Extensions card do. `TipsFull` stays 💡 —
+        // that is the Travel Tips plugin, a different feature.
+        'travelHelper': '🆘',
         'TipsFull': '💡',
-        'TravelHelperFull': '💡',
+        'TravelHelperFull': '🆘',
         'TripRouteFull': '🗺️',
       };
 
@@ -1343,7 +1347,9 @@ if (typeof window !== 'undefined') {
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
       profile: '👤', 'set-location': '📍',
-      'travelHelper': '💡',
+      // 🆘 — the Travel Helper plugin's own mark, the same one its rail tab and
+      // its Extensions card wear (see the sheet-head map above).
+      'travelHelper': '🆘',
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';

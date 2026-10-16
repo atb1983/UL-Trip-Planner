@@ -3577,6 +3577,28 @@ async function runTests() {
       `rail renders exactly ${expectedDeployedIds.length} role=tab buttons (got ${tabRoleMatches.length})`);
     t.assert(renderedDeployedIds.join(',') === expectedDeployedIds.join(','),
       `deployed rail paints the journey + tools + pinned sections in order (got ${renderedDeployedIds.join(',')})`);
+    // Travel Helper is PAINTED in the pinned footer block, directly above the
+    // Preferences button (user request: "move it just above the preferences
+    // button" + "easy to see") — it is the safety surface, so it must not be
+    // the entry that a short viewport scrolls out of sight. The ordered-id list
+    // above already proves it appears exactly once; these two say WHERE.
+    const bottomIdx = html.indexOf('rail-tablist-bottom');
+    const helperIdx = html.indexOf('data-tab="travelHelper"');
+    const prefsIdx = html.indexOf('data-tab="preferences"');
+    t.assert(bottomIdx !== -1 && helperIdx > bottomIdx,
+      'Travel Helper is painted in the pinned footer block, not in the scrollable tools list');
+    t.assert(helperIdx !== -1 && prefsIdx !== -1 && helperIdx < prefsIdx,
+      'and it sits directly above the Preferences button');
+    // The footer's items are a fixed 48/52px tall, so the moved tab drops its
+    // subtext (a second line would be clipped by that height). The label's
+    // data-i18n hook has to survive the swap or the rail loses its Spanish name.
+    const helperMarkup = html.slice(helperIdx, html.indexOf('</button>', helperIdx));
+    t.assert(helperMarkup.indexOf('data-i18n="sidebar.tab.travelHelper"') !== -1,
+      'the pinned tab keeps its data-i18n label hook');
+    t.assert(helperMarkup.indexOf('rail-tab-subtext') === -1,
+      'and drops the subtext, which the footer\u2019s fixed height cannot hold');
+    t.assert(helperMarkup.indexOf('\u{1F198}') !== -1,
+      'it wears the \u{1F198} HELP/emergency mark, not the retired lightbulb');
     for (const goneId of ['td-back', 'exit-dashboard']) {
       t.assert(html.indexOf('data-tab="' + goneId + '"') === -1,
         `removed rail tab data-tab="${goneId}" is gone`);
