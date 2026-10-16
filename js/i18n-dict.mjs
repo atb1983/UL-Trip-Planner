@@ -6767,6 +6767,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // vocabulary and its item names are data, not copy.
     'travelHelper.panel.firstAidSection': 'First Aid Kit',
     'travelHelper.panel.firstAidAddToCloset': 'Add to Closet',
+    // The plan's own facts (packed grams + line count), printed beside the kit's
+    // action in the hero banner. `…FactsOne` is the singular form, following the
+    // dictionary's `…One` convention (see widget.gearpack.modal.deadweight).
+    'travelHelper.panel.firstAidFacts': '{g} g · {n} lines',
+    'travelHelper.panel.firstAidFactsOne': '{g} g · {n} line',
     'travelHelper.panel.firstAidClosetUnavailable': 'Gear Closet unavailable in this view',
     'travelHelper.panel.noTrip': 'No active trip — general advice only',
     'travelHelper.panel.noWeather': '(no live forecast)',
@@ -6835,6 +6840,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.tipsSection': 'Consejos',
     'travelHelper.panel.firstAidSection': 'Botiquín de primeros auxilios',
     'travelHelper.panel.firstAidAddToCloset': 'Añadir al armario',
+    'travelHelper.panel.firstAidFacts': '{g} g · {n} artículos',
+    'travelHelper.panel.firstAidFactsOne': '{g} g · {n} artículo',
     'travelHelper.panel.firstAidClosetUnavailable': 'El armario de equipo no está disponible en esta vista',
     'travelHelper.panel.noTrip': 'Sin viaje activo — solo consejos generales',
     'travelHelper.panel.noWeather': '(sin pronóstico en vivo)',
