@@ -4836,6 +4836,40 @@ var HELPER_TRIAGE = [
       { id: 'suspect', records: ['advice-hydration-contaminated', 'advice-gear-filter-clog'] },
       { id: 'filter', records: ['advice-gear-filter-clog', 'advice-hydration-contaminated', 'advice-hydration-finding-water'] }
     ]
+  },
+  // The BIKE location arrived with the cycling tranche, and it is the triage
+  // tree's first location that is about a machine rather than a body. It earns
+  // its place because the failure it answers is the one where the trip's own
+  // shape decides the answer: a broken bike is repairable, walkable or a
+  // pickup, and on a cycling trip those records are exactly what the panel has.
+  // `triageLocationAnswers` hides it on every other trip, because all of its
+  // leaves are `activity: ['bike']`.
+  {
+    id: 'bike',
+    emoji: '\uD83D\uDEB2',
+    symptoms: [
+      {
+        id: 'noBrakes',
+        records: ['activity-bike-brake-failure', 'activity-bike-brake-pad-wear', 'activity-bike-brake-wet']
+      },
+      {
+        id: 'tyre',
+        records: ['activity-bike-tyre-boot', 'activity-bike-blowout', 'advice-gear-bike-puncture', 'activity-bike-tire-failure-remote']
+      },
+      {
+        id: 'chain',
+        records: ['activity-bike-broken-chain-repair', 'activity-bike-chain-jammed', 'advice-gear-bike-chain']
+      },
+      {
+        id: 'crashed',
+        severity: ['shakenUp', 'notRight'],
+        records: ['activity-bike-head-injury', 'activity-bike-road-rash', 'activity-bike-helmet-impact'],
+        bySeverity: {
+          shakenUp: ['activity-bike-helmet-impact', 'activity-bike-head-injury', 'activity-bike-road-rash'],
+          notRight: ['activity-bike-head-injury', 'activity-bike-helmet-impact', 'activity-bike-road-rash']
+        }
+      }
+    ]
   }
 ];
 
