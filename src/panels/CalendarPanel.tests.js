@@ -985,6 +985,45 @@ async function runGuestWidgetTests(t) {
 
 // ── no-ESM / window-attached contract test ───────────────────────────────────
 
+/**
+ * The hero's inset has exactly ONE owner (user request: "remove the extra
+ * padding"). `.cp-hero` carried `padding: 26px` ON TOP of its two blocks' own
+ * 18px, so they added up: measured in Chromium, the hero's chips sat 45px from
+ * the hero's own edge while `.cp-body`'s content sat 18px — 26px of padding
+ * nobody asked for, on top of the sheet's own rhythm.
+ *
+ * This asserts the CSS contract that keeps it that way: the wrapper owns no
+ * padding, the blocks own the inset, and the narrow sheet tightens the BLOCKS
+ * (not the wrapper) to the same 12px `.cp-body` uses.
+ */
+async function runHeroInsetTests(t) {
+  // Comments stripped first: this file explains the change in prose beside the
+  // rules, and "padding" appears in that prose — a declaration check must not
+  // read the explanation.
+  const css = fs.readFileSync(path.join(__dirname, 'CalendarPanel.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const rule = (selector) => {
+    const at = css.indexOf(selector + ' {');
+    return at === -1 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+  const hero = rule('.cp-hero');
+  t.assert(hero.indexOf('padding') === -1,
+    'the hero wrapper declares NO padding of its own (the blocks below own the inset)');
+  t.assert(rule('.cp-hero-main').indexOf('padding: 18px 18px 12px') !== -1,
+    'the hero main block carries the inset');
+  t.assert(rule('.cp-hero-bar').indexOf('padding: 0 18px 16px') !== -1,
+    'the hero bar carries the same horizontal inset');
+  // The narrow sheet used to re-add the outer padding (10px) — a third owner.
+  // It must tighten the two blocks instead, or the phone hero is inset 10px
+  // more than the body it sits above.
+  const narrow = css.slice(css.indexOf('@media (max-width: 480px)'), css.indexOf('@media (prefers-reduced-motion'));
+  t.assert(narrow.indexOf('.cp-hero {') === -1,
+    'the narrow query does not re-add padding to the hero wrapper');
+  t.assert(narrow.indexOf('.cp-hero-main { padding: 14px 12px 10px; }') !== -1
+    && narrow.indexOf('.cp-hero-bar { padding: 0 12px 12px; }') !== -1,
+    '…it tightens the two blocks to the 12px `.cp-body` uses on a phone');
+}
+
 async function runNoEsmTests(t) {
   // CalendarPanel.mjs is a classic include (no ESM) whose public API is
   // window.CalendarPanel. Test that contract against a REAL evaluation.
@@ -1028,6 +1067,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
+  await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
