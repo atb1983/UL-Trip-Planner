@@ -499,10 +499,33 @@ function dictTranslator(dict, locale) {
 
     delete win.runEmergencySosAction;
     const toasts = [];
-    win.toast = (msg, tone) => toasts.push(msg + '|' + tone);
+    // `globalShowToast` — the app's toast seam (MapPanel's `_toast` is the same
+    // call). The panel used to name `window.toast`, which nothing in this
+    // codebase defines, so the fallback was unreachable and the button clicked
+    // into silence; the assertion below pins BOTH halves of that (the seam it
+    // calls, and the absence of the dead name).
+    win.globalShowToast = (msg, tone) => toasts.push(msg + '|' + tone);
     clickFns[0]({ target: sosBtn });
     tester.assert(toasts.length === 1 && toasts[0] === 'SOS unavailable in this view|error',
-      'with no SOS seam the user gets the "unavailable" toast (hardcoded English inside the inline handler before)');
+      'with no SOS seam the user gets the "unavailable" toast through globalShowToast (got ' + JSON.stringify(toasts) + ')');
+    // The CALL is what matters (the docblock above explains the dead name on
+    // purpose), so this matches a call site, not a mention.
+    tester.assert(!/window\.toast\s*\(/.test(panelSrc) && /window\.globalShowToast\s*\(/.test(panelSrc),
+      'the panel calls globalShowToast (the app\u2019s seam) and never window.toast (a global nothing defines)');
+
+    // The order matters: the DIAL action wins, then the EDIT half. A button
+    // labelled "Emergency SOS" that opens the contact editor while a dial seam
+    // exists would be answering a different question than the one it asks.
+    const order = [];
+    win.runEmergencySosAction = () => { order.push('dial'); };
+    win.atOpenEmergencySetup = () => { order.push('edit'); };
+    clickFns[0]({ target: sosBtn });
+    tester.assert(order.length === 1 && order[0] === 'dial',
+      'the SOS button prefers the dial seam over the editor (got ' + JSON.stringify(order) + ')');
+    delete win.runEmergencySosAction;
+    clickFns[0]({ target: sosBtn });
+    tester.assert(order.length === 2 && order[1] === 'edit',
+      'and falls through to the setup seam when there is no dial action');
   }
 
   // ── 8. A glyph the catalogue lost never reaches the screen ──────────────
