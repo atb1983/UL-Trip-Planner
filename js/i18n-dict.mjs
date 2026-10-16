@@ -6739,6 +6739,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.sos_note': 'Use the app SOS flow / emergency contact if the situation justifies it. This app provides guidance only — always call emergency services for life-threatening situations',
     'advice.panel.categories': 'Advice categories',
     'advice.panel.sosUnavailable': 'SOS unavailable in this view',
+    // The context line's own vocabulary — a phase and a season, never the
+    // trip-state machine's raw tokens ('pre-deploy' / 'fall').
+    'advice.ctx.phase.preDeploy': 'Planned',
+    'advice.ctx.phase.active': 'On trail',
+    'advice.ctx.phase.complete': 'Complete',
+    'advice.ctx.season.spring': 'Spring',
+    'advice.ctx.season.summer': 'Summer',
+    'advice.ctx.season.fall': 'Fall',
+    'advice.ctx.season.winter': 'Winter',
 
   },
   es: {
@@ -6767,6 +6776,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.sos_note': 'Usa el flujo SOS de la app / contacto de emergencia si la situación así lo requiere. Esta aplicación solo brinda orientación — siempre llama a los servicios de emergencia en situaciones que ponen en peligro la vida.',
     'advice.panel.categories': 'Categorías de consejos',
     'advice.panel.sosUnavailable': 'SOS no disponible en esta vista',
+    'advice.ctx.phase.preDeploy': 'Planificado',
+    'advice.ctx.phase.active': 'En ruta',
+    'advice.ctx.phase.complete': 'Completado',
+    'advice.ctx.season.spring': 'Primavera',
+    'advice.ctx.season.summer': 'Verano',
+    'advice.ctx.season.fall': 'Otoño',
+    'advice.ctx.season.winter': 'Invierno',
     'sidebar.tab.advice': 'Consejos del Viaje',
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',

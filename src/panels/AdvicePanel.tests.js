@@ -70,8 +70,10 @@ function buildPanel(opts) {
   const win = {
     localStorage,
     // The shared-panel translator: real panels resolve dict keys through
-    // window.globalT, falling back to the caller's literal.
-    _sharedPanel: { t: (key, fallback) => (fallback !== undefined ? fallback : key) },
+    // window.globalT, falling back to the caller's literal. A group that needs
+    // the REAL dictionary strings (the context line's phase/season labels) pass
+    // their own `sharedT`.
+    _sharedPanel: { t: opts.sharedT || ((key, fallback) => (fallback !== undefined ? fallback : key)) },
     console: { log() {}, warn() {}, error() {} }
   };
   if (opts.globalT) win.globalT = opts.globalT;
@@ -140,10 +142,21 @@ function englishGlobalT(known) {
   };
 }
 
-function catalogWith(items, emergency) {
+function catalogWith(items, emergency, ctx) {
   return {
-    resolveAdviceContext: () => ({ hasTrip: true, season: 'fall' }),
+    resolveAdviceContext: () => Object.assign({ hasTrip: true, season: 'fall' }, ctx || {}),
     pickAdviceForTrip: () => ({ tips: items.slice(), emergency: (emergency || []).slice() })
+  };
+}
+
+/** The app's translator for one locale, backed by the REAL flat dictionary —
+ *  the same `globalT → flat dict → locale` chain the shipped panel resolves
+ *  through. A missing key echoes the caller's literal, exactly as globalT does. */
+function dictTranslator(dict, locale) {
+  const table = dict[locale] || {};
+  return function (key, fallback) {
+    if (Object.prototype.hasOwnProperty.call(table, key)) return table[key];
+    return fallback !== undefined ? fallback : key;
   };
 }
 
@@ -270,6 +283,16 @@ function catalogWith(items, emergency) {
       'advice.panel.escalate_sos',
       'advice.panel.categories',
       'advice.panel.sosUnavailable',
+      // The context line's vocabulary. `ctx.phase` / `ctx.season` are internal
+      // tokens ('pre-deploy', 'fall'), so each one the panel can print needs a
+      // human label in both locales.
+      'advice.ctx.phase.preDeploy',
+      'advice.ctx.phase.active',
+      'advice.ctx.phase.complete',
+      'advice.ctx.season.spring',
+      'advice.ctx.season.summer',
+      'advice.ctx.season.fall',
+      'advice.ctx.season.winter',
       'advice.category.all'
     ];
     PANEL_KEYS.forEach((key) => {
@@ -431,6 +454,114 @@ function catalogWith(items, emergency) {
     const html = win.AdvicePanel.getContent({});
     tester.assert(html.indexOf('\uFFFD') < 0, 'U+FFFD is never rendered, whatever the catalogue holds');
     tester.assert(html.indexOf('📄') >= 0, 'the card falls back to the generic advice icon');
+  }
+
+  // ── 9. The context line ──────────────────────────────────────────────────
+  // The user report: the head read "No active trip — general advice only" over
+  // a trip they were actively planning, and (once a trip WAS recognised) it
+  // printed the trip state machine's own tokens — 'pre-deploy', 'fall' — at the
+  // user. Both are pinned here: the line follows the same rule the tips widget's
+  // context uses, and only human labels reach the screen.
+  console.log('\ncontext line: a real trip is recognised, and only human labels are printed');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+
+    const cases = [
+      {
+        label: 'a planned trip (phase pre-deploy)',
+        ctx: { hasTrip: true, phase: 'pre-deploy', season: 'summer' },
+        en: 'Planned \u2022 Summer',
+        es: 'Planificado \u2022 Verano'
+      },
+      {
+        label: 'a deployed trip (phase active)',
+        ctx: { hasTrip: true, phase: 'active', season: 'fall' },
+        en: 'On trail \u2022 Fall',
+        es: 'En ruta \u2022 Oto\u00f1o'
+      },
+      {
+        label: 'a finished trip (phase complete)',
+        ctx: { hasTrip: true, phase: 'complete', season: 'winter' },
+        en: 'Complete \u2022 Winter',
+        es: 'Completado \u2022 Invierno'
+      }
+    ];
+
+    ['en', 'es'].forEach((locale) => {
+      cases.forEach((c) => {
+        const { win } = buildPanel({
+          catalog: catalogWith([RAIN_ITEM], null, c.ctx),
+          storage: { td_locale: locale },
+          sharedT: dictTranslator(dict, locale)
+        });
+        const html = win.AdvicePanel.getContent({});
+        tester.assert(html.indexOf(c[locale]) >= 0,
+          locale + ': ' + c.label + ' reads "' + c[locale] + '" (the line the panel shows over a real trip)');
+        tester.assert(html.indexOf('No active trip') < 0 && html.indexOf('Sin viaje activo') < 0,
+          locale + ': ' + c.label + ' does NOT print the no-trip sentence');
+      });
+    });
+
+    // No internal token may reach the DOM in ANY locale, whatever the state
+    // machine hands over — including a phase this panel has never heard of.
+    const tokens = [
+      { label: 'pre-deploy', ctx: { hasTrip: true, phase: 'pre-deploy', season: 'fall' } },
+      { label: 'planning', ctx: { hasTrip: true, phase: 'planning', season: 'fall' } },
+      { label: 'an unknown phase', ctx: { hasTrip: true, phase: 're-plan!', season: 'fall' } }
+    ];
+    tokens.forEach((t) => {
+      ['en', 'es'].forEach((locale) => {
+        const { win } = buildPanel({
+          catalog: catalogWith([RAIN_ITEM], null, t.ctx),
+          storage: { td_locale: locale },
+          sharedT: dictTranslator(dict, locale)
+        });
+        const html = win.AdvicePanel.getContent({});
+        tester.assert(html.indexOf('>' + t.label) < 0,
+          locale + ': the raw token ' + JSON.stringify(t.label) + ' is never printed');
+      });
+    });
+
+    // The season token is lower-case English in the context object; the ONE
+    // thing a reader must never see is "fall" beside "Planned".
+    const { win: seasonWin } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'pre-deploy', season: 'fall' }),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    const seasonHtml = seasonWin.AdvicePanel.getContent({});
+    tester.assert(seasonHtml.indexOf('\u2022 Fall') >= 0, 'the season is capitalised ("Fall", not "fall")');
+    tester.assert(seasonHtml.indexOf('\u2022 fall') < 0, 'the raw lower-case season token is not printed');
+
+    // A trip the context has no weather for (no temp AND no season — the note's
+    // own condition) says so rather than leaving the line half-empty. The note
+    // text comes from the dictionary, so it is the shipped string.
+    const { win: noWx } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'active', season: null, tempC: null }),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    tester.assert(noWx.AdvicePanel.getContent({}).indexOf(dict.en['advice.panel.noWeather']) >= 0,
+      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['advice.panel.noWeather'] + '"');
+
+    const { win: withWx } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'active', season: 'fall', tempC: 17 }),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    const wxHtml = withWx.AdvicePanel.getContent({});
+    tester.assert(wxHtml.indexOf('On trail \u2022 17\u00b0C \u2022 Fall') >= 0,
+      'a trip with a live forecast reads "On trail \u2022 17\u00b0C \u2022 Fall"');
+    tester.assert(wxHtml.indexOf('(no live forecast)') < 0, 'the forecast replaces the note');
+
+    // Genuinely trip-less: the sentence is the honest one.
+    const { win: none } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM], null, { hasTrip: false }),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    tester.assert(none.AdvicePanel.getContent({}).indexOf('No active trip \u2014 general advice only') >= 0,
+      'with no trip at all the panel still says "No active trip \u2014 general advice only"');
   }
 
   const ok = tester.report();

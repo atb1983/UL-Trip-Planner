@@ -115,6 +115,7 @@ function resolveAdviceContext() {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       try { ctx.phase = window.atDeriveTripState(); } catch (_) {}
     }
+    // Fallback only: a DEPLOYED trip whose draft is missing is still a trip.
     ctx.hasTrip = ctx.phase !== 'pre-deploy' && ctx.phase !== 'planning';
 
     // Draft trip data via the ONE draft-key seam (never hardcoded)
@@ -123,6 +124,15 @@ function resolveAdviceContext() {
         var raw = window.localStorage.getItem(window.tdDraftKey());
         if (raw) {
           var d = JSON.parse(raw) || {};
+          // A DRAFT IS A TRIP. The phase alone is not the test: 'pre-deploy'
+          // means "planned, not yet departed", and deriving hasTrip from the
+          // phase alone told every planning user they had no trip — the panel
+          // printed "No active trip — general advice only" over a real trip.
+          // The app's other two trip contexts already agree: tipsData.mjs sets
+          // hasTrip from the draft, and TrailTipsWidget.tests.js pins it as
+          // "draft recognized as an active trip" with the same 'pre-deploy'
+          // phase. The phase-derived value above stays as the fallback.
+          ctx.hasTrip = true;
           ctx.activity = (d.activity || '').toString().toLowerCase();
           ctx.durationDays = Number(d.durationDays) || 0;
           ctx.isOvernight = ctx.durationDays >= 1;
