@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-16T09:18:37.935Z",
+  "updated": "2026-10-16T18:44:34.954Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1198,6 +1198,9 @@
     ],
     "src/services/StarlinkDataService.mjs": [
       "StarlinkDataService"
+    ],
+    "src/services/travel-helper-first-aid-bridge.mjs": [
+      "TravelHelperFirstAidKit"
     ],
     "src/services/TravelHelperCatalog.mjs": [
       "TravelHelperCatalog"

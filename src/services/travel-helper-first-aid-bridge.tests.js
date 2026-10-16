@@ -1,122 +1,80 @@
-/** travel-helper-first-aid-bridge.tests.js — the Travel Helper panel's read of the
+/**
+ * travel-helper-first-aid-bridge.tests.js — the Travel Helper panel's read of the
  * ultralight first-aid kit plan.
  *
  * WHAT THIS TESTS
  * ----------------
  * The bridge is a thin seam: it adapts the travel helper context into a
  * FirstAidKit.mjs input, asks the kit rules for a plan, and returns a card
- * record the advice list can render. The kit module is a real ESM module, so
- * the test loads it through the same window bridge the app registers in
- * index-shell.html (window.__fa) and then points the bridge sandbox's
- * window.__fa at that same object at runtime — the same separation the real
- * boot uses, where the kit module is loaded independently of the bridge.
+ * record the advice list can render.
+ *
+ * It is loaded the way the PAGE loads it — a real ESM `import` of the bridge
+ * module, which imports the kit module itself — and read through the window
+ * bridge the module publishes for the classic-include panel. That shape is the
+ * regression this file exists for: the bridge used to compose the kit from
+ * `window.__fa`, a global NOTHING in the app ever set (only this test faked it),
+ * so every read answered "no kit" in production while the test stayed green —
+ * the Travel Helper rendered no first-aid card at all. `window.__fa` is now
+ * installed below as a TRAP, and the test asserts it was never touched.
  *
  * Run: node src/services/travel-helper-first-aid-bridge.tests.js
  */
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bridgePath = path.join(__dirname, 'travel-helper-first-aid-bridge.mjs');
 const kitPath = path.join(__dirname, 'FirstAidKit.mjs');
 
-function loadKitModuleBody() {
-  // Load the real ESM module source, strip its single `export` keyword so it
-  // can run inside a CJS VM script, and return the body. The kit declares its
-  // own top-level names; this body must not be concatenated with the bridge
-  // body in the same script, because those namespaces collide.
-  return fs.readFileSync(kitPath, 'utf8')
-    .replace(/^\s*export\s+/gm, '');
-}
-
-function seedKitBridge(sandbox) {
-  // Publish the kit on window.__fa exactly the way index-shell.html publishes
-  // it for classic include consumers.
-  sandbox.window.__fa = {
-    buildFirstAidKit: sandbox.window.buildFirstAidKit,
-    normalizeInput: sandbox.window.normalizeInput,
-    missingInputs: sandbox.window.missingInputs,
-    KIT_CATEGORY: sandbox.window.KIT_CATEGORY,
-    KIT_SUBCATEGORY: sandbox.window.KIT_SUBCATEGORY
-  };
-}
-
-function loadKitSandbox() {
-  const sandbox = { window: { window: {} }, console, __fa: null };
-  vm.createContext(sandbox);
-  const script = loadKitModuleBody() +
-    ';window.__fa = { buildFirstAidKit: buildFirstAidKit,' +
-    ' normalizeInput: normalizeInput, missingInputs: missingInputs,' +
-    ' KIT_CATEGORY: KIT_CATEGORY, KIT_SUBCATEGORY: KIT_SUBCATEGORY };\n';
-  vm.runInContext(script, sandbox, { filename: 'FirstAidKit.mjs' });
-  assert.ok(sandbox.window.__fa && typeof sandbox.window.__fa.buildFirstAidKit === 'function',
-    'FirstAidKit.mjs loads and publishes its named exports on window.__fa');
-  return sandbox;
-}
-
-function loadBridgeSandbox(kitSandbox) {
-  // In production the bridge module imports the kit's named exports directly
-  // from the same module instance the app loads. In this Node test we drift
-  // from that shape for two unavoidable reasons: the bridge is ESM and the
-  // test harness is CJS, so we cannot import the kit module from the bridge, and
-  // the kit and the bridge declare the same top-level name `KIT_CATEGORY`, so
-  // inlining both bodies into one VM script redeclares that name and fails.
-  // The tested behaviour is therefore run the same way the real app runs it: the
-  // bridge reaches the kit through window.__fa. The bridge still imports the
-  // kit's category constants in production, so we validate those constants
-  // against the same window.__fa bridge the bridge reads at runtime.
-  const sandbox = { window: { window: {} }, console };
-  vm.createContext(sandbox);
-
-  const src = fs.readFileSync(bridgePath, 'utf8')
-    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
-    .replace(/^\s*export\s+/gm, '');
-  const script = src + '\n;globalThis.TravelHelperFirstAidKit = window.TravelHelperFirstAidKit;';
-  vm.runInContext(script, sandbox, { filename: 'travel-helper-first-aid-bridge.mjs' });
-  assert.ok(sandbox.window.TravelHelperFirstAidKit &&
-    typeof sandbox.window.TravelHelperFirstAidKit.readFirstAidKit === 'function',
-    'travel-helper-first-aid-bridge.mjs loads and publishes readFirstAidKit');
-  return sandbox;
-}
-
-function loadBridgeWithKit() {
-  const kitSandbox = loadKitSandbox();
-  const bridgeSandbox = loadBridgeSandbox(kitSandbox);
-
-  // The bridge reaches the kit through window.__fa once the lazy loader
-  // fires. Point the bridge sandbox's window at the kit sandbox's bridge so
-  // the runtime path matches the real app, then call the read once so the
-  // lazy loader fires against the real kit module.
-  bridgeSandbox.window.__fa = kitSandbox.window.__fa;
-  bridgeSandbox.window.TravelHelperFirstAidKit.readFirstAidKit({
-    hasTrip: true, durationDays: 1
+async function loadBridgeWithKit() {
+  // The trap: reading window.__fa anywhere in the bridge is a defect, so the
+  // read is recorded (and answered with undefined, so a resurrected read cannot
+  // accidentally succeed).
+  const faReads = [];
+  globalThis.window = globalThis.window || {};
+  Object.defineProperty(globalThis.window, '__fa', {
+    configurable: true,
+    get() { faReads.push('window.__fa read'); return undefined; }
   });
 
-  // The bridge forwards the kit module's canonical closet constants. Validate
-  // those against the same window.__fa bridge the bridge reads at runtime, since
-  // that is the single source of truth for the pair the kit module declares.
-  assert.equal(
-    bridgeSandbox.window.TravelHelperFirstAidKit.KIT_FIRST_AID_CATEGORY,
-    kitSandbox.window.__fa.KIT_CATEGORY,
-    'the bridge forwards the kit module KIT_CATEGORY');
-  assert.equal(
-    bridgeSandbox.window.TravelHelperFirstAidKit.KIT_FIRST_AID_SUBCATEGORY,
-    kitSandbox.window.__fa.KIT_SUBCATEGORY,
-    'the bridge forwards the kit module KIT_SUBCATEGORY');
+  const kit = await import(pathToFileURL(kitPath).href);
+  const mod = await import(pathToFileURL(bridgePath).href);
+  const bridge = globalThis.window.TravelHelperFirstAidKit;
 
-  return {
-    bridge: bridgeSandbox.window.TravelHelperFirstAidKit,
-    kit: kitSandbox.window.__fa
-  };
+  assert.ok(bridge && typeof bridge.readFirstAidKit === 'function',
+    'travel-helper-first-aid-bridge.mjs loads and publishes window.TravelHelperFirstAidKit.readFirstAidKit');
+  assert.equal(bridge.readFirstAidKit, mod.readFirstAidKit,
+    'the published bridge is the module\u2019s own read, not a second copy of it');
+
+  // The bridge forwards the kit module's canonical closet constants — the panel
+  // reads them off the publication when it builds the card's Add-to-Closet
+  // action, so they must be the kit module's own values, never a hardcoded pair.
+  assert.equal(bridge.KIT_FIRST_AID_CATEGORY, kit.KIT_CATEGORY,
+    'the bridge forwards the kit module KIT_CATEGORY');
+  assert.equal(bridge.KIT_FIRST_AID_SUBCATEGORY, kit.KIT_SUBCATEGORY,
+    'the bridge forwards the kit module KIT_SUBCATEGORY');
+  assert.equal(bridge.KIT_CATEGORY, 'first-aid',
+    'the card carries the lower-cased category the panel\u2019s pills filter on');
+
+  // Composing the kit on the real import is the whole point: prove it before the
+  // body runs, so a broken link fails as ONE clear assertion rather than as the
+  // first hundred "no kit" assertions.
+  const probe = bridge.readFirstAidKit({ hasTrip: true, durationDays: 1 });
+  assert.ok(probe.cards.length === 1,
+    'the bridge composes a kit from its own import of FirstAidKit.mjs');
+
+  // ...and it never reached for the global. This is the assertion that would
+  // have caught the dead link.
+  assert.deepEqual(faReads, [],
+    'the bridge never reads window.__fa (the global nothing in the app publishes)');
+
+  return { bridge };
 }
 
-function run() {
-  const { bridge, kit } = loadBridgeWithKit();
+async function run() {
+  const { bridge } = await loadBridgeWithKit();
   const read = bridge.readFirstAidKit;
 
   // ── 1. SHAPE ──────────────────────────────────────────────────────────
@@ -235,4 +193,7 @@ function run() {
   console.log('\nAll travel-helper-first-aid-bridge assertions passed.');
 }
 
-run();
+// Top-level await: the harness imports the real modules, so the body has to run
+// after they resolve. A rejection here is an unhandled top-level rejection, so
+// the test still fails loudly (and with a non-zero exit) rather than passing.
+await run();

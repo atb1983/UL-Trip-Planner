@@ -31,20 +31,24 @@ function loadKit() {
   // `export ` is the only ESM keyword this module uses (no imports, no
   // `export default`), so stripping the keyword keeps every declaration as
   // written — the same transform scripts/run-all-tests.mjs applies to an
-  // inlined include. The bridge line afterwards is the `exposeNames` idiom.
+  // inlined include. The trailing assignment is how the sandbox hands the
+  // module's exports back: the kit is pure (no window, no DOM — see its
+  // docblock), so the harness reads them directly instead of inventing a
+  // `window` for them to hang on. That fabricated global was exactly the shape
+  // of the dead Travel Helper link: the bridge read `window.__fa`, which
+  // nothing in the app published.
   const source = fs.readFileSync(path.join(__dirname, 'FirstAidKit.mjs'), 'utf8')
     .replace(/^\s*export\s+/gm, '');
-  const script = source + '\n;window.__fa = { buildFirstAidKit: buildFirstAidKit,'
+  const script = source + '\n;globalThis.__firstAidKitExports = { buildFirstAidKit: buildFirstAidKit,'
     + ' normalizeInput: normalizeInput, missingInputs: missingInputs,'
     + ' KIT_CATEGORY: KIT_CATEGORY, KIT_SUBCATEGORY: KIT_SUBCATEGORY };';
-  const window = {};
-  window.window = window;
-  const sandbox = { window, console };
+  const sandbox = { console };
   vm.createContext(sandbox);
   vm.runInContext(script, sandbox, { filename: 'FirstAidKit.mjs' });
-  assert.ok(window.__fa && typeof window.__fa.buildFirstAidKit === 'function',
-    'FirstAidKit.mjs loads and publishes its named exports');
-  return window.__fa;
+  const fa = sandbox.__firstAidKitExports;
+  assert.ok(fa && typeof fa.buildFirstAidKit === 'function',
+    'FirstAidKit.mjs loads and its named exports are readable');
+  return fa;
 }
 
 function run() {

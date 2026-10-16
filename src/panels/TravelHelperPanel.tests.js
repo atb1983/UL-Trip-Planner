@@ -79,6 +79,11 @@ function buildPanel(opts) {
   if (opts.panelIcon) win.__renderPanelIcon = opts.panelIcon;
   if (opts.globalT) win.globalT = opts.globalT;
   if (opts.catalog) win.TravelHelperCatalog = opts.catalog;
+  // The first-aid kit bridge (src/services/travel-helper-first-aid-bridge.mjs),
+  // published on window by index-shell.html's module include. Absent unless a
+  // group asks for it, which is the "kit module not loaded" case the panel has
+  // to survive (the catalogue's placeholder is all that is left then).
+  if (opts.bridge) win.TravelHelperFirstAidKit = opts.bridge;
   const slot = {
     id: 'test-advice-slot',
     innerHTML: '',
@@ -311,6 +316,11 @@ function dictTranslator(dict, locale) {
       'travelHelper.panel.tipsSection',
       'travelHelper.panel.noMatchingAdvice',
       'travelHelper.panel.sos_button',
+      // The First Aid Kit's own section header + the action on its card, and the
+      // honest copy for a host with neither closet seam.
+      'travelHelper.panel.firstAidSection',
+      'travelHelper.panel.firstAidAddToCloset',
+      'travelHelper.panel.firstAidClosetUnavailable',
       // What the condensed digest had no room for (the per-card
       // 'travelHelper.panel.escalate_sos' key was retired WITH the block it
       // printed — see the digest group, which asserts that block is gone).
@@ -1240,6 +1250,165 @@ function dictTranslator(dict, locale) {
     tester.assert(fullCardsFixture[0].classList.contains('tvh-hidden')
       && !fullCardsFixture[1].classList.contains('tvh-hidden'),
       'and the full view still toggles in place \u2014 one click, two densities, neither re-rendered wholesale');
+  }
+
+  // ── 11. First Aid Kit: the Travel Helper ↔ kit link ─────────────────────
+  // The defect this group exists for: the panel had NOTHING of the kit on
+  // screen. The bridge module was never loaded by index-shell.html, the bridge
+  // composed the kit from an unpublished window.__fa, and the one card the
+  // catalogue carried for it was appended to the PILL ROW by a dead
+  // `firstAidHtml` variable that no render ever filled. These assertions pin
+  // the link at the layer the user sees: the kit section, its card, its pill,
+  // and the action that files the kit in the closet.
+  console.log('\nfirst aid kit: the bridge\u2019s card, the catalogue placeholder, and the closet action');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+
+    // The catalogue's placeholder: the same id, a static summary, no steps and
+    // no plan. Distinct ASCII markers so the assertions read the RENDERED text
+    // and cannot be satisfied by the fixture.
+    const PLACEHOLDER = {
+      id: 'first-aid-kit-plan',
+      category: 'first-aid',
+      priority: 2,
+      title: { en: 'First Aid Kit', es: 'Botiquin de primeros auxilios' },
+      emoji: '\ud83e\ude79',
+      summary: { en: 'PLACEHOLDER_SUMMARY_MUST_NOT_RENDER', es: 'PLACEHOLDER_SUMMARY_MUST_NOT_RENDER' },
+      steps: [],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    // The card the bridge composes: same id/category, a REAL plan, and the
+    // steps the full sheet prints.
+    const KIT_CARD = {
+      id: 'first-aid-kit-plan',
+      category: 'first-aid',
+      priority: 2,
+      title: { en: 'First Aid Kit', es: 'Botiquin de primeros auxilios' },
+      emoji: '\ud83e\ude79',
+      summary: { en: 'KIT_SUMMARY 210 g across 12 lines', es: 'KIT_SUMMARY 210 g' },
+      steps: [{ en: 'KIT_STEP_ONE', es: 'KIT_STEP_ONE' }],
+      why: [],
+      kit: { totalGrams: 210, items: [{ name: 'Gauze' }] }
+    };
+    const BRIDGE = {
+      KIT_CATEGORY: 'first-aid',
+      KIT_FIRST_AID_CATEGORY: 'Essentials',
+      KIT_FIRST_AID_SUBCATEGORY: 'Essentials>First Aid',
+      readFirstAidKit: () => ({ ctx: {}, cards: [KIT_CARD], available: true })
+    };
+    const catalogWithKit = () => catalogWith([RAIN_ITEM, PLACEHOLDER], [], { hasTrip: true });
+
+    // ── (a) with the bridge: the kit is a SECTION of the list ──
+    const { win, listeners } = buildPanel({
+      catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr, bridge: BRIDGE
+    });
+    const html = win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+
+    tester.assert(/tvh-section-title--first-aid">\ud83e\ude79/.test(views.full),
+      'the full sheet labels the kit with its own section header (glyph + dictionary label)');
+    tester.assert(/tvh-section-title--first-aid/.test(views.condensed),
+      'and so does the condensed digest (the kit is not a full-sheet-only surface)');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.firstAidSection']) >= 0,
+      'the header reads the dictionary\u2019s "' + dict.en['travelHelper.panel.firstAidSection'] + '"');
+    tester.assert(views.full.indexOf('tvh-chips') < views.full.indexOf('tvh-section-title--first-aid'),
+      'the section sits BELOW the pill row it used to be appended to (the dead firstAidHtml wiring)');
+
+    // ONE card per view: the kit card. The placeholder is dropped, so the
+    // count is 2 (one per view) rather than 4.
+    tester.assert((html.match(/data-tvh-id="first-aid-kit-plan"/g) || []).length === 2,
+      'the kit is rendered exactly once per view (got '
+        + (html.match(/data-tvh-id="first-aid-kit-plan"/g) || []).length
+        + ') \u2014 the catalogue placeholder with the same id is dropped');
+    tester.assert(html.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') < 0,
+      'and the placeholder\u2019s static summary is not printed anywhere');
+    tester.assert(html.indexOf('KIT_SUMMARY 210 g across 12 lines') >= 0,
+      'the bridge card\u2019s summary (the real plan) is');
+    tester.assert(views.full.indexOf('KIT_STEP_ONE') >= 0 && views.condensed.indexOf('KIT_STEP_ONE') < 0,
+      'the plan\u2019s steps reach the full sheet only, like every other card\u2019s');
+
+    // The kit\u2019s category has a pill. A card whose category has no pill cannot
+    // be filtered TO, and _normalizedCat would send the row back to All.
+    tester.assert(/data-category="first-aid"[^>]*aria-pressed="false"/.test(views.full),
+      'the kit\u2019s own category (first-aid) has a pill in the filter row');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.category.first-aid']) >= 0,
+      'labelled from the dictionary ("' + dict.en['travelHelper.category.first-aid'] + '")');
+
+    // ── (b) the card\u2019s action files the kit in the closet ──
+    const actionTag = (views.full.match(/<button type="button" class="tvh-kit-add"[^>]*>/g) || [])[0] || '';
+    // The label sits AFTER the opening tag, so the whole element is matched
+    // separately (an assertion on the tag alone would pass over a bare button).
+    const actionFull = (views.full.match(/<button type="button" class="tvh-kit-add"[^>]*>[^<]*<\/button>/) || [])[0] || '';
+    tester.assert(!!actionTag, 'the kit card carries its Add to Closet action');
+    tester.assert(actionTag.indexOf('data-gp-action="open-gear-closet"') >= 0,
+      'through the canonical data-gp-action seam (the same one GearPack uses)');
+    tester.assert(actionTag.indexOf('data-gp-add-closet-name="First Aid Kit"') >= 0,
+      'addressed to the kit by NAME (a self-addressing action, not an ancestor row read)');
+    tester.assert(actionTag.indexOf('data-gp-add-closet-cat="Essentials"') >= 0,
+      'pre-filled with the kit module\u2019s category, forwarded by the bridge');
+    tester.assert(actionTag.indexOf('data-gp-add-closet-sub="First Aid"') >= 0,
+      'and its BARE sub \u2014 the dialog re-parents it onto the category pill id itself');
+    tester.assert(actionFull.indexOf('>' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '</button>') >= 0,
+      'labelled from the dictionary ("' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '")');
+    tester.assert(views.full.indexOf('tvh-kit-add') > views.full.indexOf('tvh-steps'),
+      'the action sits under the plan it files, not above the title');
+    tester.assert(views.condensed.indexOf('tvh-kit-add') < 0,
+      'the digest row omits it (2-line rows, with the Open Full CTA below them for the read)')
+
+    // The delegated click listener is what runs the action \u2014 and the branch
+    // has to be reached from INSIDE the walk-up loop (it used to sit after it,
+    // where the walk had already stepped past the button to <body>).
+    const clickFns = listeners.click || [];
+    tester.assert(clickFns.length === 1, 'precondition: the one delegated click listener');
+    const kitBtn = fakeNode('tvh-kit-add', {
+      'data-gp-action': 'open-gear-closet',
+      'data-gp-add-closet-name': 'First Aid Kit',
+      'data-gp-add-closet-cat': 'Essentials',
+      'data-gp-add-closet-sub': 'First Aid'
+    }, {});
+    let prefilled = null;
+    win.globalShowAddGearModalWithPrefilledItem = (p) => { prefilled = p; };
+    clickFns[0]({ target: kitBtn });
+    tester.assert(!!prefilled && prefilled.name === 'First Aid Kit'
+      && prefilled.category === 'Essentials' && prefilled.subcategory === 'First Aid',
+      'clicking it opens the canonical Add Gear dialog PRE-FILLED (got ' + JSON.stringify(prefilled) + ')');
+
+    // Fallback 1: no dialog seam on the page \u2192 the closet PANEL itself.
+    // (The panel used to call `window.showGearCloset`, which nothing in the app
+    // defines, and `globalShowPanel('gear-closet', { prefill })`, which ignores
+    // a prefill prop \u2014 so the fallback chain was dead and the first hop
+    // opened an UNFILLED panel.)
+    const fb1 = buildPanel({ catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr, bridge: BRIDGE });
+    fb1.win.TravelHelperPanel.getContent({});
+    let openedPanel = null;
+    fb1.win.globalShowPanel = (id) => { openedPanel = id; };
+    (fb1.listeners.click || [])[0]({ target: kitBtn });
+    tester.assert(openedPanel === 'gear-closet',
+      'with no Add Gear dialog the action opens the Gear Closet panel (got ' + openedPanel + ')');
+
+    // Fallback 2: neither seam \u2192 say so, rather than swallowing the click.
+    const fb2 = buildPanel({ catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr, bridge: BRIDGE });
+    const fb2Slot = fb2.win.TravelHelperPanel.getContent({});
+    tester.assert(!!fb2Slot, 'precondition: the panel renders in the seam-less host');
+    let toast = null;
+    fb2.win.globalShowToast = (msg, kind) => { toast = [msg, kind]; };
+    (fb2.listeners.click || [])[0]({ target: kitBtn });
+    tester.assert(!!toast && toast[1] === 'error'
+      && toast[0] === dict.en['travelHelper.panel.firstAidClosetUnavailable'],
+      'with neither seam the action reports it (got ' + JSON.stringify(toast) + ')');
+
+    // ── (c) without the bridge: the kit module is a SOFT dependency ──
+    const { win: noBridge } = buildPanel({
+      catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr
+    });
+    const nbHtml = noBridge.TravelHelperPanel.getContent({});
+    tester.assert(nbHtml.indexOf('tvh-section-title--first-aid') < 0 && nbHtml.indexOf('tvh-kit-add') < 0,
+      'with no bridge there is no kit section and no closet action (nothing claims a plan it cannot compose)');
+    tester.assert(nbHtml.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') >= 0,
+      'and the catalogue\u2019s placeholder is what is left \u2014 the module is soft, not required');
+    tester.assert(nbHtml.indexOf('tvh-section-title--tips') >= 0,
+      'the placeholder lands in the ordinary Tips list, under the Tips header');
   }
 
   const ok = tester.report();

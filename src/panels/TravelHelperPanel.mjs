@@ -71,6 +71,26 @@
  * re-render that mount() and refresh() each perform, and it covers either host
  * AND either view.
  *
+ * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface. The kit
+ * is COMPOSED per trip (duration x conditions x companions) by FirstAidKit.mjs,
+ * so it cannot come from the catalogue; it reaches the panel through
+ * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under
+ * its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
+ * action that opens the canonical Add Gear dialog pre-filled. Two guards keep
+ * that link honest:
+ *   • The catalogue ALSO lists a `first-aid-kit-plan` placeholder (a static
+ *     one-line summary, no steps) written as the seam for this feature. When
+ *     the bridge answers with the real card, `_getContextAndItems` drops the
+ *     placeholder, so the kit never appears twice; with the kit module absent
+ *     the placeholder is all there is, which is what keeps the module a SOFT
+ *     dependency rather than a crash. The include of the bridge module in
+ *     index-shell.html is what makes the real card arrive at all — the panel
+ *     has always been a classic include, so it reads the bridge off `window`.
+ *   • The kit's category (`first-aid`, from the bridge) is fed to the pill row
+ *     through `_categoriesIn`, because a card whose category has no pill cannot
+ *     be filtered TO, and _normalizedCat would send the row back to All (the
+ *     rule CelestialOutlookPanel applies to its chips).
+ *
  * CSS lives in src/panels/TravelHelperPanel.css (included by index-shell.html), not
  * in an injected `<style>` string — the extraction migration described there.
  *
@@ -228,7 +248,7 @@
       var label = _t('travelHelper.category.' + cat, cat.charAt(0).toUpperCase() + cat.slice(1));
       html += _chipHtml(cat, label, activeCat);
     }
-    return html + firstAidHtml;
+    return html;
   }
 
   /** One chip row, rendered once per view — each view owns its own pills so a
@@ -313,6 +333,11 @@
     }
 
     var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
+    // The kit card's action row (full density only — the digest row is 2 lines
+    // and has the canonical "Open Full" CTA right below it). Only a record that
+    // carries a PLAN gets it: the catalogue's placeholder can be rendered with
+    // no kit module on the page, and there is nothing to add then.
+    var actionHtml = (!compact && rec.kit) ? _kitActionHtml(rec) : '';
     var cardCat = rec.category || group || 'tips';
     var textHidden = !_matchesQuery(rec);
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
@@ -327,8 +352,41 @@
         '<div class="tvh-title">' + _esc(title) + '</div>' +
         summaryHtml +
         stepsHtml +
+        actionHtml +
       '</div>' +
       priorityBadge +
+    '</div>';
+  }
+
+  /** "Add to Closet" on the First Aid Kit card.
+   *
+   *  The bridge composes the PLAN; writing it to the closet is this button's
+   *  job, and it opens the canonical Add Gear dialog PRE-FILLED (the same
+   *  `data-gp-action="open-gear-closet"` seam GearPack's "+ Add to Closet"
+   *  uses; the delegated handler at the bottom of this file does the opening),
+   *  so the user only fills the weight and saves.
+   *
+   *  The NAME is the kit's English title on purpose: it becomes a gear item,
+   *  and an item's name is data — the kit's own line names are English too
+   *  ('Emergency Blanket', 'Vet Wrap'). The BUTTON LABEL is translated. The
+   *  category pair is read from the bridge's own publication (forwarded from
+   *  FirstAidKit.mjs) so this panel never hardcodes the kit's closet home; the
+   *  BARE sub is sent ('First Aid'), because the dialog re-parents it onto the
+   *  category pill id itself. */
+  function _kitActionHtml(rec) {
+    var FAK = (typeof window !== 'undefined' && window.TravelHelperFirstAidKit) || {};
+    var name = (rec.title && rec.title.en) ? rec.title.en : (_str(rec.title) || 'First Aid Kit');
+    var cat = FAK.KIT_FIRST_AID_CATEGORY || 'Essentials';
+    var sub = String(FAK.KIT_FIRST_AID_SUBCATEGORY || 'Essentials>First Aid');
+    if (sub.indexOf('>') >= 0) sub = sub.split('>').pop();
+    var label = _t('travelHelper.panel.firstAidAddToCloset', 'Add to Closet');
+    return '<div class="tvh-kit-actions">' +
+      '<button type="button" class="tvh-kit-add"' +
+      ' data-gp-action="open-gear-closet"' +
+      ' data-gp-add-closet-name="' + _esc(name) + '"' +
+      ' data-gp-add-closet-cat="' + _esc(cat) + '"' +
+      ' data-gp-add-closet-sub="' + _esc(sub) + '">' +
+      _esc(label) + '</button>' +
     '</div>';
   }
 
@@ -409,27 +467,50 @@
     var ctx = cat.resolveHelperContext ? cat.resolveHelperContext() : {};
     var result = cat.pickHelperAdviceForTrip ? cat.pickHelperAdviceForTrip({}, ctx) : { tips: [], emergency: [] };
 
-    // First Aid Kit via the bridge — rendered as a card in the safety section
+    // First Aid Kit, via the bridge (`travel-helper-first-aid-bridge.mjs`).
+    // The kit is COMPOSED per trip — duration, conditions, companions — by
+    // FirstAidKit, so it cannot come from the catalogue.
     var firstAidKit = null;
     var _FAK = (typeof window !== 'undefined' && window.TravelHelperFirstAidKit);
     if (_FAK && typeof _FAK.readFirstAidKit === 'function') {
       firstAidKit = _FAK.readFirstAidKit(ctx);
     }
 
+    var tips = result.tips || [];
+    // The catalogue also lists a `first-aid-kit-plan` entry: a placeholder with
+    // a static one-line summary and no steps, written as the seam for this
+    // feature. With the real kit in hand the placeholder is dropped, so the
+    // list never shows the same kit twice; without the module it is the only
+    // trace the kit leaves, which is what keeps this a soft dependency.
+    if (firstAidKit && firstAidKit.cards && firstAidKit.cards.length) {
+      var kitIds = [];
+      for (var k = 0; k < firstAidKit.cards.length; k++) kitIds.push(firstAidKit.cards[k].id);
+      tips = tips.filter(function (t) { return kitIds.indexOf(t && t.id) < 0; });
+    }
+
     return {
       ctx: ctx,
-      tips: result.tips || [],
+      tips: tips,
       emergency: result.emergency || [],
       available: true,
       firstAidKit: firstAidKit || null
     };
   }
 
-  /** The categories THIS render can offer a pill for. */
-  function _categoriesIn(tips) {
+  /** The categories THIS render can offer a pill for — the catalogue's lists
+   *  AND the First Aid Kit cards, which arrive from the bridge and carry the
+   *  kit's own category. A card whose category has no pill is a card the user
+   *  cannot filter TO (and, once another pill selected it, cannot clear back to
+   *  — see _normalizedCat), so every rendered group is asked. */
+  function _categoriesIn(data) {
     var allCats = [];
-    for (var i = 0; i < tips.length; i++) {
-      if (tips[i].category && allCats.indexOf(tips[i].category) < 0) allCats.push(tips[i].category);
+    var lists = [data.tips];
+    if (data.firstAidKit && data.firstAidKit.cards) lists.push(data.firstAidKit.cards);
+    for (var l = 0; l < lists.length; l++) {
+      var recs = lists[l] || [];
+      for (var i = 0; i < recs.length; i++) {
+        if (recs[i].category && allCats.indexOf(recs[i].category) < 0) allCats.push(recs[i].category);
+      }
     }
     return allCats;
   }
@@ -476,21 +557,25 @@
    *  Shared by both views so they can never disagree about what the filter is
    *  showing; each view gets its own copy of the markup because it owns its own
    *  visibility (the shell hides one view entirely). */
-  var firstAidKit = null;
-  var firstAidHtml = "";
-
   function _renderSections(data, cat, compact) {
     var tips = data.tips;
     var emergency = data.emergency;
 
     var em = _sectionCards(emergency, 'emergency', cat, compact);
     var tp = _sectionCards(tips, 'tips', cat, compact);
+    // The First Aid Kit is its own group, in BOTH densities: its cards come from
+    // the bridge rather than the catalogue, and a packing plan reads differently
+    // from a piece of advice. It gets a real section header (its own `show`
+    // rule), so it cannot be mistaken for a tip — and it carries the plan, the
+    // weights, and the add-to-closet action the placeholder never had.
+    var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
+    var fa = _sectionCards(kitCards, 'first-aid', cat, compact);
     // The note answers "did the filter leave anything?", so it counts EVERY card
-    // the filter kept — both groups, since a category can match an emergency
+    // the filter kept — all groups, since a category can match an emergency
     // card (a 'cold' selection keeps the hypothermia card) and the note must not
     // claim the screen is empty while that card is on it. It counts `kept`, not
     // `shown`: the digest's cap is not a filter verdict.
-    var visibleCards = em.kept + tp.kept;
+    var visibleCards = em.kept + tp.kept + fa.kept;
 
     var html = '';
     // A labelled section with no rows under it reads as advice that failed to
@@ -501,6 +586,12 @@
       html += '<div class="tvh-section-title">🚨 ' +
         _esc(_t('travelHelper.panel.emergency', 'Emergency')) + '</div>';
       html += em.html;
+    }
+
+    if (kitCards.length > 0 && (!compact || fa.kept > 0)) {
+      html += '<div class="tvh-section-title tvh-section-title--first-aid">🩹 ' +
+        _esc(_t('travelHelper.panel.firstAidSection', 'First Aid Kit')) + '</div>';
+      html += fa.html;
     }
 
     // The "nothing matches" note stays in the DOM with its `hidden` state set
@@ -522,13 +613,13 @@
     // sections (the dashboard card counts the same way, so the two surfaces
     // never quote different totals), and it is not a filter result: it is what
     // the full sheet is holding.
-    var more = visibleCards - (em.shown + tp.shown);
+    var more = visibleCards - (em.shown + tp.shown + fa.shown);
     if (compact && more > 0) {
       html += '<div class="tvh-more">' +
         _esc(_t('travelHelper.panel.moreInFull', '+{n} more in the full view').replace('{n}', String(more))) +
       '</div>';
     }
-    return html + firstAidHtml;
+    return html;
   }
 
   // ── View 1: the condensed digest ────────────────────────────────────────
@@ -536,7 +627,7 @@
   function _renderCondensed(data, cat) {
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
     html += _renderHeader(data.ctx);
-    html += _renderChips(_categoriesIn(data.tips), cat);
+    html += _renderChips(_categoriesIn(data), cat);
     // The digest's own list container. It exists so the filter has ONE node to
     // repaint in this view (_refreshView re-renders it: a capped subset cannot
     // be repainted by toggling classes), and so the pill row stays outside the
@@ -619,7 +710,7 @@
         (_searchRaw ? '' : ' hidden') +
         ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
-    html += _renderChips(_categoriesIn(data.tips), cat);
+    html += _renderChips(_categoriesIn(data), cat);
     html += '</div>';
     return html;
   }
@@ -643,7 +734,7 @@
    *  views and the FullWidget's list must resolve it the same way. */
   function _normalizedCat(data) {
     var cat = _activeCategory;
-    var allCats = _categoriesIn(data.tips);
+    var allCats = _categoriesIn(data);
     if (cat !== 'all' && allCats.indexOf(cat) < 0) {
       cat = 'all';
       _activeCategory = 'all';
@@ -932,6 +1023,15 @@
 
       if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
 
+      // The kit card's "Add to Closet" (see _kitActionHtml). It reads the
+      // action's OWN attributes rather than an ancestor row — GP-6's
+      // self-addressing pattern — because the kit card is not a closet row and
+      // has no group to inherit a category from. This branch has to sit INSIDE
+      // the walk-up loop: it used to sit after it, where the walk had already
+      // stepped past the button to <body>, so the action was dead twice over
+      // (nothing rendered the attributes, and the check could never match).
+      if (_attr(el, 'data-gp-action') === 'open-gear-closet') { _addKitToCloset(el); return; }
+
       if (_attr(el, 'data-tvh-search-clear') !== null) {
         var clearRoot = _findRoot(el);
         var input = (clearRoot && typeof clearRoot.querySelector === 'function')
@@ -958,17 +1058,40 @@
       if (typeof document !== 'undefined' && el === document) break;
       el = el.parentNode;
     }
-    // Add to Closet handler for first aid kit card
-    if (_attr(el, 'data-gp-action') === 'open-gear-closet' && _attr(el, 'data-gp-add-closet-name')) {
-      var closetName = _attr(el, 'data-gp-add-closet-name');
-      var closetCat = _attr(el, 'data-gp-add-closet-cat') || 'Essentials';
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('gear-closet', { prefill: { name: closetName, category: closetCat } });
-      } else if (typeof window.showGearCloset === 'function') {
-        window.showGearCloset(closetName, closetCat);
+  }
+
+  /** The First Aid Kit card's "Add to Closet", run from the delegated click
+   *  listener above. Opens the canonical Add Gear dialog in CREATE mode with
+   *  the kit's name + category pre-filled (GearEditDialog's
+   *  `globalShowAddGearModalWithPrefilledItem`, the seam GearPack uses for the
+   *  same action) and falls back to the Gear Closet PANEL when the dialog is
+   *  not on the page — the closet is where the item would land either way.
+   *
+   *  It used to call `window.showGearCloset(name, cat)` as its second hop: no
+   *  such global exists anywhere in the app, so the fallback was dead, and
+   *  `globalShowPanel('gear-closet', { prefill })` ignores a prefill prop
+   *  (GearClosetPanel has no `prefill` mount contract), so the first hop opened
+   *  an UNFILLED panel. Both are corrected here. */
+  function _addKitToCloset(el) {
+    var name = _attr(el, 'data-gp-add-closet-name');
+    if (!name) return;
+    var prefill = {
+      name: name,
+      category: _attr(el, 'data-gp-add-closet-cat') || 'Essentials',
+      subcategory: _attr(el, 'data-gp-add-closet-sub') || ''
+    };
+    try {
+      if (typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
+        window.globalShowAddGearModalWithPrefilledItem(prefill);
+        return;
       }
-      return;
-    }
+      if (typeof window.globalShowPanel === 'function') { window.globalShowPanel('gear-closet'); return; }
+      // Neither seam: say so rather than swallowing the click (the SOS button's
+      // honest-unavailable pattern).
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('travelHelper.panel.firstAidClosetUnavailable', 'Gear Closet unavailable in this view'), 'error');
+      }
+    } catch (_) { /* best-effort — never throw at the click site */ }
   }
 
 
