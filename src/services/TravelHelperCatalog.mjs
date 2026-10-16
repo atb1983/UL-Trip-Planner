@@ -3024,6 +3024,887 @@ var HELPER_ITEMS = [
     ],
     escalate: { sos: false, note: { en: '', es: '' } }
   },
+  // ── Activity records: HIKING / RUNNING / WALKING ─────────────────────────
+  // Walking-based activities have their own hazard surface — terrain, repetitive
+  // motion, foot care — and their own vocabulary. `applies.activity` uses the
+  // engine's stems, so 'hike' reaches hiking, 'run' reaches running and 'walk'
+  // reaches walking; nothing here reaches a cycling trip.
+  //
+  // The injury records deliberately sit in the TIPS band and defer to the
+  // emergency advice above them: the failure mode of a self-care record is
+  // implying that "manage it and keep going" is always the right answer, so the
+  // escalation sentence is the one line every one of them ends on.
+  //
+  // The dog records are gated on `dogComing` as well as the activity, because
+  // advice about a dog is only reachable when there is a dog.
+  {
+    id: 'activity-hike-boot-breakin',
+    category: 'injury',
+    priority: 44,
+    title: { en: 'Boots Before The Long Day', es: 'Botas antes del día largo' },
+    emoji: '🥾',
+    applies: { activity: ['hike'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['blister', 'sprain'],
+    summary: { en: 'New boots are the single most common cause of a ruined first trip.', es: 'Las botas nuevas son la causa más común de un primer viaje arruinado.' },
+    steps: [
+      { en: 'Wear new boots on three or four short walks before the trip, indoors or on flat ground.', es: 'Usa las botas nuevas en tres o cuatro paseos cortos antes del viaje, en casa o en terreno llano.' },
+      { en: 'Expect the heel to lift and the forefoot to ache for a week. Stop before either blisters.', es: 'Cuenta con que el talón se levante y el antepié duela una semana. Para antes de que aparezcan ampollas.' },
+      { en: 'A hot spot is a blister forming: tape it now and you keep walking, ignore it and you stop.', es: 'Un punto caliente es una ampolla formándose: ponle tira ahora y sigues andando; si lo ignoras, paras.' },
+      { en: 'Buy boots half a size up with the thickest socks you own, not thin ones.', es: 'Compra botas media talla más grandes con los calcetines más gruesos que tengas, no finos.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-sock-liner',
+    category: 'injury',
+    priority: 48,
+    title: { en: 'Sock And Liner Combo', es: 'Combinación de calcetín y liner' },
+    emoji: '🧦',
+    applies: { activity: ['hike', 'run'] },
+    covers: ['Clothing>Socks'],
+    tags: ['blister', 'wet'],
+    summary: { en: 'The liner takes the sweat, the sock takes the walking.', es: 'El liner se lleva el sudor, el calcetín se lleva la marcha.' },
+    steps: [
+      { en: 'A smooth synthetic liner under a wool sock moves the friction off your skin entirely.', es: 'Un liner sintético liso bajo un calcetín de lana lleva la fricción fuera de tu piel por completo.' },
+      { en: 'Never cotton: it holds water, dries slowly, and the wet cotton skin is what blisters.', es: 'Nunca algodón: retiene agua, seca despacio y la piel mojada con algodón es lo que ampolla.' },
+      { en: 'Change socks at lunch on a wet day; damp-to-damp is the pair that causes blisters.', es: 'Cámbiate de calcetines al comer en un día mojado; húmedo contra húmedo es el par que ampolla.' },
+      { en: 'Two pairs of socks beat one thick pair: the thickness traps sweat you then sit in.', es: 'Dos pares de calcetines valen más que un par grueso: el grosor atrapa sudor en el que acabas sentado.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-trail-runner-fit',
+    category: 'injury',
+    priority: 52,
+    title: { en: 'Trail Runners On Rough Ground', es: 'Zapatillas de trail en terreno irregular' },
+    emoji: '👟',
+    applies: { activity: ['hike', 'run'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['blister', 'sprain'],
+    summary: { en: 'A shoe with 4 mm of lug does not belong on a talus field.', es: 'Una zapatilla con 4 mm de tacos no pertenece a un canchero.' },
+    steps: [
+      { en: 'Low-lug road shoes on rock and roots are a fall waiting for the first descent.', es: 'Zapatillas de carretera con poco taco, sobre roca y raíces, son una caída esperando la primera bajada.' },
+      { en: 'A rock plate matters more than lug depth for technical ground and loose scree.', es: 'Una placa de roca importa más que la profundidad del taco en terreno técnico y pedreras.' },
+      { en: 'If the trip is mostly off-trail, walk the first kilometre in whatever you have and change there.', es: 'Si la ruta es casi toda fuera de pista, camina el primer kilómetro con lo que tengas y cámbiate ahí.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-foot-care-kit',
+    category: 'gear',
+    priority: 55,
+    title: { en: 'The Foot-Care Kit', es: 'El kit de cuidado del pie' },
+    emoji: '🩹',
+    applies: { activity: ['hike', 'run'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['blister', 'cut', 'repair'],
+    summary: { en: 'Four items, and every one of them is cheaper than stopping.', es: 'Cuatro objetos, y cada uno es más barato que parar.' },
+    steps: [
+      { en: 'Moleskin or a hydrocolloid blister plaster, on the hot spot before it opens.', es: 'Moleskin o un apósito hidrocoloide, sobre el punto caliente antes de que se abra.' },
+      { en: 'Leukotape or zinc oxide tape for the toes that rub — the tape is the treatment.', es: 'Leucotape o cinta de óxido de zinc para los dedos que rozan: la cinta es el tratamiento.' },
+      { en: 'A small mirror or your phone camera finds the hot spot you cannot feel yet.', es: 'Un espejo pequeño o la cámara del móvil encuentra el punto caliente que aún no notas.' },
+      { en: 'Take the blister kit out at lunch, not at the first stop — by then the damage is done.', es: 'Saca el kit de pie al comer, no en la primera parada: para entonces el daño está hecho.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-shoe-mileage',
+    category: 'gear',
+    priority: 50,
+    title: { en: 'When The Shoe Is Done', es: 'Cuando la zapatilla está gastada' },
+    emoji: '👟',
+    applies: { activity: ['run'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['gear', 'blister'],
+    summary: { en: 'A worn shoe does not cause injuries; it removes the cushioning that prevents them.', es: 'Una zapatilla gastada no causa lesiones: le quita el amortiguación que las evita.' },
+    steps: [
+      { en: 'Replace running shoes every 500–800 km, sooner on trails than on road.', es: 'Cambia las zapatillas cada 500–800 km, antes en pista que en asfalto.' },
+      { en: 'The outsole wears faster than the midsole; a smooth tread on a shoe with cushioning left is the usual giveaway.', es: 'La suela se gasta más rápido que la entresuela; un dibujo liso en una zapatilla con amortiguación es la señal habitual.' },
+      { en: 'Pain that moves around the shoe rather than staying in one spot is usually the shoe, not the runner.', es: 'Dolor que se mueve por la zapatilla en vez de quedarse en un punto suele ser la zapatilla, no el corredor.' },
+      { en: 'Carry the old pair on a trip; nothing identifies your gait to a physiotherapist like them.', es: 'Lleva el par viejo en un viaje; nada identifica tu pisada ante un fisio como ellos.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-shoe-width',
+    category: 'gear',
+    priority: 54,
+    title: { en: 'Toe Box Width', es: 'H Width de la puntera' },
+    emoji: '👣',
+    applies: { activity: ['run'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['blister', 'gear'],
+    summary: { en: 'Swollen feet after an hour are a sizing problem, not a fitness one.', es: 'Los pies hinchados tras una hora son un problema de talla, no de forma física.' },
+    steps: [
+      { en: 'Buy for the end of the day, after a run: your feet swell a full size over a long day.', es: 'Compra a última hora del día, después de correr: los pies hinchan una talla en un día largo.' },
+      { en: 'A toe box you can wiggle your toes in is right; a pinched one causes toenail and toe blisters.', es: 'Una puntera en la que puedes mover los dedos es la correcta; una apretada causa ampollas en uñas y dedos.' },
+      { en: 'Take the shoes back after a long run with your feet in them if the store allows it.', es: 'Devuelve las zapatillas tras una salida larga con los pies dentro, si la tienda lo permite.' },
+      { en: 'Thick socks change the fit: the shoe you sized in thin socks is too small in the socks you will hike in.', es: 'Los calcetines gruesos cambian el ajuste: la zapatalla que tallaste con finos te queda pequeña con los de montaña.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-downhill-knee',
+    category: 'injury',
+    priority: 30,
+    title: { en: 'Downhill Knees', es: 'Rodillas bajando' },
+    emoji: '🦵',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['sprain', 'trail'],
+    summary: { en: 'Downhill loads the knee more than the same climb uphill.', es: 'Bajar carga más la rodilla que la misma subida.' },
+    steps: [
+      { en: 'Shorten your stride downhill so the knee bends less — small steps, more of them.', es: 'Acorta el paso bajando para que la rodilla doble menos: pasos cortos y más numerosos.' },
+      { en: 'A trekking pole takes a quarter of the load off each knee on long descents.', es: 'Un bastón quita alrededor de un cuarto de la carga de cada rodilla en bajadas largas.' },
+      { en: 'Stand sideways on the descent to take the load through your hips, not straight.', es: 'Colócate de lado al bajar para cargar la cadera y no la rodilla de frente.' },
+      { en: 'Knee pain that makes you limp downhill is a stop, not a pace adjustment.', es: 'Un dolor de rodilla que te hace cojear bajando es una parada, no un ajuste de ritmo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-knee-overuse',
+    category: 'injury',
+    priority: 51,
+    title: { en: 'Hiking Knee Overuse', es: 'Sobreuso de rodilla en montaña' },
+    emoji: '🦵',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['sprain'],
+    summary: { en: 'The descent is what turns a hard day into a knee injury.', es: 'La bajada es lo que convierte un día duro en una lesión de rodilla.' },
+    steps: [
+      { en: 'Descend slower than feels necessary. Hurrying is what makes the knee hurt tomorrow.', es: 'Baja más despacio de lo que parece necesario. Correr es lo que hace que la rodilla duela mañana.' },
+      { en: 'A rucksack you have to fight on the descent moves the load to your downhill knee.', es: 'Una mochila con la que hay que pelear bajando traslada la carga a la rodilla de descenso.' },
+      { en: 'Swelling that lasts into the next morning, or a knee that gives way, is an assessment, not another walk.', es: 'Hinchazón que dura hasta la mañana siguiente, o una rodilla que se va, es una valoración, no otra caminata.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-ankle-balance',
+    category: 'injury',
+    priority: 47,
+    title: { en: 'Ankle Balance Before A Trip', es: 'Equilibrio de tobillo antes del viaje' },
+    emoji: '⚖️',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['sprain'],
+    summary: { en: 'Ten minutes of single-leg balance is cheaper than the sprain it prevents.', es: 'Diez minutos de equilibrio a una pierna cuestan menos que el esguince que evitan.' },
+    steps: [
+      { en: 'Single-leg stands, eyes closed, thirty seconds each side, a few times a week.', es: ' equilibios a una pierna, ojos cerrados, treinta segundos por lado, varias veces por semana.' },
+      { en: 'Balance on an unstable surface too: a forest floor is nothing like a gym floor.', es: 'Equilibra también sobre superficie inestable: el suelo del bosque no se parece a una sala de gimnasio.' },
+      { en: 'The point is the ankle\'s reaction time on uneven ground, not the ability to stand still.', es: 'Lo que importa es el tiempo de reacción del tobillo en terreno irregular, no saber estar quieto.' },
+      { en: 'An ankle that has already sprained is 5–10 times more likely to do it again.', es: 'Un tobillo que ya se ha esguincado tiene entre 5 y 10 veces más probabilidades de repetir.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-achilles',
+    category: 'injury',
+    priority: 46,
+    title: { en: 'Achilles Morning Stiffness', es: 'Rigidez matutina del tendón de Aquiles' },
+    emoji: '🦶',
+    applies: { activity: ['hike', 'run'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['sprain', 'blister'],
+    summary: { en: 'A tendon that is stiff in the morning and fine by noon will not be fine at 4 km.', es: 'Un tendón rígido por la mañana y bien al mediodía no estará bien a los 4 km.' },
+    steps: [
+      { en: 'Stiffness in the morning that eases as you walk is the classic early sign.', es: 'La rigidez matutina que cede al caminar es la señal temprana clásica.' },
+      { en: 'Ease into the first kilometre: the tendon is weakest before it has warmed up.', es: 'Entra suave en el primer kilómetro: el tendón está más débil antes de calentarse.' },
+      { en: 'Heel raises and calf stretches before the walk, not after it.', es: 'Elevaciones de talón y estiramientos de gemelo antes de andar, no después.' },
+      { en: 'Sudden weakness, a crack, or pain you cannot walk off is a torn tendon — that is an evacuation.', es: 'Debilidad súbita, un chasquido, o dolor del que no puedes salir andando es un tendón roto: eso es evacuación.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-ankle-sprain-remote',
+    category: 'emergency',
+    priority: 17,
+    title: { en: 'Ankle Spun On The Trail', es: 'Tobillo torcido en el sendero' },
+    emoji: '🚨',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['sprain', 'bleeding'],
+    summary: { en: 'The question is not how much it hurts — it is whether you can bear weight.', es: 'La pregunta no es cuánto duele: es si puedes cargar peso.' },
+    steps: [
+      { en: 'Stop, sit, and take the weight off it for five minutes before you decide anything.', es: 'Para, siéntate y quita la carga cinco minutos antes de decidir nada.' },
+      { en: 'Some weight-bearing and bruising is a sprain you can walk off with a stick.', es: 'Algo de carga y moretón es un esguince que puedes recorrer con un bastón.' },
+      { en: 'No weight at all, deformity, or numbness means the ankle is broken, not sprained.', es: 'Sin carga ninguna, deformidad o entumecimiento significa que el tobillo está roto, no esguincado.' },
+      { en: 'Tie the shoe tight and use a stick or a strap as a crude splint if you have to move at all.', es: 'Aprieta el cordón y usa un bastón o una correa como férula tosca si tienes que moverte sí o sí.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'An ankle you cannot put weight on is an evacuation decision — SOS when the trail is long or remote.',
+        es: 'Un tobillo en el que no puedes cargar peso es una decisión de evacuación: SOS si el sendero es largo o está lejos.'
+      }
+    }
+  },
+  {
+    id: 'activity-hike-heat-cycle',
+    category: 'heat',
+    priority: 29,
+    title: { en: 'Rest And Shade Cycle', es: 'Ciclo de descanso y sombra' },
+    emoji: '🥵',
+    applies: { activity: ['hike'], heat: { min: 26 } },
+    covers: ['Essentials>Sun Protection'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'Walking in the shade is worth more per minute than walking faster in the sun.', es: 'Caminar en la sombra vale más por minuto que caminar más rápido al sol.' },
+    steps: [
+      { en: 'Start early: the difference is usually one hour of heat, and an hour of heat is a lot.', es: 'Sal temprano: la diferencia suele ser una hora de calor, y una hora de calor es mucha.' },
+      { en: 'Rest in shade every 20–30 minutes in the heat, not only when you feel tired.', es: 'Descansa en la sombra cada 20–30 minutos con calor, no solo cuando te sientes cansado.' },
+      { en: 'Stop in the shade for 10 minutes and drink 200 ml before starting again.', es: 'Para en la sombra 10 minutos y bebe 200 ml antes de seguir.' },
+      { en: 'Headache plus nausea plus not sweating is the end of the walk, not the end of a stage.', es: 'Dolor de cabeza más náuseas más no sudar es el final del paseo, no el final de una etapa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-hydration-cadence',
+    category: 'hydration',
+    priority: 41,
+    title: { en: 'A Drink Every 20 Minutes', es: 'Un trago cada 20 minutos' },
+    emoji: '💧',
+    applies: { activity: ['hike', 'run'] },
+    covers: ['Cook & Hydration>Bottle', 'Cook & Hydration>Hydration'],
+    tags: ['water', 'hydration', 'bottle'],
+    summary: { en: 'Thirst is a signal that arrives when you are already behind.', es: 'La sed es una señal que llega cuando ya vas con retraso.' },
+    steps: [
+      { en: 'Two to three mouthfuls every 20 minutes, from the first hour, whether thirsty or not.', es: 'Dos o tres tragos cada 20 minutos, desde la primera hora, tengas sed o no.' },
+      { en: 'Drink the whole bottle before the next refill point; half a bottle twice is not the same.', es: 'Bebe la botella entera antes del siguiente punto de agua; media botella dos veces no es lo mismo.' },
+      { en: 'Over an hour of heat, add electrolytes: plain water alone is not enough.', es: 'Pasada una hora de calor, añade electrolitos: solo agua no basta.' },
+      { en: 'Dark urine at the end of the day means you were behind all day, whatever you felt.', es: 'Orina oscura al final del día significa que vas con retraso todo el día, lo que sintieras.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-heat-stroke',
+    category: 'emergency',
+    priority: 6,
+    title: { en: 'Heat Stroke On The Path', es: 'Golpe de calor en el sendero' },
+    emoji: '🚨',
+    applies: { activity: ['hike'], heat: { min: 30 } },
+    covers: ['Essentials>Sun Protection', 'Cook & Hydration>Hydration'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'Confusion in the heat is the point at which the walk is over.', es: 'La confusión con calor es el punto en el que el paseo se acabó.' },
+    steps: [
+      { en: 'Get into shade and get the pack off; the body has to cool before anything else happens.', es: 'A la sombra y quítate la mochila; el cuerpo tiene que enfriarse antes que nada.' },
+      { en: 'Cool with water and cloth on the neck, chest, armpits and groin, and fan them.', es: 'Enfría con agua y paño en cuello, pecho, axilas e ingle, y abanica.' },
+      { en: 'If they are confused, stumbling, or stop sweating: SOS now, do not wait to see if it improves.', es: 'Si están confundidos, desorientados o dejan de sudar: SOS ya, no esperes a ver si mejora.' },
+      { en: 'Confusion, vomiting or collapse in the heat is a medical emergency, not dehydration.', es: 'Confusión, vómitos o desmayo con calor es una emergencia médica, no deshidratación.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Heat stroke kills in hours. The SOS call is worth more than any shade you can find.',
+        es: 'El golpe de calor mata en horas. La llamada SOS vale más que cualquier sombra que encuentres.'
+      }
+    }
+  },
+  {
+    id: 'activity-hike-layering',
+    category: 'cold',
+    priority: 38,
+    title: { en: 'Layering You Can Adjust', es: 'Capas que puedes ajustar' },
+    emoji: '🧥',
+    applies: { activity: ['hike'], cold: { max: 10 } },
+    covers: ['Clothing>Active Layer', 'Clothing>Static'],
+    tags: ['cold', 'gear'],
+    summary: { en: 'The temperature on a ridge is not the temperature you dressed for.', es: 'La temperatura en una cresta no es la temperatura para la que te vestiste.' },
+    steps: [
+      { en: 'Three thin layers beat one jacket: you can only regulate what you can open and close.', es: 'Tres capas finas valen más que una chaqueta: solo regulas lo que puedes abrir y cerrar.' },
+      { en: 'Start slightly cold. You will be warm in ten minutes and you cannot get cooler.', es: 'Empieza algo fresco. Estarás caliente en diez minutos y no puedes enfriarte.' },
+      { en: 'Carry the layer even on a warm forecast: ridges, wind and shade are colder than the valley.', es: 'Lleva la capa aunque el pronóstico sea cálido: crestas, viento y sombra son más fríos que el valle.' },
+      { en: 'Put the layer on BEFORE you are cold — deciding while shivering takes longer than putting it on.', es: 'Ponte la capa ANTES de tener frío: decidir con tiritones tarda más que ponérsela.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-cold-hands',
+    category: 'cold',
+    priority: 35,
+    title: { en: 'Cold Hands And Feet', es: 'Manos y pies fríos' },
+    emoji: '🧤',
+    applies: { activity: ['hike'], cold: { max: 6 } },
+    covers: ['Clothing>Gloves', 'Clothing>Socks'],
+    tags: ['cold', 'freeze', 'ice'],
+    summary: { en: 'Hands and feet go numb first, and they are the ones that end the trip.', es: 'Manos y pies se duermen primero, y son los que terminan el viaje.' },
+    steps: [
+      { en: 'Cold hands mean you stop being able to do things with them — put on gloves before that, not after.', es: 'Las manos frías significan dejar de poder hacer cosas: ponte los guantes antes de eso, no después.' },
+      { en: 'Cold feet: change socks, add a layer over them, and check nothing is pressing them.', es: 'Pies fríos: cámbiate de calcetines, añade una capa encima y comprueba que nada los prensa.' },
+      { en: 'Numb white skin that does not recover quickly is a frostbite warning, not bad circulation.', es: 'Piel blanca y dormida que no se recupera rápido es aviso de congelación, no mala circulación.' },
+      { en: 'Keep socks dry; a wet sock in cold weather is worse than no sock at all.', es: 'Mantén los calcetines secos; un calcetín mojado con frío es peor que ninguno.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-hypothermia-wet',
+    category: 'emergency',
+    priority: 8,
+    title: { en: 'Wet And Cold Together', es: 'Mojado y frío a la vez' },
+    emoji: '🚨',
+    applies: { activity: ['hike'], cold: { max: 8 }, rain: true },
+    covers: ['Clothing>Shell', 'Sleep>Bag'],
+    tags: ['cold', 'hypothermia', 'wet', 'rain'],
+    summary: { en: 'Wet clothing plus a cold wind is the combination that ends trips.', es: 'Ropa mojada más viento frío es la combinación que termina los viajes.' },
+    steps: [
+      { en: 'Get out of the wind, out of the wet clothes, and into something dry immediately.', es: 'Sal del viento, quítate la ropa mojada y ponte algo seco de inmediato.' },
+      { en: 'Shivering is good news: it means the body is still working. Shivering that stops is the emergency.', es: 'Tiritonar es buena señal: significa que el cuerpo aún funciona. Que dejen de titritar es la emergencia.' },
+      { en: 'Change the whole layer system, not the top: the base layer is where the heat escapes.', es: 'Cambia todo el sistema de capas, no solo la superior: la base es por donde escapa el calor.' },
+      { en: 'Anyone confused, stumbling, or unusually chatty is in serious trouble — SOS.', es: 'Alguien confuso, tambaleándose o demasiado parlanchín está en problemas serios: SOS.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Shivering that stops, or confusion in wet and cold, is hypothermia — call SOS immediately.',
+        es: 'Que dejen de titritar, o la confusión con frío y mojado, es hipotermia: llama al SOS de inmediato.'
+      }
+    }
+  },
+  {
+    id: 'activity-run-runners-knee',
+    category: 'injury',
+    priority: 43,
+    title: { en: 'Runner\'s Knee', es: 'Rodilla del corredor' },
+    emoji: '🏃',
+    applies: { activity: ['run'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['sprain'],
+    summary: { en: 'Pain around or under the kneecap that worsens downhill.', es: 'Dolor alrededor o debajo de la rótula que empeora bajando.' },
+    steps: [
+      { en: 'Downhill running is the classic trigger: the knee takes the load the quads used to.', es: 'Correr cuesta abajo es el detonante clásico: la rodilla carga lo que los cuádricepsaban.' },
+      { en: 'Strengthening the quads and hips takes the load off the knee; stretching alone does not.', es: 'Fortalecer cuádriceps y cadera quita carga a la rodilla; estirar solo no.' },
+      { en: 'Run on flatter ground until the pain is gone, and build the downhill back in gradually.', es: 'Corre por terreno más llano hasta que el dolor desaparezca, y vuelve a bajar a poco a poco.' },
+      { en: 'Pain at night, at rest, or with swelling is a doctor, not a training plan.', es: 'Dolor nocturno, en reposo, o con hinchazón es médico, no un plan de entrenamiento.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-it-band',
+    category: 'injury',
+    priority: 45,
+    title: { en: 'IT Band Pain', es: 'Dolor de la banda iliotibial' },
+    emoji: '🏃',
+    applies: { activity: ['run'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['sprain'],
+    summary: { en: 'Pain on the outside of the knee that starts at mile five and stays.', es: 'Dolor en la parte externa de la rodilla que empieza en el kilómetro cinco y se queda.' },
+    steps: [
+      { en: 'The ache on the outer knee that appears after a few kilometres is the signature.', es: 'El dolor en la rodilla externa que aparece a los pocos kilómetros es la firma.' },
+      { en: 'Foam roll the glutes and IT band, and strengthen the hip abductors — the cause is rarely the knee.', es: 'Rodilla con foam roller en glúteos y banda, y fortalece los aductores: la causa rara vez es la rodilla.' },
+      { en: 'Drop your weekly volume before you drop everything; sudden rest does not fix it either.', es: 'Baja tu volumen semanal antes que todo; parar de golpe tampoco lo arregla.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-shin-splints',
+    category: 'injury',
+    priority: 44,
+    title: { en: 'Shin Splints', es: 'Fractura por estrés de la tibia' },
+    emoji: '🦵',
+    applies: { activity: ['run'] },
+    covers: ['Essentials>First Aid', 'Clothing>Shoes'],
+    tags: ['sprain', 'blister'],
+    summary: { en: 'A dull ache in the shin bone that spreads along it.', es: 'Un dolor sordo en el hueso de la espinilla que se extiende a lo largo.' },
+    steps: [
+      { en: 'Tenderness along the bone with exercise that comes back worse each time.', es: 'Sensibilidad a lo largo del hueso con el ejercicio, que vuelve peor cada vez.' },
+      { en: 'It is a load problem: reduce distance and intensity before it becomes a stress fracture.', es: 'Es un problema de carga: reduce distancia e intensidad antes de que sea una fractura.' },
+      { en: 'Pain at rest or at night, or a point that hurts when you press it, is a fracture until proven otherwise.', es: 'Dolor en reposo o nocturno, o un punto que duele al presionarlo, es fractura hasta que se demuestre lo contrario.' },
+      { en: 'Hard surfaces and worn shoes are the usual combination behind it.', es: 'Superficies duras y zapatillas gastadas son la combinación habitual detrás.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-form-cadence',
+    category: 'general',
+    priority: 58,
+    title: { en: 'Form Before Speed', es: 'La técnica antes que la velocidad' },
+    emoji: '🏃',
+    applies: { activity: ['run'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['gear'],
+    summary: { en: 'Most running injuries are a form problem that a pace problem made worse.', es: 'La mayoría de las lesiones de carrera son un problema de técnica que uno de ritmo empeoró.' },
+    steps: [
+      { en: 'Cadence around 170–180 steps per minute is the range where most injuries stop.', es: 'Una cadencia de 170–180 pasos por minuto es el rango en el que paran muchas lesiones.' },
+      { en: 'Overstriding — landing ahead of the body — is the single biggest avoidable injury cause.', es: 'Alargar el paso por delante del cuerpo es la causa evitable más grande de lesiones.' },
+      { en: 'Land under the hips, quiet, and let the cadence do the work instead of the stride.', es: 'Aterriza bajo la cadera, silencioso, y deja que la cadencia haga el trabajo en vez del zancaje.' },
+      { en: 'When pain starts, change form first: a slower, shorter-stride run often keeps you running.', es: 'Cuando empieza el dolor, cambia la técnica primero: correr más lento y corto suele dejarte corriendo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-heat-pace',
+    category: 'heat',
+    priority: 33,
+    title: { en: 'Pacing In The Heat', es: 'Ritmo con calor' },
+    emoji: '🥵',
+    applies: { activity: ['run'], heat: { min: 25 } },
+    covers: ['Cook & Hydration>Hydration', 'Essentials>Sun Protection'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'Run 10 °C cooler and you will run further, not just slower.', es: 'Corre 10 °C más fresco y harás más distancia, no solo más despacio.' },
+    steps: [
+      { en: 'Run at dawn or dusk; the sun adds several degrees to what the forecast says.', es: 'Corre al amanecer o al atardecer; el sol suma varios grados a lo que dice el pronóstico.' },
+      { en: 'Expect your pace to drop 10–20% in the heat — that is not a bad day, it is physics.', es: 'Cuenta con bajar el ritmo un 10–20% con calor: no es un mal día, es física.' },
+      { en: 'Hat plus light shirt, and a drink every 15 minutes even on a short run.', es: 'Gorra más camiseta ligera, y un trago cada 15 minutos incluso en una tirada corta.' },
+      { en: 'Cooling your neck and wrists while running genuinely lowers your core temperature.', es: 'Enfriar cuello y muñecas mientras corres baja de verdad la temperatura central.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-heat-stroke',
+    category: 'emergency',
+    priority: 6,
+    title: { en: 'Heat Stroke While Running', es: 'Golpe de calor corriendo' },
+    emoji: '🚨',
+    applies: { activity: ['run'], heat: { min: 28 } },
+    covers: ['Essentials>Sun Protection', 'Cook & Hydration>Hydration'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'A runner who stops making sense needs help, not a word of encouragement.', es: 'Un corredor que deja de tener sentido necesita ayuda, no una palabra de ánimo.' },
+    steps: [
+      { en: 'Confusion, slurred speech or stumbling: stop running and get them into shade.', es: 'Confusión, habla arrastrada o tropiezo: deja de correr y llévalo a la sombra.' },
+      { en: 'Cool aggressively: cold water on the head and neck, ice or cold packs in the armpits and groin.', es: 'Enfría sin dudarlo: agua fría en la cabeza y el cuello, hielo o compresas frías en axilas e ingle.' },
+      { en: 'Do not give anything by mouth if they are confused, and do not leave them alone.', es: 'No des nada por boca si están confundidos, y no los dejes solos.' },
+      { en: 'Confusion with a hot body is heat stroke: call SOS and keep cooling while you wait.', es: 'Confusión con cuerpo caliente es golpe de calor: llama SOS y sigue enfriando mientras esperas.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Heat stroke with confusion is life-threatening — SOS now, and keep cooling them.',
+        es: 'El golpe de calor con confusión amenaza la vida: SOS ahora, y sigue enfriando.'
+      }
+    }
+  },
+  {
+    id: 'activity-walk-blister-prevention',
+    category: 'injury',
+    priority: 56,
+    title: { en: 'Blisters Before A Walk', es: 'Ampollas antes de caminar' },
+    emoji: '👣',
+    applies: { activity: ['walk'] },
+    covers: ['Clothing>Socks', 'Clothing>Shoes'],
+    tags: ['blister', 'cut'],
+    summary: { en: 'A day walk is exactly how a blister starts.', es: 'Una caminata de un día es justo como empieza una ampolla.' },
+    steps: [
+      { en: 'Shoes you have already walked in; new ones on a long walk is the classic pairing.', es: 'Zapatos en los que ya hayas caminado; nuevos en una caminata larga es la combinación clásica.' },
+      { en: 'Stop at the first hot spot. A blister taken care of in ten minutes costs nothing.', es: 'Para en el primer punto caliente. Una ampolla atendida en diez minutos no cuesta nada.' },
+      { en: 'It is the long walk that produces blisters, not the steep one: pace matters more than gradient.', es: 'La caminata larga produce las ampollas, no la empinada: el ritmo importa más que la pendiente.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-walk-arch-support',
+    category: 'gear',
+    priority: 60,
+    title: { en: 'Foot Roll On A Long Walk', es: 'El pie en una caminata larga' },
+    emoji: '👣',
+    applies: { activity: ['walk', 'hike'] },
+    covers: ['Clothing>Shoes'],
+    tags: ['blister', 'gear'],
+    summary: { en: 'A flat insole can be the difference between a comfortable day and a painful one.', es: 'Una plantilla fina puede ser la diferencia entre un día cómodo y uno doloroso.' },
+    steps: [
+      { en: 'A removable arch insole costs little and is the first thing to try with sore feet.', es: 'Una plantilla de arco extraíble cuesta poco y es lo primero que probar con pies doloridos.' },
+      { en: 'Rotate two pairs of insoles so one is always dry and recovered.', es: 'Alterna dos pares de plantillas para que uno esté siempre seco y recuperado.' },
+      { en: 'Loose shoes on a descent cause toenail damage; tighten them or lace them differently.', es: 'Zapatos sueltos bajando causan daño en las uñas: apriétalos o átalos de otra forma.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-walk-joint-impact',
+    category: 'injury',
+    priority: 57,
+    title: { en: 'Pacing For Your Joints', es: 'Ritmo para tus articulaciones' },
+    emoji: '🦴',
+    applies: { activity: ['walk'] },
+    covers: ['Essentials>First Aid'],
+    tags: ['sprain'],
+    summary: { en: 'A walk you can hold for five hours beats a fast one you cannot finish.', es: 'Una caminata que puedes mantener cinco horas vale más que una rápida que no acabas.' },
+    steps: [
+      { en: 'Walking feels weightless, which is why joint pain creeps up over days instead of hours.', es: 'Caminar parece sin peso, por eso el dolor articular sube en días en vez de en horas.' },
+      { en: 'Shorten your stride and keep your feet light; long heavy strides load the hip and knee.', es: 'Acorta el zancaje y pisa ligero: los pasos largos y pesados cargan cadera y rodilla.' },
+      { en: 'On long flat days, walk slower than you think you need to; the last hour is the one that hurts.', es: 'En días largos y llanos, camina más despacio de lo que crees necesario; la última hora es la que duele.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-scree',
+    category: 'general',
+    priority: 42,
+    title: { en: 'Loose Rock Underfoot', es: 'Roca suelta bajo los pies' },
+    emoji: '🪨',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>Navigation', 'Clothing>Shoes'],
+    tags: ['trail', 'map', 'gear'],
+    summary: { en: 'Scree is the one terrain where going back is often faster than going on.', es: 'La pedrera es el único terreno donde volver atrás suele ser más rápido que seguir.' },
+    steps: [
+      { en: 'Turn sideways and go up rather than straight up; it gives the legs a normal angle to work with.', es: 'Gira de lado y sube en lugar de recto: da a las piernas un ángulo normal de trabajo.' },
+      { en: 'Short steps, weight low, weight on the downhill foot — kicking a stone loose brings the whole slope down.', es: 'Pasos cortos, peso bajo y sobre el pie de bajada: soltar una piedra baja la ladera entera.' },
+      { en: 'Cross a slope sideways rather than straight up it; the line of least effort is the safe one.', es: 'Cruza la ladera de lado en vez de recto: la línea de menor esfuerzo es la segura.' },
+      { en: 'Wet scree is a different surface entirely: treat it as ice, not rock.', es: 'La pedrera mojada es otra superficie: trátala como hielo, no como roca.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-loose-rock',
+    category: 'general',
+    priority: 41,
+    title: { en: 'Loose Rock On A Descent', es: 'Roca suelta en la bajada' },
+    emoji: '🪨',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>Navigation'],
+    tags: ['trail', 'map'],
+    summary: { en: 'The descent is where loose rock is most dangerous, because it moves under you.', es: 'La bajada es donde la roca suelta más da peligro, porque se mueve bajo tus pies.' },
+    steps: [
+      { en: 'On loose ground descend with a pole, testing each step before you trust it.', es: 'En terreno suelto baja con bastón, probando cada paso antes de confiar en él.' },
+      { en: 'Descend on the firm edge of the trail rather than the loose middle.', es: 'Baja por el borde firme del sendero, no por el centro suelto.' },
+      { en: 'If a stone goes, get out of the line below it — the stone travels further than you think.', es: 'Si cae una piedra, sal de la línea de abajo: viaja más lejos de lo que crees.' },
+      { en: 'Turn around if the descent looks worse than the ascent did; nobody has ever regretted going back.', es: 'Da la vuelta si la bajada parece peor que la subida; nadie ha lamentado nunca volver atrás.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-stream-crossing',
+    category: 'navigation',
+    priority: 23,
+    title: { en: 'Crossing A Stream', es: 'Cruzar un arroyo' },
+    emoji: '🌊',
+    applies: { activity: ['hike'] },
+    covers: ['Essentials>Navigation', 'Clothing>Shoes'],
+    tags: ['stream', 'river', 'wet', 'rain'],
+    summary: { en: 'Water under a step is what turns a crossing into a rescue.', es: 'El agua bajo un paso es lo que convierte un cruce en un rescate.' },
+    steps: [
+      { en: 'Unbuckle the hip belt and take the pack off before you enter the water.', es: 'Abre la hebilla de la cadera y quítate la mochila antes de entrar en el agua.' },
+      { en: 'Cross where it is widest and shallowest, and face upstream — a step is a lever.', es: 'Cruza donde sea más ancho y poco profundo, y mira aguas arriba: un peldaño es una palanca.' },
+      { en: 'Use the poles as extra legs and step on rocks, never on loose gravel.', es: 'Usa los bastones como patas extra y pisa sobre rocas, nunca sobre grava suelta.' },
+      { en: 'High water is not a crossing. Turn back, or wait — it is the cheapest decision on the whole trail.', es: 'Caudal alto no es un cruce. Da la vuelta o espera: es la decisión más barata de todo el sendero.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-cold-water',
+    category: 'cold',
+    priority: 20,
+    title: { en: 'Cold Water Crossing', es: 'Cruzar agua fría' },
+    emoji: '🥶',
+    applies: { activity: ['hike'], cold: { max: 10 } },
+    covers: ['Clothing>Shell', 'Clothing>Static'],
+    tags: ['cold', 'stream', 'river', 'hypothermia'],
+    summary: { en: 'Water is colder than the air, and the shock of it is what injures people.', es: 'El agua está más fría que el aire, y el shock es lo que hiere a la gente.' },
+    steps: [
+      { en: 'There is no "quick" crossing: the cold shock response happens whatever you decide.', es: 'No existe un cruce "rápido": la respuesta de shock ocurre decidas lo que decidas.' },
+      { en: 'Cross with your walking poles planted before each step, and never jump in.', es: 'Cruza con los bastones clavados antes de cada paso, y nunca saltes al agua.' },
+      { en: 'Get dry and change into warm layers the moment you are out; do not sit down first.', es: 'Sécate y cámbiate de ropa cálida en cuanto salgas; no te sientes antes.' },
+      { en: 'Gasp or uncontrolled breathing in cold water is a response, not a decision — steady yourself and move.', es: 'Un jadeo o respiración incontrolada en agua fría es una respuesta, no una decisión: estabilízate y muévete.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-swept-away',
+    category: 'emergency',
+    priority: 4,
+    title: { en: 'Swept Away In A Crossing', es: 'Arrastrado en un cruce' },
+    emoji: '🚨',
+    applies: { activity: ['hike'], rain: true },
+    covers: ['Essentials>Mobile', 'Clothing>Shell'],
+    tags: ['stream', 'river', 'wet', 'gps'],
+    summary: { en: 'Foot entrapment in moving water is how capable swimmers die.', es: 'Un pie atrapado en agua corriente es como mueren nadadores expertos.' },
+    steps: [
+      { en: 'Do not stand — a foot wedged between rocks cannot be pulled free by a swimmer.', es: 'No te pongas de pie: un pie encajado entre rocas no lo puede sacar un nadador.' },
+      { en: 'Float on your back with your feet downstream, and go feet first: feet break less than a head.', es: 'Flota boca arriba con los pies aguas abajo y ve pies primero: los pies rompen menos que una cabeza.' },
+      { en: 'Angle towards the bank you are already closer to; going straight across is how people get trapped.', es: 'Orienta hacia la orilla más cercana; cruzar en línea recta es como se atrapa la gente.' },
+      { en: 'Once out of the current, lie down and warm up — hypothermia after the swim is the second danger.', es: 'Salida de la corriente, túmbate y caliéntate: la hipotermia tras el baño es el segundo peligro.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Anyone swept into moving water needs SOS, even if they got out — the cold and the impact are the risks.',
+        es: 'Alguien arrastrado por agua corriente necesita SOS aunque haya salido: el frío y el impacto son el riesgo.'
+      }
+    }
+  },
+  {
+    id: 'activity-hike-altitude-headache',
+    category: 'emergency',
+    priority: 14,
+    title: { en: 'Altitude Headache', es: 'Dolor de cabeza por altura' },
+    emoji: '⛰️',
+    applies: { activity: ['hike'], days: { min: 2 } },
+    covers: ['Essentials>First Aid', 'Cook & Hydration>Hydration'],
+    tags: ['gear', 'water', 'hydration'],
+    summary: { en: 'A headache above 2500 m that worse at night is the body saying go down.', es: 'Un dolor de cabeza sobre 2500 m que empeora de noche dice que bajes.' },
+    steps: [
+      { en: 'Headache plus nausea, poor appetite and disturbed sleep is the pattern, not one symptom.', es: 'Dolor de cabeza más náuseas, poco apetito y sueño alterado es el patrón, no un síntoma suelto.' },
+      { en: 'Stop gaining height. Do not go up to sleep it off — that is how it becomes severe.', es: 'Deja de ganar altura. No subas para dormirlo: así se vuelve grave.' },
+      { en: 'Descending is the only reliable treatment; hours lower, not a day of waiting.', es: 'Bajar es el único tratamiento fiable; horas más abajo, no un día esperando.' },
+      { en: 'Do not take a sleeping tablet or alcohol with altitude symptoms: both mask the brain signs.', es: 'No tomes SOMNÍFERO ni alcohol con síntomas de altura: ambos tapan los signos cerebrales.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-acclimatization',
+    category: 'general',
+    priority: 39,
+    title: { en: 'Acclimatising Properly', es: 'Aclimatarse bien' },
+    emoji: '🏔️',
+    applies: { activity: ['hike'], days: { min: 3 } },
+    covers: ['Cook & Hydration>Bottle'],
+    tags: ['water', 'hydration'],
+    summary: { en: 'The best altitude preparation is sleeping high and walking low.', es: 'La mejor preparación para la altura es dormir alto y andar bajo.' },
+    steps: [
+      { en: 'Above 3000 m, gain no more than 300–500 m of sleeping altitude per day.', es: 'Por encima de 3000 m, no ganes más de 300–500 m de altitud de sueño al día.' },
+      { en: 'A rest day at the same altitude buys more than a slow day that keeps climbing.', es: 'Un día de descanso a la misma altura vale más que un día lento que sigue subiendo.' },
+      { en: 'Drink more than usual: the body loses more water up high than the thirst tells you.', es: 'Bebe más de lo normal: en altura pierdes más agua de lo que indica la sed.' },
+      { en: 'The first night is usually the worst; if you are fine at night, the day goes better.', es: 'La primera noche suele ser la peor; si la noche va bien, el día va mejor.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-altitude-sickness',
+    category: 'emergency',
+    priority: 5,
+    title: { en: 'Severe Altitude Sickness', es: 'Mal de altura severo' },
+    emoji: '🚨',
+    applies: { activity: ['hike'], days: { min: 3 } },
+    covers: ['Essentials>Mobile', 'Essentials>First Aid'],
+    tags: ['water', 'hydration', 'gear'],
+    summary: { en: 'Ataxia is the word that turns altitude into an emergency.', es: 'La ataxia es la palabra que convierte la altura en una emergencia.' },
+    steps: [
+      { en: 'Stumbling, slurred speech or confusion at altitude means acute mountain sickness with brain involvement.', es: 'Tambaleo, habla arrastrada o confusión en altura significa mal de altura con afectación cerebral.' },
+      { en: 'Descend immediately, at night if you can; do not wait for morning to be sure.', es: 'Baja de inmediato, de noche si puedes; no esperes a mañana para confirmarlo.' },
+      { en: 'Never leave the person alone and never assume they can walk down unassisted.', es: 'No dejes nunca a la persona sola y no asumas que puede bajar andando sin ayuda.' },
+      { en: 'Oxygen helps if you have it; descent is the treatment that always works.', es: 'El oxígeno ayuda si lo tienes; el descenso es el tratamiento que siempre funciona.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Confusion or staggering at altitude is a medical emergency — SOS and descend tonight.',
+        es: 'Confusión o tambaleo en altura es una emergencia médica: SOS y baja esta noche.'
+      }
+    }
+  },
+  {
+    id: 'activity-hike-tick-check',
+    category: 'animal',
+    priority: 36,
+    title: { en: 'Tick Check, Every Evening', es: 'Revisión de garrapatas, cada tarde' },
+    emoji: '🌿',
+    applies: { activity: ['hike', 'walk'] },
+    covers: ['Essentials>Repair'],
+    tags: ['wildlife', 'gear'],
+    summary: { en: 'Ticks are found by looking, never by feeling.', es: 'Las garrapatas se encuentran mirando, nunca sintiendo.' },
+    steps: [
+      { en: 'Check behind the ears, at the hairline, in the waistband and behind the knees — where they are found most.', es: 'Revisa detrás de las orejas, en la línea del pelo, en la cintura y detrás de las rodillas: donde más se encuentran.' },
+      { en: 'Check the dog too; ticks on dogs come off in the tent and go for whoever is nearest.', es: 'Revisa también al perro; las garrapatas del perro se van a la tienda y van a por quien esté más cerca.' },
+      { en: 'Remove one with fine tweezers, gripping close to the skin and pulling steadily upward.', es: 'Quítala con pinzas finas, agarrando junto a la piel y tirando firme hacia arriba.' },
+      { en: 'Do not twist, and do not burn or smother it: those are what make it regurgitate into you.', es: 'No la gires, no la quemes ni la sofoques: eso es lo que la hace regurgitar dentro de ti.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-insect-repellent',
+    category: 'animal',
+    priority: 40,
+    title: { en: 'Insects Without Thinking About It', es: 'Insectos sin pensar' },
+    emoji: '🦟',
+    applies: { activity: ['hike', 'walk'] },
+    covers: ['Clothing>Accessories'],
+    tags: ['wildlife', 'sleep', 'gear'],
+    summary: { en: 'Repellent applied at the right moment beats any insect you meet.', es: 'El repelente aplicado en el momento justo vale más que cualquier insecto que encuentres.' },
+    steps: [
+      { en: 'Apply to exposed skin before you walk, not when the first bite arrives.', es: 'Aplícalo en la piel expuesta antes de salir, no cuando llega la primera picada.' },
+      { en: 'Ticks and mosquitoes are the reason for long sleeves at dawn and dusk, not the cold.', es: 'Garrapatas y mosquitos son la razón de las mangas largas al amanecer y al atardecer, no el frío.' },
+      { en: 'Treat clothing and gear as well as skin: the tick that finds your trousers is still on you later.', es: 'Trata la ropa y el equipo además de la piel: la garrapata que encuentra tu pantalón sigue contigo después.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-tick-illness',
+    category: 'emergency',
+    priority: 19,
+    title: { en: 'Tick-Borne Illness Signs', es: 'Signos de enfermedad por garrapata' },
+    emoji: '🚨',
+    applies: { activity: ['hike', 'walk'] },
+    covers: ['Essentials>First Aid', 'Essentials>Mobile'],
+    tags: ['wildlife', 'bite'],
+    summary: { en: 'Fever with a headache days after a bite is the pattern to act on.', es: 'Fiebre con dolor de cabeza días después de una picadura es el patrón que hay que atender.' },
+    steps: [
+      { en: 'Fever, headache and muscle aches in the days or weeks after a tick bite matter, even after you removed it.', es: 'Fiebre, dolor de cabeza y dolores musculares días o semanas después de una garrapata importan, aunque la quitaras.' },
+      { en: 'Keep the tick in a bag or photo it: the species and the time help identify what to expect.', es: 'Guarda la garrapata en una bolsa o hazle foto: la especie y la hora ayudan a saber qué esperar.' },
+      { en: 'A rash that spreads, or a fever that does not settle in a day, needs medical care.', es: 'Un exantema que se extiende, o una fiebre que no baja en un día, necesita atención médica.' },
+      { en: 'Tell the doctor about the bite: without that, tick illness is very easy to miss.', es: 'Cuéntale al médico lo de la picadura: sin eso, la enfermedad por garrapata pasa muy desapercibida.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Fever with a headache after a tick bite needs a doctor today — use SOS if you are remote.',
+        es: 'Fiebre con dolor de cabeza tras una garrapata necesita médico hoy: usa SOS si estás lejos.'
+      }
+    }
+  },
+  {
+    id: 'activity-run-fall',
+    category: 'injury',
+    priority: 25,
+    title: { en: 'A Fall While Running', es: 'Una caída corriendo' },
+    emoji: '🏃',
+    applies: { activity: ['run', 'hike'] },
+    covers: ['Essentials>First Aid', 'Clothing>Bottoms'],
+    tags: ['cut', 'bleeding'],
+    summary: { en: 'Running falls open skin because there is nothing between you and the ground.', es: 'Las caídas corriendo abren piel porque no hay nada entre tú y el suelo.' },
+    steps: [
+      { en: 'Clean and cover the graze straight away; grit in an open wound is the infection route.', es: 'Limpia y tapa el rozón de inmediato; la tierra en una herida abierta es la vía de infección.' },
+      { en: 'Check for gravel in the knee: grit that has gone in needs to be taken out, not covered.', es: 'Revisa si hay gravilla en la rodilla: la que se ha metido hay que sacarla, no taparla.' },
+      { en: 'After a fall, stop running for the day. A second fall on a tired leg is the one that hurts.', es: 'Tras una caída, deja de correr el día. Una segunda caída con la pierna cansada es la que duele.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-run-fall-head',
+    category: 'emergency',
+    priority: 3,
+    title: { en: 'Head Impact On A Fall', es: 'Golpe en la cabeza al caer' },
+    emoji: '🚨',
+    applies: { activity: ['run'] },
+    covers: ['Essentials>First Aid', 'Essentials>Mobile'],
+    tags: ['cut', 'bleeding'],
+    summary: { en: 'Running head strikes are common and the headache afterwards is not reassuring.', es: 'Los golpes en la cabeza al correr son comunes y el dolor posterior no tranquiliza.' },
+    steps: [
+      { en: 'Do not get up immediately: lie still for a minute and let the adrenaline settle.', es: 'No te levantes de inmediato: tumbarte un minuto y deja que la adrenalina baje.' },
+      { en: 'Confusion, amnesia, vomiting or a headache that builds: SOS, and do not let them run again.', es: 'Confusión, amnesia, vómitos o un dolor que va a más: SOS, y que no vuelvan a correr.' },
+      { en: 'Do not leave them alone for the first hour, whatever they say.', es: 'No los dejes solos la primera hora, digan lo que digan.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A head strike with confusion, vomiting or amnesia is an SOS call.',
+        es: 'Un golpe en la cabeza con confusión, vómitos o amnesia es una llamada SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-walk-stranded',
+    category: 'emergency',
+    priority: 22,
+    title: { en: 'Walking Injury, Far From The Trailhead', es: 'Lesión caminando, lejos del aparcamiento' },
+    emoji: '🚨',
+    applies: { activity: ['walk', 'hike'] },
+    covers: ['Essentials>Mobile'],
+    tags: ['gps', 'lost'],
+    summary: { en: 'A walking injury is often far from a road, which makes it harder, not easier.', es: 'Una lesión caminando suele estar lejos de una carretera, lo que la hace más difícil, no más fácil.' },
+    steps: [
+      { en: 'Send your location before you do anything else, while the phone still has charge.', es: 'Envía tu ubicación antes de hacer nada más, mientras el móvil aún tenga batería.' },
+      { en: 'Make yourself findable: stay on the path, put something bright on, and do not walk off to "find help".', es: 'Hazte localizable: quédate en el camino, ponte algo brillante y no te alejes a "buscar ayuda".' },
+      { en: 'A walking pace injury often still allows a slow walk out — but only if the pain is not worsening.', es: 'Una lesión de ritmo al caminar suele permitir salir andando despacio, pero solo si el dolor no empeora.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'An injured walker away from a road is a pickup, not a challenge — SOS is the right call.',
+        es: 'Un caminante herido lejos de una carretera es un transporte, no un reto: lo correcto es el SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-walk-weather-turn',
+    category: 'emergency',
+    priority: 18,
+    title: { en: 'When The Weather Turns', es: 'Cuando el tiempo cambia' },
+    emoji: '⛈️',
+    applies: { activity: ['walk', 'hike'], storm: true },
+    covers: ['Shelter>Tarp', 'Clothing>Shell'],
+    tags: ['rain', 'shelter', 'wet'],
+    summary: { en: 'Being wet and cold for two hours is how a walk becomes an emergency.', es: 'Estar mojado y frío dos horas es como un paseo se convierte en emergencia.' },
+    steps: [
+      { en: 'Turn round before you are wet, not after: the walk back is much harder in rain.', es: 'Da la vuelta antes de mojarte, no después: la vuelta es mucho más difícil con lluvia.' },
+      { en: 'Put on the waterproof layer now, while you are moving and dry underneath.', es: 'Ponte la capa impermeable ahora, mientras te mueves y estás seco por dentro.' },
+      { en: 'Shelter is not the objective any more: get out of the wind, dry, and keep warm.', es: 'El refugio ya no es el objetivo: sal del viento, sécate y mantén el calor.' },
+      { en: 'Weather turning fast with no shelter nearby is a SOS situation, not a tough afternoon.', es: 'El tiempo que cambia rápido sin refugio cerca es una situación SOS, no una tarde difícil.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Cold, wet and exposed with no shelter is when SOS exists — call before you are too cold to use the phone.',
+        es: 'Frío, mojado y expuesto sin refugio es cuando existe el SOS: llama antes de tener demasiado frío para usar el móvil.'
+      }
+    }
+  },
+  {
+    id: 'activity-walk-unable-continue',
+    category: 'emergency',
+    priority: 7,
+    title: { en: 'You Cannot Continue Walking', es: 'No puedes seguir caminando' },
+    emoji: '🚨',
+    applies: { activity: ['walk', 'hike'] },
+    covers: ['Essentials>Mobile', 'Essentials>First Aid'],
+    tags: ['gps', 'sprain'],
+    summary: { en: 'The moment you cannot walk on, the plan changes — do not wait to be sure.', es: 'En el momento en que no puedes seguir, el plan cambia: no esperes a estar seguro.' },
+    steps: [
+      { en: 'Stop where you are and assess: injury, exhaustion, or equipment failure each need a different answer.', es: 'Para donde estés y evalúa: lesión, agotamiento o avería de equipo necesitan respuestas distintas.' },
+      { en: 'Send your location and a description of what happened; "hurt, cannot walk" is enough.', es: 'Envía tu ubicación y una descripción de lo ocurrido: "herido, no puedo andar" basta.' },
+      { en: 'Stay warm and dry where you are. Walking on a broken foot is how one injury becomes two.', es: 'Mantente cálido y seco donde estás. Andar con el pie roto es como una lesión se convierte en dos.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'If you cannot walk on, SOS is the correct call — do not wait to see whether it improves.',
+        es: 'Si no puedes seguir andando, lo correcto es el SOS: no esperes a ver si mejora.'
+      }
+    }
+  },
+  {
+    id: 'activity-hike-dog-paw-trail',
+    category: 'animal',
+    priority: 37,
+    title: { en: 'Dog Paws On The Trail', es: 'Patas del perro en el sendero' },
+    emoji: '🐕',
+    applies: { dogComing: true, activity: ['hike', 'walk'] },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'cut'],
+    summary: { en: 'Check the paws at the end of every day, not when the dog limps.', es: 'Revisa las patas al final de cada día, no cuando el perro cojea.' },
+    steps: [
+      { en: 'Check between the pads for grit and thorns, which is where a limp usually comes from.', es: 'Revisa entre los dedos si hay tierra y espinas: de ahí suele venir la cojera.' },
+      { en: 'On long or rocky days, booties prevent the injuries you would otherwise treat all night.', es: 'En días largos o rocosos, las botines evitan las lesiones que si no tendrías que tratar toda la noche.' },
+      { en: 'Cracked pads bleed on the next walk; cover them with a balm before bed.', es: 'Las almohadillas agrietadas sangran al día siguiente; cúbrelas con un bálsamo antes de dormir.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-dog-leash-trail',
+    category: 'animal',
+    priority: 43,
+    title: { en: 'The Dog On A Narrow Trail', es: 'El perro en un sendero estrecho' },
+    emoji: '🐕',
+    applies: { dogComing: true, activity: ['hike', 'walk'] },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'trail'],
+    summary: { en: 'A leash on a narrow trail is a rope around your neck and someone else\'s.', es: 'Una correa en un sendero estrecho es una cuerda alrededor de tu cuello y del de otro.' },
+    steps: [
+      { en: 'Unclip the leash for the technical sections where a snag can throw both of you off.', es: 'Suéltala en los tramos técnicos donde un enganche puede tirar a los dos.' },
+      { en: 'Keep the dog behind you on descents and away from the edge on narrow ground.', es: 'Mantenlo detrás al bajar y lejos del borde en terreno estrecho.' },
+      { en: 'Let the dog drink, but check the water first — slow water near livestock is not always safe.', es: 'Deja beber al perro, pero revisa el agua: el agua stagnante cerca del ganado no siempre es segura.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-hike-dog-injury-trail',
+    category: 'emergency',
+    priority: 21,
+    title: { en: 'The Dog Is Hurt On The Trail', es: 'El perro se hiere en el sendero' },
+    emoji: '🚨',
+    applies: { dogComing: true, activity: ['hike', 'walk'] },
+    covers: ['Companion>Dog Gear', 'Essentials>First Aid'],
+    tags: ['dog', 'sprain', 'bite'],
+    summary: { en: 'A dog that will not put a foot down is a carry, and a carry changes your pace.', es: 'Un perro que no apoya el pie hay que cargarlo, y cargarlo cambia tu ritmo.' },
+    steps: [
+      { en: 'Check the paw for a thorn or a torn nail before you assume the worst.', es: 'Revisa la pata si tiene una espina o una uña rota antes de asumir lo peor.' },
+      { en: 'If you cannot carry the dog and walk safely, you carry the dog: their injury outranks your pace.', es: 'Si no puedes cargar al perro y caminar con seguridad, cargas al perro: su lesión va por delante de tu ritmo.' },
+      { en: 'A limping dog on a long trail to the road is a vet appointment — do not push to the summit.', es: 'Un perro cojeando en un sendero largo hasta la carretera es una cita con el veterinario: no sigas hasta la cima.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A dog that cannot bear weight needs carrying or a vehicle, and the sooner the better.',
+        es: 'Un perro que no puede cargar peso necesita que lo carguéis o un vehículo, y cuanto antes mejor.'
+      }
+    }
+  },
 ];
 
 function pickHelperAdviceForTrip(draft, context) {
