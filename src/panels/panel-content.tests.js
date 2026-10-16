@@ -444,6 +444,118 @@ function buildPanelSandbox(mockWindow) {
  *   have the component globals available at load time.
  * @returns {object} the populated window
  */
+/**
+ * A stand-in for the shared modal (`js/shared-modal/core.mjs`) good enough for a
+ * panel that OPENS one: it records the opts, hands back an overlay whose
+ * `.smc-body` innerHTML is the body the panel rendered, routes delegated
+ * click/input/submit events to the listeners the panel bound on the overlay, and
+ * closes the way production does — `data-open="false"` plus the observer
+ * callback the panel registered.
+ *
+ * Returns `{ win, opened, close, open, html, click, input, submit, fireObserver,
+ * closed }` — the assertions read `html()` for markup and `closed()` for whether
+ * the dialog is still up.
+ */
+function makeSharedModalStub() {
+  const FOCUSABLE_FORM_SELECTORS = ['#cp-f-name', '[data-cp-form-more]', '[data-cp-form-err]'];
+  const state = { overlay: null, opts: null, observers: [], closedIds: [] };
+  const body = { _html: '' };
+  Object.defineProperty(body, 'innerHTML', {
+    get() { return body._html; },
+    set(v) { body._html = String(v); if (state.overlay) state.overlay._bodyHtml = body._html; },
+  });
+  const overlay = {
+    _listeners: {},
+    _attrs: { 'data-open': 'true' },
+    addEventListener(type, fn) { (overlay._listeners[type] = overlay._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      const arr = overlay._listeners[type];
+      if (!arr) return;
+      const i = arr.indexOf(fn);
+      if (i !== -1) arr.splice(i, 1);
+    },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(overlay._attrs, k) ? overlay._attrs[k] : null; },
+    setAttribute(k, v) { overlay._attrs[k] = String(v); },
+    querySelector(sel) {
+      if (sel === '.smc-body') return body;
+      // The only elements the panel focuses after a re-render.
+      if (FOCUSABLE_FORM_SELECTORS.indexOf(sel) !== -1) return { focus() {} };
+      return null;
+    },
+  };
+  const focusables = {};
+
+  const win = {
+    globalShowSharedModal(opts) {
+      state.opts = opts;
+      state.overlay = overlay;
+      body._html = opts.bodyHtml;
+      overlay._bodyHtml = opts.bodyHtml;
+      overlay._listeners = {};
+      overlay._attrs = { 'data-open': 'true' };
+      state.observers = [];
+      focusables.click = [];
+      focusables.input = [];
+      focusables.change = [];
+      focusables.submit = [];
+      state.opened.push(opts);
+      return overlay;
+    },
+    globalCloseSharedModal(id) {
+      state.closedIds.push(id);
+      // Production marks the overlay `data-open="false"` and removes it after the
+      // fade; the panel's observer watches exactly that attribute.
+      if (state.overlay && (id === state.opts.id || id === undefined)) {
+        state.overlay.setAttribute('data-open', 'false');
+        state.observerTargets = state.observers.slice();
+      }
+    },
+    // A hand-driven observer: the panel subscribes with `observe(node, opts)`;
+    // the test fires it the way the browser would when the attribute changes.
+    MutationObserver: class {
+      constructor(cb) { this._cb = cb; }
+      observe(node) { state.observers.push(this); this._node = node; }
+      disconnect() { const i = state.observers.indexOf(this); if (i !== -1) state.observers.splice(i, 1); }
+    },
+  };
+  state.opened = [];
+  state.closed = false;
+  state.observerTargets = [];
+
+  const fire = (type, target) => (overlay._listeners[type] || []).slice()
+    .forEach((fn) => fn.call(overlay, { target, preventDefault() {} }));
+  return {
+    win,
+    state,
+    get opts() { return state.opts; },
+    open(opts) { win.globalShowSharedModal(opts); return overlay; },
+    html() { return state.overlay ? body.innerHTML : ''; },
+    closed() { return !state.overlay || state.overlay.getAttribute('data-open') === 'false'; },
+    closeCount() { return state.closedIds.length; },
+    click(sel) {
+      fire('click', { closest: (s) => (s === sel ? { getAttribute: () => null } : null) });
+    },
+    input(field, value) {
+      const target = {
+        hasAttribute: (a) => a === 'data-cp-field',
+        getAttribute: () => field,
+        value,
+      };
+      fire('input', target);
+      fire('change', target);
+    },
+    submit() {
+      fire('submit', { hasAttribute: (a) => a === 'data-cp-form' });
+    },
+    /** Deliver `data-open="false"` the way the shared-modal stack does. */
+    dismiss() {
+      if (!state.overlay) return;
+      state.overlay.setAttribute('data-open', 'false');
+      state.observers.slice().forEach((o) => o._cb());
+    },
+  };
+}
+
 function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   const src = readSrc(path.join(__dirname, file), 'utf8');
   const mock = buildPanelSandbox(mockWindow);
@@ -458,6 +570,12 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     document: mock.document,
     window: mock.window,
     Event: mock.window.Event,
+    // Same hoist for `MutationObserver`: CalendarPanel watches its shared-modal
+    // overlay for `data-open="false"` so a dismissal it did not perform still
+    // clears the form's state. A test that stubs the seam (see
+    // `makeSharedModalStub`) drives it by hand; without a stub there is none,
+    // and the panel's `typeof` guard skips the watch.
+    MutationObserver: mock.window.MutationObserver,
     // Hoist the mock storage as a bare global too — panel mount paths
     // read `localStorage` directly (not window.localStorage), matching
     // the browser where the two are the same binding.
@@ -19868,6 +19986,10 @@ async function runTests() {
     const listeners = {};
     const panes = { body: { innerHTML: '' }, hero: { innerHTML: '' }, cond: { innerHTML: '' } };
     const toasts = [];
+    // The form lives in the SHARED MODAL, so the sandbox needs one: a real
+    // shared-modal module would drag the whole shell in, and what these
+    // assertions are about is the panel's side of that contract.
+    const modal = makeSharedModalStub();
     let own = '';
     const slotStub = {
       get innerHTML() { return own; },
@@ -19899,11 +20021,11 @@ async function runTests() {
       setItem: (k, v) => { device.set(String(k), String(v)); },
       removeItem: (k) => { device.delete(String(k)); },
     };
-    const win = loadPanel('CalendarPanel.mjs', {
+    const win = loadPanel('CalendarPanel.mjs', Object.assign({
       localStorage: deviceStorage,
       __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
       globalShowToast: (msg, kind) => { toasts.push({ msg: String(msg), kind: kind }); },
-    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    }, modal.win), [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
     const panel = win.CalendarPanel;
     t.assert(!!win.PlannedTrips, 'the panel runs against the REAL future-trip store');
     panel.mount(slotStub);
@@ -19911,16 +20033,12 @@ async function runTests() {
     const fire = (sel, attr) => listeners.click[0].call(slotStub, {
       target: { closest: (s) => (s === sel ? { getAttribute: () => (attr === undefined ? null : attr) } : null) },
     });
-    // A field event as the browser would send it: the target knows its field and
-    // carries the typed value.
-    const type = (field, value) => {
-      const evt = { target: { hasAttribute: (a) => a === 'data-cp-field', getAttribute: () => field, value: value } };
-      listeners.input[0].call(slotStub, evt);
-    };
-    const submit = () => listeners.submit[0].call(slotStub, {
-      target: { hasAttribute: (a) => a === 'data-cp-form' },
-      preventDefault: () => {},
-    });
+    // The form's events travel inside the DIALOG, so they are fired on the
+    // overlay the panel bound its own delegated listeners to — a field event as
+    // the browser would send it: the target knows its field and carries the
+    // typed value.
+    const type = (field, value) => modal.input(field, value);
+    const submit = () => modal.submit();
 
     // Two controls, two jobs: Add Trip still mounts the designer, Future trip
     // writes a record. Neither is hidden behind the other.
@@ -19931,12 +20049,18 @@ async function runTests() {
 
     // ── opening the form ─────────────────────────────────────────────────
     fire('[data-cp-future]');
-    t.assert(/<form class="cp-form" data-cp-form/.test(own) === false
-      && panes.body.innerHTML.indexOf('data-cp-form') !== -1,
-      'tapping Future trip renders the form in the full sheet body');
-    const form = panes.body.innerHTML;
-    t.assert(form.indexOf('cp-form-title') !== -1 && form.indexOf('Plan a future trip') !== -1,
-      'the form states what it is for');
+    t.assert(modal.opts && modal.opts.id === 'cp-future-trip-form'
+      && modal.opts.localMount === true,
+      'tapping Future trip opens the form in the SHARED MODAL (one dialog id, mounted locally)');
+    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1 && own.indexOf('data-cp-form') === -1,
+      'and the sheet body no longer carries a second copy of the form');
+    t.assert(modal.opts.noBackdropClose === true,
+      'a stray click outside the card cannot discard a half-written plan');
+    t.assert(modal.opts.title === 'Plan a future trip',
+      'the dialog header states what the form is for (no duplicated title inside it)');
+    t.assert(modal.opts.bodyHtml.indexOf('cp-form-title') !== -1,
+      'the body still carries the label the header points its aria-labelledby at');
+    const form = modal.html();
     t.assert(/<label class="cp-field" for="cp-f-name"/.test(form),
       'the name field has a real <label for> — not a placeholder standing in for a label');
     t.assert(/id="cp-f-startDate"[^>]*type="date"/.test(form),
@@ -19952,8 +20076,8 @@ async function runTests() {
     t.assert(/data-cp-form-more[^>]*aria-expanded="false"/.test(form),
       'the disclosure reports its own state');
     type('name', 'Picos traverse');
-    fire('[data-cp-form-more]');
-    const open = panes.body.innerHTML;
+    modal.click('[data-cp-form-more]');
+    const open = modal.html();
     t.assert(open.indexOf('data-cp-field="durationDays"') !== -1
       && open.indexOf('data-cp-field="distanceKm"') !== -1
       && open.indexOf('data-cp-field="elevationGain"') !== -1
@@ -19967,23 +20091,24 @@ async function runTests() {
     // ── validation: the form says what is wrong, and saves nothing ───────
     type('name', '');
     submit();
-    t.assert(panes.body.innerHTML.indexOf('role="alert"') !== -1,
+    t.assert(modal.html().indexOf('role="alert"') !== -1,
       'a submit with no name is announced, not silently ignored');
-    t.assert(panes.body.innerHTML.indexOf('Give the trip a name.') !== -1,
+    t.assert(modal.html().indexOf('Give the trip a name.') !== -1,
       'and it says which field is wrong');
     t.assert(win.PlannedTrips.list().length === 0, 'nothing was written');
+    t.assert(!modal.closed(), 'and the dialog stays open so the fix can be typed');
 
     type('name', 'Picos traverse');
     type('startDate', '02/11/2026');
     submit();
-    t.assert(panes.body.innerHTML.indexOf('Pick a start date') !== -1,
+    t.assert(modal.html().indexOf('Pick a start date') !== -1,
       'a non-ISO date is refused with the expected format');
     t.assert(win.PlannedTrips.list().length === 0, 'and still nothing was written');
 
     type('startDate', dayOf(30));
     type('durationDays', '-2');
     submit();
-    t.assert(panes.body.innerHTML.indexOf('Days must be a number greater than 0.') !== -1,
+    t.assert(modal.html().indexOf('Days must be a number greater than 0.') !== -1,
       'a negative span is refused (it would paint a backwards span on the grid)');
     t.assert(win.PlannedTrips.list().length === 0, 'and still nothing was written');
 
@@ -20002,8 +20127,8 @@ async function runTests() {
       'the optional numbers are stored as numbers');
     t.assert(stored[0].activity === 'hiking' && stored[0].location === 'Picos de Europa',
       'the activity and place are stored');
-    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1,
-      'the form closes once the trip is written');
+    t.assert(modal.closed() && modal.closeCount() === 1,
+      'the dialog closes once the trip is written (and only once)');
     t.assert(toasts.some((x) => x.kind === 'success'), 'and the user is told it was saved');
 
     // ── the saved trip is a real event on the calendar ───────────────────
@@ -20032,8 +20157,9 @@ async function runTests() {
       'the row still opens the ONE shared trip detail (behaviour unchanged for every row)');
 
     fire('[data-cp-edit-trip]', mine[0].id);
-    const editForm = panes.body.innerHTML;
-    t.assert(editForm.indexOf('Edit future trip') !== -1, 'editing opens the same form, titled as an edit');
+    t.assert(modal.opts.title === 'Edit future trip',
+      'editing opens the same dialog, titled as an edit');
+    const editForm = modal.html();
     t.assert(editForm.indexOf('value="Picos traverse"') !== -1
       && editForm.indexOf('value="41.5"') !== -1
       && editForm.indexOf('value="Picos de Europa"') !== -1,
@@ -20054,14 +20180,26 @@ async function runTests() {
     fire('[data-cp-future]');
     type('name', 'Never saved');
     listeners.keydown[0].call(slotStub, { key: 'Escape', target: { closest: () => null } });
-    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1, 'Escape closes the form');
+    t.assert(modal.closed(), 'Escape closes the dialog');
     t.assert(win.PlannedTrips.list().length === 1, 'and discards the half-written plan rather than saving it');
+
+    // ── the dialog's OWN dismissal resyncs the panel ─────────────────────
+    // The modal can be closed by its ✕, its Escape, or its stack — none of which
+    // the panel performed. `data-open="false"` is the shared stack's signal, and
+    // the panel must drop the draft so the next open starts clean.
+    fire('[data-cp-future]');
+    type('name', 'Abandoned plan');
+    modal.dismiss();
+    fire('[data-cp-future]');
+    t.assert(modal.html().indexOf('value="Abandoned plan"') === -1,
+      'a dismissal the panel did not perform still clears the half-written draft');
+    modal.click('[data-cp-form-cancel]');
 
     // ── delete ───────────────────────────────────────────────────────────
     fire('[data-cp-edit-trip]', win.PlannedTrips.list()[0].id);
-    fire('[data-cp-form-delete]');
+    modal.click('[data-cp-form-delete]');
     t.assert(win.PlannedTrips.list().length === 0, 'delete removes the plan from the store');
-    t.assert(panes.body.innerHTML.indexOf('data-cp-form') === -1, 'and closes the form');
+    t.assert(modal.closed(), 'and closes the dialog');
     t.assert(panel.readEvents().filter((e) => e.planned).length === 0,
       'the calendar no longer shows it');
 
@@ -20091,8 +20229,10 @@ async function runTests() {
     t.assert(flatCss.indexOf('.cp-form{') !== -1, 'the form is a scoped block, not a bare element rule');
     t.assert(css.indexOf('.cp-input:focus-visible') !== -1,
       'every form control carries a visible focus ring');
+    t.assert(/#cp-future-trip-form \.shared-modal-card \{[^}]*max-width/.test(css),
+      'the dialog sizes itself for the form, instead of the form sizing a card inside the dialog');
     t.assert(/\.cp-form-grid \{[^}]*repeat\(auto-fit, minmax\(150px/.test(css),
-      'the field grid collapses to one column on a narrow sheet rather than clipping the date control');
+      'the field grid collapses to one column on a narrow dialog rather than clipping the date control');
     t.assert(css.indexOf('.cp-add--future') !== -1
       && /\.cp-add--future \{[^}]*background: rgba\(6, 182, 212, 0.12\)/.test(css),
       'the Future trip control is an outline, so it does not compete with the primary Add Trip fill');
