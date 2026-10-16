@@ -208,6 +208,131 @@ test('every deployed rail tab lands in a painted section (no orphan tab)', () =>
   }
 });
 
+/**
+ * Which plugin DECLARES each rail tab, parsed from the fixture's own object
+ * blocks — once for `mode: 'deployed'` surfaces (what the rail paints) and once
+ * for any mode (a surface the same panel id carries on another rail, which is
+ * the `RENDERED_ALIASES` case below).
+ *
+ * The rail's `_deployedTabPluginId` map is a SECOND list, and this file already
+ * exists because two lists that must agree with nothing checking them is how
+ * `insights` went missing — the same shape of disagreement, one layer over: a
+ * tab can be gated by the wrong plugin as easily as by none.
+ */
+function declaredOwners() {
+  const deployed = new Map();
+  const anyMode = new Map();
+  const blocks = FIXTURE.split(/\n  \{\n/).slice(1);
+  const add = (map, tab, id) => {
+    if (!map.has(tab)) map.set(tab, []);
+    if (!map.get(tab).includes(id)) map.get(tab).push(id);
+  };
+  for (const block of blocks) {
+    const id = /^\s*id:\s*'([^']+)'/m.exec(block);
+    if (!id) continue;
+    for (const m of block.matchAll(/\{\s*mode:\s*'([a-z]+)'\s*,\s*tab:\s*'([^']+)'/g)) {
+      add(anyMode, m[2], id[1]);
+      if (m[1] === 'deployed') add(deployed, m[2], id[1]);
+    }
+  }
+  return { deployed, anyMode };
+}
+
+/** The rail's `tabId === 'x') return 'y'` pairs, read from the gate function. */
+function gateMappings() {
+  const fn = /function _deployedTabPluginId\(tabId\) \{([\s\S]*?)\n\}/.exec(RAIL);
+  assert.ok(fn, '_deployedTabPluginId is gone from RailMounts');
+  return [...fn[1].matchAll(/tabId\s*===\s*'([^']+)'\s*\)\s*return\s*'([^']+)'/g)]
+    .map((m) => ({ tab: m[1], plugin: m[2] }));
+}
+
+const OWNERS = declaredOwners();
+const OWNERS_DEPLOYED = OWNERS.deployed;
+const OWNERS_ANY_MODE = OWNERS.anyMode;
+const GATES = gateMappings();
+
+// Gate mappings whose tab the fixture does not declare as a deployed surface.
+// Named rather than allowlisted, in this file's usual shape: a THIRD entry
+// fails, and these two stay visible on every run.
+const GATE_WITHOUT_DECLARED_SURFACE = {
+  // A CORE rail tab: the fixture declares no sidebar surface for the `journal`
+  // plugin at all, but the tab is gated on it deliberately so the rail button
+  // disappears with the plugin — the same rule atHydrateStepper applies to the
+  // step it owns.
+  journal: 'CORE rail tab gated on the journal plugin, which declares no sidebar surface',
+  // The KNOWN_UNRENDERED name mismatch above: the fixture declares this AT
+  // surface as `gear`, the rail paints it as `gear-checklist`.
+  'gear-checklist': 'CORE rail tab; the fixture declares the same surface as `gear` (known name mismatch)',
+};
+
+test('the fixture owner scan is not vacuous', () => {
+  assert.ok(OWNERS_DEPLOYED.size >= 2 && OWNERS_ANY_MODE.size >= 4 && GATES.length >= 2,
+    'parsed ' + OWNERS_DEPLOYED.size + ' deployed owners, ' + OWNERS_ANY_MODE.size + ' owners in any '
+    + 'mode and ' + GATES.length + ' gate mappings — the scan is broken, so the agreement check '
+    + 'below would pass without measuring anything');
+});
+
+test('a plugin-gated tab is gated by the plugin that DECLARES it', () => {
+  // "Declares" is deliberately any-mode: the deployed rail paints panel ids the
+  // fixture may declare on the dashboards rail (`hydration-and-nutrition`). What
+  // must never happen is a gate on a plugin that declares the tab NOWHERE.
+  for (const { tab, plugin } of GATES) {
+    const declaredBy = OWNERS_ANY_MODE.get(tab) || [];
+    if (!declaredBy.length) {
+      assert.ok(Object.prototype.hasOwnProperty.call(GATE_WITHOUT_DECLARED_SURFACE, tab),
+        `the rail gates "${tab}" on plugin '${plugin}', but no plugin declares a deployed surface for `
+        + 'that tab — the gate follows a switch the fixture never ties to it. Either declare the '
+        + 'surface, or name the exception in GATE_WITHOUT_DECLARED_SURFACE with its reason.');
+      continue;
+    }
+    assert.ok(declaredBy.includes(plugin),
+      `the rail gates "${tab}" on plugin '${plugin}', but the fixture declares that surface under `
+      + `[${declaredBy.join(', ')}] — the gate and the declaration disagree, so the tab follows a `
+      + 'switch that has nothing to do with it');
+  }
+});
+
+test('the gate exceptions are still exceptions (no stale entries)', () => {
+  for (const tab of Object.keys(GATE_WITHOUT_DECLARED_SURFACE)) {
+    assert.ok(!(OWNERS_ANY_MODE.get(tab) || []).length,
+      `"${tab}" is listed as a gate without a declared surface, but the fixture now declares one — `
+      + 'remove the exception so the agreement check covers it again');
+    assert.ok(GATES.some((g) => g.tab === tab),
+      `"${tab}" is listed as a gate exception but the rail no longer gates it — remove the entry`);
+  }
+});
+
+test('the advice panel is not gated behind the Travel Tips carousel (the plugin split)', () => {
+  // User request: Travel Helper (the 💡 advice panel) was split out of the
+  // `tips` plugin. It used to share one toggle with the rotating-tips widgets,
+  // so switching off the carousel deleted the emergency advice panel — the
+  // safety surface riding an onboarding kill switch. Both halves of that
+  // decision are pinned here, because either one alone regresses silently:
+  //   - the panel is owned by its own plugin
+  //   - that plugin carries NO widgets, and `tips` carries no sidebar surface,
+  //     so the two can never again be switched together
+  assert.deepEqual(OWNERS_DEPLOYED.get('advice'), ['travelHelper'],
+    'the advice tab is a DEPLOYED surface declared by exactly one plugin, `travelHelper` (got ' +
+    JSON.stringify(OWNERS_DEPLOYED.get('advice') || []) + ')');
+  const gate = GATES.find((g) => g.tab === 'advice');
+  assert.ok(gate && gate.plugin === 'travelHelper',
+    'the rail gates the advice tab on `travelHelper` (got ' + (gate && gate.plugin) + ')');
+
+  const blocks = FIXTURE.split(/\n  \{\n/).slice(1);
+  const blockFor = (id) => blocks.find((b) => new RegExp('^\\s*id:\\s*\'' + id + '\'', 'm').test(b));
+  const tipsBlock = blockFor('tips');
+  const helperBlock = blockFor('travelHelper');
+  assert.ok(tipsBlock && helperBlock, 'both plugins are declared in the fixture');
+  assert.ok(!/mode:\s*'deployed'/.test(tipsBlock),
+    '`tips` declares no deployed sidebar surface — the advice tab is not its surface any more');
+  assert.ok(/slot-tips/.test(tipsBlock) && /slot-mission-tips-at/.test(tipsBlock),
+    '`tips` still owns both rotating-tips widgets');
+  assert.ok(/widget:\s*\[\s*\]/.test(helperBlock),
+    '`travelHelper` owns no widget surface, so no widget toggle can reach the panel');
+  assert.ok(/tier:\s*'basic'/.test(helperBlock),
+    '`travelHelper` is a basic (free) plugin — a split must not move free safety content behind a tier');
+});
+
 test('a plugin-gated deployed tab is gated by the rail, not shown unconditionally', () => {
   // A plugin-owned surface is gated by its owner: the `insights` fixture comment
   // says its surfaces are gated ("when the plugin is disabled the widget slot

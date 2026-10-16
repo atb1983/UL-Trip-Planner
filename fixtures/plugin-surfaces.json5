@@ -743,13 +743,18 @@
     label: 'Travel Tips',
     color: 'gold',
     icon: '💡',
-    desc: 'Safety checklists, tactical warnings, and travel preparation advice.',
+    // WIDGETS ONLY (user request — the plugin split): the two rotating-tips
+    // widgets below. The deployed `advice` rail tab used to hang here too, so
+    // one kill switch covered both a tips carousel and the emergency advice
+    // panel; it now belongs to `travelHelper`. The description had to follow
+    // the surfaces that are actually left (AGENTS.md §5.6: copy that describes
+    // the app is a testable claim), and `preferences.plugins.desc.tips` in
+    // js/i18n-dict.mjs is what the user reads — keep the two in step.
+    desc: 'Rotating preparation and planning tips for the dashboard and the trail.',
     isCard: true,
     location: 'plugin',
     surfaces: {
-      sidebar: [
-        { mode: 'deployed', tab: 'advice', label: 'Trip Advice' }
-      ],
+      sidebar: [],
       widget: [
         // User request: Today's Tips lives in "Everything else", not Focus.
         { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: [] },
@@ -758,6 +763,51 @@
         // visibility.
         { slot: 'slot-mission-tips-at', span: 1, tint: 'gold', label: 'Trail Tips', focus: ['active'] },
       ],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+    notifications: [],
+  },
+
+  {
+    // Travel Helper — the deployed 💡 advice rail tab (user request: split out
+    // of `tips` and renamed from "Trip Advice").
+    //
+    // WHY IT IS ITS OWN PLUGIN. This panel is the SAFETY surface: condition-
+    // driven guidance whose emergency half carries an SOS escalation path. The
+    // `tips` widgets are an onboarding carousel ("Go Pro — unlock the full
+    // toolbox", "Add a free OpenWeather key"). Sharing one toggle meant a user
+    // who did not want the carousel lost their emergency advice panel with it —
+    // the plugin toggle is a promise (scripts/audit-plugin-domain-gate.mjs).
+    //
+    // TIER: basic, deliberately. This content is free today; a split is never
+    // an opportunity to move free safety content behind a tier.
+    //
+    // COLOR: `amber-light` because `amber` is the sky plugin's base and plugin
+    // colors must be distinct (audit-widget-plugins check 6). The light variant
+    // is the established escape hatch for a taken hue (cf. tripDialer's
+    // `slate-light`), and the panel's hero banner draws the shared amber tint.
+    // No widget slots today, so the widget-tint rules do not apply.
+    //
+    // ICON: 💡 matches the rail tab this plugin owns and the brand SVG the
+    // panel's sheet head draws (assets/svg/plugins/travel tips.svg). A distinct
+    // glyph + asset is a design follow-up, not something to invent here.
+    id: 'travelHelper',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Travel Helper',
+    color: 'amber-light',
+    icon: '💡',
+    desc: 'Condition-aware advice for your trip, with in-trip emergency guidance.',
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'advice', label: 'Travel Helper' }
+      ],
+      widget: [],
       active: [],
       designer: [],
       inspector: [],

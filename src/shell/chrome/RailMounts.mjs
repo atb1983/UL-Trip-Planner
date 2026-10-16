@@ -310,7 +310,7 @@ const DEPLOYED_PINNED_TOP = [];
 //   Journey (DEPLOYED_PRIMARY_TAB_IDS): Briefing, Active, Summary
 //   Tools   (DEPLOYED_TOOL_TAB_IDS):    Gear Pack, Hydration & Nutrition,
 //                                       Journal, Pitch Guide, Map,
-//                                       Trip Advice
+//                                       Travel Helper
 //   Bottom pinned:                      Preferences
 // INVARIANT: every id below MUST appear in exactly one of those two section
 // lists. `renderRail` splits the visible list by membership, so an id in
@@ -368,12 +368,14 @@ const DEPLOYED_TABS = [
   // The plugin itself is unchanged: its widget slot, its AT-25 inspector panel
   // and the Trip Score it owns all stay, and the panel remains reachable through
   // globalShowPanel('insights') (the WidgetRegistry FullWidget bridge).
-  // Trip Advice → the `tips` plugin's deployed surface (`{ mode: 'deployed',
-  // tab: 'advice', label: 'Trip Advice' }` in fixtures/plugin-surfaces.json5).
-  // Gated by `_deployedTabPluginId` below: with Travel Tips switched off the
-  // tips widget goes away, so the tab must go with it rather than advertise a
-  // surface its owner has withdrawn.
-  { id: 'advice',          icon: '💡', label: 'Trip Advice'          },
+  // Travel Helper → the `travelHelper` plugin's deployed surface
+  // (`{ mode: 'deployed', tab: 'advice', label: 'Travel Helper' }` in
+  // fixtures/plugin-surfaces.json5). Gated by `_deployedTabPluginId` below:
+  // with Travel Helper switched off the tab goes with it rather than advertise
+  // a surface its owner has withdrawn. The tab id stays `advice` (the panel id,
+  // its dict keys and its RPC/catalogue all keep that name) — only the display
+  // name is Travel Helper.
+  { id: 'advice',          icon: '💡', label: 'Travel Helper'         },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -461,10 +463,14 @@ function _deployedTabPluginId(tabId) {
   // the widget slots: the plugin off means the water/food estimate is gone, so
   // the planner has nothing to plan against.
   if (tabId === 'hydration-and-nutrition') return 'weather';
-  // Trip Advice belongs to the `tips` plugin, whose deployed sidebar surface
-  // declares it in fixtures/plugin-surfaces.json5. Same rule as every other
-  // plugin-gated tool tab: the plugin off means the tab is not rendered.
-  if (tabId === 'advice') return 'tips';
+  // Travel Helper (the 💡 advice panel) is its OWN plugin — split out of `tips`
+  // (user request). It used to return 'tips', so switching off the Travel Tips
+  // carousel also deleted this tab; the advice panel is the safety surface
+  // (its emergency half carries the SOS escalation path) and must not hang off
+  // an onboarding widgets toggle. Its deployed sidebar surface is declared
+  // under `travelHelper` in fixtures/plugin-surfaces.json5. Same rule as every
+  // other plugin-gated tool tab: the plugin off means the tab is not rendered.
+  if (tabId === 'advice') return 'travelHelper';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {

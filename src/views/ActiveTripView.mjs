@@ -15214,12 +15214,12 @@ function atRoutePanelToSideInspector(panelName, options) {
     // which mounts the registered 'pitch' panel (PitchFullWidget drawer)
     // into the AT side panel.
   }
-  // Trip Advice tool → FULL shared-modal panel (user request — same pattern
+  // Travel Helper tool → FULL shared-modal panel (user request — same pattern
   // as the Gear Pack / Journal / Pitch Guide full surfaces).
   //
   // `advice` used to fall through to the generic branch below, which mounts
   // the registered AdvicePanel INLINE into #at-canvas-inspector — so clicking
-  // 💡 Trip Advice painted `class="advice-full-wrap"` inside the side panel
+  // 💡 Travel Helper painted `class="advice-full-wrap"` inside the side panel
   // instead of opening a panel. The shell's canonical panel-as-modal path
   // (InspectorSlot's `globalShowPanel` → `panel.getContent(props)` →
   // `globalShowSharedModal`) already renders exactly this surface, so this

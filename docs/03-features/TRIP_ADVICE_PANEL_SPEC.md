@@ -1,6 +1,7 @@
 # Trip Advice Panel — Dynamic Trail Tips + In-Trip Emergency Advice
 
 **Status:** Implemented (v1)
+**Display name:** **Travel Helper** (ES: *Ayuda en viaje*). The internal name stays `advice` — the panel id, this spec's filename, the dict keys, the catalogue and the rail tab id are all still `advice`; only what the user reads changed. Owning plugin: `travelHelper` (see §6.3).
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
@@ -135,6 +136,7 @@ This proposal adds two related things:
 - Keeps the panel maintainable and testable.
 
 ### 6.3 Content ownership
+- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier), and `travelHelper` declares no widget surface so no widget toggle can reach the panel. `RailMounts._deployedTabPluginId('advice')` names the owner, and `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
 - v1 content is **local and owned by the app**, not fetched live from a provider.
 - If later enriched by server/provider content, that enrichment is optional and must degrade to the local catalog.
 - The catalog exports `adviceApplies(item, ctx)`, `resolveAdviceContext(draft, weather)`, and `pickAdviceForTrip(draft, weather)` from [`src/services/TripAdviceCatalog.mjs`](src/services/TripAdviceCatalog.mjs).
@@ -242,7 +244,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 - Which exact trip signals should drive dynamic tips in v2?
 - How aggressive should SOS linkage be? Likely context-dependent per advice record.
 - Should emergency advice be editable/authorable locally later, or shipped as app content for now?
-- What is the desired split between "tips" and "emergency advice" in the UI — one panel with two modes, or two surfaces?
+- ~~What is the desired split between "tips" and "emergency advice" in the UI — one panel with two modes, or two surfaces?~~ **Resolved:** two plugins. The panel keeps both halves (condition-aware tips and emergency advice) as sections of one surface, but it is owned by its own plugin rather than by the Travel Tips widgets — see §6.3 for why the toggle, not the UI, was the thing that had to split.
 
 ---
 
@@ -273,10 +275,12 @@ The following gaps were identified and completed during v1 implementation:
 | 4 | i18n keys for panel chrome | `js/i18n-dict.mjs` | ✅ Done |
 | 5 | `resolveTripContext()` shared seam | `src/views/widgets/TrailTipsWidget.mjs` | ✅ Done |
 | 6 | `resolveTipsContext()` trip/weather fields | `src/views/widgets/tipsData.mjs` | ✅ Done |
-| 7 | `advice` rail tab + plugin surface | `RailMounts.mjs`, `plugin-surfaces.json5` | ✅ Done |
+| 7 | `advice` rail tab + plugin surface | `RailMounts.mjs`, `plugin-surfaces.json5` | ✅ Done (owner changed — see #11) |
 | 8 | Panel registration in `index-shell.html` | `src/views/index-shell.html` | ✅ Done |
 | 9 | `TripAdviceCatalog.mjs` ESM module | `src/services/TripAdviceCatalog.mjs` | ✅ Done |
 | 10 | `AdvicePanel.mjs` classic-include panel | `src/panels/AdvicePanel.mjs` | ✅ Done |
+| 11 | Condensed + full sheet (hero banner, filter bar, search) | `src/panels/AdvicePanel.mjs`, `src/panels/AdvicePanel.css` | ✅ Done |
+| 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |

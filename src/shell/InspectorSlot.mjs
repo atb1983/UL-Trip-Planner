@@ -1345,7 +1345,7 @@ if (typeof window !== 'undefined') {
     // This modal header derives its title from the panel id. A panel that needs
     // a different name carries it in the rail-sheet dictionary instead
     // (`shell.sheet.title.<id>`, read by _sheetT) — that is where
-    // 'advice' → "Trip Advice" lives, because AdvicePanel sets `_isBridge` and
+    // 'advice' → "Travel Helper" lives, because AdvicePanel sets `_isBridge` and
     // therefore opens in the sheet rather than through this modal. The former
     // per-id override map here held only that one entry, and the `_isBridge`
     // branch above returns before this line, so it was unreachable.
