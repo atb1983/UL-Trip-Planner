@@ -91,6 +91,10 @@ This proposal adds two related things:
   - by category (weather, injury, hydration, gear, animal/companion, navigation, general)
   - by urgency/priority
   - search/select quick links for common problems
+- **Four filters, one list (implemented 2026-10).** The full sheet's filter bar carries the search field, the CATEGORY pills (§5.4's first bullet), the crossing ISSUE chips (§15.2 — Backpack, Shelter, Fire/Stove, Dog, First aid, Lost/Nav, Rain/Wet, Cold, Water) and the URGENCY toggle. Each is an independent verdict: a card is hidden when ANY of them excludes it (four hidden classes, so no filter overwrites another's decision), and each control paints its own selection (`aria-pressed` + `.active`) on a real `<button>` with the shared 32px/44px-coarse target. Pressing the selected chip again releases it.
+- **The issue row is drawn from DATA, not from a list in the panel.** `HELPER_ISSUES` (id + emoji + tags) lives in the catalogue next to the records whose tags it matches; the panel only renders buttons and resolves the i18n label `travelHelper.issue.<id>`. A chip that could not reach a single record in the current list is not drawn at all — a filter whose only outcome is an empty pane is a dead end, not a choice.
+- **A selection the data cannot satisfy is RELEASED, never left sticking.** Same rule the category pills already apply (`_normalizedCat`): if the selected issue chip, or the urgency toggle, has nothing to match in the list being rendered, the selection is cleared and the row repaints unselected. Otherwise a chip chosen for one trip would silently hide every card of the next one, with no visible control explaining why.
+- **Urgency means the SOS claim, not the priority number.** The toggle filters on `escalate.sos === true` — the same data the escalation chain trusts — while `priority` stays what it is: a ranking. A card's red marker and the toggle therefore mean the same thing.
 - Should make the most relevant advice easy to reach quickly on a small screen.
 - **The filter filters the WHOLE list (implemented 2026-10).** The category pills and the search field apply to every card, the emergency section included: a card is kept when the selected category is `All` or is the card's own category, and the text filter reads each card's own haystack. The emergency section used to be exempt (it stayed in view whatever the pills said), so nine of the panel's ~23 cards never moved and choosing a category barely changed the screen — the user reported the filters as broken.
 - **The condensed pane is a DIGEST, not the list (implemented 2026-10).** User request: *"we need to make this more concise — see gear closet full widget for reference."* It opens on the context line, the pills, then the top 3 emergency cards and the top 3 tips as compact rows (glyph + title + summary + priority — no numbered steps), one `+N more in the full view` line, the SOS bar and the Open Full CTA. Before this, the condensed pane rendered every card *with* its steps and the full pane rendered all of them again: ~46 card nodes for one 23-item panel, and the CTA sat below all of it. Gear Closet's condensed pane is the reference shape (its "Top 3 Heaviest" rows plus its CTA, never its table); the dashboard card caps the same way at 2 + 3.
@@ -138,13 +142,21 @@ This proposal adds two related things:
   escalate: {
     sos: true,                // suggests SOS path is appropriate
     note: 'Use the app SOS flow / emergency contact if ...'  // { en, es }
-  }
-  // offline: true is implied — all catalog content is local and usable offline
-  // warnings: [] is not yet implemented
+  },
+  covers: ['Shelter>Tent'],   // the CLOSET subcategories this record is about
+  tags: ['tent', 'leak']      // the crossing ISSUES it belongs to (chip row)
 }
 ```
 
-> The canonical record fields are `id`, `category`, `title`, `priority`, `summary`, `steps`, `escalate`, `applies`, `emoji`. See [src/services/TravelHelperCatalog.mjs](src/services/TravelHelperCatalog.mjs) for the implemented structure.
+> The canonical record fields are `id`, `category`, `title`, `priority`, `summary`, `steps`, `escalate`, `applies`, `emoji`, **`covers`** and **`tags`**. See [src/services/TravelHelperCatalog.mjs](src/services/TravelHelperCatalog.mjs) for the implemented structure, and `TravelHelperCatalog.tests.js` (group 6) for the gate that enforces every rule below.
+
+**`applies` may only use implemented keys.** The engine reads exactly `rain`, `wind`, `cold`, `heat`, `overnight`, `activity`, `storm`, `phase`, `dogComing`, `days` — exported as `HELPER_APPLIES_KEYS`, one probe per key in the test. Any other key is **silently ignored**, which is worse than no predicate: the record reads as condition-gated while it fires unconditionally. Three keys in this catalogue shipped that way (`isOvernight` — a CONTEXT field name, not a predicate; `remote`/`insects`/`ticks` — no context field supplies them) and `days` was declared but unimplemented until the audit; all four are fixed. `activity` accepts the label the app stores (`'Hiking 🏔️'`, lower-cased whole) as well as a bare token, through `ACTIVITY_ALIASES` — the old substring comparison meant `applies.activity: ['hike']` never matched 'hiking 🏔️'.
+
+**`covers` is a coverage claim, not a comment.** The token is `Category>Sub` in the gear taxonomy's own vocabulary ([GearTaxonomy.mjs](src/services/GearTaxonomy.mjs), 34 subs), and the test walks that taxonomy and fails unless **every sub is covered by at least two records**. That is what makes "the advice reaches the whole pack" checkable instead of aspirational.
+
+**`tags` come from the frozen vocabulary** (`HELPER_TAGS`): the nine chip sets in §15.2 plus honest metadata with no chip of its own (`sun`, `sleep`, `food`, `gear`, `repair`, `bike`, `night`, `wildlife`). A tag outside the list is a record no chip can reach — which looks exactly like "there is no advice for that".
+
+**`offline` is a property of the CATALOGUE, not of a record.** It is declared once, as `CATALOGUE_OFFLINE` (`window.TravelHelperCatalog.offline`), rather than 100+ copies of one constant. `warnings: []` is **dropped**: nothing renders a per-record caveat, so the field would be data no surface reads. A future surface that has a caveat to show adds the field together with its renderer.
 
 ### 6.2 Why structured
 - Lets us filter by trip context.
@@ -236,15 +248,16 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ## 10b. Remaining work (v1)
 
-| # | Item | File | Effort |
+| # | Item | File | Status |
 |---|------|------|--------|
-| 1 | `warnings: []` field on advice records | `TravelHelperCatalog.mjs` | ~5 lines |
-| 2 | `offline: true` explicit field on advice records | `TravelHelperCatalog.mjs` | ~5 lines |
-| 3 | Filter by urgency/priority in panel UI | `TravelHelperPanel.mjs` | ~15 lines |
-| 4 | Search/select quick links for common problems | `TravelHelperPanel.mjs` | ~30 lines |
-| 5 | Missing-signal degradation text ("no live conditions available — showing general advice for this trip shape") | `TravelHelperPanel.mjs` | ~10 lines |
-| 6 | i18n keys for any panel chrome strings missing EN/ES | `js/i18n-dict.mjs` | verify |
-| 7 | Test coverage for `helperAdviceApplies` / `pickHelperAdviceForTrip` | new test file | ~50 lines |
+| 1 | `warnings: []` field on advice records | `TravelHelperCatalog.mjs` | ✅ **dropped, not added** — nothing renders a per-record caveat, so the field would have no reader (§6.1) |
+| 2 | `offline: true` explicit field | `TravelHelperCatalog.mjs` | ✅ declared ONCE on the catalogue (`CATALOGUE_OFFLINE`) |
+| 3 | Filter by urgency/priority in panel UI | `TravelHelperPanel.mjs` | ✅ one urgency toggle, keyed on `escalate.sos` (the SOS claim), beside the new issue-chip row |
+| 4 | Search/select quick links for common problems | `TravelHelperPanel.mjs` | ✅ the issue-chip row (§15.2) — one crossing row, not a second pill vocabulary |
+| 5 | Missing-signal degradation text | `TravelHelperPanel.mjs` | ✅ full sentence (`noLiveConditions`) in the condensed line; the compact `(no live forecast)` remains only for the hero stat chip, which cannot carry a second line |
+| 6 | i18n keys for any panel chrome strings missing EN/ES | `js/i18n-dict.mjs` | ✅ including all nine issue labels + the urgency toggle; the panel test walks the catalogue's own chip list |
+| 7 | Test coverage for `helperAdviceApplies` / `pickHelperAdviceForTrip` | `TravelHelperCatalog.tests.js` | ✅ extended (not a new file): record shape, tag vocabulary, taxonomy coverage, one probe per predicate key |
+| 8 | Dead dictionary keys | `js/i18n-dict.mjs` | ✅ `read_more`, `sos_note` and `escalate_sos` retired WITH their surfaces, and guarded by the panel test |
 
 ---
 
@@ -304,6 +317,9 @@ The following gaps were identified and completed during v1 implementation:
 | 14 | Condensed pane is a capped digest (3 + 3 compact rows, `+N more in the full view`, own repaint container); per-card escalation block removed | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
 | 15 | First Aid Kit section: bridge module include, per-trip card + section header, kit CONTENTS list (what to bring, with counts + grams), `first-aid` pill, hero + card Add to Closet (pre-filled Add Gear dialog) | `src/views/index-shell.html`, `src/services/travel-helper-first-aid-bridge.mjs`, `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
+| 16 | Record contract: `covers` + `tags` on every record; 24 records added so **all 34 closet subcategories** have ≥2; `HELPER_ISSUES` chip vocabulary + `helperAdvicePasses`; `days` predicate implemented; `activity` matcher fixed (the `['hike']` records were dead against `'hiking 🏔️'`); dead `isOvernight`/`remote`/`insects`/`ticks` keys removed; `CATALOGUE_OFFLINE` declared; three dead dict keys retired | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
+| 17 | Issue-chip row + urgency toggle in the full sheet's filter bar, composing with category + search in both densities | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
+| 18 | Missing-signal sentence (`travelHelper.panel.noLiveConditions`) in the condensed context line; compact `(no live forecast)` reserved for the hero stat chip | `src/panels/TravelHelperPanel.mjs`, `js/i18n-dict.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |
@@ -357,7 +373,9 @@ The catalog has 52 items across 11 categories. High-value additions:
 | **D** | i18n for all tag labels (EN/ES) | `js/i18n-dict.mjs` |
 | **E** | Smart default pills from context | `TravelHelperPanel.mjs` |
 
-### 15.2 Issue-Level Pill Filters (Cross-Category)
+### 15.2 Issue-Level Pill Filters (Cross-Category) ✅ DONE
+Implemented as ONE row of issue chips plus one urgency toggle, in the full sheet's filter bar (the condensed digest keeps its category pills; the filter state applies to both densities). The vocabulary lives in the catalogue (`HELPER_ISSUES`, published on `window.TravelHelperCatalog`), the labels in `js/i18n-dict.mjs` as `travelHelper.issue.<id>`, and both the chip row and the catalogue test read the SAME list — a chip cannot drift from the tags it matches, and a chip that matches nothing is not drawn.
+
 Add a second row of **issue pills** that cut across categories:
 
 | Pill | Tags it matches | Example advice items shown |
