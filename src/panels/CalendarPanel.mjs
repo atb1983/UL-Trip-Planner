@@ -109,15 +109,18 @@
   // same one (the reason the guard exists).
   var _wiredSlot = null;
   // ── The future-trip form ────────────────────────────────────────────────
-  // A plan is edited IN the panel, not in a dialog: the form is a block in the
-  // body, so it survives every repaint (it re-renders from `_formDraft`, which
-  // the field listeners keep current) and it is reachable in the narrow rail
-  // sheet without a second surface to keep in sync.
+  // A plan is edited in the SHARED MODAL, not in the sheet body: the form owns
+  // focused text, so it needs the one surface that brings a focus trap, Escape,
+  // backdrop dismissal policy and focus restoration with it (§5.2). The modal is
+  // NOT where the form's state lives — `_formDraft` is, and the body re-renders
+  // from it on every repaint, so nothing typed is lost by re-rendering.
   var _formOpen = false;
   var _formId = '';           // '' = a new trip, else the planned id being edited
   var _formDetails = false;   // the optional real fields are revealed
   var _formError = '';        // i18n KEY of the validation failure, '' = none
   var _formDraft = {};        // what the user has typed, as typed
+  var _formOverlay = null;    // the live shared-modal overlay hosting the form
+  var _formObserver = null;   // watches that overlay for its own dismissal
   var _plannedUnsub = null;   // the store subscription this mount owns
   var _slotRef = null;        // the mounted slot, for focus restoration after a repaint
 
@@ -722,15 +725,11 @@
   }
   function _bodyHtml(list) {
     list = list || _visibleEvents();
-    // The future-trip form renders FIRST, above whatever the view shows, so it is
-    // never hidden behind a month grid or a long agenda — and it re-renders from
-    // `_formDraft` on every repaint, so a paint mid-edit loses nothing.
-    var form = _formHtml();
-    if (!_events.length) return form + _emptyHtml();
+    if (!_events.length) return _emptyHtml();
     var wrap = _view === 'month'
       ? _monthHtml(list) + _dayPanelHtml(list)
       : _agendaHtml(list);
-    return form + '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
+    return '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
   }
 
   // ═══ The future-trip form ═══════════════════════════════════════════════
@@ -777,19 +776,22 @@
       + (opts.required ? ' required aria-required="true"' : '')
       + ' /></label>';
   }
+  /** The dialog's own title: the modal header carries the icon and the title, so
+   *  the form body does not repeat them (§5.1 — one surface, one voice). */
+  function _formTitle() {
+    return _formId
+      ? _t('panel.calendar.futureTripEditTitle', 'Edit future trip')
+      : _t('panel.calendar.futureTripTitle', 'Plan a future trip');
+  }
+  /** The form BODY. Its title/icon live in the modal header (`_formTitle`), so
+   *  this is the fields, the disclosure, the error and the actions — and the
+   *  label the header points its `aria-labelledby` at. */
   function _formHtml() {
     if (!_formOpen) return '';
     var editing = !!_formId;
-    var title = editing
-      ? _t('panel.calendar.futureTripEditTitle', 'Edit future trip')
-      : _t('panel.calendar.futureTripTitle', 'Plan a future trip');
     var html = '<form class="cp-form" data-cp-form novalidate aria-labelledby="cp-form-title">'
-      + '<div class="cp-form-head">'
-      + '<span class="cp-form-ico" aria-hidden="true">' + _ico('plane') + '</span>'
-      + '<div class="cp-form-txt">'
-      + '<div class="cp-form-title" id="cp-form-title">' + _esc(title) + '</div>'
-      + '<div class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics \u2014 enough to put it on your calendar.')) + '</div>'
-      + '</div></div>'
+      + '<span class="cp-form-title" id="cp-form-title">' + _esc(_t('panel.calendar.futureTripFields', 'Trip details')) + '</span>'
+      + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics — enough to put it on your calendar.')) + '</p>'
       + '<div class="cp-form-grid">'
       + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true })
       + '<label class="cp-field" for="cp-f-activity">'
@@ -877,9 +879,113 @@
     if (!isFinite(n) || (positive ? n <= min : n < min)) return false;
     return n;
   }
-  function _focusForm() {
-    var input = _find(_slotRef, '#cp-f-name');
-    try { if (input && typeof input.focus === 'function') input.focus(); } catch (_) { /* best-effort */ }
+  /** The form's own listener surface. The body is re-rendered on every state
+   *  change, so the listeners live on the OVERLAY (which outlives a repaint)
+   *  and delegate — never on the form element itself, which would die with the
+   *  innerHTML that created it. */
+  var CP_FORM_MODAL_ID = 'cp-future-trip-form';
+  function _modalAvailable() {
+    try {
+      return typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function';
+    } catch (_) { return false; }
+  }
+  function _formHost() {
+    if (!_formOverlay || !_formOverlay.querySelector) return null;
+    try { return _formOverlay.querySelector('.smc-body'); } catch (_) { return null; }
+  }
+  /** Re-render the form inside the LIVE modal from `_formDraft`. Returns false
+   *  when there is no modal to re-render into (the caller then says so rather
+   *  than pretending a repaint happened). */
+  function _repaintForm() {
+    var host = _formHost();
+    if (!host) return false;
+    host.innerHTML = _formHtml();
+    return true;
+  }
+  function _focusIn(root, sel) {
+    var el = root && root.querySelector ? root.querySelector(sel) : null;
+    try { if (el && typeof el.focus === 'function') el.focus(); } catch (_) { /* best-effort */ }
+  }
+  /** Release the overlay references WITHOUT touching the shared-modal stack —
+   *  used when the modal is already closing, and on unmount. */
+  function _dropFormOverlay() {
+    if (_formObserver) {
+      try { _formObserver.disconnect(); } catch (_) {}
+      _formObserver = null;
+    }
+    if (_formOverlay) {
+      try {
+        _formOverlay.removeEventListener('click', _onFormClick);
+        _formOverlay.removeEventListener('input', _onFormInput);
+        _formOverlay.removeEventListener('change', _onFormInput);
+        _formOverlay.removeEventListener('submit', _onFormSubmit);
+      } catch (_) {}
+    }
+    _formOverlay = null;
+  }
+  /** The overlay closed WITHOUT going through `_closeForm` — the modal's own
+   *  ✕, Escape or backdrop. The shared-modal stack sets `data-open="false"` on
+   *  its way out, and that is the signal to drop this panel's form state, so
+   *  the next open starts from a clean draft instead of resurrecting the last
+   *  one. Idempotent with `_closeForm`, which resets the same state first. */
+  function _formDismissed() {
+    _formOpen = false;
+    _formId = '';
+    _formError = '';
+    _formDraft = {};
+    _dropFormOverlay();
+  }
+  /** Open (or re-open) the shared modal that hosts the form. Fails soft: a
+   *  build without the shared-modal seam gets a toast, not a dead control. */
+  function _mountFormModal() {
+    if (!_modalAvailable()) {
+      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now — reopen the app and try again.'), 'warn');
+      return false;
+    }
+    _dropFormOverlay();
+    var overlay = null;
+    try {
+      overlay = window.globalShowSharedModal({
+        id: CP_FORM_MODAL_ID,
+        icon: '✈️',
+        title: _formTitle(),
+        localMount: true,
+        // A half-written plan is worth keeping, so the backdrop does not
+        // dismiss: a stray click outside the card cannot silently throw it
+        // away. ✕, Escape and Cancel still close it.
+        noBackdropClose: true,
+        bodyHtml: _formHtml(),
+      });
+    } catch (_) { overlay = null; }
+    if (!overlay) {
+      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now — reopen the app and try again.'), 'warn');
+      return false;
+    }
+    _formOverlay = overlay;
+    try {
+      overlay.addEventListener('click', _onFormClick);
+      overlay.addEventListener('input', _onFormInput);
+      // `change` too: a <select> and a date input both fire `input` in modern
+      // browsers but `change` is the one every engine guarantees, and the draft
+      // must not lose a field the user picked from a list.
+      overlay.addEventListener('change', _onFormInput);
+      // `submit` bubbles from the <form> up to the overlay, so binding it here
+      // covers every re-render of the body without rebinding per paint.
+      overlay.addEventListener('submit', _onFormSubmit);
+    } catch (_) { /* a stub overlay without listeners still renders the form */ }
+    // Any way the modal closes that is not ours: resync this panel's state.
+    if (typeof MutationObserver === 'function') {
+      try {
+        _formObserver = new MutationObserver(function () {
+          if (!_formOverlay) return;
+          try {
+            if (_formOverlay.getAttribute && _formOverlay.getAttribute('data-open') === 'false') _formDismissed();
+          } catch (_) { /* the node is gone */ }
+        });
+        _formObserver.observe(overlay, { attributes: true, attributeFilter: ['data-open'] });
+      } catch (_) { /* no observer in this environment */ }
+    }
+    return true;
   }
   function _openForm(slot, id) {
     if (!slot) return;
@@ -902,25 +1008,46 @@
     _formDetails = !!existing;
     _formError = '';
     _formOpen = true;
+    // The modal owns the form's chrome, focus trap and Escape; the panel keeps
+    // the state and simply stops painting a form into the sheet body.
+    if (!_mountFormModal()) {
+      // No modal seam: refuse honestly rather than opening a form the user
+      // could not reach or dismiss.
+      _formOpen = false;
+      _formId = '';
+      _formDraft = {};
+      return;
+    }
     _paint(slot);
-    _focusForm();
+    // The shared modal autofocuses the first field after its open animation;
+    // this is the fallback for a build where that seam did not fire.
+    _focusIn(_formOverlay, '#cp-f-name');
   }
   function _closeForm(slot) {
+    var wasOpen = _formOpen;
     _formOpen = false;
     _formId = '';
     _formError = '';
     _formDraft = {};
+    _dropFormOverlay();
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal(CP_FORM_MODAL_ID);
+      }
+    } catch (_) { /* the overlay is already gone */ }
+    if (!wasOpen) return;
     _paint(slot);
     // Focus returns to the control that opened the form, so the keyboard is not
-    // stranded on a button that no longer exists (§5.2 focus restoration).
-    var back = _find(slot, '[data-cp-future]');
+    // stranded on a button that no longer exists (§5.2 focus restoration). The
+    // shared modal restores its own trigger too; naming the control keeps that
+    // promise even when the modal closed programmatically.
+    var back = _find(_slotRef || slot, '[data-cp-future]');
     try { if (back && typeof back.focus === 'function') back.focus(); } catch (_) { /* best-effort */ }
   }
-  function _toggleFormDetails(slot) {
+  function _toggleFormDetails() {
     _formDetails = !_formDetails;
-    _paintBodyOnly(slot);
-    var toggle = _find(slot, '[data-cp-form-more]');
-    try { if (toggle && typeof toggle.focus === 'function') toggle.focus(); } catch (_) { /* best-effort */ }
+    _repaintForm();
+    _focusIn(_formOverlay, '[data-cp-form-more]');
   }
   /** Build the record from the typed draft, or set `_formError` and return null.
    *  Validation lives HERE (client feedback, §5.3) as well as in the server's Zod
@@ -951,9 +1078,11 @@
     if (!_plannedAvailable()) return;
     var record = _draftRecord();
     if (!record) {
-      _paintBodyOnly(slot);
-      var err = _find(slot, '[data-cp-form-err]');
-      try { if (err && typeof err.focus === 'function') err.focus(); } catch (_) { /* the alert text is still announced */ }
+      // Repaint the MODAL's body (not the sheet's) so the alert lands next to the
+      // field that is wrong, and move focus onto it — a submit that silently
+      // does nothing is the worst version of this form.
+      if (!_repaintForm()) return;
+      _focusIn(_formOverlay, '[data-cp-form-err]');
       return;
     }
     // Close BEFORE the write: the store announces the change synchronously, and
@@ -963,13 +1092,19 @@
     _formId = '';
     _formError = '';
     _formDraft = {};
+    _dropFormOverlay();
     var stored = null;
-    try { stored = _planned().save(record); } catch (_) { stored = null; }
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal(CP_FORM_MODAL_ID);
+      }
+      stored = _planned().save(record);
+    } catch (_) { stored = null; }
     if (!stored) {
       // The store refused it (it could not normalise a name/date the form had
       // accepted — a contract break, not a user error): say so rather than
       // reporting a save that did not happen.
-      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.'), 'warn');
+      _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now — reopen the app and try again.'), 'warn');
       return;
     }
     _reloadEvents();
@@ -983,7 +1118,13 @@
     _formId = '';
     _formError = '';
     _formDraft = {};
-    try { _planned().remove(id); } catch (_) { /* the store reports its own failures */ }
+    _dropFormOverlay();
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal(CP_FORM_MODAL_ID);
+      }
+      _planned().remove(id);
+    } catch (_) { /* the store reports its own failures */ }
     _reloadEvents();
     _paint(slot);
     _toast(_t('panel.calendar.futureTripDeleted', 'Future trip deleted.'), 'info');
@@ -1248,30 +1389,41 @@
     // fields, close it, or delete the plan it is showing.
     if (hit('[data-cp-future]')) { _openForm(slot, ''); return; }
     if ((el = hit('[data-cp-edit-trip]'))) { _openForm(slot, el.getAttribute('data-cp-edit-trip')); return; }
-    if (hit('[data-cp-form-more]')) { _toggleFormDetails(slot); return; }
-    if (hit('[data-cp-form-cancel]')) { _closeForm(slot); return; }
-    if (hit('[data-cp-form-delete]')) { _deleteForm(slot); return; }
+  }
+  /** The form's OWN delegated handlers, bound to the modal overlay rather than
+   *  the panel slot: the form lives in a body-level dialog, so a listener on the
+   *  sheet would never see its clicks. Same match order as `_onClick`, narrowed
+   *  to the three controls that only exist inside the dialog. */
+  function _onFormClick(e) {
+    var target = (e && e.target) || null;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('[data-cp-form-more]')) { _toggleFormDetails(); return; }
+    if (target.closest('[data-cp-form-cancel]')) { _closeForm(_slotRef); return; }
+    if (target.closest('[data-cp-form-delete]')) { _deleteForm(_slotRef); return; }
+  }
+  function _onFormInput(e) {
+    var target = (e && e.target) || null;
+    if (!target || typeof target.hasAttribute !== 'function' || !target.hasAttribute('data-cp-field')) return;
+    var key = target.getAttribute('data-cp-field');
+    // Keep the typed value in the draft, and do NOT repaint: the repaint is what
+    // would drop the caret mid-word; the draft is what makes the next repaint
+    // (a toggle, a save error) lossless.
+    if (key) _formDraft[key] = String(target.value == null ? '' : target.value);
   }
   /** The form is a real `<form>`, so the save is a `submit` — which is what gives
    *  Enter in any field the same meaning as pressing Save, rather than the
    *  browser's default (a page GET that would reload the shell). */
-  function _onSubmit(e) {
+  function _onFormSubmit(e) {
     var target = (e && e.target) || null;
     if (!target || typeof target.hasAttribute !== 'function' || !target.hasAttribute('data-cp-form')) return;
     if (typeof e.preventDefault === 'function') e.preventDefault();
-    _saveForm(this);
+    _saveForm(_slotRef);
   }
+  /** The sheet's only field is the calendar's own search box; the trip form
+   *  answers to `_onFormInput` inside its dialog. */
   function _onInput(e) {
     var target = (e && e.target) || null;
     if (!target || !target.hasAttribute) return;
-    // A form field: keep the typed value in the draft, and do NOT repaint. The
-    // repaint is what would drop the caret mid-word; the draft is what makes the
-    // next repaint (a toggle, a save error, a store change) lossless.
-    if (target.hasAttribute('data-cp-field')) {
-      var key = target.getAttribute('data-cp-field');
-      if (key) _formDraft[key] = String(target.value == null ? '' : target.value);
-      return;
-    }
     if (!target.hasAttribute('data-cp-search')) return;
     _search = String(target.value || '').trim().toLowerCase();
     _paintBodyOnly(this);
@@ -1288,7 +1440,9 @@
     if (key === 'Escape' || key === 'Esc') {
       // The form closes FIRST: it is the surface that holds typed input, and it
       // deliberately does not close on an outside click (that would discard a
-      // half-written plan) — so Escape is its documented way out.
+      // half-written plan) — so Escape is its documented way out. (The modal's
+      // own Escape handler covers the same key once focus is inside the dialog;
+      // this branch is what closes it from the sheet behind.)
       if (_formOpen) { _closeForm(this); return; }
       if (!_menuOpen && !_pickerOpen) return;
       var wasPicker = _pickerOpen;
@@ -1326,14 +1480,13 @@
     return _cursor;
   }
 
-  /** Detach the five delegated listeners from one element. Safe on null, and
+  /** Detach the four delegated listeners from one element. Safe on null, and
    *  safe when the element never had them (the sandbox mocks have no removal). */
   function _unwireSlotListeners(target) {
     if (!target || !target.removeEventListener) return;
     try { target.removeEventListener('click', _onClick); } catch (_) {}
     try { target.removeEventListener('input', _onInput); } catch (_) {}
     try { target.removeEventListener('change', _onInput); } catch (_) {}
-    try { target.removeEventListener('submit', _onSubmit); } catch (_) {}
     try { target.removeEventListener('keydown', _onKeydown); } catch (_) {}
   }
 
@@ -1356,7 +1509,6 @@
         // browsers but `change` is the one every engine guarantees, and the draft
         // must not lose a field the user picked from a list.
         slot.addEventListener('change', _onInput);
-        slot.addEventListener('submit', _onSubmit);
         slot.addEventListener('keydown', _onKeydown);
       }
     }
@@ -1427,6 +1579,14 @@
     _formId = '';
     _formError = '';
     _formDraft = {};
+    // The form's dialog is a body-level node, so it OUTLIVES this slot: close it
+    // here or it would sit on screen above the app with no panel behind it.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal(CP_FORM_MODAL_ID);
+      }
+    } catch (_) { /* nothing to close */ }
+    _dropFormOverlay();
     _slotRef = null;
     _closePopovers();
     _dropDocCloser();
