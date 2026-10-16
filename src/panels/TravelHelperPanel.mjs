@@ -107,32 +107,32 @@
  * re-render that mount() and refresh() each perform, and it covers either host
  * AND either view.
  *
- * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface — and the
- * section's job is to say WHAT TO BRING. The kit is COMPOSED per trip (duration
- * x conditions x companions) by FirstAidKit.mjs, so it cannot come from the
- * catalogue; it reaches the panel through
+* THE FIRST AID KIT IS A MODAL, NOT A CARD. The kit is COMPOSED per trip
+ * (duration x conditions x companions) by FirstAidKit.mjs, so it cannot come from
+ * the catalogue; it reaches the panel through
  * src/services/travel-helper-first-aid-bridge.mjs as ONE card whose `lines` are
- * the plan's own rows (item, count, packed grams), listed by `_kitItemsHtml`
- * under a "What to bring" head that repeats the totals. The card renders under
- * its own 🩹 section header in BOTH densities, lists those lines in the full
- * sheet, and carries an "Add to Closet" action that opens the canonical Add Gear
- * dialog pre-filled. That action is
- * rendered in three places: the card in each density AND the full sheet's hero
- * banner, where it sits as the amber action beside the pinned SOS button (user
- * request: "first aid kit should be part of banner hero"). Two guards keep
- * that link honest:
+ * the plan's own rows (item, count, packed grams, why), listed by `_kitItemsHtml`
+ * under a "What to bring" head that repeats the totals. Reading a dozen packing
+ * lines inside the advice list is what made the pane feel long, so the list
+ * carries a single ENTRY (`_kitEntryHtml`: the kit's name + its own totals) and
+ * the detail opens in the app's shared modal (`_openKitModal`), which lists the
+ * lines, the plan's read-first notes and one action. Two guards keep that link
+ * honest:
  *   • The catalogue ALSO lists a `first-aid-kit-plan` placeholder (a static
- *     one-line summary, no steps) written as the seam for this feature. When
- *     the bridge answers with the real card, `_getContextAndItems` drops the
+ *     one-line summary, no steps) written as the seam for this feature. When the
+ *     bridge answers with the real card, `_getContextAndItems` drops the
  *     placeholder, so the kit never appears twice; with the kit module absent
- *     the placeholder is all there is, which is what keeps the module a SOFT
+ *     the placeholder is all there is — rendered as an ordinary tip record, with
+ *     its own `first-aid` pill — which is what keeps the module a SOFT
  *     dependency rather than a crash. The include of the bridge module in
- *     index-shell.html is what makes the real card arrive at all — the panel
- *     has always been a classic include, so it reads the bridge off `window`.
- *   • The kit's category (`first-aid`, from the bridge) is fed to the pill row
- *     through `_categoriesIn`, because a card whose category has no pill cannot
- *     be filtered TO, and _normalizedCat would send the row back to All (the
- *     rule CelestialOutlookPanel applies to its chips).
+ *     index-shell.html is what makes the real card arrive at all — the panel has
+ *     always been a classic include, so it reads the bridge off `window`.
+ *   • The entry is chrome, not a card: it carries no filter hooks, is never
+ *     hidden, and its category is deliberately NOT fed to the pill row (there
+ *     would be nothing for a `first-aid` pill to filter to). The HERO keeps its
+ *     own "Add to Closet" action beside the pinned SOS button (user request:
+ *     "first aid kit should be part of banner hero"), so filing the kit never
+ *     needs the modal — the modal is for READING it.
  *
  * CSS lives in src/panels/TravelHelperPanel.css (included by index-shell.html), not
  * in an injected `<style>` string — the extraction migration described there.
@@ -596,20 +596,20 @@
       ' data-gp-add-closet-sub="' + _esc(t.subcategory) + '"';
   }
 
-  /** The kit's CONTENTS — what the user has to bring, one line each.
+  /** The kit's CONTENTS — what the user has to bring, one line each, with the
+   *  kit's own note on why that line is in the plan.
    *
-   *  This is the point of the card (user request: "the first aid kit is providing
-   *  details of the kit itself. what shall the user bring as first aid kit"): a
-   *  summary that says "236 g, 12 lines" tells nobody what to pack. The lines
-   *  come from the bridge's own `lines` array — one row per plan line with its
-   *  quantity and the packed grams that line contributes — so the arithmetic and
-   *  the kit's vocabulary stay in one place.
+   *  This is the point of the modal (user request: "the first aid kit is
+   *  providing details of the kit itself. what shall the user bring as first aid
+   *  kit"): a summary that says "236 g, 12 lines" tells nobody what to pack. The
+   *  lines come from the bridge's own `lines` array — one row per plan line with
+   *  its quantity and the packed grams that line contributes — so the arithmetic
+   *  and the kit's vocabulary stay in one place.
    *
-   *  Full sheet only, like every card's steps: the digest is a glance with
-   *  three capped rows and the Open Full CTA. The header carries the totals the
-   *  hero button quotes, and the name is plain text (gear item names are data /
-   *  English, the same rule the closet's own rows follow) — every LABEL around
-   *  them is translated. */
+   *  ONE builder for both hosts (the modal, and any card that still carries a
+   *  plan), so the two can never list different rows for the same kit.
+   *  `whyText` is the kit module's own sentence about the line — data, like the
+   *  item name, not copy this panel translated. */
   function _kitItemsHtml(rec) {
     var lines = rec.lines || [];
     if (!lines.length) return '';
@@ -625,7 +625,9 @@
       // symbol, so neither needs a translated string to read right in both
       // locales.
       html += '<li class="tvh-kit-item">' +
-        '<span class="tvh-kit-item-name">' + _esc(ln.name) + '</span>' +
+        '<span class="tvh-kit-item-name">' + _esc(ln.name) +
+          (ln.whyText ? '<span class="tvh-kit-item-why">' + _esc(ln.whyText) + '</span>' : '') +
+        '</span>' +
         '<span class="tvh-kit-item-g">' + _esc(String(ln.grams) + ' g') + '</span>' +
         '<span class="tvh-kit-item-qty">' + _esc('\u00d7' + String(ln.quantity)) + '</span>' +
       '</li>';
@@ -647,6 +649,80 @@
       _esc(label) + '</button>' +
     '</div>';
   }
+
+  /** The kit's ONE entry in the list, where the inline section used to be (spec
+   *  §5.5, user direction 2026-10-16: the detail moves into a modal).
+   *
+   *  It is a button, not a card: it opens the kit's own view rather than
+   *  filtering anything, so it carries no `data-tvh-*` filter hooks and is never
+   *  hidden by a category, an issue chip or the search field. Labelled with the
+   *  kit's glyph, its name and its OWN totals — the same `_kitFacts` the hero
+   *  button quotes, so the two can never disagree about the number. */
+  function _kitEntryHtml(rec) {
+    var name = _t('travelHelper.panel.firstAidEntry', 'Your First Aid Kit');
+    var meta = _kitFacts(rec && rec.kit);
+    var open = _t('travelHelper.panel.firstAidOpen', 'Open the kit: what to bring, and how to add it to your closet');
+    // No aria-label: the button's own visible text IS its accessible name, and
+    // composing one from the name + the totals + the affordance would mean a
+    // text attribute built from concatenated values (AGENTS.md §3.6). The hint is
+    // `title`, one escaped dictionary string.
+    return '<button type="button" class="tvh-kit-entry" data-tvh-kit-open' +
+      ' title="' + _esc(open) + '">' +
+      '<span class="tvh-kit-entry-ico" aria-hidden="true">' + _emojiGlyph(rec && rec.emoji) + '</span>' +
+      '<span class="tvh-kit-entry-txt">' +
+        '<span class="tvh-kit-entry-label">' + _esc(name) + '</span>' +
+        '<span class="tvh-kit-entry-meta">' + _esc(meta) + '</span>' +
+      '</span>' +
+    '</button>';
+  }
+
+  /** The kit modal's body: the totals, the CONTENTS line by line (each with the
+   *  kit's own note on why it is in the plan), the plan's read-first notes, and
+   *  the one action that files it.
+   *
+   *  Everything here is read through the bridge's card (`lines`, `steps`, `kit`)
+   *  — the panel renders the plan and never restates it, so the modal cannot
+   *  drift from what `FirstAidKit.mjs` composes. */
+  function _kitModalHtml(rec) {
+    var html = '<div class="tvh-kit-modal">';
+    html += _kitItemsHtml(rec);
+    var steps = (rec && rec.steps) || [];
+    if (steps.length) {
+      html += '<ol class="tvh-kit-modal-notes">';
+      for (var i = 0; i < steps.length; i++) html += '<li>' + _esc(_str(steps[i])) + '</li>';
+      html += '</ol>';
+    }
+    html += _kitActionHtml(rec);
+    html += '</div>';
+    return html;
+  }
+
+  /** Open the kit's modal through the app's shared-modal seam — the same one the
+   *  Add Gear dialog mounts on, so the kit keeps the shell's focus trap, ✕, ESC
+   *  and backdrop dismissal instead of this panel re-implementing a dialog.
+   *
+   *  Without the seam the click says so rather than silently doing nothing (the
+   *  SOS button's honest-unavailable pattern): a modal that opens nowhere looks
+   *  exactly like a broken feature. */
+  function _openKitModal(rec) {
+    try {
+      if (typeof window.globalShowSharedModal !== 'function') {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('travelHelper.panel.firstAidModalUnavailable', 'The kit dialog is unavailable in this view'), 'error');
+        }
+        return false;
+      }
+      window.globalShowSharedModal({
+        id: KIT_MODAL_ID,
+        icon: _emojiGlyph(rec && rec.emoji),
+        title: _t('travelHelper.panel.firstAidModalTitle', 'Your First Aid Kit'),
+        bodyHtml: _kitModalHtml(rec)
+      });
+      return true;
+    } catch (_) { return false; }
+  }
+
+  var KIT_MODAL_ID = 'travel-helper-first-aid-kit';
 
   /** The same action at HERO scale, beside the pinned SOS button (user request:
    *  "first aid kit should be part of banner hero"). The hero is the one row
@@ -793,15 +869,21 @@
     };
   }
 
-  /** The categories THIS render can offer a pill for — the catalogue's lists
-   *  AND the First Aid Kit cards, which arrive from the bridge and carry the
-   *  kit's own category. A card whose category has no pill is a card the user
-   *  cannot filter TO (and, once another pill selected it, cannot clear back to
-   *  — see _normalizedCat), so every rendered group is asked. */
+  /** The categories THIS render can offer a pill for.
+   *
+   *  Only the ADVICE lists: a card whose category has no pill is a card the user
+   *  cannot filter TO (and, once another pill selected it, cannot clear back to —
+   *  see `_normalizedCat`), so every rendered advice record is asked.
+   *
+   *  The First Aid Kit is NOT asked, because it is no longer a card: it is a modal
+   *  entry that filters nothing, so a `first-aid` pill would select a category
+   *  with nothing in it and leave the reader looking at an empty list. When the
+   *  kit MODULE is absent the catalogue's own `first-aid-kit-plan` placeholder
+   *  still renders as an ordinary tip record, and that record's category feeds the
+   *  pill exactly as before — the soft dependency is unchanged. */
   function _categoriesIn(data) {
     var allCats = [];
     var lists = [data.tips];
-    if (data.firstAidKit && data.firstAidKit.cards) lists.push(data.firstAidKit.cards);
     for (var l = 0; l < lists.length; l++) {
       var recs = lists[l] || [];
       for (var i = 0; i < recs.length; i++) {
@@ -859,19 +941,19 @@
 
     var em = _sectionCards(emergency, 'emergency', cat, compact);
     var tp = _sectionCards(tips, 'tips', cat, compact);
-    // The First Aid Kit is its own group, in BOTH densities: its cards come from
-    // the bridge rather than the catalogue, and a packing plan reads differently
-    // from a piece of advice. It gets a real section header (its own `show`
-    // rule), so it cannot be mistaken for a tip — and it carries the plan, the
-    // weights, and the add-to-closet action the placeholder never had.
+    // The First Aid Kit is a MODAL, not a card (spec §5.5, user direction
+    // 2026-10): it is a packing plan, not a piece of advice, and reading a dozen
+    // line items inside the advice list was what made the pane feel long. So the
+    // list carries ONE entry — the kit's name and its own totals — and the detail
+    // opens in the shared modal. The entry is CHROME, not a row: it is never
+    // filtered, so it does not enter the "+N more" arithmetic either.
     var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
-    var fa = _sectionCards(kitCards, 'first-aid', cat, compact);
     // The note answers "did the filter leave anything?", so it counts EVERY card
     // the filter kept — all groups, since a category can match an emergency
     // card (a 'cold' selection keeps the hypothermia card) and the note must not
     // claim the screen is empty while that card is on it. It counts `kept`, not
     // `shown`: the digest's cap is not a filter verdict.
-    var visibleCards = em.kept + tp.kept + fa.kept;
+    var visibleCards = em.kept + tp.kept;
 
     var html = '';
     // A labelled section with no rows under it reads as advice that failed to
@@ -884,11 +966,7 @@
       html += em.html;
     }
 
-    if (kitCards.length > 0 && (!compact || fa.kept > 0)) {
-      html += '<div class="tvh-section-title tvh-section-title--first-aid">🩹 ' +
-        _esc(_t('travelHelper.panel.firstAidSection', 'First Aid Kit')) + '</div>';
-      html += fa.html;
-    }
+    if (kitCards.length) html += _kitEntryHtml(kitCards[0]);
 
     // The "nothing matches" note stays in the DOM with its `hidden` state set
     // from the render, so the filter flips an attribute instead of re-rendering.
@@ -909,7 +987,7 @@
     // sections (the dashboard card counts the same way, so the two surfaces
     // never quote different totals), and it is not a filter result: it is what
     // the full sheet is holding.
-    var more = visibleCards - (em.shown + tp.shown + fa.shown);
+    var more = visibleCards - (em.shown + tp.shown);
     if (compact && more > 0) {
       html += '<div class="tvh-more">' +
         _esc(_t('travelHelper.panel.moreInFull', '+{n} more in the full view').replace('{n}', String(more))) +
@@ -1741,9 +1819,17 @@
         return;
       }
 
+      // The First Aid Kit's entry: open the kit's own modal (spec §5.5). It sits
+      // INSIDE the walk-up loop for the same reason the closet action below does
+      // — a node with a `data-*` hook only answers where the walk can see it.
+      if (_attr(el, 'data-tvh-kit-open') !== null) {
+        _openKitModal(_kitRecordFor(_lastData || _getContextAndItems()));
+        return;
+      }
+
       // The kit card's "Add to Closet" (see _kitActionHtml). It reads the
       // action's OWN attributes rather than an ancestor row — GP-6's
-      // self-addressing pattern — because the kit card is not a closet row and
+      // self-addressing pattern — because the kit is not a closet row and
       // has no group to inherit a category from. This branch has to sit INSIDE
       // the walk-up loop: it used to sit after it, where the walk had already
       // stepped past the button to <body>, so the action was dead twice over
@@ -1815,6 +1901,11 @@
       category: _attr(el, 'data-gp-add-closet-cat') || 'Essentials',
       subcategory: _attr(el, 'data-gp-add-closet-sub') || ''
     };
+    // The action can be pressed from INSIDE the kit modal (its own button) or
+    // from the hero row. Either way the kit has been filed, so the kit's modal
+    // closes first — two stacked dialogs, one of them already answered, is the
+    // shape that leaves the reader unsure which one is live.
+    _closeKitModal();
     try {
       if (typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
         window.globalShowAddGearModalWithPrefilledItem(prefill);
@@ -1827,6 +1918,20 @@
         window.globalShowToast(_t('travelHelper.panel.firstAidClosetUnavailable', 'Gear Closet unavailable in this view'), 'error');
       }
     } catch (_) { /* best-effort — never throw at the click site */ }
+  }
+
+  /** The kit's own modal record — the card the bridge composed for THIS trip.
+   *  Null when the bridge is absent, which is the soft-dependency case: there is
+   *  nothing to open and nothing to say. */
+  function _kitRecordFor(data) {
+    var cards = (data && data.firstAidKit && data.firstAidKit.cards) || [];
+    return cards.length ? cards[0] : null;
+  }
+
+  function _closeKitModal() {
+    try {
+      if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal(KIT_MODAL_ID);
+    } catch (_) { /* already gone */ }
   }
 
 
