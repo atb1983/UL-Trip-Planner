@@ -92,17 +92,41 @@
     '</div>';
   }
 
+  // The context line showed INTERNAL tokens: `ctx.phase` is the trip state
+  // machine's own vocabulary ('pre-deploy' | 'active' | 'complete') and
+  // `ctx.season` is a lowercase English word, neither of them translated. Map
+  // both, and prettify anything unrecognised rather than printing a raw id
+  // (AGENTS.md §5.5: no internal token reaches the user).
+  function _prettyToken(token) {
+    var s = String(token || '').replace(/[-_]+/g, ' ').trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  }
+
+  var _PHASE_KEYS = { 'pre-deploy': 'preDeploy', 'active': 'active', 'complete': 'complete' };
+  function _phaseLabel(phase) {
+    var k = _PHASE_KEYS[phase];
+    if (k) return _t('advice.ctx.phase.' + k, _prettyToken(phase));
+    return _prettyToken(phase);
+  }
+
+  var _SEASON_KEYS = { spring: 'spring', summer: 'summer', fall: 'fall', winter: 'winter' };
+  function _seasonLabel(season) {
+    var k = _SEASON_KEYS[String(season || '').toLowerCase()];
+    if (k) return _t('advice.ctx.season.' + k, _prettyToken(season));
+    return _prettyToken(season);
+  }
+
   function _renderContextSummary(ctx) {
-    if (!ctx || !ctx.hasTrip) return _t('advice.panel.noTrip', 'No active trip — general advice only');
+    if (!ctx || !ctx.hasTrip) return _esc(_t('advice.panel.noTrip', 'No active trip — general advice only'));
     var parts = [];
-    if (ctx.phase) parts.push(_esc(ctx.phase));
+    if (ctx.phase) parts.push(_esc(_phaseLabel(ctx.phase)));
     if (typeof ctx.tempC === 'number') parts.push(_esc(ctx.tempC) + '°C');
-    if (ctx.season) parts.push(_esc(ctx.season));
+    if (ctx.season) parts.push(_esc(_seasonLabel(ctx.season)));
     var hasWeather = typeof ctx.tempC === 'number' || ctx.season;
     var weatherNote = hasWeather
       ? ''
       : _t('advice.panel.noWeather', '(no live forecast)');
-    return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + weatherNote + '</em>' : '');
+    return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + _esc(weatherNote) + '</em>' : '');
   }
 
   // ── Category pills ──────────────────────────────────────────────────────
