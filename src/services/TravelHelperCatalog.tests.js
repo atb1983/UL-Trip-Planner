@@ -361,6 +361,94 @@ function tipsCtx(opts) {
       'no record carries the retired `warnings` field (nothing renders a per-record caveat)');
   }
 
+  // ── 7. The triage tree (spec §15.4) ──────────────────────────────────────
+  // The assistant asks WHERE → WHAT → HOW BAD and then points at a record. That
+  // makes the tree a pointer table into HELPER_ITEMS, so the one failure mode
+  // that matters is a pointer to nothing: a leaf naming a record id that was
+  // renamed, deleted, or never existed renders an answer step with no advice,
+  // which looks exactly like "the catalogue has no advice for this trip".
+  console.log('\ntriage tree: every leaf points at a real record, and resolution fails closed');
+  {
+    const cat = adviceCtx({ draft: DRAFT, phase: 'pre-deploy' }).api;
+    const items = cat.HELPER_ITEMS;
+    const tree = cat.HELPER_TRIAGE;
+    const byId = {};
+    items.forEach((r) => { byId[r.id] = r; });
+    t.assert(Array.isArray(tree) && tree.length >= 8,
+      'precondition: the catalogue publishes the triage tree (' + (tree ? tree.length : 0) + ' locations)');
+
+    const shapeBad = [];
+    const deadLeaves = [];
+    const locIds = {};
+    tree.forEach((loc) => {
+      if (!loc.id || locIds[loc.id]) shapeBad.push('location ' + (loc.id || '(no id)'));
+      else locIds[loc.id] = 1;
+      if (!loc.emoji || loc.emoji.indexOf('\uFFFD') >= 0) shapeBad.push(loc.id + ' emoji');
+      if (!Array.isArray(loc.symptoms) || loc.symptoms.length < 2) shapeBad.push(loc.id + ' symptoms');
+      (loc.symptoms || []).forEach((sym) => {
+        const note = (list, label) => {
+          if (!Array.isArray(list) || !list.length) { deadLeaves.push(loc.id + '/' + sym.id + label + ' (empty)'); return; }
+          list.forEach((id) => { if (!byId[id]) deadLeaves.push(loc.id + '/' + sym.id + label + ' -> ' + id); });
+        };
+        note(sym.records, ' records');
+        // A declared severity must have its own ordered list, or "how bad is it"
+        // asks a question whose answer is the same for every option.
+        (sym.severity || []).forEach((sev) => note(sym.bySeverity && sym.bySeverity[sev], ' bySeverity.' + sev));
+        Object.keys(sym.bySeverity || {}).forEach((sev) => {
+          if ((sym.severity || []).indexOf(sev) < 0) deadLeaves.push(loc.id + '/' + sym.id + ' bySeverity.' + sev + ' is not declared');
+        });
+      });
+    });
+    t.assert(shapeBad.length === 0, 'every location carries an id, a glyph and at least two symptoms (bad: ' + (shapeBad.join(', ') || 'none') + ')');
+    t.assert(deadLeaves.length === 0, 'every leaf names a real record (bad: ' + (deadLeaves.slice(0, 5).join(', ') || 'none') + ')');
+
+    // Resolution: severity re-orders the answer, it does not change what exists.
+    const bleedHeavy = cat.triageLeafIds('head', 'bleeding', 'heavy');
+    const bleedTrickle = cat.triageLeafIds('head', 'bleeding', 'trickle');
+    t.assert(bleedHeavy.length > 0 && bleedHeavy[0] === 'advice-emergency-sos',
+      'heavy bleeding puts the SOS record FIRST');
+    t.assert(bleedTrickle.length > 0 && bleedTrickle[0] !== bleedHeavy[0],
+      'a trickle leads with the field-wound record instead — the severity really changes the order');
+    t.assert(cat.triageLeafIds('head', 'bleeding').length > 0,
+      'a leaf with a severity map still answers when none is named');
+    t.assert(cat.triageLeafIds('head', 'nope').length === 0, 'an unknown symptom resolves to nothing (fail closed)');
+    t.assert(cat.triageLeafIds('nope', 'bleeding').length === 0, 'an unknown location resolves to nothing');
+    t.assert(cat.triageLeafIds('dog', 'bleeding').length === 0,
+      "a symptom that belongs to ANOTHER location does not resolve (no cross-location guessing)");
+    t.assert(cat.triageSymptom('head', 'bleeding') !== null && cat.triageSymptom('head', 'lost') === null,
+      'the symptom lookup is scoped to its location');
+
+    // triageMatch is a SUBSET of the trip's own list: a record the trip's
+    // conditions excluded is not an error, it is an honest smaller answer.
+    const all = items.slice();
+    const matched = cat.triageMatch(all, { location: 'head', symptom: 'bleeding', severity: 'heavy' });
+    t.assert(matched.length === bleedHeavy.length && matched[0].id === bleedHeavy[0],
+      'triageMatch returns the leaf in order when every record is available');
+    const dogOnly = cat.triageMatch(items.filter((r) => (r.applies || {}).dogComing), { location: 'dog', symptom: 'vomit' });
+    t.assert(dogOnly.length === 1 && dogOnly[0].id === 'advice-animal-dog-vomit',
+      'and only what the trip carries when the rest is filtered out');
+    t.assert(cat.triageMatch([], { location: 'head', symptom: 'bleeding' }).length === 0,
+      'an empty record list answers with nothing — the caller says so, it does not invent advice');
+    t.assert(cat.triageMatch(all, { location: '', symptom: '', severity: '' }).length === 0,
+      'an unanswered path matches nothing');
+
+    // The first question must not offer a dead end: a location no record can
+    // answer is not reachable from the panel. `dogComing: false` is passed
+    // EXPLICITLY because the fixture draft has a dog in it (the merge in
+    // pickHelperAdviceForTrip wins over the stored draft).
+    const solo = cat.pickHelperAdviceForTrip({}, { hasTrip: true, phase: 'active', dogComing: false });
+    const pool = solo.tips.concat(solo.emergency);
+    const answerable = tree.filter((l) => cat.triageLocationAnswers(pool, l.id)).map((l) => l.id);
+    t.assert(answerable.indexOf('head') >= 0 && answerable.indexOf('water') >= 0,
+      'head and water are answerable on a plain active trip');
+    t.assert(answerable.indexOf('dog') < 0,
+      'and "Dog" is NOT offered on a trip with no dog (no dead-end first question)');
+    const withDog = cat.pickHelperAdviceForTrip({}, { hasTrip: true, phase: 'active', dogComing: true });
+    t.assert(cat.triageLocationAnswers(withDog.tips.concat(withDog.emergency), 'dog') === true,
+      'it IS offered once the dog records are in the list — the hiding is data-driven, not hardcoded');
+    t.assert(cat.triageLocationAnswers(pool, 'nope') === false, 'an unknown location answers nothing');
+  }
+
   const ok = t.report();
   process.exit(ok ? 0 : 1);
 })();

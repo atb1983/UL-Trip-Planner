@@ -320,6 +320,7 @@ The following gaps were identified and completed during v1 implementation:
 | 16 | Record contract: `covers` + `tags` on every record; 24 records added so **all 34 closet subcategories** have ≥2; `HELPER_ISSUES` chip vocabulary + `helperAdvicePasses`; `days` predicate implemented; `activity` matcher fixed (the `['hike']` records were dead against `'hiking 🏔️'`); dead `isOvernight`/`remote`/`insects`/`ticks` keys removed; `CATALOGUE_OFFLINE` declared; three dead dict keys retired | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
 | 17 | Issue-chip row + urgency toggle in the full sheet's filter bar, composing with category + search in both densities | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 18 | Missing-signal sentence (`travelHelper.panel.noLiveConditions`) in the condensed context line; compact `(no live forecast)` reserved for the hero stat chip | `src/panels/TravelHelperPanel.mjs`, `js/i18n-dict.mjs` | ✅ Done |
+| 19 | Triage assistant: `HELPER_TRIAGE` pointer table + resolvers, hero "I have a problem" entry point, WHERE → WHAT → HOW BAD flow with the first step marked, SOS pinned on every step | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |
@@ -400,6 +401,78 @@ When panel opens, pre-select relevant pills from trip context:
 | `ctx.isOvernight && ctx.hasRain` | Tent/Shelter + Rain/Wet |
 | `ctx.phase === 'active' && ctx.tempC < 5` | Cold |
 | `ctx.windSpeed > 25` | Rain/Wet (wind often brings precip) |
+
+### 15.4 Triage assistant — "something is wrong and I cannot name it" ✅ DONE
+
+The filters answer *browse*: "show me everything about cold" presumes the reader
+already has the word, which is not the state someone is in when their ankle is
+swelling. §4.3's scenario is the one no filter serves, so the panel gains one
+flow that asks instead of filtering.
+
+| Surface | User intent | Works when |
+|---|---|---|
+| Filter row (category + search + issue chips + urgency) | browse-and-filter | the user can name the category |
+| Triage assistant | triage | the user has a problem and **cannot** name it — panicking, hurt, or unsure |
+
+**Where it lives: the full sheet's hero, beside the pinned SOS button** ("I have
+a problem", `travelHelper.panel.triageStart`). Not the dashboard widget — that
+card deliberately carries no SOS button, because a card the user can toggle off
+is not a safety surface, and a diagnostic questionnaire has nowhere to put its
+questions on a collapsed card. The widget's existing "Open Travel Helper" CTA
+lands the reader in the panel, which is where the flow is.
+
+**The flow.** `WHERE is the problem` (8 locations) → `WHAT is happening` (2–5
+symptoms, that location's only) → `HOW BAD` (only where the answer changes) →
+the record, at full density, with its **first step marked**. Back pops one
+answer at a time; "Back to all advice" leaves the flow with the panel's filter
+state exactly as it was.
+
+**It is a pointer table, not advice.** `HELPER_TRIAGE` in
+`src/services/TravelHelperCatalog.mjs` holds record ids and nothing else:
+
+```js
+{ id: 'head', emoji: '🧠', symptoms: [
+    { id: 'bleeding',
+      severity: ['trickle', 'heavy'],
+      records: ['advice-injury-cut'],
+      bySeverity: { trickle: ['advice-injury-cut'],
+                    heavy:    ['advice-emergency-sos', 'advice-injury-cut'] } },
+    { id: 'headache', records: ['advice-heat-exhaustion', …] }
+] }
+```
+
+So the flow cannot duplicate a step, cannot go half-translated (every label is a
+`travelHelper.triage.*` key in both locales), cannot contradict the record it
+lands on, and ships **no prose in the panel**. Severity changes which record
+leads, never whether advice exists. `triageMatch(records, path)` intersects the
+leaf with the trip's own list — a leaf whose records the trip's conditions
+excluded answers honestly ("no advice in the catalogue covers this for this
+trip") instead of inventing a sentence, and `triageLocationAnswers` keeps a
+location nothing can answer off the first screen (no dog on this trip → no "Dog"
+question).
+
+**Four rules hold it honest:**
+
+1. **The SOS action is on every step**, including the answer: the hero that
+   carries the pinned button is replaced while the flow is open, and "my chest
+   hurts" is exactly the moment the reader must not go looking for it.
+2. **The answer is outside the four filters** (`tvh-card--triage`): a category
+   pill left selected from earlier must not be able to hide the answer to the
+   question the reader just asked.
+3. **No entry point without the tree.** With no catalogue the button is not
+   drawn at all — the same rule the issue chips follow — because a button whose
+   every question is missing is a dead control, and the hero is the one row that
+   must not carry one.
+4. **One view, replacing both densities.** The flow's view is deliberately
+   neither `.sheet-condensed` nor `.sheet-full-only`: the questions read the same
+   at both sizes, and the reader who has answered "my dog's limping" does not
+   want the filtered list underneath.
+
+Gate: `TravelHelperCatalog.tests.js` group 7 (every leaf names a real record,
+severity/order, fail-closed resolution, no dead-end first question) and
+`TravelHelperPanel.tests.js` group 19 (the flow end to end through the panel's
+own delegated listener, the first-step mark, the honest empty, SOS on every step,
+EN + ES coverage of the whole tree).
 
 ---
 

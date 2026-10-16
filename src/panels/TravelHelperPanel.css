@@ -449,6 +449,161 @@
   outline-offset: 2px;
 }
 
+/* ── Triage assistant (spec §15.4) ─────────────────────────────────────── */
+/* The flow that replaces both list views while it is open. It is deliberately
+   NOT `.sheet-condensed` / `.sheet-full-only`: the shell's switch has nothing to
+   switch between here, and the questions read the same at both sizes. The
+   options are big rows, not pills — a frightened reader is aiming at one word
+   among few, which is the opposite of the chip row's "scan nine, pick one". */
+.tvh-triage { padding-bottom: 4px; }
+.tvh-triage:focus { outline: none; }
+.tvh-triage-head { margin-bottom: 12px; }
+.tvh-triage-title {
+  font-family: Sora, Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+.tvh-triage-trail {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent, #7c9cff);
+}
+.tvh-triage-q {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+}
+.tvh-triage-lead,
+.tvh-triage-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-tertiary, #64748b);
+}
+.tvh-triage-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tvh-triage-opt {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tvh-triage-opt:hover {
+  border-color: var(--accent, #7c9cff);
+  background: rgba(124, 156, 255, 0.1);
+}
+.tvh-triage-opt:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.tvh-triage-opt-emoji { font-size: 16px; line-height: 1; }
+.tvh-triage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.tvh-triage-back,
+.tvh-triage-exit {
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  background: transparent;
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tvh-triage-exit { margin-left: auto; }
+.tvh-triage-back:hover,
+.tvh-triage-exit:hover {
+  color: var(--text-primary, #f8fafc);
+  border-color: var(--accent, #7c9cff);
+}
+.tvh-triage-back:focus-visible,
+.tvh-triage-exit:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+/* The answer. A card in this context is a RESPONSE, not a row: it is never
+   filtered, and its first step is the thing the reader came for. */
+.tvh-card--triage { border-color: var(--accent, #7c9cff); }
+.tvh-triage-answer { display: flex; flex-direction: column; gap: 8px; }
+.tvh-steps .tvh-step--first {
+  border-left: 2px solid var(--accent, #7c9cff);
+  padding-left: 8px;
+  margin-left: -2px;
+  color: var(--text-primary, #f8fafc);
+}
+.tvh-step-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent, #7c9cff);
+  border: 1px solid var(--accent, #7c9cff);
+  border-radius: 999px;
+}
+/* The hero's entry point, beside the kit action and the pinned SOS button. */
+.tvh-hero-actions .tvh-hero-triage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--accent, #7c9cff);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tvh-hero-triage-ico { font-size: 15px; line-height: 1; }
+.tvh-hero-actions .tvh-hero-triage:hover {
+  color: var(--text-primary, #f8fafc);
+  background: rgba(124, 156, 255, 0.1);
+}
+.tvh-hero-actions .tvh-hero-triage:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .tvh-triage-back,
+  .tvh-triage-exit { min-height: 44px; }
+  .tvh-hero-actions .tvh-hero-triage { min-height: 44px; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
  * FULL VIEW
  * ═══════════════════════════════════════════════════════════════════════════
