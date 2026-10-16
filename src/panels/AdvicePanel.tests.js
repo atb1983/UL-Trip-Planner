@@ -304,6 +304,8 @@ function dictTranslator(dict, locale) {
       'advice.panel.noTrip',
       'advice.panel.noWeather',
       'advice.panel.emergency',
+      // The tip list's own section header, beside the emergency block's.
+      'advice.panel.tipsSection',
       'advice.panel.noMatchingAdvice',
       'advice.panel.sos_button',
       'advice.panel.escalate_sos',
@@ -424,7 +426,7 @@ function dictTranslator(dict, locale) {
     const cards = [
       fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain' }, {}),
       fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat' }, {}),
-      fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency' }, {})
+      fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'rain' }, {})
     ];
     const root = fakeNode('advice-full-wrap', {}, { chips, cards, empty: note });
     const row = fakeNode('advice-full-chips', {}, {});
@@ -441,8 +443,19 @@ function dictTranslator(dict, locale) {
       'the previously selected pill is cleared');
     tester.assert(!cards[0].classList.contains('advice-hidden'), 'the matching card stays visible');
     tester.assert(cards[1].classList.contains('advice-hidden'), 'a card from another category is hidden');
-    tester.assert(!cards[2].classList.contains('advice-hidden'), 'emergency advice is never filtered away');
-    tester.assert(note.hidden === true, 'the "nothing matches" note stays hidden while tips are visible');
+    tester.assert(!cards[2].classList.contains('advice-hidden'),
+      'an EMERGENCY card carrying the selected category stays visible \u2014 the filter reads its category, not its group');
+    tester.assert(note.hidden === true, 'the "nothing matches" note stays hidden while cards are visible');
+
+    // The emergency section used to be exempt from the pills, which is what
+    // made the filter look dead (user report: "the filters don't seem to work
+    // as we always see just 8 elements"): nine safety cards never moved. The
+    // pills now filter the WHOLE list \u2014 the pinned hero SOS button is what
+    // keeps the emergency ACTION one tap away (see the full-view group).
+    clickFns[0]({ target: chips[2] });   // heat: matches card 1 only
+    tester.assert(cards[2].classList.contains('advice-hidden'),
+      'an emergency card from another category IS filtered now (the section is not exempt)');
+    tester.assert(!cards[1].classList.contains('advice-hidden'), 'and the card that carries the category stays');
 
     // A chip whose category matches no card (the catalogue can change under a
     // live panel) must unhide the note rather than leave an empty screen.
@@ -687,6 +700,32 @@ function dictTranslator(dict, locale) {
       'the hero counts the emergency items (1)');
     tester.assert(views.full.indexOf('Planned \u2022 Summer') >= 0,
       'the hero states the trip context with human labels');
+
+    // ── the hero's PINNED SOS action (user request: "we need a SOS button at
+    //    the hero banner (right side)") ──
+    // It has to live OUTSIDE the filtered list: the category pills can filter
+    // the emergency CARDS away (that is the fix for the dead-looking filter), so
+    // the emergency ACTION is pinned in the banner instead.
+    tester.assert(/<div class="af-hero-actions">/.test(views.full),
+      'the hero carries an actions row');
+    const heroSos = (views.full.match(/class="af-sos-btn af-sos-btn--hero" data-advice-sos/g) || []).length;
+    tester.assert(heroSos === 1, 'the hero holds exactly one SOS button (got ' + heroSos + ')');
+    tester.assert(views.full.indexOf('af-hero-actions') > views.full.indexOf('af-hero-body'),
+      'the SOS button sits on the RIGHT of the banner (the actions row follows the body)');
+    tester.assert((views.full.match(/data-advice-sos/g) || []).length === 1,
+      'the full view draws ONE SOS button \u2014 no duplicate bottom bar');
+    tester.assert(views.full.indexOf(dict.en['advice.panel.sos_button']) >= 0,
+      'the pinned button reads the dictionary\u2019s "' + dict.en['advice.panel.sos_button'] + '"');
+
+    // ── the tip list's own section header ──
+    // The tips used to run straight on from the emergency cards with nothing
+    // naming them (user report: "I don\u2019t see the tips").
+    tester.assert(/af-section-title--tips/.test(views.full) && /af-section-title--tips/.test(views.condensed),
+      'both views label the tip list with its own section header');
+    tester.assert(views.full.indexOf(dict.en['advice.panel.tipsSection']) >= 0,
+      'the tip section header reads the dictionary\u2019s "' + dict.en['advice.panel.tipsSection'] + '"');
+    tester.assert(/af-section-title">\ud83d\udea8/.test(views.full),
+      'the emergency section keeps its own header (the two sections are named apart)');
     tester.assert(/<img class="af-hero-ico-img" src="assets\/svg\/plugins\/travel%20tips\.svg"/.test(views.full),
       'the hero draws the plugin\u2019s brand SVG (the fallback when the shell catalogue has not published its seam)');
 
@@ -752,7 +791,7 @@ function dictTranslator(dict, locale) {
   }
 
   // ── 11. The search filter ────────────────────────────────────────────────
-  console.log('\nsearch: the full view\u2019s field filters both views, and never hides emergency advice');
+  console.log('\nsearch: the full view\u2019s field filters every card in both views');
   {
     const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
     const { win, listeners } = buildPanel({
@@ -780,7 +819,10 @@ function dictTranslator(dict, locale) {
       const cards = [
         fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain', 'data-advice-text': 'rain strategy pack a cover. cover the pack.' }, {}),
         fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat', 'data-advice-text': 'heat plan cool down. find shade.' }, {}),
-        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency', 'data-advice-text': 'sos protocol when self-rescue is not enough.' }, {})
+        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency', 'data-advice-text': 'sos protocol when self-rescue is not enough.' }, {}),
+        // A SECOND emergency card, and the one that DOES match the query below:
+        // the search has to reach into the emergency section, not exempt it.
+        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'cold', 'data-advice-text': 'hypothermia prevention find shade and stay dry below freezing.' }, {})
       ];
       const chips = [fakeNode('advice-full-category', { 'data-category': 'all' }, {}), fakeNode('advice-full-category', { 'data-category': 'rain' }, {})];
       const view = fakeNode('advice-view ' + label, {}, { chips, cards, empty: note, search: input });
@@ -804,8 +846,11 @@ function dictTranslator(dict, locale) {
     [['condensed', condensed], ['full', full]].forEach(([label, f]) => {
       tester.assert(f.cards[0].classList.contains('af-text-hidden'), label + ': a non-matching tip is hidden');
       tester.assert(!f.cards[1].classList.contains('af-text-hidden'), label + ': the matching tip stays visible');
-      tester.assert(!f.cards[2].classList.contains('af-text-hidden'), label + ': emergency advice is never text-filtered away');
-      tester.assert(f.note.hidden === true, label + ': the note stays hidden while a tip is visible');
+      tester.assert(f.cards[2].classList.contains('af-text-hidden'),
+        label + ': an emergency card the query does not match IS filtered (search covers the whole list)');
+      tester.assert(!f.cards[3].classList.contains('af-text-hidden'),
+        label + ': an emergency card that DOES match the query stays \u2014 the search reads the card, not its group');
+      tester.assert(f.note.hidden === true, label + ': the note stays hidden while a card is visible');
     });
 
     // The two hidden classes are independent: the category verdict survives.
@@ -834,8 +879,8 @@ function dictTranslator(dict, locale) {
     dispatch('zzz-no-such-advice');
     tester.assert(condensed.note.hidden === false && full.note.hidden === false,
       'a search matching nothing unhides the "nothing matches" note in BOTH views');
-    tester.assert(!condensed.cards[2].classList.contains('af-text-hidden'),
-      'emergency advice survives even a search that matches nothing');
+    tester.assert(condensed.cards.every((c) => c.classList.contains('af-text-hidden')),
+      'a search matching nothing hides every card \u2014 emergency included (the pinned hero SOS is the safety net)');
     tester.assert(clearBtn.hidden === false || condensed.view.querySelector('.af-search-clear') === null,
       'the clear button is visible while there is text (state read from the view\u2019s own button)');
 
@@ -858,9 +903,12 @@ function dictTranslator(dict, locale) {
     const remount = win.AdvicePanel.getContent({});
     tester.assert(/value="rain"/.test(remount), 'a re-render repaints the field with the query the user typed');
     const remountViews = viewsOf(remount);
-    tester.assert((remountViews.full.match(/af-text-hidden/g) || []).length === 1,
+    // Two of the three fixture cards do not contain "rain" — the heat tip and
+    // the emergency card (the search filters the whole list now, so the
+    // emergency card is counted rather than exempted).
+    tester.assert((remountViews.full.match(/af-text-hidden/g) || []).length === 2,
       'and paints the same verdict into the full view');
-    tester.assert((remountViews.condensed.match(/af-text-hidden/g) || []).length === 1,
+    tester.assert((remountViews.condensed.match(/af-text-hidden/g) || []).length === 2,
       'and into the condensed view');
 
     // A fresh mount of the same panel must not resurrect the query.

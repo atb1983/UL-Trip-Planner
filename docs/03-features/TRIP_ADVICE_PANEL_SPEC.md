@@ -92,6 +92,9 @@ This proposal adds two related things:
   - by urgency/priority
   - search/select quick links for common problems
 - Should make the most relevant advice easy to reach quickly on a small screen.
+- **The filter filters the WHOLE list (implemented 2026-10).** The category pills and the search field apply to every card, the emergency section included: a card is kept when the selected category is `All` or is the card's own category, and the text filter reads each card's own haystack. The emergency section used to be exempt (it stayed in view whatever the pills said), so nine of the panel's ~23 cards never moved and choosing a category barely changed the screen — the user reported the filters as broken.
+- **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-advice-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
+- **Both sections are named.** `💡 Tips` (`advice.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
 
 ---
 
@@ -159,7 +162,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 ## 8. Suggested UX
 
 ### 8.1 Sidebar quick access
-- A rail tab labeled "Trip Advice".
+- A rail tab labeled "Travel Helper" (renamed from "Trip Advice"; ES *Ayuda en viaje*).
 - On open, show:
   - Quick "What am I dealing with today?" top section (condition-aware tips).
   - Fast jumps to common issues (injury, blister, heat, cold, storm, water, animal issue, lost).
@@ -167,10 +170,11 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ### 8.2 Full panel
 - Header with context summary.
-- Filter chips / search.
+- Filter chips / search (they filter the whole list — see §5.4).
+- Hero banner carrying the counts, the trip context and the pinned SOS button (right side).
 - Two views:
-  - **Tips view:** short condition-aware guidance.
-  - **Emergency/issue view:** problem selector + detailed steps + escalation.
+  - **Tips view:** short condition-aware guidance, under its own `💡 Tips` section header.
+  - **Emergency/issue view:** problem selector + detailed steps + escalation, under `🚨 Emergency` or under the category its card carries.
 
 ### 8.3 SOS linkage
 - Where a situation may justify SOS, the panel should:
@@ -280,6 +284,7 @@ The following gaps were identified and completed during v1 implementation:
 | 9 | `TripAdviceCatalog.mjs` ESM module | `src/services/TripAdviceCatalog.mjs` | ✅ Done |
 | 10 | `AdvicePanel.mjs` classic-include panel | `src/panels/AdvicePanel.mjs` | ✅ Done |
 | 11 | Condensed + full sheet (hero banner, filter bar, search) | `src/panels/AdvicePanel.mjs`, `src/panels/AdvicePanel.css` | ✅ Done |
+| 13 | Filters cover the whole list, `💡 Tips` section header, pinned hero SOS button, legible card type scale | `src/panels/AdvicePanel.mjs`, `src/panels/AdvicePanel.css` | ✅ Done |
 | 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
