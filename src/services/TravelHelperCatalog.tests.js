@@ -1,5 +1,6 @@
 /**
- * TravelHelperCatalog.tests.js — the advice CONTEXT's trip recognition.
+ * TravelHelperCatalog.tests.js — the advice CONTEXT's trip recognition, plus the
+ * RECORD contract (covers / tags / coverage of the gear closet).
  *
  * User report behind these assertions: the Trip Advice panel's header read
  * "No active trip — general advice only" over a trip the user was actively
@@ -41,6 +42,9 @@ class Tester {
 
 const ROOT = path.join(__dirname, '..', '..');
 const CATALOG_SRC = fs.readFileSync(path.join(__dirname, 'TravelHelperCatalog.mjs'), 'utf8');
+// The coverage oracle: the REAL gear taxonomy, so "every closet subcategory is
+// covered" is measured against the closet's own list of subs and not a copy.
+const TAX_SRC = fs.readFileSync(path.join(__dirname, 'GearTaxonomy.mjs'), 'utf8');
 const TIPS_SRC = fs.readFileSync(path.join(ROOT, 'src', 'views', 'widgets', 'tipsData.mjs'), 'utf8');
 
 /** Drop the ESM keywords so the module can be evaluated as the classic script
@@ -200,6 +204,161 @@ function tipsCtx(opts) {
       t.assert(advice === tips,
         f.label + ': advice context hasTrip=' + advice + ' matches tips context hasTrip=' + tips);
     });
+  }
+
+  // ── 6. The record contract ──────────────────────────────────────────────
+  // The catalogue is DATA the panel, the widget and the issue chips all read,
+  // so its shape is a contract and not a style choice. These assertions are the
+  // gate behind spec §14's promise ("advice reaches the whole pack"): the
+  // `covers` token each record carries is checked against the REAL taxonomy, so
+  // a subcategory can never be silently uncovered while the copy claims
+  // otherwise.
+  console.log('\nrecord contract: shape, tags from the vocabulary, every closet sub covered');
+  {
+    const cat = adviceCtx({ draft: DRAFT, phase: 'pre-deploy' }).api;
+    const items = cat.HELPER_ITEMS;
+    const tags = cat.HELPER_TAGS;
+    const issues = cat.HELPER_ISSUES;
+    t.assert(Array.isArray(items) && items.length >= 77,
+      'precondition: the catalogue publishes its records (got ' + (items ? items.length : 0) + ')');
+    t.assert(Array.isArray(tags) && tags.length > 0, 'precondition: the tag vocabulary is published');
+    t.assert(Array.isArray(issues) && issues.length > 0, 'precondition: the issue chips are published');
+
+    // Unique ids.
+    const seenIds = {};
+    const dupeIds = [];
+    items.forEach((r) => { if (seenIds[r.id]) dupeIds.push(r.id); seenIds[r.id] = 1; });
+    t.assert(dupeIds.length === 0, 'record ids are unique (duplicates: ' + (dupeIds.join(', ') || 'none') + ')');
+
+    // Shape: every text field is an { en, es } pair, both non-empty.
+    const shapeBad = [];
+    const pairBad = [];
+    items.forEach((r) => {
+      if (!r.id || !r.category) shapeBad.push(r.id || '(no id)');
+      if (!Array.isArray(r.steps)) shapeBad.push(r.id + ' steps');
+      if (!r.escalate || typeof r.escalate.sos !== 'boolean') shapeBad.push(r.id + ' escalate.sos');
+      if (!r.escalate || !r.escalate.note) shapeBad.push(r.id + ' escalate.note');
+      if (!r.emoji || r.emoji.indexOf('\uFFFD') >= 0) shapeBad.push(r.id + ' emoji');
+      if (!r.covers || !r.covers.length) shapeBad.push(r.id + ' covers');
+      if (!Array.isArray(r.tags)) shapeBad.push(r.id + ' tags');
+      [['title', r.title], ['summary', r.summary]]
+        .concat(r.steps.map((s, i) => ['steps[' + i + ']', s]))
+        .forEach(([label, pair]) => {
+          if (!pair || !pair.en || !pair.es) pairBad.push(r.id + ' ' + label);
+        });
+      // The escalation note may be EMPTY (both locales) — 53 records ship that
+      // way because nothing renders the note today. What must never happen is a
+      // HALF-translated one: a note that exists in English only.
+      const note = r.escalate && r.escalate.note;
+      if (!note || typeof note.en !== 'string' || typeof note.es !== 'string') pairBad.push(r.id + ' escalate.note');
+      else if (!!note.en !== !!note.es) pairBad.push(r.id + ' escalate.note (one locale only)');
+    });
+    t.assert(shapeBad.length === 0, 'every record carries id/category/steps/escalate/emoji/covers/tags (bad: ' + (shapeBad.join(', ') || 'none') + ')');
+    t.assert(pairBad.length === 0,
+      'every user-facing string is an EN + ES pair, neither empty (bad: ' + (pairBad.slice(0, 5).join(', ') || 'none') + ')');
+
+    // Tags come from the frozen vocabulary — a typo'd tag is a record the chip
+    // row can never reach, which looks exactly like "no advice for that".
+    const badTags = [];
+    items.forEach((r) => (r.tags || []).forEach((tag) => { if (tags.indexOf(tag) < 0) badTags.push(r.id + ' -> ' + tag); }));
+    t.assert(badTags.length === 0, 'every tag is in the vocabulary (bad: ' + (badTags.join(', ') || 'none') + ')');
+
+    // Covers resolve in the REAL taxonomy and every sub is covered twice.
+    const subKeys = [];
+    const taxSandbox = { console: { log() {}, warn() {}, error() {} }, Object, Array, Math, String, Number, JSON, isNaN };
+    vm.createContext(taxSandbox);
+    vm.runInContext(stripEsm(TAX_SRC) + '\nglobalThis.__tax = GearTaxonomy;', taxSandbox, { filename: 'GearTaxonomy.mjs' });
+    const tax = taxSandbox.__tax;
+    t.assert(!!tax && !!tax.CATEGORIES, 'precondition: the gear taxonomy loads for the coverage check');
+    Object.keys(tax.CATEGORIES).forEach((c) => {
+      (tax.CATEGORIES[c].subs || []).forEach((s) => subKeys.push(c + '>' + s));
+    });
+    t.assert(subKeys.length === 34, 'the taxonomy publishes its 34 subs (got ' + subKeys.length + ')');
+
+    const coverage = {};
+    subKeys.forEach((k) => { coverage[k] = 0; });
+    const unknownCovers = [];
+    items.forEach((r) => (r.covers || []).forEach((tok) => {
+      if (coverage[tok] === undefined) unknownCovers.push(r.id + ' -> ' + tok);
+      else coverage[tok]++;
+    }));
+    t.assert(unknownCovers.length === 0,
+      'every covers token is a real `Category>Sub` (unknown: ' + (unknownCovers.join(', ') || 'none') + ')');
+    const thin = subKeys.filter((k) => coverage[k] < 2);
+    t.assert(thin.length === 0,
+      'every closet subcategory is covered by at least TWO records (thin: ' + (thin.map((k) => k + '=' + coverage[k]).join(', ') || 'none') + ')');
+
+    // Every chip must reach something, or pressing it shows an empty panel.
+    const deadChips = issues.filter((i) => !items.some((r) => cat.helperAdviceMatchesIssue(r, i.id)));
+    t.assert(deadChips.length === 0,
+      'every issue chip matches at least one record (dead: ' + (deadChips.map((i) => i.id).join(', ') || 'none') + ')');
+    // And the urgency toggle must have something to show.
+    t.assert(items.some((r) => cat.helperAdviceIsUrgent(r)),
+      'the urgency toggle has at least one record that asks for the SOS flow');
+
+    // `applies` keys are the ones the engine implements — declared as data next
+    // to the engine, and each one PROVEN below to be read by a branch.
+    const supported = cat.HELPER_APPLIES_KEYS;
+    t.assert(Array.isArray(supported) && supported.length >= 10,
+      'the engine declares its predicate keys (got ' + (supported ? supported.length : 0) + ')');
+    const badKeys = [];
+    items.forEach((r) => Object.keys(r.applies || {}).forEach((k) => { if (supported.indexOf(k) < 0) badKeys.push(r.id + ' -> ' + k); }));
+    t.assert(badKeys.length === 0,
+      'no record carries an unsupported applies key (bad: ' + (badKeys.join(', ') || 'none') + ')');
+
+    // One probe per declared key: the passing context must keep the record and
+    // the failing one must drop it. A key with no branch fails BOTH halves, so
+    // "silently ignored config" cannot come back.
+    const PROBES = [
+      { key: 'rain', value: true, pass: { rain: true }, fail: { rain: false } },
+      { key: 'wind', value: true, pass: { wind: true }, fail: { wind: false } },
+      { key: 'cold', value: 5, pass: { cold: 0 }, fail: { cold: 20 } },
+      { key: 'heat', value: 25, pass: { heat: 30 }, fail: { heat: 10 } },
+      { key: 'overnight', value: true, pass: { overnight: true }, fail: { overnight: false } },
+      // The REAL context form: the label the Trip Designer stores, lower-cased
+      // whole. `['hike']` against 'hiking 🏔️' is the case that was dead before
+      // the activity table (the string does not contain 'hike').
+      { key: 'activity', value: ['hike'], pass: { activity: 'hiking 🏔️' }, fail: { activity: 'biking 🚵' } },
+      { key: 'storm', value: true, pass: { storm: true }, fail: { storm: false } },
+      { key: 'phase', value: 'active', pass: { phase: 'active' }, fail: { phase: 'pre-deploy' } },
+      { key: 'dogComing', value: true, pass: { dogComing: true }, fail: { dogComing: false } },
+      { key: 'days', value: 2, pass: { durationDays: 5 }, fail: { durationDays: 1 } }
+    ];
+    PROBES.forEach((p) => {
+      const rec = { applies: {} };
+      rec.applies[p.key] = p.value;
+      t.assert(cat.helperAdviceApplies(rec, p.pass) === true,
+        'applies.' + p.key + ' keeps a record when the context satisfies it');
+      t.assert(cat.helperAdviceApplies(rec, p.fail) === false,
+        'applies.' + p.key + ' DROPS a record when the context does not (the key is really read)');
+    });
+    t.assert(PROBES.length === supported.length,
+      'every declared predicate key has a probe (' + PROBES.length + ' of ' + supported.length + ')');
+
+    // A record with no `applies` at all is "always relevant", which is what the
+    // many `applies: {}` records mean — not a filter that never fires.
+    t.assert(cat.helperAdviceApplies({ applies: {} }, {}) === true,
+      'an empty applies object means always relevant');
+
+    // The activity vocabulary, spelled out: the seven records that declare
+    // ['hike'] must fire on the label the app actually stores.
+    t.assert(cat.helperActivityMatches(['hike'], 'Hiking 🏔️') === true,
+      "'Hiking 🏔️' satisfies a record declaring ['hike'] (the case that was dead)");
+    t.assert(cat.helperActivityMatches(['hike'], 'hiking') === true, 'the bare gerund matches too');
+    t.assert(cat.helperActivityMatches(['hike'], 'biking 🚵') === false, 'and a different sport does not');
+    t.assert(cat.helperActivityMatches(['hike'], '') === false, 'no activity at all matches nothing');
+    t.assert(cat.helperActivityMatches(['hike'], ['hiking']) === true, 'an ARRAY of labels is accepted');
+    t.assert(cat.helperActivityMatches([], 'anything') === true, 'an empty record list means no filter');
+    t.assert(cat.helperActivityMatches(['paraglide'], 'paragliding') === true,
+      'a word the table does not know still matches by literal substring');
+    const hikeRecords = items.filter((r) => (r.applies && r.applies.activity || []).indexOf('hike') >= 0);
+    t.assert(hikeRecords.length > 0 && hikeRecords.every((r) => cat.helperAdviceApplies(r, { activity: 'hiking 🏔️' })),
+      'every hike record fires for a hiking trip (' + hikeRecords.length + ')');
+
+    // The catalogue is offline by construction, declared ONCE.
+    t.assert(cat.offline === true, 'the catalogue declares itself offline (spec §6.1)');
+    t.assert(items.every((r) => r.warnings === undefined),
+      'no record carries the retired `warnings` field (nothing renders a per-record caveat)');
   }
 
   const ok = t.report();

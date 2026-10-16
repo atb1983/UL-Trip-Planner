@@ -36,9 +36,30 @@
  *              Heaviest" rows and its CTA, never its table.
  *   FULL       the expanded sheet: a plugin-tinted hero banner carrying the
  *              counts, the trip context and the PINNED SOS BUTTON (right side),
- *              a filter bar (search field + category pills), the emergency
- *              section, and EVERY card with its numbered steps under its own
- *              section header. This is where the reading happens.
+ *              a filter bar (search field, category pills, the crossing ISSUE
+ *              chips and the urgency toggle), the emergency section, and EVERY
+ *              card with its numbered steps under its own section header. This
+ *              is where the reading happens.
+ *
+ * FOUR FILTERS, ONE LIST. Category, search, issue chip and urgency each keep
+ * their own verdict (four hidden classes: .tvh-hidden, .tvh-text-hidden,
+ * .tvh-issue-hidden, .tvh-urgent-hidden) so no filter overwrites another's
+ * decision, and the controls are painted from the same state that filters the
+ * cards (a row that does not paint its selection reads as dead — the defect the
+ * category pills already fixed once).
+ *
+ * The ISSUE CHIPS and the urgency toggle come from the CATALOGUE, not from a
+ * list here: `HELPER_ISSUES` (id + emoji + tags) sits next to the records whose
+ * tags it matches, and the panel resolves the label `travelHelper.issue.<id>`
+ * and asks `helperAdviceMatchesIssue` / `helperAdviceIsUrgent` for the verdict,
+ * falling back to the card's own `data-tvh-tags` when the catalogue is absent.
+ * An unknown chip id matches NOTHING rather than everything, a chip that could
+ * not reach a record is not drawn, and a selection the current list cannot
+ * satisfy is RELEASED (`_normalizedIssue` / `_normalizedUrgency`) instead of
+ * hiding the panel behind a state no visible control explains. The issue row is
+ * rendered in the full sheet's filter bar and the widget embed; the condensed
+ * digest keeps its category pills, but the STATE still filters its list, because
+ * the digest repaints from the same records.
  *
  * NO ESCALATION BLOCK ON THE CARDS (user decision 2026-10). Each emergency card
  * printed "Escalation: SOS available" plus its own trigger sentence — nine
@@ -214,14 +235,20 @@
     return parts;
   }
 
+  /** The condensed context line. A trip the forecast has no facts for says so in
+   *  FULL (spec §10b #5): "(no live forecast)" named the missing input but not
+   *  the consequence, so the reader could not tell whether the advice below was
+   *  wrong or merely general. The compact `noWeather` string still names the
+   *  missing input where there is no room for a sentence — the full hero's stat
+   *  chip (`_contextStat`), which cannot carry a second line. */
   function _renderContextSummary(ctx) {
     if (!ctx || !ctx.hasTrip) return _esc(_t('travelHelper.panel.noTrip', 'No active trip — general advice only'));
     var parts = _contextParts(ctx);
-    var hasWeather = typeof ctx.tempC === 'number' || ctx.season;
-    var weatherNote = hasWeather
+    var hasConditions = typeof ctx.tempC === 'number' || ctx.season;
+    var conditionsNote = hasConditions
       ? ''
-      : _t('travelHelper.panel.noWeather', '(no live forecast)');
-    return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + _esc(weatherNote) + '</em>' : '');
+      : _t('travelHelper.panel.noLiveConditions', 'No live conditions available — showing general advice for this trip shape');
+    return _esc(parts.join(' • ')) + (conditionsNote ? '<br><em>' + _esc(conditionsNote) + '</em>' : '');
   }
 
   /** The same trip facts as plain text, for the full hero's stat row — a stat
@@ -246,6 +273,120 @@
       ' data-category="' + _esc(cat) + '"' +
       ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
       _esc(label) + '</button>';
+  }
+
+  // ── Issue chips + urgency toggle (spec §15.2) ────────────────────────────
+  // The catalogue owns the vocabulary (`HELPER_ISSUES`: id + emoji + tags) and
+  // the predicate that reads it; this file owns the buttons and their labels.
+  // That split is deliberate: a chip's tags must be the ones the records carry,
+  // and a second copy here is the one place they could silently drift.
+
+  /** An issue chip's tag set from the catalogue's vocabulary. `null` means "no
+   *  filter" (no chip selected); an EMPTY array means the id is unknown, which
+   *  matches nothing — fail closed, exactly like the catalogue predicate, so a
+   *  drifted id shows an empty list the test catches rather than the whole
+   *  catalogue under a chip that lies about what it selected. */
+  function _issueTags(issueId) {
+    if (!issueId) return null;
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    var issues = (cat && cat.HELPER_ISSUES) || [];
+    for (var i = 0; i < issues.length; i++) {
+      if (issues[i] && issues[i].id === issueId) return issues[i].tags || [];
+    }
+    return [];
+  }
+
+  /** Does a record survive the selected issue chip? Read through the catalogue's
+   *  own predicate when it is published (ONE rule), with the tag intersection as
+   *  the fallback for a host that ships the cards without the catalogue. */
+  function _recordMatchesIssueId(rec, issueId) {
+    if (!issueId) return true;
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    if (cat && typeof cat.helperAdviceMatchesIssue === 'function') return !!cat.helperAdviceMatchesIssue(rec, issueId);
+    var want = _issueTags(issueId) || [];
+    var have = (rec && rec.tags) || [];
+    for (var i = 0; i < have.length; i++) if (want.indexOf(have[i]) >= 0) return true;
+    return false;
+  }
+
+  function _recordMatchesIssue(rec) { return _recordMatchesIssueId(rec, _activeIssue); }
+
+  /** The same decision for a card already in the DOM, from the `data-tvh-tags`
+   *  attribute the render wrote. */
+  function _tagsMatchAttr(tagsAttr, issueId) {
+    if (!issueId) return true;
+    var want = _issueTags(issueId);
+    if (!want) return true;
+    if (!want.length) return false;
+    var have = String(tagsAttr == null ? '' : tagsAttr).split(' ');
+    for (var i = 0; i < have.length; i++) if (have[i] && want.indexOf(have[i]) >= 0) return true;
+    return false;
+  }
+
+  /** Urgent = the SOS claim the escalation chain already trusts, NOT a second
+   *  reading of `priority` (which stays a ranking). */
+  function _recordIsUrgent(rec) {
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    if (cat && typeof cat.helperAdviceIsUrgent === 'function') return !!cat.helperAdviceIsUrgent(rec);
+    return !!(rec && rec.escalate && rec.escalate.sos === true);
+  }
+
+  function _allRecords(data) {
+    return ((data && data.tips) || []).concat((data && data.emergency) || []);
+  }
+
+  /** The chips that can actually reach something, in the catalogue's order.
+   *  A chip whose selection would empty the panel is not drawn: the issue row
+   *  narrows, it does not lead to a dead end (the catalogue test guarantees each
+   *  chip matches at least one record in the whole catalogue; this is the same
+   *  rule applied to the list on screen). */
+  function _renderIssueChips(data, activeIssue) {
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    var issues = (cat && cat.HELPER_ISSUES) || [];
+    if (!issues.length) return '';
+    var records = _allRecords(data);
+    var html = '';
+    for (var i = 0; i < issues.length; i++) {
+      var issue = issues[i];
+      if (!issue || !issue.id) continue;
+      var reaches = false;
+      for (var r = 0; r < records.length; r++) {
+        if (_recordMatchesIssueId(records[r], issue.id)) { reaches = true; break; }
+      }
+      if (!reaches) continue;
+      var isActive = activeIssue === issue.id;
+      html += '<button type="button" class="tvh-issue' + (isActive ? ' active' : '') + '"' +
+        ' data-tvh-issue="' + _esc(issue.id) + '"' +
+        ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
+        '<span class="tvh-issue-emoji" aria-hidden="true">' + _emojiGlyph(issue.emoji) + '</span>' +
+        _esc(_t('travelHelper.issue.' + issue.id, issue.id)) +
+      '</button>';
+    }
+    if (!html) return '';
+    return '<div class="tvh-issues" role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.issues', 'Issues')) + '">' + html + '</div>';
+  }
+
+  /** The urgency toggle. Drawn only when the trip's list actually holds an
+   *  urgent record — a toggle that can only ever show an empty panel is a dead
+   *  end, not a filter. */
+  function _renderUrgencyToggle(data, urgentOnly) {
+    var records = _allRecords(data);
+    var hasUrgent = false;
+    for (var i = 0; i < records.length; i++) {
+      if (_recordIsUrgent(records[i])) { hasUrgent = true; break; }
+    }
+    if (!hasUrgent) return '';
+    var on = !!urgentOnly;
+    return '<div class="tvh-urgency">' +
+      '<button type="button" class="tvh-urgent' + (on ? ' active' : '') + '"' +
+        ' data-tvh-urgent-only="1"' +
+        ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+        ' title="' + _esc(_t('travelHelper.panel.urgentHelp', 'Advice that calls emergency services')) + '">' +
+        '<span class="tvh-urgent-emoji" aria-hidden="true">🚨</span>' +
+        _esc(_t('travelHelper.panel.urgentOnly', 'Urgent only')) +
+      '</button>' +
+    '</div>';
   }
 
   function _renderCategoryChips(categories, activeCat) {
@@ -355,12 +496,21 @@
     var actionHtml = rec.kit ? _kitActionHtml(rec) : '';
     var cardCat = rec.category || group || 'tips';
     var textHidden = !_matchesQuery(rec);
+    // The issue chip and the urgency toggle are decided HERE, at render, from
+    // the record itself — so the digest's repaint (which re-runs this builder)
+    // is filtered by the same rule as the DOM toggle path below.
+    var issueHidden = !_recordMatchesIssue(rec);
+    var urgentHidden = _urgentOnly && !_recordIsUrgent(rec);
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
       (_cardHidden(activeCat, cardCat) ? ' tvh-hidden' : '') +
-      (textHidden ? ' tvh-text-hidden' : '') + '"' +
+      (textHidden ? ' tvh-text-hidden' : '') +
+      (issueHidden ? ' ' + _ISSUE_HIDDEN_CLASS : '') +
+      (urgentHidden ? ' ' + _URGENT_HIDDEN_CLASS : '') + '"' +
       ' data-tvh-id="' + _esc(rec.id || '') + '"' +
       ' data-tvh-group="' + _esc(group || 'tips') + '"' +
       ' data-category="' + _esc(cardCat) + '"' +
+      ' data-tvh-tags="' + _esc((rec.tags || []).join(' ')) + '"' +
+      (_recordIsUrgent(rec) ? ' data-tvh-urgent="1"' : '') +
       ' data-tvh-text="' + _esc(_searchHaystack(rec)) + '">' +
       '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>' +
       '<div class="tvh-body">' +
@@ -534,6 +684,12 @@
   // ── Main render ─────────────────────────────────────────────────────────
 
   var _activeCategory = 'all';
+  // The crossing ISSUE chip (spec §15.2) and the urgency toggle: two more
+  // filters on the SAME list, composed WITH the category and the search rather
+  // than replacing them. Default '' / false means "no narrowing", so the panel
+  // never opens on a filter the user did not choose.
+  var _activeIssue = '';
+  var _urgentOnly = false;
   // The raw text the user typed (the value attribute is repainted from this on
   // every render) plus its normalised form, which is what the cards compare
   // against. Kept as state, not read back from the DOM: mount()/refresh()
@@ -825,6 +981,11 @@
         ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
     html += _renderChips(_categoriesIn(data), cat);
+    // The crossing issues and the urgency toggle sit under the category pills:
+    // same list, narrower question. Both are rendered from the catalogue's own
+    // vocabulary and both compose with everything above them.
+    html += _renderIssueChips(data, _activeIssue);
+    html += _renderUrgencyToggle(data, _urgentOnly);
     html += '</div>';
     return html;
   }
@@ -856,6 +1017,31 @@
     return cat;
   }
 
+  /** The issue chip and the urgency toggle follow the same rule as the category
+   *  pill above: a selection the CURRENT list cannot satisfy is released rather
+   *  than left sticking. Without this, a chip picked for one trip would keep
+   *  hiding every card of the next one, with no visible chip pressed to explain
+   *  why — the panel would look empty and broken instead of unfiltered. */
+  function _normalizedIssue(data) {
+    if (!_activeIssue) return _activeIssue;
+    var records = _allRecords(data);
+    for (var i = 0; i < records.length; i++) {
+      if (_recordMatchesIssueId(records[i], _activeIssue)) return _activeIssue;
+    }
+    _activeIssue = '';
+    return _activeIssue;
+  }
+
+  function _normalizedUrgency(data) {
+    if (!_urgentOnly) return false;
+    var records = _allRecords(data);
+    for (var i = 0; i < records.length; i++) {
+      if (_recordIsUrgent(records[i])) return true;
+    }
+    _urgentOnly = false;
+    return false;
+  }
+
   // ── The body: both views under ONE root ────────────────────────────────
   // `.tvh-wrap` stays the panel's single root: the delegated handler
   // resolves a clicked node to it (`_findRoot`) and the filter repaints every
@@ -866,6 +1052,8 @@
     // Re-read the locale once per render so a locale flip between mounts is
     // honoured, without paying a localStorage read per resolved string.
     _localeCache = null;
+    _normalizedIssue(data);
+    _normalizedUrgency(data);
     var cat = _normalizedCat(data);
     // Remember the records these views were built from, so the digest can
     // repaint its capped list on a filter change without a second read of the
@@ -889,6 +1077,8 @@
   function _renderAdviceList(data) {
     // Same reason as _renderPanel: the locale is re-read once per render.
     _localeCache = null;
+    _normalizedIssue(data);
+    _normalizedUrgency(data);
     var cat = _normalizedCat(data);
     _lastData = data;
     return '<div class="tvh-wrap tvh-embed">' +
@@ -997,8 +1187,17 @@
   // node nobody was looking at — plus no chip was ever marked selected, which is
   // why the row read as dead even when the filter ran.
 
+  // Four independent hidden classes: a card can be excluded by the category,
+  // the text, the issue chip or the urgency toggle, and each filter leaves the
+  // other three verdicts untouched (see _refreshView).
   var _HIDDEN_CLASS = 'tvh-hidden';
   var _TEXT_HIDDEN_CLASS = 'tvh-text-hidden';
+  var _ISSUE_HIDDEN_CLASS = 'tvh-issue-hidden';
+  var _URGENT_HIDDEN_CLASS = 'tvh-urgent-hidden';
+  // Declared HERE, with the class names it lists: it is read by _toggleClass,
+  // and a copy declared next to the chip renderers (earlier in this IIFE) would
+  // be built before these vars were assigned — an array of four `undefined`s.
+  var _HIDDEN_CLASSES = [_HIDDEN_CLASS, _TEXT_HIDDEN_CLASS, _ISSUE_HIDDEN_CLASS, _URGENT_HIDDEN_CLASS];
   var _docWired = false;
 
   /** getAttribute that tolerates a host element without one (mock DOMs). */
@@ -1012,7 +1211,7 @@
     if (el.classList && typeof el.classList.toggle === 'function') {
       el.classList.toggle(name, !!on);
     } else if (el.style) {
-      el.style.display = (name === _HIDDEN_CLASS && on) ? 'none' : (el.style.display || '');
+      el.style.display = (_HIDDEN_CLASSES.indexOf(name) >= 0 && on) ? 'none' : (el.style.display || '');
     }
   }
 
@@ -1064,6 +1263,25 @@
       }
     }
 
+    // The issue chips and the urgency toggle paint their own selection the same
+    // way the category pills do — the state is on the button, not only in the
+    // list, or the row reads as dead (the defect the pills already fixed once).
+    var issues = view.querySelectorAll('.tvh-issue');
+    for (var q = 0; q < issues.length; q++) {
+      var issueOn = _attr(issues[q], 'data-tvh-issue') === _activeIssue;
+      _toggleClass(issues[q], 'active', issueOn);
+      if (typeof issues[q].setAttribute === 'function') {
+        issues[q].setAttribute('aria-pressed', issueOn ? 'true' : 'false');
+      }
+    }
+    var urgent = view.querySelectorAll('.tvh-urgent');
+    for (var u = 0; u < urgent.length; u++) {
+      _toggleClass(urgent[u], 'active', !!_urgentOnly);
+      if (typeof urgent[u].setAttribute === 'function') {
+        urgent[u].setAttribute('aria-pressed', _urgentOnly ? 'true' : 'false');
+      }
+    }
+
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
     // section, so when the filter selects a card the digest is not holding,
@@ -1085,9 +1303,13 @@
       var hay = String(_attr(cards[i], 'data-tvh-text') || '');
       var q = _searchNorm();
       var textHidden = !!q && hay.indexOf(q) < 0;
+      var issueHidden = !_tagsMatchAttr(_attr(cards[i], 'data-tvh-tags'), _activeIssue);
+      var urgentHidden = !!_urgentOnly && _attr(cards[i], 'data-tvh-urgent') === null;
       _toggleClass(cards[i], _HIDDEN_CLASS, catHidden);
       _toggleClass(cards[i], _TEXT_HIDDEN_CLASS, textHidden);
-      if (!catHidden && !textHidden) visibleCards++;
+      _toggleClass(cards[i], _ISSUE_HIDDEN_CLASS, issueHidden);
+      _toggleClass(cards[i], _URGENT_HIDDEN_CLASS, urgentHidden);
+      if (!catHidden && !textHidden && !issueHidden && !urgentHidden) visibleCards++;
     }
 
     var empty = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-empty') : null;
@@ -1114,6 +1336,21 @@
 
   function _applyTextFilter(root, query) {
     _searchRaw = query == null ? '' : String(query);
+    return _refreshAll(root);
+  }
+
+  /** Press the given issue chip, or release it when it is already the selection
+   *  (the same toggle shape the shell's filter chips use). '' clears the row. */
+  function _applyIssueFilter(root, issueId) {
+    var next = issueId == null ? '' : String(issueId);
+    _activeIssue = (_activeIssue === next) ? '' : next;
+    if (!root) return false;
+    return _refreshAll(root);
+  }
+
+  function _applyUrgencyFilter(root) {
+    _urgentOnly = !_urgentOnly;
+    if (!root) return false;
     return _refreshAll(root);
   }
 
@@ -1156,6 +1393,23 @@
         // Hand focus back to the field the button just emptied (the button
         // itself may be hidden by the same click).
         try { if (input && typeof input.focus === 'function') input.focus(); } catch (_) {}
+        return;
+      }
+
+      var issueId = _attr(el, 'data-tvh-issue');
+      if (issueId !== null && String(el.className == null ? '' : el.className).indexOf('tvh-issue') >= 0) {
+        var issueRoot = _findRoot(el);
+        // No rendered root: remember the choice rather than pretending to
+        // repaint something (same rule as the category pill below).
+        if (issueRoot) _applyIssueFilter(issueRoot, issueId);
+        else _activeIssue = (_activeIssue === issueId) ? '' : issueId;
+        return;
+      }
+
+      if (_attr(el, 'data-tvh-urgent-only') !== null && String(el.className == null ? '' : el.className).indexOf('tvh-urgent') >= 0) {
+        var urgentRoot = _findRoot(el);
+        if (urgentRoot) _applyUrgencyFilter(urgentRoot);
+        else _urgentOnly = !_urgentOnly;
         return;
       }
 

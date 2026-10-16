@@ -147,6 +147,10 @@ function fakeNode(className, attrs, kids) {
     querySelectorAll: (sel) => {
       if (sel.indexOf('tvh-view') >= 0) return children.views || [];
       if (sel.indexOf('tvh-category') >= 0) return children.chips || [];
+      // The crossing issue chips and the urgency toggle (group 17): the filter
+      // repaints their selection exactly as it repaints the category pills.
+      if (sel.indexOf('tvh-issue') >= 0) return children.issueChips || [];
+      if (sel.indexOf('tvh-urgent') >= 0) return children.urgent ? [children.urgent] : [];
       if (sel.indexOf('tvh-card') >= 0) return children.cards || [];
       return [];
     }
@@ -293,6 +297,17 @@ function dictTranslator(dict, locale) {
     const items = catSandbox.window.TravelHelperCatalog && catSandbox.window.TravelHelperCatalog.HELPER_ITEMS;
     tester.assert(Array.isArray(items) && items.length > 0, 'precondition: real catalogue exposes its items');
 
+    // Every issue chip the catalogue publishes needs BOTH labels — the chip
+    // row is rendered from that list, so a chip added without a translation
+    // would print its id ('firstAid') in the panel.
+    const issues = (catSandbox.window.TravelHelperCatalog && catSandbox.window.TravelHelperCatalog.HELPER_ISSUES) || [];
+    tester.assert(issues.length > 0, 'precondition: the catalogue publishes its issue chips');
+    issues.forEach((issue) => {
+      const key = 'travelHelper.issue.' + issue.id;
+      tester.assert(!!dict.en[key] && !!dict.es[key],
+        'EN + ES label for issue chip "' + issue.id + '" (' + key + ')');
+    });
+
     const categories = [];
     (items || []).forEach((item) => {
       if (item.category && categories.indexOf(item.category) < 0) categories.push(item.category);
@@ -311,6 +326,10 @@ function dictTranslator(dict, locale) {
       'travelHelper.panel.subtitle',
       'travelHelper.panel.noTrip',
       'travelHelper.panel.noWeather',
+      // The trip WITH conditions we have no facts for: the condensed line
+      // degrades to the sentence (the compact key above only serves the hero
+      // stat chip, which has no room for a second line).
+      'travelHelper.panel.noLiveConditions',
       'travelHelper.panel.emergency',
       // The tip list's own section header, beside the emergency block's.
       'travelHelper.panel.tipsSection',
@@ -351,7 +370,22 @@ function dictTranslator(dict, locale) {
       'travelHelper.ctx.season.summer',
       'travelHelper.ctx.season.fall',
       'travelHelper.ctx.season.winter',
-      'travelHelper.category.all'
+      'travelHelper.category.all',
+      // The crossing issue chips (ids are the CATALOGUE's — `HELPER_ISSUES`),
+      // their row's own accessible name, and the urgency toggle plus the title
+      // that says what "urgent" means here.
+      'travelHelper.panel.issues',
+      'travelHelper.issue.backpack',
+      'travelHelper.issue.shelter',
+      'travelHelper.issue.fire',
+      'travelHelper.issue.dog',
+      'travelHelper.issue.firstAid',
+      'travelHelper.issue.nav',
+      'travelHelper.issue.rain',
+      'travelHelper.issue.cold',
+      'travelHelper.issue.water',
+      'travelHelper.panel.urgentOnly',
+      'travelHelper.panel.urgentHelp'
     ];
     PANEL_KEYS.forEach((key) => {
       tester.assert(!!dict.en[key], 'EN entry exists for panel key ' + key);
@@ -637,15 +671,35 @@ function dictTranslator(dict, locale) {
     tester.assert(seasonHtml.indexOf('\u2022 fall') < 0, 'the raw lower-case season token is not printed');
 
     // A trip the context has no weather for (no temp AND no season — the note's
-    // own condition) says so rather than leaving the line half-empty. The note
-    // text comes from the dictionary, so it is the shipped string.
+    // own condition) says so rather than leaving the line half-empty, and it
+    // says it in FULL: "(no live forecast)" named the missing input but not the
+    // consequence, so a reader could not tell whether the advice below was wrong
+    // or merely general. The sentence comes from the dictionary, so it is the
+    // shipped string.
     const { win: noWx } = buildPanel({
       catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'active', season: null, tempC: null }),
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    tester.assert(noWx.TravelHelperPanel.getContent({}).indexOf(dict.en['travelHelper.panel.noWeather']) >= 0,
-      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['travelHelper.panel.noWeather'] + '"');
+    const noWxHtml = noWx.TravelHelperPanel.getContent({});
+    tester.assert(noWxHtml.indexOf(dict.en['travelHelper.panel.noLiveConditions']) >= 0,
+      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['travelHelper.panel.noLiveConditions'] + '"');
+    // The compact string is not a second answer for the same question: the hero
+    // stat chip has the trip's own fact ("Active") to print, so nothing bare is
+    // left over for the condensed line to fall back to.
+    tester.assert(noWxHtml.indexOf(dict.en['travelHelper.panel.noWeather']) < 0,
+      'the compact "' + dict.en['travelHelper.panel.noWeather'] + '" is not printed when a fuller sentence is available');
+
+    // The compact string still has exactly one home: a trip whose context holds
+    // no facts at all (no phase, no temp, no season), where the hero's stat chip
+    // — the surface that cannot carry a second line — is the only place left.
+    const { win: bare } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: '', season: null, tempC: null }),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    tester.assert(bare.TravelHelperPanel.getContent({}).indexOf(dict.en['travelHelper.panel.noWeather']) >= 0,
+      'a factless trip falls back to the compact "' + dict.en['travelHelper.panel.noWeather'] + '" in the hero stat');
 
     const { win: withWx } = buildPanel({
       catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'active', season: 'fall', tempC: 17 }),
@@ -1190,6 +1244,16 @@ function dictTranslator(dict, locale) {
       'and a record\u2019s own escalate.note is not rendered either');
     tester.assert(dict.en['travelHelper.panel.escalate_sos'] === undefined,
       'the key that block read was retired with it (no dead dictionary entry)');
+    // Two more keys the panel stopped reading (audit §10b #6): each printed copy
+    // for a surface that no longer exists ('Read more' for the card expander
+    // the digest redesign removed; the SOS paragraph for the escalation block
+    // above). A dictionary entry with zero readers is not harmless — it is a
+    // second, stale answer sitting one lookup away, so the same rule applies:
+    // the key goes with the surface, and comes back only with it.
+    ['travelHelper.panel.read_more', 'travelHelper.panel.sos_note'].forEach((key) => {
+      tester.assert(dict.en[key] === undefined, 'retired key ' + key + ' has no EN entry');
+      tester.assert(dict.es[key] === undefined, 'retired key ' + key + ' has no ES entry');
+    });
     tester.assert(!!dict.en['travelHelper.panel.moreInFull'] && !!dict.es['travelHelper.panel.moreInFull'],
       'the digest\u2019s own line has EN + ES entries');
 
@@ -1511,6 +1575,187 @@ function dictTranslator(dict, locale) {
       'and the catalogue\u2019s placeholder is what is left \u2014 the module is soft, not required');
     tester.assert(nbHtml.indexOf('tvh-section-title--tips') >= 0,
       'the placeholder lands in the ordinary Tips list, under the Tips header');
+  }
+
+  // ── 17. Issue chips + urgency toggle ────────────────────────────────────
+  console.log('\nissue chips: one crossing row, rendered from the catalogue\u2019s own vocabulary');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+
+    // The REAL catalogue, so the chips, the tags and the predicate under test
+    // are the shipped ones. A hand-written fixture would only prove the panel
+    // can read a fixture.
+    const catSandbox = { window: {}, console: { log() {}, warn() {}, error() {} } };
+    vm.createContext(catSandbox);
+    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
+    const realCat = catSandbox.window.TravelHelperCatalog;
+    tester.assert(!!realCat && Array.isArray(realCat.HELPER_ISSUES) && realCat.HELPER_ISSUES.length >= 9,
+      'precondition: the real catalogue publishes its issue chips');
+
+    // Three records, three different tag sets, one of them urgent.
+    const TENT = {
+      id: 'tent-leak', category: 'rain', priority: 40,
+      title: { en: 'Tent Leakage', es: 'Fugas' }, summary: { en: 'Keep the bag dry.', es: 'Seca el saco.' },
+      steps: [{ en: 'Size the sheet.', es: 'Ajusta la lona.' }],
+      tags: ['tent', 'leak', 'rain', 'wet'], covers: ['Shelter>Tent'],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const WATER = {
+      id: 'water-shortage', category: 'hydration', priority: 35,
+      title: { en: 'Water Shortage', es: 'Falta de agua' }, summary: { en: 'Ration it.', es: 'Raciónala.' },
+      steps: [{ en: 'Turn around.', es: 'Da la vuelta.' }],
+      tags: ['water', 'filter'], covers: ['Cook & Hydration>Filter'],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const SOS_REC = {
+      id: 'dog-bite', category: 'emergency', priority: 15,
+      title: { en: 'Dog Snake Bite', es: 'Mordedura a un perro' }, summary: { en: 'Go now.', es: 'Ve ya.' },
+      steps: [{ en: 'Carry the dog.', es: 'Carga al perro.' }],
+      tags: ['dog', 'bite'], covers: ['Companion>Dog Gear'],
+      escalate: { sos: true, note: { en: 'Call the vet.', es: 'Llama al veterinario.' } }
+    };
+    const catalog = {
+      resolveHelperContext: () => ({ hasTrip: true, season: 'fall' }),
+      pickHelperAdviceForTrip: () => ({ tips: [TENT, WATER], emergency: [SOS_REC] }),
+      HELPER_ISSUES: realCat.HELPER_ISSUES,
+      helperAdviceMatchesIssue: realCat.helperAdviceMatchesIssue,
+      helperAdviceIsUrgent: realCat.helperAdviceIsUrgent
+    };
+    const { win, listeners } = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const html = win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+
+    // ── the row itself ──
+    const issueBtns = views.full.match(/<button type=\"button\" class=\"tvh-issue[^>]*>/g) || [];
+    tester.assert(views.full.indexOf('tvh-issues') >= 0,
+      'the full sheet renders the crossing issue row');
+    tester.assert(views.condensed.indexOf('tvh-issues') < 0,
+      'the condensed digest does NOT (its one chip row is the categories; the state still applies to its list)');
+    tester.assert(issueBtns.length === 5,
+      'one chip per issue that can reach a record in this list \u2014 5 of 9 (got ' + issueBtns.length + ')');
+    tester.assert(issueBtns.every((b) => b.indexOf('aria-pressed="false"') >= 0 && b.indexOf('active') < 0),
+      'every chip renders unselected (aria-pressed="false", no .active)');
+    ['shelter', 'rain', 'water', 'dog', 'firstAid'].forEach((id) => {
+      const tag = issueBtns.find((b) => b.indexOf('data-tvh-issue="' + id + '"') >= 0);
+      tester.assert(!!tag, 'the ' + id + ' chip is drawn');
+      // The label is INSIDE the button (after the emoji span), so it is not in
+      // the opening tag the regex above collected.
+      tester.assert(views.full.indexOf('>' + dict.en['travelHelper.issue.' + id] + '</button>') >= 0,
+        'and its visible label is the dictionary\u2019s ("' + dict.en['travelHelper.issue.' + id] + '")');
+      tester.assert(!!tag && tag.indexOf('aria-pressed="false"') >= 0, 'and it starts unselected');
+    });
+    ['backpack', 'fire', 'cold', 'nav'].forEach((id) => {
+      tester.assert(issueBtns.every((b) => b.indexOf('data-tvh-issue="' + id + '"') < 0),
+        'a chip that would empty the panel is NOT drawn (' + id + ')');
+    });
+    tester.assert(views.full.indexOf('data-tvh-urgent-only') >= 0,
+      'the urgency toggle is drawn (this list holds an urgent record)');
+
+    // ── the records carry the facts the filter reads ──
+    const cards = html.match(/<div class=\"tvh-card[^>]*>/g) || [];
+    const tentCard = cards.find((c) => c.indexOf('data-tvh-id="tent-leak"') >= 0);
+    tester.assert(!!tentCard && tentCard.indexOf('data-tvh-tags="tent leak rain wet"') >= 0,
+      'a card carries its tags (the chip filter reads them, both by render and from the DOM)');
+    const sosCard = cards.find((c) => c.indexOf('data-tvh-id="dog-bite"') >= 0);
+    tester.assert(!!sosCard && sosCard.indexOf('data-tvh-urgent="1"') >= 0,
+      'a record that asks for the SOS flow is marked urgent');
+    const waterCard = cards.find((c) => c.indexOf('data-tvh-id="water-shortage"') >= 0);
+    tester.assert(!!waterCard && waterCard.indexOf('data-tvh-urgent="1"') < 0,
+      'and a record that does not is left unmarked');
+
+    // ── a real click, through the panel\u2019s own listener ──
+    const clickFns = listeners.click || [];
+    const note = fakeNode('tvh-empty', {}, {});
+    const issueChips = ['shelter', 'rain', 'water', 'dog', 'firstAid']
+      .map((id) => fakeNode('tvh-issue', { 'data-tvh-issue': id }, {}));
+    const urgent = fakeNode('tvh-urgent', { 'data-tvh-urgent-only': '1', 'aria-pressed': 'false' }, {});
+    const catChips = ['all', 'rain', 'hydration', 'emergency'].map((c) =>
+      fakeNode('tvh-category' + (c === 'all' ? ' active' : ''), { 'data-category': c, 'aria-pressed': c === 'all' ? 'true' : 'false' }, {}));
+    const domCards = [
+      fakeNode('tvh-card', { 'data-tvh-id': 'tent-leak', 'data-category': 'rain', 'data-tvh-tags': 'tent leak rain wet', 'data-tvh-text': '' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-id': 'water-shortage', 'data-category': 'hydration', 'data-tvh-tags': 'water filter', 'data-tvh-text': '' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-id': 'dog-bite', 'data-category': 'emergency', 'data-tvh-tags': 'dog bite', 'data-tvh-text': '', 'data-tvh-urgent': '1' }, {})
+    ];
+    const root = fakeNode('tvh-wrap', {}, { chips: catChips, issueChips, urgent, cards: domCards, empty: note });
+    const view = fakeNode('tvh-view', {}, { chips: catChips, issueChips, urgent, cards: domCards, empty: note });
+    const issueRow = fakeNode('tvh-issues', {}, {});
+    issueRow.parentNode = root;
+    issueChips.forEach((c) => { c.parentNode = issueRow; });
+    // The urgency toggle hangs off the same body: the listener walks up from the
+    // click target to `.tvh-wrap`, so an unattached node would flip the state
+    // without repainting anything.
+    urgent.parentNode = root;
+    // The panel walks from the click target up to `.tvh-wrap`; the view it
+    // repaints is asked for separately (the two-view filter walks them).
+    root.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [view] : fakeNode('', {}, {}).querySelectorAll(sel));
+
+    const shelterChip = issueChips[0];
+    clickFns[0]({ target: shelterChip });
+    tester.assert(shelterChip.getAttribute('aria-pressed') === 'true' && shelterChip.classList.contains('active'),
+      'clicking an issue chip paints its selection (aria-pressed="true" + .active)');
+    tester.assert(!domCards[0].classList.contains('tvh-issue-hidden'),
+      'a record carrying the chip\u2019s tags stays visible (tent/leak)');
+    tester.assert(domCards[1].classList.contains('tvh-issue-hidden') && domCards[2].classList.contains('tvh-issue-hidden'),
+      'records carrying none of its tags are hidden');
+    tester.assert(note.hidden === true, 'the "nothing matches" note stays hidden while cards are visible');
+
+    // Pressing the same chip again RELEASES it \u2014 a filter that cannot be
+    // cleared from the row it was set in is a trap.
+    clickFns[0]({ target: shelterChip });
+    tester.assert(shelterChip.getAttribute('aria-pressed') === 'false' && !shelterChip.classList.contains('active'),
+      'pressing the selected chip again releases it');
+    tester.assert(!domCards[1].classList.contains('tvh-issue-hidden') && !domCards[2].classList.contains('tvh-issue-hidden'),
+      'and every card comes back');
+
+    // ── urgency ──
+    clickFns[0]({ target: urgent });
+    tester.assert(urgent.getAttribute('aria-pressed') === 'true' && urgent.classList.contains('active'),
+      'the urgency toggle paints its selection');
+    tester.assert(!domCards[2].classList.contains('tvh-urgent-hidden'),
+      'the record that asks for the SOS flow stays');
+    tester.assert(domCards[0].classList.contains('tvh-urgent-hidden') && domCards[1].classList.contains('tvh-urgent-hidden'),
+      'everything else is hidden \u2014 the toggle means "the SOS ones", not "the important ones"');
+    clickFns[0]({ target: urgent });
+    tester.assert(!domCards[0].classList.contains('tvh-urgent-hidden'), 'releasing it brings the list back');
+
+    // ── composition: category AND issue AND search, four independent verdicts ──
+    clickFns[0]({ target: catChips[1] });        // category: rain
+    clickFns[0]({ target: issueChips[2] });      // issue: water
+    tester.assert(domCards[0].classList.contains('tvh-issue-hidden'),
+      'the tent card fails the WATER chip even though it passes the rain category');
+    tester.assert(domCards[1].classList.contains('tvh-hidden'),
+      'the water card fails the rain category even though it passes the water chip');
+    tester.assert(note.hidden === false,
+      'a combination nothing satisfies unhides the "nothing matches" note \u2014 not a blank panel');
+    tester.assert(domCards[2].classList.contains('tvh-hidden') && domCards[2].classList.contains('tvh-issue-hidden'),
+      'and the unanswered card carries BOTH verdicts (neither filter overwrote the other)');
+
+    // ── the selection never sticks past the data that could satisfy it ──
+    win.TravelHelperCatalog.pickHelperAdviceForTrip = () => ({ tips: [WATER], emergency: [] });
+    const after = win.TravelHelperPanel.getContent({});
+    tester.assert(after.indexOf('data-tvh-issue="shelter"') < 0,
+      'with no record to reach, the shelter chip is not drawn at all');
+    tester.assert((after.match(/tvh-issue-hidden/g) || []).length === 0,
+      'and no card is left hidden by a chip that no longer exists (the selection is released, not stuck)');
+    tester.assert((after.match(/tvh-urgent-hidden/g) || []).length === 0,
+      'nor by the urgency toggle, with no urgent record left to show');
+    tester.assert(after.indexOf('data-tvh-urgent-only') < 0,
+      'and the toggle itself is gone \u2014 a control that can only empty the panel is not offered');
+  }
+
+  // ── 18. Issue chips degrade with the catalogue ──────────────────────────
+  console.log('\nissue chips: no catalogue means no row, and no throw');
+  {
+    const { win } = buildPanel({ storage: { td_locale: 'en' } });
+    let html = '';
+    let threw = null;
+    try { html = win.TravelHelperPanel.getContent({}); } catch (e) { threw = e; }
+    tester.assert(threw === null, 'getContent() does not throw without a catalogue');
+    tester.assert(html.indexOf('tvh-issues') < 0 && html.indexOf('data-tvh-urgent-only') < 0,
+      'no chip row and no urgency toggle without the vocabulary (an empty row over an empty list explains nothing)');
+    tester.assert(html.indexOf('tvh-category') >= 0,
+      'the category pills are still there \u2014 the panel keeps its own chrome');
   }
 
   const ok = tester.report();
