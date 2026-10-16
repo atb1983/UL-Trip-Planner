@@ -1353,8 +1353,16 @@ function dictTranslator(dict, locale) {
       'labelled from the dictionary ("' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '")');
     tester.assert(views.full.indexOf('tvh-kit-add') > views.full.indexOf('tvh-steps'),
       'the action sits under the plan it files, not above the title');
-    tester.assert(views.condensed.indexOf('tvh-kit-add') < 0,
-      'the digest row omits it (2-line rows, with the Open Full CTA below them for the read)')
+    // Measured in the served bundle in Chromium: with the action in the full
+    // sheet only, the condensed rail sheet — the pane the user opens — had 0
+    // visible buttons and the kit card read as unlinked. So it ships in BOTH
+    // densities, and the digest's is a real (focusable) button like the other's.
+    tester.assert(views.condensed.indexOf('tvh-kit-add') >= 0,
+      'the condensed digest row carries the action too, not just the full sheet');
+    tester.assert((html.match(/<button type="button" class="tvh-kit-add"/g) || []).length === 2,
+      'exactly one action per view (got ' + (html.match(/<button type="button" class="tvh-kit-add"/g) || []).length + ')');
+    tester.assert(views.condensed.indexOf('tvh-kit-add') > views.condensed.indexOf('tvh-kit-actions'),
+      'the digest wraps it in the same action row as the full sheet (one CSS hook, one owner)');
 
     // The delegated click listener is what runs the action \u2014 and the branch
     // has to be reached from INSIDE the walk-up loop (it used to sit after it,

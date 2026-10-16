@@ -14,8 +14,11 @@
  *     (`src/stores/gearClosetStore.mjs`); the caller subtracts what is there
  *     before writing anything, because the write seam upserts BY NAME and
  *     re-running a plan must not overwrite a row the user edited.
- *   • the writing or the presentation. `src/components/FirstAidKitDialog.mjs`
- *     presents this plan and creates the items.
+ *   • the writing or the presentation. There is no kit dialog: the plan is
+ *     presented by the ONE surface that reads it — the Travel Helper panel,
+ *     through `src/services/travel-helper-first-aid-bridge.mjs` (the trip
+ *     context → this module's input adapter) — and creating the item is the
+ *     app's existing Add Gear dialog, which that card opens pre-filled.
  *   • the trip's facts. Duration, conditions and companions arrive as a plain
  *     input object — the caller reads them off the draft, the forecast and the
  *     crew through their own seams, so this file never guesses at a trip.

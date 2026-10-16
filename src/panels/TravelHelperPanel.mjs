@@ -74,8 +74,7 @@
  * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface. The kit
  * is COMPOSED per trip (duration x conditions x companions) by FirstAidKit.mjs,
  * so it cannot come from the catalogue; it reaches the panel through
- * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under
- * its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
+ * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under   *  its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
  * action that opens the canonical Add Gear dialog pre-filled. Two guards keep
  * that link honest:
  *   • The catalogue ALSO lists a `first-aid-kit-plan` placeholder (a static
@@ -333,11 +332,15 @@
     }
 
     var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
-    // The kit card's action row (full density only — the digest row is 2 lines
-    // and has the canonical "Open Full" CTA right below it). Only a record that
-    // carries a PLAN gets it: the catalogue's placeholder can be rendered with
-    // no kit module on the page, and there is nothing to add then.
-    var actionHtml = (!compact && rec.kit) ? _kitActionHtml(rec) : '';
+    // The kit card's action row, in BOTH densities. It was full-sheet-only at
+    // first, on the theory that a digest row is 2 lines and the "Open Full" CTA
+    // sits right below it — measured in the real sheet, that meant the pane the
+    // user actually opens showed the kit card with NO button anywhere (0 visible
+    // `.tvh-kit-add` in the condensed rail sheet, 1 only after expanding), which
+    // is indistinguishable from the feature not being linked at all. Only a
+    // record that carries a PLAN gets it: the catalogue's placeholder can be
+    // rendered with no kit module on the page, and there is nothing to add then.
+    var actionHtml = rec.kit ? _kitActionHtml(rec) : '';
     var cardCat = rec.category || group || 'tips';
     var textHidden = !_matchesQuery(rec);
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
@@ -360,7 +363,7 @@
 
   /** "Add to Closet" on the First Aid Kit card.
    *
-   *  The bridge composes the PLAN; writing it to the closet is this button's
+   *  The bridge composes the PLAN; filing it in the closet is this button's
    *  job, and it opens the canonical Add Gear dialog PRE-FILLED (the same
    *  `data-gp-action="open-gear-closet"` seam GearPack's "+ Add to Closet"
    *  uses; the delegated handler at the bottom of this file does the opening),
