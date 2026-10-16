@@ -65,9 +65,22 @@ const SKIP_DIRS = new Set([
 const SOURCE_DIR = 'js';
 const EXTRA_SOURCE_DIRS = ['src/services'];
 
-// Build the ordered source dirs the walk will mirror.
-const sourceDirs = [SOURCE_DIR, ...EXTRA_SOURCE_DIRS];
-console.log('[sync-esm] mirroring source dirs:', sourceDirs.join(', '));
+// Each source dir, and WHERE ITS MIRROR LIVES inside `public/js/`. The two are
+// different things and conflating them is what broke this script (see the walk
+// call below): `js/` is mirrored flat (`public/js/app-cache.mjs`) while
+// `src/services/` is mirrored under `services/` (`public/js/services/FirstAidKit.mjs`)
+// — which is exactly what vite's `staticFilesPlugin.walkJs` and the mirror map in
+// check-mirror-pairs / check-public-freshness expect, so the two copy paths
+// agree byte for byte and land in the same place.
+const SOURCE_DIRS = [
+  { dir: SOURCE_DIR, dest: '' },
+  // `src/services/X.mjs` → `public/js/services/X.mjs`: the browser reaches these
+  // as `/js/services/X.mjs` (see index-shell.html's `<script type="module"
+  // src="/js/services/…">`), so the `services/` segment must be preserved.
+  { dir: EXTRA_SOURCE_DIRS[0], dest: 'services' }
+];
+const sourceDirs = SOURCE_DIRS.map((s) => s.dir);
+console.log('[sync-esm] mirroring source dirs:', sourceDirs.map((d, i) => d + ' -> public/js/' + SOURCE_DIRS[i].dest).join(', '));
 
 // Track deletions + byte counts so the README can document the
 // common case ("your module is now in public/js/").
@@ -117,13 +130,26 @@ function walk(dir, rel = '') {
   }
 }
 
-for (const sourceDirRel of sourceDirs) {
-  const sourceDirAbs = join(projectRoot, sourceDirRel);
+for (const src of SOURCE_DIRS) {
+  const sourceDirAbs = join(projectRoot, src.dir);
   if (!existsSync(sourceDirAbs)) {
-    console.warn('[sync-esm] source dir absent, skipping:', sourceDirRel);
+    console.warn('[sync-esm] source dir absent, skipping:', src.dir);
     continue;
   }
-  walk(sourceDirAbs, sourceDirRel);
+  // The relative prefix is the DESTINATION segment (`''` for `js/`, `services`
+  // for `src/services/`), NOT the source dir name. It used to pass the source
+  // dir name, so a mirror landed at `public/js/<sourceDirName>/<file>` — a
+  // double-prefixed copy (`public/js/js/…`, `public/js/src/services/…`) that no
+  // mirror map declares, which made `check:public-freshness` report all 140 of
+  // them as ORPHANS and fail. `sync:esm` is a mandated step of the validation
+  // loop (AGENTS.md §6.3a), so the bug broke the loop itself: every run polluted
+  // `public/` with ~4 MB the postbuild prune could not reclaim in the same pass
+  // (its age guard skips what a build may still be writing).
+  //
+  // (Write those dead paths without the `public/` prefix in prose: prune's
+  // "still loaded by path" rule greps this file for a served path and would then
+  // keep the very copies this fix exists to delete.)
+  walk(sourceDirAbs, src.dest);
 }
 
 if (copied === 0) {
@@ -147,8 +173,13 @@ if (copied === 0) {
       if (!name.endsWith('.mjs')) continue;
       if (name.endsWith('.tests.js') || name.endsWith('.tests.mjs')) continue;
       let srcAbs = null;
-      for (const srcDirRel of sourceDirs) {
-        const candidate = join(projectRoot, srcDirRel, child);
+      // Resolve the public-relative path back through the SAME dest mapping the
+      // walk used, so `services/X.mjs` looks for `src/services/X.mjs` (and not
+      // `src/services/services/X.mjs`).
+      for (const src of SOURCE_DIRS) {
+        const prefix = src.dest ? src.dest + '/' : '';
+        const rel = prefix && child.startsWith(prefix) ? child.slice(prefix.length) : child;
+        const candidate = join(projectRoot, src.dir, rel);
         if (existsSync(candidate)) { srcAbs = candidate; break; }
       }
       if (!srcAbs) stale.push(abs);
