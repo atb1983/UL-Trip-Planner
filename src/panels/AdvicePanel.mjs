@@ -9,10 +9,30 @@
  *      it itself (the shared-modal path).
  *   2. Inspector rail → mount(slotEl) mounts into the rail side panel.
  *
- * NO inline handlers (AGENTS.md §5.3). The category pills and the SOS button
- * carry `data-*` hooks; ONE document-level delegated listener drives both
- * (`_wireOnce`), so the wiring survives the `innerHTML` re-render that mount()
- * and refresh() each perform, and it covers either host.
+ * TWO VIEWS, ONE RENDER — the canonical condensed/full contract every rail
+ * panel carries (GearClosetPanel, CalendarPanel, HistoryPanel …): the body
+ * renders a `.sheet-condensed` view AND a `.sheet-full-only` view, and the
+ * shell's own rules switch between them when the sheet is expanded
+ * (src/shell/chrome/Shell.html: `.sheet-full-only{display:none}` +
+ * `.rail-sheet-wrapper.fullscreen .sheet-full-only{display:block}`).
+ *
+ *   CONDENSED  the digest the rail sheet opens on: context line, category
+ *              pills, emergency advice, the trip's tips, the SOS bar, and the
+ *              canonical bottom "Open Full" CTA.
+ *   FULL       the expanded sheet: a plugin-tinted hero banner carrying the
+ *              counts and the trip context, a filter bar (search field +
+ *              category pills), the same emergency section, and the complete
+ *              priority-ordered tip list.
+ *
+ * NO inline handlers (AGENTS.md §5.3). The category pills, the SOS button, the
+ * search field, its clear button and the "Open Full" CTA all carry `data-*`
+ * hooks; ONE document-level delegated click listener + ONE delegated input
+ * listener drive them (`_wireOnce`), so the wiring survives the `innerHTML`
+ * re-render that mount() and refresh() each perform, and it covers either host
+ * AND either view.
+ *
+ * CSS lives in src/panels/AdvicePanel.css (included by index-shell.html), not
+ * in an injected `<style>` string — the extraction migration described there.
  *
  * Data source: window.TripAdviceCatalog (set by src/services/TripAdviceCatalog.mjs
  * loaded as an ESM <script type="module"> in index-shell.html). If the catalog
@@ -54,7 +74,7 @@
   // an { en, es } pair, so that one bad probe flipped the entire panel's
   // advice text to Spanish for English readers.
   //
-  // Cached per render cycle (_renderFull clears _localeCache) so the per-card
+  // Cached per render cycle (_renderPanel clears _localeCache) so the per-card
   // text resolution does not hit localStorage once per string (audit 4.6).
   var _localeCache = null;
   function _detectLocale() {
@@ -88,7 +108,7 @@
         '<div class="af-title">' + _esc(title) + '</div>' +
         '<div class="af-sub">' + _esc(subtitle) + '</div>' +
       '</div>' +
-      '<div class="af-ctx-summary" style="font-size:9px;color:var(--text-tertiary,#64748b);margin-top:1px;text-align:right;">' + ctxSummary + '</div>' +
+      '<div class="af-ctx-summary">' + ctxSummary + '</div>' +
     '</div>';
   }
 
@@ -116,17 +136,34 @@
     return _prettyToken(season);
   }
 
+  /** The human-readable trip facts, in display order. ONE source so the
+   *  condensed context line and the full hero's trip stat cannot disagree. */
+  function _contextParts(ctx) {
+    var parts = [];
+    if (!ctx) return parts;
+    if (ctx.phase) parts.push(_phaseLabel(ctx.phase));
+    if (typeof ctx.tempC === 'number') parts.push(ctx.tempC + '°C');
+    if (ctx.season) parts.push(_seasonLabel(ctx.season));
+    return parts;
+  }
+
   function _renderContextSummary(ctx) {
     if (!ctx || !ctx.hasTrip) return _esc(_t('advice.panel.noTrip', 'No active trip — general advice only'));
-    var parts = [];
-    if (ctx.phase) parts.push(_esc(_phaseLabel(ctx.phase)));
-    if (typeof ctx.tempC === 'number') parts.push(_esc(ctx.tempC) + '°C');
-    if (ctx.season) parts.push(_esc(_seasonLabel(ctx.season)));
+    var parts = _contextParts(ctx);
     var hasWeather = typeof ctx.tempC === 'number' || ctx.season;
     var weatherNote = hasWeather
       ? ''
       : _t('advice.panel.noWeather', '(no live forecast)');
     return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + _esc(weatherNote) + '</em>' : '');
+  }
+
+  /** The same trip facts as plain text, for the full hero's stat row — a stat
+   *  chip cannot carry the condensed line's `<br><em>` note. */
+  function _contextStat(ctx) {
+    if (!ctx || !ctx.hasTrip) return _t('advice.panel.noTrip', 'No active trip — general advice only');
+    var parts = _contextParts(ctx);
+    if (!parts.length) return _t('advice.panel.noWeather', '(no live forecast)');
+    return parts.join(' • ');
   }
 
   // ── Category pills ──────────────────────────────────────────────────────
@@ -154,6 +191,15 @@
     return html;
   }
 
+  /** One chip row, rendered once per view — each view owns its own pills so a
+   *  view can be shown or hidden by CSS without taking the other's state with
+   *  it (the filter repaints BOTH rows, see _refreshView). */
+  function _renderChips(categories, activeCat) {
+    return '<div class="advice-full-chips" role="group" aria-label="' +
+      _esc(_t('advice.panel.categories', 'Advice categories')) + '">' +
+      _renderCategoryChips(categories, activeCat) + '</div>';
+  }
+
   // Which cards the active category hides. The emergency section is safety
   // content and stays in view whatever the pills say (unchanged behaviour, now
   // expressed as a class the filter can toggle).
@@ -170,6 +216,17 @@
     var g = String(raw == null ? '' : raw).trim();
     if (!g || g.indexOf('\uFFFD') >= 0) return '📄';
     return g;
+  }
+
+  /** The lower-cased haystack the full view's search field matches against.
+   *  Built at render time into a data attribute rather than read back from the
+   *  DOM: the filter must not have to know how a card is laid out, and the
+   *  steps are searchable without walking an <ol>. */
+  function _searchHaystack(rec) {
+    var bits = [_str(rec.title), _str(rec.summary)];
+    var steps = rec.steps || [];
+    for (var i = 0; i < steps.length; i++) bits.push(_str(steps[i]));
+    return bits.join(' ').toLowerCase();
   }
 
   function _renderAdviceCard(rec, group, activeCat) {
@@ -193,17 +250,20 @@
     var escalateHtml = '';
     if (rec.escalate && rec.escalate.sos) {
       var note = _str(rec.escalate.note);
-      escalateHtml = '<div class="af-escalate" style="margin-top:6px;font-size:9px;color:var(--critical,#e74c3c);"><strong>🚨 ' +
+      escalateHtml = '<div class="af-escalate"><strong>🚨 ' +
         _t('advice.panel.escalate_sos', 'Escalation: SOS available') + '</strong>' +
         (note ? '<div>' + _esc(note) + '</div>' : '') +
         '</div>';
     }
 
     var cardCat = rec.category || group || 'tips';
-    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat, group) ? ' advice-hidden' : '') + '"' +
+    var textHidden = !_matchesQuery(rec, group);
+    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat, group) ? ' advice-hidden' : '') +
+      (textHidden ? ' af-text-hidden' : '') + '"' +
       ' data-advice-id="' + _esc(rec.id || '') + '"' +
       ' data-advice-group="' + _esc(group || 'tips') + '"' +
-      ' data-category="' + _esc(cardCat) + '">' +
+      ' data-category="' + _esc(cardCat) + '"' +
+      ' data-advice-text="' + _esc(_searchHaystack(rec)) + '">' +
       '<span class="af-emoji" aria-hidden="true">' + emoji + '</span>' +
       '<div class="af-body">' +
         '<div class="af-title">' + _esc(title) + '</div>' +
@@ -238,8 +298,24 @@
   // ── Main render ─────────────────────────────────────────────────────────
 
   var _activeCategory = 'all';
-  var _visibleIds = null;
+  // The raw text the user typed (the value attribute is repainted from this on
+  // every render) plus its normalised form, which is what the cards compare
+  // against. Kept as state, not read back from the DOM: mount()/refresh()
+  // replace the body wholesale, and the field has to come back filled.
+  var _searchRaw = '';
   var _allItems = [];
+
+  function _searchNorm() { return String(_searchRaw || '').trim().toLowerCase(); }
+
+  /** Does this card survive the text filter? Emergency advice is safety content
+   *  — the same rule the category filter follows — so it is never text-filtered
+   *  away, however the user spells a search. */
+  function _matchesQuery(rec, group) {
+    if (group === 'emergency') return true;
+    var q = _searchNorm();
+    if (!q) return true;
+    return _searchHaystack(rec).indexOf(q) >= 0;
+  }
 
   function _getContextAndItems() {
     var cat = (typeof window !== 'undefined' && window.TripAdviceCatalog) ? window.TripAdviceCatalog : null;
@@ -254,53 +330,31 @@
     };
   }
 
-  function _renderFull(data, activeCat) {
-    // Re-read the locale once per render so a locale flip between mounts is
-    // honoured, without paying a localStorage read per resolved string.
-    _localeCache = null;
-    var ctx = data.ctx;
-    var tips = data.tips;
-    var emergency = data.emergency;
-    var cat = activeCat || 'all';
-
-    // EVERY tip card renders, tagged with its own category. The pills then only
-    // toggle `.advice-hidden`, so selecting a category back can reveal cards a
-    // filtered re-render would never have put in the DOM — and the row answers
-    // instantly, with no scroll jump and no focus loss.
+  /** The categories THIS render can offer a pill for. */
+  function _categoriesIn(tips) {
     var allCats = [];
     for (var i = 0; i < tips.length; i++) {
       if (tips[i].category && allCats.indexOf(tips[i].category) < 0) allCats.push(tips[i].category);
     }
-    // A selection whose pill is not in THIS render falls back to All. Otherwise
-    // every tip would sit hidden behind a category the user can no longer clear
-    // from the row — the same rule CelestialOutlookPanel applies to its chips.
-    if (cat !== 'all' && allCats.indexOf(cat) < 0) {
-      cat = 'all';
-      _activeCategory = 'all';
-    }
+    return allCats;
+  }
 
+  /** The emergency block + the "nothing matches" note + the trip's tips.
+   *  Shared by both views so they can never disagree about what the filter is
+   *  showing; each view gets its own copy of the markup because it owns its own
+   *  visibility (the shell hides one view entirely). */
+  function _renderSections(data, cat) {
+    var tips = data.tips;
+    var emergency = data.emergency;
     var visibleTips = 0;
     for (var v = 0; v < tips.length; v++) {
-      if (!_cardHidden(cat, tips[v].category || 'general', 'tips')) visibleTips++;
+      if (!_cardHidden(cat, tips[v].category || 'general', 'tips') && _matchesQuery(tips[v], 'tips')) visibleTips++;
     }
 
-    var html = '<style>' + _getCss() + '</style>';
-    html += '<div class="advice-full-wrap">';
-
-    html += _renderHeader(ctx);
-
-    // Category pills — `<button aria-pressed>`, driven by the delegated
-    // listener; `_chipHtml` paints the current selection at render time so a
-    // re-mount (mount/refresh/nav) keeps the filter the user chose.
-    html += '<div class="advice-full-chips" role="group" aria-label="' +
-      _esc(_t('advice.panel.categories', 'Advice categories')) + '">';
-    html += _renderCategoryChips(allCats, cat);
-    html += '</div>';
-
-    // Emergency items (SOS-triggered) — always shown, never filtered
+    var html = '';
     if (emergency.length > 0) {
       html += '<div class="af-section-title">🚨 ' +
-        _t('advice.panel.emergency', 'Emergency') + '</div>';
+        _esc(_t('advice.panel.emergency', 'Emergency')) + '</div>';
       for (var e = 0; e < emergency.length; e++) {
         html += _renderAdviceCard(emergency[e], 'emergency', cat);
       }
@@ -314,49 +368,119 @@
     for (var t = 0; t < tips.length; t++) {
       html += _renderAdviceCard(tips[t], 'tips', cat);
     }
+    return html;
+  }
 
-    // SOS bar (always visible)
+  // ── View 1: the condensed digest ────────────────────────────────────────
+
+  function _renderCondensed(data, cat) {
+    var html = '<div class="sheet-condensed advice-condensed advice-view">';
+    html += _renderHeader(data.ctx);
+    html += _renderChips(_categoriesIn(data.tips), cat);
+    html += _renderSections(data, cat);
     html += _renderSosBar();
-
+    // The canonical bottom "Open Full" CTA (GearClosetPanel / CalendarPanel /
+    // HistoryPanel …) — expands the SAME sheet rather than mounting a second
+    // panel, so the user keeps one panel with two densities.
+    html += '<button type="button" class="panel-open-full-btn" data-advice-open-full>' +
+      '<span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' +
+      _esc(_t('advice.panel.openFull', 'Open Full Trip Advice')) + '</button>';
     html += '</div>';
     return html;
   }
 
-  function _getCss() {
-    return '.advice-full-wrap{padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}' +
-      '.advice-full-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}' +
-      '.advice-full-head .af-ic{font-size:20px}' +
-      '.advice-full-head .af-title{font-family:Sora,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc)}' +
-      '.advice-full-head .af-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px}' +
-      '.advice-full-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}' +
-      // The pills are <button>s, so they carry the same neutralisers as the
-      // shell's other chip rows: the legacy unscoped `_forms.css` button leaks
-      // (`width: 100%`, `margin-top: 25px`) would stretch the row and push every
-      // pill below its peers (AGENTS.md §5.2). `font-family: inherit` because a
-      // button does not inherit the panel's Inter by default.
-      '.advice-full-category{width:auto;min-width:0;margin:0;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:999px;font-family:inherit;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);cursor:pointer;user-select:none}' +
-      '.advice-full-category:hover{border-color:var(--accent,#7c9cff);color:var(--text-primary,#f8fafc)}' +
-      '.advice-full-category:focus-visible{outline:2px solid var(--accent,#7c9cff);outline-offset:2px}' +
-      '.advice-full-category.active,.advice-full-category[aria-pressed="true"]{background:rgba(124,156,255,0.15);border-color:var(--accent,#7c9cff);color:var(--accent,#7c9cff)}' +
-      // 32px is the shared chip height; a coarse pointer gets the 44px target.
-      '@media (pointer: coarse){.advice-full-category{min-height:44px}}' +
-      '.advice-full-card.advice-hidden{display:none}' +
-      '.af-section-title{font-size:10px;font-weight:700;color:var(--critical,#e74c3c);margin:12px 0 6px}' +
-      '.af-empty{padding:20px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px}' +
-      '.af-empty[hidden]{display:none}' +
-      '.advice-full-sos{border-top:1px solid var(--critical,#e74c3c);padding-top:10px;margin-top:14px}' +
-      '.af-sos-btn{width:100%;min-height:44px;margin:0;padding:10px;font-family:inherit;font-size:12px;font-weight:800;color:var(--critical,#e74c3c);border:1px solid var(--critical,#e74c3c);border-radius:8px;background:rgba(231,76,60,0.1);cursor:pointer}' +
-      '.af-sos-btn:hover{background:rgba(231,76,60,0.18)}' +
-      '.af-sos-btn:focus-visible{outline:2px solid var(--critical,#e74c3c);outline-offset:2px}' +
-      '.advice-full-list{display:flex;flex-direction:column;gap:6px}' +
-      '.advice-full-card{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px}' +
-      '.advice-full-card .af-emoji{font-size:18px;line-height:1;flex-shrink:0;margin-top:1px}' +
-      '.advice-full-card .af-body{flex:1;min-width:0}' +
-      '.advice-full-card .af-title{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;margin-bottom:2px}' +
-      '.advice-full-card .af-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:6px}' +
-      '.advice-full-card .af-steps{font-size:10px;color:var(--text-muted,#64748b);line-height:1.5}' +
-      '.advice-full-card .af-priority{border-radius:3px;padding:2px 6px;font-size:9px;font-weight:700;background:rgba(124,156,255,0.15);color:var(--accent,#7c9cff)}' +
-      '.advice-full-card .af-priority.urgent{background:rgba(231,76,60,0.15);color:var(--critical,#e74c3c)}';
+  // ── View 2: the expanded sheet ──────────────────────────────────────────
+
+  /** The plugin's brand SVG, via the canonical shell seam when the catalogue
+   *  has published it (window.__renderPanelIcon), with the same asset as the
+   *  direct fallback — the panel can mount before/without that catalogue. */
+  function _heroIcon() {
+    var fallback = '<img class="af-hero-ico-img" src="assets/svg/plugins/travel%20tips.svg"' +
+      ' alt="" aria-hidden="true" draggable="false">';
+    try {
+      if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
+        var rendered = window.__renderPanelIcon('advice', fallback);
+        if (rendered) return rendered;
+      }
+    } catch (_) { /* best-effort — the inline <img> is the same asset */ }
+    return fallback;
+  }
+
+  function _renderHero(data) {
+    var ctx = data.ctx || {};
+    var tips = data.tips || [];
+    var emergency = data.emergency || [];
+    return '<div class="af-hero panel-hero-tinted panel-hero-tint--amber">' +
+      '<div class="af-hero-ico" aria-hidden="true">' + _heroIcon() + '</div>' +
+      '<div class="af-hero-body">' +
+        '<div class="af-hero-title">' + _esc(_t('advice.panel.title', 'Trip Advice')) + '</div>' +
+        '<div class="af-hero-sub">' + _esc(_t('advice.panel.subtitle', 'Advice shaped by your trip conditions')) + '</div>' +
+        '<div class="af-hero-stats">' +
+          '<span class="af-hero-stat">💡 <strong>' + tips.length + '</strong> ' +
+            _esc(_t('advice.panel.statTips', 'tips')) + '</span>' +
+          '<span class="af-hero-sep" aria-hidden="true">•</span>' +
+          '<span class="af-hero-stat">🚨 <strong>' + emergency.length + '</strong> ' +
+            _esc(_t('advice.panel.statEmergency', 'emergency')) + '</span>' +
+          '<span class="af-hero-sep" aria-hidden="true">•</span>' +
+          '<span class="af-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _renderFilterBar(data, cat) {
+    var html = '<div class="af-filter-bar">';
+    html += '<div class="af-search-wrap">' +
+      '<span class="af-search-ico" aria-hidden="true">🔎</span>' +
+      '<input type="search" class="af-search" data-advice-search' +
+        ' value="' + _esc(_searchRaw) + '"' +
+        ' placeholder="' + _esc(_t('advice.panel.searchPlaceholder', 'Search advice…')) + '"' +
+        ' aria-label="' + _esc(_t('advice.panel.searchLabel', 'Search trip advice')) + '"' +
+        ' autocomplete="off" spellcheck="false">' +
+      '<button type="button" class="af-search-clear" data-advice-search-clear' +
+        (_searchRaw ? '' : ' hidden') +
+        ' aria-label="' + _esc(_t('advice.panel.searchClear', 'Clear search')) + '">✕</button>' +
+    '</div>';
+    html += _renderChips(_categoriesIn(data.tips), cat);
+    html += '</div>';
+    return html;
+  }
+
+  function _renderFull(data, cat) {
+    var html = '<div class="sheet-full-only advice-full advice-view">';
+    html += _renderHero(data);
+    html += _renderFilterBar(data, cat);
+    html += _renderSections(data, cat);
+    html += _renderSosBar();
+    html += '</div>';
+    return html;
+  }
+
+  // ── The body: both views under ONE root ────────────────────────────────
+  // `.advice-full-wrap` stays the panel's single root: the delegated handler
+  // resolves a clicked node to it (`_findRoot`) and the filter repaints every
+  // `.advice-view` inside it, so the two views can never drift apart — pick a
+  // category in the rail sheet and the expanded sheet opens on that same
+  // category.
+  function _renderPanel(data) {
+    // Re-read the locale once per render so a locale flip between mounts is
+    // honoured, without paying a localStorage read per resolved string.
+    _localeCache = null;
+
+    var cat = _activeCategory;
+    var allCats = _categoriesIn(data.tips);
+    // A selection whose pill is not in THIS render falls back to All. Otherwise
+    // every tip would sit hidden behind a category the user can no longer clear
+    // from the row — the same rule CelestialOutlookPanel applies to its chips.
+    if (cat !== 'all' && allCats.indexOf(cat) < 0) {
+      cat = 'all';
+      _activeCategory = 'all';
+    }
+
+    return '<div class="advice-full-wrap">' +
+      _renderCondensed(data, cat) +
+      _renderFull(data, cat) +
+    '</div>';
   }
 
   // ── Public panel API ────────────────────────────────────────────────────
@@ -380,7 +504,7 @@
       props = props || {};
       _wireOnce();
       var data = _getContextAndItems();
-      slotEl.innerHTML = _renderFull(data, _activeCategory);
+      slotEl.innerHTML = _renderPanel(data);
       // Store items for runtime handlers
       _allItems = data.tips.concat(data.emergency);
       return true;
@@ -391,7 +515,7 @@
         slotEl.innerHTML = '';
       }
       _activeCategory = 'all';
-      _visibleIds = null;
+      _searchRaw = '';
       _allItems = [];
     },
 
@@ -404,16 +528,17 @@
       _wireOnce();
       var data = _getContextAndItems();
       _allItems = data.tips.concat(data.emergency);
-      return _renderFull(data, _activeCategory);
+      return _renderPanel(data);
     }
   };
 
-  // ── Pill + SOS wiring ───────────────────────────────────────────────────
+  // ── Pill / search / SOS / open-full wiring ──────────────────────────────
   //
   // ONE document-level delegated listener, installed once. mount()/refresh()
   // replace the panel body wholesale, so a per-chip listener would be dropped by
   // every re-render; a delegated one is not, and it also reaches the
-  // shared-modal host that renders getContent() without ever mounting.
+  // shared-modal host that renders getContent() without ever mounting, AND both
+  // views of the sheet.
   //
   // The previous version of this block re-rendered the panel through
   // `document.querySelector('.advice-full-wrap').parentNode` + panel.refresh().
@@ -423,12 +548,22 @@
   // why the row read as dead even when the filter ran.
 
   var _HIDDEN_CLASS = 'advice-hidden';
+  var _TEXT_HIDDEN_CLASS = 'af-text-hidden';
   var _docWired = false;
 
   /** getAttribute that tolerates a host element without one (mock DOMs). */
   function _attr(el, name) {
     try { return (el && typeof el.getAttribute === 'function') ? el.getAttribute(name) : null; }
     catch (_) { return null; }
+  }
+
+  function _toggleClass(el, name, on) {
+    if (!el) return;
+    if (el.classList && typeof el.classList.toggle === 'function') {
+      el.classList.toggle(name, !!on);
+    } else if (el.style) {
+      el.style.display = (name === _HIDDEN_CLASS && on) ? 'none' : (el.style.display || '');
+    }
   }
 
   /** The rendered panel body the clicked node belongs to, or null. */
@@ -443,48 +578,94 @@
     return null;
   }
 
+  /** Each rendered view (condensed + full) inside the panel body. A root
+   *  without them — a host that renders one hand-built body — is its own view. */
+  function _viewsIn(root) {
+    if (root && typeof root.querySelectorAll === 'function') {
+      try {
+        var views = root.querySelectorAll('.advice-view');
+        if (views && views.length) return views;
+      } catch (_) { /* fall through to the root itself */ }
+    }
+    return [root];
+  }
+
   /**
-   * Apply a category to a rendered panel body: the pills carry the state
-   * (`aria-pressed` + `.active`), the cards carry the visibility
-   * (`.advice-hidden`), the note carries `hidden`.
+   * Repaint ONE view for the current category + search state: the pills carry
+   * the selection (`aria-pressed` + `.active`), the cards carry visibility
+   * (`.advice-hidden` for the category, `.af-text-hidden` for the search — two
+   * classes so the filters compose instead of overwriting each other), the note
+   * carries `hidden`, and the clear button shows only while there is text.
    *
    * Toggling in place rather than re-rendering is deliberate: it keeps the row
    * instant, holds the scroll position, and leaves the keyboard focused on the
    * pill the user just pressed — none of which survives an innerHTML rewrite.
    * It is the same shape the shell's other filter chips use (CelestialOutlookPanel).
    */
-  function _applyCategoryFilter(root, cat) {
-    if (!root || typeof root.querySelectorAll !== 'function') return false;
-    cat = cat || 'all';
-    _activeCategory = cat;
+  function _refreshView(view) {
+    if (!view || typeof view.querySelectorAll !== 'function') return false;
 
-    var chips = root.querySelectorAll('.advice-full-category');
+    var chips = view.querySelectorAll('.advice-full-category');
     for (var c = 0; c < chips.length; c++) {
-      var isActive = _attr(chips[c], 'data-category') === cat;
-      if (chips[c].classList && typeof chips[c].classList.toggle === 'function') {
-        chips[c].classList.toggle('active', isActive);
-      }
+      var isActive = _attr(chips[c], 'data-category') === _activeCategory;
+      _toggleClass(chips[c], 'active', isActive);
       if (typeof chips[c].setAttribute === 'function') {
         chips[c].setAttribute('aria-pressed', isActive ? 'true' : 'false');
       }
     }
 
-    var cards = root.querySelectorAll('.advice-full-card');
+    var cards = view.querySelectorAll('.advice-full-card');
     var visibleTips = 0;
     for (var i = 0; i < cards.length; i++) {
       var group = _attr(cards[i], 'data-advice-group');
-      var hidden = _cardHidden(cat, _attr(cards[i], 'data-category'), group);
-      if (cards[i].classList && typeof cards[i].classList.toggle === 'function') {
-        cards[i].classList.toggle(_HIDDEN_CLASS, hidden);
-      } else if (cards[i].style) {
-        cards[i].style.display = hidden ? 'none' : '';
-      }
-      if (!hidden && group !== 'emergency') visibleTips++;
+      var catHidden = _cardHidden(_activeCategory, _attr(cards[i], 'data-category'), group);
+      // The haystack is on the card, so a click-only host (one that gives the
+      // cards no data attribute) simply matches everything.
+      var hay = String(_attr(cards[i], 'data-advice-text') || '');
+      var q = _searchNorm();
+      var textHidden = group === 'emergency' ? false : (!!q && hay.indexOf(q) < 0);
+      _toggleClass(cards[i], _HIDDEN_CLASS, catHidden);
+      _toggleClass(cards[i], _TEXT_HIDDEN_CLASS, textHidden);
+      if (!catHidden && !textHidden && group !== 'emergency') visibleTips++;
     }
 
-    var empty = (typeof root.querySelector === 'function') ? root.querySelector('.af-empty') : null;
+    var empty = (typeof view.querySelector === 'function') ? view.querySelector('.af-empty') : null;
     if (empty) empty.hidden = (visibleTips > 0);
+
+    var clear = (typeof view.querySelector === 'function') ? view.querySelector('.af-search-clear') : null;
+    if (clear) clear.hidden = !_searchNorm();
+
     return true;
+  }
+
+  function _refreshAll(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    var views = _viewsIn(root);
+    for (var i = 0; i < views.length; i++) _refreshView(views[i]);
+    return true;
+  }
+
+  function _applyCategoryFilter(root, cat) {
+    if (!root) return false;
+    _activeCategory = cat || 'all';
+    return _refreshAll(root);
+  }
+
+  function _applyTextFilter(root, query) {
+    _searchRaw = query == null ? '' : String(query);
+    return _refreshAll(root);
+  }
+
+  /** Expand the rail sheet — the same `.fullscreen` class the shell's own ⛶
+   *  toggle sets, so one click reaches the full view and the toggle button's
+   *  own label state stays in step (the shell renders it from CSS). */
+  function _openFullSheet() {
+    try {
+      var wrap = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+        ? document.querySelector('.rail-sheet-wrapper')
+        : null;
+      if (wrap && wrap.classList) wrap.classList.add('fullscreen');
+    } catch (_) { /* no sheet in this host — the CTA is simply inert */ }
   }
 
   function _onDocumentClick(ev) {
@@ -492,6 +673,22 @@
     var guard = 0;
     while (el && guard++ < 50) {
       if (_attr(el, 'data-advice-sos') !== null) { _runSos(); return; }
+
+      if (_attr(el, 'data-advice-open-full') !== null) { _openFullSheet(); return; }
+
+      if (_attr(el, 'data-advice-search-clear') !== null) {
+        var clearRoot = _findRoot(el);
+        var input = (clearRoot && typeof clearRoot.querySelector === 'function')
+          ? clearRoot.querySelector('.af-search')
+          : null;
+        if (input && 'value' in input) input.value = '';
+        if (clearRoot) _applyTextFilter(clearRoot, '');
+        // Hand focus back to the field the button just emptied (the button
+        // itself may be hidden by the same click).
+        try { if (input && typeof input.focus === 'function') input.focus(); } catch (_) {}
+        return;
+      }
+
       var cat = _attr(el, 'data-category');
       if (cat !== null && String(el.className == null ? '' : el.className).indexOf('advice-full-category') >= 0) {
         var root = _findRoot(el);
@@ -501,9 +698,21 @@
         else _activeCategory = cat;
         return;
       }
+
       if (typeof document !== 'undefined' && el === document) break;
       el = el.parentNode;
     }
+  }
+
+  /** The search field is an <input>, so its own event is `input` — which
+   *  bubbles, so the same one-listener-per-document shape applies. */
+  function _onDocumentInput(ev) {
+    var el = (ev && ev.target) || null;
+    if (!el || _attr(el, 'data-advice-search') === null) return;
+    var root = _findRoot(el);
+    // No rendered root: remember the query so the next render paints it.
+    if (!root) { _searchRaw = String(el.value == null ? '' : el.value); return; }
+    _applyTextFilter(root, el.value);
   }
 
   function _wireOnce() {
@@ -511,6 +720,7 @@
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     _docWired = true;
     try { document.addEventListener('click', _onDocumentClick); } catch (_) { /* mock document */ }
+    try { document.addEventListener('input', _onDocumentInput); } catch (_) { /* mock document */ }
   }
 
   // ── Public seam ─────────────────────────────────────────────────────────

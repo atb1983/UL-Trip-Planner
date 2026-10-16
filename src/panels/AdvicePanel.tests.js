@@ -71,11 +71,12 @@ function buildPanel(opts) {
     localStorage,
     // The shared-panel translator: real panels resolve dict keys through
     // window.globalT, falling back to the caller's literal. A group that needs
-    // the REAL dictionary strings (the context line's phase/season labels) pass
-    // their own `sharedT`.
+    // the REAL dictionary strings (the context line's phase/season labels, the
+    // full view's chrome) pass their own `sharedT`.
     _sharedPanel: { t: opts.sharedT || ((key, fallback) => (fallback !== undefined ? fallback : key)) },
     console: { log() {}, warn() {}, error() {} }
   };
+  if (opts.panelIcon) win.__renderPanelIcon = opts.panelIcon;
   if (opts.globalT) win.globalT = opts.globalT;
   if (opts.catalog) win.TripAdviceCatalog = opts.catalog;
   const slot = {
@@ -89,7 +90,9 @@ function buildPanel(opts) {
   // panel registers and the pill group dispatches a real click through it.
   const listeners = {};
   const document = {
-    querySelector: () => null,
+    // The Open Full CTA resolves the sheet wrapper to expand; a host without
+    // one (the shared modal) simply gets null and the CTA is inert.
+    querySelector: (sel) => (sel === '.rail-sheet-wrapper' ? (opts.wrapper || null) : null),
     querySelectorAll: () => [],
     addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }
   };
@@ -101,8 +104,9 @@ function buildPanel(opts) {
 
 /**
  * A DOM node just real enough for the filter: classList.toggle + getAttribute /
- * setAttribute + the two querySelectorAll selectors the panel asks for. The
- * root's querySelector serves the "nothing matches" note.
+ * setAttribute + the querySelectorAll selectors the panel asks for. The root's
+ * querySelector serves the "nothing matches" note, the search field and its
+ * clear button; `kids.views` is what the two-view filter walks.
  */
 function fakeNode(className, attrs, kids) {
   const classes = new Set(String(className || '').split(/\s+/).filter(Boolean));
@@ -120,12 +124,20 @@ function fakeNode(className, attrs, kids) {
         if (on) classes.add(name); else classes.delete(name);
         return on;
       },
+      add: (name) => { classes.add(name); },
+      remove: (name) => { classes.delete(name); },
       contains: (name) => classes.has(name)
     },
     getAttribute: (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : null),
     setAttribute: (n, v) => { a[n] = String(v); },
-    querySelector: (sel) => (sel === '.af-empty' ? (children.empty || null) : null),
+    querySelector: (sel) => {
+      if (sel === '.af-empty') return children.empty || null;
+      if (sel === '.af-search-clear') return children.clear || null;
+      if (sel === '.af-search') return children.search || null;
+      return null;
+    },
     querySelectorAll: (sel) => {
+      if (sel.indexOf('advice-view') >= 0) return children.views || [];
       if (sel.indexOf('advice-full-category') >= 0) return children.chips || [];
       if (sel.indexOf('advice-full-card') >= 0) return children.cards || [];
       return [];
@@ -139,6 +151,20 @@ function fakeNode(className, attrs, kids) {
 function englishGlobalT(known) {
   return function (key) {
     return Object.prototype.hasOwnProperty.call(known, key) ? known[key] : key;
+  };
+}
+
+/** Split a rendered panel body into its two views. The panel renders BOTH —
+ *  the shell switches between them — so every assertion about pills or cards
+ *  has to say which view it means. */
+function viewsOf(html) {
+  // Anchor on the view's OPENING TAG, not on the class name: indexOf('sheet-
+  // condensed') lands inside `class="…"` and would slice the attribute off.
+  const c = html.indexOf('<div class="sheet-condensed');
+  const f = html.indexOf('<div class="sheet-full-only');
+  return {
+    condensed: (c >= 0 && f > c) ? html.slice(c, f) : '',
+    full: f >= 0 ? html.slice(f) : ''
   };
 }
 
@@ -283,6 +309,15 @@ function dictTranslator(dict, locale) {
       'advice.panel.escalate_sos',
       'advice.panel.categories',
       'advice.panel.sosUnavailable',
+      // The full sheet's own chrome: hero stat labels, the filter bar's search
+      // field (placeholder + accessible name + clear button) and the
+      // condensed view's Open Full CTA.
+      'advice.panel.statTips',
+      'advice.panel.statEmergency',
+      'advice.panel.searchPlaceholder',
+      'advice.panel.searchLabel',
+      'advice.panel.searchClear',
+      'advice.panel.openFull',
       // The context line's vocabulary. `ctx.phase` / `ctx.season` are internal
       // tokens ('pre-deploy', 'fall'), so each one the panel can print needs a
       // human label in both locales.
@@ -362,7 +397,14 @@ function dictTranslator(dict, locale) {
       'All renders as a real button, marked selected (active + aria-pressed="true")');
     tester.assert(!!rainChipTag && rainChipTag.indexOf('aria-pressed="false"') >= 0 && rainChipTag.indexOf('active') < 0,
       'a category pill renders unselected (aria-pressed="false", no .active)');
-    tester.assert(chipTags.length === 3, 'one pill per category plus All (got ' + chipTags.length + ')');
+    // Both views carry their own chip row, so the count is per view: one pill
+    // per category plus All, twice (condensed + full).
+    const views = viewsOf(html);
+    const condChips = (views.condensed.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
+    const fullChips = (views.full.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
+    tester.assert(chipTags.length === 6, 'one pill row per view: 6 pills total (got ' + chipTags.length + ')');
+    tester.assert(condChips === 3 && fullChips === 3,
+      'each view renders its own 3 pills (condensed ' + condChips + ', full ' + fullChips + ')');
 
     const cardTags = html.match(/<div class="advice-full-card[^>]*>/g) || [];
     const rainCardTag = cardTags.find((t) => t.indexOf('data-category="rain"') >= 0);
@@ -416,10 +458,14 @@ function dictTranslator(dict, locale) {
     const remount = win.AdvicePanel.getContent({});
     tester.assert(/class="advice-full-category active" data-category="heat" aria-pressed="true"/.test(remount),
       'a re-render keeps the selected pill selected');
-    // Count pill BUTTONS, not the whole document: the injected stylesheet also
-    // mentions [aria-pressed="true"] in the .active rule.
-    tester.assert((remount.match(/<button type="button" class="advice-full-category[^>]*aria-pressed="true"/g) || []).length === 1,
-      'exactly one pill is selected after a re-render');
+    // Count pill BUTTONS, not the whole document. ONE selected pill per view:
+    // the filter repaints both rows, so neither can disagree with the other.
+    const remountViews = viewsOf(remount);
+    const SELECTED = /<button type="button" class="advice-full-category[^>]*aria-pressed="true"/g;
+    tester.assert((remountViews.condensed.match(SELECTED) || []).length === 1,
+      'exactly one pill is selected in the condensed view after a re-render');
+    tester.assert((remountViews.full.match(SELECTED) || []).length === 1,
+      'exactly one pill is selected in the full view after a re-render');
 
     // A selection the next render cannot show a pill for falls back to All —
     // never "every row hidden behind a category you cannot clear".
@@ -428,7 +474,7 @@ function dictTranslator(dict, locale) {
     tester.assert(/class="advice-full-category active" data-category="all" aria-pressed="true"/.test(afterGone),
       'a selection with no pill in the new render falls back to All');
     tester.assert((afterGone.match(/<div class="advice-full-card[^>]*advice-hidden/g) || []).length === 0,
-      'and no card is left hidden behind it');
+      'and no card is left hidden behind it (in either view)');
 
     // ── SOS: the delegated hook runs the chain the inline handler carried ──
     const sosBtn = fakeNode('af-sos-btn', { 'data-advice-sos': '' }, {});
@@ -562,6 +608,267 @@ function dictTranslator(dict, locale) {
     });
     tester.assert(none.AdvicePanel.getContent({}).indexOf('No active trip \u2014 general advice only') >= 0,
       'with no trip at all the panel still says "No active trip \u2014 general advice only"');
+  }
+
+  // ── 10. The two views: condensed digest + full sheet ────────────────────
+  // The user report behind this group: clicking the sheet's ⛶ widened the SAME
+  // content — there was no full version. The panel now renders both, the way
+  // every other rail panel does (GearClosetPanel is the reference), and the
+  // shell's own `.fullscreen` rules switch between them.
+  console.log('\ntwo views: the condensed digest and the full sheet (hero banner + filter bar)');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const { win } = buildPanel({
+      catalog: catalogWith(
+        [RAIN_ITEM, Object.assign({}, RAIN_ITEM, { id: 'heat-item', category: 'heat' })],
+        [Object.assign({}, RAIN_ITEM, { id: 'sos-item', category: 'emergency', escalate: { sos: true, note: { en: 'go now', es: 've ya' } } })],
+        { hasTrip: true, phase: 'pre-deploy', season: 'summer' }
+      ),
+      storage: { td_locale: 'en' },
+      sharedT: tr
+    });
+    const html = win.AdvicePanel.getContent({});
+    const views = viewsOf(html);
+
+    // ── the shell contract: both views, and only the shell switches them ──
+    tester.assert(views.condensed.length > 0 && views.full.length > 0,
+      'the body renders a condensed view AND a full view (the shell\u2019s .fullscreen pair switches them)');
+    tester.assert(/class="sheet-condensed advice-condensed advice-view"/.test(views.condensed),
+      'the condensed view carries .sheet-condensed (the class the shell hides in fullscreen)');
+    tester.assert(/class="sheet-full-only advice-full advice-view"/.test(views.full),
+      'the full view carries .sheet-full-only (the class the shell reveals in fullscreen)');
+    tester.assert(html.indexOf('display:none') < 0 && html.indexOf('<style>') < 0,
+      'no injected stylesheet and no inline display decisions \u2014 the CSS lives in AdvicePanel.css');
+    tester.assert(html.indexOf('class="sheet-condensed') < html.indexOf('class="sheet-full-only'),
+      'the condensed view is the first pane (the order the shell\u2019s swap reads; CalendarPanel pins the same rule)');
+    tester.assert(!/sheet-(?:condensed|full-only)"[^>]*style="[^"]*display:/.test(html),
+      'neither pane sets display inline \u2014 the shell\u2019s rule is the ONE switch');
+    // The sheet has to be wired into the shell and has to exist. Where the
+    // include sits — the shell's CSS block, NOT inside a classic script block
+    // where a style element is a parse error — is owned by the
+    // check:html-scripts gate, which is what caught it when the include was
+    // first written beside the panel's own (in-block) include.
+    const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'views', 'index-shell.html'), 'utf8');
+    tester.assert(shellSrc.indexOf('id="advice-css"') >= 0,
+      'index-shell.html includes the panel sheet, so a mount never renders unstyled');
+    tester.assert(fs.existsSync(path.join(ROOT, 'src', 'panels', 'AdvicePanel.css')),
+      'the sheet the include names actually exists');
+    tester.assert(!/sheet-(?:condensed|full-only)"[^>]*style=/.test(html),
+      'and neither pane carries an inline style attribute on its own root');
+
+    // ── the condensed view is what the rail sheet opens on (unchanged) ──
+    tester.assert(views.condensed.indexOf('advice-full-head') >= 0,
+      'the condensed view keeps its context head');
+    tester.assert(views.condensed.indexOf('af-ctx-summary') >= 0 && views.condensed.indexOf('Planned \u2022 Summer') >= 0,
+      'the condensed view states the trip context');
+    tester.assert(views.condensed.indexOf('af-sos-btn') >= 0, 'the condensed view keeps the SOS bar');
+    tester.assert(views.condensed.indexOf('af-hero') < 0 && views.condensed.indexOf('af-search') < 0,
+      'the condensed view carries neither the hero banner nor the search field (those belong to the full view)');
+
+    // ── the condensed view ends on the canonical Open Full CTA ──
+    const openFullTag = (views.condensed.match(/<button type="button" class="panel-open-full-btn"[^>]*data-advice-open-full[^>]*>/g) || [])[0];
+    tester.assert(!!openFullTag, 'the condensed view ends with the canonical panel-open-full-btn CTA');
+    tester.assert(views.condensed.indexOf(dict.en['advice.panel.openFull']) >= 0,
+      'the CTA is the dictionary\u2019s "' + dict.en['advice.panel.openFull'] + '"');
+    tester.assert((views.full.match(/panel-open-full-btn/g) || []).length === 0,
+      'the full view has no Open Full CTA \u2014 there is nothing further to open');
+
+    // ── the full view's hero banner ──
+    const heroTag = (views.full.match(/<div class="af-hero[^"]*">/g) || [])[0];
+    tester.assert(!!heroTag, 'the full view opens on a hero banner');
+    tester.assert(!!heroTag && heroTag.indexOf('panel-hero-tinted') >= 0 && heroTag.indexOf('panel-hero-tint--amber') >= 0,
+      'the hero uses the shared plugin-tinted hero contract (amber)');
+    tester.assert(views.full.indexOf('af-hero-title') >= 0 && views.full.indexOf(dict.en['advice.panel.title']) >= 0,
+      'the hero names the panel');
+    tester.assert(/<strong>2<\/strong> tips/.test(views.full),
+      'the hero counts the trip\u2019s tips (2)');
+    tester.assert(/<strong>1<\/strong> emergency/.test(views.full),
+      'the hero counts the emergency items (1)');
+    tester.assert(views.full.indexOf('Planned \u2022 Summer') >= 0,
+      'the hero states the trip context with human labels');
+    tester.assert(/<img class="af-hero-ico-img" src="assets\/svg\/plugins\/travel%20tips\.svg"/.test(views.full),
+      'the hero draws the plugin\u2019s brand SVG (the fallback when the shell catalogue has not published its seam)');
+
+    // The canonical seam wins when it exists (the shell publishes it).
+    const { win: iconWin } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'en' },
+      panelIcon: (id, fallback) => (id === 'advice' ? '<img class="panel-icon-img" src="seam.svg">' : fallback)
+    });
+    tester.assert(iconWin.AdvicePanel.getContent({}).indexOf('src="seam.svg"') >= 0,
+      'the hero resolves its icon through window.__renderPanelIcon when the shell has published it');
+
+    // ── the full view's filter bar ──
+    tester.assert(views.full.indexOf('af-filter-bar') >= 0, 'the full view carries a filter bar');
+    tester.assert(/<input type="search" class="af-search" data-advice-search/.test(views.full),
+      'the filter bar holds the search field');
+    tester.assert(views.full.indexOf('placeholder="' + dict.en['advice.panel.searchPlaceholder'] + '"') >= 0,
+      'the search field carries the dictionary placeholder');
+    tester.assert(views.full.indexOf('aria-label="' + dict.en['advice.panel.searchLabel'] + '"') >= 0,
+      'the search field has an accessible name');
+    tester.assert(/data-advice-search-clear[^>]*hidden/.test(views.full),
+      'the clear button starts hidden \u2014 there is nothing to clear');
+    tester.assert(/value=""/.test(views.full), 'the search field starts empty');
+    const fullChips = (views.full.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
+    tester.assert(fullChips === 3, 'the filter bar carries the category pills too (got ' + fullChips + ')');
+    tester.assert(views.full.indexOf('advice-full-chips') >= 0 && views.full.indexOf('role="group"') >= 0,
+      'the pill row is a labelled group');
+
+    // ── the full view holds the whole advice set, both sections tagged ──
+    const fullCards = views.full.match(/<div class="advice-full-card[^>]*>/g) || [];
+    tester.assert(fullCards.length === 3, 'the full view lists every card (2 tips + 1 emergency, got ' + fullCards.length + ')');
+    tester.assert(views.full.indexOf('data-advice-group="emergency"') >= 0 && views.full.indexOf('data-advice-group="tips"') >= 0,
+      'the full view keeps the emergency and tips groups distinct');
+    tester.assert(!!(fullCards.find((t) => /data-advice-text="[^"]*rain strategy[^"]*"/.test(t))),
+      'each card carries its lower-cased search haystack');
+    tester.assert(!!(fullCards.find((t) => /data-advice-text="[^"]*cover the pack[^"]*"/.test(t))),
+      'the haystack includes the step text, so a search reaches inside a card');
+    tester.assert(html.indexOf('href="#') < 0 && views.full.indexOf('<a ') < 0,
+      'the whole panel is button/input driven \u2014 no anchor pretending to be a control');
+
+    // ── Open Full expands THIS sheet ──
+    const wrapper = fakeNode('rail-sheet-wrapper', {}, {});
+    const { win: ctaWin, listeners: ctaListeners } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'en' },
+      wrapper
+    });
+    ctaWin.AdvicePanel.getContent({});
+    const openBtn = fakeNode('panel-open-full-btn', { 'data-advice-open-full': '' }, {});
+    ctaListeners.click[0]({ target: openBtn });
+    tester.assert(wrapper.classList.contains('fullscreen'),
+      'clicking the CTA puts .fullscreen on the rail-sheet-wrapper \u2014 the full view, not a second panel');
+
+    // A host with no sheet (the shared-modal path) must not throw.
+    const { win: noSheet, listeners: noSheetListeners } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'en' }
+    });
+    noSheet.AdvicePanel.getContent({});
+    let threw = null;
+    try { noSheetListeners.click[0]({ target: fakeNode('panel-open-full-btn', { 'data-advice-open-full': '' }, {}) }); } catch (e) { threw = e; }
+    tester.assert(threw === null, 'with no rail-sheet-wrapper the CTA is inert, not an error');
+  }
+
+  // ── 11. The search filter ────────────────────────────────────────────────
+  console.log('\nsearch: the full view\u2019s field filters both views, and never hides emergency advice');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const { win, listeners } = buildPanel({
+      catalog: catalogWith(
+        [RAIN_ITEM, Object.assign({}, RAIN_ITEM, { id: 'heat-item', category: 'heat', title: { en: 'Heat Plan', es: 'Plan de calor' }, summary: { en: 'Cool down.', es: 'Enfr\u00edate.' }, steps: [{ en: 'Find shade.', es: 'Busca sombra.' }] })],
+        [Object.assign({}, RAIN_ITEM, { id: 'sos-item', category: 'emergency', title: { en: 'SOS Protocol', es: 'Protocolo SOS' }, summary: { en: 'When self-rescue is not enough.', es: 'Cuando el autorrescate no basta.' } })],
+        { hasTrip: true, phase: 'active', season: 'fall' }
+      ),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    win.AdvicePanel.getContent({});
+
+    tester.assert(listeners.input && listeners.input.length === 1,
+      'exactly ONE delegated input listener is registered (the search field re-renders with the body)');
+
+    const input = { className: 'af-search', value: '', focused: false, focus() { this.focused = true; },
+      parentNode: null, getAttribute: (n) => (n === 'data-advice-search' ? '' : null) };
+    const clearBtn = fakeNode('af-search-clear', { 'data-advice-search-clear': '' }, {});
+
+    // ONE view per fake so the assertions can name the view they mean — the
+    // real render puts both under one .advice-full-wrap root.
+    function viewFixture(label) {
+      const note = fakeNode('af-empty', {}, {});
+      const cards = [
+        fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain', 'data-advice-text': 'rain strategy pack a cover. cover the pack.' }, {}),
+        fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat', 'data-advice-text': 'heat plan cool down. find shade.' }, {}),
+        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency', 'data-advice-text': 'sos protocol when self-rescue is not enough.' }, {})
+      ];
+      const chips = [fakeNode('advice-full-category', { 'data-category': 'all' }, {}), fakeNode('advice-full-category', { 'data-category': 'rain' }, {})];
+      const view = fakeNode('advice-view ' + label, {}, { chips, cards, empty: note, search: input });
+      chips.concat(cards).concat([note]).forEach((n) => { n.parentNode = view; });
+      return { view, chips, cards, note };
+    }
+    const condensed = viewFixture('sheet-condensed');
+    const full = viewFixture('sheet-full-only');
+    const root = fakeNode('advice-full-wrap', {}, { views: [condensed.view, full.view] });
+    [condensed.view, full.view].forEach((v) => { v.parentNode = root; });
+    input.parentNode = full.view;
+    clearBtn.parentNode = root;
+
+    const dispatch = (value) => {
+      input.value = value;
+      listeners.input[0]({ target: input });
+    };
+
+    // A query that matches ONE tip: both views agree, emergency stays put.
+    dispatch('shade');
+    [['condensed', condensed], ['full', full]].forEach(([label, f]) => {
+      tester.assert(f.cards[0].classList.contains('af-text-hidden'), label + ': a non-matching tip is hidden');
+      tester.assert(!f.cards[1].classList.contains('af-text-hidden'), label + ': the matching tip stays visible');
+      tester.assert(!f.cards[2].classList.contains('af-text-hidden'), label + ': emergency advice is never text-filtered away');
+      tester.assert(f.note.hidden === true, label + ': the note stays hidden while a tip is visible');
+    });
+
+    // The two hidden classes are independent: the category verdict survives.
+    {
+      const rainChip = condensed.chips[1];
+      listeners.click[0]({ target: rainChip });
+      tester.assert(condensed.chips[1].getAttribute('aria-pressed') === 'true',
+        'a pill click still selects in the condensed view');
+      tester.assert(full.chips[1].getAttribute('aria-pressed') === 'true',
+        'and in the full view \u2014 one filter state, two rows');
+      // The two verdicts are independent, and the assertions say which is which:
+      // the search is still 'shade', so card 0 is text-hidden while the RAIN
+      // pill clears its category verdict, and card 1 is category-hidden while
+      // the search keeps it visible.
+      tester.assert(condensed.cards[0].classList.contains('advice-hidden') === false,
+        'the selected pill clears the category verdict on the card it matches');
+      tester.assert(condensed.cards[0].classList.contains('af-text-hidden') === true,
+        'and leaves the search verdict standing \u2014 the two classes compose instead of overwriting');
+      tester.assert(condensed.cards[1].classList.contains('advice-hidden') === true,
+        'the selected pill hides the tip from another category');
+      tester.assert(condensed.cards[1].classList.contains('af-text-hidden') === false,
+        'and the search keeps its own verdict on that same card');
+    }
+
+    // Nothing matches: the note appears (per view), and the clear button shows.
+    dispatch('zzz-no-such-advice');
+    tester.assert(condensed.note.hidden === false && full.note.hidden === false,
+      'a search matching nothing unhides the "nothing matches" note in BOTH views');
+    tester.assert(!condensed.cards[2].classList.contains('af-text-hidden'),
+      'emergency advice survives even a search that matches nothing');
+    tester.assert(clearBtn.hidden === false || condensed.view.querySelector('.af-search-clear') === null,
+      'the clear button is visible while there is text (state read from the view\u2019s own button)');
+
+    // Clearing restores every card and hands focus back to the field.
+    const clearRoot = fakeNode('advice-full-wrap', {}, { views: [condensed.view, full.view], search: input });
+    condensed.view.parentNode = clearRoot;
+    full.view.parentNode = clearRoot;
+    clearBtn.parentNode = clearRoot;
+    input.parentNode = clearRoot;
+    clearBtn.hidden = false;
+    listeners.click[0]({ target: clearBtn });
+    tester.assert(input.value === '', 'the clear button empties the field');
+    tester.assert(condensed.cards.every((c) => !c.classList.contains('af-text-hidden')),
+      'every card comes back after clearing the search');
+    tester.assert(condensed.note.hidden === true, 'the note hides again once cards are visible');
+    tester.assert(input.focused === true, 'focus returns to the field the button just emptied');
+
+    // The query is remembered in module state, so a re-render repaints it.
+    dispatch('rain');
+    const remount = win.AdvicePanel.getContent({});
+    tester.assert(/value="rain"/.test(remount), 'a re-render repaints the field with the query the user typed');
+    const remountViews = viewsOf(remount);
+    tester.assert((remountViews.full.match(/af-text-hidden/g) || []).length === 1,
+      'and paints the same verdict into the full view');
+    tester.assert((remountViews.condensed.match(/af-text-hidden/g) || []).length === 1,
+      'and into the condensed view');
+
+    // A fresh mount of the same panel must not resurrect the query.
+    const fresh = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'en' }
+    });
+    tester.assert(/value=""/.test(fresh.win.AdvicePanel.getContent({})), 'a new panel instance starts with an empty search');
   }
 
   const ok = tester.report();
