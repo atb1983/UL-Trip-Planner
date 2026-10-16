@@ -482,10 +482,19 @@
 
   // ═══ Role columns the taxonomy has no SUB for ═══════════════════════════
   // The matrix draws one column per taxonomy sub, but the ENGINE's requirement
-  // ladder has roles the FILING vocabulary folds into another sub. Sunscreen
-  // is the live case: it is a separate requirement in GearKit (`LAYER_LABELS.sun`)
-  // while the closet files it under `Sun Protection`. The sunscreen role column
-  // lands beside the Sun Protection sub it extends.
+  // ladder has roles the FILING vocabulary has no sub for. Eye protection is
+  // the live case: `GK.layerFor` tags an owned pair of goggles / glacier
+  // glasses `eyewear` and the ladder asks for that role the moment the stated
+  // UV reading crosses the engine's sun threshold, while the closet files the
+  // item under `Sun Protection`. Without a column with that key there is no
+  // cell for it to render in, so the requirement the reading adds is invisible
+  // in the matrix, the kit card, the compact rows and the pack summary even
+  // though every one of them counts it — one trip, two answers: the ladder says
+  // "required" and the table draws nothing.
+  //
+  // Sunglasses are NOT this role. They file under `Clothing > Accessories`
+  // (layer `acc`) and the UV catalog suggestion rides that Accessories column
+  // (GearKit's `sunOnly` row); the reading is what brings them back.
   //
   // Kept OUT of LAYER_COLS on purpose. That map is the taxonomy's reverse index
   // (`_taxonomySubFor` resolves a column back to the sub a NEW item is created
@@ -493,7 +502,11 @@
   // a subcategory no surface can render. A role column carries no filing
   // target: `_taxonomySubFor` returns null for it and the dialog opens with the
   // category + rated conditions only.
-  var ROLE_COLS = {};
+  var ROLE_COLS = {
+    // `after` is the column key it belongs beside: the two sun-protection
+    // roles read as a pair, sunscreen then eyes.
+    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
+  };
   
 
   // Category configs from the taxonomy. `Other` has no subs → a single
@@ -4428,6 +4441,26 @@
             '</div>' +
           '</div>' +
         '</div>' +
+        // ── The SUN reading, its own pill ──────────────────────────────
+        // UV is orthogonal to the forecast pick beside it (a clear sky can be
+        // UV 2 in December or UV 10 in July), so it gets its own control rather
+        // than a row inside "Forecast Weather". It is not decoration: the
+        // reading is the UV argument the ladder and the catalog take
+        // (`_simUvi`), so with no control to state it the engine's sun gate
+        // could never fire from the UI and the eye-protection role was
+        // unreachable at every setting. The high option states the ENGINE's
+        // threshold (`_simUviHigh`), so the copy names no number that could
+        // go stale.
+        '<div class="sim-pill-wrap">' +
+          '<button type="button" class="sim-param-pill" id="pill-uv"><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
+          '<div class="sim-popover-picker" id="picker-uv">' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
+            '<div class="sim-picker-options">' +
+              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no eye-protection requirement'), _simUvi == null) +
+              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Requires eye protection and offers sunglasses'), _simUvi != null) +
+            '</div>' +
+          '</div>' +
+        '</div>' +
         '<div class="sim-pill-wrap">' +
           '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
@@ -7408,6 +7441,7 @@
     }
     wireSimPill('#pill-temp', '#picker-temp');
     wireSimPill('#pill-weather', '#picker-weather');
+    wireSimPill('#pill-uv', '#picker-uv');
     wireSimPill('#pill-style', '#picker-style');
     wireSimPill('#pill-act', '#picker-act');
 
@@ -7469,6 +7503,24 @@
           _softRefreshAll();
         });
       })(wopts[wo]);
+    }
+
+    // The SUN reading — its own axis, so its own handler. 'high' states the
+    // ENGINE's threshold (never a number restated here); anything else clears
+    // the reading back to "not stated". A load with no GearKit has no threshold
+    // to state, and the option fails closed to no reading rather than inventing
+    // an index of its own: absent is a claim the ladder can act on, an invented
+    // zero would read as a measurement.
+    var uopts = container.querySelectorAll('[data-uv-opt]');
+    for (var uo = 0; uo < uopts.length; uo++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var v = btn.getAttribute('data-uv-opt') === 'high' ? _simUviHigh() : null;
+          _simUvi = (v != null && isFinite(Number(v))) ? Number(v) : null;
+          _saveState();
+          _softRefreshAll();
+        });
+      })(uopts[uo]);
     }
 
     var sopts = container.querySelectorAll('[data-style-opt]');
