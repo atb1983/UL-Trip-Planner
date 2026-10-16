@@ -309,15 +309,26 @@
     '</div>';
   }
 
-  // The SOS chain the inline handler used to carry, verbatim — including the
-  // honest "unavailable" toast, which was hardcoded English inside the handler
-  // and is a dictionary entry now.
+  // The SOS chain the inline handler used to carry, including the honest
+  // "unavailable" toast, which was hardcoded English inside the handler and is
+  // a dictionary entry now.
+  //
+  // The chain is runEmergencySosAction → atOpenEmergencySetup → the toast, and
+  // both real seams are published at LOAD by
+  // src/views/widgets/ActiveTripFullWidget.mjs (they used to be assigned inside
+  // mountActiveTripFull, so this button was dead until the user had opened the
+  // Active Trip panel — user report: "emergency SOS button is not working").
+  //
+  // The fallback names `globalShowToast`: the app's toast seam (MapPanel's
+  // `_toast` is the same call). It used to name `window.toast`, which NOTHING
+  // in this codebase defines — so when both seams were missing the button did
+  // nothing at all, silently, which is the shape the bug report had.
   function _runSos() {
     try {
       if (typeof window.runEmergencySosAction === 'function') { window.runEmergencySosAction(); return; }
       if (typeof window.atOpenEmergencySetup === 'function') { window.atOpenEmergencySetup(); return; }
-      if (typeof window.toast === 'function') {
-        window.toast(_t('travelHelper.panel.sosUnavailable', 'SOS unavailable in this view'), 'error');
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('travelHelper.panel.sosUnavailable', 'SOS unavailable in this view'), 'error');
       }
     } catch (_) { /* the SOS path is best-effort — never throw at the click site */ }
   }

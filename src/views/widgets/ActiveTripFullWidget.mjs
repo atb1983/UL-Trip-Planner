@@ -2875,6 +2875,251 @@ function _wireAtfOpenMap(slotEl, draft) {
   } catch (_) { /* best-effort */ }
 }
 
+// ── Emergency SOS (user request) ────────────────────────────────────
+// The footer SOS button reads the profile's emergency contact (same
+// td_user_profile source as atHydrateHeroSos on the hero) and shows it —
+// or a warning + setup shortcut when unset. The shortcut opens the
+// Emergency Contact setup directly (the User Profile panel mounts with
+// section:'emergency', which auto-opens the name/phone subpanel).
+function _readEmergencyContact() {
+var name = '';
+var phone = '';
+try {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      name = String(parsed.emergencyName || '').trim();
+      phone = String(parsed.emergencyPhone || '').trim();
+    }
+  }
+} catch (_) {}
+return { name: name, phone: phone };
+}
+
+function _openEmergencySetup() {
+try {
+  if (typeof window !== 'undefined' && window.globalRightInspector &&
+      typeof window.globalRightInspector.mountPanel === 'function') {
+    if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
+  }
+} catch (_) {}
+if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+  window.globalShowToast(_t('widget.activeTrip.sos.setupUnavailable', '⚠️ Emergency setup unavailable — open User Profile → Emergency Contact.'), 'error');
+}
+}
+
+// PR-TF.8 raw-coordinates wiring for the SOS dialog. Called from the
+// gconfirm dialog's `onOpen(overlayEl)` hook once the card is in the DOM.
+// Attaches the "Get my coordinates" (geolocation → DD/DMS/UTM/MGRS/altitude)
+// and "Copy coordinates" handlers. All user-derived text is written via
+// textContent (an output boundary), never interpolated into markup.
+function _wireSosCoords(overlayEl) {
+if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
+var copyBtn = overlayEl.querySelector('#atf-sos-copy');
+var C = (typeof window !== 'undefined' && window.CoordFormatter) || null;
+
+function showToast(msg, type) {
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    window.globalShowToast(msg, type || 'error');
+  }
+}
+
+// Auto-fetch coordinates on dialog open — the "Get my coordinates" button
+// was removed; geolocation runs immediately so the user sees DD/DMS/UTM/MGRS
+// without an extra tap.
+function _fetchCoords() {
+  if (typeof navigator === 'undefined' || !navigator.geolocation ||
+      typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    try {
+      if (!C) return;
+      var coords = pos.coords || {};
+      var b = C.bundle(coords.latitude, coords.longitude, {
+        altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
+      });
+      var dd = overlayEl.querySelector('[data-sos-dd]');
+      var dms = overlayEl.querySelector('[data-sos-dms]');
+      var utm = overlayEl.querySelector('[data-sos-utm]');
+      var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
+      var alt = overlayEl.querySelector('[data-sos-alt]');
+      if (dd) dd.textContent = b.dd;
+      if (dms) dms.textContent = b.dms;
+      if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
+      if (mgrs) mgrs.textContent = b.mgrs;
+      if (alt) alt.textContent = b.altitude || '—';
+    } catch (_) {}
+  }, function () {
+    showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+}
+_fetchCoords();
+
+if (copyBtn) {
+  var altLabel = _t('widget.activeTrip.sos.altitude', 'Altitude');
+  copyBtn.addEventListener('click', function () {
+    function read(sel, label) {
+      var el = overlayEl.querySelector(sel);
+      var v = el ? el.textContent : '';
+      return (v && v !== '—') ? (label + ': ' + v) : null;
+    }
+    var parts = [
+      read('[data-sos-dd]', 'DD'),
+      read('[data-sos-dms]', 'DMS'),
+      read('[data-sos-utm]', 'UTM'),
+      read('[data-sos-mgrs]', 'MGRS'),
+      read('[data-sos-alt]', altLabel)
+    ].filter(Boolean);
+    if (!parts.length) {
+      showToast(_t('widget.activeTrip.sos.noCoords', 'Get your location first, then copy.'), 'error');
+      return;
+    }
+    var text = parts.join('\n');
+    var onCopied = function () { showToast(_t('widget.activeTrip.sos.copied', 'Coordinates copied'), 'success'); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        onCopied();
+      } catch (_) {
+        showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+      }
+    };
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(onCopied, fallback);
+      } else {
+        fallback();
+      }
+    } catch (_) { fallback(); }
+  });
+}
+}
+
+// Emergency SOS action — shared with the Active Trip hero chip (user
+// request): the hero's `sos-chip` triggers the exact same dialog/flow as
+// this footer button. Exposed on window as runEmergencySosAction so the
+// classic include-pipeline hero (ActiveTripView.mjs) can trigger it.
+var _runSosAction = function () {
+  var contact = _readEmergencyContact();
+  var showDialog = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
+    ? window.globalShowConfirmDialogV2 : null;
+  if (!showDialog) {
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      if (contact.name || contact.phone) {
+        window.globalShowToast('🚨 ' + (contact.name || '') + (contact.phone ? ' · ' + contact.phone : ''), 'success');
+      } else {
+        window.globalShowToast(_t('widget.activeTrip.sos.noContactToast', '🚨 No emergency contact set — add one in your profile.'), 'error');
+      }
+    }
+    return;
+  }
+  if (contact.name || contact.phone) {
+    // Phone → sanitized tel: href (digits + leading + only).
+    var telHref = 'tel:' + String(contact.phone).replace(/[^+\d]/g, '');
+    var hasCoords = (typeof window !== 'undefined' && typeof window.CoordFormatter === 'object' && window.CoordFormatter && typeof window.CoordFormatter.bundle === 'function');
+    if (hasCoords) {
+      // Raw coordinates section (PR-TF.8): populated once the user taps
+      // "Get my coordinates" (geolocation) — shown with DD/DMS/UTM/MGRS
+      // + altitude + copy + the SOS protocol. All labels/copy are static
+      // i18n strings; no user-controlled value is interpolated unwrapped.
+      var coordsHtml = '<div class="atf-sos-coords">'
+        + '<div class="atf-sos-coords-hdr">'
+        + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
+        + '<span class="atf-sos-cta-row">'
+        + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">📋 ' + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
+        + '</span>'
+        + '</div>'
+        + '<div class="atf-sos-grid">'
+        + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DD</div><div class="atf-sos-box-val" data-sos-dd>—</div></div>'
+        + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DMS</div><div class="atf-sos-box-val" data-sos-dms>—</div></div>'
+        + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">UTM</div><div class="atf-sos-box-val" data-sos-utm>—</div></div>'
+        + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">MGRS</div><div class="atf-sos-box-val" data-sos-mgrs>—</div></div>'
+        + '</div>'
+        + '<div class="atf-sos-alt"><span>' + _esc(_t('widget.activeTrip.sos.altitude', 'Altitude')) + '</span> <b data-sos-alt>—</b></div>'
+        + '<div class="atf-sos-protocol"><b>' + _esc(_t('widget.activeTrip.sos.protocol', 'SOS protocol')) + ':</b> ' + _esc(_t('widget.activeTrip.sos.protocolBody', 'Whistle: 3 blasts every 30 s. Flash: 6 flashes every 60 s. Stay put unless in immediate danger; conserve phone battery.')) + '</div>'
+        + '</div>';
+      var messageHtml2 = '<div class="atf-sos-body">'
+        + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
+        + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
+        + (telHref
+          ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
+          : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
+        + '</div>'
+        + coordsHtml
+        + '</div>';
+      showDialog({
+        title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
+        messageHtml: messageHtml2,
+        confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+        cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+        type: 'danger',
+        onConfirm: _openEmergencySetup,
+        onOpen: function (overlayEl) {
+          _wireSosCoords(overlayEl);
+        }
+      });
+    } else {
+      showDialog({
+        title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
+        messageHtml: '<div class="atf-sos-body">'
+          + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
+          + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
+          + (telHref
+            ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
+            : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
+          + '</div>'
+          + '</div>',
+        confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+        cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+        type: 'danger',
+        onConfirm: _openEmergencySetup
+      });
+    }
+  } else {
+    showDialog({
+      title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
+      messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _t('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '</span></div>',
+      confirmLabel: _t('widget.activeTrip.sos.setupNow', 'Set up now'),
+      cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+      type: 'warning',
+      onConfirm: _openEmergencySetup
+    });
+  }
+};
+
+// BOTH HALVES ARE PUBLISHED AT LOAD, NOT IN mountActiveTripFull.
+//
+// They used to be assigned inside the mount body, which made a SAFETY action
+// depend on an unrelated panel's lifecycle: the four other surfaces that call
+// this chain — the Travel Helper panel's hero button, the Briefing's trail-SOS
+// row, the TripDialer companion card and the Active Trip hero chip — all guard
+// on `typeof window.runEmergencySosAction === 'function'`, so until a user had
+// opened the Active Trip panel once, that button was DEAD everywhere else (user
+// report: "emergency SOS button is not working"). Nothing here touches the
+// slot, the props or any mount state, so load is where it belongs.
+// Pinned by ActiveTripFullWidget.tests.js, "the emergency seam is published at
+// LOAD, not on mount" — which loads the module and deliberately does NOT mount.
+if (typeof window !== 'undefined') {
+  window.runEmergencySosAction = _runSosAction;
+  // …and the EDIT half on its own seam, because "my emergency contact is
+  // missing" and "dial my emergency contact" are different questions and only
+  // the second one is an SOS. The briefing's readiness blocker names the first
+  // (user: "if tapping here … Set an emergency contact it should open the
+  // emergency contact edit"), and re-implementing `mountPanel('profile',
+  // { section: 'emergency' })` there would be a second answer to where the
+  // editor lives — including its toast fallback.
+  window.atOpenEmergencySetup = _openEmergencySetup;
+}
+
 // ── Mount Function ─────────────────────────────────────────────────────────
 
 function mountActiveTripFull(slotEl, props) {
@@ -4860,238 +5105,6 @@ function mountActiveTripFull(slotEl, props) {
       }
     });
   }
-
-  // ── Emergency SOS (user request) ────────────────────────────────────
-  // The footer SOS button reads the profile's emergency contact (same
-  // td_user_profile source as atHydrateHeroSos on the hero) and shows it —
-  // or a warning + setup shortcut when unset. The shortcut opens the
-  // Emergency Contact setup directly (the User Profile panel mounts with
-  // section:'emergency', which auto-opens the name/phone subpanel).
-  function _readEmergencyContact() {
-    var name = '';
-    var phone = '';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_user_profile');
-        if (raw) {
-          var parsed = JSON.parse(raw) || {};
-          name = String(parsed.emergencyName || '').trim();
-          phone = String(parsed.emergencyPhone || '').trim();
-        }
-      }
-    } catch (_) {}
-    return { name: name, phone: phone };
-  }
-
-  function _openEmergencySetup() {
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
-      }
-    } catch (_) {}
-    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-      window.globalShowToast(_t('widget.activeTrip.sos.setupUnavailable', '⚠️ Emergency setup unavailable — open User Profile → Emergency Contact.'), 'error');
-    }
-  }
-
-  // PR-TF.8 raw-coordinates wiring for the SOS dialog. Called from the
-  // gconfirm dialog's `onOpen(overlayEl)` hook once the card is in the DOM.
-  // Attaches the "Get my coordinates" (geolocation → DD/DMS/UTM/MGRS/altitude)
-  // and "Copy coordinates" handlers. All user-derived text is written via
-  // textContent (an output boundary), never interpolated into markup.
-  function _wireSosCoords(overlayEl) {
-    if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
-    var copyBtn = overlayEl.querySelector('#atf-sos-copy');
-    var C = (typeof window !== 'undefined' && window.CoordFormatter) || null;
-
-    function showToast(msg, type) {
-      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast(msg, type || 'error');
-      }
-    }
-
-    // Auto-fetch coordinates on dialog open — the "Get my coordinates" button
-    // was removed; geolocation runs immediately so the user sees DD/DMS/UTM/MGRS
-    // without an extra tap.
-    function _fetchCoords() {
-      if (typeof navigator === 'undefined' || !navigator.geolocation ||
-          typeof navigator.geolocation.getCurrentPosition !== 'function') {
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        try {
-          if (!C) return;
-          var coords = pos.coords || {};
-          var b = C.bundle(coords.latitude, coords.longitude, {
-            altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
-          });
-          var dd = overlayEl.querySelector('[data-sos-dd]');
-          var dms = overlayEl.querySelector('[data-sos-dms]');
-          var utm = overlayEl.querySelector('[data-sos-utm]');
-          var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
-          var alt = overlayEl.querySelector('[data-sos-alt]');
-          if (dd) dd.textContent = b.dd;
-          if (dms) dms.textContent = b.dms;
-          if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
-          if (mgrs) mgrs.textContent = b.mgrs;
-          if (alt) alt.textContent = b.altitude || '—';
-        } catch (_) {}
-      }, function () {
-        showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
-      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
-    }
-    _fetchCoords();
-
-    if (copyBtn) {
-      var altLabel = _t('widget.activeTrip.sos.altitude', 'Altitude');
-      copyBtn.addEventListener('click', function () {
-        function read(sel, label) {
-          var el = overlayEl.querySelector(sel);
-          var v = el ? el.textContent : '';
-          return (v && v !== '—') ? (label + ': ' + v) : null;
-        }
-        var parts = [
-          read('[data-sos-dd]', 'DD'),
-          read('[data-sos-dms]', 'DMS'),
-          read('[data-sos-utm]', 'UTM'),
-          read('[data-sos-mgrs]', 'MGRS'),
-          read('[data-sos-alt]', altLabel)
-        ].filter(Boolean);
-        if (!parts.length) {
-          showToast(_t('widget.activeTrip.sos.noCoords', 'Get your location first, then copy.'), 'error');
-          return;
-        }
-        var text = parts.join('\n');
-        var onCopied = function () { showToast(_t('widget.activeTrip.sos.copied', 'Coordinates copied'), 'success'); };
-        var fallback = function () {
-          try {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            onCopied();
-          } catch (_) {
-            showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
-          }
-        };
-        try {
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            navigator.clipboard.writeText(text).then(onCopied, fallback);
-          } else {
-            fallback();
-          }
-        } catch (_) { fallback(); }
-      });
-    }
-  }
-
-  // Emergency SOS action — shared with the Active Trip hero chip (user
-    // request): the hero's `sos-chip` triggers the exact same dialog/flow as
-    // this footer button. Exposed on window as runEmergencySosAction so the
-    // classic include-pipeline hero (ActiveTripView.mjs) can trigger it.
-    var _runSosAction = function () {
-      var contact = _readEmergencyContact();
-      var showDialog = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
-        ? window.globalShowConfirmDialogV2 : null;
-      if (!showDialog) {
-        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          if (contact.name || contact.phone) {
-            window.globalShowToast('🚨 ' + (contact.name || '') + (contact.phone ? ' · ' + contact.phone : ''), 'success');
-          } else {
-            window.globalShowToast(_t('widget.activeTrip.sos.noContactToast', '🚨 No emergency contact set — add one in your profile.'), 'error');
-          }
-        }
-        return;
-      }
-      if (contact.name || contact.phone) {
-        // Phone → sanitized tel: href (digits + leading + only).
-        var telHref = 'tel:' + String(contact.phone).replace(/[^+\d]/g, '');
-        var hasCoords = (typeof window !== 'undefined' && typeof window.CoordFormatter === 'object' && window.CoordFormatter && typeof window.CoordFormatter.bundle === 'function');
-        if (hasCoords) {
-          // Raw coordinates section (PR-TF.8): populated once the user taps
-          // "Get my coordinates" (geolocation) — shown with DD/DMS/UTM/MGRS
-          // + altitude + copy + the SOS protocol. All labels/copy are static
-          // i18n strings; no user-controlled value is interpolated unwrapped.
-          var coordsHtml = '<div class="atf-sos-coords">'
-            + '<div class="atf-sos-coords-hdr">'
-            + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
-            + '<span class="atf-sos-cta-row">'
-            + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">📋 ' + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
-            + '</span>'
-            + '</div>'
-            + '<div class="atf-sos-grid">'
-            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DD</div><div class="atf-sos-box-val" data-sos-dd>—</div></div>'
-            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DMS</div><div class="atf-sos-box-val" data-sos-dms>—</div></div>'
-            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">UTM</div><div class="atf-sos-box-val" data-sos-utm>—</div></div>'
-            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">MGRS</div><div class="atf-sos-box-val" data-sos-mgrs>—</div></div>'
-            + '</div>'
-            + '<div class="atf-sos-alt"><span>' + _esc(_t('widget.activeTrip.sos.altitude', 'Altitude')) + '</span> <b data-sos-alt>—</b></div>'
-            + '<div class="atf-sos-protocol"><b>' + _esc(_t('widget.activeTrip.sos.protocol', 'SOS protocol')) + ':</b> ' + _esc(_t('widget.activeTrip.sos.protocolBody', 'Whistle: 3 blasts every 30 s. Flash: 6 flashes every 60 s. Stay put unless in immediate danger; conserve phone battery.')) + '</div>'
-            + '</div>';
-          var messageHtml2 = '<div class="atf-sos-body">'
-            + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
-            + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
-            + (telHref
-              ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
-              : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
-            + '</div>'
-            + coordsHtml
-            + '</div>';
-          showDialog({
-            title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
-            messageHtml: messageHtml2,
-            confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
-            cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-            type: 'danger',
-            onConfirm: _openEmergencySetup,
-            onOpen: function (overlayEl) {
-              _wireSosCoords(overlayEl);
-            }
-          });
-        } else {
-          showDialog({
-            title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
-            messageHtml: '<div class="atf-sos-body">'
-              + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
-              + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
-              + (telHref
-                ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
-                : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
-              + '</div>'
-              + '</div>',
-            confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
-            cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-            type: 'danger',
-            onConfirm: _openEmergencySetup
-          });
-        }
-      } else {
-        showDialog({
-          title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
-          messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _t('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '</span></div>',
-          confirmLabel: _t('widget.activeTrip.sos.setupNow', 'Set up now'),
-          cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-          type: 'warning',
-          onConfirm: _openEmergencySetup
-        });
-      }
-    };
-    if (typeof window !== 'undefined') {
-      window.runEmergencySosAction = _runSosAction;
-    // …and the EDIT half on its own seam, because "my emergency contact is
-    // missing" and "dial my emergency contact" are different questions and only
-    // the second one is an SOS. The briefing's readiness blocker names the first
-    // (user: "if tapping here … Set an emergency contact it should open the
-    // emergency contact edit"), and re-implementing `mountPanel('profile',
-    // { section: 'emergency' })` there would be a second answer to where the
-    // editor lives — including its toast fallback.
-    window.atOpenEmergencySetup = _openEmergencySetup;
-    }
 
   var sosBtn = slotEl.querySelector('#atf-sos-btn');
   if (sosBtn) {

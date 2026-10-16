@@ -5153,6 +5153,63 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'a solo trip shows no per-member block — the totals describe it fully');
   });
 
+  await tester.group('the emergency seam is published at LOAD, not on mount', (t) => {
+    // Four surfaces call the SOS chain that lives in this module: the Travel
+    // Helper panel's hero button (user report: "emergency SOS button is not
+    // working"), the Briefing's trail-SOS row, the TripDialer companion card and
+    // the Active Trip hero chip. All four resolve `window.runEmergencySosAction`
+    // / `window.atOpenEmergencySetup` and all four GUARD on them existing.
+    //
+    // Both were assigned inside mountActiveTripFull, so a user who had never
+    // opened the Active Trip panel found a dead button everywhere else — the
+    // safety surface riding an unrelated panel's lifecycle. Every earlier test
+    // of this button MOUNTED first, which is exactly why it read as working.
+    // So this group loads the module and does NOT mount: that is the user's
+    // situation, and it is the only state in which the bug is visible.
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const w = sb.sandbox.window;
+
+    t.assert(typeof w.runEmergencySosAction === 'function',
+      'window.runEmergencySosAction exists after the module loads (no mount needed)');
+    t.assert(typeof w.atOpenEmergencySetup === 'function',
+      'window.atOpenEmergencySetup exists after the module loads (no mount needed)');
+
+    // The seams must WORK, not merely exist: "a function that does nothing" is
+    // the same dead button with a passing test.
+    const opened = [];
+    w.globalRightInspector = {
+      mountPanel(id, props) { opened.push({ id, props }); return true; }
+    };
+    w.atOpenEmergencySetup();
+    t.assert(opened.length === 1 && opened[0].id === 'profile'
+      && opened[0].props && opened[0].props.section === 'emergency',
+      'the setup seam opens the profile\u2019s emergency section (got ' + JSON.stringify(opened) + ')');
+
+    // A saved contact: the SOS dialog names them and dials them.
+    let dialog = null;
+    w.globalShowConfirmDialogV2 = function (opts) { dialog = opts; return {}; };
+    w.localStorage.setItem('td_user_profile', JSON.stringify({ emergencyName: 'Sam', emergencyPhone: '+34 600 111 222' }));
+    w.runEmergencySosAction();
+    t.assert(!!dialog && String(dialog.messageHtml).indexOf('Sam') >= 0,
+      'the SOS dialog names the saved emergency contact');
+    t.assert(!!dialog && String(dialog.messageHtml).indexOf('tel:') >= 0
+      && String(dialog.messageHtml).indexOf('34600111222') >= 0,
+      'and offers a dialable tel: link built from that number');
+    t.assert(!!dialog && dialog.type === 'danger',
+      'the SOS dialog reads as danger, like the panel\u2019s own button');
+
+    // No contact saved: the dialog is the SETUP prompt, and its confirm is the
+    // same seam, so the two paths cannot disagree about where the editor is.
+    dialog = null;
+    w.localStorage.setItem('td_user_profile', JSON.stringify({}));
+    w.runEmergencySosAction();
+    t.assert(!!dialog && String(dialog.title).indexOf('No emergency contact') >= 0,
+      'with no contact saved the SOS dialog asks for one instead of dialling nothing');
+    t.assert(!!dialog && dialog.onConfirm === w.atOpenEmergencySetup,
+      'and its confirm action IS the emergency-setup seam (one answer, not two)');
+  });
+
   return tester.report();
 }
 
