@@ -3905,6 +3905,706 @@ var HELPER_ITEMS = [
       }
     }
   },
+  // ── Activity records: PITCHING, OVERNIGHT, WEATHER & WILDLIFE ────────────
+  // Three small tables in one tranche, because they are one shape: "the thing
+  // you do in camp", and splitting them into three commits would mean three
+  // half-copies of the same records.
+  //
+  // Pitching records are gated on `overnight: true` (you only pitch if you camp)
+  // and most declare `{}` on purpose: pitching technique is not weather
+  // dependent, and a record that disappears in the rain is exactly the one you
+  // need then.
+  //
+  // Overnight records are the ones a cold, tired, half-asleep reader reaches at
+  // 02:00, so they answer "what was that noise" and "why am I awake" before they
+  // answer anything else.
+  //
+  // Two tags joined the vocabulary for this tranche — `storm` and `wind`. They
+  // have no chip of their own (a storm record is reached from the Shelter or
+  // Rain/Wet chip by its other tags), but they are what the search field matches
+  // on: calling a lightning record "shelter" because that is the only tag the
+  // vocabulary offered would describe the wrong thing.
+  {
+    id: 'activity-pitch-site-choice',
+    category: 'general',
+    priority: 46,
+    title: { en: 'Choosing The Site', es: 'Elegir el sitio' },
+    emoji: '⛺',
+    applies: { overnight: true },
+    covers: ['Shelter>Tent', 'Shelter>Groundsheet'],
+    tags: ['tent', 'shelter'],
+    summary: { en: 'Ten minutes choosing the site saves a wet night.', es: 'Diez minutos eligiendo el sitio salvan una noche mojada.' },
+    steps: [
+      { en: 'Flat, level and well drained is the whole brief. "Almost flat" is what floods first.', es: 'Plano, nivelado y bien drenado es todo el encargo. "Casi plano" es lo que se inunda primero.' },
+      { en: 'Look up before you pitch: a dead branch overhead is a night-time problem you cannot solve.', es: 'Mira hacia arriba antes de plantar: una rama muerta encima es un problema nocturno que no puedes resolver.' },
+      { en: 'Check the ground is not a stream bed, even if it is dry now — that is where flash floods start.', es: 'Comprueba que el suelo no es un lecho de arroyo, aunque esté seco ahora: ahí empiezan las crecidas.' },
+      { en: 'Pitch 30–60 m from a river, out of the dip and off the path, and you have almost certainly done better than the last person.', es: 'Planta a 30–60 m del río, fuera de la hondonada y lejos del camino, y casi seguro lo habrás hecho mejor que el anterior.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-orientation',
+    category: 'wind',
+    priority: 34,
+    title: { en: 'Point The Tent Into The Wind', es: 'Orienta la tienda contra el viento' },
+    emoji: '🌬️',
+    applies: { overnight: true },
+    covers: ['Shelter>Tent'],
+    tags: ['wind', 'tent', 'guy'],
+    summary: { en: 'The entrance takes the weather; the back wall takes the quiet.', es: 'La entrada recibe el tiempo; la pared trasera, la calma.' },
+    steps: [
+      { en: 'Point the door away from the prevailing wind so the tent is not a bellows all night.', es: 'Orienta la puerta en contra del viento dominante para que la tienda no sea un fuelle toda la noche.' },
+      { en: 'Stake the corners before anything else: a tent unpegged in wind is a tent on the road.', es: 'Clava las esquinas antes que nada: una tienda sin clavar con viento es una tienda en la carretera.' },
+      { en: 'Guys go on the windward corners first and at an angle into the ground, not parallel to it.', es: 'Los vientos van primero en las esquinas de barlovento y en ángulo hacia el suelo, no paralelos.' },
+      { en: 'Expect to re-tension at dusk, when the temperature drops and the fabric tightens.', es: 'Cuenta con retensar al anochecer, cuando baja la temperatura y la tela se tensa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-tent-footprint',
+    category: 'general',
+    priority: 57,
+    title: { en: 'The Footprint, Or The Ground Sheet', es: 'La huella, o la lona suelo' },
+    emoji: '🥾',
+    applies: { overnight: true },
+    covers: ['Shelter>Groundsheet'],
+    tags: ['tent', 'wet'],
+    summary: { en: 'A tent floor that goes through is a wet night that no amount of ventilation fixes.', es: 'Un suelo de tienda que se atraviesa es una noche mojada que ninguna ventilación arregla.' },
+    steps: [
+      { en: 'A footprint stops punctures and abrasion; a ground sheet stops water coming up from below.', es: 'Una huella evita punzonadas y rozaduras; una lona evita que suba el agua por debajo.' },
+      { en: 'Never pitch directly on wet grass: you will lose more to condensation than the rain ever came in.', es: 'Nunca plantes sobre hierba mojada: perderás más por condensación que por la lluvia.' },
+      { en: 'A footprint that does not reach the corners leaves the two places water gets in first.', es: 'Una huella que no llega a las esquinas deja justo los dos sitios por donde entra primero el agua.' },
+      { en: 'Dig a shallow scrape in wet ground, or use a thick groundsheet — a puddle under the tent never dries.', es: 'Haz una rasadura poco profunda en suelo mojado, o usa una lona gruesa: un charco bajo la tienda nunca se seca.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-stake-angle',
+    category: 'gear',
+    priority: 48,
+    title: { en: 'Stakes At The Right Angle', es: 'Estacas en el ángulo correcto' },
+    emoji: '🔨',
+    applies: { overnight: true },
+    covers: ['Shelter>Stakes'],
+    tags: ['guy', 'tent', 'repair'],
+    summary: { en: 'A stake pulled straight out is a stake at the wrong angle.', es: 'Una estaca que sale recta es una estaca mal angulada.' },
+    steps: [
+      { en: 'Angle every stake away from the tent at 30–45°; a vertical stake only holds the tent down.', es: 'Angula cada estaca hacia fuera de la tienda entre 30 y 45°: una estaca vertical solo sujeta la tienda hacia abajo.' },
+      { en: 'Drive them in at a steady angle and check each one is really holding before the next.', es: 'Clávalas con un ángulo constante y comprueba cada una que agarra antes de la siguiente.' },
+      { en: 'Pull the guylines taut before the last stake, not after — the last one is the tension test.', es: 'Tensa los vientos antes de la última estaca, no después: la última es la prueba de tensión.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-torn-out-stakes',
+    category: 'storm',
+    priority: 23,
+    title: { en: 'Stakes Torn Out In Wind', es: 'Estacas arrancadas por el viento' },
+    emoji: '⛈️',
+    applies: { overnight: true, wind: { min: 40 } },
+    covers: ['Shelter>Stakes'],
+    tags: ['guy', 'tent', 'storm'],
+    summary: { en: 'A tent that lifts is a tent that becomes a sail.', es: 'Una tienda que se levanta es una tienda que se convierte en vela.' },
+    steps: [
+      { en: 'Re-stake into something with a root or a rock; the same ground may simply be too hard to hold.', es: 'Reclava en algo con raíz o roca; ese mismo suelo puede ser demasiado duro para agarrar.' },
+      { en: 'No props available means stake every guyline too, and tie off the windward corner to a tree.', es: 'Sin ничего donde calzar, clava también cada viento y ata la esquina de barlovento a un árbol.' },
+      { en: 'A tent that is moving is a tent to leave: get the sleeping kit out before the fly goes.', es: 'Una tienda que se mueve es una tienda que hay que abandonar: saca el kit de dormir antes de que se vaya la doble techo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-snow-stakes',
+    category: 'cold',
+    priority: 40,
+    title: { en: 'Anchors In Snow', es: 'Anclajes en nieve' },
+    emoji: '❄️',
+    applies: { overnight: true, cold: { max: 0 } },
+    covers: ['Shelter>Stakes'],
+    tags: ['gear', 'cold', 'tent'],
+    summary: { en: 'A stake in snow holds nothing; it needs something to bite into.', es: 'Una estaca en la nieve no sujeta nada: necesita algo a lo que aferrarse.' },
+    steps: [
+      { en: 'A deadman anchor is a buried stick with the guyline looped around it — it grips when the snow pulls.', es: 'Un ancla tipo muerto es un palo enterrado con el viento pasado por él: agarra cuando la nieve tira.' },
+      { en: 'Refreeze early stakes in the evening; a stake that has loosened refreezes solid by morning.', es: 'Vuelve a clavar las estacas flojas por la tarde; la que se ha soltado vuelve a helarse firme por la mañana.' },
+      { en: 'Carry real snow pegs in winter. A tent peg has no flange, and without one it just slides.', es: 'Lleva estacas de nieve de verdad en invierno. Una estaca normal no tiene pestaña, y sin ella solo resbala.' },
+      { en: 'Snow-loaded tents fail from the top down: shake the roof every hour during heavy fall.', es: 'Las tiendas con nieve fallan de arriba abajo: sacude el techo cada hora durante nevadas fuertes.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-groundsheet-condensation',
+    category: 'cold',
+    priority: 49,
+    title: { en: 'Condensation Under The Sheet', es: 'Condensación bajo la lona' },
+    emoji: '💧',
+    applies: { overnight: true },
+    covers: ['Shelter>Groundsheet', 'Sleep>Pad'],
+    tags: ['wet', 'cold', 'sleep'],
+    summary: { en: 'Cold ground pulls moisture out of the air and drops it under you.', es: 'El suelo frío saca humedad del aire y la deja debajo de ti.' },
+    steps: [
+      { en: 'A closed groundsheet traps the moisture; breathable or bare ground lets it go.', es: 'Una lona cerrada atrapa la humedad; el suelo desnudo o transpirable la deja salir.' },
+      { en: 'Anything wet in the tent evaporates onto the underside of the fly and comes back as water.', es: 'Todo lo mojado dentro de la tienda se evapora en la cara inferior del doble techo y vuelve como agua.' },
+      { en: 'Ventilate in the morning and at bedtime; that is when condensation peaks.', es: 'Ventila por la mañana y al acostarte: es cuando la condensación llega al máximo.' },
+      { en: 'Put wet gear outside, not under the fly, even in rain — dry air beats shelter.', es: 'Pon la ropa mojada fuera, no bajo el doble techo, aunque llueva: aire seco mejor que abrigo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-tarp-ridgeline',
+    category: 'gear',
+    priority: 50,
+    title: { en: 'One Ridgeline, Many Setups', es: 'Una línea base, muchos montajes' },
+    emoji: '🏕️',
+    applies: { overnight: true },
+    covers: ['Shelter>Tarp'],
+    tags: ['tent', 'shelter', 'guy'],
+    summary: { en: 'One taut line turns one tarp into a lean-to, an a-frame or a bivvy.', es: 'Una línea tensa convierte una lona en unLEAN-to, en un techo a dos aguas o en un vivac.' },
+    steps: [
+      { en: 'Rig the ridgeline first, between two solid points, and tension it properly before anything hangs from it.', es: 'Monta primero la línea base, entre dos puntos sólidos, y tensala bien antes de colgar nada.' },
+      { en: 'Attach the tarp with loops or cord, never with the fabric clipped or gripped.', es: 'Sujeta la lona con gazas o cordino, nunca con la tela pinzada o agarrada.' },
+      { en: 'Low ends shed rain but hold condensation; high ends shed condensation but take the wind.', es: 'Los extremos bajossheden lluvia pero retienen condensación; los altos la dejan salir pero cogen viento.' },
+      { en: 'The tarp can be pitched in seconds once the line is up — that is why it is the storm-night shelter.', es: 'La lona se monta en segundos una vez tendida la línea: por eso es el refugio de noche de tormenta.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-tarp-shapes',
+    category: 'general',
+    priority: 58,
+    title: { en: 'Lean-To Or A-Frame', es: 'Lean-to o techo a dos aguas' },
+    emoji: '⛺',
+    applies: { overnight: true },
+    covers: ['Shelter>Tarp'],
+    tags: ['tent', 'shelter'],
+    summary: { en: 'Wind and rain want different shapes, and they rarely want the same one.', es: 'Viento y lluvia quieren formas distintas, y casi nunca la misma.' },
+    steps: [
+      { en: 'Lean-to with a back wall for wind, open side away from the prevailing direction.', es: 'Lean-to con pared trasera para el viento, y el lado abierto en contra de la dirección dominante.' },
+      { en: 'A-frame for rain or bright sun; it sheds water from both sides and traps less heat at dawn.', es: 'Techo a dos aguas para lluvia o sol fuerte: escurre por los dos lados y atrapa menos calor al amanecer.' },
+      { en: 'Either way, the edge that faces the wind gets the most guy lines.', es: 'En ambos casos, el borde que mira al viento lleva los vientos.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-tarp-collapse',
+    category: 'storm',
+    priority: 20,
+    title: { en: 'Tarp Down In The Wind', es: 'La lona se va con el viento' },
+    emoji: '⛈️',
+    applies: { overnight: true, wind: { min: 40 } },
+    covers: ['Shelter>Tarp'],
+    tags: ['storm', 'tent', 'wind'],
+    summary: { en: 'A tarp that lifts is a sail with your name on it.', es: 'Una lona que se levanta es una vela con tu nombre.' },
+    steps: [
+      { en: 'A tarp alone in real wind is rarely a shelter; move to something with walls or get lower.', es: 'Una lona sola con viento fuerte rara vez es un refugio: ve a algo con paredes o bájate.' },
+      { en: 'Hit the windward edge down hard; that is the corner that lifts first.', es: 'Pega fuerte el borde de barlovento al suelo: esa es la esquina que se levanta primero.' },
+      { en: 'If it is going, step out from under it — a collapsing tarp is a known injury.', es: 'Si se va, sal de debajo: una lona que colapsa es una lesión conocida.' },
+      { en: 'Sleep somewhere that has structure rather than a sheet that can leave.', es: 'Duerme en algo con estructura en vez de en una lona que se puede ir.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-bivy-site',
+    category: 'cold',
+    priority: 45,
+    title: { en: 'Bivy Site Choice', es: 'Elegir sitio de vivac' },
+    emoji: '🛏️',
+    applies: { overnight: true },
+    covers: ['Shelter>Bivy'],
+    tags: ['cold', 'sleep', 'shelter'],
+    summary: { en: 'A bivy keeps you warm by keeping you out of the wind and off the cold ground.', es: 'Un vivac te mantiene caliente manteniéndote del viento y fuera del suelo frío.' },
+    steps: [
+      { en: 'Wind protection first, then overhead cover: a still bivy in the open beats a windy one under trees.', es: 'Primero la protección del viento, después la cubierta: un vivac quieto a cielo abierto gana a uno ventoso bajo árboles.' },
+      { en: 'Choose a site that is not a runoff channel or a slope where cold air settles.', es: 'Elige un sitio que no sea una vaguada de escorrentía ni una ladera donde se acumula el aire frío.' },
+      { en: 'Get in as soon as you arrive; the minute standing still is a minute of cooling.', es: 'Métete en cuanto llegues; cada minuto de pie quieto es un minuto de enfriamiento.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-stove-site',
+    category: 'general',
+    priority: 44,
+    title: { en: 'Where To Light The Stove', es: 'Dónde encender la estufa' },
+    emoji: '🔥',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Stove'],
+    tags: ['stove', 'fire', 'fuel'],
+    summary: { en: 'A stove is a fire, and a fire inside a tent kills.', es: 'Una estufa es un fuego, y un fuego dentro de una tienda mata.' },
+    steps: [
+      { en: 'Never cook inside the tent, whatever the weather: carbon monoxide does not care about ventilation.', es: 'Nunca cocines dentro de la tienda, haga el tiempo que haga: el monóxido de carbono no le importa la ventilación.' },
+      { en: 'Cook outside, downwind of the tent, so the fumes and the spark go away from the fly.', es: 'Cocina fuera, a barlovento de la tienda, para que el humo y la chispa se alejen del doble techo.' },
+      { en: 'Flat, clear ground at least a metre from anything that burns.', es: 'Suelo plano y despejado, a un metro mínimo de cualquier cosa que arda.' },
+      { en: 'Check the tent for a hot stove left inside it: the fly can melt and the gear inside it cannot be dried.', es: 'Revisa que no haya una estufa caliente dentro: el doble techo funde y el equipo no se seca.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-pitch-stove-windscreen',
+    category: 'wind',
+    priority: 53,
+    title: { en: 'Windscreen For The Stove', es: 'Pantalla de viento para la estufa' },
+    emoji: '🌬️',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Stove'],
+    tags: ['stove', 'fire', 'wind'],
+    summary: { en: 'In wind a stove boils for ten minutes without heating anything.', es: 'Con viento una estufa hierve diez minutos sin calentar nada.' },
+    steps: [
+      { en: 'Stand the windscreen on the lee side of the flame — fuel on the lee side, flame in the middle.', es: 'Coloca la pantalla a sotavento de la llama: combustible a sotavento, llama en medio.' },
+      { en: 'Invert a bottle, a hat or a foil container; a reflective one also cuts the fuel use.', es: 'Invierte una botella, un gorro o un recipiente de aluminio; uno reflectante además reduce el consumo.' },
+      { en: 'Never enclose the stove completely: it needs air to burn, and that is what you are trying to balance.', es: 'No encierres del todo la estufa: necesita aire para quemar, y eso es lo que estás equilibrando.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-cant-sleep',
+    category: 'general',
+    priority: 42,
+    title: { en: 'Awake, And Not Tired', es: 'Despierto, y sin sueño' },
+    emoji: '🌙',
+    applies: { overnight: true },
+    covers: ['Sleep>Accessories'],
+    tags: ['sleep', 'night'],
+    summary: { en: 'The first night in a new place is rarely about the bed.', es: 'La primera noche en un sitio nuevo rara vez es por el sitio.' },
+    steps: [
+      { en: 'Expect it: a new bed, a new altitude and a cold night all cost sleep before they cost anything else.', es: 'Espéralo: una cama nueva, una altitud nueva y una noche fría cuestan sueño antes que nada.' },
+      { en: 'Do something boring and physical, not stimulating: a slow walk round camp beats scrolling.', es: 'Haz algo aburrido y físico, no estimulante: un paseo lento alrededor del campamento gana a hacer scroll.' },
+      { en: 'Keep the tent dark and the pad warm; a cold pad wakes you every time you move.', es: 'Mantén la tienda oscura y la colchoneta templada: una colchoneta fría te despierta cada vez que te mueves.' },
+      { en: 'If you are still awake an hour later, get up, sit outside for ten minutes, come back — do not lie there counting.', es: 'Si sigues despierto una hora después, levántate, siéntate fuera diez minutos y vuelve: no te quedes ahí contando.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-noises',
+    category: 'general',
+    priority: 47,
+    title: { en: 'That Noise Outside', es: 'Ese ruido fuera' },
+    emoji: '🦉',
+    applies: { overnight: true },
+    covers: ['Sleep>Accessories'],
+    tags: ['sleep', 'wildlife', 'night'],
+    summary: { en: 'Almost every night noise is an animal, and almost none of them are interested in you.', es: 'Casi todo ruido nocturno es un animal, y casi ninguno está interesado en ti.' },
+    steps: [
+      { en: 'Rustling and chittering is usually small mammals or birds; a steady creak at height is often a branch.', es: 'El crujir y el chatter suelen ser mamíferos pequeños o aves; un crujido constante en alto suele ser una rama.' },
+      { en: 'A one-off sound is nothing to act on; a sound that repeats in the same place is worth a look with a light.', es: 'Un sonido puntual no requiere acción; uno que se repite en el mismo sitio merece una mirada con la linterna.' },
+      { en: 'Know your food stores: nothing draws an animal to a tent like a smell it can reach.', es: 'Conoce dónde guardas la comida: nada atrae a un animal a una tienda como un olor que puede alcanzar.' },
+      { en: 'If it is livestock or a dog, deal with it from inside the tent and do not go out bare-handed.', es: 'Si es ganado o un perro, aflóntalo desde dentro de la tienda y no salas desarmado.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-temperature-drop',
+    category: 'cold',
+    priority: 31,
+    title: { en: 'The Cold That Arrives At 03:00', es: 'El frío que llega a las 03:00' },
+    emoji: '🌡️',
+    applies: { overnight: true },
+    covers: ['Sleep>Bag', 'Sleep>Accessories'],
+    tags: ['cold', 'sleep'],
+    summary: { en: 'You were warm enough an hour ago; the temperature dropped, not your ability.', es: 'Hace una hora tenías suficiente calor; bajó la temperatura, no tu capacidad.' },
+    steps: [
+      { en: 'Add a layer in the bag before you are cold; a warm layer takes ten minutes to make one.', es: 'Añade una capa dentro de la funda antes de tener frío; una capa templada tarda diez minutos en hacer una.' },
+      { en: 'Close the top, tighten the drawcord, and put your head inside — most heat leaves there.', es: 'Cierra la parte de arriba, aprieta el cordón y mete la cabeza dentro: por ahí se va casi todo el calor.' },
+      { en: 'Loose clothing in the bag traps air; tight clothing in a bag works against you.', es: 'Ropa suelta dentro de la funda atrapa aire; ropa apretada trabaja en tu contra.' },
+      { en: 'Do not get up to re-stoke the stove in the middle of the night unless you have to: you will lose more than you gain.', es: 'No te levantes a reavivar la estufa de madrugada salvo que haga falta: perderás más de lo que ganas.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-bag-too-warm',
+    category: 'heat',
+    priority: 51,
+    title: { en: 'Too Warm In The Bag', es: 'Demasiado calor en la funda' },
+    emoji: '🥵',
+    applies: { overnight: true, heat: { min: 24 } },
+    covers: ['Sleep>Bag', 'Clothing>Static'],
+    tags: ['sleep', 'sun', 'gear'],
+    summary: { en: 'Too warm is a real night-time problem, and it is the one people push through.', es: 'El exceso de calor es un problema nocturno real, y el único en el que la gente sigue a toda costa.' },
+    steps: [
+      { en: 'Unzip and throw the quilt over you rather than lying on top of it.', es: 'Abre la cremallera y echa la edredón encima en vez de tumbarte sobre ella.' },
+      { en: 'Sleep with the zip at the bottom, not the side: heat rises and exits at the top.', es: 'Dormir con la cremallera abajo, no al lado: el calor sube y sale por arriba.' },
+      { en: 'Ventilate: a window cracked an hour before bed often beats a thinner bag.', es: 'Ventila: una ventana entreabierta una hora antes de dormir suele ganar a una funda más fina.' },
+      { en: 'A bag rated well above the forecast is what causes the shivering people blame on the cold.', es: 'Una funda muy superior a lo previsto es lo que causa los tiritores que la gente culpa al frío.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-bag-too-cold',
+    category: 'cold',
+    priority: 30,
+    title: { en: 'The Bag Was Not Warm Enough', es: 'La funda no abría bastante' },
+    emoji: '🥶',
+    applies: { overnight: true, cold: { max: 10 } },
+    covers: ['Sleep>Bag', 'Sleep>Top'],
+    tags: ['cold', 'sleep', 'hypothermia'],
+    summary: { en: 'It is the temperature rating, not the brand, that decides whether you sleep.', es: 'Es la temperatura, no la marca, lo que decide si duermes.' },
+    steps: [
+      { en: 'A bag rated 0 °C is comfortable around 0 °C, not on a cold night with a damp mat.', es: 'Una funda de 0 °C es cómoda sobre 0 °C, no en una noche fría con colchoneta húmeda.' },
+      { en: 'A dry, closed-cell mat under you is worth more warmth than a warmer bag; the ground takes your heat first.', es: 'Una colchoneta cerrada y seca debajo vale más calor que una funda más templada: el suelo se lleva primero tu calor.' },
+      { en: 'Wear a dry base layer in the bag and keep a dry layer for tomorrow morning — it is not the same top.', es: 'Lleva una capa base seca dentro y otra seca para mañana: no es la misma camiseta.' },
+      { en: 'Shivering that does not stop with more layers is the body failing; get up, get warm, get help.', es: 'Tiritores que no paran con más capas significan que el cuerpo falla: levántate, caliéntate, pide ayuda.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-bag-damp',
+    category: 'rain',
+    priority: 37,
+    title: { en: 'The Bag Is Damp At Sunrise', es: 'La funda está húmeda al amanecer' },
+    emoji: '💧',
+    applies: { overnight: true, rain: true },
+    covers: ['Sleep>Bag', 'Shelter>Tent'],
+    tags: ['wet', 'sleep', 'rain'],
+    summary: { en: 'A damp bag never dries in a bag, and tonight is colder than tonight.', es: 'Una funda húmeda nunca seca dentro de una funda, y esta noche hace más frío que esta noche.' },
+    steps: [
+      { en: 'Check the fly and the vent before blaming the bag: most damp bags are condensation, not rain.', es: 'Revisa el doble techo y la ventilación antes de culpar a la funda: casi toda humedad es condensación.' },
+      { en: 'Get the bag open and dry as soon as you are up, then leave it; do not leave it packed until the evening.', es: 'Abre y seca la funda en cuanto te levantes, y déjala fuera; no la dejes empaquetada hasta la tarde.' },
+      { en: 'A cotton liner is the worst thing to sleep in wet: it keeps the water right against you.', es: 'Un forro de algodón es lo peor para dormir mojado: mantiene el agua pegada a tu cuerpo.' },
+      { en: 'Dry bags hang, they do not pile; a folded damp bag dries on the outside and stays wet inside.', es: 'Las fundas se secan colgadas, no apiladas: una funda doblada se seca por fuera y sigue mojada por dentro.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-pad-leak',
+    category: 'gear',
+    priority: 39,
+    title: { en: 'The Mat Went Soft Overnight', es: 'La colchoneta perdió firmeza de noche' },
+    emoji: '🛏️',
+    applies: { overnight: true },
+    covers: ['Sleep>Pad'],
+    tags: ['sleep', 'gear', 'repair'],
+    summary: { en: 'Heat loss through the ground is what wakes you, and a soft mat is the cause.', es: 'La pérdida de calor por el suelo es lo que te despierta, y una colchoneta blanda es la causa.' },
+    steps: [
+      { en: 'Find the leak: soapy water along the seams finds the hole in a minute.', es: 'Encuentra la fuga: agua jabonosa por las costuras localiza el agujero en un minuto.' },
+      { en: 'Patch from the inside, wait for the glue to set properly, and do not inflate it tonight.', es: 'Parchea por dentro, deja que el pegamento cuaje bien y no la hinches esta noche.' },
+      { en: 'Until it holds, put something insulating between you and the pad — the ground is what is killing you, not the pad.', es: 'Hasta que aguante, pon algo aislante entre tú y la colchoneta: el suelo es lo que te mata, no la colchoneta.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-headlamp',
+    category: 'gear',
+    priority: 33,
+    title: { en: 'The Headlamp At Night', es: 'El frontal de noche' },
+    emoji: '🔦',
+    applies: { overnight: true },
+    covers: ['Essentials>Headlamp'],
+    tags: ['night', 'gear'],
+    summary: { en: 'The headlamp is not for seeing the ground — it is for not being surprised.', es: 'El frontal no es para ver el suelo: es para no llevar sorpresas.' },
+    steps: [
+      { en: 'Carry a light on your head and a second one in the pack: the first one will be the one that dies.', es: 'Lleva una luz en la cabeza y otra en la mochila: la primera será la que se muera.' },
+      { en: 'Red mode keeps your night vision; white light at 02:00 costs you twenty minutes of seeing.', es: 'El modo rojo conserva la visión nocturna; la luz blanca a las 02:00 te cuesta veinte minutos de visión.' },
+      { en: 'For a trip to the toilet or the water, take it off your head and carry it low — light from above blinds you.', es: 'Para ir al baño o al agua, quítatela de la cabeza y llévala baja: la luz de arriba te ciega.' },
+      { en: 'Freezing reduces battery life sharply: keep the spare battery warm in a pocket.', es: 'El frío reduce mucho la vida de la pila: guarda la de repuesto templada en un bolsillo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-no-light',
+    category: 'emergency',
+    priority: 19,
+    title: { en: 'No Light After Dark', es: 'Sin luz de noche' },
+    emoji: '🚨',
+    applies: { overnight: true },
+    covers: ['Essentials>Headlamp'],
+    tags: ['night', 'gear', 'gps'],
+    summary: { en: 'A tent at night with no light is a place where people walk into things.', es: 'Una tienda de noche sin luz es un sitio donde la gente se golpea con cosas.' },
+    steps: [
+      { en: 'Stop moving until your eyes adjust — full dark takes twenty minutes and your pupils are the slow part.', es: 'Deja de moverte hasta que los ojos se adapten: la oscuridad total tarda veinte minutos y tus pupilas son la parte lenta.' },
+      { en: 'Use a phone light at minimum brightness with the screen dimmed, to save the battery.', es: 'Usa la luz del móvil al mínimo con la pantalla atenuada, para ahorrar batería.' },
+      { en: 'If you must move, move slowly and keep one hand on the wall; a torch in the hand beats a torch on the head here.', es: 'Si tienes que moverte, ve despacio y con una mano en la pared; aquí una linterna en la mano gana a una en la cabeza.' },
+      { en: 'A light failure after dark in bad weather is an SOS situation — report it, do not sit it out.', es: 'Una avería de luz tras anochecer con mal tiempo es una situación SOS: comunícala, no la pases en silencio.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'No light after dark, alone and away from camp, is the situation SOS exists for.',
+        es: 'Sin luz de noche, solo y lejos del campamento, es para lo que existe el SOS.'
+      }
+    }
+  },
+  {
+    id: 'activity-night-repair',
+    category: 'gear',
+    priority: 52,
+    title: { en: 'Repairing In The Dark', es: 'Reparar de noche' },
+    emoji: '🔧',
+    applies: { overnight: true },
+    covers: ['Essentials>Repair'],
+    tags: ['repair', 'night', 'gear'],
+    summary: { en: 'Half the night repairs are bad because the light was bad.', es: 'La mitad de las reparaciones nocturnas son malas porque la luz era mala.' },
+    steps: [
+      { en: 'Headlamp on your head, light aimed at the hands, and a second light on the work.', es: 'Frontal en la cabeza, luz apuntando a las manos, y una segunda luz sobre el trabajo.' },
+      { en: 'Shelter the work from wind and dew; tape and glue need a dry surface to work at all.', es: 'Abriga el trabajo del viento y el rocío: la cinta y el pegamento necesitan superficie seca.' },
+      { en: 'If it will not be right in the dark, it does not need to be done in the dark.', es: 'Si no se puede dejar bien de noche, no hace falta hacerlo de noche.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-dog-sleeping',
+    category: 'animal',
+    priority: 48,
+    title: { en: 'Where The Dog Sleeps', es: 'Dónde duerme el perro' },
+    emoji: '🐕',
+    applies: { dogComing: true, overnight: true },
+    covers: ['Companion>Dog Sleep'],
+    tags: ['dog', 'sleep', 'cold'],
+    summary: { en: 'A dog that sleeps badly outside is a dog that is cold all night.', es: 'Un perro que duerme mal fuera es un perro que pasa frío toda la noche.' },
+    steps: [
+      { en: 'Inside the tent by the head, or outside in a sheltered spot with a bed — not on bare ground.', es: 'Dentro de la tienda junto a la cabeza, o fuera en un sitio abrigado con cama, no en el suelo desnudo.' },
+      { en: 'A dog in the tent is a heat source and a wet fur source; decide which you can live with.', es: 'Un perro en la tienda es una fuente de calor y de pelo mojado: decide con cuál puedes vivir.' },
+      { en: 'Reflective or bright collar on the dog at night: it is the one that will not come back on its own.', es: 'Collar reflectante o brillante de noche: es el que no volverá solo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-dog-distress',
+    category: 'animal',
+    priority: 22,
+    title: { en: 'The Dog Is Distressed At Night', es: 'El perro está nervioso de noche' },
+    emoji: '🚨',
+    applies: { dogComing: true, overnight: true },
+    covers: ['Companion>Dog Sleep', 'Companion>Dog Gear'],
+    tags: ['dog', 'sleep', 'cold'],
+    summary: { en: 'Pacing and whining at night is pain or cold until proven otherwise.', es: 'Dar vueltas y gemir de noche es dolor o frío hasta que se demuestre lo contrario.' },
+    steps: [
+      { en: 'Restlessness with panting or whining is often pain, not boredom.', es: 'La inquietud con jadeo o gemidos suele ser dolor, no aburrimiento.' },
+      { en: 'Check the paws and the hips, and the bedding — something sharp under them is common.', es: 'Revisa las patas, las caderas y la cama: algo punzante debajo es habitual.' },
+      { en: 'Cold, wet bedding at night is the other cause; change it, do not add a second layer of wet.', es: 'La cama fría y mojada de noche es la otra causa: cámbiala, no añadas otra capa mojada.' },
+      { en: 'A dog that is worse in the morning may be stiff, not restless — that is a vet question.', es: 'Un perro que está peor por la mañana puede estar rígido, no nervioso: eso es pregunta de veterinario.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'A dog in distress at night in cold or wet conditions needs veterinary help — SOS if you are remote.',
+        es: 'Un perro en distress de noche con frío o humedad necesita veterinario: SOS si estás lejos.'
+      }
+    }
+  },
+  {
+    id: 'activity-night-thirst',
+    category: 'hydration',
+    priority: 36,
+    title: { en: 'Waking Up Thirsty', es: 'Despertar con sed' },
+    emoji: '💧',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Hydration', 'Cook & Hydration>Bottle'],
+    tags: ['water', 'hydration', 'bottle'],
+    summary: { en: 'Night-time thirst is normal; not having a drink within reach is the problem.', es: 'La sed de noche es normal; el problema es no tener una bebida a mano.' },
+    steps: [
+      { en: 'A bottle inside the tent costs a little condensation and saves a cold walk.', es: 'Una botella dentro de la tienda cuesta algo de condensación y ahorra un paseo frío.' },
+      { en: 'Cold air at night makes you underestimate how much you drank during the day.', es: 'El aire frío de noche te hace subestimar cuánto bebiste durante el día.' },
+      { en: 'Drink before you leave the tent in the morning: the first hour of the day is where dehydration starts.', es: 'Bebe antes de salir de la tienda por la mañana: la primera hora del día es donde empieza la deshidratación.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-night-phone',
+    category: 'gear',
+    priority: 49,
+    title: { en: 'The Phone Overnight', es: 'El móvil durante la noche' },
+    emoji: '📱',
+    applies: { overnight: true },
+    covers: ['Essentials>Mobile'],
+    tags: ['gear', 'night', 'gps'],
+    summary: { en: 'The phone you cannot wake up to at 04:00 is a phone you have spent badly.', es: 'El móvil con el que no puedes despertarte a las 04:00 es un móvil mal gastado.' },
+    steps: [
+      { en: 'Flight mode on the battery you cannot charge; the alarm is not worth a flat phone.', es: 'Modo avión en la batería que no puedes cargar; la alarma no merece un móvil plano.' },
+      { en: 'Keep the alarm volume at maximum and the phone beside the head, not in the pack.', es: 'Deja la alarma al máximo y el móvil junto a la cabeza, no en la mochila.' },
+      { en: 'Check it at breakfast, not at bedtime: confirming at night is what drains the battery you need at dawn.', es: 'Compruébalo al desayunar, no al acostarte: confirmar de noche es lo que gasta la batería que necesitas al amanecer.' },
+      { en: 'A phone that dies overnight is also the map and the SOS you were counting on.', es: 'Un móvil que muere de noche es también el mapa y el SOS en el que contabas.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-weather-lightning-ridge',
+    category: 'storm',
+    priority: 11,
+    title: { en: 'Lightning On A Ridge', es: 'Rayo en una cresta' },
+    emoji: '⛈️',
+    applies: { storm: true },
+    covers: ['Essentials>Navigation', 'Shelter>Tarp'],
+    tags: ['storm', 'trail', 'shelter'],
+    summary: { en: 'A ridge is the worst place to be in a storm, and it is where people want to be.', es: 'Una cresta es el peor sitio para estar con tormenta, y es donde la gente quiere estar.' },
+    steps: [
+      { en: 'Get off the ridge and below treeline: the summit you climbed for is the place that strikes first.', es: 'Baja de la cresta y por debajo del límite arbóreo: la cumbre que subiste es lo que golpea primero.' },
+      { en: 'Avoid isolated trees, lone boulders and metal: bikes, poles and fences included.', es: 'Evita árboles aislados, rocas sueltas y metal: bicicletas, bastones y vallas incluidos.' },
+      { en: 'Crouch low on the peak of a rock, feet together, 30/30 metres apart from others.', es: 'Agáchate bajo en la cima de una roca, pies juntos, a 30/30 metros de los demás.' },
+      { en: 'The 30/30 rule: 30 seconds between the flash and the thunder means 10 km away.', es: 'La regla 30/30: 30 segundos entre el rayo y el trueno son 10 km de distancia.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Lightning kills by cardiac arrest through the ground — if someone is struck, get help immediately.',
+        es: 'El rayo mata por paro cardíaco a través del suelo: si alguien recibe un impacto, pide ayuda de inmediato.'
+      }
+    }
+  },
+  {
+    id: 'activity-weather-lightning-bike',
+    category: 'storm',
+    priority: 12,
+    title: { en: 'Lightning And The Bike', es: 'Rayo y la bicicleta' },
+    emoji: '⛈️',
+    applies: { activity: ['bike'], storm: true },
+    covers: ['Essentials>Headlamp'],
+    tags: ['storm', 'bike'],
+    summary: { en: 'A metal-framed bike in an electrical storm is not shelter.', es: 'Una bici con cuadro metálico en una tormenta eléctrica no es refugio.' },
+    steps: [
+      { en: 'Dismount and move the bike away from you; do not ride out of an open storm.', es: 'Bájate y aleja la bici de ti; no salgas rodando de una tormenta a cielo abierto.' },
+      { en: 'Crouch away from the bike, not behind it — the bike is as good a conductor as the ground.', es: 'Agáchate lejos de la bici, no detrás: la bici conducts tan bien como el suelo.' },
+      { en: 'In open country with no shelter, spread out rather than huddling together.', es: 'En campo abierto sin refugio, separaos en vez de(apiñarnos juntos.' },
+      { en: 'Wait the storm out before you ride: a dry ride at dusk beats a wet one at speed.', es: 'Espera a que pase la tormenta antes de rodar: una salida seca al anochecer gana a una mojada a velocidad.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Struck by lightning means cardiac arrest — call SOS and start chest compressions if you can.',
+        es: 'Ser alcanzado por un rayo provoca paro cardíaco: llama SOS y empieza compresiones si puedes.'
+      }
+    }
+  },
+  {
+    id: 'activity-weather-lightning-struck',
+    category: 'emergency',
+    priority: 2,
+    title: { en: 'Someone Struck By Lightning', es: 'Alcanzado por un rayo' },
+    emoji: '🚨',
+    applies: { storm: true },
+    covers: ['Essentials>First Aid', 'Essentials>Mobile'],
+    tags: ['storm', 'gps', 'bleeding'],
+    summary: { en: 'Lightning kills through the ground and through the air, and it often stops the heart.', es: 'El rayo mata por el suelo y por el aire, y a menudo para el corazón.' },
+    steps: [
+      { en: 'It is safe to touch them: a struck person does not hold a charge.', es: 'Es seguro tocarlos: una persona alcanzada no acumula carga.' },
+      { en: 'Check breathing and pulse; if there is none, start chest compressions immediately.', es: 'Comprueba respiración y pulso; si no hay, empieza compresiones torácicas de inmediato.' },
+      { en: 'Lower them to the ground feet-first and keep them warm; burns and shock both need handling.', es: 'Bájalo al suelo con los pies primero y mantén el calor; quemaduras y shock necesitan atención.' },
+      { en: 'Call SOS even if they seem fine: the heart rhythm can fail hours later.', es: 'Llama SOS aunque parezcan bien: el ritmo cardíaco puede fallar horas después.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Anyone struck by lightning needs SOS and chest compressions if not breathing.',
+        es: 'Alguien alcanzado por un rayo necesita SOS y compresiones si no respira.'
+      }
+    }
+  },
+  {
+    id: 'activity-wildlife-guard-dogs',
+    category: 'animal',
+    priority: 43,
+    title: { en: 'Guard Dogs And Livestock', es: 'Perros guardianes y ganado' },
+    emoji: '🐕',
+    applies: { activity: ['bike', 'hike'] },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'bite'],
+    summary: { en: 'A mastine protecting a flock is doing exactly what it was bred to do.', es: 'Un mastín que protege un rebaño hace exactamente lo que fue criado para hacer.' },
+    steps: [
+      { en: 'Dismount slowly if you are on a bike; running startsleads them and closing distance starts the fight.', es: 'Bájate despacio si vas en bici; correr les asusta y acortar distancia empieza la pelea.' },
+      { en: 'Put the bike between you and the dog; it is a barrier and a reason to keep distance.', es: 'Pon la bici entre tú y el perro; es una barrera y una razón para mantener la distancia.' },
+      { en: 'Do not make eye contact, do not shout, and do not run. Calm words and a slow back-away.', es: 'No hagas contacto visual, no grites y no corras. Palabras tranquilas y retroceso lento.' },
+      { en: 'If you have a dog, keep it leashed and behind you; loose dogs turn a guard dog into a fight.', es: 'Si tienes perro, llévalo con correa y detrás; perros sueltos convierten al guardián en pelea.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-wildlife-dog-attack',
+    category: 'emergency',
+    priority: 24,
+    title: { en: 'Bitten By A Dog', es: 'Mordido por un perro' },
+    emoji: '🚨',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid', 'Companion>Dog Gear'],
+    tags: ['bite', 'dog', 'bleeding'],
+    summary: { en: 'The bite itself is the easy part; the wound is what can kill you.', es: 'La mordedura es lo fácil; la herida es lo que puede matarte.' },
+    steps: [
+      { en: 'Wash the bite with soap and running water for several minutes — this is the single most useful thing you can do.', es: 'Lava la mordedura con jabón y agua corriendo varios minutos: es lo más útil que puedes hacer.' },
+      { en: 'Control the bleeding with direct pressure; bites over the neck or face need it immediately.', es: 'Controla la hemorragia con presión directa; las mordeduras en cuello o cara la necesitan ya.' },
+      { en: 'Any bite that breaks the skin needs medical care and a tetanus check, even if the dog looks well.', es: 'Cualquier mordedura que rompa la piel necesita atención médica y revisión del tétanos, aunque el perro parezca sano.' },
+      { en: 'Note the time and describe the animal: rabies rules are different for a dog than for a bat.', es: 'Anota la hora y describe el animal: las reglas de la rabia son distintas para un perro que para un murciélago.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Any bite that breaks the skin needs medical care — wash it, then SOS if you are remote.',
+        es: 'Cualquier mordedura que rompa la piel necesita atención médica: lávala y usa SOS si estás lejos.'
+      }
+    }
+  },
+  {
+    id: 'activity-weather-muddy-trail',
+    category: 'rain',
+    priority: 35,
+    title: { en: 'Muddy Or Slick Ground', es: 'Suelo embarrado o resbaladizo' },
+    emoji: '🌧️',
+    applies: { rain: true },
+    covers: ['Clothing>Shoes', 'Essentials>Repair'],
+    tags: ['rain', 'wet', 'trail'],
+    summary: { en: 'Mud takes the edge off a trail and gives it back the moment you stop.', es: 'El barro le quita el filo al sendero y te lo devuelve en cuanto paras.' },
+    steps: [
+      { en: 'Slower is safer on mud: every stop-start is a place the feet stop working.', es: 'Más despacio es más seguro en el barro: cada parada es un sitio donde los pies dejan de funcionar.' },
+      { en: 'Look up and choose the line before you get to it; on mud, the smooth grass is the path.', es: 'Mira arriba y elige la trazada antes de llegar; en el barro, la hierba lisa es el camino.' },
+      { en: 'Short steps and a wider stance; trying to take big steps on mud is how a knee goes.', es: 'Pasos cortos y postura abierta; dar zancones grandes en el barro es como se cae una rodilla.' },
+      { en: 'Cold rain plus mud cools you faster than the temperature says.', es: 'Lluvia fría más barro te enfría más rápido de lo que indica la temperatura.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-weather-river-crossing',
+    category: 'navigation',
+    priority: 21,
+    title: { en: 'River Crossing With A Pack', es: 'Cruce de río con mochila' },
+    emoji: '🌊',
+    applies: { rain: true, activity: ['hike'] },
+    covers: ['Cook & Hydration>Hydration', 'Companion>Dog Gear'],
+    tags: ['river', 'stream', 'wet', 'hydration'],
+    summary: { en: 'Cross wide and shallow, not narrow and deep.', es: 'Cruza ancho y poco profundo, no estrecho y hondo.' },
+    steps: [
+      { en: 'The widest shallow point is almost always the safest: depth matters more than distance.', es: 'El punto más ancho y poco profundo es casi siempre el más seguro: la profundidad importa más que la distancia.' },
+      { en: 'Take the pack off, unbuckle the hip belt, and keep it high and dry.', es: 'Quítate la mochila, abre la hebilla de la cadera y mantenla alta y seca.' },
+      { en: 'With a dog, cross him first on a lead so he does not scramble mid-stream.', es: 'Con perro, crúzalo primero con correa para que no se revolver en mitad del agua.' },
+      { en: 'If the water is above knee height and moving, that is not a crossing.', es: 'Si el agua supera la rodilla y se mueve, eso no es un cruce.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'activity-weather-falling-water',
+    category: 'emergency',
+    priority: 9,
+    title: { en: 'Caught By Rising Water', es: 'Atrapado por agua que sube' },
+    emoji: '🚨',
+    applies: { rain: true },
+    covers: ['Essentials>Mobile', 'Shelter>Tarp'],
+    tags: ['river', 'stream', 'gps', 'storm'],
+    summary: { en: 'Rising water is the one weather event that gets people from a familiar place.', es: 'El agua que sube es el único evento meteorológico que saca a la gente de un sitio conocido.' },
+    steps: [
+      { en: 'Get to high ground immediately and stay there; do not walk back to retrieve anything.', es: 'Sube a lugar alto de inmediato y quédate; no vuelvas a por nada.' },
+      { en: 'Rain upstream can start a flood in a valley you think is dry.', es: 'La lluvia aguas arriba puede provocar una crecida en un valle que crees seco.' },
+      { en: 'Report your location early; rescue groups need to know where people are before they can help.', es: 'Comunica tu ubicación pronto; los grupos de rescate necesitan saber dónde hay gente para poder ayudar.' },
+      { en: 'A bridge washed out is a reason to stay put all night, not to swim.', es: 'Un puente arrastrado es motivo para quedarse toda la noche, no para nadar.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Rising water with people in the valley is an SOS situation — call before it cuts access.',
+        es: 'Agua que sube con gente en el valle es una situación SOS: llama antes de que corte el acceso.'
+      }
+    }
+  },
+  {
+    id: 'activity-wildlife-bear-food',
+    category: 'animal',
+    priority: 26,
+    title: { en: 'Food And Wildlife', es: 'Comida y fauna' },
+    emoji: '🐻',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Food'],
+    tags: ['food', 'wildlife', 'night'],
+    summary: { en: 'Wildlife problems are food-storage problems nine times out of ten.', es: 'Los problemas con fauna son problemas de guarda de comida nueve de cada diez veces.' },
+    steps: [
+      { en: 'Cook and eat away from where you sleep: the tent is the single biggest mistake here.', es: 'Cocina y come lejos de donde duermes: la tienda es el mayor error aquí.' },
+      { en: 'Hang food high and away from the camp, or use a canister where bears are a habit.', es: 'Cuelga la comida alta y lejos del campamento, o usa bote donde los osos sean costumbre.' },
+      { en: 'Toothpaste, deodorant and anything scented draws animals as much as food does.', es: 'Pasta de dientes, desodorante y cualquier cosa con aroma atrae tanto como la comida.' },
+      { en: 'Pack out what you carried in; a campsite that smells like food is a campsite that gets emptied.', es: 'Llévate lo que trajiste: un campamento que huele a comida es un campamento que queda vacío.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
 ];
 
 function pickHelperAdviceForTrip(draft, context) {
@@ -3975,7 +4675,13 @@ var HELPER_TAGS = [
   'rain', 'wet', 'stream', 'river',
   'cold', 'freeze', 'hypothermia', 'ice',
   'water', 'hydration', 'filter', 'bottle',
-  'sun', 'sleep', 'food', 'gear', 'repair', 'bike', 'night', 'wildlife'
+  'sun', 'sleep', 'food', 'gear', 'repair', 'bike', 'night', 'wildlife',
+  // `storm` and `wind` arrived with the activity tranches. They have no chip of
+  // their own — a storm record is reached from the Shelter or Rain/Wet chip by
+  // its other tags — but they are what the search field matches on, and calling
+  // a lightning record "shelter" because that is the only tag in the vocabulary
+  // would describe the wrong thing.
+  'storm', 'wind'
 ];
 
 /** Does this record carry any of an issue chip's tags? An unknown chip id
