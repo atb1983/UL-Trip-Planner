@@ -448,6 +448,11 @@ const staticFilesPlugin = {
     // services out of the inline include pipeline, whose shared module scope
     // cannot express real imports. `ul-dev-url-resolve` + `fs.allow` already
     // map `/js/*` → `public/js/*` in dev.
+    //
+    // FirstAidKit (src/services/FirstAidKit.mjs) is included here so the
+    // Travel Helper first-aid bridge can import it as a real ESM module from
+    // index-shell.html. It is the only kit-composition module in the app, so
+    // the mirror also keeps that surface out of the classic include pipeline.
     const servicesSrc = path.join(projectRoot, 'src', 'services');
     if (fs.existsSync(servicesSrc)) {
       const publicServicesDir = path.join(PUBLIC_DIR, 'js', 'services');
