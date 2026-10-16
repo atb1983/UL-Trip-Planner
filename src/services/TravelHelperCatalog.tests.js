@@ -1,5 +1,5 @@
 /**
- * TripAdviceCatalog.tests.js — the advice CONTEXT's trip recognition.
+ * TravelHelperCatalog.tests.js — the advice CONTEXT's trip recognition.
  *
  * User report behind these assertions: the Trip Advice panel's header read
  * "No active trip — general advice only" over a trip the user was actively
@@ -12,12 +12,12 @@
  * The app has three trip contexts and they must agree on what "a trip" means.
  * `tipsData.mjs::resolveTipsContext` (the Today's Tips widget) and
  * `TrailTipsWidget.mjs` both set `hasTrip = true` when the draft seam returns a
- * draft — TripAdviceCatalog.mjs is the sibling that dropped that line. Group 5
+ * draft — TravelHelperCatalog.mjs is the sibling that dropped that line. Group 5
  * pins the invariant directly: the same (draft, phase) fixture must produce the
  * same `hasTrip` in both resolvers, so a future edit to one cannot silently
  * re-split the meaning.
  *
- * Run:    node src/services/TripAdviceCatalog.tests.js
+ * Run:    node src/services/TravelHelperCatalog.tests.js
  */
 
 'use strict';
@@ -40,7 +40,7 @@ class Tester {
 }
 
 const ROOT = path.join(__dirname, '..', '..');
-const CATALOG_SRC = fs.readFileSync(path.join(__dirname, 'TripAdviceCatalog.mjs'), 'utf8');
+const CATALOG_SRC = fs.readFileSync(path.join(__dirname, 'TravelHelperCatalog.mjs'), 'utf8');
 const TIPS_SRC = fs.readFileSync(path.join(ROOT, 'src', 'views', 'widgets', 'tipsData.mjs'), 'utf8');
 
 /** Drop the ESM keywords so the module can be evaluated as the classic script
@@ -103,9 +103,9 @@ function loadContext(src, opts) {
 
 function adviceCtx(opts) {
   const sandbox = loadContext(CATALOG_SRC, opts);
-  const api = sandbox.window.TripAdviceCatalog;
-  if (!api) throw new Error('catalogue did not publish window.TripAdviceCatalog');
-  return { api, ctx: api.resolveAdviceContext() };
+  const api = sandbox.window.TravelHelperCatalog;
+  if (!api) throw new Error('catalogue did not publish window.TravelHelperCatalog');
+  return { api, ctx: api.resolveHelperContext() };
 }
 
 function tipsCtx(opts) {
@@ -170,7 +170,7 @@ function tipsCtx(opts) {
   console.log('\nadvice: a recognised trip produces advice, not an empty panel');
   {
     const { api, ctx } = adviceCtx({ draft: DRAFT, phase: 'pre-deploy' });
-    const picked = api.pickAdviceForTrip(ctx);
+    const picked = api.pickHelperAdviceForTrip(ctx);
     t.assert(Array.isArray(picked.tips) && picked.tips.length > 0,
       'a planned hiking overnighter yields tips (got ' + (picked.tips || []).length + ')');
     t.assert(Array.isArray(picked.emergency) && picked.emergency.length > 0,
@@ -182,7 +182,7 @@ function tipsCtx(opts) {
   // ── 5. ONE meaning of "a trip" across the app's contexts ─────────────────
   // The invariant that would have caught this: the same fixture must produce
   // the same answer wherever the app asks "does this user have a trip?".
-  console.log('\ninvariant: TripAdviceCatalog and tipsData agree on hasTrip');
+  console.log('\ninvariant: TravelHelperCatalog and tipsData agree on hasTrip');
   {
     const fixtures = [
       { label: 'draft + pre-deploy', opts: { draft: DRAFT, phase: 'pre-deploy' } },

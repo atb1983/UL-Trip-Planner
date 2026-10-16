@@ -1,13 +1,17 @@
 /**
- * TripAdviceCatalog.mjs — Local, offline-first catalog of trip advice records.
+ * TravelHelperCatalog.mjs — Local, offline-first catalog of trip advice records.
  * ============================================================================
- * Part of the Travel Helper panel (the 💡 advice panel; spec:
- * docs/03-features/TRIP_ADVICE_PANEL_SPEC.md). The feature's internal name is
- * still `advice` — the panel id, these dict keys and this module's own name.
+ * Part of the Travel Helper surface — the 💡 panel, its dashboard widget and
+ * its Full widget (spec: docs/03-features/TRAVEL_HELPER_PANEL_SPEC.md). The
+ * feature was named `advice` end to end; user request 2026-10 renamed the
+ * panel, the rail tab, the dict keys, the DOM hooks and this module, so
+ * `advice` now survives only as the domain word for the records themselves
+ * (an *advice* record, gear advice in GearAdviceWidget — a different feature).
  *
  * This module is loaded as an ESM module (via index-shell.html ESM import) AND
- * exposes its API onto `window.TripAdviceCatalog` so that classic-include
- * consumers (src/panels/AdvicePanel.mjs) can reach it without ESM imports.
+ * exposes its API onto `window.TravelHelperCatalog` so that classic-include
+ * consumers (src/panels/TravelHelperPanel.mjs) and the widget modules can reach
+ * it without ESM imports.
  *
  * Context data sources (defensive — match TrailTipsWidget.resolveTripContext):
  *   - Draft: window.tdDraftKey() + localStorage  (seam, not hardcoded key)
@@ -15,7 +19,7 @@
  *   - Phase: window.atDeriveTripState()
  */
 
-function adviceApplies(advice, ctx) {
+function helperAdviceApplies(advice, ctx) {
   ctx = ctx || {};
   var applies = advice.applies;
   if (!applies || typeof applies !== 'object') return true;
@@ -83,7 +87,7 @@ function adviceApplies(advice, ctx) {
   return true;
 }
 
-function resolveAdviceContext() {
+function resolveHelperContext() {
   try {
     var ctx = {
       hasTrip: false,
@@ -198,13 +202,13 @@ function resolveAdviceContext() {
   }
 }
 
-var ADVICE_CATEGORIES = [
+var HELPER_CATEGORIES = [
   'rain', 'wind', 'cold', 'heat', 'storm',
   'injury', 'hydration', 'animal', 'gear', 'navigation',
   'emergency', 'general'
 ];
 
-var ADVICE_ITEMS = [
+var HELPER_ITEMS = [
   // ── Weather: Rain ──────────────────────────────────────────────
   {
     id: 'advice-rain',
@@ -1051,8 +1055,8 @@ var ADVICE_ITEMS = [
   }
 ];
 
-function pickAdviceForTrip(draft, context) {
-  var ctx = resolveAdviceContext();
+function pickHelperAdviceForTrip(draft, context) {
+  var ctx = resolveHelperContext();
   if (context && typeof context === 'object') {
     for (var k in context) { ctx[k] = context[k]; }
   }
@@ -1061,8 +1065,8 @@ function pickAdviceForTrip(draft, context) {
   }
 
   var applicable = [];
-  for (var i = 0; i < ADVICE_ITEMS.length; i++) {
-    if (adviceApplies(ADVICE_ITEMS[i], ctx)) applicable.push(ADVICE_ITEMS[i]);
+  for (var i = 0; i < HELPER_ITEMS.length; i++) {
+    if (helperAdviceApplies(HELPER_ITEMS[i], ctx)) applicable.push(HELPER_ITEMS[i]);
   }
 
   applicable.sort(function (a, b) {
@@ -1087,14 +1091,14 @@ function pickAdviceForTrip(draft, context) {
 }
 
 if (typeof window !== 'undefined') {
-  window.TripAdviceCatalog = {
-    ADVICE_CATEGORIES: ADVICE_CATEGORIES,
-    ADVICE_ITEMS: ADVICE_ITEMS,
-    pickAdviceForTrip: pickAdviceForTrip,
-    resolveAdviceContext: resolveAdviceContext,
-    adviceApplies: adviceApplies
+  window.TravelHelperCatalog = {
+    HELPER_CATEGORIES: HELPER_CATEGORIES,
+    HELPER_ITEMS: HELPER_ITEMS,
+    pickHelperAdviceForTrip: pickHelperAdviceForTrip,
+    resolveHelperContext: resolveHelperContext,
+    helperAdviceApplies: helperAdviceApplies
   };
 }
 
-export { adviceApplies, resolveAdviceContext, pickAdviceForTrip };
+export { helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip };
 

@@ -1,17 +1,18 @@
 /**
- * AdvicePanel.mjs — Travel Helper inspector panel (💡 sidebar tab).
+ * TravelHelperPanel.mjs — Travel Helper inspector panel (💡 sidebar tab).
  *
- * The panel, its catalogue and every dict key stay named `advice` — that is the
- * feature's internal name. TRAVEL HELPER is what the user reads, and it is the
- * name of the plugin that owns this panel (`travelHelper` in
- * fixtures/plugin-surfaces.json5, split out of `tips`); the fallbacks below
- * carry it too, because they are what renders when a dictionary entry is
- * missing.
+ * ONE NAME, EVERYWHERE (user request 2026-10). The panel, its rail tab, its
+ * dict keys, its DOM hooks, its CSS classes and its catalogue are all named
+ * `travelHelper` — the plugin that owns the surface
+ * (`fixtures/plugin-surfaces.json5`, split out of `tips`). The fallbacks below
+ * carry the same name, because they are what renders when a dictionary entry
+ * is missing. `advice` survives only as the domain word for the records
+ * (an advice card, the gear-advice widget) — never as this panel's id.
  * ============================================================================
  * Panel contract: { id, mount(slotEl, props), unmount(slotEl), refresh(slotEl, props), getContent(props) }
  *
  * Two entry paths:
- *   1. Sidebar tab → globalShowPanel('advice') → mounts the rail SHEET (`_isBridge`).
+ *   1. Sidebar tab → globalShowPanel('travelHelper') → mounts the rail SHEET (`_isBridge`).
  *      getContent() stays as the panel's HTML contract for a caller that renders
  *      it itself (the shared-modal path).
  *   2. Inspector rail → mount(slotEl) mounts into the rail side panel.
@@ -47,10 +48,10 @@
  * re-render that mount() and refresh() each perform, and it covers either host
  * AND either view.
  *
- * CSS lives in src/panels/AdvicePanel.css (included by index-shell.html), not
+ * CSS lives in src/panels/TravelHelperPanel.css (included by index-shell.html), not
  * in an injected `<style>` string — the extraction migration described there.
  *
- * Data source: window.TripAdviceCatalog (set by src/services/TripAdviceCatalog.mjs
+ * Data source: window.TravelHelperCatalog (set by src/services/TravelHelperCatalog.mjs
  * loaded as an ESM <script type="module"> in index-shell.html). If the catalog
  * hasn't loaded yet, the panel degrades to a static message.
  *
@@ -82,7 +83,7 @@
   // Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html
   // and js/i18n-bridge.mjs: the canonical persisted key is `td_locale`.
   //
-  // The previous implementation probed window.globalT('advice.panel.title') and
+  // The previous implementation probed window.globalT('travelHelper.panel.title') and
   // treated "the key resolved" as Spanish. That probe answers *did the key
   // resolve*, not *which locale is active*: for an ENGLISH user the key
   // resolves to 'Travel Helper', which is not the key itself, so the panel
@@ -114,17 +115,17 @@
   // ── Render helpers ──────────────────────────────────────────────────────
 
   function _renderHeader(ctx) {
-    var title = _t('advice.panel.title', 'Travel Helper');
-    var subtitle = _t('advice.panel.subtitle', 'Advice shaped by your trip conditions');
+    var title = _t('travelHelper.panel.title', 'Travel Helper');
+    var subtitle = _t('travelHelper.panel.subtitle', 'Advice shaped by your trip conditions');
     var ctxSummary = _renderContextSummary(ctx);
 
-    return '<div class="advice-full-head">' +
-      '<span class="af-ic" aria-hidden="true">💡</span>' +
+    return '<div class="tvh-head">' +
+      '<span class="tvh-ic" aria-hidden="true">💡</span>' +
       '<div style="flex:1;min-width:0;">' +
-        '<div class="af-title">' + _esc(title) + '</div>' +
-        '<div class="af-sub">' + _esc(subtitle) + '</div>' +
+        '<div class="tvh-title">' + _esc(title) + '</div>' +
+        '<div class="tvh-sub">' + _esc(subtitle) + '</div>' +
       '</div>' +
-      '<div class="af-ctx-summary">' + ctxSummary + '</div>' +
+      '<div class="tvh-ctx-summary">' + ctxSummary + '</div>' +
     '</div>';
   }
 
@@ -141,14 +142,14 @@
   var _PHASE_KEYS = { 'pre-deploy': 'preDeploy', 'active': 'active', 'complete': 'complete' };
   function _phaseLabel(phase) {
     var k = _PHASE_KEYS[phase];
-    if (k) return _t('advice.ctx.phase.' + k, _prettyToken(phase));
+    if (k) return _t('travelHelper.ctx.phase.' + k, _prettyToken(phase));
     return _prettyToken(phase);
   }
 
   var _SEASON_KEYS = { spring: 'spring', summer: 'summer', fall: 'fall', winter: 'winter' };
   function _seasonLabel(season) {
     var k = _SEASON_KEYS[String(season || '').toLowerCase()];
-    if (k) return _t('advice.ctx.season.' + k, _prettyToken(season));
+    if (k) return _t('travelHelper.ctx.season.' + k, _prettyToken(season));
     return _prettyToken(season);
   }
 
@@ -164,21 +165,21 @@
   }
 
   function _renderContextSummary(ctx) {
-    if (!ctx || !ctx.hasTrip) return _esc(_t('advice.panel.noTrip', 'No active trip — general advice only'));
+    if (!ctx || !ctx.hasTrip) return _esc(_t('travelHelper.panel.noTrip', 'No active trip — general advice only'));
     var parts = _contextParts(ctx);
     var hasWeather = typeof ctx.tempC === 'number' || ctx.season;
     var weatherNote = hasWeather
       ? ''
-      : _t('advice.panel.noWeather', '(no live forecast)');
+      : _t('travelHelper.panel.noWeather', '(no live forecast)');
     return _esc(parts.join(' • ')) + (weatherNote ? '<br><em>' + _esc(weatherNote) + '</em>' : '');
   }
 
   /** The same trip facts as plain text, for the full hero's stat row — a stat
    *  chip cannot carry the condensed line's `<br><em>` note. */
   function _contextStat(ctx) {
-    if (!ctx || !ctx.hasTrip) return _t('advice.panel.noTrip', 'No active trip — general advice only');
+    if (!ctx || !ctx.hasTrip) return _t('travelHelper.panel.noTrip', 'No active trip — general advice only');
     var parts = _contextParts(ctx);
-    if (!parts.length) return _t('advice.panel.noWeather', '(no live forecast)');
+    if (!parts.length) return _t('travelHelper.panel.noWeather', '(no live forecast)');
     return parts.join(' • ');
   }
 
@@ -191,17 +192,17 @@
   // listener at the bottom of this file.
   function _chipHtml(cat, label, activeCat) {
     var isActive = (activeCat || 'all') === cat;
-    return '<button type="button" class="advice-full-category' + (isActive ? ' active' : '') + '"' +
+    return '<button type="button" class="tvh-category' + (isActive ? ' active' : '') + '"' +
       ' data-category="' + _esc(cat) + '"' +
       ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
       _esc(label) + '</button>';
   }
 
   function _renderCategoryChips(categories, activeCat) {
-    var html = _chipHtml('all', _t('advice.category.all', 'All'), activeCat);
+    var html = _chipHtml('all', _t('travelHelper.category.all', 'All'), activeCat);
     for (var i = 0; i < categories.length; i++) {
       var cat = categories[i];
-      var label = _t('advice.category.' + cat, cat.charAt(0).toUpperCase() + cat.slice(1));
+      var label = _t('travelHelper.category.' + cat, cat.charAt(0).toUpperCase() + cat.slice(1));
       html += _chipHtml(cat, label, activeCat);
     }
     return html;
@@ -211,8 +212,8 @@
    *  view can be shown or hidden by CSS without taking the other's state with
    *  it (the filter repaints BOTH rows, see _refreshView). */
   function _renderChips(categories, activeCat) {
-    return '<div class="advice-full-chips" role="group" aria-label="' +
-      _esc(_t('advice.panel.categories', 'Advice categories')) + '">' +
+    return '<div class="tvh-chips" role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.categories', 'Advice categories')) + '">' +
       _renderCategoryChips(categories, activeCat) + '</div>';
   }
 
@@ -256,38 +257,38 @@
     var summary = _str(rec.summary);
     var priority = rec.priority !== undefined && rec.priority !== null ? rec.priority : 999;
     var isUrgent = priority <= 1;
-    var priorityBadge = '<span class="af-priority' + (isUrgent ? ' urgent' : '') + '">' + priority + '</span>';
+    var priorityBadge = '<span class="tvh-priority' + (isUrgent ? ' urgent' : '') + '">' + priority + '</span>';
 
     var stepsHtml = '';
     if (rec.steps && rec.steps.length) {
-      stepsHtml = '<ol class="af-steps">';
+      stepsHtml = '<ol class="tvh-steps">';
       for (var i = 0; i < rec.steps.length; i++) {
         stepsHtml += '<li>' + _esc(_str(rec.steps[i])) + '</li>';
       }
       stepsHtml += '</ol>';
     }
 
-    var summaryHtml = summary ? '<div class="af-summary">' + _esc(summary) + '</div>' : '';
+    var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
     var escalateHtml = '';
     if (rec.escalate && rec.escalate.sos) {
       var note = _str(rec.escalate.note);
-      escalateHtml = '<div class="af-escalate"><strong>🚨 ' +
-        _t('advice.panel.escalate_sos', 'Escalation: SOS available') + '</strong>' +
+      escalateHtml = '<div class="tvh-escalate"><strong>🚨 ' +
+        _t('travelHelper.panel.escalate_sos', 'Escalation: SOS available') + '</strong>' +
         (note ? '<div>' + _esc(note) + '</div>' : '') +
         '</div>';
     }
 
     var cardCat = rec.category || group || 'tips';
     var textHidden = !_matchesQuery(rec);
-    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat) ? ' advice-hidden' : '') +
-      (textHidden ? ' af-text-hidden' : '') + '"' +
-      ' data-advice-id="' + _esc(rec.id || '') + '"' +
-      ' data-advice-group="' + _esc(group || 'tips') + '"' +
+    return '<div class="tvh-card' + (_cardHidden(activeCat, cardCat) ? ' tvh-hidden' : '') +
+      (textHidden ? ' tvh-text-hidden' : '') + '"' +
+      ' data-tvh-id="' + _esc(rec.id || '') + '"' +
+      ' data-tvh-group="' + _esc(group || 'tips') + '"' +
       ' data-category="' + _esc(cardCat) + '"' +
-      ' data-advice-text="' + _esc(_searchHaystack(rec)) + '">' +
-      '<span class="af-emoji" aria-hidden="true">' + emoji + '</span>' +
-      '<div class="af-body">' +
-        '<div class="af-title">' + _esc(title) + '</div>' +
+      ' data-tvh-text="' + _esc(_searchHaystack(rec)) + '">' +
+      '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>' +
+      '<div class="tvh-body">' +
+        '<div class="tvh-title">' + _esc(title) + '</div>' +
         summaryHtml +
         stepsHtml +
         escalateHtml +
@@ -299,12 +300,12 @@
   /** ONE label for every SOS button (the condensed bar's and the hero's), so
    *  the two can never introduce the same action under two names. */
   function _sosLabel() {
-    return '🚨 ' + _t('advice.panel.sos_button', 'Emergency SOS');
+    return '🚨 ' + _t('travelHelper.panel.sos_button', 'Emergency SOS');
   }
 
   function _renderSosBar() {
-    return '<div class="advice-full-sos">' +
-      '<button type="button" class="af-sos-btn" data-advice-sos>' + _esc(_sosLabel()) + '</button>' +
+    return '<div class="tvh-sos">' +
+      '<button type="button" class="tvh-sos-btn" data-tvh-sos>' + _esc(_sosLabel()) + '</button>' +
     '</div>';
   }
 
@@ -316,7 +317,7 @@
       if (typeof window.runEmergencySosAction === 'function') { window.runEmergencySosAction(); return; }
       if (typeof window.atOpenEmergencySetup === 'function') { window.atOpenEmergencySetup(); return; }
       if (typeof window.toast === 'function') {
-        window.toast(_t('advice.panel.sosUnavailable', 'SOS unavailable in this view'), 'error');
+        window.toast(_t('travelHelper.panel.sosUnavailable', 'SOS unavailable in this view'), 'error');
       }
     } catch (_) { /* the SOS path is best-effort — never throw at the click site */ }
   }
@@ -343,11 +344,11 @@
   }
 
   function _getContextAndItems() {
-    var cat = (typeof window !== 'undefined' && window.TripAdviceCatalog) ? window.TripAdviceCatalog : null;
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
     if (!cat) return { ctx: {}, tips: [], emergency: [] };
 
-    var ctx = cat.resolveAdviceContext ? cat.resolveAdviceContext() : {};
-    var result = cat.pickAdviceForTrip ? cat.pickAdviceForTrip({}, ctx) : { tips: [], emergency: [] };
+    var ctx = cat.resolveHelperContext ? cat.resolveHelperContext() : {};
+    var result = cat.pickHelperAdviceForTrip ? cat.pickHelperAdviceForTrip({}, ctx) : { tips: [], emergency: [] };
     return {
       ctx: ctx,
       tips: result.tips || [],
@@ -386,8 +387,8 @@
 
     var html = '';
     if (emergency.length > 0) {
-      html += '<div class="af-section-title">🚨 ' +
-        _esc(_t('advice.panel.emergency', 'Emergency')) + '</div>';
+      html += '<div class="tvh-section-title">🚨 ' +
+        _esc(_t('travelHelper.panel.emergency', 'Emergency')) + '</div>';
       for (var e = 0; e < emergency.length; e++) {
         html += _renderAdviceCard(emergency[e], 'emergency', cat);
       }
@@ -395,16 +396,16 @@
 
     // The "nothing matches" note stays in the DOM with its `hidden` state set
     // from the render, so the filter flips an attribute instead of re-rendering.
-    html += '<div class="af-empty"' + (visibleCards > 0 ? ' hidden' : '') + '>' +
-      _esc(_t('advice.panel.noMatchingAdvice', 'No advice matches this filter for your trip.')) + '</div>';
+    html += '<div class="tvh-empty"' + (visibleCards > 0 ? ' hidden' : '') + '>' +
+      _esc(_t('travelHelper.panel.noMatchingAdvice', 'No advice matches this filter for your trip.')) + '</div>';
 
     // The tips get the section header the emergency block always had: the list
     // used to run straight on from the emergency cards with nothing naming it
-    // (user report: "I don't see the tips"), and `.af-section-title--tips` — the
+    // (user report: "I don't see the tips"), and `.tvh-section-title--tips` — the
     // quieter modifier written for it — had no caller.
     if (tips.length > 0) {
-      html += '<div class="af-section-title af-section-title--tips">💡 ' +
-        _esc(_t('advice.panel.tipsSection', 'Tips')) + '</div>';
+      html += '<div class="tvh-section-title tvh-section-title--tips">💡 ' +
+        _esc(_t('travelHelper.panel.tipsSection', 'Tips')) + '</div>';
     }
     for (var t = 0; t < tips.length; t++) {
       html += _renderAdviceCard(tips[t], 'tips', cat);
@@ -415,7 +416,7 @@
   // ── View 1: the condensed digest ────────────────────────────────────────
 
   function _renderCondensed(data, cat) {
-    var html = '<div class="sheet-condensed advice-condensed advice-view">';
+    var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
     html += _renderHeader(data.ctx);
     html += _renderChips(_categoriesIn(data.tips), cat);
     html += _renderSections(data, cat);
@@ -423,9 +424,9 @@
     // The canonical bottom "Open Full" CTA (GearClosetPanel / CalendarPanel /
     // HistoryPanel …) — expands the SAME sheet rather than mounting a second
     // panel, so the user keeps one panel with two densities.
-    html += '<button type="button" class="panel-open-full-btn" data-advice-open-full>' +
+    html += '<button type="button" class="panel-open-full-btn" data-tvh-open-full>' +
       '<span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' +
-      _esc(_t('advice.panel.openFull', 'Open Full Travel Helper')) + '</button>';
+      _esc(_t('travelHelper.panel.openFull', 'Open Full Travel Helper')) + '</button>';
     html += '</div>';
     return html;
   }
@@ -436,11 +437,11 @@
    *  has published it (window.__renderPanelIcon), with the same asset as the
    *  direct fallback — the panel can mount before/without that catalogue. */
   function _heroIcon() {
-    var fallback = '<img class="af-hero-ico-img" src="assets/svg/plugins/travel%20tips.svg"' +
+    var fallback = '<img class="tvh-hero-ico-img" src="assets/svg/plugins/travel%20tips.svg"' +
       ' alt="" aria-hidden="true" draggable="false">';
     try {
       if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
-        var rendered = window.__renderPanelIcon('advice', fallback);
+        var rendered = window.__renderPanelIcon('travelHelper', fallback);
         if (rendered) return rendered;
       }
     } catch (_) { /* best-effort — the inline <img> is the same asset */ }
@@ -451,19 +452,19 @@
     var ctx = data.ctx || {};
     var tips = data.tips || [];
     var emergency = data.emergency || [];
-    return '<div class="af-hero panel-hero-tinted panel-hero-tint--amber">' +
-      '<div class="af-hero-ico" aria-hidden="true">' + _heroIcon() + '</div>' +
-      '<div class="af-hero-body">' +
-        '<div class="af-hero-title">' + _esc(_t('advice.panel.title', 'Travel Helper')) + '</div>' +
-        '<div class="af-hero-sub">' + _esc(_t('advice.panel.subtitle', 'Advice shaped by your trip conditions')) + '</div>' +
-        '<div class="af-hero-stats">' +
-          '<span class="af-hero-stat">💡 <strong>' + tips.length + '</strong> ' +
-            _esc(_t('advice.panel.statTips', 'tips')) + '</span>' +
-          '<span class="af-hero-sep" aria-hidden="true">•</span>' +
-          '<span class="af-hero-stat">🚨 <strong>' + emergency.length + '</strong> ' +
-            _esc(_t('advice.panel.statEmergency', 'emergency')) + '</span>' +
-          '<span class="af-hero-sep" aria-hidden="true">•</span>' +
-          '<span class="af-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
+    return '<div class="tvh-hero panel-hero-tinted panel-hero-tint--amber">' +
+      '<div class="tvh-hero-ico" aria-hidden="true">' + _heroIcon() + '</div>' +
+      '<div class="tvh-hero-body">' +
+        '<div class="tvh-hero-title">' + _esc(_t('travelHelper.panel.title', 'Travel Helper')) + '</div>' +
+        '<div class="tvh-hero-sub">' + _esc(_t('travelHelper.panel.subtitle', 'Advice shaped by your trip conditions')) + '</div>' +
+        '<div class="tvh-hero-stats">' +
+          '<span class="tvh-hero-stat">💡 <strong>' + tips.length + '</strong> ' +
+            _esc(_t('travelHelper.panel.statTips', 'tips')) + '</span>' +
+          '<span class="tvh-hero-sep" aria-hidden="true">•</span>' +
+          '<span class="tvh-hero-stat">🚨 <strong>' + emergency.length + '</strong> ' +
+            _esc(_t('travelHelper.panel.statEmergency', 'emergency')) + '</span>' +
+          '<span class="tvh-hero-sep" aria-hidden="true">•</span>' +
+          '<span class="tvh-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
         '</div>' +
       '</div>' +
       _renderHeroSos() +
@@ -473,28 +474,28 @@
   /** The PINNED SOS action, on the hero's right (user request). The category
    *  pills can filter the emergency CARDS away, so the emergency ACTION cannot
    *  be one of them: this button is in the hero, outside the filtered list, and
-   *  stays on screen whatever the filter says. Same `data-advice-sos` hook as
+   *  stays on screen whatever the filter says. Same `data-tvh-sos` hook as
    *  the condensed bar's button — one delegated listener runs both. */
   function _renderHeroSos() {
-    return '<div class="af-hero-actions">' +
-      '<button type="button" class="af-sos-btn af-sos-btn--hero" data-advice-sos>' +
+    return '<div class="tvh-hero-actions">' +
+      '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
         _esc(_sosLabel()) +
       '</button>' +
     '</div>';
   }
 
   function _renderFilterBar(data, cat) {
-    var html = '<div class="af-filter-bar">';
-    html += '<div class="af-search-wrap">' +
-      '<span class="af-search-ico" aria-hidden="true">🔎</span>' +
-      '<input type="search" class="af-search" data-advice-search' +
+    var html = '<div class="tvh-filter-bar">';
+    html += '<div class="tvh-search-wrap">' +
+      '<span class="tvh-search-ico" aria-hidden="true">🔎</span>' +
+      '<input type="search" class="tvh-search" data-tvh-search' +
         ' value="' + _esc(_searchRaw) + '"' +
-        ' placeholder="' + _esc(_t('advice.panel.searchPlaceholder', 'Search advice…')) + '"' +
-        ' aria-label="' + _esc(_t('advice.panel.searchLabel', 'Search trip advice')) + '"' +
+        ' placeholder="' + _esc(_t('travelHelper.panel.searchPlaceholder', 'Search advice…')) + '"' +
+        ' aria-label="' + _esc(_t('travelHelper.panel.searchLabel', 'Search trip advice')) + '"' +
         ' autocomplete="off" spellcheck="false">' +
-      '<button type="button" class="af-search-clear" data-advice-search-clear' +
+      '<button type="button" class="tvh-search-clear" data-tvh-search-clear' +
         (_searchRaw ? '' : ' hidden') +
-        ' aria-label="' + _esc(_t('advice.panel.searchClear', 'Clear search')) + '">✕</button>' +
+        ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
     html += _renderChips(_categoriesIn(data.tips), cat);
     html += '</div>';
@@ -502,7 +503,7 @@
   }
 
   function _renderFull(data, cat) {
-    var html = '<div class="sheet-full-only advice-full advice-view">';
+    var html = '<div class="sheet-full-only tvh-full tvh-view">';
     html += _renderHero(data);
     html += _renderFilterBar(data, cat);
     html += _renderSections(data, cat);
@@ -514,9 +515,9 @@
   }
 
   // ── The body: both views under ONE root ────────────────────────────────
-  // `.advice-full-wrap` stays the panel's single root: the delegated handler
+  // `.tvh-wrap` stays the panel's single root: the delegated handler
   // resolves a clicked node to it (`_findRoot`) and the filter repaints every
-  // `.advice-view` inside it, so the two views can never drift apart — pick a
+  // `.tvh-view` inside it, so the two views can never drift apart — pick a
   // category in the rail sheet and the expanded sheet opens on that same
   // category.
   function _renderPanel(data) {
@@ -534,7 +535,7 @@
       _activeCategory = 'all';
     }
 
-    return '<div class="advice-full-wrap">' +
+    return '<div class="tvh-wrap">' +
       _renderCondensed(data, cat) +
       _renderFull(data, cat) +
     '</div>';
@@ -542,8 +543,8 @@
 
   // ── Public panel API ────────────────────────────────────────────────────
 
-  var AdvicePanel = {
-    id: 'advice',
+  var TravelHelperPanel = {
+    id: 'travelHelper',
 
     // Open in the rail SHEET (the full modal panel the Gear Closet uses), never
     // as a small shared-modal card. `globalShowPanel` mounts a panel in the
@@ -598,14 +599,14 @@
   // views of the sheet.
   //
   // The previous version of this block re-rendered the panel through
-  // `document.querySelector('.advice-full-wrap').parentNode` + panel.refresh().
+  // `document.querySelector('.tvh-wrap').parentNode` + panel.refresh().
   // That query is document-wide, so any second copy of the markup (the modal
   // host, a detached fragment) could answer first and the repaint landed on a
   // node nobody was looking at — plus no chip was ever marked selected, which is
   // why the row read as dead even when the filter ran.
 
-  var _HIDDEN_CLASS = 'advice-hidden';
-  var _TEXT_HIDDEN_CLASS = 'af-text-hidden';
+  var _HIDDEN_CLASS = 'tvh-hidden';
+  var _TEXT_HIDDEN_CLASS = 'tvh-text-hidden';
   var _docWired = false;
 
   /** getAttribute that tolerates a host element without one (mock DOMs). */
@@ -628,7 +629,7 @@
     var node = el;
     var guard = 0;
     while (node && guard++ < 50) {
-      if (String(node.className == null ? '' : node.className).indexOf('advice-full-wrap') >= 0) return node;
+      if (String(node.className == null ? '' : node.className).indexOf('tvh-wrap') >= 0) return node;
       if (typeof document !== 'undefined' && node === document) break;
       node = node.parentNode;
     }
@@ -640,7 +641,7 @@
   function _viewsIn(root) {
     if (root && typeof root.querySelectorAll === 'function') {
       try {
-        var views = root.querySelectorAll('.advice-view');
+        var views = root.querySelectorAll('.tvh-view');
         if (views && views.length) return views;
       } catch (_) { /* fall through to the root itself */ }
     }
@@ -650,7 +651,7 @@
   /**
    * Repaint ONE view for the current category + search state: the pills carry
    * the selection (`aria-pressed` + `.active`), the cards carry visibility
-   * (`.advice-hidden` for the category, `.af-text-hidden` for the search — two
+   * (`.tvh-hidden` for the category, `.tvh-text-hidden` for the search — two
    * classes so the filters compose instead of overwriting each other), the note
    * carries `hidden`, and the clear button shows only while there is text.
    *
@@ -662,7 +663,7 @@
   function _refreshView(view) {
     if (!view || typeof view.querySelectorAll !== 'function') return false;
 
-    var chips = view.querySelectorAll('.advice-full-category');
+    var chips = view.querySelectorAll('.tvh-category');
     for (var c = 0; c < chips.length; c++) {
       var isActive = _attr(chips[c], 'data-category') === _activeCategory;
       _toggleClass(chips[c], 'active', isActive);
@@ -671,13 +672,13 @@
       }
     }
 
-    var cards = view.querySelectorAll('.advice-full-card');
+    var cards = view.querySelectorAll('.tvh-card');
     var visibleCards = 0;
     for (var i = 0; i < cards.length; i++) {
       var catHidden = _cardHidden(_activeCategory, _attr(cards[i], 'data-category'));
       // The haystack is on the card, so a click-only host (one that gives the
       // cards no data attribute) simply matches everything.
-      var hay = String(_attr(cards[i], 'data-advice-text') || '');
+      var hay = String(_attr(cards[i], 'data-tvh-text') || '');
       var q = _searchNorm();
       var textHidden = !!q && hay.indexOf(q) < 0;
       _toggleClass(cards[i], _HIDDEN_CLASS, catHidden);
@@ -685,10 +686,10 @@
       if (!catHidden && !textHidden) visibleCards++;
     }
 
-    var empty = (typeof view.querySelector === 'function') ? view.querySelector('.af-empty') : null;
+    var empty = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-empty') : null;
     if (empty) empty.hidden = (visibleCards > 0);
 
-    var clear = (typeof view.querySelector === 'function') ? view.querySelector('.af-search-clear') : null;
+    var clear = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-search-clear') : null;
     if (clear) clear.hidden = !_searchNorm();
 
     return true;
@@ -728,14 +729,14 @@
     var el = (ev && ev.target) || null;
     var guard = 0;
     while (el && guard++ < 50) {
-      if (_attr(el, 'data-advice-sos') !== null) { _runSos(); return; }
+      if (_attr(el, 'data-tvh-sos') !== null) { _runSos(); return; }
 
-      if (_attr(el, 'data-advice-open-full') !== null) { _openFullSheet(); return; }
+      if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
 
-      if (_attr(el, 'data-advice-search-clear') !== null) {
+      if (_attr(el, 'data-tvh-search-clear') !== null) {
         var clearRoot = _findRoot(el);
         var input = (clearRoot && typeof clearRoot.querySelector === 'function')
-          ? clearRoot.querySelector('.af-search')
+          ? clearRoot.querySelector('.tvh-search')
           : null;
         if (input && 'value' in input) input.value = '';
         if (clearRoot) _applyTextFilter(clearRoot, '');
@@ -746,7 +747,7 @@
       }
 
       var cat = _attr(el, 'data-category');
-      if (cat !== null && String(el.className == null ? '' : el.className).indexOf('advice-full-category') >= 0) {
+      if (cat !== null && String(el.className == null ? '' : el.className).indexOf('tvh-category') >= 0) {
         var root = _findRoot(el);
         // No root means the node is not in a rendered panel — remember the
         // choice rather than pretending to repaint something.
@@ -764,7 +765,7 @@
    *  bubbles, so the same one-listener-per-document shape applies. */
   function _onDocumentInput(ev) {
     var el = (ev && ev.target) || null;
-    if (!el || _attr(el, 'data-advice-search') === null) return;
+    if (!el || _attr(el, 'data-tvh-search') === null) return;
     var root = _findRoot(el);
     // No rendered root: remember the query so the next render paints it.
     if (!root) { _searchRaw = String(el.value == null ? '' : el.value); return; }
@@ -783,15 +784,15 @@
   // For a caller that selects a category programmatically (no inline handler
   // uses it any more): applies the filter to the panel body on screen.
   if (typeof window !== 'undefined') {
-    window._adviceOnCategorySelect = function (cat) {
+    window._travelHelperOnCategorySelect = function (cat) {
       var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
-        ? document.querySelector('.advice-full-wrap')
+        ? document.querySelector('.tvh-wrap')
         : null;
       if (!root) { _activeCategory = cat || 'all'; return false; }
       return _applyCategoryFilter(root, cat);
     };
 
-    window.AdvicePanel = AdvicePanel;
+    window.TravelHelperPanel = TravelHelperPanel;
     _wireOnce();
   }
 })();

@@ -1,6 +1,6 @@
 /**
- * AdvicePanel.tests.js — Trip Advice panel contract, locale resolution and
- * i18n coverage for the advice catalogue.
+ * TravelHelperPanel.tests.js — Travel Helper panel contract, locale resolution
+ * and i18n coverage for the advice catalogue (the records the panel renders).
  *
  * Coverage (6 groups):
  *   1. Panel contract — id / mount / unmount / refresh / getContent.
@@ -11,7 +11,7 @@
  *   6. Graceful degradation when the catalogue module has not loaded.
  *
  * Why group 2 exists: the panel used to derive its locale by probing
- * `window.globalT('advice.panel.title')` and treating "the key resolved to
+ * `window.globalT('travelHelper.panel.title')` and treating "the key resolved to
  * something" as Spanish. The probe answers *did the key resolve*, not *which
  * locale is active* — for an English user the key resolves to 'Trip Advice',
  * so the panel concluded 'es'. Every catalogue field is an { en, es } pair, so
@@ -19,7 +19,7 @@
  * readers. These assertions pin the observable behaviour instead of the
  * implementation.
  *
- * Run:    node src/panels/AdvicePanel.tests.js
+ * Run:    node src/panels/TravelHelperPanel.tests.js
  */
 
 'use strict';
@@ -44,11 +44,11 @@ class Tester {
 
 const PANEL_DIR = __dirname;
 const ROOT = path.join(PANEL_DIR, '..', '..');
-const panelSrc = fs.readFileSync(path.join(PANEL_DIR, 'AdvicePanel.mjs'), 'utf8');
-const catalogSrc = fs.readFileSync(path.join(ROOT, 'src', 'services', 'TripAdviceCatalog.mjs'), 'utf8');
+const panelSrc = fs.readFileSync(path.join(PANEL_DIR, 'TravelHelperPanel.mjs'), 'utf8');
+const catalogSrc = fs.readFileSync(path.join(ROOT, 'src', 'services', 'TravelHelperCatalog.mjs'), 'utf8');
 
 /** A catalogue record shaped exactly like the real one: every text field is an
- *  { en, es } pair (104/104 fields in TripAdviceCatalog.mjs are objects). */
+ *  { en, es } pair (104/104 fields in TravelHelperCatalog.mjs are objects). */
 const RAIN_ITEM = {
   id: 'rain-strategy',
   category: 'rain',
@@ -78,7 +78,7 @@ function buildPanel(opts) {
   };
   if (opts.panelIcon) win.__renderPanelIcon = opts.panelIcon;
   if (opts.globalT) win.globalT = opts.globalT;
-  if (opts.catalog) win.TripAdviceCatalog = opts.catalog;
+  if (opts.catalog) win.TravelHelperCatalog = opts.catalog;
   const slot = {
     id: 'test-advice-slot',
     innerHTML: '',
@@ -98,7 +98,7 @@ function buildPanel(opts) {
   };
   const sandbox = { window: win, document, console: win.console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
-  vm.runInContext(panelSrc, sandbox, { filename: 'AdvicePanel.mjs' });
+  vm.runInContext(panelSrc, sandbox, { filename: 'TravelHelperPanel.mjs' });
   return { sandbox, win, slot, listeners };
 }
 
@@ -131,15 +131,15 @@ function fakeNode(className, attrs, kids) {
     getAttribute: (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : null),
     setAttribute: (n, v) => { a[n] = String(v); },
     querySelector: (sel) => {
-      if (sel === '.af-empty') return children.empty || null;
-      if (sel === '.af-search-clear') return children.clear || null;
-      if (sel === '.af-search') return children.search || null;
+      if (sel === '.tvh-empty') return children.empty || null;
+      if (sel === '.tvh-search-clear') return children.clear || null;
+      if (sel === '.tvh-search') return children.search || null;
       return null;
     },
     querySelectorAll: (sel) => {
-      if (sel.indexOf('advice-view') >= 0) return children.views || [];
-      if (sel.indexOf('advice-full-category') >= 0) return children.chips || [];
-      if (sel.indexOf('advice-full-card') >= 0) return children.cards || [];
+      if (sel.indexOf('tvh-view') >= 0) return children.views || [];
+      if (sel.indexOf('tvh-category') >= 0) return children.chips || [];
+      if (sel.indexOf('tvh-card') >= 0) return children.cards || [];
       return [];
     }
   };
@@ -170,8 +170,8 @@ function viewsOf(html) {
 
 function catalogWith(items, emergency, ctx) {
   return {
-    resolveAdviceContext: () => Object.assign({ hasTrip: true, season: 'fall' }, ctx || {}),
-    pickAdviceForTrip: () => ({ tips: items.slice(), emergency: (emergency || []).slice() })
+    resolveHelperContext: () => Object.assign({ hasTrip: true, season: 'fall' }, ctx || {}),
+    pickHelperAdviceForTrip: () => ({ tips: items.slice(), emergency: (emergency || []).slice() })
   };
 }
 
@@ -193,9 +193,9 @@ function dictTranslator(dict, locale) {
   console.log('\npanel contract: registry shape, mount / unmount / refresh / getContent');
   {
     const { win, slot } = buildPanel({ catalog: catalogWith([RAIN_ITEM]), storage: { td_locale: 'en' } });
-    const panel = win.AdvicePanel;
-    tester.assert(!!panel, 'window.AdvicePanel is published for the shell registry');
-    tester.assert(panel && panel.id === 'advice', 'panel id is "advice" (the rail tab + RPC id)');
+    const panel = win.TravelHelperPanel;
+    tester.assert(!!panel, 'window.TravelHelperPanel is published for the shell registry');
+    tester.assert(panel && panel.id === 'travelHelper', 'panel id is "travelHelper" (the rail tab + RPC id)');
     ['mount', 'unmount', 'refresh', 'getContent'].forEach((fn) => {
       tester.assert(panel && typeof panel[fn] === 'function', 'panel implements ' + fn + '()');
     });
@@ -207,14 +207,14 @@ function dictTranslator(dict, locale) {
       'panel sets _isBridge (globalShowPanel then mounts the sheet, not the shared-modal card)');
     const mounted = panel.mount(slot, {});
     tester.assert(mounted === true, 'mount(slot) reports success');
-    tester.assert(slot.innerHTML.indexOf('advice-full-wrap') >= 0, 'mount renders the panel body into the slot');
+    tester.assert(slot.innerHTML.indexOf('tvh-wrap') >= 0, 'mount renders the panel body into the slot');
     const refreshed = panel.refresh(slot, {});
     tester.assert(refreshed === true, 'refresh(slot) reports success');
-    tester.assert(slot.innerHTML.indexOf('advice-full-wrap') >= 0, 'refresh re-renders the panel body');
+    tester.assert(slot.innerHTML.indexOf('tvh-wrap') >= 0, 'refresh re-renders the panel body');
     panel.unmount(slot);
     tester.assert(slot.innerHTML === '', 'unmount clears the slot');
     const content = panel.getContent({});
-    tester.assert(typeof content === 'string' && content.indexOf('advice-full-wrap') >= 0,
+    tester.assert(typeof content === 'string' && content.indexOf('tvh-wrap') >= 0,
       'getContent() returns the full panel HTML for the shared-modal path');
   }
 
@@ -224,9 +224,9 @@ function dictTranslator(dict, locale) {
     const { win } = buildPanel({
       catalog: catalogWith([RAIN_ITEM]),
       storage: { td_locale: 'en' },
-      globalT: englishGlobalT({ 'advice.panel.title': 'Travel Helper' })
+      globalT: englishGlobalT({ 'travelHelper.panel.title': 'Travel Helper' })
     });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
     tester.assert(html.indexOf('Rain Strategy') >= 0,
       'English locale renders the English title');
     tester.assert(html.indexOf('Estrategia de lluvia') < 0,
@@ -245,9 +245,9 @@ function dictTranslator(dict, locale) {
       // The app's translator for a Spanish user: the key resolves to its
       // Spanish value (which is why the old probe happened to be right for
       // Spanish readers and only wrong for English ones).
-      globalT: englishGlobalT({ 'advice.panel.title': 'Ayuda en viaje' })
+      globalT: englishGlobalT({ 'travelHelper.panel.title': 'Ayuda en viaje' })
     });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
     tester.assert(html.indexOf('Estrategia de lluvia') >= 0, 'Spanish locale renders the Spanish title');
     tester.assert(html.indexOf('Rain Strategy') < 0, 'Spanish locale does not fall back to the English title');
     tester.assert(html.indexOf('Lleva una funda.') >= 0, 'Spanish locale renders the Spanish summary');
@@ -266,9 +266,9 @@ function dictTranslator(dict, locale) {
         storage: c.storage,
         // globalT is present and resolves — the exact condition under which the
         // old probe wrongly answered 'es'.
-        globalT: englishGlobalT({ 'advice.panel.title': 'Travel Helper' })
+        globalT: englishGlobalT({ 'travelHelper.panel.title': 'Travel Helper' })
       });
-      const html = win.AdvicePanel.getContent({});
+      const html = win.TravelHelperPanel.getContent({});
       tester.assert(html.indexOf('Rain Strategy') >= 0, c.label + ' still renders English advice');
       tester.assert(html.indexOf('Estrategia de lluvia') < 0, c.label + ' does not assume Spanish');
     });
@@ -281,8 +281,8 @@ function dictTranslator(dict, locale) {
     // Load the REAL catalogue so the coverage check follows the content, not a list.
     const catSandbox = { window: {}, console: { log() {}, warn() {}, error() {} } };
     vm.createContext(catSandbox);
-    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TripAdviceCatalog.mjs' });
-    const items = catSandbox.window.TripAdviceCatalog && catSandbox.window.TripAdviceCatalog.ADVICE_ITEMS;
+    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
+    const items = catSandbox.window.TravelHelperCatalog && catSandbox.window.TravelHelperCatalog.HELPER_ITEMS;
     tester.assert(Array.isArray(items) && items.length > 0, 'precondition: real catalogue exposes its items');
 
     const categories = [];
@@ -291,46 +291,46 @@ function dictTranslator(dict, locale) {
     });
     tester.assert(categories.length > 0, 'precondition: catalogue declares categories');
     categories.forEach((cat) => {
-      const key = 'advice.category.' + cat;
+      const key = 'travelHelper.category.' + cat;
       tester.assert(!!dict.en[key], 'EN label exists for catalogue category "' + cat + '" (' + key + ')');
       tester.assert(!!dict.es[key], 'ES label exists for catalogue category "' + cat + '" (' + key + ')');
     });
 
-    // The panel's own chrome keys (the dynamic `advice.category.` prefix above
+    // The panel's own chrome keys (the dynamic `travelHelper.category.` prefix above
     // covers the per-category labels).
     const PANEL_KEYS = [
-      'advice.panel.title',
-      'advice.panel.subtitle',
-      'advice.panel.noTrip',
-      'advice.panel.noWeather',
-      'advice.panel.emergency',
+      'travelHelper.panel.title',
+      'travelHelper.panel.subtitle',
+      'travelHelper.panel.noTrip',
+      'travelHelper.panel.noWeather',
+      'travelHelper.panel.emergency',
       // The tip list's own section header, beside the emergency block's.
-      'advice.panel.tipsSection',
-      'advice.panel.noMatchingAdvice',
-      'advice.panel.sos_button',
-      'advice.panel.escalate_sos',
-      'advice.panel.categories',
-      'advice.panel.sosUnavailable',
+      'travelHelper.panel.tipsSection',
+      'travelHelper.panel.noMatchingAdvice',
+      'travelHelper.panel.sos_button',
+      'travelHelper.panel.escalate_sos',
+      'travelHelper.panel.categories',
+      'travelHelper.panel.sosUnavailable',
       // The full sheet's own chrome: hero stat labels, the filter bar's search
       // field (placeholder + accessible name + clear button) and the
       // condensed view's Open Full CTA.
-      'advice.panel.statTips',
-      'advice.panel.statEmergency',
-      'advice.panel.searchPlaceholder',
-      'advice.panel.searchLabel',
-      'advice.panel.searchClear',
-      'advice.panel.openFull',
+      'travelHelper.panel.statTips',
+      'travelHelper.panel.statEmergency',
+      'travelHelper.panel.searchPlaceholder',
+      'travelHelper.panel.searchLabel',
+      'travelHelper.panel.searchClear',
+      'travelHelper.panel.openFull',
       // The context line's vocabulary. `ctx.phase` / `ctx.season` are internal
       // tokens ('pre-deploy', 'fall'), so each one the panel can print needs a
       // human label in both locales.
-      'advice.ctx.phase.preDeploy',
-      'advice.ctx.phase.active',
-      'advice.ctx.phase.complete',
-      'advice.ctx.season.spring',
-      'advice.ctx.season.summer',
-      'advice.ctx.season.fall',
-      'advice.ctx.season.winter',
-      'advice.category.all'
+      'travelHelper.ctx.phase.preDeploy',
+      'travelHelper.ctx.phase.active',
+      'travelHelper.ctx.phase.complete',
+      'travelHelper.ctx.season.spring',
+      'travelHelper.ctx.season.summer',
+      'travelHelper.ctx.season.fall',
+      'travelHelper.ctx.season.winter',
+      'travelHelper.category.all'
     ];
     PANEL_KEYS.forEach((key) => {
       tester.assert(!!dict.en[key], 'EN entry exists for panel key ' + key);
@@ -341,7 +341,7 @@ function dictTranslator(dict, locale) {
     // visible ("animal" sat between "Navigation" and "Gear"). One rule, every
     // label: the first letter is upper-case.
     categories.concat(['all']).forEach((cat) => {
-      const en = dict.en['advice.category.' + cat];
+      const en = dict.en['travelHelper.category.' + cat];
       tester.assert(!!en && en.charAt(0) === en.charAt(0).toUpperCase(),
         'EN pill label for "' + cat + '" is capitalised (got ' + JSON.stringify(en) + ')');
     });
@@ -356,10 +356,10 @@ function dictTranslator(dict, locale) {
     // The rail-sheet head names this panel through the shell dictionary. Without
     // the key the prettifier derives "Advice" from the id, so the sheet header
     // would be the one surface using a second name for the same panel.
-    tester.assert(dict.en['shell.sheet.title.advice'] === 'Travel Helper',
-      'the sheet head reads "Travel Helper" in EN (got "' + dict.en['shell.sheet.title.advice'] + '")');
-    tester.assert(!!dict.es['shell.sheet.title.advice'],
-      'the sheet head has an ES label (got "' + dict.es['shell.sheet.title.advice'] + '")');
+    tester.assert(dict.en['shell.sheet.title.travelHelper'] === 'Travel Helper',
+      'the sheet head reads "Travel Helper" in EN (got "' + dict.en['shell.sheet.title.travelHelper'] + '")');
+    tester.assert(!!dict.es['shell.sheet.title.travelHelper'],
+      'the sheet head has an ES label (got "' + dict.es['shell.sheet.title.travelHelper'] + '")');
   }
 
   // ── 6. Graceful degradation ──────────────────────────────────────────────
@@ -368,13 +368,13 @@ function dictTranslator(dict, locale) {
     const { win, slot } = buildPanel({ storage: { td_locale: 'en' } });
     let threw = null;
     let html = '';
-    try { html = win.AdvicePanel.getContent({}); } catch (e) { threw = e; }
-    tester.assert(threw === null, 'getContent() does not throw without window.TripAdviceCatalog');
-    tester.assert(html.indexOf('advice-full-wrap') >= 0, 'panel still renders its shell without a catalogue');
+    try { html = win.TravelHelperPanel.getContent({}); } catch (e) { threw = e; }
+    tester.assert(threw === null, 'getContent() does not throw without window.TravelHelperCatalog');
+    tester.assert(html.indexOf('tvh-wrap') >= 0, 'panel still renders its shell without a catalogue');
     let mountThrew = null;
-    try { win.AdvicePanel.mount(slot, {}); } catch (e) { mountThrew = e; }
+    try { win.TravelHelperPanel.mount(slot, {}); } catch (e) { mountThrew = e; }
     tester.assert(mountThrew === null, 'mount() does not throw without a catalogue');
-    tester.assert(slot.innerHTML.indexOf('advice-full-wrap') >= 0, 'mount still renders the panel shell');
+    tester.assert(slot.innerHTML.indexOf('tvh-wrap') >= 0, 'mount still renders the panel shell');
   }
 
   // ── 7. Category pills ────────────────────────────────────────────────────
@@ -387,12 +387,12 @@ function dictTranslator(dict, locale) {
       ),
       storage: { td_locale: 'en' }
     });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
 
     tester.assert(html.indexOf('onclick=') < 0,
       'the panel HTML carries NO inline onclick (pills and SOS are delegated)');
 
-    const chipTags = html.match(/<button type="button" class="advice-full-category[^>]*>/g) || [];
+    const chipTags = html.match(/<button type="button" class="tvh-category[^>]*>/g) || [];
     const allChip = chipTags.find((t) => t.indexOf('data-category="all"') >= 0);
     const rainChipTag = chipTags.find((t) => t.indexOf('data-category="rain"') >= 0);
     tester.assert(!!allChip && allChip.indexOf('aria-pressed="true"') >= 0 && allChip.indexOf('active') >= 0,
@@ -402,16 +402,16 @@ function dictTranslator(dict, locale) {
     // Both views carry their own chip row, so the count is per view: one pill
     // per category plus All, twice (condensed + full).
     const views = viewsOf(html);
-    const condChips = (views.condensed.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
-    const fullChips = (views.full.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
+    const condChips = (views.condensed.match(/<button type="button" class="tvh-category[^>]*>/g) || []).length;
+    const fullChips = (views.full.match(/<button type="button" class="tvh-category[^>]*>/g) || []).length;
     tester.assert(chipTags.length === 6, 'one pill row per view: 6 pills total (got ' + chipTags.length + ')');
     tester.assert(condChips === 3 && fullChips === 3,
       'each view renders its own 3 pills (condensed ' + condChips + ', full ' + fullChips + ')');
 
-    const cardTags = html.match(/<div class="advice-full-card[^>]*>/g) || [];
+    const cardTags = html.match(/<div class="tvh-card[^>]*>/g) || [];
     const rainCardTag = cardTags.find((t) => t.indexOf('data-category="rain"') >= 0);
-    const sosCardTag = cardTags.find((t) => t.indexOf('data-advice-group="emergency"') >= 0);
-    tester.assert(!!rainCardTag && rainCardTag.indexOf('data-advice-group="tips"') >= 0,
+    const sosCardTag = cardTags.find((t) => t.indexOf('data-tvh-group="emergency"') >= 0);
+    tester.assert(!!rainCardTag && rainCardTag.indexOf('data-tvh-group="tips"') >= 0,
       'tip cards carry their category AND their group (the filter target)');
     tester.assert(!!sosCardTag && sosCardTag.indexOf('data-category="emergency"') >= 0,
       'emergency cards are tagged as their own group');
@@ -421,15 +421,15 @@ function dictTranslator(dict, locale) {
     tester.assert(clickFns.length === 1,
       'exactly ONE document click listener is registered (delegated, not one per pill)');
 
-    const note = fakeNode('af-empty', {}, {});
-    const chips = ['all', 'rain', 'heat', 'storm'].map((c) => fakeNode('advice-full-category' + (c === 'all' ? ' active' : ''), { 'data-category': c }, {}));
+    const note = fakeNode('tvh-empty', {}, {});
+    const chips = ['all', 'rain', 'heat', 'storm'].map((c) => fakeNode('tvh-category' + (c === 'all' ? ' active' : ''), { 'data-category': c }, {}));
     const cards = [
-      fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain' }, {}),
-      fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat' }, {}),
-      fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'rain' }, {})
+      fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'rain' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'heat' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-group': 'emergency', 'data-category': 'rain' }, {})
     ];
-    const root = fakeNode('advice-full-wrap', {}, { chips, cards, empty: note });
-    const row = fakeNode('advice-full-chips', {}, {});
+    const root = fakeNode('tvh-wrap', {}, { chips, cards, empty: note });
+    const row = fakeNode('tvh-chips', {}, {});
     row.parentNode = root;
     // Every chip hangs off the row, exactly as the rendered markup nests them —
     // the listener walks up from the click target to find the panel body.
@@ -441,9 +441,9 @@ function dictTranslator(dict, locale) {
       'clicking a pill marks it selected (aria-pressed="true" + .active) — the state the row never painted');
     tester.assert(chips[0].getAttribute('aria-pressed') === 'false' && !chips[0].classList.contains('active'),
       'the previously selected pill is cleared');
-    tester.assert(!cards[0].classList.contains('advice-hidden'), 'the matching card stays visible');
-    tester.assert(cards[1].classList.contains('advice-hidden'), 'a card from another category is hidden');
-    tester.assert(!cards[2].classList.contains('advice-hidden'),
+    tester.assert(!cards[0].classList.contains('tvh-hidden'), 'the matching card stays visible');
+    tester.assert(cards[1].classList.contains('tvh-hidden'), 'a card from another category is hidden');
+    tester.assert(!cards[2].classList.contains('tvh-hidden'),
       'an EMERGENCY card carrying the selected category stays visible \u2014 the filter reads its category, not its group');
     tester.assert(note.hidden === true, 'the "nothing matches" note stays hidden while cards are visible');
 
@@ -453,14 +453,14 @@ function dictTranslator(dict, locale) {
     // pills now filter the WHOLE list \u2014 the pinned hero SOS button is what
     // keeps the emergency ACTION one tap away (see the full-view group).
     clickFns[0]({ target: chips[2] });   // heat: matches card 1 only
-    tester.assert(cards[2].classList.contains('advice-hidden'),
+    tester.assert(cards[2].classList.contains('tvh-hidden'),
       'an emergency card from another category IS filtered now (the section is not exempt)');
-    tester.assert(!cards[1].classList.contains('advice-hidden'), 'and the card that carries the category stays');
+    tester.assert(!cards[1].classList.contains('tvh-hidden'), 'and the card that carries the category stays');
 
     // A chip whose category matches no card (the catalogue can change under a
     // live panel) must unhide the note rather than leave an empty screen.
     clickFns[0]({ target: chips[3] });
-    tester.assert(cards[0].classList.contains('advice-hidden') && cards[1].classList.contains('advice-hidden'),
+    tester.assert(cards[0].classList.contains('tvh-hidden') && cards[1].classList.contains('tvh-hidden'),
       'switching pills hides the previous category again');
     tester.assert(note.hidden === false,
       'a category with no matching card unhides the "nothing matches" note');
@@ -468,13 +468,13 @@ function dictTranslator(dict, locale) {
     // Selecting a real category must survive a re-render — the state is painted
     // into the chips at render time, not only by the click handler.
     clickFns[0]({ target: chips[2] });   // heat (a card exists for it)
-    const remount = win.AdvicePanel.getContent({});
-    tester.assert(/class="advice-full-category active" data-category="heat" aria-pressed="true"/.test(remount),
+    const remount = win.TravelHelperPanel.getContent({});
+    tester.assert(/class="tvh-category active" data-category="heat" aria-pressed="true"/.test(remount),
       'a re-render keeps the selected pill selected');
     // Count pill BUTTONS, not the whole document. ONE selected pill per view:
     // the filter repaints both rows, so neither can disagree with the other.
     const remountViews = viewsOf(remount);
-    const SELECTED = /<button type="button" class="advice-full-category[^>]*aria-pressed="true"/g;
+    const SELECTED = /<button type="button" class="tvh-category[^>]*aria-pressed="true"/g;
     tester.assert((remountViews.condensed.match(SELECTED) || []).length === 1,
       'exactly one pill is selected in the condensed view after a re-render');
     tester.assert((remountViews.full.match(SELECTED) || []).length === 1,
@@ -482,15 +482,15 @@ function dictTranslator(dict, locale) {
 
     // A selection the next render cannot show a pill for falls back to All —
     // never "every row hidden behind a category you cannot clear".
-    win._adviceOnCategorySelect('storm');
-    const afterGone = win.AdvicePanel.getContent({});
-    tester.assert(/class="advice-full-category active" data-category="all" aria-pressed="true"/.test(afterGone),
+    win._travelHelperOnCategorySelect('storm');
+    const afterGone = win.TravelHelperPanel.getContent({});
+    tester.assert(/class="tvh-category active" data-category="all" aria-pressed="true"/.test(afterGone),
       'a selection with no pill in the new render falls back to All');
-    tester.assert((afterGone.match(/<div class="advice-full-card[^>]*advice-hidden/g) || []).length === 0,
+    tester.assert((afterGone.match(/<div class="tvh-card[^>]*tvh-hidden/g) || []).length === 0,
       'and no card is left hidden behind it (in either view)');
 
     // ── SOS: the delegated hook runs the chain the inline handler carried ──
-    const sosBtn = fakeNode('af-sos-btn', { 'data-advice-sos': '' }, {});
+    const sosBtn = fakeNode('tvh-sos-btn', { 'data-tvh-sos': '' }, {});
     let sosCalls = 0;
     win.runEmergencySosAction = () => { sosCalls++; };
     clickFns[0]({ target: sosBtn });
@@ -510,7 +510,7 @@ function dictTranslator(dict, locale) {
   {
     const broken = Object.assign({}, RAIN_ITEM, { id: 'broken-emoji', emoji: '\uFFFD' });
     const { win } = buildPanel({ catalog: catalogWith([broken]), storage: { td_locale: 'en' } });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
     tester.assert(html.indexOf('\uFFFD') < 0, 'U+FFFD is never rendered, whatever the catalogue holds');
     tester.assert(html.indexOf('📄') >= 0, 'the card falls back to the generic advice icon');
   }
@@ -553,7 +553,7 @@ function dictTranslator(dict, locale) {
           storage: { td_locale: locale },
           sharedT: dictTranslator(dict, locale)
         });
-        const html = win.AdvicePanel.getContent({});
+        const html = win.TravelHelperPanel.getContent({});
         tester.assert(html.indexOf(c[locale]) >= 0,
           locale + ': ' + c.label + ' reads "' + c[locale] + '" (the line the panel shows over a real trip)');
         tester.assert(html.indexOf('No active trip') < 0 && html.indexOf('Sin viaje activo') < 0,
@@ -575,7 +575,7 @@ function dictTranslator(dict, locale) {
           storage: { td_locale: locale },
           sharedT: dictTranslator(dict, locale)
         });
-        const html = win.AdvicePanel.getContent({});
+        const html = win.TravelHelperPanel.getContent({});
         tester.assert(html.indexOf('>' + t.label) < 0,
           locale + ': the raw token ' + JSON.stringify(t.label) + ' is never printed');
       });
@@ -588,7 +588,7 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    const seasonHtml = seasonWin.AdvicePanel.getContent({});
+    const seasonHtml = seasonWin.TravelHelperPanel.getContent({});
     tester.assert(seasonHtml.indexOf('\u2022 Fall') >= 0, 'the season is capitalised ("Fall", not "fall")');
     tester.assert(seasonHtml.indexOf('\u2022 fall') < 0, 'the raw lower-case season token is not printed');
 
@@ -600,15 +600,15 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    tester.assert(noWx.AdvicePanel.getContent({}).indexOf(dict.en['advice.panel.noWeather']) >= 0,
-      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['advice.panel.noWeather'] + '"');
+    tester.assert(noWx.TravelHelperPanel.getContent({}).indexOf(dict.en['travelHelper.panel.noWeather']) >= 0,
+      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['travelHelper.panel.noWeather'] + '"');
 
     const { win: withWx } = buildPanel({
       catalog: catalogWith([RAIN_ITEM], null, { hasTrip: true, phase: 'active', season: 'fall', tempC: 17 }),
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    const wxHtml = withWx.AdvicePanel.getContent({});
+    const wxHtml = withWx.TravelHelperPanel.getContent({});
     tester.assert(wxHtml.indexOf('On trail \u2022 17\u00b0C \u2022 Fall') >= 0,
       'a trip with a live forecast reads "On trail \u2022 17\u00b0C \u2022 Fall"');
     tester.assert(wxHtml.indexOf('(no live forecast)') < 0, 'the forecast replaces the note');
@@ -619,7 +619,7 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    tester.assert(none.AdvicePanel.getContent({}).indexOf('No active trip \u2014 general advice only') >= 0,
+    tester.assert(none.TravelHelperPanel.getContent({}).indexOf('No active trip \u2014 general advice only') >= 0,
       'with no trip at all the panel still says "No active trip \u2014 general advice only"');
   }
 
@@ -641,18 +641,18 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: tr
     });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
     const views = viewsOf(html);
 
     // ── the shell contract: both views, and only the shell switches them ──
     tester.assert(views.condensed.length > 0 && views.full.length > 0,
       'the body renders a condensed view AND a full view (the shell\u2019s .fullscreen pair switches them)');
-    tester.assert(/class="sheet-condensed advice-condensed advice-view"/.test(views.condensed),
+    tester.assert(/class="sheet-condensed tvh-condensed tvh-view"/.test(views.condensed),
       'the condensed view carries .sheet-condensed (the class the shell hides in fullscreen)');
-    tester.assert(/class="sheet-full-only advice-full advice-view"/.test(views.full),
+    tester.assert(/class="sheet-full-only tvh-full tvh-view"/.test(views.full),
       'the full view carries .sheet-full-only (the class the shell reveals in fullscreen)');
     tester.assert(html.indexOf('display:none') < 0 && html.indexOf('<style>') < 0,
-      'no injected stylesheet and no inline display decisions \u2014 the CSS lives in AdvicePanel.css');
+      'no injected stylesheet and no inline display decisions \u2014 the CSS lives in TravelHelperPanel.css');
     tester.assert(html.indexOf('class="sheet-condensed') < html.indexOf('class="sheet-full-only'),
       'the condensed view is the first pane (the order the shell\u2019s swap reads; CalendarPanel pins the same rule)');
     tester.assert(!/sheet-(?:condensed|full-only)"[^>]*style="[^"]*display:/.test(html),
@@ -663,36 +663,36 @@ function dictTranslator(dict, locale) {
     // check:html-scripts gate, which is what caught it when the include was
     // first written beside the panel's own (in-block) include.
     const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'views', 'index-shell.html'), 'utf8');
-    tester.assert(shellSrc.indexOf('id="advice-css"') >= 0,
+    tester.assert(shellSrc.indexOf('id="travel-helper-css"') >= 0,
       'index-shell.html includes the panel sheet, so a mount never renders unstyled');
-    tester.assert(fs.existsSync(path.join(ROOT, 'src', 'panels', 'AdvicePanel.css')),
+    tester.assert(fs.existsSync(path.join(ROOT, 'src', 'panels', 'TravelHelperPanel.css')),
       'the sheet the include names actually exists');
     tester.assert(!/sheet-(?:condensed|full-only)"[^>]*style=/.test(html),
       'and neither pane carries an inline style attribute on its own root');
 
     // ── the condensed view is what the rail sheet opens on (unchanged) ──
-    tester.assert(views.condensed.indexOf('advice-full-head') >= 0,
+    tester.assert(views.condensed.indexOf('tvh-head') >= 0,
       'the condensed view keeps its context head');
-    tester.assert(views.condensed.indexOf('af-ctx-summary') >= 0 && views.condensed.indexOf('Planned \u2022 Summer') >= 0,
+    tester.assert(views.condensed.indexOf('tvh-ctx-summary') >= 0 && views.condensed.indexOf('Planned \u2022 Summer') >= 0,
       'the condensed view states the trip context');
-    tester.assert(views.condensed.indexOf('af-sos-btn') >= 0, 'the condensed view keeps the SOS bar');
-    tester.assert(views.condensed.indexOf('af-hero') < 0 && views.condensed.indexOf('af-search') < 0,
+    tester.assert(views.condensed.indexOf('tvh-sos-btn') >= 0, 'the condensed view keeps the SOS bar');
+    tester.assert(views.condensed.indexOf('tvh-hero') < 0 && views.condensed.indexOf('tvh-search') < 0,
       'the condensed view carries neither the hero banner nor the search field (those belong to the full view)');
 
     // ── the condensed view ends on the canonical Open Full CTA ──
-    const openFullTag = (views.condensed.match(/<button type="button" class="panel-open-full-btn"[^>]*data-advice-open-full[^>]*>/g) || [])[0];
+    const openFullTag = (views.condensed.match(/<button type="button" class="panel-open-full-btn"[^>]*data-tvh-open-full[^>]*>/g) || [])[0];
     tester.assert(!!openFullTag, 'the condensed view ends with the canonical panel-open-full-btn CTA');
-    tester.assert(views.condensed.indexOf(dict.en['advice.panel.openFull']) >= 0,
-      'the CTA is the dictionary\u2019s "' + dict.en['advice.panel.openFull'] + '"');
+    tester.assert(views.condensed.indexOf(dict.en['travelHelper.panel.openFull']) >= 0,
+      'the CTA is the dictionary\u2019s "' + dict.en['travelHelper.panel.openFull'] + '"');
     tester.assert((views.full.match(/panel-open-full-btn/g) || []).length === 0,
       'the full view has no Open Full CTA \u2014 there is nothing further to open');
 
     // ── the full view's hero banner ──
-    const heroTag = (views.full.match(/<div class="af-hero[^"]*">/g) || [])[0];
+    const heroTag = (views.full.match(/<div class="tvh-hero[^"]*">/g) || [])[0];
     tester.assert(!!heroTag, 'the full view opens on a hero banner');
     tester.assert(!!heroTag && heroTag.indexOf('panel-hero-tinted') >= 0 && heroTag.indexOf('panel-hero-tint--amber') >= 0,
       'the hero uses the shared plugin-tinted hero contract (amber)');
-    tester.assert(views.full.indexOf('af-hero-title') >= 0 && views.full.indexOf(dict.en['advice.panel.title']) >= 0,
+    tester.assert(views.full.indexOf('tvh-hero-title') >= 0 && views.full.indexOf(dict.en['travelHelper.panel.title']) >= 0,
       'the hero names the panel');
     tester.assert(/<strong>2<\/strong> tips/.test(views.full),
       'the hero counts the trip\u2019s tips (2)');
@@ -706,62 +706,62 @@ function dictTranslator(dict, locale) {
     // It has to live OUTSIDE the filtered list: the category pills can filter
     // the emergency CARDS away (that is the fix for the dead-looking filter), so
     // the emergency ACTION is pinned in the banner instead.
-    tester.assert(/<div class="af-hero-actions">/.test(views.full),
+    tester.assert(/<div class="tvh-hero-actions">/.test(views.full),
       'the hero carries an actions row');
-    const heroSos = (views.full.match(/class="af-sos-btn af-sos-btn--hero" data-advice-sos/g) || []).length;
+    const heroSos = (views.full.match(/class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos/g) || []).length;
     tester.assert(heroSos === 1, 'the hero holds exactly one SOS button (got ' + heroSos + ')');
-    tester.assert(views.full.indexOf('af-hero-actions') > views.full.indexOf('af-hero-body'),
+    tester.assert(views.full.indexOf('tvh-hero-actions') > views.full.indexOf('tvh-hero-body'),
       'the SOS button sits on the RIGHT of the banner (the actions row follows the body)');
-    tester.assert((views.full.match(/data-advice-sos/g) || []).length === 1,
+    tester.assert((views.full.match(/data-tvh-sos/g) || []).length === 1,
       'the full view draws ONE SOS button \u2014 no duplicate bottom bar');
-    tester.assert(views.full.indexOf(dict.en['advice.panel.sos_button']) >= 0,
-      'the pinned button reads the dictionary\u2019s "' + dict.en['advice.panel.sos_button'] + '"');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.sos_button']) >= 0,
+      'the pinned button reads the dictionary\u2019s "' + dict.en['travelHelper.panel.sos_button'] + '"');
 
     // ── the tip list's own section header ──
     // The tips used to run straight on from the emergency cards with nothing
     // naming them (user report: "I don\u2019t see the tips").
-    tester.assert(/af-section-title--tips/.test(views.full) && /af-section-title--tips/.test(views.condensed),
+    tester.assert(/tvh-section-title--tips/.test(views.full) && /tvh-section-title--tips/.test(views.condensed),
       'both views label the tip list with its own section header');
-    tester.assert(views.full.indexOf(dict.en['advice.panel.tipsSection']) >= 0,
-      'the tip section header reads the dictionary\u2019s "' + dict.en['advice.panel.tipsSection'] + '"');
-    tester.assert(/af-section-title">\ud83d\udea8/.test(views.full),
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.tipsSection']) >= 0,
+      'the tip section header reads the dictionary\u2019s "' + dict.en['travelHelper.panel.tipsSection'] + '"');
+    tester.assert(/tvh-section-title">\ud83d\udea8/.test(views.full),
       'the emergency section keeps its own header (the two sections are named apart)');
-    tester.assert(/<img class="af-hero-ico-img" src="assets\/svg\/plugins\/travel%20tips\.svg"/.test(views.full),
+    tester.assert(/<img class="tvh-hero-ico-img" src="assets\/svg\/plugins\/travel%20tips\.svg"/.test(views.full),
       'the hero draws the plugin\u2019s brand SVG (the fallback when the shell catalogue has not published its seam)');
 
     // The canonical seam wins when it exists (the shell publishes it).
     const { win: iconWin } = buildPanel({
       catalog: catalogWith([RAIN_ITEM]),
       storage: { td_locale: 'en' },
-      panelIcon: (id, fallback) => (id === 'advice' ? '<img class="panel-icon-img" src="seam.svg">' : fallback)
+      panelIcon: (id, fallback) => (id === 'travelHelper' ? '<img class="panel-icon-img" src="seam.svg">' : fallback)
     });
-    tester.assert(iconWin.AdvicePanel.getContent({}).indexOf('src="seam.svg"') >= 0,
+    tester.assert(iconWin.TravelHelperPanel.getContent({}).indexOf('src="seam.svg"') >= 0,
       'the hero resolves its icon through window.__renderPanelIcon when the shell has published it');
 
     // ── the full view's filter bar ──
-    tester.assert(views.full.indexOf('af-filter-bar') >= 0, 'the full view carries a filter bar');
-    tester.assert(/<input type="search" class="af-search" data-advice-search/.test(views.full),
+    tester.assert(views.full.indexOf('tvh-filter-bar') >= 0, 'the full view carries a filter bar');
+    tester.assert(/<input type="search" class="tvh-search" data-tvh-search/.test(views.full),
       'the filter bar holds the search field');
-    tester.assert(views.full.indexOf('placeholder="' + dict.en['advice.panel.searchPlaceholder'] + '"') >= 0,
+    tester.assert(views.full.indexOf('placeholder="' + dict.en['travelHelper.panel.searchPlaceholder'] + '"') >= 0,
       'the search field carries the dictionary placeholder');
-    tester.assert(views.full.indexOf('aria-label="' + dict.en['advice.panel.searchLabel'] + '"') >= 0,
+    tester.assert(views.full.indexOf('aria-label="' + dict.en['travelHelper.panel.searchLabel'] + '"') >= 0,
       'the search field has an accessible name');
-    tester.assert(/data-advice-search-clear[^>]*hidden/.test(views.full),
+    tester.assert(/data-tvh-search-clear[^>]*hidden/.test(views.full),
       'the clear button starts hidden \u2014 there is nothing to clear');
     tester.assert(/value=""/.test(views.full), 'the search field starts empty');
-    const fullChips = (views.full.match(/<button type="button" class="advice-full-category[^>]*>/g) || []).length;
+    const fullChips = (views.full.match(/<button type="button" class="tvh-category[^>]*>/g) || []).length;
     tester.assert(fullChips === 3, 'the filter bar carries the category pills too (got ' + fullChips + ')');
-    tester.assert(views.full.indexOf('advice-full-chips') >= 0 && views.full.indexOf('role="group"') >= 0,
+    tester.assert(views.full.indexOf('tvh-chips') >= 0 && views.full.indexOf('role="group"') >= 0,
       'the pill row is a labelled group');
 
     // ── the full view holds the whole advice set, both sections tagged ──
-    const fullCards = views.full.match(/<div class="advice-full-card[^>]*>/g) || [];
+    const fullCards = views.full.match(/<div class="tvh-card[^>]*>/g) || [];
     tester.assert(fullCards.length === 3, 'the full view lists every card (2 tips + 1 emergency, got ' + fullCards.length + ')');
-    tester.assert(views.full.indexOf('data-advice-group="emergency"') >= 0 && views.full.indexOf('data-advice-group="tips"') >= 0,
+    tester.assert(views.full.indexOf('data-tvh-group="emergency"') >= 0 && views.full.indexOf('data-tvh-group="tips"') >= 0,
       'the full view keeps the emergency and tips groups distinct');
-    tester.assert(!!(fullCards.find((t) => /data-advice-text="[^"]*rain strategy[^"]*"/.test(t))),
+    tester.assert(!!(fullCards.find((t) => /data-tvh-text="[^"]*rain strategy[^"]*"/.test(t))),
       'each card carries its lower-cased search haystack');
-    tester.assert(!!(fullCards.find((t) => /data-advice-text="[^"]*cover the pack[^"]*"/.test(t))),
+    tester.assert(!!(fullCards.find((t) => /data-tvh-text="[^"]*cover the pack[^"]*"/.test(t))),
       'the haystack includes the step text, so a search reaches inside a card');
     tester.assert(html.indexOf('href="#') < 0 && views.full.indexOf('<a ') < 0,
       'the whole panel is button/input driven \u2014 no anchor pretending to be a control');
@@ -773,8 +773,8 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       wrapper
     });
-    ctaWin.AdvicePanel.getContent({});
-    const openBtn = fakeNode('panel-open-full-btn', { 'data-advice-open-full': '' }, {});
+    ctaWin.TravelHelperPanel.getContent({});
+    const openBtn = fakeNode('panel-open-full-btn', { 'data-tvh-open-full': '' }, {});
     ctaListeners.click[0]({ target: openBtn });
     tester.assert(wrapper.classList.contains('fullscreen'),
       'clicking the CTA puts .fullscreen on the rail-sheet-wrapper \u2014 the full view, not a second panel');
@@ -784,9 +784,9 @@ function dictTranslator(dict, locale) {
       catalog: catalogWith([RAIN_ITEM]),
       storage: { td_locale: 'en' }
     });
-    noSheet.AdvicePanel.getContent({});
+    noSheet.TravelHelperPanel.getContent({});
     let threw = null;
-    try { noSheetListeners.click[0]({ target: fakeNode('panel-open-full-btn', { 'data-advice-open-full': '' }, {}) }); } catch (e) { threw = e; }
+    try { noSheetListeners.click[0]({ target: fakeNode('panel-open-full-btn', { 'data-tvh-open-full': '' }, {}) }); } catch (e) { threw = e; }
     tester.assert(threw === null, 'with no rail-sheet-wrapper the CTA is inert, not an error');
   }
 
@@ -803,35 +803,35 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    win.AdvicePanel.getContent({});
+    win.TravelHelperPanel.getContent({});
 
     tester.assert(listeners.input && listeners.input.length === 1,
       'exactly ONE delegated input listener is registered (the search field re-renders with the body)');
 
-    const input = { className: 'af-search', value: '', focused: false, focus() { this.focused = true; },
-      parentNode: null, getAttribute: (n) => (n === 'data-advice-search' ? '' : null) };
-    const clearBtn = fakeNode('af-search-clear', { 'data-advice-search-clear': '' }, {});
+    const input = { className: 'tvh-search', value: '', focused: false, focus() { this.focused = true; },
+      parentNode: null, getAttribute: (n) => (n === 'data-tvh-search' ? '' : null) };
+    const clearBtn = fakeNode('tvh-search-clear', { 'data-tvh-search-clear': '' }, {});
 
     // ONE view per fake so the assertions can name the view they mean — the
-    // real render puts both under one .advice-full-wrap root.
+    // real render puts both under one .tvh-wrap root.
     function viewFixture(label) {
-      const note = fakeNode('af-empty', {}, {});
+      const note = fakeNode('tvh-empty', {}, {});
       const cards = [
-        fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'rain', 'data-advice-text': 'rain strategy pack a cover. cover the pack.' }, {}),
-        fakeNode('advice-full-card', { 'data-advice-group': 'tips', 'data-category': 'heat', 'data-advice-text': 'heat plan cool down. find shade.' }, {}),
-        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'emergency', 'data-advice-text': 'sos protocol when self-rescue is not enough.' }, {}),
+        fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'rain', 'data-tvh-text': 'rain strategy pack a cover. cover the pack.' }, {}),
+        fakeNode('tvh-card', { 'data-tvh-group': 'tips', 'data-category': 'heat', 'data-tvh-text': 'heat plan cool down. find shade.' }, {}),
+        fakeNode('tvh-card', { 'data-tvh-group': 'emergency', 'data-category': 'emergency', 'data-tvh-text': 'sos protocol when self-rescue is not enough.' }, {}),
         // A SECOND emergency card, and the one that DOES match the query below:
         // the search has to reach into the emergency section, not exempt it.
-        fakeNode('advice-full-card', { 'data-advice-group': 'emergency', 'data-category': 'cold', 'data-advice-text': 'hypothermia prevention find shade and stay dry below freezing.' }, {})
+        fakeNode('tvh-card', { 'data-tvh-group': 'emergency', 'data-category': 'cold', 'data-tvh-text': 'hypothermia prevention find shade and stay dry below freezing.' }, {})
       ];
-      const chips = [fakeNode('advice-full-category', { 'data-category': 'all' }, {}), fakeNode('advice-full-category', { 'data-category': 'rain' }, {})];
-      const view = fakeNode('advice-view ' + label, {}, { chips, cards, empty: note, search: input });
+      const chips = [fakeNode('tvh-category', { 'data-category': 'all' }, {}), fakeNode('tvh-category', { 'data-category': 'rain' }, {})];
+      const view = fakeNode('tvh-view ' + label, {}, { chips, cards, empty: note, search: input });
       chips.concat(cards).concat([note]).forEach((n) => { n.parentNode = view; });
       return { view, chips, cards, note };
     }
     const condensed = viewFixture('sheet-condensed');
     const full = viewFixture('sheet-full-only');
-    const root = fakeNode('advice-full-wrap', {}, { views: [condensed.view, full.view] });
+    const root = fakeNode('tvh-wrap', {}, { views: [condensed.view, full.view] });
     [condensed.view, full.view].forEach((v) => { v.parentNode = root; });
     input.parentNode = full.view;
     clearBtn.parentNode = root;
@@ -844,11 +844,11 @@ function dictTranslator(dict, locale) {
     // A query that matches ONE tip: both views agree, emergency stays put.
     dispatch('shade');
     [['condensed', condensed], ['full', full]].forEach(([label, f]) => {
-      tester.assert(f.cards[0].classList.contains('af-text-hidden'), label + ': a non-matching tip is hidden');
-      tester.assert(!f.cards[1].classList.contains('af-text-hidden'), label + ': the matching tip stays visible');
-      tester.assert(f.cards[2].classList.contains('af-text-hidden'),
+      tester.assert(f.cards[0].classList.contains('tvh-text-hidden'), label + ': a non-matching tip is hidden');
+      tester.assert(!f.cards[1].classList.contains('tvh-text-hidden'), label + ': the matching tip stays visible');
+      tester.assert(f.cards[2].classList.contains('tvh-text-hidden'),
         label + ': an emergency card the query does not match IS filtered (search covers the whole list)');
-      tester.assert(!f.cards[3].classList.contains('af-text-hidden'),
+      tester.assert(!f.cards[3].classList.contains('tvh-text-hidden'),
         label + ': an emergency card that DOES match the query stays \u2014 the search reads the card, not its group');
       tester.assert(f.note.hidden === true, label + ': the note stays hidden while a card is visible');
     });
@@ -865,13 +865,13 @@ function dictTranslator(dict, locale) {
       // the search is still 'shade', so card 0 is text-hidden while the RAIN
       // pill clears its category verdict, and card 1 is category-hidden while
       // the search keeps it visible.
-      tester.assert(condensed.cards[0].classList.contains('advice-hidden') === false,
+      tester.assert(condensed.cards[0].classList.contains('tvh-hidden') === false,
         'the selected pill clears the category verdict on the card it matches');
-      tester.assert(condensed.cards[0].classList.contains('af-text-hidden') === true,
+      tester.assert(condensed.cards[0].classList.contains('tvh-text-hidden') === true,
         'and leaves the search verdict standing \u2014 the two classes compose instead of overwriting');
-      tester.assert(condensed.cards[1].classList.contains('advice-hidden') === true,
+      tester.assert(condensed.cards[1].classList.contains('tvh-hidden') === true,
         'the selected pill hides the tip from another category');
-      tester.assert(condensed.cards[1].classList.contains('af-text-hidden') === false,
+      tester.assert(condensed.cards[1].classList.contains('tvh-text-hidden') === false,
         'and the search keeps its own verdict on that same card');
     }
 
@@ -879,13 +879,13 @@ function dictTranslator(dict, locale) {
     dispatch('zzz-no-such-advice');
     tester.assert(condensed.note.hidden === false && full.note.hidden === false,
       'a search matching nothing unhides the "nothing matches" note in BOTH views');
-    tester.assert(condensed.cards.every((c) => c.classList.contains('af-text-hidden')),
+    tester.assert(condensed.cards.every((c) => c.classList.contains('tvh-text-hidden')),
       'a search matching nothing hides every card \u2014 emergency included (the pinned hero SOS is the safety net)');
-    tester.assert(clearBtn.hidden === false || condensed.view.querySelector('.af-search-clear') === null,
+    tester.assert(clearBtn.hidden === false || condensed.view.querySelector('.tvh-search-clear') === null,
       'the clear button is visible while there is text (state read from the view\u2019s own button)');
 
     // Clearing restores every card and hands focus back to the field.
-    const clearRoot = fakeNode('advice-full-wrap', {}, { views: [condensed.view, full.view], search: input });
+    const clearRoot = fakeNode('tvh-wrap', {}, { views: [condensed.view, full.view], search: input });
     condensed.view.parentNode = clearRoot;
     full.view.parentNode = clearRoot;
     clearBtn.parentNode = clearRoot;
@@ -893,22 +893,22 @@ function dictTranslator(dict, locale) {
     clearBtn.hidden = false;
     listeners.click[0]({ target: clearBtn });
     tester.assert(input.value === '', 'the clear button empties the field');
-    tester.assert(condensed.cards.every((c) => !c.classList.contains('af-text-hidden')),
+    tester.assert(condensed.cards.every((c) => !c.classList.contains('tvh-text-hidden')),
       'every card comes back after clearing the search');
     tester.assert(condensed.note.hidden === true, 'the note hides again once cards are visible');
     tester.assert(input.focused === true, 'focus returns to the field the button just emptied');
 
     // The query is remembered in module state, so a re-render repaints it.
     dispatch('rain');
-    const remount = win.AdvicePanel.getContent({});
+    const remount = win.TravelHelperPanel.getContent({});
     tester.assert(/value="rain"/.test(remount), 'a re-render repaints the field with the query the user typed');
     const remountViews = viewsOf(remount);
     // Two of the three fixture cards do not contain "rain" — the heat tip and
     // the emergency card (the search filters the whole list now, so the
     // emergency card is counted rather than exempted).
-    tester.assert((remountViews.full.match(/af-text-hidden/g) || []).length === 2,
+    tester.assert((remountViews.full.match(/tvh-text-hidden/g) || []).length === 2,
       'and paints the same verdict into the full view');
-    tester.assert((remountViews.condensed.match(/af-text-hidden/g) || []).length === 2,
+    tester.assert((remountViews.condensed.match(/tvh-text-hidden/g) || []).length === 2,
       'and into the condensed view');
 
     // A fresh mount of the same panel must not resurrect the query.
@@ -916,7 +916,7 @@ function dictTranslator(dict, locale) {
       catalog: catalogWith([RAIN_ITEM]),
       storage: { td_locale: 'en' }
     });
-    tester.assert(/value=""/.test(fresh.win.AdvicePanel.getContent({})), 'a new panel instance starts with an empty search');
+    tester.assert(/value=""/.test(fresh.win.TravelHelperPanel.getContent({})), 'a new panel instance starts with an empty search');
   }
 
   // ── 12. ONE name across every surface ────────────────────────────────────
@@ -931,7 +931,7 @@ function dictTranslator(dict, locale) {
     const NAME = { en: 'Travel Helper', es: 'Ayuda en viaje' };
 
     ['en', 'es'].forEach((loc) => {
-      ['sidebar.tab.advice', 'shell.sheet.title.advice', 'advice.panel.title'].forEach((key) => {
+      ['sidebar.tab.travelHelper', 'shell.sheet.title.travelHelper', 'travelHelper.panel.title'].forEach((key) => {
         tester.assert(dict[loc][key] === NAME[loc],
           loc + ': ' + key + ' reads "' + NAME[loc] + '" (got "' + dict[loc][key] + '")');
       });
@@ -959,7 +959,7 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' },
       sharedT: dictTranslator(dict, 'en')
     });
-    const html = win.AdvicePanel.getContent({});
+    const html = win.TravelHelperPanel.getContent({});
     const views = viewsOf(html);
     tester.assert(views.condensed.indexOf('>Travel Helper<') >= 0,
       'the condensed head draws "Travel Helper"');
@@ -974,13 +974,13 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'es' },
       sharedT: dictTranslator(dict, 'es')
     });
-    tester.assert(esWin.AdvicePanel.getContent({}).indexOf('Ayuda en viaje') >= 0,
+    tester.assert(esWin.TravelHelperPanel.getContent({}).indexOf('Ayuda en viaje') >= 0,
       'a Spanish user reads "Ayuda en viaje"\u00a0\u2014 in the same panel, from the same keys');
   }
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 })().catch((err) => {
-  console.error('AdvicePanel.tests.js crashed:', err && err.stack ? err.stack : err);
+  console.error('TravelHelperPanel.tests.js crashed:', err && err.stack ? err.stack : err);
   process.exit(1);
 });

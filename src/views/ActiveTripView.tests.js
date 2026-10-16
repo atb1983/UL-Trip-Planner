@@ -14818,7 +14818,7 @@ tester.group('Group 38-C — atRoutePanelToSideInspector honors noModal for lock
 
 // ─── Group 38-D: Trip Advice routes to the full modal, not inline ──────
 // User report: clicking 💡 Trip Advice on the Active Trip painted the
-// AdvicePanel's own markup (`class="advice-full-wrap"`) inline inside the AT
+// TravelHelperPanel's own markup (`class="tvh-wrap"`) inline inside the AT
 // side inspector instead of opening a full modal panel the way the Gear Pack
 // / Journal / Pitch Guide full surfaces do. `advice` had no branch in the AT
 // router, so it fell through to the generic "mount the registered panel into
@@ -14842,15 +14842,15 @@ tester.group('Group 38-D — Trip Advice routes to the full modal, not the inlin
     const advicePanel = {
       mount: function (el) {
         mounted.push('mount');
-        el.innerHTML = '<div class="advice-full-wrap">AdvicePanel inline mount</div>';
+        el.innerHTML = '<div class="tvh-wrap">TravelHelperPanel inline mount</div>';
         return true;
       },
       getContent: function () {
-        return '<div class="advice-full-wrap">AdvicePanel modal body</div>';
+        return '<div class="tvh-wrap">TravelHelperPanel modal body</div>';
       },
     };
     win.globalRightInspector = {
-      getPanel: function (id) { return id === 'advice' ? advicePanel : null; },
+      getPanel: function (id) { return id === 'travelHelper' ? advicePanel : null; },
       mountPanel: function () { mounted.push('mountPanel'); return true; },
     };
     win.__document__ = {
@@ -14870,27 +14870,27 @@ tester.group('Group 38-D — Trip Advice routes to the full modal, not the inlin
   // its registered-panel → getContent() → globalShowSharedModal path — the
   // FULL modal panel, not an inline mount.
   let ctx = makeAdviceCtx();
-  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('advice'), false,
+  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('travelHelper'), false,
     'advice router declines the id so the shell opens the full modal (returns false)');
   tester.assertEq(ctx.mounted.length, 0,
     'advice is NOT mounted inline into the AT side inspector');
-  tester.assert(ctx.inspector.innerHTML.indexOf('advice-full-wrap') === -1,
-    'no advice-full-wrap markup is painted inline (the reported bug)');
+  tester.assert(ctx.inspector.innerHTML.indexOf('tvh-wrap') === -1,
+    'no tvh-wrap markup is painted inline (the reported bug)');
 
   // Mount-time / early-boot escape hatch: { noModal: true } still routes to
   // the inline side panel (same contract as gear-checklist / journal / pitch).
   ctx = makeAdviceCtx();
-  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('advice', { noModal: true }), true,
+  tester.assertEq(ctx.sandbox.atRoutePanelToSideInspector('travelHelper', { noModal: true }), true,
     'noModal advice routing still mounts the inline side panel');
   tester.assert(ctx.mounted.indexOf('mount') !== -1,
     'noModal advice routing calls the registered panel mount()');
-  tester.assert(ctx.inspector.innerHTML.indexOf('advice-full-wrap') !== -1,
+  tester.assert(ctx.inspector.innerHTML.indexOf('tvh-wrap') !== -1,
     'noModal advice routing renders the panel inline (escape hatch preserved)');
 
   // Source pin: the branch returns false BEFORE the generic inline
   // fall-through it replaces (order matters — a later branch would never run).
   const adviceSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  const branchAt = adviceSrc.indexOf("if (panelName === 'advice' && !(options && options.noModal)) return false;");
+  const branchAt = adviceSrc.indexOf("if (panelName === 'travelHelper' && !(options && options.noModal)) return false;");
   const genericAt = adviceSrc.indexOf('// Any non-gear, non-journal, non-activetrip, non-map panel');
   tester.assert(branchAt !== -1,
     'Trip Advice declines user-initiated opens so the shell renders the full modal');

@@ -293,7 +293,7 @@ async function runTests() {
       'disabled celestial → pool includes the sky tip');
   });
 
-  // The trip-parameter tips named in docs/03-features/TRIP_ADVICE_PANEL_SPEC.md
+  // The trip-parameter tips named in docs/03-features/TRAVEL_HELPER_PANEL_SPEC.md
   // §14. Each must sit in the SHARED pool with a `key`: the key is the tip's
   // identity in the i18n lookup AND in the viewed-marker store (see the
   // contract comment above TIPS in tipsData.mjs), so a keyless entry would be

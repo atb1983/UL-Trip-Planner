@@ -311,10 +311,10 @@ test('the advice panel is not gated behind the Travel Tips carousel (the plugin 
   //   - the panel is owned by its own plugin
   //   - that plugin carries NO widgets, and `tips` carries no sidebar surface,
   //     so the two can never again be switched together
-  assert.deepEqual(OWNERS_DEPLOYED.get('advice'), ['travelHelper'],
+  assert.deepEqual(OWNERS_DEPLOYED.get('travelHelper'), ['travelHelper'],
     'the advice tab is a DEPLOYED surface declared by exactly one plugin, `travelHelper` (got ' +
-    JSON.stringify(OWNERS_DEPLOYED.get('advice') || []) + ')');
-  const gate = GATES.find((g) => g.tab === 'advice');
+    JSON.stringify(OWNERS_DEPLOYED.get('travelHelper') || []) + ')');
+  const gate = GATES.find((g) => g.tab === 'travelHelper');
   assert.ok(gate && gate.plugin === 'travelHelper',
     'the rail gates the advice tab on `travelHelper` (got ' + (gate && gate.plugin) + ')');
 

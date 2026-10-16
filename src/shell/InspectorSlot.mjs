@@ -574,7 +574,7 @@ export class InspectorSlot {
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
-        'advice': '💡',
+        'travelHelper': '💡',
         'TipsFull': '💡',
         'TripRouteFull': '🗺️',
       };
@@ -1338,14 +1338,14 @@ if (typeof window !== 'undefined') {
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
       profile: '👤', 'set-location': '📍',
-      'advice': '💡',
+      'travelHelper': '💡',
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';
     // This modal header derives its title from the panel id. A panel that needs
     // a different name carries it in the rail-sheet dictionary instead
     // (`shell.sheet.title.<id>`, read by _sheetT) — that is where
-    // 'advice' → "Travel Helper" lives, because AdvicePanel sets `_isBridge` and
+    // 'travelHelper' → "Travel Helper" lives, because TravelHelperPanel sets `_isBridge` and
     // therefore opens in the sheet rather than through this modal. The former
     // per-id override map here held only that one entry, and the `_isBridge`
     // branch above returns before this line, so it was unreachable.
