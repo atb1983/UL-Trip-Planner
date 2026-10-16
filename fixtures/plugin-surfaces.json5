@@ -793,14 +793,20 @@
     // the plugin color or be a `<color>-light` variant — and
     // `[data-widget-tint="amber-light"]` is declared in _widgets.css.
     //
-    // ICON: 💡 matches the rail tab this plugin owns and the brand SVG every
-    // surface draws (assets/svg/plugins/travel tips.svg).
+    // ICON: 🆘 — the HELP/emergency mark (user request: the tab should read
+    // "more like a HELP or SOS and easy to see"). It is deliberately the same
+    // glyph the rail tab paints (DEPLOYED_TABS in RailMounts.mjs), so the
+    // Extensions card and the tab cannot introduce two marks for one feature.
+    // The brand SVG (assets/svg/plugins/travel tips.svg) stays as it is: it is
+    // the plugin's artwork, drawn by the widget card and the panel hero, and a
+    // glyph swap is not a rebrand. ⚠️ If the brand mark is ever redrawn, this
+    // comment is the pair to update.
     id: 'travelHelper',
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Travel Helper',
     color: 'amber-light',
-    icon: '💡',
+    icon: '🆘',
     desc: 'Condition-aware advice for your trip, with in-trip emergency guidance.',
     isCard: true,
     location: 'plugin',

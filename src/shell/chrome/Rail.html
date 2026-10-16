@@ -608,6 +608,16 @@
     border-color: rgba(148, 163, 184, .22);
     background: linear-gradient(145deg, rgba(148, 163, 184, .12), rgba(148, 163, 184, .04));
   }
+  /* Travel Helper wears the CRITICAL colour (--critical, #e74c3c — the same red
+     the panel's own SOS button uses), a notch stronger than its siblings: it is
+     the one tab that answers "something is wrong right now", and the user asked
+     for it to be easy to find (user request: "more like a HELP or SOS and easy
+     to see"). Raw rgba like the rules above, so it reads the same whatever the
+     theme does to the tokens. */
+  #shell-rail .rail-tab[data-tab="travelHelper"] .rail-icon-wrap {
+    border-color: rgba(231, 76, 60, .42);
+    background: linear-gradient(145deg, rgba(231, 76, 60, .18), rgba(231, 76, 60, .05));
+  }
   #shell-rail .rail-home-copy,
   #shell-rail .rail-home-meta,
   #shell-rail .rail-home-chevron {

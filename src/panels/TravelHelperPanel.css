@@ -159,6 +159,10 @@
   margin: 0;
   padding-left: 18px;
 }
+/* The only priority chip the panel emits is the URGENT one (user request:
+   "hide <span class="tvh-priority">10</span>"). The base rule keeps the chip's
+   geometry and the neutral palette for any future non-urgent use; the `.urgent`
+   modifier is what the red marker in every card actually wears. */
 .tvh-card .tvh-priority {
   border-radius: 3px;
   padding: 2px 6px;

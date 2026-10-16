@@ -232,8 +232,11 @@
       'tips': '💡',
       // Travel Helper is the advice plugin split out of `tips` (2026-10). It
       // owns no gallery widget, so it is here only because this map is a copy
-      // of every plugin's `icon` — the fixture stays the owner.
-      'travelHelper': '💡',
+      // of every plugin's `icon` — the fixture stays the owner. 🆘 since the
+      // HELP/emergency icon swap (2026-10, user request); the fixture and the
+      // generated `pluginList` carry the same value, and
+      // audit-widget-plugin-mappings.tests.js fails on any drift between them.
+      'travelHelper': '🆘',
       'adventureTeam': '👥',
       'activities': '🏃‍♂️',
       'lifetime': '📊',
