@@ -321,7 +321,18 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(
     /class="sub-pill active" data-sub="Stove"/.test(cook),
     'Cook & Hydration prefill opens the Stove subcategory row'
-  );  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
+  );
+  // The row publishes ONE target for eating (user request: "remove nutrition"):
+  // 'Nutrition' and 'Food' named the same job — the closet's Food column, the
+  // engine's `food` role and the pack's Food Rations row all answer for either.
+  // Asserted on the RENDERED row, because the pills the user sees are built
+  // from this list whenever the GearTaxonomy bridge is absent (this sandbox),
+  // and a taxonomy-only assertion would pass while the fallback still drew it.
+  assert.ok(!/data-sub="Nutrition"/.test(cook),
+    'the Cook & Hydration row renders no Nutrition sub pill');
+  assert.ok(/data-sub="Food"/.test(cook),
+    '…and keeps the Food pill — the retired value is migrated onto it, not dropped');
+  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
   assert.ok(
     /class="cat-pill active"[^>]*data-cat="Clothing 🧥"/.test(clothing)
       && /class="sub-pill active" data-sub="Socks"/.test(clothing),
@@ -332,6 +343,16 @@ function hiddenActivityValue(bodyHtml) {
   // prefill must still canonicalize to the emoji pill (previously it fell
   // through to the bare key, so the pill never lit and the stored category
   // kept the un-canonical form).
+  // The Essentials row renders the phone's sub as 'Mobile' (user request: "add
+  // a mobile sub category") and only ONCE: the sub is the single filing target
+  // for the engine's `phone` role, so a second pill for the same role would let
+  // the matrix draw that requirement twice. Asserted on the RENDERED row.
+  const mobile = openPrefilled({ category: 'Essentials', subcategory: 'Mobile' });
+  assert.ok(/class="sub-pill active" data-sub="Mobile"/.test(mobile),
+    'the Essentials row renders the Mobile sub pill, active on a Mobile prefill');
+  assert.ok(!/data-sub="Phone"/.test(mobile),
+    '…and no separate Phone pill — one sub, one role');
+
   const backpack = openPrefilled({ category: 'Backpack' });
   assert.ok(
     /class="cat-pill active"[^>]*data-cat="Backpack 🎒"/.test(backpack),

@@ -63,14 +63,19 @@
  *
  * ONE documented exception list, printed on every run so "the gate passed" is
  * never mistaken for "nothing is exempt": FILING_SUBS — subcategories that are
- * filing targets for stored rows rather than layer roles. `Hydration` and
- * `Nutrition` are that by GearTaxonomy's own note (plan-derived auto rows that
- * classify into existing roles). `Footprint` WAS one — a footprint classifies
- * into the groundsheet layer — until the subcategory was removed from the
- * Shelter list (user request); the NAME still resolves through `layerFor`, and
- * already-saved `Shelter ⛺>Footprint` rows migrate into `Groundsheet` through
- * GearTaxonomy's alias map. Adding an entry is a design decision, so it is one
- * visible line rather than a silent widening.
+ * filing targets for stored rows rather than layer roles. `Hydration` is that
+ * by GearTaxonomy's own note (plan-derived auto rows that classify into an
+ * existing role). `Footprint` WAS one — a footprint classifies into the
+ * groundsheet layer — until the subcategory was removed from the Shelter list
+ * (user request); the NAME still resolves through `layerFor`, and already-saved
+ * `Shelter ⛺>Footprint` rows migrate into `Groundsheet` through
+ * GearTaxonomy's alias map. `Nutrition` WAS the other — same removal, Cook &
+ * Hydration's list (user request: "remove nutrition") — and the same contract
+ * holds: `layerFor` still answers `food` for the NAME and saved
+ * `Cook & Hydration 🍳>Nutrition` rows migrate into `Food` via that same alias
+ * map, so no reachability exemption is needed once the sub is gone. Adding an
+ * entry is a design decision, so it is one visible line rather than a silent
+ * widening.
  *
  * Exits 0 when the vocabularies agree, 1 with every drift listed when they do
  * not. `--json` prints the findings for other tooling.
@@ -89,7 +94,6 @@ export const SOURCES = Object.freeze({
 /** Subcategories that exist as filing targets, not as layer roles. */
 export const FILING_SUBS = Object.freeze([
   'Hydration', // GearTaxonomy: a FILING sub for plan-derived auto rows
-  'Nutrition', // GearTaxonomy: a FILING sub for plan-derived auto rows
 ]);
 
 /**

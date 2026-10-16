@@ -166,6 +166,35 @@ function run() {
   assert.equal(t.resolveCategory({ name: 'Tent Footprint', category: 'Shelter', subcategory: 'Shelter ⛺>Footprint' }),
     'Shelter', 'an item NAMED a footprint still resolves to Shelter');
 
+  // ── 'Nutrition' retired as a published subcategory ──────────────────
+  // Same shape of change as Footprint, for the same reason (user request:
+  // "remove nutrition"): 'Nutrition' and 'Food' named ONE job — the closet's
+  // Food column, `GearKit.layerFor`'s `food` role and the pack's Food Rations
+  // row answer for either — so the row offered two filing targets for one
+  // role. And the same contract follows: the value is DATA written onto every
+  // gear item, so it MIGRATES instead of being dropped.
+  {
+    const subs = t.subs('Cook & Hydration');
+    assert.equal(subs.indexOf('Nutrition'), -1,
+      'Cook & Hydration publishes no Nutrition subcategory (got ' + JSON.stringify(subs) + ')');
+    assert.ok(subs.indexOf('Food') !== -1,
+      '…and keeps Food, the surviving target for that role');
+    assert.equal(t.normalizeSubcategory('Cook & Hydration 🍳>Nutrition'), 'Cook & Hydration 🍳>Food',
+      'a stored Cook & Hydration>Nutrition reads as Food');
+    assert.equal(t.normalizeSubcategory('Nutrition'), 'Food',
+      '…from the bare sub name too');
+    assert.equal(t.normalizeSubcategoryValue(['Cook & Hydration 🍳>Nutrition']).join('|'),
+      'Cook & Hydration 🍳>Food',
+      '…and the one-pass store migration rewrites the array shape the closet stores');
+    assert.equal(t.normalizeSubcategory('Cook & Hydration 🍳>Food'), 'Cook & Hydration 🍳>Food',
+      'the alias is idempotent — a migrated row does not drift on a second pass');
+    // The CATEGORY rename is a separate, older migration and stays as it was:
+    // a stored category of 'Nutrition 🍳' still resolves to Cook & Hydration,
+    // which is what brings the retired sub value into the alias's reach.
+    assert.equal(t.normalizeCategory('Nutrition 🍳'), 'Cook & Hydration',
+      'the legacy category rename is untouched by the sub retirement');
+  }
+
   // ── a subcategory that belongs to ANOTHER category ──────────────────
   // The reported defect (user: "in the gear checklist some elements aren't
   // shown in their right sections. after ankle liner socks (socks) the rest are
@@ -301,7 +330,7 @@ function run() {
         '…and the healed pair reads back as the same group the read rule chose');
     }
   }
-// ── 'Phone' is a SUB of its own, not a second Navigation row ──────────────
+// ── 'Mobile' is a SUB of its own, not a second Navigation row ────────────
   // The phone and the map are two DIFFERENT answers a trip can pack. Folding the
   // phone into 'Navigation' would make them compete for one recommendation slot
   // (both surfaces project one item per category::layer), so only one could ever
@@ -312,19 +341,32 @@ function run() {
   // the phone with no column, no section and no chip to render in.
   {
     const subs = t.subs('Essentials');
-    assert.ok(subs.indexOf('Phone') !== -1,
-      'Essentials declares a Phone subcategory (got ' + JSON.stringify(subs) + ')');
+    assert.ok(subs.indexOf('Mobile') !== -1,
+      'Essentials declares a Mobile subcategory (got ' + JSON.stringify(subs) + ')');
     assert.ok(subs.indexOf('Navigation') !== -1,
       '…and keeps Navigation — the map is a second answer, not the replaced one');
-    assert.equal(t.normalizeSubcategory('Phone'), 'Phone',
-      'a stored `Essentials 🧭>Phone` subcategory normalizes to itself');
-    assert.equal(t.resolveCategory({ category: 'Essentials', subcategory: 'Essentials>Phone', name: 'Phone' }), 'Essentials',
-      'a phone filed under Essentials stays in Essentials');
+    assert.equal(t.resolveCategory({ category: 'Essentials', subcategory: 'Essentials>Mobile', name: 'iPhone' }), 'Essentials',
+      'a phone filed under Mobile stays in Essentials');
+    // 'Phone' was that sub's earlier NAME, not a second sub and not a removal:
+    // the engine's `phone` role, its matrix column key and its classifier keys
+    // are unchanged, so saved rows migrate onto the surviving pill instead of
+    // landing on a subcategory no surface publishes (AGENTS §4.3).
+    assert.equal(t.subs('Essentials').indexOf('Phone'), -1,
+      'Essentials publishes no separate Phone sub — there is ONE target per role');
+    assert.equal(t.normalizeSubcategory('Essentials 🧭>Phone'), 'Essentials 🧭>Mobile',
+      'a stored `Essentials 🧭>Phone` reads as Mobile');
+    assert.equal(t.normalizeSubcategory('Phone'), 'Mobile',
+      '…from the bare sub name too');
+    assert.equal(t.normalizeSubcategoryValue(['Essentials 🧭>Phone']).join('|'),
+      'Essentials 🧭>Mobile',
+      '…and the one-pass store migration rewrites the array shape the closet stores');
+    assert.equal(t.normalizeSubcategory('Essentials 🧭>Mobile'), 'Essentials 🧭>Mobile',
+      'the rename is idempotent — a migrated row does not drift on a second pass');
     // The ORDER is the reading order the matrix and the pack section render in,
-    // so Navigation → Phone has to be the declared order, not an accident of
+    // so Navigation → Mobile has to be the declared order, not an accident of
     // how the array was written.
-    assert.ok(subs.indexOf('Phone') === subs.indexOf('Navigation') + 1,
-      'the two navigation answers sit next to each other (Navigation, then Phone)');
+    assert.ok(subs.indexOf('Mobile') === subs.indexOf('Navigation') + 1,
+      'the two navigation answers sit next to each other (Navigation, then Mobile)');
   }
 }
 
