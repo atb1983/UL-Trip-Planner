@@ -6752,7 +6752,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.category.rain': 'Rain',
     'travelHelper.category.wind': 'Wind',
     'travelHelper.category.emergency': 'Emergency',
+
+    'travelHelper.category.first-aid': 'First Aid',
     'travelHelper.category.all': 'All',
+
     'travelHelper.panel.read_more': 'Read more',
     'travelHelper.panel.emergency': 'Emergency',
     // The tip list's own section header (the emergency block always had one).
@@ -6818,6 +6821,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.category.wind': 'Viento',
     'travelHelper.category.emergency': 'Emergencia',
     'travelHelper.category.all': 'Todos',
+    'travelHelper.category.first-aid': 'Primeros Auxilios',
     'travelHelper.panel.read_more': 'Leer más',
     'travelHelper.panel.emergency': 'Emergencia',
     'travelHelper.panel.tipsSection': 'Consejos',

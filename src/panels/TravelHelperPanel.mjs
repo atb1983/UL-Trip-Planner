@@ -228,7 +228,7 @@
       var label = _t('travelHelper.category.' + cat, cat.charAt(0).toUpperCase() + cat.slice(1));
       html += _chipHtml(cat, label, activeCat);
     }
-    return html;
+    return html + firstAidHtml;
   }
 
   /** One chip row, rendered once per view — each view owns its own pills so a
@@ -408,11 +408,20 @@
 
     var ctx = cat.resolveHelperContext ? cat.resolveHelperContext() : {};
     var result = cat.pickHelperAdviceForTrip ? cat.pickHelperAdviceForTrip({}, ctx) : { tips: [], emergency: [] };
+
+    // First Aid Kit via the bridge — rendered as a card in the safety section
+    var firstAidKit = null;
+    var _FAK = (typeof window !== 'undefined' && window.TravelHelperFirstAidKit);
+    if (_FAK && typeof _FAK.readFirstAidKit === 'function') {
+      firstAidKit = _FAK.readFirstAidKit(ctx);
+    }
+
     return {
       ctx: ctx,
       tips: result.tips || [],
       emergency: result.emergency || [],
-      available: true
+      available: true,
+      firstAidKit: firstAidKit || null
     };
   }
 
@@ -467,6 +476,9 @@
    *  Shared by both views so they can never disagree about what the filter is
    *  showing; each view gets its own copy of the markup because it owns its own
    *  visibility (the shell hides one view entirely). */
+  var firstAidKit = null;
+  var firstAidHtml = "";
+
   function _renderSections(data, cat, compact) {
     var tips = data.tips;
     var emergency = data.emergency;
@@ -516,7 +528,7 @@
         _esc(_t('travelHelper.panel.moreInFull', '+{n} more in the full view').replace('{n}', String(more))) +
       '</div>';
     }
-    return html;
+    return html + firstAidHtml;
   }
 
   // ── View 1: the condensed digest ────────────────────────────────────────
@@ -946,18 +958,19 @@
       if (typeof document !== 'undefined' && el === document) break;
       el = el.parentNode;
     }
+    // Add to Closet handler for first aid kit card
+    if (_attr(el, 'data-gp-action') === 'open-gear-closet' && _attr(el, 'data-gp-add-closet-name')) {
+      var closetName = _attr(el, 'data-gp-add-closet-name');
+      var closetCat = _attr(el, 'data-gp-add-closet-cat') || 'Essentials';
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('gear-closet', { prefill: { name: closetName, category: closetCat } });
+      } else if (typeof window.showGearCloset === 'function') {
+        window.showGearCloset(closetName, closetCat);
+      }
+      return;
+    }
   }
 
-  /** The search field is an <input>, so its own event is `input` — which
-   *  bubbles, so the same one-listener-per-document shape applies. */
-  function _onDocumentInput(ev) {
-    var el = (ev && ev.target) || null;
-    if (!el || _attr(el, 'data-tvh-search') === null) return;
-    var root = _findRoot(el);
-    // No rendered root: remember the query so the next render paints it.
-    if (!root) { _searchRaw = String(el.value == null ? '' : el.value); return; }
-    _applyTextFilter(root, el.value);
-  }
 
   function _wireOnce() {
     if (_docWired) return;
@@ -965,6 +978,14 @@
     _docWired = true;
     try { document.addEventListener('click', _onDocumentClick); } catch (_) { /* mock document */ }
     try { document.addEventListener('input', _onDocumentInput); } catch (_) { /* mock document */ }
+  }
+  function _onDocumentInput(ev) {
+    var el = (ev && ev.target) || null;
+    if (!el || _attr(el, 'data-tvh-search') === null) return;
+    var root = _findRoot(el);
+    // No rendered root: remember the query so the next render paints it.
+    if (!root) { _searchRaw = String(el.value == null ? '' : el.value); return; }
+    _applyTextFilter(root, el.value);
   }
 
   // ── Public seam ─────────────────────────────────────────────────────────
