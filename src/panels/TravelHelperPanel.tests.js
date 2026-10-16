@@ -1921,10 +1921,42 @@ function dictTranslator(dict, locale) {
       'the locations this trip can answer are offered');
     tester.assert(step1.indexOf('data-tvh-triage-loc="dog"') < 0,
       'and a location nothing on this trip can answer (no dog here) is NOT offered');
+    tester.assert(step1.indexOf('data-tvh-triage-loc="bike"') < 0,
+      'nor the BIKE location — every one of its leaves is bike-gated, and this trip is not a cycling trip');
     tester.assert(step1.indexOf('data-tvh-sos') >= 0,
       'the SOS action is on step 1 too \u2014 the hero that carries it is replaced');
     tester.assert(host.view.focused === true,
       'focus moves to the view, so the next question is announced and the keyboard is not dropped');
+
+    // The same panel on a CYCLING trip: the bike location appears, and its
+    // leaves resolve against the bike records. This is the branch the cycling
+    // tranche opened — a triage tree that cannot reach the advice it points at
+    // is the defect, not a missing feature.
+    const bikeHost = triageHost(Object.assign({}, realCat, {
+      resolveHelperContext: () => ({ hasTrip: true, phase: 'active', activity: 'Cycling \u{1F6B4}' }),
+      pickHelperAdviceForTrip: () => ({
+        tips: realCat.HELPER_ITEMS.filter((r) => (r.applies || {}).activity
+          && r.applies.activity.indexOf('bike') >= 0),
+        emergency: []
+      })
+    }));
+    bikeHost.start();
+    const bikeStep1 = bikeHost.view.innerHTML;
+    tester.assert(bikeStep1.indexOf('data-tvh-triage-loc="bike"') >= 0,
+      'on a cycling trip the bike location IS offered');
+    const bikeStep2 = bikeHost.press({ 'data-tvh-triage-loc': 'bike' });
+    tester.assert(bikeStep2.indexOf('data-tvh-triage-sym="noBrakes"') >= 0
+      && bikeStep2.indexOf('data-tvh-triage-sym="tyre"') >= 0
+      && bikeStep2.indexOf('data-tvh-triage-sym="chain"') >= 0,
+      'with the symptoms a rider actually has');
+    const bikeAnswer = bikeHost.press({ 'data-tvh-triage-sym': 'noBrakes' });
+    tester.assert(bikeAnswer.indexOf('data-tvh-id="activity-bike-brake-failure"') >= 0,
+      'and the answer is the brake record itself \u2014 the tree reaches the activity advice, not a fallback');
+    tester.assert(bikeAnswer.indexOf('tvh-step--first') >= 0,
+      'with its first step marked, because a rider on a descent does not want to read four lines to start');
+    const crashSeverity = bikeHost.press({ 'data-tvh-triage-sym': 'crashed' });
+    tester.assert(crashSeverity.indexOf('data-tvh-triage-sev="notRight"') >= 0,
+      'a crash asks whether something is not right, because the two answers differ in which record leads');
 
     const step2 = host.press({ 'data-tvh-triage-loc': 'head' });
     tester.assert(step2.indexOf(dict.en['travelHelper.triage.askSymptom']) >= 0 &&
