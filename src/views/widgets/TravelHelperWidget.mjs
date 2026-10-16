@@ -21,6 +21,13 @@
  * a second path to the same flow, in a surface that is not a safety surface.
  * The 🔴 emergency rows link to the panel in ONE tap.
  *
+ * TWO EMPTY STATES, ONE PER REASON. An empty list means either "this trip
+ * needs nothing" or "the catalogue has not loaded", and the panel reports
+ * which (`readAdvice().available`). The card says
+ * "No advice for this trip yet." for the first and "Advice is unavailable
+ * right now." for the second — answering the second with the first is a claim
+ * about the user's trip made out of missing data.
+ *
  * Mount contract:
  *   window.mountTravelHelperWidget(slotEl, props) → fills slot.innerHTML
  *   window.unmountTravelHelperWidget(slotEl) → clears slot
@@ -72,15 +79,46 @@ function _panel() {
   try { return (typeof window !== 'undefined' && window.TravelHelperPanel) || null; } catch (_) { return null; }
 }
 
-/** `{ ctx: {…}, tips: [...], emergency: [...] }` — empty when the panel has not
- *  loaded or the catalogue is unavailable (offline first boot). */
+/** `{ ctx, tips, emergency, available }`.
+ *
+ *  `available` is NOT decoration: an empty list means either "this trip needs
+ *  nothing" or "the catalogue never loaded", and the card must not answer the
+ *  second with the first sentence (that is a claim about the user's trip made
+ *  out of missing data). The panel reports it; this widget only passes it on,
+ *  so it still never reads the catalogue itself. A panel that does not report
+ *  it at all counts as unavailable — unknown is not the same as none. */
 function _advice() {
   var p = _panel();
-  if (!p || typeof p.readAdvice !== 'function') return { ctx: {}, tips: [], emergency: [] };
+  if (!p || typeof p.readAdvice !== 'function') {
+    return { ctx: {}, tips: [], emergency: [], available: false };
+  }
   try {
     var data = p.readAdvice() || {};
-    return { ctx: data.ctx || {}, tips: data.tips || [], emergency: data.emergency || [] };
-  } catch (_) { return { ctx: {}, tips: [], emergency: [] }; }
+    return {
+      ctx: data.ctx || {},
+      tips: data.tips || [],
+      emergency: data.emergency || [],
+      available: data.available === true
+    };
+  } catch (_) { return { ctx: {}, tips: [], emergency: [], available: false }; }
+}
+
+/** The two sentences the card can say about an empty list — one per reason. */
+function _emptyCopy(available) {
+  if (available) {
+    return {
+      title: _t('travelHelper.widget.empty', 'No advice for this trip yet.'),
+      hint: _t('travelHelper.widget.emptyHint', 'Plan a trip and its conditions pick the advice.'),
+      titleKey: 'travelHelper.widget.empty',
+      hintKey: 'travelHelper.widget.emptyHint'
+    };
+  }
+  return {
+    title: _t('travelHelper.widget.unavailable', 'Advice is unavailable right now.'),
+    hint: _t('travelHelper.widget.unavailableHint', 'The advice catalogue has not loaded yet.'),
+    titleKey: 'travelHelper.widget.unavailable',
+    hintKey: 'travelHelper.widget.unavailableHint'
+  };
 }
 
 /** Locale-resolved text for one record, through the panel's own resolver. */
@@ -122,7 +160,9 @@ function buildWidgetHtml(props) {
   var data = _advice();
   var emergency = data.emergency;
   var tips = data.tips;
+  var available = data.available;
   var total = emergency.length + tips.length;
+  var empty = _emptyCopy(available);
 
   var head = '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true">' + _iconHtml('w-emoji-img') + '</span>'
@@ -136,7 +176,7 @@ function buildWidgetHtml(props) {
   var lead = emergency[0] || tips[0] || null;
   var miniTxt = lead
     ? ((emergency[0] ? '🔴 ' : '') + (_text(lead).title || ''))
-    : _t('travelHelper.widget.empty', 'No advice for this trip yet.');
+    : empty.title;
   var mini = '<div class="widget-mini-preview tvhw-mini">'
     + '<span class="mp-ico" aria-hidden="true">' + _iconHtml('mp-ico-img') + '</span>'
     + '<span class="tvhw-mini-txt">' + _esc(miniTxt) + '</span>'
@@ -144,13 +184,12 @@ function buildWidgetHtml(props) {
 
   var body;
   if (!total) {
-    // Honest empty state: either the trip needs nothing, or the catalogue has
-    // not loaded. Both are "nothing to show", and neither invents advice.
+    // Honest empty state, and TWO of them: either the trip needs nothing, or
+    // the catalogue has not loaded. Neither invents advice, and neither
+    // borrows the other's sentence.
     body = '<div class="tvhw-empty">'
-      + '<p class="tvhw-empty-txt" data-i18n="travelHelper.widget.empty">'
-      + _esc(_t('travelHelper.widget.empty', 'No advice for this trip yet.')) + '</p>'
-      + '<p class="tvhw-empty-hint" data-i18n="travelHelper.widget.emptyHint">'
-      + _esc(_t('travelHelper.widget.emptyHint', 'Plan a trip and its conditions pick the advice.')) + '</p>'
+      + '<p class="tvhw-empty-txt" data-i18n="' + empty.titleKey + '">' + _esc(empty.title) + '</p>'
+      + '<p class="tvhw-empty-hint" data-i18n="' + empty.hintKey + '">' + _esc(empty.hint) + '</p>'
       + '</div>';
   } else {
     body = '';

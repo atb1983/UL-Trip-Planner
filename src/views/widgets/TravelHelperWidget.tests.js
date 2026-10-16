@@ -73,6 +73,8 @@ function dict(locale) {
     'travelHelper.panel.tipsSection': 'Tips',
     'travelHelper.widget.empty': 'No advice for this trip yet.',
     'travelHelper.widget.emptyHint': 'Plan a trip and its conditions pick the advice.',
+    'travelHelper.widget.unavailable': 'Advice is unavailable right now.',
+    'travelHelper.widget.unavailableHint': 'The advice catalogue has not loaded yet.',
     'travelHelper.widget.more': '+{n} more in Travel Helper',
     'travelHelper.widget.open': 'Open Travel Helper',
   };
@@ -84,6 +86,8 @@ function dict(locale) {
     'travelHelper.panel.tipsSection': 'Consejos',
     'travelHelper.widget.empty': 'Aún no hay consejos para este viaje.',
     'travelHelper.widget.emptyHint': 'Planifica un viaje y sus condiciones eligen los consejos.',
+    'travelHelper.widget.unavailable': 'Los consejos no están disponibles ahora mismo.',
+    'travelHelper.widget.unavailableHint': 'El catálogo de consejos aún no se ha cargado.',
     'travelHelper.widget.more': '+{n} más en Ayuda en viaje',
     'travelHelper.widget.open': 'Abrir Ayuda en viaje',
   };
@@ -132,8 +136,13 @@ function buildPanel(overrides) {
   overrides = overrides || {};
   const tips = overrides.tips || [];
   const emergency = overrides.emergency || [];
+  // `available` is part of the seam now: an empty list means either "nothing
+  // applies" or "the catalogue never loaded", and the panel is what says which.
+  // A stub that omits it is the unknown case — the widget must treat that as
+  // unavailable rather than claim something about the trip.
+  const available = 'available' in overrides ? overrides.available : true;
   return {
-    readAdvice() { return { ctx: overrides.ctx || {}, tips, emergency }; },
+    readAdvice() { return { ctx: overrides.ctx || {}, tips, emergency, available }; },
     describe(rec) {
       return {
         title: rec.title, summary: rec.summary || '', emoji: rec.emoji || '📄', steps: [],
@@ -224,26 +233,67 @@ async function runTests() {
     t.assert(!/onclick=/i.test(html), 'rendered markup carries no inline handler');
   });
 
-  await tester.group('empty state — no panel loaded, and no advice for this trip', (t) => {
-    // (a) the panel module never mounted.
+  await tester.group('empty list says WHY it is empty — unavailable is not "nothing applies"', (t) => {
+    const UNAVAILABLE = 'Advice is unavailable right now.';
+    const NOTHING = 'No advice for this trip yet.';
+
+    // (a) the panel module never mounted: we cannot know, which is not the same
+    // as knowing there is nothing to say.
     const noPanel = buildSandbox({ panel: null });
     const slotA = buildMockSlot();
     noPanel.sb.window.mountTravelHelperWidget(slotA);
     t.assert(slotA.innerHTML.includes('tvhw-empty'), 'renders the empty block with no panel');
-    t.assert(slotA.innerHTML.includes('Plan a trip and its conditions pick the advice.'),
-      'empty state explains how advice gets picked');
+    t.assert(slotA.innerHTML.includes(UNAVAILABLE),
+      'no panel API reads as UNAVAILABLE, not as "no advice for this trip"');
+    t.assert(slotA.innerHTML.includes('The advice catalogue has not loaded yet.') &&
+      slotA.innerHTML.includes('data-i18n="travelHelper.widget.unavailableHint"'),
+      'the unavailable state explains itself');
+    t.assert(!slotA.innerHTML.includes(NOTHING),
+      'and never borrows the "nothing applies" sentence');
     t.assert(!slotA.innerHTML.includes('tvhw-cta'),
       'no CTA is offered for a list the card cannot read');
     t.assert(!slotA.innerHTML.includes('tvhw-row--'), 'no fabricated rows');
+    t.assert(slotA.innerHTML.includes('tvhw-mini-txt') && slotA.innerHTML.includes(UNAVAILABLE),
+      'the collapsed preview carries the unavailable copy too');
 
-    // (b) the panel is loaded but this trip has nothing.
-    const empty = buildSandbox({ panel: buildPanel() });
+    // (b) the panel IS loaded but says its catalogue has not arrived.
+    const offline = buildSandbox({ panel: buildPanel({ available: false }) });
     const slotB = buildMockSlot();
-    empty.sb.window.mountTravelHelperWidget(slotB);
-    t.assert(slotB.innerHTML.includes('No advice for this trip yet.'),
+    offline.sb.window.mountTravelHelperWidget(slotB);
+    t.assert(slotB.innerHTML.includes(UNAVAILABLE) && !slotB.innerHTML.includes(NOTHING),
+      'an unavailable catalogue keeps the unavailable sentence');
+
+    // (c) the panel says it IS available and this trip simply has nothing.
+    const empty = buildSandbox({ panel: buildPanel({ available: true }) });
+    const slotC = buildMockSlot();
+    empty.sb.window.mountTravelHelperWidget(slotC);
+    t.assert(slotC.innerHTML.includes(NOTHING),
       'the honest empty copy for a trip with nothing to say');
-    t.assert(slotB.innerHTML.includes('tvhw-mini-txt') && slotB.innerHTML.includes('No advice for this trip yet.'),
+    t.assert(slotC.innerHTML.includes('Plan a trip and its conditions pick the advice.') &&
+      slotC.innerHTML.includes('data-i18n="travelHelper.widget.emptyHint"'),
+      'it explains how advice gets picked');
+    t.assert(!slotC.innerHTML.includes(UNAVAILABLE),
+      'and does not claim the catalogue is missing');
+    t.assert(slotC.innerHTML.includes('tvhw-mini-txt') && slotC.innerHTML.includes(NOTHING),
       'the collapsed preview carries the same empty copy');
+
+    // (d) the panel does not report availability at all (an older/other host):
+    // unknown is treated as unavailable, never as "this trip needs nothing".
+    const silent = buildSandbox({ panel: { describe: (r) => ({ title: r.title, summary: '', emoji: '📄', steps: [] }) } });
+    silent.sb.window.TravelHelperPanel.readAdvice = () => ({ ctx: {}, tips: [], emergency: [] });
+    const slotD = buildMockSlot();
+    silent.sb.window.mountTravelHelperWidget(slotD);
+    t.assert(slotD.innerHTML.includes(UNAVAILABLE),
+      'a seam that omits `available` is read as unavailable, not as an empty trip');
+  });
+
+  await tester.group('the card still never reads the catalogue itself', (t) => {
+    // The availability flag is the panel's answer, not a second reading: if the
+    // widget ever looks the catalogue up to decide, the two can disagree.
+    t.assert(!/window\.TravelHelperCatalog/.test(mjsSrc),
+      'the module never touches window.TravelHelperCatalog');
+    t.assert(/data\.available === true/.test(mjsSrc),
+      'availability comes from the panel seam (strict: unknown is not available)');
   });
 
   await tester.group('counts badge — the panel\'s own two stat words', (t) => {
@@ -305,6 +355,7 @@ async function runTests() {
 
   await tester.group('i18n — card copy keyed EN+ES, and the gallery slot keys exist', (t) => {
     const keys = ['travelHelper.widget.empty', 'travelHelper.widget.emptyHint',
+      'travelHelper.widget.unavailable', 'travelHelper.widget.unavailableHint',
       'travelHelper.widget.more', 'travelHelper.widget.open'];
     for (const k of keys) {
       t.assert(dictSrc.includes("'" + k + "'"),
@@ -321,6 +372,14 @@ async function runTests() {
       'the title resolves to Spanish through globalT');
     t.assert(slot.innerHTML.includes('Aún no hay consejos para este viaje.'),
       'the empty copy resolves to Spanish');
+
+    // The OTHER empty state has its own ES entry — a Spanish reader must not get
+    // the English sentence when the catalogue has not loaded.
+    const esBare = buildSandbox({ locale: 'es', panel: null });
+    const slotBare = buildMockSlot();
+    esBare.sb.window.mountTravelHelperWidget(slotBare);
+    t.assert(slotBare.innerHTML.includes('Los consejos no están disponibles ahora mismo.'),
+      'the unavailable copy resolves to Spanish');
     t.assert(!slot.innerHTML.includes("'travelHelper."),
       'no unresolved key leaks into the markup (the missing-key guard holds)');
   });
