@@ -70,6 +70,36 @@ var KIT_CATEGORY = 'first-aid';
 var KIT_FIRST_AID_CATEGORY = _FIRST_AID_KIT_CATEGORY;
 var KIT_FIRST_AID_SUBCATEGORY = _FIRST_AID_KIT_SUBCATEGORY;
 
+/** The plan's LINES, in the shape the advice list renders: what the user has to
+ *  bring, how many, and the packed grams that line contributes.
+ *
+ *  The arithmetic lives HERE, beside the plan, because the closet's own rule is
+ *  `weight × quantity` (FirstAidKit.mjs's header) and a second surface deriving
+ *  it could disagree with `totalGrams` — which is exactly the number the card's
+ *  summary and the hero button quote. `why` is carried through from the kit's
+ *  own vocabulary ('bleeding', 'blister', …) so a surface can label a line
+ *  without re-reading the catalog. */
+function kitLines(plan) {
+  var out = [];
+  var items = (plan && plan.items) || [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+    var unit = Math.max(1, Math.round(Number(it.weight) || 0));
+    out.push({
+      name: String(it.name == null ? '' : it.name),
+      quantity: qty,
+      // One unit's packed weight × how many the trip needs, the same product
+      // totalGrams sums.
+      grams: unit * qty,
+      tier: it.tier || 'core',
+      why: it.why || '',
+      whyText: it.whyText || ''
+    });
+  }
+  return out;
+}
+
 /** One card record the advice list can render, built from a FirstAidKit plan. */
 function kitRecord(plan) {
   var summary = plan.items.length
@@ -97,26 +127,26 @@ function kitRecord(plan) {
     emoji: '🩹',
     summary: { en: summary, es: summary },
     steps: buildKitSteps(plan),
+    // What to bring, line by line. The DETAIL of the kit is the point of the
+    // card: a summary that only says "236 g, 12 lines" tells the user nothing
+    // they can pack from.
+    lines: kitLines(plan),
     why: why,
     kit: plan
   };
 }
 
-/** Numbered steps the card prints. Keep the card scannable: the kit is a
- * packing plan, so the steps are the "read this before you pack" notes the
- * plan already states, plus the reason the kit exists at all. */
+/** The notes under the card: the "read this before you pack" sentences the plan
+ *  already states, starting with the one line no surface may drop (a serious
+ *  injury is an SOS, not a heavier kit).
+ *
+ *  These are NOT the contents — the contents are `lines`, rendered as a
+ *  checklist so the card reads as a packing list rather than a numbered
+ *  procedure. The totals sentence that used to open this list is gone with the
+ *  change: the card's summary and the hero button already quote "236 g, 12
+ *  lines", and a third copy of a number is a third chance for it to disagree. */
 function buildKitSteps(plan) {
   var steps = [];
-  if (plan && plan.items && plan.items.length) {
-    steps.push({
-      en: 'Ultralight Essentials > First Aid kit for this trip: ' +
-        plan.totalGrams + ' g, ' + plan.items.length + ' line' +
-        (plan.items.length === 1 ? '' : 's') + '.',
-      es: 'Kit ultraligero de Primeros Auxilios para este viaje: ' +
-        plan.totalGrams + ' g, ' + plan.items.length + ' artícul' +
-        (plan.items.length === 1 ? 'o' : 'os') + '.'
-    });
-  }
   if (plan && plan.urgencyNote && plan.urgencyNote.text) {
     steps.push({
       en: plan.urgencyNote.text,
@@ -205,4 +235,4 @@ if (typeof window !== 'undefined') {
   };
 }
 
-export { KIT_SECTION, KIT_CATEGORY, KIT_FIRST_AID_CATEGORY, KIT_FIRST_AID_SUBCATEGORY, readFirstAidKit, kitRecord };
+export { KIT_SECTION, KIT_CATEGORY, KIT_FIRST_AID_CATEGORY, KIT_FIRST_AID_SUBCATEGORY, readFirstAidKit, kitRecord, kitLines };

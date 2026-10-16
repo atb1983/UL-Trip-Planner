@@ -321,9 +321,11 @@ function dictTranslator(dict, locale) {
       'travelHelper.panel.firstAidSection',
       'travelHelper.panel.firstAidAddToCloset',
       'travelHelper.panel.firstAidClosetUnavailable',
-      // The plan's facts, beside the hero's kit action (singular + plural).
+      // The plan's facts, beside the hero's kit action (singular + plural), and
+      // the label over the contents list.
       'travelHelper.panel.firstAidFacts',
       'travelHelper.panel.firstAidFactsOne',
+      'travelHelper.panel.firstAidItemsLabel',
       // What the condensed digest had no room for (the per-card
       // 'travelHelper.panel.escalate_sos' key was retired WITH the block it
       // printed — see the digest group, which asserts that block is gone).
@@ -1281,18 +1283,25 @@ function dictTranslator(dict, locale) {
       steps: [],
       escalate: { sos: false, note: { en: '', es: '' } }
     };
-    // The card the bridge composes: same id/category, a REAL plan, and the
-    // steps the full sheet prints.
+    // The card the bridge composes: same id/category, a REAL plan (two lines,
+    // so the contents list has more than one row), the notes the full sheet
+    // prints, and the LINES — what the user has to bring. Kept internally
+    // consistent the way the bridge builds it: the rows sum to `totalGrams`.
+    const KIT_LINES = [
+      { name: 'KIT_LINE_ONE_GAUZE', quantity: 2, grams: 20, tier: 'core', why: 'wound' },
+      { name: 'KIT_LINE_TWO_TAPE', quantity: 1, grams: 20, tier: 'core', why: 'fixing' }
+    ];
     const KIT_CARD = {
       id: 'first-aid-kit-plan',
       category: 'first-aid',
       priority: 2,
       title: { en: 'First Aid Kit', es: 'Botiquin de primeros auxilios' },
       emoji: '\ud83e\ude79',
-      summary: { en: 'KIT_SUMMARY 210 g across 12 lines', es: 'KIT_SUMMARY 210 g' },
+      summary: { en: 'KIT_SUMMARY 40 g across 2 lines', es: 'KIT_SUMMARY 40 g' },
       steps: [{ en: 'KIT_STEP_ONE', es: 'KIT_STEP_ONE' }],
+      lines: KIT_LINES,
       why: [],
-      kit: { totalGrams: 210, items: [{ name: 'Gauze' }] }
+      kit: { totalGrams: 40, items: [{ weight: 20, quantity: 2 }, { weight: 20, quantity: 1 }] }
     };
     const BRIDGE = {
       KIT_CATEGORY: 'first-aid',
@@ -1326,7 +1335,7 @@ function dictTranslator(dict, locale) {
         + ') \u2014 the catalogue placeholder with the same id is dropped');
     tester.assert(html.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') < 0,
       'and the placeholder\u2019s static summary is not printed anywhere');
-    tester.assert(html.indexOf('KIT_SUMMARY 210 g across 12 lines') >= 0,
+    tester.assert(html.indexOf('KIT_SUMMARY 40 g across 2 lines') >= 0,
       'the bridge card\u2019s summary (the real plan) is');
     tester.assert(views.full.indexOf('KIT_STEP_ONE') >= 0 && views.condensed.indexOf('KIT_STEP_ONE') < 0,
       'the plan\u2019s steps reach the full sheet only, like every other card\u2019s');
@@ -1354,17 +1363,58 @@ function dictTranslator(dict, locale) {
       'the hero button is labelled with the kit\u2019s glyph');
     tester.assert(heroKit.indexOf(dict.en['travelHelper.panel.firstAidAddToCloset']) >= 0,
       'and names the action ("' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '")');
-    tester.assert(heroKit.indexOf('First Aid Kit \u00b7 210 g \u00b7 1 line<') >= 0,
-      'and the plan\u2019s own facts, singular (got ' + JSON.stringify((heroKit.match(/tvh-hero-kit-meta">([^<]*)/) || [])[1]) + ')');
-    tester.assert(heroKit.indexOf('1 lines') < 0, 'the singular form is used for a one-line plan, not "1 lines"');
-    tester.assert(/aria-label="First Aid Kit \u00b7 210 g \u00b7 1 line \u2014 Add to Closet"/.test(heroKit),
+    tester.assert(heroKit.indexOf('First Aid Kit \u00b7 40 g \u00b7 2 lines<') >= 0,
+      'and the plan\u2019s own facts (got ' + JSON.stringify((heroKit.match(/tvh-hero-kit-meta">([^<]*)/) || [])[1]) + ')');
+    tester.assert(/aria-label="First Aid Kit \u00b7 40 g \u00b7 2 lines \u2014 Add to Closet"/.test(heroKit),
       'the accessible name carries the visible text plus what the click does (label-in-name)');
     tester.assert((views.full.match(/class="tvh-hero-kit"/g) || []).length === 1,
       'exactly one kit action in the hero');
     tester.assert(views.condensed.indexOf('tvh-hero-kit') < 0,
       'the digest has no hero banner, so it keeps the card\u2019s own button (one action per pane)');
 
-    // ── (c) the card\u2019s action files the kit in the closet ──
+    // ── (c) the card LISTS the kit: what the user has to bring (user request:
+    //    "the idea is the first aid kit is providing details of the kit itself.
+    //    what shall the user bring as first aid kit") ──
+    // A summary that says "40 g, 2 lines" is not packable. The full sheet
+    // carries one row per plan line: name, the grams that line contributes, and
+    // its count.
+    const list = (views.full.match(/<ul class="tvh-kit-items">[\s\S]*?<\/ul>/) || [])[0] || '';
+    tester.assert(!!list, 'the full sheet lists the kit\u2019s contents');
+    tester.assert((list.match(/<li class="tvh-kit-item">/g) || []).length === KIT_LINES.length,
+      'one row per plan line (got ' + (list.match(/<li class="tvh-kit-item">/g) || []).length + ' for ' + KIT_LINES.length + ')');
+    tester.assert(list.indexOf('KIT_LINE_ONE_GAUZE') >= 0 && list.indexOf('KIT_LINE_TWO_TAPE') >= 0,
+      'every row names the item to bring');
+    tester.assert(/KIT_LINE_ONE_GAUZE<\/span><span class="tvh-kit-item-g">20 g<\/span><span class="tvh-kit-item-qty">\u00d72<\/span>/.test(list),
+      'a row reads name / grams / count (KIT_LINE_ONE_GAUZE 20 g \u00d72)');
+    tester.assert(/KIT_LINE_TWO_TAPE<\/span><span class="tvh-kit-item-g">20 g<\/span><span class="tvh-kit-item-qty">\u00d71<\/span>/.test(list),
+      'and a single-unit line still prints its count (\u00d71) rather than nothing');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.firstAidItemsLabel']) >= 0,
+      'the list is labelled from the dictionary ("' + dict.en['travelHelper.panel.firstAidItemsLabel'] + '")');
+    tester.assert(views.full.indexOf('40 g \u00b7 2 lines') >= 0,
+      'the list header repeats the plan totals the hero button quotes');
+    tester.assert(views.condensed.indexOf('tvh-kit-items') < 0,
+      'the digest keeps the summary only \u2014 its rows are 2 lines, and the list is the full read');
+
+    // Singular: a one-line plan must read "1 line", never "1 lines" (the
+    // dictionary\u2019s `\u2026One` convention — the rule the facts string uses).
+    const oneLineBridge = Object.assign({}, BRIDGE, {
+      readFirstAidKit: () => ({
+        ctx: {},
+        cards: [Object.assign({}, KIT_CARD, {
+          lines: [KIT_LINES[0]],
+          kit: { totalGrams: 20, items: [{ weight: 20, quantity: 1 }] }
+        })],
+        available: true
+      })
+    });
+    const { win: oneWin } = buildPanel({
+      catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr, bridge: oneLineBridge
+    });
+    const oneHtml = oneWin.TravelHelperPanel.getContent({});
+    tester.assert(oneHtml.indexOf('20 g \u00b7 1 line<') >= 0 && oneHtml.indexOf('1 lines') < 0,
+      'a one-line plan reads the singular facts, never "1 lines"');
+
+    // ── (d) the card\u2019s action files the kit in the closet ──
     const actionTag = (views.full.match(/<button type="button" class="tvh-kit-add"[^>]*>/g) || [])[0] || '';
     // The label sits AFTER the opening tag, so the whole element is matched
     // separately (an assertion on the tag alone would pass over a bare button).
@@ -1449,13 +1499,13 @@ function dictTranslator(dict, locale) {
       && prefilled.category === 'Essentials' && prefilled.subcategory === 'First Aid',
       'the hero button opens the same pre-filled Add Gear dialog as the card\u2019s');
 
-    // ── (d) without the bridge: the kit module is a SOFT dependency ──
+    // ── (e) without the bridge: the kit module is a SOFT dependency ──
     const { win: noBridge } = buildPanel({
       catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr
     });
     const nbHtml = noBridge.TravelHelperPanel.getContent({});
     tester.assert(nbHtml.indexOf('tvh-section-title--first-aid') < 0 && nbHtml.indexOf('tvh-kit-add') < 0
-      && nbHtml.indexOf('tvh-hero-kit') < 0,
+      && nbHtml.indexOf('tvh-hero-kit') < 0 && nbHtml.indexOf('tvh-kit-items') < 0,
       'with no bridge there is no kit section, no closet action and no hero button (nothing claims a plan it cannot compose)');
     tester.assert(nbHtml.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') >= 0,
       'and the catalogue\u2019s placeholder is what is left \u2014 the module is soft, not required');

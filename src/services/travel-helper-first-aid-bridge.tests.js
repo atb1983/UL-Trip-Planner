@@ -190,6 +190,49 @@ async function run() {
     i.name.indexOf('Emergency Blanket') !== -1 && i.quantity === 1),
     'a cold solo trip gets one blanket, not one per person');
 
+  // ── 6. THE LINES THE CARD LISTS (what to bring) ────────────────────────
+  // The card's whole job is telling the user WHAT TO BRING, so the list is read
+  // back against the plan it came from — arithmetic included, because the
+  // closet sums `weight × quantity` and the card's summary and the hero button
+  // both quote the number this list has to add up to.
+  const pairCard = pairThreeDays.cards[0];
+  assert.ok(Array.isArray(pairCard.lines), 'the card carries the plan\u2019s lines');
+  assert.equal(pairCard.lines.length, pairCard.kit.items.length,
+    'one list row per plan line');
+  assert.ok(pairCard.lines.length > 3, 'a multi-day trip lists more than a token few lines');
+
+  let listedGrams = 0;
+  for (const line of pairCard.lines) {
+    assert.ok(line.name && typeof line.name === 'string', 'every row names the item to bring');
+    assert.ok(Number.isInteger(line.quantity) && line.quantity >= 1,
+      line.name + ': the row carries a whole count');
+    assert.ok(Number.isFinite(line.grams) && line.grams > 0,
+      line.name + ': the row carries the grams it contributes');
+    assert.ok(line.why && line.tier, line.name + ': the row keeps the kit\u2019s own why + tier vocabulary');
+    listedGrams += line.grams;
+  }
+  assert.equal(listedGrams, pairCard.kit.totalGrams,
+    'the rows add up to the plan total (' + listedGrams + 'g vs ' + pairCard.kit.totalGrams + 'g)');
+
+  for (let i = 0; i < pairCard.lines.length; i++) {
+    const item = pairCard.kit.items[i];
+    assert.equal(pairCard.lines[i].grams, item.weight * item.quantity,
+      pairCard.lines[i].name + ': row grams = packed weight × quantity');
+    assert.equal(pairCard.lines[i].quantity, item.quantity,
+      pairCard.lines[i].name + ': row count = the plan\u2019s count');
+  }
+
+  // The lines a trip fact adds are IN the list, not only in the totals.
+  assert.ok(dogTrip.cards[0].lines.some(l => l.name.indexOf('Vet Wrap') !== -1),
+    'the pet line is listed for a trip with a dog');
+  assert.ok(coldTrip.cards[0].lines.some(l => l.name.indexOf('Emergency Blanket') !== -1),
+    'the exposure blanket is listed for a cold trip');
+
+  // ONE copy of the totals (the summary + the hero button): the sentence that
+  // used to open the steps is gone, so a third copy cannot contradict them.
+  assert.ok(!card.steps.some(s => /\d+ g/.test(s.en)),
+    'no step restates the grams \u2014 the summary and the list own that number');
+
   console.log('\nAll travel-helper-first-aid-bridge assertions passed.');
 }
 
