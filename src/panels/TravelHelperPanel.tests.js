@@ -321,6 +321,9 @@ function dictTranslator(dict, locale) {
       'travelHelper.panel.firstAidSection',
       'travelHelper.panel.firstAidAddToCloset',
       'travelHelper.panel.firstAidClosetUnavailable',
+      // The plan's facts, beside the hero's kit action (singular + plural).
+      'travelHelper.panel.firstAidFacts',
+      'travelHelper.panel.firstAidFactsOne',
       // What the condensed digest had no room for (the per-card
       // 'travelHelper.panel.escalate_sos' key was retired WITH the block it
       // printed — see the digest group, which asserts that block is gone).
@@ -1335,7 +1338,33 @@ function dictTranslator(dict, locale) {
     tester.assert(views.full.indexOf(dict.en['travelHelper.category.first-aid']) >= 0,
       'labelled from the dictionary ("' + dict.en['travelHelper.category.first-aid'] + '")');
 
-    // ── (b) the card\u2019s action files the kit in the closet ──
+    // ── (b) the hero banner carries the same action (user request: "first aid
+    //    kit should be part of banner hero") ──
+    const heroRow = (views.full.match(/<div class="tvh-hero-actions">[\s\S]*?<\/div>/) || [])[0] || '';
+    const heroKit = (heroRow.match(/<button type="button" class="tvh-hero-kit"[^>]*>[\s\S]*?<\/button>/) || [])[0] || '';
+    tester.assert(!!heroKit, 'the hero action row carries the kit alongside the pinned SOS button');
+    tester.assert(heroRow.indexOf('tvh-hero-kit') < heroRow.indexOf('data-tvh-sos'),
+      'the kit sits BEFORE the SOS button (SOS keeps the rightmost slot it already owned)');
+    tester.assert(heroKit.indexOf('data-gp-action="open-gear-closet"') >= 0
+      && heroKit.indexOf('data-gp-add-closet-name="First Aid Kit"') >= 0
+      && heroKit.indexOf('data-gp-add-closet-cat="Essentials"') >= 0
+      && heroKit.indexOf('data-gp-add-closet-sub="First Aid"') >= 0,
+      'and it is the SAME action (the kit\u2019s own data-gp-* attributes, not a second wiring)');
+    tester.assert(heroKit.indexOf('>\ud83e\ude79<') >= 0,
+      'the hero button is labelled with the kit\u2019s glyph');
+    tester.assert(heroKit.indexOf(dict.en['travelHelper.panel.firstAidAddToCloset']) >= 0,
+      'and names the action ("' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '")');
+    tester.assert(heroKit.indexOf('First Aid Kit \u00b7 210 g \u00b7 1 line<') >= 0,
+      'and the plan\u2019s own facts, singular (got ' + JSON.stringify((heroKit.match(/tvh-hero-kit-meta">([^<]*)/) || [])[1]) + ')');
+    tester.assert(heroKit.indexOf('1 lines') < 0, 'the singular form is used for a one-line plan, not "1 lines"');
+    tester.assert(/aria-label="First Aid Kit \u00b7 210 g \u00b7 1 line \u2014 Add to Closet"/.test(heroKit),
+      'the accessible name carries the visible text plus what the click does (label-in-name)');
+    tester.assert((views.full.match(/class="tvh-hero-kit"/g) || []).length === 1,
+      'exactly one kit action in the hero');
+    tester.assert(views.condensed.indexOf('tvh-hero-kit') < 0,
+      'the digest has no hero banner, so it keeps the card\u2019s own button (one action per pane)');
+
+    // ── (c) the card\u2019s action files the kit in the closet ──
     const actionTag = (views.full.match(/<button type="button" class="tvh-kit-add"[^>]*>/g) || [])[0] || '';
     // The label sits AFTER the opening tag, so the whole element is matched
     // separately (an assertion on the tag alone would pass over a bare button).
@@ -1406,13 +1435,28 @@ function dictTranslator(dict, locale) {
       && toast[0] === dict.en['travelHelper.panel.firstAidClosetUnavailable'],
       'with neither seam the action reports it (got ' + JSON.stringify(toast) + ')');
 
-    // ── (c) without the bridge: the kit module is a SOFT dependency ──
+    // The hero button runs the same handler: point the panel at the click and
+    // check the SAME prefill the card produced.
+    const heroBtn = fakeNode('tvh-hero-kit', {
+      'data-gp-action': 'open-gear-closet',
+      'data-gp-add-closet-name': 'First Aid Kit',
+      'data-gp-add-closet-cat': 'Essentials',
+      'data-gp-add-closet-sub': 'First Aid'
+    }, {});
+    prefilled = null;
+    clickFns[0]({ target: heroBtn });
+    tester.assert(!!prefilled && prefilled.name === 'First Aid Kit'
+      && prefilled.category === 'Essentials' && prefilled.subcategory === 'First Aid',
+      'the hero button opens the same pre-filled Add Gear dialog as the card\u2019s');
+
+    // ── (d) without the bridge: the kit module is a SOFT dependency ──
     const { win: noBridge } = buildPanel({
       catalog: catalogWithKit(), storage: { td_locale: 'en' }, sharedT: tr
     });
     const nbHtml = noBridge.TravelHelperPanel.getContent({});
-    tester.assert(nbHtml.indexOf('tvh-section-title--first-aid') < 0 && nbHtml.indexOf('tvh-kit-add') < 0,
-      'with no bridge there is no kit section and no closet action (nothing claims a plan it cannot compose)');
+    tester.assert(nbHtml.indexOf('tvh-section-title--first-aid') < 0 && nbHtml.indexOf('tvh-kit-add') < 0
+      && nbHtml.indexOf('tvh-hero-kit') < 0,
+      'with no bridge there is no kit section, no closet action and no hero button (nothing claims a plan it cannot compose)');
     tester.assert(nbHtml.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') >= 0,
       'and the catalogue\u2019s placeholder is what is left \u2014 the module is soft, not required');
     tester.assert(nbHtml.indexOf('tvh-section-title--tips') >= 0,

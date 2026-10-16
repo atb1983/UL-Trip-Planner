@@ -245,6 +245,10 @@
   border-radius: 999px;
   padding: 4px 12px;
   min-height: 30px;
+  /* Every other control in this sheet carries the pointer (the pills, the SOS
+     buttons, the search clear, the Open Full CTA) — a button at `default` reads
+     as text. Measured: both kit actions computed `default` until this. */
+  cursor: pointer;
 }
 .tvh-kit-add:hover { color: var(--text-primary, #f8fafc); border-color: currentColor; }
 .tvh-kit-add:focus-visible {
@@ -365,8 +369,46 @@
   font-size: 11px;
   white-space: nowrap;
 }
+/* The trip's First Aid Kit beside the pinned SOS button (see _kitHeroActionHtml).
+   The quieter of the two actions: amber outline, the card's own type scale, and
+   the plan's facts on a second line. Sized like the SOS button it sits next to,
+   and it wraps with the row on a narrow rail sheet (.tvh-hero is flex-wrap). */
+.tvh-hero-actions .tvh-hero-kit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--warning, #f59e0b);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tvh-hero-kit:hover { color: var(--text-primary, #f8fafc); }
+.tvh-hero-kit:focus-visible {
+  outline: 2px solid var(--warning, #f59e0b);
+  outline-offset: 2px;
+}
+.tvh-hero-kit-ico { font-size: 15px; line-height: 1; }
+.tvh-hero-kit-txt { display: flex; flex-direction: column; }
+.tvh-hero-kit-label {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tvh-hero-kit-meta {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
 @media (pointer: coarse) {
   .tvh-hero-actions .tvh-sos-btn { min-height: 44px; }
+  .tvh-hero-actions .tvh-hero-kit { min-height: 44px; }
 }
 .tvh-hero-stat {
   display: inline-flex;

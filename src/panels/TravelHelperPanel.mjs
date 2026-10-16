@@ -74,8 +74,11 @@
  * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface. The kit
  * is COMPOSED per trip (duration x conditions x companions) by FirstAidKit.mjs,
  * so it cannot come from the catalogue; it reaches the panel through
- * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under   *  its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
- * action that opens the canonical Add Gear dialog pre-filled. Two guards keep
+ * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under * its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
+ * action that opens the canonical Add Gear dialog pre-filled. That action is
+ * rendered in three places: the card in each density AND the full sheet's hero
+ * banner, where it sits as the amber action beside the pinned SOS button (user
+ * request: "first aid kit should be part of banner hero"). Two guards keep
  * that link honest:
  *   • The catalogue ALSO lists a `first-aid-kit-plan` placeholder (a static
  *     one-line summary, no steps) written as the seam for this feature. When
@@ -361,36 +364,88 @@
     '</div>';
   }
 
+  /** The kit card's facts as ONE compact line — the plan's packed weight and
+   *  its line count ("236 g · 12 lines"), which is what the hero button and
+   *  the card's own summary name. Singular/plural through the dictionary's
+   *  `…One` convention, so neither locale prints "1 lines". */
+  function _kitFacts(kit) {
+    if (!kit) return '';
+    var grams = Number(kit.totalGrams) || 0;
+    var n = (kit.items && kit.items.length) || 0;
+    var key = n === 1 ? 'travelHelper.panel.firstAidFactsOne' : 'travelHelper.panel.firstAidFacts';
+    var fallback = n === 1 ? '{g} g · {n} line' : '{g} g · {n} lines';
+    return _t(key, fallback).replace('{g}', String(grams)).replace('{n}', String(n));
+  }
+
+  /** The kit's closet target, read from the bridge's own publication (forwarded
+   *  from FirstAidKit.mjs) so this panel never hardcodes the kit's closet home.
+   *  The BARE sub is sent ('First Aid'): the Add Gear dialog re-parents it onto
+   *  the category pill id itself.
+   *
+   *  The NAME is the kit's English title on purpose: it becomes a gear item,
+   *  and an item's name is data — the kit's own line names are English too
+   *  ('Emergency Blanket', 'Vet Wrap'). Every LABEL around it is translated. */
+  function _kitTarget(rec) {
+    var FAK = (typeof window !== 'undefined' && window.TravelHelperFirstAidKit) || {};
+    var name = (rec && rec.title && rec.title.en) ? rec.title.en : (_str(rec && rec.title) || 'First Aid Kit');
+    var cat = FAK.KIT_FIRST_AID_CATEGORY || 'Essentials';
+    var sub = String(FAK.KIT_FIRST_AID_SUBCATEGORY || 'Essentials>First Aid');
+    if (sub.indexOf('>') >= 0) sub = sub.split('>').pop();
+    return { name: name, category: cat, subcategory: sub };
+  }
+
+  /** The kit's `data-gp-*` action attributes — ONE builder, because the action
+   *  is rendered in three places (the card in each density, the hero banner) and
+   *  a second hand-written copy could drift from the attributes the delegated
+   *  handler reads. */
+  function _kitActionAttrs(rec) {
+    var t = _kitTarget(rec);
+    return ' data-gp-action="open-gear-closet"' +
+      ' data-gp-add-closet-name="' + _esc(t.name) + '"' +
+      ' data-gp-add-closet-cat="' + _esc(t.category) + '"' +
+      ' data-gp-add-closet-sub="' + _esc(t.subcategory) + '"';
+  }
+
   /** "Add to Closet" on the First Aid Kit card.
    *
    *  The bridge composes the PLAN; filing it in the closet is this button's
    *  job, and it opens the canonical Add Gear dialog PRE-FILLED (the same
    *  `data-gp-action="open-gear-closet"` seam GearPack's "+ Add to Closet"
    *  uses; the delegated handler at the bottom of this file does the opening),
-   *  so the user only fills the weight and saves.
-   *
-   *  The NAME is the kit's English title on purpose: it becomes a gear item,
-   *  and an item's name is data — the kit's own line names are English too
-   *  ('Emergency Blanket', 'Vet Wrap'). The BUTTON LABEL is translated. The
-   *  category pair is read from the bridge's own publication (forwarded from
-   *  FirstAidKit.mjs) so this panel never hardcodes the kit's closet home; the
-   *  BARE sub is sent ('First Aid'), because the dialog re-parents it onto the
-   *  category pill id itself. */
+   *  so the user only fills the weight and saves. */
   function _kitActionHtml(rec) {
-    var FAK = (typeof window !== 'undefined' && window.TravelHelperFirstAidKit) || {};
-    var name = (rec.title && rec.title.en) ? rec.title.en : (_str(rec.title) || 'First Aid Kit');
-    var cat = FAK.KIT_FIRST_AID_CATEGORY || 'Essentials';
-    var sub = String(FAK.KIT_FIRST_AID_SUBCATEGORY || 'Essentials>First Aid');
-    if (sub.indexOf('>') >= 0) sub = sub.split('>').pop();
     var label = _t('travelHelper.panel.firstAidAddToCloset', 'Add to Closet');
     return '<div class="tvh-kit-actions">' +
-      '<button type="button" class="tvh-kit-add"' +
-      ' data-gp-action="open-gear-closet"' +
-      ' data-gp-add-closet-name="' + _esc(name) + '"' +
-      ' data-gp-add-closet-cat="' + _esc(cat) + '"' +
-      ' data-gp-add-closet-sub="' + _esc(sub) + '">' +
+      '<button type="button" class="tvh-kit-add"' + _kitActionAttrs(rec) + '>' +
       _esc(label) + '</button>' +
     '</div>';
+  }
+
+  /** The same action at HERO scale, beside the pinned SOS button (user request:
+   *  "first aid kit should be part of banner hero"). The hero is the one row
+   *  that is on screen in every filter state, so the kit is reachable without
+   *  scrolling — while the card in the list keeps the button too (the two are
+   *  one action, not two).
+   *
+   *  Labelled with the kit's glyph, the action's name, and the plan's own facts,
+   *  because a hero button that says only "Add to Closet" gives no hint of WHAT
+   *  it would add. The visible text is kept inside the accessible name (WCAG
+   *  2.5.3 label-in-name), which adds the closet destination the visible line
+   *  cannot fit. */
+  function _kitHeroActionHtml(kitCard) {
+    var label = _t('travelHelper.panel.firstAidAddToCloset', 'Add to Closet');
+    var name = (kitCard.title && kitCard.title.en) ? kitCard.title.en : _str(kitCard.title);
+    var facts = _kitFacts(kitCard.kit);
+    var meta = name + (facts ? ' · ' + facts : '');
+    var a11y = meta + ' — ' + label;
+    return '<button type="button" class="tvh-hero-kit"' + _kitActionAttrs(kitCard) +
+      ' aria-label="' + _esc(a11y) + '" title="' + _esc(a11y) + '">' +
+      '<span class="tvh-hero-kit-ico" aria-hidden="true">' + _emojiGlyph(kitCard.emoji) + '</span>' +
+      '<span class="tvh-hero-kit-txt">' +
+        '<span class="tvh-hero-kit-label">' + _esc(label) + '</span>' +
+        '<span class="tvh-hero-kit-meta">' + _esc(meta) + '</span>' +
+      '</span>' +
+    '</button>';
   }
 
   /** ONE label for every SOS button (the condensed bar's and the hero's), so
@@ -457,8 +512,7 @@
 
   /** `{ ctx, tips, emergency, available }`.
    *
-   *  `available` is the difference between "this trip needs nothing" and "the
-   *  catalogue has not loaded" — an EMPTY list means both, and a host that
+   *  `available` is the difference between "this trip needs nothing" and "the *     catalogue has not loaded" — an EMPTY list means both, and a host that
    *  only sees the lists has to pick one story and be wrong half the time. The
    *  card says "No advice for this trip yet" over a catalogue that never
    *  arrived, which is a claim about the trip made from missing data. So the
@@ -683,21 +737,31 @@
           '<span class="tvh-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
         '</div>' +
       '</div>' +
-      _renderHeroSos() +
+      _renderHeroActions(data) +
     '</div>';
   }
 
-  /** The PINNED SOS action, on the hero's right (user request). The category
-   *  pills can filter the emergency CARDS away, so the emergency ACTION cannot
-   *  be one of them: this button is in the hero, outside the filtered list, and
-   *  stays on screen whatever the filter says. Same `data-tvh-sos` hook as
-   *  the condensed bar's button — one delegated listener runs both. */
-  function _renderHeroSos() {
-    return '<div class="tvh-hero-actions">' +
-      '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
+  /** The hero's action row, on the banner's right: the trip's First Aid Kit
+   *  (when the bridge composed one) and then the PINNED SOS action.
+   *
+   *  The category pills can filter the emergency CARDS away, so the emergency
+   *  ACTION cannot be one of them: the SOS button is in the hero, outside the
+   *  filtered list, and stays on screen whatever the filter says. Same
+   *  `data-tvh-sos` hook as the condensed bar's button — one delegated listener
+   *  runs both. SOS stays LAST (rightmost) in the row, which is the position it
+   *  already owned: the kit is the quieter, amber action beside it.
+   *
+   *  The kit is not "on screen in the digest" only — this row exists in the full
+   *  sheet, and the condensed digest carries the kit card with its own button
+   *  (see _renderAdviceCard), so both panes can file the kit. */
+  function _renderHeroActions(data) {
+    var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
+    var html = '<div class="tvh-hero-actions">';
+    if (kitCards.length) html += _kitHeroActionHtml(kitCards[0]);
+    html += '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
         _esc(_sosLabel()) +
-      '</button>' +
-    '</div>';
+      '</button>';
+    return html + '</div>';
   }
 
   function _renderFilterBar(data, cat) {
