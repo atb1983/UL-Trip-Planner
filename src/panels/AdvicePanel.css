@@ -1,0 +1,346 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * AdvicePanel.css — Trip Advice inspector panel
+ * ===========================================================================
+ * Extracted from AdvicePanel.mjs's `_getCss()` per the CSS-extraction
+ * migration (see FavouritesPanel.css). The rules used to be ONE long string
+ * concatenation assigned to `'<style>' + _getCss() + '</style>'` — the exact
+ * shape `scripts/audit-injected-styles.mjs` exists to warn about, where a
+ * dropped `+` silently truncates the sheet with nothing throwing.
+ *
+ * Loaded by src/views/index-shell.html (its own style element, id="advice-css")
+ * BEFORE the AdvicePanel classic include, so the CSS is present at mount time.
+ *
+ * Everything is scoped under `.advice-full-wrap` (the panel's own root class,
+ * which the delegated click handler also uses to find the rendered body).
+ *
+ * CONDENSED vs FULL — the panel renders BOTH views and the shell switches
+ * between them; this file does NOT re-implement that switch. The shared rules
+ * live in src/shell/chrome/Shell.html:
+ *
+ *     .sheet-full-only                        { display: none; }
+ *     .rail-sheet-wrapper.fullscreen .sheet-condensed   { display: none; }
+ *     .rail-sheet-wrapper.fullscreen .sheet-full-only   { display: block; }
+ *
+ * The one rule kept below is the explicit re-assertion GearClosetPanel.css
+ * also carries: it pins the full view's display at the higher specificity, so
+ * a future change to the shared pair cannot silently collapse the full view.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Root ─────────────────────────────────────────────────────────────── */
+.advice-full-wrap {
+  padding: 16px;
+  font-family: Inter, sans-serif;
+  color: var(--text-primary, #f8fafc);
+}
+
+/* ── Condensed head (the line the user sees over their trip) ───────────── */
+.advice-full-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+}
+.advice-full-head .af-ic { font-size: 20px; }
+.advice-full-head .af-title {
+  font-family: Sora, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.advice-full-head .af-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 1px;
+}
+.advice-full-head .af-ctx-summary {
+  font-size: 9px;
+  color: var(--text-tertiary, #64748b);
+  margin-top: 1px;
+  text-align: right;
+}
+
+/* ── Category pills ───────────────────────────────────────────────────── */
+.advice-full-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+/* The pills are <button>s, so they carry the same neutralisers as the shell's
+   other chip rows: the legacy unscoped `_forms.css` button leaks
+   (`width: 100%`, `margin-top: 25px`) would stretch the row and push every pill
+   below its peers (AGENTS.md §5.2). `font-family: inherit` because a button
+   does not inherit the panel's Inter by default. */
+.advice-full-category {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  user-select: none;
+}
+.advice-full-category:hover {
+  border-color: var(--accent, #7c9cff);
+  color: var(--text-primary, #f8fafc);
+}
+.advice-full-category:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.advice-full-category.active,
+.advice-full-category[aria-pressed="true"] {
+  background: rgba(124, 156, 255, 0.15);
+  border-color: var(--accent, #7c9cff);
+  color: var(--accent, #7c9cff);
+}
+/* 32px is the shared chip height; a coarse pointer gets the 44px target. */
+@media (pointer: coarse) {
+  .advice-full-category { min-height: 44px; }
+}
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+/* Two independent hidden classes so the category filter and the text filter
+   can compose without overwriting each other's verdict. Either one hides the
+   card; clearing one leaves the other's decision intact. */
+.advice-full-card.advice-hidden,
+.advice-full-card.af-text-hidden { display: none; }
+
+.advice-full-list { display: flex; flex-direction: column; gap: 6px; }
+.advice-full-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+}
+.advice-full-card .af-emoji {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.advice-full-card .af-body { flex: 1; min-width: 0; }
+.advice-full-card .af-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  font-family: Sora, sans-serif;
+  margin-bottom: 2px;
+}
+.advice-full-card .af-summary {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+.advice-full-card .af-steps {
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  line-height: 1.5;
+}
+.advice-full-card .af-priority {
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(124, 156, 255, 0.15);
+  color: var(--accent, #7c9cff);
+}
+.advice-full-card .af-priority.urgent {
+  background: rgba(231, 76, 60, 0.15);
+  color: var(--critical, #e74c3c);
+}
+.advice-full-card .af-escalate {
+  margin-top: 6px;
+  font-size: 9px;
+  color: var(--critical, #e74c3c);
+}
+
+/* ── Sections + empty note ────────────────────────────────────────────── */
+.af-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--critical, #e74c3c);
+  margin: 12px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.af-section-title--tips {
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 16px;
+}
+.af-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 12px;
+}
+.af-empty[hidden] { display: none; }
+
+/* ── SOS ──────────────────────────────────────────────────────────────── */
+.advice-full-sos {
+  border-top: 1px solid var(--critical, #e74c3c);
+  padding-top: 10px;
+  margin-top: 14px;
+}
+.af-sos-btn {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--critical, #e74c3c);
+  border: 1px solid var(--critical, #e74c3c);
+  border-radius: 8px;
+  background: rgba(231, 76, 60, 0.1);
+  cursor: pointer;
+}
+.af-sos-btn:hover { background: rgba(231, 76, 60, 0.18); }
+.af-sos-btn:focus-visible {
+  outline: 2px solid var(--critical, #e74c3c);
+  outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * FULL VIEW
+ * ═══════════════════════════════════════════════════════════════════════════
+
+/* Explicit re-assertion of the full view's display (see the header note). */
+.rail-sheet-wrapper.fullscreen .sheet-full-only.advice-full { display: block; }
+
+.advice-full { box-sizing: border-box; }
+
+/* ── Hero banner ──────────────────────────────────────────────────────── */
+/* Carries the shared `.panel-hero-tinted` contract; the amber tint is the
+   panel's own (💡 advice/tips) — Trip Advice is not a catalogue plugin, so
+   fixtures/plugin-surfaces.json5 declares no tint for it. The `af-hero-stats`
+   / `af-hero-actions` class names are deliberate: the shared primitive styles
+   `[class*="hero-stats"]` and `[class*="hero-actions"]`. */
+.af-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.af-hero-ico { flex-shrink: 0; }
+.af-hero-ico-img {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+/* window.__renderPanelIcon (the canonical shell seam) returns its own
+   `.panel-icon-img` (26px). The hero draws it larger, so size the seam's own
+   class inside the hero rather than rewriting the returned markup. */
+.af-hero-ico .panel-icon-img {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+.af-hero-body { flex: 1; min-width: 0; }
+.af-hero-title {
+  font-family: Sora, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.af-hero-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 2px;
+}
+.af-hero-stats {
+  font-size: 10px;
+  margin-top: 8px;
+}
+.af-hero-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.af-hero-sep {
+  opacity: 0.45;
+  margin: 0 2px;
+}
+
+/* ── Filter bar ───────────────────────────────────────────────────────── */
+.af-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.af-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-height: 38px;
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.af-search-wrap:focus-within {
+  border-color: var(--accent, #7c9cff);
+}
+.af-search-ico {
+  font-size: 12px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+/* Form-control reset comes from _preamble.css (the ONE owner of the margin
+   zero); only the panel's own look is declared here. */
+.af-search {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  border: none;
+  background: transparent;
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 8px 0;
+}
+.af-search:focus { outline: none; }
+.af-search::placeholder { color: var(--text-tertiary, #64748b); }
+.af-search-clear {
+  flex-shrink: 0;
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary, #94a3b8);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.af-search-clear[hidden] { display: none; }
+.af-search-clear:hover { color: var(--text-primary, #f8fafc); }
+.af-search-clear:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .af-search-wrap { min-height: 44px; }
+  .af-search-clear { width: 34px; height: 34px; }
+}

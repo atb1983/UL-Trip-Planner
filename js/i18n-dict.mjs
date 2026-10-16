@@ -6739,6 +6739,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.sos_note': 'Use the app SOS flow / emergency contact if the situation justifies it. This app provides guidance only — always call emergency services for life-threatening situations',
     'advice.panel.categories': 'Advice categories',
     'advice.panel.sosUnavailable': 'SOS unavailable in this view',
+    // The FULL sheet's own chrome (hero banner + filter bar). The hero counts
+    // are labels only — the number is rendered beside them in a <strong>, the
+    // shape the Gear Closet hero uses.
+    'advice.panel.statTips': 'tips',
+    'advice.panel.statEmergency': 'emergency',
+    'advice.panel.searchPlaceholder': 'Search advice…',
+    'advice.panel.searchLabel': 'Search trip advice',
+    'advice.panel.searchClear': 'Clear search',
+    'advice.panel.openFull': 'Open Full Trip Advice',
     // The context line's own vocabulary — a phase and a season, never the
     // trip-state machine's raw tokens ('pre-deploy' / 'fall').
     'advice.ctx.phase.preDeploy': 'Planned',
@@ -6776,6 +6785,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.sos_note': 'Usa el flujo SOS de la app / contacto de emergencia si la situación así lo requiere. Esta aplicación solo brinda orientación — siempre llama a los servicios de emergencia en situaciones que ponen en peligro la vida.',
     'advice.panel.categories': 'Categorías de consejos',
     'advice.panel.sosUnavailable': 'SOS no disponible en esta vista',
+    'advice.panel.statTips': 'consejos',
+    'advice.panel.statEmergency': 'emergencias',
+    'advice.panel.searchPlaceholder': 'Buscar consejos…',
+    'advice.panel.searchLabel': 'Buscar consejos del viaje',
+    'advice.panel.searchClear': 'Borrar búsqueda',
+    'advice.panel.openFull': 'Abrir Trip Advice completo',
     'advice.ctx.phase.preDeploy': 'Planificado',
     'advice.ctx.phase.active': 'En ruta',
     'advice.ctx.phase.complete': 'Completado',
