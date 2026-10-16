@@ -417,9 +417,14 @@
         // two separate requirements. The Groundsheet column answers for either.
         subs: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'] },
       'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
+        // One column per FILING role, and 'Food' is the only one for eating —
+        // the taxonomy publishes no 'Nutrition' sub any more (user request),
+        // so this list is not extended. 'Hydration' is a taxonomy sub with no
+        // column here on purpose: `layerFor` answers `bottle` for it, and a
+        // second column on an existing key would list every water item twice.
         subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection'] },
+        subs: ['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection'] },
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: [] }
     }
   };
@@ -466,12 +471,14 @@
     'Bottle':           { key: 'bottle', ico: '🧴', label: 'Bottle' },
     'Food':             { key: 'food',   ico: '🥣', label: 'Food' },
     'Navigation':       { key: 'nav',    ico: '🧭', label: 'Navigation' },
-    // The PHONE gets its own column because it is its own taxonomy sub (see
+    // The phone gets its own column because it is its own taxonomy sub (see
     // `GearTaxonomy.CATEGORIES.Essentials.subs`). The matrix builds one column
     // per sub and looks the layer up BY SUB NAME, so without this row the phone
     // would have had no column to sit in and its chip would have nowhere to
-    // render in the optimizer at all.
-    'Phone':            { key: 'phone', ico: '📱', label: 'Phone' },
+    // render in the optimizer at all. The sub is called 'Mobile' (user request:
+    // "add a mobile sub category"); the layer KEY stays `phone`, which is the
+    // role the engine's ladder requires and `GearKit.layerFor` answers.
+    'Mobile':           { key: 'phone', ico: '📱', label: 'Mobile' },
     'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
     'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },

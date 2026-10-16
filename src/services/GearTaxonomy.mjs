@@ -141,16 +141,25 @@ const CATEGORIES = Object.freeze({
     // Stove remain valid; name-based GearKit/Gear Pack classification moves
     // recognized winter fuel into this new optional subcategory at read time.
     //
-    // Hydration and Nutrition are FILING subs, not new layer roles: they are
-    // where the plan-derived AUTO rows live (the Gear Pack's Water Carry /
-    // Electrolyte Tabs / Food Rations, computed by HydrationScenario), which
-    // used to carry no subcategory at all and therefore rendered the fallback
-    // caption "Accessory · Detail" inside this very category. Both classify
-    // into EXISTING roles (Hydration → `bottle`, Nutrition → `food`) in
-    // GearKit.layerFor and GearPackCore._layer, so the optimizer's matrix
-    // column list is deliberately NOT extended — a second column on an
-    // existing key would double-list every item filed under it.
-    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Nutrition', 'Food']),
+    // Hydration is a FILING sub, not a new layer role: it is where the
+    // plan-derived AUTO rows live (the Gear Pack's Water Carry /
+    // Electrolyte Tabs, computed by HydrationScenario), which used to carry
+    // no subcategory at all and therefore rendered the fallback caption
+    // "Accessory · Detail" inside this very category. It classifies into the
+    // EXISTING `bottle` role in GearKit.layerFor and GearPackCore._layer, so
+    // the optimizer's matrix column list is deliberately NOT extended — a
+    // second column on an existing key would double-list every item filed
+    // under it.
+    //
+    // NO 'Nutrition' sub (user request: "remove nutrition"). It named the same
+    // job as 'Food' — the closet's Food column, `GearKit.layerFor`'s `food`
+    // role and the pack's Food Rations row all answer for it — so two filing
+    // targets for one role let a pack list the same need twice. Rows already
+    // saved as `Cook & Hydration 🍳>Nutrition` are MIGRATED, not stranded: the
+    // value is DATA (written onto every gear item), so this is a rename and not
+    // a caption edit — `SUBCATEGORY_ALIASES` below reads it as 'Food' and the
+    // same one-pass migrations that handle 'Camp Layer' rewrite it.
+    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Food']),
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
@@ -160,13 +169,23 @@ const CATEGORIES = Object.freeze({
     // saved before that split carry `Essentials 🧭>Pack`; they are relocated to
     // the Backpack category on read (`resolveCategory`) and rewritten in one
     // pass by the same migrations that handle the renamed Static sub.
-    // 'Phone' is a SUB of its own rather than another navigation row: the phone
+    // 'Mobile' is a SUB of its own rather than another navigation row: the phone
     // and the map are DIFFERENT answers a trip can pack, and the optimizer's
     // matrix projects one column per sub and the pack groups one section per
     // sub. Folding the phone into 'Navigation' would have made the two compete
     // for a single recommendation slot, so only one of them could ever be
-    // advised — which is why this is a new sub and not a second Navigation row.
-    subs: Object.freeze(['Navigation', 'Phone', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
+    // advised — which is why this is a sub of its own and not a second
+    // Navigation row.
+    //
+    // It is called 'Mobile' (user request: "add a mobile sub category") and it
+    // is the ONE filing target for the engine's `phone` role: the closet's
+    // Phone/Mobile column, `GearKit.LAYER_CLASSIFIER.Essentials.phone` and the
+    // pack's `phone` role all answer under this name, so a second Essentials sub
+    // for that same role would give the matrix two columns keyed `phone` and
+    // list every phone twice. The rename from 'Phone' is a migration and not a
+    // caption edit: the value is DATA on saved rows, so `SUBCATEGORY_ALIASES`
+    // reads — and the one-pass heals rewrite — `Essentials 🧭>Phone` as 'Mobile'.
+    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
@@ -213,6 +232,18 @@ const SUBCATEGORY_ALIASES = Object.freeze({
   // the same job. Dropping the value instead would strand every already-saved
   // footprint item on a subcategory no surface renders.
   'footprint': 'Groundsheet',
+  // 'Nutrition' retires INTO 'Food' for the same two reasons: the item still
+  // exists and still needs a subcategory the surfaces render, and 'Food' is
+  // that same job (the closet's Food column, `layerFor`'s `food` role, the
+  // pack's Food Rations row). Dropping it instead would strand every item saved
+  // while the dialog published the pill on a subcategory no surface lists.
+  'nutrition': 'Food',
+  // 'Phone' is not a retirement but a RENAME: the Essentials sub for the
+  // engine's `phone` role is now called 'Mobile' (user request: "add a mobile
+  // sub category"), and the role, its column and its classifier are unchanged.
+  // An item saved while the sub was published as 'Phone' therefore still opens
+  // on a pill the dialog draws, and the one-pass heals rewrite it in place.
+  'phone': 'Mobile',
 });
 
 /** Canonical subcategory for a stored sub name (single token, bare or

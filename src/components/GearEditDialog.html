@@ -2635,7 +2635,8 @@
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
 
     // Unified gear categories — mirrors the app-wide canonical set + order
-    // (Clothing, Companion, Sleep, Nutrition, Essentials, Other) with
+    // (Clothing, Companion, Sleep, Shelter, Cook & Hydration, Essentials,
+    // Other) with
     // subcategories from Theme.mjs UNIFIED_GEAR_TAXONOMY. The dialog-only
     // Backpack category leads the row (user request): it has NO subs, opens
     // the Backpack Specs drawer, and always counts as Base Weight (Carry).
@@ -2670,11 +2671,16 @@
         { id: "Stove", label: "🔥 Stove" }, { id: "Winter Fuel", label: "⛽ Winter Fuel" },
         { id: "Cookware", label: "🍳 Cookware" }, { id: "Filter", label: "💧 Filter" },
         { id: "Bottle", label: "🥤 Bottle" },
-        { id: "Hydration", label: "💧 Hydration" }, { id: "Nutrition", label: "🥗 Nutrition" },
-        { id: "Food", label: "🍎 Food" }
+        // NO 'Nutrition' pill (user request): it filed the same job as 'Food',
+        // so the row offered two targets for one role. Shells saved with
+        // `Cook & Hydration 🍳>Nutrition` are MIGRATED to 'Food' by
+        // GearTaxonomy.SUBCATEGORY_ALIASES on read and rewritten in the
+        // one-pass store heal, so no item is stranded off the row.
+        { id: "Hydration", label: "💧 Hydration" }, { id: "Food", label: "🍎 Food" }
       ]},
       { id: "Essentials 🧭", label: "🧭 Essentials", subs: [
-        { id: "Navigation", label: "🧭 Navigation" }, { id: "First Aid", label: "🩹 First Aid" },
+        { id: "Navigation", label: "🧭 Navigation" }, { id: "Mobile", label: "📱 Mobile" },
+        { id: "First Aid", label: "🩹 First Aid" },
         { id: "Headlamp", label: "🔦 Headlamp" }, { id: "Repair", label: "🔧 Repair" },
         { id: "Sun Protection", label: "🧴 Sun Protection" }
       ]},

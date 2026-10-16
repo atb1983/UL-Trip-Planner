@@ -796,7 +796,11 @@ var LAYER_LABELS = {
   // (category, layer) — a shared layer would have made sunglasses and
   // sunscreen compete for a single slot, and only one could ever be advised.
   nav: 'Navigation',
-  phone: 'Phone',
+  // The phone's role label follows its taxonomy sub, which is 'Mobile' (user
+  // request: "add a mobile sub category"). The KEY stays `phone` — it is the
+  // engine's ladder role and the classifier's key, and a label is not a new
+  // requirement.
+  phone: 'Mobile',
   first: 'First Aid',
   light: 'Headlamp',
   repair: 'Repair',
@@ -874,7 +878,7 @@ var LAYER_CLASSIFIER = {
   'Essentials': {
     nav: ['navigation', 'gps', 'map', 'compass', 'inreach', 'satellite', 'beacon', 'altimeter'],
     // The PHONE is classified apart from `nav` on purpose: an owned "iPhone" or
-    // "Mobile Phone" has to land in the Phone column so it can COVER the phone
+    // "Mobile Phone" has to land in the Mobile column so it can COVER the phone
     // role. Folding these words into `nav` would make the closet's own phone
     // answer for the navigation role instead, and the pack would still ask for a
     // phone it was already carrying.
@@ -1235,11 +1239,14 @@ function layerFor(item, catKey) {
     if (token.indexOf('stove') >= 0) return 'stove';
     if (token.indexOf('cook') >= 0 || token.indexOf('pot') >= 0 || token.indexOf('pan') >= 0 || token.indexOf('utensil') >= 0) return 'cookware';
     if (token.indexOf('filter') >= 0) return 'filter';
-    // 'Hydration' / 'Nutrition' are FILING subs (GearTaxonomy Cook &
-    // Hydration), not new roles: both map onto an existing column so the
-    // optimizer's matrix keeps one column per layer key and no item is
-    // listed twice. Kept in step with GearPackCore._layer by the drift sweep.
+    // 'Hydration' is a FILING sub (GearTaxonomy Cook & Hydration), not a new
+    // role: it maps onto an existing column so the optimizer's matrix keeps one
+    // column per layer key and no item is listed twice. Kept in step with
+    // GearPackCore._layer by the drift sweep.
     if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0 || token.indexOf('hydration') >= 0) return 'bottle';
+    // 'nutrition' is the RETIRED sub name (GearTaxonomy.SUBCATEGORY_ALIASES now
+    // reads it as 'Food'); the token stays so a row the one-pass store heal has
+    // not rewritten yet still lands in the Food column instead of an orphan.
     if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0 || token.indexOf('nutrition') >= 0) return 'food';
     return classifierLayer(catKey, token, name);
   }

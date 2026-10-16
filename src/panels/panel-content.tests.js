@@ -10187,10 +10187,20 @@ async function runTests() {
         return s === -1 ? '' : h.slice(s, e === -1 ? h.length : e);
       };
       const kitHtml = kitHtmlFor({ td_gop_sim: '1', td_gop_style: 'overnight' });
-      t.assert((kitHtml.match(/gop-role-row/g) || []).length === 5,
-        'owned Essentials renders one row per compatibility layer');
-      t.assert((kitHtml.match(/data-chip-sug=/g) || []).length === 0,
-        'owned compatible items suppress all same-layer catalog suggestions');
+      // SIX roles, not five: the taxonomy's Essentials subs ARE the optimizer's
+      // column list, and 'Mobile' (the phone sub) is one of them. The phone role
+      // is a BASE requirement of the ladder (`baseRequiredLayers`), so while no
+      // sub named it the column did not exist and the requirement had nowhere to
+      // render. The five owned layers below are unchanged.
+      t.assert((kitHtml.match(/gop-role-row/g) || []).length === 6,
+        'owned Essentials renders one row per compatibility layer, plus the Mobile role its sub publishes');
+      // The five owned layers suppress their own catalog suggestions; `Mobile`
+      // is genuinely EMPTY, so its single catalog row stays — the same rule the
+      // oneGap case below measures for Sun Protection.
+      const ownedSug = kitHtml.match(/data-chip-sug="[^"]*"/g) || [];
+      t.assert(ownedSug.length === 1 && ownedSug[0].indexOf('Mobile Phone') !== -1,
+        'owned compatible items suppress all same-layer catalog suggestions (only the empty Mobile role fills: got '
+          + JSON.stringify(ownedSug) + ')');
       t.assert((kitHtml.match(/data-chip-id=/g) || []).length === 5,
         'the checklist renders exactly one owned chip per compatibility layer');
       for (const item of essentials) {
@@ -10202,12 +10212,17 @@ async function runTests() {
       // so it renders no card and no chip — while the other four are untouched,
       // which is what makes this a trim rather than a category gate.
       const dayKit = kitHtmlFor({ td_gop_sim: '1', td_gop_style: 'day' });
-      t.assert((dayKit.match(/gop-role-row/g) || []).length === 4
+      t.assert((dayKit.match(/gop-role-row/g) || []).length === 5
         && dayKit.indexOf('Petzl Actik Core') === -1,
         'a DAY trip drops the owned headlamp row — the trim reaches owned gear, not only suggestions');
       t.assert(dayKit.indexOf('Silva Ranger Compass') !== -1
         && dayKit.indexOf('Adventure Medical Kit') !== -1,
-        '...while the four roles a day trip does carry are untouched');
+        '...while the four owned roles a day trip carries are untouched');
+      // The phone is a BASE role at every shape (the trim above is about the
+      // headlamp, not about this), so the Mobile row survives the day-trip trim
+      // — including when nothing owned answers it.
+      t.assert(dayKit.indexOf('Mobile Phone') !== -1,
+        'the Mobile role stays on a day trip: it is base-required, not shape-trimmed');
 
       const oneGap = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
         localStorage: ls({ td_gop_cat: 'Essentials', td_gop_mode: 'recommended' }),

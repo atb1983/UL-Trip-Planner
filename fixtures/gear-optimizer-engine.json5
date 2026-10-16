@@ -288,7 +288,7 @@
     Essentials: {
       nav: ["navigation", "gps", "map", "compass", "inreach", "satellite", "beacon", "altimeter"],
       // The PHONE is classified apart from `nav` on purpose: an owned "iPhone"
-      // or "Mobile Phone" has to land in the Phone column so it can COVER the
+      // or "Mobile Phone" has to land in the Mobile column so it can COVER the
       // phone role. Folding these words into `nav` would make the closet's own
       // phone answer for the navigation role instead, and the pack would still
       // ask for a phone it was already carrying.

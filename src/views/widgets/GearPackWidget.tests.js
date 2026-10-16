@@ -13945,8 +13945,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1
       && cookChipRow.indexOf('data-gp-add-sub="Food"') === -1,
       'no add-chip for the now-populated Hydration/Food subs');
-    t.assert(cookChipRow.indexOf('data-gp-add-sub="Nutrition"') !== -1,
-      'Nutrition is genuinely empty, so its add-chip stays');
+    // 'Nutrition' is RETIRED (user request: "remove nutrition"): it named the
+    // same job as Food, so the taxonomy publishes it no longer and the pack must
+    // not resurrect it as an EMPTY section either — an add-chip for a sub no
+    // surface lists would let a user file a new row on a target the edit dialog,
+    // the closet and the optimizer cannot render.
+    t.assert(html.indexOf('data-gp-sub="Nutrition"') === -1
+      && html.indexOf('data-gp-add-sub="Nutrition"') === -1,
+      'the retired Nutrition sub gets no section and no add-chip');
 
     // The plan badge — each derived row carries it twice (row badge + the
     // detail-popover badge), so 3 rows × 2 = 6. It NAMES the plan the amounts

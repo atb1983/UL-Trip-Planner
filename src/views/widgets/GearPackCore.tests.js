@@ -968,8 +968,8 @@ async function runTests() {
       'Mobile Phone classifies as PHONE (got "' + (phone && phone.cls) + '")');
     // A row with no stored subcategory falls back to its LAYER LABEL — which
     // is exactly the caption the report showed as "Accessory · Detail".
-    t.assert(phone && phone.label === 'Essentials · Phone',
-      'a phone row captions "Essentials · Phone" (got "' + (phone && phone.label) + '")');
+    t.assert(phone && phone.label === 'Essentials · Mobile',
+      'a phone row captions "Essentials · Mobile" (got "' + (phone && phone.label) + '")');
     // An Other-category row is Other's row, not the generic `accessory`
     // fallback: a packed "Multi-tool" (a real `SUGGEST['Other']` entry) wore
     // `data-gp-layer="accessory"` + the caption "Accessory · Detail" while its
@@ -1056,7 +1056,7 @@ async function runTests() {
       ['Cook & Hydration', 'Food', 'Freeze-Dried Meal'],
       ['Essentials', 'Pack', 'Backpack 30L'],
       ['Essentials', 'Navigation', 'Map & Compass'],
-      ['Essentials', 'Phone', 'Mobile Phone'],
+      ['Essentials', 'Mobile', 'Mobile Phone'],
       ['Essentials', 'First Aid', 'First Aid Kit'],
       ['Essentials', 'Headlamp', 'Headlamp'],
       ['Essentials', 'Repair', 'Repair Kit / Tape'],

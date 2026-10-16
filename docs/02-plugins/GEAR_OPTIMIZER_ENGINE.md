@@ -344,6 +344,29 @@ footprint into `ground`, and `Tent Footprint` / `Groundsheet` are candidates for
 it exactly as tent/tarp/bivy are for the shelter body. The layer key is derived at
 render time and never persisted.
 
+**The Essentials phone sub is `Mobile`.** The sub for the engine's `phone` role
+is named `Mobile` (user request: "add a mobile sub category") — one sub, one
+matrix column, one ladder role. There is deliberately NO second Essentials sub
+for the same role: the matrix keys a column by layer, so a `Phone` beside a
+`Mobile` would draw the same `phone` requirement twice. The engine is
+untouched — the layer key `phone`, `layerFor`'s `phone` tokens
+(`phone`/`mobile`/`smartphone`/`iphone`/`cellphone`) and the `Mobile Phone`
+catalog row all keep their names. The sub RENAME is a migration:
+`SUBCATEGORY_ALIASES` maps `phone` → `Mobile`, so an item saved while the sub
+was published as `Essentials 🧭>Phone` reads as `Mobile` on every display seam
+and is rewritten in place by both one-pass migrations (below).
+
+**`Nutrition` retired into `Food`.** Both named one job — the closet's Food
+column, `layerFor`'s `food` role, the pack's Food Rations row — so the Cook &
+Hydration row published two filing targets for one role and the edit dialog drew
+both pills. The sub is gone from `GearTaxonomy.CATEGORIES`; the retirement is a
+**migration, not a caption edit**, because the value is DATA written onto every
+equipped item: `SUBCATEGORY_ALIASES` reads `Cook & Hydration 🍳>Nutrition` as
+`Food` on every display seam, and both one-pass migrations (below) rewrite it.
+`layerFor` keeps its `nutrition` token so a row the heal has not reached yet
+still classifies as `food` instead of stranding the item on a sub no surface
+renders.
+
 **`Static` is the canonical sub; `camp` / `camp layer` are live aliases.** Both
 spellings are accepted everywhere:
 

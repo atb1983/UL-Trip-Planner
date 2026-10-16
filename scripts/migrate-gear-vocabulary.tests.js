@@ -115,6 +115,10 @@ class SimpleTester {
     const samples = [
       'Clothing 🧥>Camp Layer', 'Camp Layer', 'Clothing 🧥>Static', 'Essentials 🧭>Pack', '',
       'Shelter ⛺>Footprint',
+      // The Essentials phone sub's RENAME (it was published as 'Phone'; the
+      // engine's `phone` role is unchanged) — same contract as the other two,
+      // which is why it belongs in this list rather than a rule of its own.
+      'Essentials 🧭>Phone',
     ];
     for (const s of samples) {
       t.assert(migrateSubcategoryValue(s) === GearTaxonomy.normalizeSubcategoryValue(s),

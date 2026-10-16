@@ -3250,7 +3250,9 @@ function _scanTripTemps(dayArr, draft) {
     bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
     food:         { cls: 'food',        label: 'Cook · Food',                     color: '#f472b6' },
     nav:          { cls: 'nav',         label: 'Essentials · Navigation',         color: '#f59e0b' },
-    phone:       { cls: 'phone',       label: 'Essentials · Phone',             color: '#fbbf24' },
+    // The caption follows the taxonomy sub, which is 'Mobile' (user request:
+    // "add a mobile sub category"); the class and its role stay `phone`.
+    phone:       { cls: 'phone',       label: 'Essentials · Mobile',            color: '#fbbf24' },
     first:        { cls: 'first',       label: 'Essentials · First aid',          color: '#f59e0b' },
     light:        { cls: 'light',       label: 'Essentials · Headlamp',           color: '#f59e0b' },
     repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
@@ -3378,9 +3380,12 @@ function _scanTripTemps(dayArr, draft) {
     if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
     if (sub.indexOf('stove') >= 0) return LAYERS.stove;
     if (sub.indexOf('cook') >= 0) return LAYERS.cookware;
-    // 'Hydration' and 'Nutrition' are FILING subs of Cook & Hydration (they are
-    // where the plan-derived AUTO rows live), not new layer roles: both map onto
-    // an EXISTING one so the optimizer's matrix keeps one column per layer key.
+    // 'Hydration' is a FILING sub of Cook & Hydration (where the plan-derived
+    // AUTO rows live), not a new layer role: it maps onto an EXISTING one so the
+    // optimizer's matrix keeps one column per layer key. 'nutrition' is the
+    // RETIRED sub name (GearTaxonomy.SUBCATEGORY_ALIASES reads it as 'Food');
+    // the token stays so a row the one-pass store heal has not rewritten still
+    // buckets into Food rather than a section no surface publishes.
     // `hydration` therefore answers `bottle` HERE TOO — `GearKit.layerFor` says
     // the same, and this pair drifted apart: the pack filed the derived Water
     // Carry row as `filter` while the engine called it `bottle`, so the row wore
@@ -3804,7 +3809,7 @@ function _scanTripTemps(dayArr, draft) {
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
     ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
-    nav: 'Navigation', phone: 'Phone', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
     // Eyewear is a role, not a new taxonomy section: both it and the sunscreen
     // are sun protection, and the Essentials taxonomy's own subs are frozen
     // (GearTaxonomy) — so the sunglasses row buckets into the existing
