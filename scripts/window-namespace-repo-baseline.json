@@ -1108,6 +1108,10 @@
     "src/panels/SummaryPanel.mjs": [
       "SummaryPanel"
     ],
+    "src/panels/TravelHelperPanel.mjs": [
+      "_travelHelperOnCategorySelect",
+      "TravelHelperPanel"
+    ],
     "src/panels/UnitsPanel.mjs": [
       "UnitsPanel"
     ],
@@ -1188,6 +1192,9 @@
     ],
     "src/services/StarlinkDataService.mjs": [
       "StarlinkDataService"
+    ],
+    "src/services/TravelHelperCatalog.mjs": [
+      "TravelHelperCatalog"
     ],
     "src/services/TripEnvelopeService.mjs": [
       "TripEnvelope"
@@ -2429,6 +2436,14 @@
       "atDeriveTripState",
       "lastApiResult",
       "localStorage"
+    ],
+    "src/views/widgets/TravelHelperFullWidget.mjs": [
+      "mountTravelHelperFull",
+      "unmountTravelHelperFull"
+    ],
+    "src/views/widgets/TravelHelperWidget.mjs": [
+      "mountTravelHelperWidget",
+      "unmountTravelHelperWidget"
     ],
     "src/views/widgets/trip-dialer-facts.mjs": [
       "__tdEditActivePending"

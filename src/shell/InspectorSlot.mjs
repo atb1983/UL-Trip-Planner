@@ -576,6 +576,7 @@ export class InspectorSlot {
         'space-invaders': '👾',
         'travelHelper': '💡',
         'TipsFull': '💡',
+        'TravelHelperFull': '💡',
         'TripRouteFull': '🗺️',
       };
 
@@ -583,6 +584,10 @@ export class InspectorSlot {
       // WidgetRegistry name. Falls back to the prettified panelId.
       const TITLES = {
         'TipsFull': "Today's Tips",
+        // Travel Helper full panel (opened by the dashboard card's expand) —
+        // the raw registry name would read "Travel Helper Full" in the sheet
+        // head, beside a widget that already says "Travel Helper".
+        'TravelHelperFull': 'Travel Helper',
         // Canonical short name (user request): the rail + panel headers
         // already say "Routes"; the sheet head must match, not echo the
         // legacy "Saved routes" wording.

@@ -327,8 +327,14 @@ test('the advice panel is not gated behind the Travel Tips carousel (the plugin 
     '`tips` declares no deployed sidebar surface — the advice tab is not its surface any more');
   assert.ok(/slot-tips/.test(tipsBlock) && /slot-mission-tips-at/.test(tipsBlock),
     '`tips` still owns both rotating-tips widgets');
-  assert.ok(/widget:\s*\[\s*\]/.test(helperBlock),
-    '`travelHelper` owns no widget surface, so no widget toggle can reach the panel');
+  // The panel's OWN card (user request 2026-10) is declared under `travelHelper`
+  // itself, so the tab and the card share one owner. That is the property worth
+  // pinning: what the split forbids is the advice surface riding ANOTHER
+  // plugin's toggle, not travelHelper owning a surface of its own.
+  assert.ok(/slot-travel-helper/.test(helperBlock),
+    '`travelHelper` owns slot-travel-helper — its card is gated by the plugin that owns the tab');
+  assert.ok(!/slot-travel-helper/.test(tipsBlock),
+    '`tips` owns no travel-helper surface — the advice card is not back on the carousel toggle');
   assert.ok(/tier:\s*'basic'/.test(helperBlock),
     '`travelHelper` is a basic (free) plugin — a split must not move free safety content behind a tier');
 });

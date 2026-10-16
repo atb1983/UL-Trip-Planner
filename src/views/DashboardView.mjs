@@ -574,6 +574,15 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <!-- Travel Helper (the basic travelHelper plugin) — the advice panel's own
+           dashboard card (user request 2026-10): the trip's emergency advice
+           first, then the leading tips, with the counts in the header and one
+           tap into the panel. Tint = the plugin's amber-light, because a base
+           amber is the sky plugin's and audit:widget-plugins check 6 keeps
+           every plugin colour distinct. The span and the slot id are declared
+           once in fixtures/plugin-surfaces.json5 — keep the two in step or the
+           catalogue-created slot disagrees with this one. -->
+      <div id="slot-travel-helper" data-widget="TravelHelper" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber-light"></div>
       <!-- User request: My Notes lives in "Everything else" (dw-secondary-grid),
            not the Focus grid. -->
       <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
@@ -650,7 +659,7 @@ var WIDGET_GRID_TEMPLATE = `
 
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
-  'slot-inspiration', 'slot-tips', 'slot-notes',
+  'slot-inspiration', 'slot-tips', 'slot-travel-helper', 'slot-notes',
   'slot-history', 'slot-calendar',
   'slot-lunar-phase', 'slot-gear-closet', 'slot-hydration',
   'slot-support', 'slot-sponsor',
@@ -671,6 +680,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-stats': 'lifetime',
   'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
+  'slot-travel-helper': 'travelHelper',
   'slot-notes': 'system',
   'slot-history': 'history',
   'slot-support': 'system',
@@ -693,6 +703,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'LifetimeStats': 'lifetime',
   'Inspiration': 'discovery',
   'Tips': 'tips',
+  'TravelHelper': 'travelHelper',
   'Notes': 'system',
   'TripHistory': 'history',
   'Support': 'system',
@@ -718,6 +729,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'LifetimeStats': 'slot-stats',
   'Inspiration': 'slot-inspiration',
   'Tips': 'slot-tips',
+  'TravelHelper': 'slot-travel-helper',
   'Notes': 'slot-notes',
 
   'TripHistory': 'slot-history',
@@ -763,6 +775,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-stats': 'LifetimeStats',
   'slot-inspiration': 'Inspiration',
   'slot-tips': 'Tips',
+  'slot-travel-helper': 'TravelHelper',
   'slot-notes': 'Notes',
   'slot-history': 'TripHistory',
   'slot-calendar': 'Calendar',
@@ -779,7 +792,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
 };
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
-  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-calendar': 'planning', 'slot-lunar-phase': 'celestial',
+  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-travel-helper': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-calendar': 'planning', 'slot-lunar-phase': 'celestial',
   'slot-gear-closet': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-celestial-outlook': 'celestial',
@@ -1190,17 +1203,17 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-welcome': [
       'slot-notes', 'slot-calendar',
       'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
-      'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
+      'slot-lunar-phase', 'slot-tips', 'slot-travel-helper', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-map', 'slot-calendar',
       'slot-skyline', 'slot-celestial-outlook', 'slot-hydration',
-      'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
+      'slot-saved-routes', 'slot-tips', 'slot-travel-helper', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
       'slot-notes',
       'slot-history', 'slot-calendar', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
-      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-travel-helper', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
 

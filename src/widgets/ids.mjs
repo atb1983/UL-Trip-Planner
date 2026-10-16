@@ -36,7 +36,7 @@
       'slot-forecast', 'slot-saved-routes', 'slot-skyline',
       'slot-stats', 'slot-inspiration',
       'slot-trip-dialer', 'slot-notes',
-      'slot-tips', 'slot-history',
+      'slot-tips', 'slot-travel-helper', 'slot-history',
       'slot-lunar-phase', 'slot-gear-closet',
       'slot-hydration',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',

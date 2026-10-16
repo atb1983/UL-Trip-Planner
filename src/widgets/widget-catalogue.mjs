@@ -18,7 +18,15 @@
       // ── Dashboard grid widgets ──
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f97316', category: 'planning', type: 'grid', pluginId: 'discovery', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
-      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Rotating preparation and planning tips for the dashboard and the trail.' },
+      // Travel Helper — the advice panel's own plugin, and its dashboard card
+      // (user request 2026-10). It reads the SAME catalogue the panel renders,
+      // so the card and the sheet answer with one list.
+      // accent = the plugin's canonical tint (fixtures/plugin-surfaces.json5 →
+      // amber-light #fbbf24), not a one-off gallery hex: audit:widget-plugins
+      // check 6 requires each plugin's color to be distinct and the widget tint
+      // to be that color or a `<color>-light` variant.
+      { id: 'slot-travel-helper', label: 'Travel Helper', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', desc: 'Condition-aware advice for your trip, emergency guidance first, with the full list one tap away.' },
       // User request: Trip Preparation is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-trip-dialer-at via its own profiles, not the dashboard catalogue).
@@ -191,6 +199,7 @@
       'lifetime': 'Lifetime Stats',
       'discovery': 'Discovery',
       'tips': 'Travel Tips',
+      'travelHelper': 'Travel Helper',
       'locations': 'Locations',
       'celestial': 'Celestial',
       'lunar': 'Lunar Forecast',
@@ -263,6 +272,11 @@
       'gearManager': 'gear closet.svg',
       'achievements': 'achivements.svg',
       'tips': 'travel tips.svg',
+      // The advice plugin split out of `tips` draws the same brand asset — it is
+      // the glyph the rail tab, the gallery tile, the widget, the panel hero and
+      // the Full widget all paint (user request 2026-10; a distinct asset is a
+      // design follow-up).
+      'travelHelper': 'travel tips.svg',
       'adventureTeam': 'adventure crew.svg',
       'activities': 'activities customization.svg',
       'pitch': 'pitch guide.svg',
@@ -291,7 +305,11 @@
       'slot-water-radar': 'assets/svg/plugins/hidratation.svg',
       'slot-water-radar-at': 'assets/svg/plugins/hidratation.svg',
       'HydrationTrackerFull': 'assets/svg/plugins/hidratation.svg',
-      'NearbyTrailsFull': 'assets/svg/plugins/hidratation.svg'
+      'NearbyTrailsFull': 'assets/svg/plugins/hidratation.svg',
+      // The Travel Helper card and its Full widget share the plugin's brand SVG
+      // (a widget-level override so a future distinct asset lands in ONE place).
+      'slot-travel-helper': 'assets/svg/plugins/travel tips.svg',
+      'TravelHelperFull': 'assets/svg/plugins/travel tips.svg'
     };
     window.__WIDGET_ICON_SVG = WIDGET_ICON_SVG;
 
@@ -331,7 +349,11 @@
       'trip-history': 'assets/svg/plugins/history.svg',
       'tips': 'assets/svg/plugins/travel tips.svg',
       'TipsFull': 'assets/svg/plugins/travel tips.svg',
-      'travelHelper': 'assets/svg/plugins/travel tips.svg'
+      'travelHelper': 'assets/svg/plugins/travel tips.svg',
+      // The Full widget the inspector mounts (`GlobalShowPanel`/registry id);
+      // without this key the sheet head would draw the 💡 emoji while the panel
+      // behind it draws the brand SVG.
+      'TravelHelperFull': 'assets/svg/plugins/travel tips.svg'
     };
     window.__PANEL_ICON_SVG = PANEL_ICON_SVG;
     window.__renderPanelIcon = function (id, fallback) {

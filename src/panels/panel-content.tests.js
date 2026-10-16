@@ -18378,6 +18378,12 @@ async function runTests() {
       'forest': '#22c55e', 'emerald': '#059669', 'emerald-light': '#34d399', 'emerald-dark': '#047857',
       'violet': '#8b5cf6', 'indigo': '#6366f1', 'purple': '#a78bfa', 'purple-light': '#c084fc',
       'amber': '#f59e0b', 'orange': '#f97316', 'rose': '#f43f5e', 'yellow': '#facc15', 'gray': '#9ca3af', 'brown': '#b48250',
+      // amber-light is the Travel Helper plugin's own tint (the `travelHelper`
+      // fixture block + the dashboard slot both declare it), so the slot has to
+      // appear in this map or its catalogue accent is silently SKIPPED by the
+      // sweep below — and a skipped entry lowers the coverage ratio the group
+      // gates on, which reads as a mismatch even though nothing mismatched.
+      'amber-light': '#fbbf24',
     };
     const canon = {};
     let m;
