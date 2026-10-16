@@ -667,7 +667,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.gearManager': 'Gear Closet, Pack Optimiser, and weight tracking in one extension.',
     'preferences.plugins.desc.mock': 'Enable sandbox environment mocking and weather scenario simulation triggers.',
     'preferences.plugins.desc.insights': 'Tactical warnings, gear logic advice, and safety highlights.',
-    'preferences.plugins.desc.tips': 'Safety checklists, tactical warnings, and travel preparation advice.',
+    // Widgets-only after the Travel Helper split — the description follows the
+    // surfaces that are actually left (the fixture's `desc` is the fallback).
+    'preferences.plugins.desc.tips': 'Rotating preparation and planning tips for the dashboard and the trail.',
+    'preferences.plugins.desc.travelHelper': 'Condition-aware advice for your trip, with in-trip emergency guidance.',
     'preferences.plugins.desc.adventureTeam': 'Manage crew members, companion weights, and active team rosters.',
     'preferences.plugins.desc.activities': 'Configure active sports, customise visible activities, and toggle individual selection options.',
     'preferences.plugins.desc.lifetime': 'Cumulative trip stats: total distance, trips, and adventure summary.',
@@ -1056,7 +1059,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.briefing': 'Briefing',
     'sidebar.tab.gear-checklist': 'Gear Pack',
     'sidebar.tab.active': 'Active',
-    'sidebar.tab.advice': 'Trip Advice',
+    // The panel's display name. The tab id, the panel id, its dict keys and its
+    // catalogue all keep saying `advice` — only what the user reads changed:
+    // the feature is Travel Helper (user request), and its own plugin
+    // (`travelHelper`) is named after it. Keep this, the sheet title and
+    // `advice.panel.title` on ONE value: three surfaces name the same panel.
+    'sidebar.tab.advice': 'Travel Helper',
     'sidebar.tab.journal': 'Journal',
     'sidebar.tab.pitch': 'Pitch Guide',
     'sidebar.tab.map': 'Map',
@@ -2987,10 +2995,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Location Details',
-    // Trip Advice: the prettifier would derive "Advice" from the panel id, but
-    // the rail tab, the plugin's own sidebar declaration and the panel's
-    // in-body heading all say "Trip Advice".
-    'shell.sheet.title.advice': 'Trip Advice',
+    // Travel Helper: the prettifier would derive "Advice" from the panel id,
+    // but the rail tab, the owning plugin's sidebar declaration, the panel's
+    // in-body heading and the hero all say "Travel Helper".
+    'shell.sheet.title.advice': 'Travel Helper',
     // Full-widget sheet titles (the InspectorSlot prettifier would otherwise
     // split the raw registry id: "ForecastFull" → "Forecast Full").
     'shell.sheet.title.ForecastFull': 'Forecast Detail',
@@ -4239,6 +4247,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.plugin.lifetime': 'Lifetime Stats',
     'widget.gallery.plugin.discovery': 'Discovery',
     'widget.gallery.plugin.tips': 'Travel Tips',
+    // The advice panel's own plugin (split out of `tips`): the sheet's footer
+    // attribution reads this, so it must be the panel's name, not the carousel's.
+    'widget.gallery.plugin.travelHelper': 'Travel Helper',
     'widget.gallery.plugin.locations': 'Locations',
     'widget.gallery.plugin.celestial': 'Celestial',
     'widget.gallery.plugin.lunar': 'Lunar Forecast',
@@ -6714,7 +6725,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.noPastRows': 'No past trip yet.',
     'widget.calendar.moreUpcoming': '+{n} more upcoming',
 
-    'advice.panel.title': 'Trip Advice',
+    'advice.panel.title': 'Travel Helper',
     'advice.panel.subtitle': 'Advice shaped by your trip conditions',
     'advice.category.injury': 'Injury',
     'advice.category.hydration': 'Hydration',
@@ -6747,7 +6758,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.searchPlaceholder': 'Search advice…',
     'advice.panel.searchLabel': 'Search trip advice',
     'advice.panel.searchClear': 'Clear search',
-    'advice.panel.openFull': 'Open Full Trip Advice',
+    'advice.panel.openFull': 'Open Full Travel Helper',
     // The context line's own vocabulary — a phase and a season, never the
     // trip-state machine's raw tokens ('pre-deploy' / 'fall').
     'advice.ctx.phase.preDeploy': 'Planned',
@@ -6760,7 +6771,7 @@ const TD_ATTR_BRIDGE_DICT = {
 
   },
   es: {
-    'advice.panel.title': 'Consejos del Viaje',
+    'advice.panel.title': 'Ayuda en viaje',
     'advice.panel.subtitle': 'Consejos moldeados por las condiciones de tu viaje',
     'advice.category.injury': 'Lesión',
     'advice.category.hydration': 'Hidratación',
@@ -6790,7 +6801,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.panel.searchPlaceholder': 'Buscar consejos…',
     'advice.panel.searchLabel': 'Buscar consejos del viaje',
     'advice.panel.searchClear': 'Borrar búsqueda',
-    'advice.panel.openFull': 'Abrir Trip Advice completo',
+    'advice.panel.openFull': 'Abrir el panel completo de Ayuda en viaje',
     'advice.ctx.phase.preDeploy': 'Planificado',
     'advice.ctx.phase.active': 'En ruta',
     'advice.ctx.phase.complete': 'Completado',
@@ -6798,7 +6809,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.ctx.season.summer': 'Verano',
     'advice.ctx.season.fall': 'Otoño',
     'advice.ctx.season.winter': 'Invierno',
-    'sidebar.tab.advice': 'Consejos del Viaje',
+    'sidebar.tab.advice': 'Ayuda en viaje',
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',
     'panel.calendar.addTrip': 'Añadir viaje',
@@ -7665,7 +7676,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.gearManager': 'Armario de equipo, optimizador de mochila y seguimiento de peso en una sola extensión.',
     'preferences.plugins.desc.mock': 'Habilita el sandbox de entorno y los disparadores de simulación de escenarios meteorológicos.',
     'preferences.plugins.desc.insights': 'Avisos tácticos, consejos de lógica de equipo y aspectos destacados de seguridad.',
-    'preferences.plugins.desc.tips': 'Listas de verificación de seguridad, avisos tácticos y consejos de preparación de viaje.',
+    'preferences.plugins.desc.tips': 'Consejos rotativos de preparación y planificación para el panel y la ruta.',
+    'preferences.plugins.desc.travelHelper': 'Consejos adaptados a las condiciones de tu viaje, con orientación de emergencia en ruta.',
     'preferences.plugins.desc.adventureTeam': 'Gestiona miembros del equipo, pesos de acompañantes y listas de equipo activas.',
     'preferences.plugins.desc.activities': 'Configura deportes activos, personaliza actividades visibles y activa o desactiva opciones individuales.',
     'preferences.plugins.desc.lifetime': 'Estadísticas acumuladas de viajes: distancia total, viajes y resumen de aventuras.',
@@ -9833,7 +9845,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Detalles de la Ubicación',
-    'shell.sheet.title.advice': 'Consejos del Viaje',
+    'shell.sheet.title.advice': 'Ayuda en viaje',
     'shell.sheet.title.ForecastFull': 'Detalle del Pronóstico',
     'shell.sheet.title.HydrationTrackerFull': 'Hidratación y Nutrición',
     'widget.supportFull.rowFree': 'Gratis para siempre',
@@ -11039,6 +11051,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.plugin.lifetime': 'Estadísticas de por vida',
     'widget.gallery.plugin.discovery': 'Descubrimiento',
     'widget.gallery.plugin.tips': 'Consejos de viaje',
+    'widget.gallery.plugin.travelHelper': 'Ayuda en viaje',
     'widget.gallery.plugin.locations': 'Ubicaciones',
     'widget.gallery.plugin.celestial': 'Celestial',
     'widget.gallery.plugin.lunar': 'Pronóstico lunar',

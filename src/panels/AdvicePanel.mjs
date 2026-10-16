@@ -1,5 +1,12 @@
 /**
- * AdvicePanel.mjs — Trip Advice inspector panel (💡 sidebar tab).
+ * AdvicePanel.mjs — Travel Helper inspector panel (💡 sidebar tab).
+ *
+ * The panel, its catalogue and every dict key stay named `advice` — that is the
+ * feature's internal name. TRAVEL HELPER is what the user reads, and it is the
+ * name of the plugin that owns this panel (`travelHelper` in
+ * fixtures/plugin-surfaces.json5, split out of `tips`); the fallbacks below
+ * carry it too, because they are what renders when a dictionary entry is
+ * missing.
  * ============================================================================
  * Panel contract: { id, mount(slotEl, props), unmount(slotEl), refresh(slotEl, props), getContent(props) }
  *
@@ -69,7 +76,7 @@
   // The previous implementation probed window.globalT('advice.panel.title') and
   // treated "the key resolved" as Spanish. That probe answers *did the key
   // resolve*, not *which locale is active*: for an ENGLISH user the key
-  // resolves to 'Trip Advice', which is not the key itself, so the panel
+  // resolves to 'Travel Helper', which is not the key itself, so the panel
   // concluded 'es'. Every catalogue field (title / summary / steps / note) is
   // an { en, es } pair, so that one bad probe flipped the entire panel's
   // advice text to Spanish for English readers.
@@ -98,7 +105,7 @@
   // ── Render helpers ──────────────────────────────────────────────────────
 
   function _renderHeader(ctx) {
-    var title = _t('advice.panel.title', 'Trip Advice');
+    var title = _t('advice.panel.title', 'Travel Helper');
     var subtitle = _t('advice.panel.subtitle', 'Advice shaped by your trip conditions');
     var ctxSummary = _renderContextSummary(ctx);
 
@@ -384,7 +391,7 @@
     // panel, so the user keeps one panel with two densities.
     html += '<button type="button" class="panel-open-full-btn" data-advice-open-full>' +
       '<span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' +
-      _esc(_t('advice.panel.openFull', 'Open Full Trip Advice')) + '</button>';
+      _esc(_t('advice.panel.openFull', 'Open Full Travel Helper')) + '</button>';
     html += '</div>';
     return html;
   }
@@ -413,7 +420,7 @@
     return '<div class="af-hero panel-hero-tinted panel-hero-tint--amber">' +
       '<div class="af-hero-ico" aria-hidden="true">' + _heroIcon() + '</div>' +
       '<div class="af-hero-body">' +
-        '<div class="af-hero-title">' + _esc(_t('advice.panel.title', 'Trip Advice')) + '</div>' +
+        '<div class="af-hero-title">' + _esc(_t('advice.panel.title', 'Travel Helper')) + '</div>' +
         '<div class="af-hero-sub">' + _esc(_t('advice.panel.subtitle', 'Advice shaped by your trip conditions')) + '</div>' +
         '<div class="af-hero-stats">' +
           '<span class="af-hero-stat">💡 <strong>' + tips.length + '</strong> ' +

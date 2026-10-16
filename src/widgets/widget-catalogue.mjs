@@ -221,6 +221,10 @@
       'insights': '🛡️',
       'discovery': '🧭',
       'tips': '💡',
+      // Travel Helper is the advice plugin split out of `tips` (2026-10). It
+      // owns no gallery widget, so it is here only because this map is a copy
+      // of every plugin's `icon` — the fixture stays the owner.
+      'travelHelper': '💡',
       'adventureTeam': '👥',
       'activities': '🏃‍♂️',
       'lifetime': '📊',

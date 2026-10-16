@@ -224,7 +224,7 @@ function dictTranslator(dict, locale) {
     const { win } = buildPanel({
       catalog: catalogWith([RAIN_ITEM]),
       storage: { td_locale: 'en' },
-      globalT: englishGlobalT({ 'advice.panel.title': 'Trip Advice' })
+      globalT: englishGlobalT({ 'advice.panel.title': 'Travel Helper' })
     });
     const html = win.AdvicePanel.getContent({});
     tester.assert(html.indexOf('Rain Strategy') >= 0,
@@ -245,7 +245,7 @@ function dictTranslator(dict, locale) {
       // The app's translator for a Spanish user: the key resolves to its
       // Spanish value (which is why the old probe happened to be right for
       // Spanish readers and only wrong for English ones).
-      globalT: englishGlobalT({ 'advice.panel.title': 'Consejos del Viaje' })
+      globalT: englishGlobalT({ 'advice.panel.title': 'Ayuda en viaje' })
     });
     const html = win.AdvicePanel.getContent({});
     tester.assert(html.indexOf('Estrategia de lluvia') >= 0, 'Spanish locale renders the Spanish title');
@@ -266,7 +266,7 @@ function dictTranslator(dict, locale) {
         storage: c.storage,
         // globalT is present and resolves — the exact condition under which the
         // old probe wrongly answered 'es'.
-        globalT: englishGlobalT({ 'advice.panel.title': 'Trip Advice' })
+        globalT: englishGlobalT({ 'advice.panel.title': 'Travel Helper' })
       });
       const html = win.AdvicePanel.getContent({});
       tester.assert(html.indexOf('Rain Strategy') >= 0, c.label + ' still renders English advice');
@@ -354,8 +354,8 @@ function dictTranslator(dict, locale) {
     // The rail-sheet head names this panel through the shell dictionary. Without
     // the key the prettifier derives "Advice" from the id, so the sheet header
     // would be the one surface using a second name for the same panel.
-    tester.assert(dict.en['shell.sheet.title.advice'] === 'Trip Advice',
-      'the sheet head reads "Trip Advice" in EN (got "' + dict.en['shell.sheet.title.advice'] + '")');
+    tester.assert(dict.en['shell.sheet.title.advice'] === 'Travel Helper',
+      'the sheet head reads "Travel Helper" in EN (got "' + dict.en['shell.sheet.title.advice'] + '")');
     tester.assert(!!dict.es['shell.sheet.title.advice'],
       'the sheet head has an ES label (got "' + dict.es['shell.sheet.title.advice'] + '")');
   }
@@ -869,6 +869,65 @@ function dictTranslator(dict, locale) {
       storage: { td_locale: 'en' }
     });
     tester.assert(/value=""/.test(fresh.win.AdvicePanel.getContent({})), 'a new panel instance starts with an empty search');
+  }
+
+  // ── 12. ONE name across every surface ────────────────────────────────────
+  // User request: the feature is "Travel Helper" (ES: Ayuda en viaje), renamed
+  // from "Trip Advice". The panel id, its dict keys and its catalogue keep the
+  // internal name `advice`, so the display name lives in several places — and a
+  // rename that lands in three of them is worse than none, because the same
+  // panel then introduces itself under two names.
+  console.log('\nname: the tab, the sheet, the panel, the hero and the Extensions card agree');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const NAME = { en: 'Travel Helper', es: 'Ayuda en viaje' };
+
+    ['en', 'es'].forEach((loc) => {
+      ['sidebar.tab.advice', 'shell.sheet.title.advice', 'advice.panel.title'].forEach((key) => {
+        tester.assert(dict[loc][key] === NAME[loc],
+          loc + ': ' + key + ' reads "' + NAME[loc] + '" (got "' + dict[loc][key] + '")');
+      });
+      tester.assert(!!dict[loc]['widget.gallery.plugin.travelHelper'],
+        loc + ': the plugin attribution key exists for the panel\u2019s own plugin');
+      tester.assert(!!dict[loc]['preferences.plugins.desc.travelHelper'],
+        loc + ': the Extensions card has a description for the new plugin');
+    });
+
+    // The plugin that owns the panel is named after it, so the Extensions card
+    // and the rail tab cannot drift apart.
+    const fixture = fs.readFileSync(path.join(ROOT, 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+    const helperBlock = fixture.split(/\n  \{\n/).slice(1)
+      .find((b) => /^\s*id:\s*'travelHelper'/m.test(b));
+    tester.assert(!!helperBlock, 'the fixture declares the `travelHelper` plugin');
+    tester.assert(!!helperBlock && /label:\s*'Travel Helper'/.test(helperBlock),
+      'the Extensions card is labelled the same as the tab and the sheet');
+    tester.assert(dict.en['widget.gallery.plugin.travelHelper'] === NAME.en
+      && dict.es['widget.gallery.plugin.travelHelper'] === NAME.es,
+      'the panel-attribution label is the same name in both locales');
+
+    // Both views paint the name, and the CTA names it too.
+    const { win } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'en' },
+      sharedT: dictTranslator(dict, 'en')
+    });
+    const html = win.AdvicePanel.getContent({});
+    const views = viewsOf(html);
+    tester.assert(views.condensed.indexOf('>Travel Helper<') >= 0,
+      'the condensed head draws "Travel Helper"');
+    tester.assert(views.full.indexOf('>Travel Helper<') >= 0, 'the full hero draws "Travel Helper"');
+    tester.assert(html.indexOf('Trip Advice') < 0,
+      'the retired name is nowhere in the panel (it would contradict the tab beside it)');
+    tester.assert(views.condensed.indexOf('Open Full Travel Helper') >= 0,
+      'the Open Full CTA names the panel it opens');
+
+    const { win: esWin } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]),
+      storage: { td_locale: 'es' },
+      sharedT: dictTranslator(dict, 'es')
+    });
+    tester.assert(esWin.AdvicePanel.getContent({}).indexOf('Ayuda en viaje') >= 0,
+      'a Spanish user reads "Ayuda en viaje"\u00a0\u2014 in the same panel, from the same keys');
   }
 
   const ok = tester.report();

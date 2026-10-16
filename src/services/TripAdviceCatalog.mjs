@@ -1,7 +1,9 @@
 /**
  * TripAdviceCatalog.mjs — Local, offline-first catalog of trip advice records.
  * ============================================================================
- * Part of the Trip Advice Panel feature (spec: docs/03-features/TRIP_ADVICE_PANEL_SPEC.md).
+ * Part of the Travel Helper panel (the 💡 advice panel; spec:
+ * docs/03-features/TRIP_ADVICE_PANEL_SPEC.md). The feature's internal name is
+ * still `advice` — the panel id, these dict keys and this module's own name.
  *
  * This module is loaded as an ESM module (via index-shell.html ESM import) AND
  * exposes its API onto `window.TripAdviceCatalog` so that classic-include
