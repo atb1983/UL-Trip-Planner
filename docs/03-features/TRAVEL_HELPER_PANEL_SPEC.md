@@ -93,6 +93,8 @@ This proposal adds two related things:
   - search/select quick links for common problems
 - Should make the most relevant advice easy to reach quickly on a small screen.
 - **The filter filters the WHOLE list (implemented 2026-10).** The category pills and the search field apply to every card, the emergency section included: a card is kept when the selected category is `All` or is the card's own category, and the text filter reads each card's own haystack. The emergency section used to be exempt (it stayed in view whatever the pills said), so nine of the panel's ~23 cards never moved and choosing a category barely changed the screen — the user reported the filters as broken.
+- **The condensed pane is a DIGEST, not the list (implemented 2026-10).** User request: *"we need to make this more concise — see gear closet full widget for reference."* It opens on the context line, the pills, then the top 3 emergency cards and the top 3 tips as compact rows (glyph + title + summary + priority — no numbered steps), one `+N more in the full view` line, the SOS bar and the Open Full CTA. Before this, the condensed pane rendered every card *with* its steps and the full pane rendered all of them again: ~46 card nodes for one 23-item panel, and the CTA sat below all of it. Gear Closet's condensed pane is the reference shape (its "Top 3 Heaviest" rows plus its CTA, never its table); the dashboard card caps the same way at 2 + 3.
+- **The two panes repaint differently, on purpose.** The full pane holds every card and repaints by toggling the two hidden classes, so scroll position and the pressed pill's focus survive. The digest holds a capped subset, so a toggle cannot express its verdict (select `Cold` and the three rows it happens to hold are the wrong three) — it re-renders its own list container, which sits *outside* the pill row for exactly that reason (`_refreshView`).
 - **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-tvh-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
 - **Both sections are named.** `💡 Tips` (`travelHelper.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
 
@@ -172,9 +174,9 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 - Header with context summary.
 - Filter chips / search (they filter the whole list — see §5.4).
 - Hero banner carrying the counts, the trip context and the pinned SOS button (right side).
-- Two views:
-  - **Tips view:** short condition-aware guidance, under its own `💡 Tips` section header.
-  - **Emergency/issue view:** problem selector + detailed steps + escalation, under `🚨 Emergency` or under the category its card carries.
+- Two panes, one render, switched by the shell's `.fullscreen` pair:
+  - **Condensed digest:** head + pills + the top 3 emergency cards and the top 3 tips as compact rows (no steps) + `+N more in the full view` + the SOS bar + `Open Full Travel Helper`. See §5.4.
+  - **Full sheet:** hero + filter bar (search + pills) + the complete list — the emergency cards and the tip list, each card with its numbered steps, under `🚨 Emergency` and `💡 Tips`. This is the reading surface; the digest is the glance.
 
 ### 8.3 SOS linkage
 - Where a situation may justify SOS, the panel should:
@@ -182,6 +184,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
   - point to the existing SOS action/flow
   - not invent its own emergency-dialing behavior unless that is explicitly part of the SOS feature
 - If SOS is unavailable (offline, no contact configured, etc.), say so plainly and give the best available next step.
+- **The per-card escalation block was REMOVED (user decision 2026-10).** Each emergency card used to print `🚨 Escalation: SOS available` plus its own trigger sentence. Nine identical headers competed with the one SOS button the hero already pins, and the block was the bulk of a card's height. The pinned button IS the escalation path — its dialog names the contact, offers the `tel:` link, fetches the raw coordinates (DD/DMS/UTM/MGRS + altitude) and prints the SOS protocol. Consequence to keep in mind: a record's own `escalate.note` ("SOS if shivering stops, confusion worsens, or unconscious") is **no longer rendered anywhere**, so the per-situation trigger wording now lives only in the dialogue copy. `escalate` is still ON the records — this was a rendering decision, not a content-model change.
 
 ---
 
@@ -285,6 +288,7 @@ The following gaps were identified and completed during v1 implementation:
 | 10 | `TravelHelperPanel.mjs` classic-include panel | `src/panels/TravelHelperPanel.mjs` | ✅ Done |
 | 11 | Condensed + full sheet (hero banner, filter bar, search) | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css` | ✅ Done |
 | 13 | Filters cover the whole list, `💡 Tips` section header, pinned hero SOS button, legible card type scale | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css` | ✅ Done |
+| 14 | Condensed pane is a capped digest (3 + 3 compact rows, `+N more in the full view`, own repaint container); per-card escalation block removed | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)

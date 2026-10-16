@@ -6752,7 +6752,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.noWeather': '(no live forecast)',
     'travelHelper.panel.noMatchingAdvice': 'No advice matches this filter for your trip.',
     'travelHelper.panel.sos_button': 'Emergency SOS',
-    'travelHelper.panel.escalate_sos': 'Escalation: SOS available',
+    // What the condensed DIGEST had no room for. The panel replaces {n} with the
+    // count, the same placeholder convention the dashboard card's
+    // 'travelHelper.widget.more' uses. The per-card 'Escalation: SOS available'
+    // key was retired with the block it printed (the hero's pinned SOS button
+    // is the escalation path) — see TravelHelperPanel.mjs's docblock.
+    'travelHelper.panel.moreInFull': '+{n} more in the full view',
     'travelHelper.panel.sos_note': 'Use the app SOS flow / emergency contact if the situation justifies it. This app provides guidance only — always call emergency services for life-threatening situations',
     'travelHelper.panel.categories': 'Advice categories',
     'travelHelper.panel.sosUnavailable': 'SOS unavailable in this view',
@@ -6811,7 +6816,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.noWeather': '(sin pronóstico en vivo)',
     'travelHelper.panel.noMatchingAdvice': 'Ningún consejo coincide con este filtro para tu viaje.',
     'travelHelper.panel.sos_button': 'SOS de emergencia',
-    'travelHelper.panel.escalate_sos': 'Escalación: SOS disponible',
+    'travelHelper.panel.moreInFull': '+{n} más en la vista completa',
     'travelHelper.panel.sos_note': 'Usa el flujo SOS de la app / contacto de emergencia si la situación así lo requiere. Esta aplicación solo brinda orientación — siempre llama a los servicios de emergencia en situaciones que ponen en peligro la vida.',
     'travelHelper.panel.categories': 'Categorías de consejos',
     'travelHelper.panel.sosUnavailable': 'SOS no disponible en esta vista',

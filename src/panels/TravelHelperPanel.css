@@ -171,11 +171,32 @@
   background: rgba(231, 76, 60, 0.15);
   color: var(--critical, #e74c3c);
 }
-.tvh-card .tvh-escalate {
-  margin-top: 7px;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--critical, #e74c3c);
+/* ── The condensed digest's rows + its "+N more" line ─────────────────── */
+/* A digest row is a CARD, not a smaller card: the same hooks and the same
+   look, minus the numbered steps the full sheet owns (the panel renders no
+   steps at this density at all — see _renderAdviceCard). Glyph + title +
+   summary + priority chip, so a glance answers "what matters on this trip"
+   without opening anything. GearClosetPanel's condensed pane is the
+   reference: rows and a CTA, never the whole table. */
+.tvh-card--digest {
+  padding: 10px 12px;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.tvh-card--digest .tvh-emoji { font-size: 17px; }
+.tvh-card--digest .tvh-title { margin-bottom: 0; }
+.tvh-card--digest .tvh-summary { margin-bottom: 0; }
+
+/* The line naming what the FULL sheet is holding. A count, not a control: the
+   Open Full CTA below it is the way there (and the dashboard card uses the
+   same shape, so the two surfaces never quote different totals). */
+.tvh-more {
+  margin-top: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  text-align: right;
 }
 
 /* ── Sections + empty note ────────────────────────────────────────────── */
