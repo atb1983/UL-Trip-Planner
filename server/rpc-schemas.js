@@ -179,7 +179,10 @@ const bulkModifyGearLibraryCsvServer = z.tuple([
 ]);
 const deleteGearItemServer = z.tuple([stringKey]);
 const editGearItemServer = z.tuple([stringKey, looseObj]);
-const addGearItemServer = z.tuple([looseObj]);
+const addGearItemServer = z.tuple([
+  looseObj,
+  z.object({ allowDuplicate: z.boolean().optional() }).optional().nullish()
+]);
 const getGearItems = z.tuple([]);
 const importGearItemsBulk = z.tuple([z.array(looseObj).max(100000)]);
 const saveTripDraft = z.tuple([z.string().optional(), looseObj]);

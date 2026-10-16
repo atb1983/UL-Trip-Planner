@@ -281,6 +281,29 @@ async function run() {
     () => handler.execute('addGearItemServer', [{ brand: 'Missing name' }], 'user-a'),
     (error) => error.code === 'VALIDATION_ERROR' && /Item name/.test(error.message),
   );
+  // Regression: addGearItemServer accepts the (item, { allowDuplicate }) 2-arg
+  // shape the clients send. The schema must not reject a 2-element args array
+  // with "Too big: expected array to have <=1 items".
+  const dupAllowed = await handler.execute('addGearItemServer', [
+    { name: 'Regression Dup', brand: 'Acme', weight: 100 },
+    { allowDuplicate: true },
+  ], 'user-a');
+  assert.equal(dupAllowed.success, true, '2-arg add with allowDuplicate succeeds');
+  assert.equal(dupAllowed.persisted, true, '2-arg add persists');
+  // JSON.stringify turns an omitted second arg (undefined) into null on the wire,
+  // so the schema must accept null as the opts element, not just undefined.
+  const nullOpts = await handler.execute('addGearItemServer', [
+    { name: 'Regression NullOpts', brand: 'Acme', weight: 100 },
+    null,
+  ], 'user-a');
+  assert.equal(nullOpts.success, true, 'add with null opts succeeds');
+  assert.equal(nullOpts.persisted, true, 'add with null opts persists');
+  // The 1-arg shape still works (opts defaults to undefined → no dup opt-in).
+  const oneArg = await handler.execute('addGearItemServer', [
+    { name: 'Regression One', brand: 'Acme', weight: 100 },
+  ], 'user-a');
+  assert.equal(oneArg.success, true, '1-arg add succeeds');
+  assert.equal(oneArg.persisted, true, '1-arg add persists');
   await assert.rejects(
     () => handler.execute('unknown', [], 'user-a'),
     /Unsupported gear RPC method/,
