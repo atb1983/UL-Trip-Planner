@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * AdvicePanel.css — Trip Advice inspector panel
+ * AdvicePanel.css — Travel Helper inspector panel (the 💡 advice panel)
  * ===========================================================================
  * Extracted from AdvicePanel.mjs's `_getCss()` per the CSS-extraction
  * migration (see FavouritesPanel.css). The rules used to be ONE long string
@@ -121,41 +121,48 @@
 .advice-full-card {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 14px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
 }
 .advice-full-card .af-emoji {
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   flex-shrink: 0;
   margin-top: 1px;
 }
+/* The card body is the READING surface of this panel — the title, the summary
+   and the numbered steps are what the user actually reads (user report: "the
+   class=\"af-body\" is a bit small"). It was 11/10/10px against the condensed
+   head's 15px title; 13/12/12 keeps the hierarchy while making the steps legible
+   at a glance, and the line heights give the numbered list room to breathe. */
 .advice-full-card .af-body { flex: 1; min-width: 0; }
 .advice-full-card .af-title {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
   font-family: Sora, sans-serif;
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 .advice-full-card .af-summary {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-secondary, #94a3b8);
-  line-height: 1.4;
-  margin-bottom: 6px;
+  line-height: 1.45;
+  margin-bottom: 7px;
 }
 .advice-full-card .af-steps {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-muted, #64748b);
-  line-height: 1.5;
+  line-height: 1.55;
+  margin: 0;
+  padding-left: 18px;
 }
 .advice-full-card .af-priority {
   border-radius: 3px;
   padding: 2px 6px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   background: rgba(124, 156, 255, 0.15);
   color: var(--accent, #7c9cff);
@@ -165,23 +172,27 @@
   color: var(--critical, #e74c3c);
 }
 .advice-full-card .af-escalate {
-  margin-top: 6px;
-  font-size: 9px;
+  margin-top: 7px;
+  font-size: 11px;
+  line-height: 1.45;
   color: var(--critical, #e74c3c);
 }
 
 /* ── Sections + empty note ────────────────────────────────────────────── */
+/* ONE header per section, drawn by `_renderSections`: 🚨 Emergency over the
+   escalation cards and 💡 Tips over the tip list (the tips used to run straight
+   on from the emergency block with nothing naming them). */
 .af-section-title {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--critical, #e74c3c);
-  margin: 12px 0 6px;
+  margin: 12px 0 8px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
 .af-section-title--tips {
   color: var(--text-secondary, #94a3b8);
-  margin-top: 16px;
+  margin-top: 18px;
 }
 .af-empty {
   padding: 20px;
@@ -192,6 +203,9 @@
 .af-empty[hidden] { display: none; }
 
 /* ── SOS ──────────────────────────────────────────────────────────────── */
+/* Two hosts, ONE action (and one `data-advice-sos` hook): the condensed view's
+   full-width bar, and the full view's PINNED hero button — outside the filtered
+   list, so the safety action survives every category/search state. */
 .advice-full-sos {
   border-top: 1px solid var(--critical, #e74c3c);
   padding-top: 10px;
@@ -235,6 +249,8 @@
 .af-hero {
   display: flex;
   align-items: center;
+  /* Wraps rather than squeezing the pinned SOS button on a narrow rail sheet. */
+  flex-wrap: wrap;
   gap: 12px;
   padding: 14px 16px;
   border-radius: 14px;
@@ -267,8 +283,30 @@
   margin-top: 2px;
 }
 .af-hero-stats {
-  font-size: 10px;
+  font-size: 11px;
   margin-top: 8px;
+}
+/* The hero's pinned SOS action sits on the RIGHT of the banner
+   (.panel-hero-tinted styles the shared `[class*="hero-actions"]` row; the
+   flex rules are repeated here so the button keeps its place even in a host
+   that loads this sheet without the shared primitives). */
+.af-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.af-hero-actions .af-sos-btn {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .af-hero-actions .af-sos-btn { min-height: 44px; }
 }
 .af-hero-stat {
   display: inline-flex;

@@ -27,11 +27,20 @@
  *              pills, emergency advice, the trip's tips, the SOS bar, and the
  *              canonical bottom "Open Full" CTA.
  *   FULL       the expanded sheet: a plugin-tinted hero banner carrying the
- *              counts and the trip context, a filter bar (search field +
- *              category pills), the same emergency section, and the complete
- *              priority-ordered tip list.
+ *              counts, the trip context and the PINNED SOS BUTTON (right side),
+ *              a filter bar (search field + category pills), the emergency
+ *              section, and the complete priority-ordered tip list under its
+ *              own section header.
  *
- * NO inline handlers (AGENTS.md §5.3). The category pills, the SOS button, the
+ * FILTERS FILTER THE WHOLE LIST. The category pills and the search field apply
+ * to every card — emergency included (user report: "the filters don't seem to
+ * work as we always see just 8 elements", because the emergency section used to
+ * be exempt and nine cards never moved). The safety ACTION is pinned instead of
+ * every emergency card: the full view's hero carries the SOS button on the
+ * right, always visible whatever the filter says, and the condensed digest keeps
+ * its own SOS bar.
+ *
+ * NO inline handlers (AGENTS.md §5.3). The category pills, the SOS buttons, the
  * search field, its clear button and the "Open Full" CTA all carry `data-*`
  * hooks; ONE document-level delegated click listener + ONE delegated input
  * listener drive them (`_wireOnce`), so the wiring survives the `innerHTML`
@@ -207,11 +216,16 @@
       _renderCategoryChips(categories, activeCat) + '</div>';
   }
 
-  // Which cards the active category hides. The emergency section is safety
-  // content and stays in view whatever the pills say (unchanged behaviour, now
-  // expressed as a class the filter can toggle).
-  function _cardHidden(cat, cardCat, group) {
-    if (group === 'emergency') return false;
+  // Which cards the active category hides. ONE rule for the whole list: a card
+  // is filtered out when a category is selected and it does not carry it.
+  //
+  // The emergency section used to be exempt — it stayed in view whatever the
+  // pills said — so nine safety cards out of the panel's ~23 never moved and
+  // choosing a category barely changed the screen (user report: "the filters
+  // don't seem to work as we always see just 8 elements"). The safety action is
+  // pinned instead: the full view's hero draws the SOS button, always visible
+  // (see _renderHero), and `All` — the default — brings every card back.
+  function _cardHidden(cat, cardCat) {
     return (cat || 'all') !== 'all' && cardCat !== cat;
   }
 
@@ -264,8 +278,8 @@
     }
 
     var cardCat = rec.category || group || 'tips';
-    var textHidden = !_matchesQuery(rec, group);
-    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat, group) ? ' advice-hidden' : '') +
+    var textHidden = !_matchesQuery(rec);
+    return '<div class="advice-full-card' + (_cardHidden(activeCat, cardCat) ? ' advice-hidden' : '') +
       (textHidden ? ' af-text-hidden' : '') + '"' +
       ' data-advice-id="' + _esc(rec.id || '') + '"' +
       ' data-advice-group="' + _esc(group || 'tips') + '"' +
@@ -282,10 +296,15 @@
     '</div>';
   }
 
+  /** ONE label for every SOS button (the condensed bar's and the hero's), so
+   *  the two can never introduce the same action under two names. */
+  function _sosLabel() {
+    return '🚨 ' + _t('advice.panel.sos_button', 'Emergency SOS');
+  }
+
   function _renderSosBar() {
-    var btnLabel = '🚨 ' + _t('advice.panel.sos_button', 'Emergency SOS');
     return '<div class="advice-full-sos">' +
-      '<button type="button" class="af-sos-btn" data-advice-sos>' + _esc(btnLabel) + '</button>' +
+      '<button type="button" class="af-sos-btn" data-advice-sos>' + _esc(_sosLabel()) + '</button>' +
     '</div>';
   }
 
@@ -314,11 +333,10 @@
 
   function _searchNorm() { return String(_searchRaw || '').trim().toLowerCase(); }
 
-  /** Does this card survive the text filter? Emergency advice is safety content
-   *  — the same rule the category filter follows — so it is never text-filtered
-   *  away, however the user spells a search. */
-  function _matchesQuery(rec, group) {
-    if (group === 'emergency') return true;
+  /** Does this card survive the text filter? Same rule as the category filter:
+   *  the search filters the WHOLE list, emergency cards included, so what the
+   *  field says is what the user sees. */
+  function _matchesQuery(rec) {
     var q = _searchNorm();
     if (!q) return true;
     return _searchHaystack(rec).indexOf(q) >= 0;
@@ -346,16 +364,24 @@
     return allCats;
   }
 
-  /** The emergency block + the "nothing matches" note + the trip's tips.
+  /** The emergency block + the "nothing matches" note + the trip's tips under
+   *  their own section header.
    *  Shared by both views so they can never disagree about what the filter is
    *  showing; each view gets its own copy of the markup because it owns its own
    *  visibility (the shell hides one view entirely). */
   function _renderSections(data, cat) {
     var tips = data.tips;
     var emergency = data.emergency;
-    var visibleTips = 0;
+    // The note answers "did the filter leave anything?", so it counts EVERY
+    // card the filter kept — both groups, since a category can match an
+    // emergency card (a 'cold' selection keeps the hypothermia card) and the
+    // note must not claim the screen is empty while that card is on it.
+    var visibleCards = 0;
     for (var v = 0; v < tips.length; v++) {
-      if (!_cardHidden(cat, tips[v].category || 'general', 'tips') && _matchesQuery(tips[v], 'tips')) visibleTips++;
+      if (!_cardHidden(cat, tips[v].category || 'general') && _matchesQuery(tips[v])) visibleCards++;
+    }
+    for (var em = 0; em < emergency.length; em++) {
+      if (!_cardHidden(cat, emergency[em].category || 'emergency') && _matchesQuery(emergency[em])) visibleCards++;
     }
 
     var html = '';
@@ -369,9 +395,17 @@
 
     // The "nothing matches" note stays in the DOM with its `hidden` state set
     // from the render, so the filter flips an attribute instead of re-rendering.
-    html += '<div class="af-empty"' + (visibleTips > 0 ? ' hidden' : '') + '>' +
+    html += '<div class="af-empty"' + (visibleCards > 0 ? ' hidden' : '') + '>' +
       _esc(_t('advice.panel.noMatchingAdvice', 'No advice matches this filter for your trip.')) + '</div>';
 
+    // The tips get the section header the emergency block always had: the list
+    // used to run straight on from the emergency cards with nothing naming it
+    // (user report: "I don't see the tips"), and `.af-section-title--tips` — the
+    // quieter modifier written for it — had no caller.
+    if (tips.length > 0) {
+      html += '<div class="af-section-title af-section-title--tips">💡 ' +
+        _esc(_t('advice.panel.tipsSection', 'Tips')) + '</div>';
+    }
     for (var t = 0; t < tips.length; t++) {
       html += _renderAdviceCard(tips[t], 'tips', cat);
     }
@@ -432,6 +466,20 @@
           '<span class="af-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
         '</div>' +
       '</div>' +
+      _renderHeroSos() +
+    '</div>';
+  }
+
+  /** The PINNED SOS action, on the hero's right (user request). The category
+   *  pills can filter the emergency CARDS away, so the emergency ACTION cannot
+   *  be one of them: this button is in the hero, outside the filtered list, and
+   *  stays on screen whatever the filter says. Same `data-advice-sos` hook as
+   *  the condensed bar's button — one delegated listener runs both. */
+  function _renderHeroSos() {
+    return '<div class="af-hero-actions">' +
+      '<button type="button" class="af-sos-btn af-sos-btn--hero" data-advice-sos>' +
+        _esc(_sosLabel()) +
+      '</button>' +
     '</div>';
   }
 
@@ -458,7 +506,9 @@
     html += _renderHero(data);
     html += _renderFilterBar(data, cat);
     html += _renderSections(data, cat);
-    html += _renderSosBar();
+    // No bottom SOS bar here: the hero owns the action in this view (asserted in
+    // the tests as exactly ONE SOS button in the full view, so the action can
+    // never be duplicated or lost).
     html += '</div>';
     return html;
   }
@@ -622,22 +672,21 @@
     }
 
     var cards = view.querySelectorAll('.advice-full-card');
-    var visibleTips = 0;
+    var visibleCards = 0;
     for (var i = 0; i < cards.length; i++) {
-      var group = _attr(cards[i], 'data-advice-group');
-      var catHidden = _cardHidden(_activeCategory, _attr(cards[i], 'data-category'), group);
+      var catHidden = _cardHidden(_activeCategory, _attr(cards[i], 'data-category'));
       // The haystack is on the card, so a click-only host (one that gives the
       // cards no data attribute) simply matches everything.
       var hay = String(_attr(cards[i], 'data-advice-text') || '');
       var q = _searchNorm();
-      var textHidden = group === 'emergency' ? false : (!!q && hay.indexOf(q) < 0);
+      var textHidden = !!q && hay.indexOf(q) < 0;
       _toggleClass(cards[i], _HIDDEN_CLASS, catHidden);
       _toggleClass(cards[i], _TEXT_HIDDEN_CLASS, textHidden);
-      if (!catHidden && !textHidden && group !== 'emergency') visibleTips++;
+      if (!catHidden && !textHidden) visibleCards++;
     }
 
     var empty = (typeof view.querySelector === 'function') ? view.querySelector('.af-empty') : null;
-    if (empty) empty.hidden = (visibleTips > 0);
+    if (empty) empty.hidden = (visibleCards > 0);
 
     var clear = (typeof view.querySelector === 'function') ? view.querySelector('.af-search-clear') : null;
     if (clear) clear.hidden = !_searchNorm();

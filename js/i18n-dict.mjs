@@ -6742,6 +6742,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.category.all': 'All',
     'advice.panel.read_more': 'Read more',
     'advice.panel.emergency': 'Emergency',
+    // The tip list's own section header (the emergency block always had one).
+    'advice.panel.tipsSection': 'Tips',
     'advice.panel.noTrip': 'No active trip — general advice only',
     'advice.panel.noWeather': '(no live forecast)',
     'advice.panel.noMatchingAdvice': 'No advice matches this filter for your trip.',
@@ -6788,6 +6790,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'advice.category.all': 'Todos',
     'advice.panel.read_more': 'Leer más',
     'advice.panel.emergency': 'Emergencia',
+    'advice.panel.tipsSection': 'Consejos',
     'advice.panel.noTrip': 'Sin viaje activo — solo consejos generales',
     'advice.panel.noWeather': '(sin pronóstico en vivo)',
     'advice.panel.noMatchingAdvice': 'Ningún consejo coincide con este filtro para tu viaje.',
