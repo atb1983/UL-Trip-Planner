@@ -4270,6 +4270,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-inspiration.desc': 'Featured trail recommendations, seasonal ideas, and nearby hikes.',
     'widget.gallery.w.slot-tips.label': 'Travel Tips',
     'widget.gallery.w.slot-tips.desc': 'Safety checklists, tactical warnings, and travel preparation advice.',
+    'widget.gallery.w.slot-travel-helper.label': 'Travel Helper',
+    'widget.gallery.w.slot-travel-helper.desc': 'Condition-aware advice for your trip, emergency guidance first, with the full list one tap away.',
     'widget.gallery.w.slot-history.label': 'Trip History',
     'widget.gallery.w.slot-history.desc': 'Timeline of completed trips with activity, distance, and stats.',
     'widget.gallery.w.slot-lunar-phase.label': 'Lunar Phase',
@@ -6678,6 +6680,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.addFutureTrip': 'Future trip',
     'panel.calendar.futureTripTitle': 'Plan a future trip',
     'panel.calendar.futureTripEditTitle': 'Edit future trip',
+    'panel.calendar.futureTripFields': 'Trip details',
     'panel.calendar.futureTripHint': 'Just the basics — enough to put it on your calendar.',
     'panel.calendar.fieldName': 'Trip name',
     'panel.calendar.fieldActivity': 'Activity',
@@ -6771,6 +6774,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.ctx.season.summer': 'Summer',
     'travelHelper.ctx.season.fall': 'Fall',
     'travelHelper.ctx.season.winter': 'Winter',
+    // The dashboard digest's own copy. The rows reuse the panel's vocabulary
+    // (title / statTips / statEmergency / tipsSection) — only what the card
+    // says ABOUT itself lives here.
+    'travelHelper.widget.empty': 'No advice for this trip yet.',
+    'travelHelper.widget.emptyHint': 'Plan a trip and its conditions pick the advice.',
+    'travelHelper.widget.more': '+{n} more in Travel Helper',
+    'travelHelper.widget.open': 'Open Travel Helper',
 
   },
   es: {
@@ -6813,6 +6823,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.ctx.season.summer': 'Verano',
     'travelHelper.ctx.season.fall': 'Otoño',
     'travelHelper.ctx.season.winter': 'Invierno',
+    'travelHelper.widget.empty': 'Aún no hay consejos para este viaje.',
+    'travelHelper.widget.emptyHint': 'Planifica un viaje y sus condiciones eligen los consejos.',
+    'travelHelper.widget.more': '+{n} más en Ayuda en viaje',
+    'travelHelper.widget.open': 'Abrir Ayuda en viaje',
     'sidebar.tab.travelHelper': 'Ayuda en viaje',
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',
@@ -6862,6 +6876,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.addFutureTrip': 'Viaje futuro',
     'panel.calendar.futureTripTitle': 'Planificar un viaje futuro',
     'panel.calendar.futureTripEditTitle': 'Editar viaje futuro',
+    'panel.calendar.futureTripFields': 'Detalles del viaje',
     'panel.calendar.futureTripHint': 'Solo lo básico: suficiente para ponerlo en tu calendario.',
     'panel.calendar.fieldName': 'Nombre del viaje',
     'panel.calendar.fieldActivity': 'Actividad',
@@ -11075,6 +11090,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-inspiration.desc': 'Recomendaciones de rutas destacadas, ideas de temporada y excursiones cercanas.',
     'widget.gallery.w.slot-tips.label': 'Consejos de viaje',
     'widget.gallery.w.slot-tips.desc': 'Listas de seguridad, advertencias tácticas y consejos de preparación del viaje.',
+    'widget.gallery.w.slot-travel-helper.label': 'Ayuda en viaje',
+    'widget.gallery.w.slot-travel-helper.desc': 'Consejos según las condiciones de tu viaje, primero la guía de emergencia y la lista completa a un toque.',
     'widget.gallery.w.slot-history.label': 'Historial de viajes',
     'widget.gallery.w.slot-history.desc': 'Cronología de viajes completados con actividad, distancia y estadísticas.',
     'widget.gallery.w.slot-lunar-phase.label': 'Fase lunar',

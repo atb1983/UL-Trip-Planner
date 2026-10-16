@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-15T18:38:35.839Z
+  Generated: 2026-10-16T07:44:55.304Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4430,6 +4430,11 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 [data-widget-tint="gray"]       { --widget-accent: rgba(156,163,175,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(156,163,175,0.12); }
 [data-widget-tint="brown"]      { --widget-accent: rgba(180,130,80,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(180,130,80,0.12); }
 [data-widget-tint="slate-light"] { --widget-accent: rgba(148,163,184,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(148,163,184,0.12); }
+/* amber-400 — the `amber-light` variant the `travelHelper` plugin declares, so
+   its dashboard card is NOT painted with the sky plugin's base amber. Same
+   tailwind step as the rest of the -light family (slate-light = slate-400,
+   emerald-light = emerald-400). */
+[data-widget-tint="amber-light"] { --widget-accent: rgba(251,191,36,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(251,191,36,0.12); }
 [data-widget-tint="slate-dark"]  { --widget-accent: rgba(71,85,105,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(71,85,105,0.12); }
 
 /* ── Header row (emoji + title + meta badge + separator) ────── */
@@ -6377,6 +6382,188 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     .wc-row,
     .wc-today,
     .wc-cta {
+        transition: none !important;
+    }
+}
+
+/* ── Travel Helper widget (basic `travelHelper` plugin) ────────────────
+   Two surfaces, deliberately different amounts of CSS:
+     · the dashboard digest (.tvhw-*) — a chrome-free list of 🔴 emergency
+       rows then the leading tips, with the counts in the shared header;
+     · the expanded inspector list (.tvhf-*) — the PANEL's OWN advice cards,
+       filter bar and sections, rendered by TravelHelperPanel.renderAdviceList()
+       and styled by src/panels/TravelHelperPanel.css (.tvh-*). The card rules
+       live there, so the sheet and the inspector cannot drift; this block only
+       frames the body.
+   All colours come from a token or the plugin's amber-light tint, and every
+   interactive row is 44px tall with a :focus-visible ring (AGENTS.md §5.2,
+   §5.4). */
+.widget-travel-helper {
+    gap: 8px;
+}
+
+/* The shared `.w-h` already draws its own separator AND a 10px bottom margin;
+   `gap` on the card would add to that, so the margin stands alone. */
+.widget-travel-helper > .w-h {
+    margin-bottom: 0;
+}
+
+/* The collapsed reading — one line, shown only in the mini state (the shared
+   `.widget-mini-preview` rule owns the display switch). */
+.tvhw-mini-txt {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--widget-font-sm);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.tvhw-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tvhw-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tvhw-group-title {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.tvhw-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: 10px;
+    color: var(--text-primary);
+    text-align: left;
+    /* A <button> does not inherit the page font — the UA stylesheet gives it
+       the platform UI font (Arial). Naming it keeps this row in Inter
+       (audit:font-contract button-no-family). */
+    font-family: var(--font-inter, 'Inter'), sans-serif;
+    cursor: pointer;
+}
+
+.tvhw-row:hover {
+    border-color: var(--widget-accent, #06b6d4);
+}
+
+.tvhw-row:focus-visible {
+    outline: 2px solid var(--widget-accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* The emergency rows are the card's lead: the critical palette, so they read
+   as a different kind of fact than the tips below them — never colour-only
+   (each sits under its own 🔴 Emergency header). */
+.tvhw-row--emergency {
+    background: rgba(231, 76, 60, 0.08);
+    border-color: rgba(231, 76, 60, 0.35);
+}
+
+.tvhw-row-emoji {
+    flex-shrink: 0;
+    font-size: 16px;
+    line-height: 1.1;
+}
+
+.tvhw-row-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tvhw-row-title {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-sm);
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.tvhw-row-summary {
+    font-size: var(--widget-font-xs);
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
+.tvhw-more {
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary);
+}
+
+.tvhw-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--widget-accent, #06b6d4) 45%, transparent);
+    background: color-mix(in srgb, var(--widget-accent, #06b6d4) 12%, transparent);
+    color: var(--text-primary);
+    font-family: var(--font-inter, 'Inter'), sans-serif;
+    font-size: var(--widget-font-sm);
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.tvhw-cta:hover {
+    border-color: var(--widget-accent, #06b6d4);
+}
+
+.tvhw-cta:focus-visible {
+    outline: 2px solid var(--widget-accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.tvhw-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 2px;
+}
+
+.tvhw-empty-txt {
+    margin: 0;
+    font-size: var(--widget-font-sm);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.tvhw-empty-hint {
+    margin: 0;
+    font-size: var(--widget-font-xs);
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+/* The expanded inspector list: the panel's own `.tvh-wrap` markup inside the
+   `at-insp-panel` frame. It scrolls in the inspector body rather than growing
+   the sheet, and it drops the sheet's 16px padding (the frame brings its own). */
+.tvhf-body > .tvh-wrap {
+    padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tvhw-row,
+    .tvhw-cta {
         transition: none !important;
     }
 }

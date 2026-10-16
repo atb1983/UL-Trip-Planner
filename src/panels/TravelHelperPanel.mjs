@@ -514,6 +514,21 @@
     return html;
   }
 
+  /** The category this render may paint: a selection whose pill is NOT in the
+   *  render falls back to All. Otherwise every card would sit hidden behind a
+   *  category the user can no longer clear from the row — the same rule
+   *  CelestialOutlookPanel applies to its chips. One helper, because the sheet
+   *  views and the FullWidget's list must resolve it the same way. */
+  function _normalizedCat(data) {
+    var cat = _activeCategory;
+    var allCats = _categoriesIn(data.tips);
+    if (cat !== 'all' && allCats.indexOf(cat) < 0) {
+      cat = 'all';
+      _activeCategory = 'all';
+    }
+    return cat;
+  }
+
   // ── The body: both views under ONE root ────────────────────────────────
   // `.tvh-wrap` stays the panel's single root: the delegated handler
   // resolves a clicked node to it (`_findRoot`) and the filter repaints every
@@ -524,20 +539,29 @@
     // Re-read the locale once per render so a locale flip between mounts is
     // honoured, without paying a localStorage read per resolved string.
     _localeCache = null;
-
-    var cat = _activeCategory;
-    var allCats = _categoriesIn(data.tips);
-    // A selection whose pill is not in THIS render falls back to All. Otherwise
-    // every tip would sit hidden behind a category the user can no longer clear
-    // from the row — the same rule CelestialOutlookPanel applies to its chips.
-    if (cat !== 'all' && allCats.indexOf(cat) < 0) {
-      cat = 'all';
-      _activeCategory = 'all';
-    }
-
+    var cat = _normalizedCat(data);
     return '<div class="tvh-wrap">' +
       _renderCondensed(data, cat) +
       _renderFull(data, cat) +
+    '</div>';
+  }
+
+  /** The filtered advice list — the filter bar plus the emergency/tips sections
+   *  — for a host that brings its OWN chrome: TravelHelperFullWidget, which
+   *  mounts it inside the inspector's `at-insp-panel` frame.
+   *
+   *  It renders the panel's own classes and `data-tvh-*` hooks rather than a
+   *  second list, so the widget's pills, its search field and the sheet's are
+   *  ONE filter (the delegated listener is document-level and `_findRoot`
+   *  matches this root), and a category picked in the widget is the one the
+   *  sheet opens on. */
+  function _renderAdviceList(data) {
+    // Same reason as _renderPanel: the locale is re-read once per render.
+    _localeCache = null;
+    var cat = _normalizedCat(data);
+    return '<div class="tvh-wrap tvh-embed">' +
+      _renderFilterBar(data, cat) +
+      _renderSections(data, cat) +
     '</div>';
   }
 
@@ -579,6 +603,37 @@
 
     refresh: function (slotEl, props) {
       return this.mount(slotEl, props);
+    },
+
+    // ── Seams for the two widget surfaces ─────────────────────────────────
+    // ONE reader, ONE renderer (AGENTS.md §4.3). TravelHelperWidget (the
+    // dashboard digest) reads the records and the locale-resolved text through
+    // these; TravelHelperFullWidget renders the list above. Neither re-reads the
+    // catalogue, so the card, the widget and the sheet cannot disagree about
+    // what this trip's advice is.
+    readAdvice: function () {
+      return _getContextAndItems();
+    },
+
+    /** Locale-resolved text + the normalised glyph for one record, so a host
+     *  drawing its own compact row cannot invent a second locale rule. */
+    describe: function (rec) {
+      var steps = (rec && rec.steps) || [];
+      var out = [];
+      for (var i = 0; i < steps.length; i++) out.push(_str(steps[i]));
+      return {
+        title: _str(rec && rec.title),
+        summary: _str(rec && rec.summary),
+        emoji: _emojiGlyph(rec && rec.emoji),
+        steps: out
+      };
+    },
+
+    renderAdviceList: function () {
+      _wireOnce();
+      var data = _getContextAndItems();
+      _allItems = data.tips.concat(data.emergency);
+      return _renderAdviceList(data);
     },
 
     getContent: function (props) {

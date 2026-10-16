@@ -367,6 +367,58 @@ When panel opens, pre-select relevant pills from trip context:
 
 ---
 
+## 15b. Surfaces, and the seams they share (implemented)
+
+The plugin owns three surfaces, and each one reads the panel rather than the
+catalogue. That is the contract; a surface that re-derives the advice is the
+regression this section exists to name.
+
+| Surface | Module | Mount contract | What it shows |
+|---|---|---|---|
+| Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections |
+| Dashboard digest | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | emergency rows first (cap 2), then tips (cap 3), an honest "+N more", one tap into the panel. No SOS button |
+| Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the card's ⛶ via `globalOpenWidgetFullPanel('TravelHelper')` | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
+
+**The seams (`TravelHelperPanel` public API).** One reader, one renderer —
+neither widget re-reads the draft, the weather or the catalogue:
+
+- `readAdvice()` → `{ ctx, tips, emergency }` — the records the panel itself
+  would render. Empty arrays (not a fabricated list) when the catalogue has not
+  loaded, which is what lets the card show an honest empty state offline-first.
+- `describe(rec)` → `{ title, summary, emoji, steps }`, locale-resolved and
+  glyph-normalised, so a compact row cannot invent a second locale rule.
+- `renderAdviceList()` → the filter bar + both sections, carrying the panel's
+  own classes and `data-tvh-*` hooks. The widget's pills and search field are
+  therefore the SHEET's filter (the panel's listener is document-level and
+  `_findRoot` matches the widget's root), not a parallel one.
+
+**Slot wiring.** `slot-travel-helper` is declared once per surface: fixture
+`surfaces.widget` (the tint owner, `amber-light`), `src/widgets/ids.mjs`,
+`DW_ALL_SLOTS` and the `data-widget-tint` attribute in `DashboardView.mjs`;
+`widget-catalogue.mjs` carries the gallery card plus its label/desc keys
+(`widget.gallery.w.slot-travel-helper.*`, EN+ES) and the brand SVG;
+`WidgetsPanel.html`'s `_SLOT_TO_WIDGET_NAME` maps the slot to `TravelHelper`
+(also what enables the gallery's Full/Compact toggle); `InspectorSlot`'s
+`TITLES`/`ICONS` map `TravelHelperFull` to "Travel Helper" so the sheet head
+never reads the raw registry name.
+
+**Tests.** `src/views/widgets/TravelHelperWidget.tests.js` (caps, ordering,
+empty state, counts, one delegated listener, no SOS in the card) and
+`src/views/widgets/TravelHelperFullWidget.tests.js` (chrome, single renderer,
+empty body without a panel, text-not-markup badge, EN+ES).
+
+**Window bridges are allowlisted.** The panel is a classic include, so the
+module-side widgets reach it through `window.TravelHelperPanel` /
+`window.TravelHelperCatalog`, and each surface publishes its own
+`mount*`/`unmount*` bridge for the legacy callers `WidgetRegistry` cannot
+cover (`WidgetsPanel._hasFullWidget` resolves `window['mount' + id + 'Full']`).
+Those four files are recorded with their symbols in
+`scripts/window-namespace-repo-baseline.json` — the deliberate-globals ratchet
+(`npm run audit:window-namespace:gate-repo`) — the same way every sibling panel
+and widget is. A new name on one of them fails the gate until it is added.
+
+---
+
 ## 16. Validation checklist
 
 ```bash

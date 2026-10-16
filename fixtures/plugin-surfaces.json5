@@ -789,11 +789,12 @@
     // colors must be distinct (audit-widget-plugins check 6). The light variant
     // is the established escape hatch for a taken hue (cf. tripDialer's
     // `slate-light`), and the panel's hero banner draws the shared amber tint.
-    // No widget slots today, so the widget-tint rules do not apply.
+    // The widget surface below carries the same name — a widget tint must equal
+    // the plugin color or be a `<color>-light` variant — and
+    // `[data-widget-tint="amber-light"]` is declared in _widgets.css.
     //
-    // ICON: 💡 matches the rail tab this plugin owns and the brand SVG the
-    // panel's sheet head draws (assets/svg/plugins/travel tips.svg). A distinct
-    // glyph + asset is a design follow-up, not something to invent here.
+    // ICON: 💡 matches the rail tab this plugin owns and the brand SVG every
+    // surface draws (assets/svg/plugins/travel tips.svg).
     id: 'travelHelper',
     tier: 'basic',
     category: 'Planning Utilities',
@@ -807,7 +808,15 @@
       sidebar: [
         { mode: 'deployed', tab: 'travelHelper', label: 'Travel Helper' }
       ],
-      widget: [],
+      widget: [
+        // One grid column, like every sibling card (user request 2026-10): the
+        // card is a digest — the emergency rows, the leading tips, the counts
+        // and one tap into the panel. `focus: []` keeps it in "Everything else"
+        // on every profile, the way Today's Tips sits; the button that writes
+        // `td_widget_visibility['slot-travel-helper']` comes from here, and
+        // src/widgets/ids.mjs + DW_ALL_SLOTS carry the same slot id.
+        { slot: 'slot-travel-helper', span: 1, tint: 'amber-light', label: 'Travel Helper', focus: [] },
+      ],
       active: [],
       designer: [],
       inspector: [],
