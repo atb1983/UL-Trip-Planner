@@ -382,9 +382,14 @@ regression this section exists to name.
 **The seams (`TravelHelperPanel` public API).** One reader, one renderer —
 neither widget re-reads the draft, the weather or the catalogue:
 
-- `readAdvice()` → `{ ctx, tips, emergency }` — the records the panel itself
-  would render. Empty arrays (not a fabricated list) when the catalogue has not
-  loaded, which is what lets the card show an honest empty state offline-first.
+- `readAdvice()` → `{ ctx, tips, emergency, available }` — the records the
+  panel itself would render. Empty arrays (not a fabricated list) when the
+  catalogue has not loaded, and `available: false` says WHICH empty it is: the
+  card answers "this trip needs nothing" with *No advice for this trip yet.*
+  and "the catalogue has not arrived" with *Advice is unavailable right now.*
+  A seam that never reports the flag (an older host) counts as unavailable —
+  unknown is not the same as none, and "no advice for this trip" is a claim
+  about a trip made out of missing data.
 - `describe(rec)` → `{ title, summary, emoji, steps }`, locale-resolved and
   glyph-normalised, so a compact row cannot invent a second locale rule.
 - `renderAdviceList()` → the filter bar + both sections, carrying the panel's

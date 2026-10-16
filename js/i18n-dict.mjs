@@ -6779,6 +6779,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // says ABOUT itself lives here.
     'travelHelper.widget.empty': 'No advice for this trip yet.',
     'travelHelper.widget.emptyHint': 'Plan a trip and its conditions pick the advice.',
+    // The OTHER empty state: the list is empty because the catalogue has not
+    // loaded, not because the trip needs nothing. Different sentence, because
+    // the first would be a claim about a trip we cannot see.
+    'travelHelper.widget.unavailable': 'Advice is unavailable right now.',
+    'travelHelper.widget.unavailableHint': 'The advice catalogue has not loaded yet.',
     'travelHelper.widget.more': '+{n} more in Travel Helper',
     'travelHelper.widget.open': 'Open Travel Helper',
 
@@ -6825,6 +6830,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.ctx.season.winter': 'Invierno',
     'travelHelper.widget.empty': 'Aún no hay consejos para este viaje.',
     'travelHelper.widget.emptyHint': 'Planifica un viaje y sus condiciones eligen los consejos.',
+    'travelHelper.widget.unavailable': 'Los consejos no están disponibles ahora mismo.',
+    'travelHelper.widget.unavailableHint': 'El catálogo de consejos aún no se ha cargado.',
     'travelHelper.widget.more': '+{n} más en Ayuda en viaje',
     'travelHelper.widget.open': 'Abrir Ayuda en viaje',
     'sidebar.tab.travelHelper': 'Ayuda en viaje',

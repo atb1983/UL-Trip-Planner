@@ -343,16 +343,25 @@
     return _searchHaystack(rec).indexOf(q) >= 0;
   }
 
+  /** `{ ctx, tips, emergency, available }`.
+   *
+   *  `available` is the difference between "this trip needs nothing" and "the
+   *  catalogue has not loaded" — an EMPTY list means both, and a host that
+   *  only sees the lists has to pick one story and be wrong half the time. The
+   *  card says "No advice for this trip yet" over a catalogue that never
+   *  arrived, which is a claim about the trip made from missing data. So the
+   *  seam states availability and the host decides which copy fits. */
   function _getContextAndItems() {
     var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
-    if (!cat) return { ctx: {}, tips: [], emergency: [] };
+    if (!cat) return { ctx: {}, tips: [], emergency: [], available: false };
 
     var ctx = cat.resolveHelperContext ? cat.resolveHelperContext() : {};
     var result = cat.pickHelperAdviceForTrip ? cat.pickHelperAdviceForTrip({}, ctx) : { tips: [], emergency: [] };
     return {
       ctx: ctx,
       tips: result.tips || [],
-      emergency: result.emergency || []
+      emergency: result.emergency || [],
+      available: true
     };
   }
 
@@ -611,6 +620,8 @@
     // these; TravelHelperFullWidget renders the list above. Neither re-reads the
     // catalogue, so the card, the widget and the sheet cannot disagree about
     // what this trip's advice is.
+    /** `{ ctx, tips, emergency, available }` — `available: false` means the
+     *  catalogue has not loaded, NOT that this trip needs no advice. */
     readAdvice: function () {
       return _getContextAndItems();
     },

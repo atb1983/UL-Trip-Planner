@@ -2120,9 +2120,13 @@
        (audit:font-contract button-no-family). */
     font-family: var(--font-inter, 'Inter'), sans-serif;
     cursor: pointer;
+    /* Same 0.15s pair the sibling card rows use (.wc-row), so the two cards
+       respond at the same speed. */
+    transition: background 0.15s, border-color 0.15s;
 }
 
 .tvhw-row:hover {
+    background: rgba(255, 255, 255, 0.06);
     border-color: var(--widget-accent, #06b6d4);
 }
 
@@ -2133,10 +2137,17 @@
 
 /* The emergency rows are the card's lead: the critical palette, so they read
    as a different kind of fact than the tips below them — never colour-only
-   (each sits under its own 🔴 Emergency header). */
+   (each sits under its own 🔴 Emergency header). They hover in their own
+   wash rather than the neutral one, so the hover never repaints a critical
+   row as an ordinary one. */
 .tvhw-row--emergency {
     background: rgba(231, 76, 60, 0.08);
     border-color: rgba(231, 76, 60, 0.35);
+}
+
+.tvhw-row--emergency:hover {
+    background: rgba(231, 76, 60, 0.16);
+    border-color: var(--critical, #ef4444);
 }
 
 .tvhw-row-emoji {
@@ -2182,11 +2193,15 @@
     color: var(--text-primary);
     font-family: var(--font-inter, 'Inter'), sans-serif;
     font-size: var(--widget-font-sm);
-    font-weight: 800;
+    /* 650, the weight the sibling widget CTA uses (.wc-cta) — both are the
+       same kind of control, so they must not differ in emphasis. */
+    font-weight: 650;
     cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
 }
 
 .tvhw-cta:hover {
+    background: color-mix(in srgb, var(--widget-accent, #06b6d4) 22%, transparent);
     border-color: var(--widget-accent, #06b6d4);
 }
 

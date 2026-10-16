@@ -978,6 +978,89 @@ function dictTranslator(dict, locale) {
       'a Spanish user reads "Ayuda en viaje"\u00a0\u2014 in the same panel, from the same keys');
   }
 
+  // ── 13. The seams the two widget surfaces read ───────────────────────────
+  // TravelHelperWidget (dashboard digest) and TravelHelperFullWidget both read
+  // the panel through these three methods instead of re-deriving anything, so
+  // they are part of the panel's contract now: a change here changes what the
+  // card and the inspector show, and nothing else would notice.
+  console.log('\nwidget seams: readAdvice / describe / renderAdviceList are the ONE reader and ONE renderer');
+  {
+    const CAT = catalogWith(
+      [RAIN_ITEM, Object.assign({}, RAIN_ITEM, { id: 'heat-item', category: 'heat' })],
+      [Object.assign({}, RAIN_ITEM, { id: 'sos-item', category: 'emergency', escalate: { sos: true, note: { en: 'go now', es: 've ya' } } })]
+    );
+    // The REAL flat dictionary, so the ES assertion below reads the same entry
+    // a Spanish user gets (section 5 scopes its own import, so this one does too).
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const { win } = buildPanel({ catalog: CAT, storage: { td_locale: 'en' } });
+    const panel = win.TravelHelperPanel;
+
+    const data = panel.readAdvice();
+    tester.assert(!!data && Array.isArray(data.tips) && Array.isArray(data.emergency),
+      'readAdvice() answers { tips, emergency } as arrays');
+    tester.assert(data.tips.length === 2 && data.emergency.length === 1,
+      'readAdvice() returns exactly what this trip picks (2 tips, 1 emergency; got ' + data.tips.length + '/' + data.emergency.length + ')');
+    tester.assert(data.available === true,
+      'readAdvice() reports the catalogue as available');
+    tester.assert(!!data.ctx && Object.keys(data.ctx).length > 0,
+      'readAdvice() carries the trip context, so a host labels the card without a second reader');
+
+    // The card and the sheet cannot disagree: every record the seam hands out is
+    // one the panel's own markup draws.
+    const all = data.tips.concat(data.emergency);
+    const panelHtml = panel.getContent({});
+    tester.assert(all.length === 3 && all.every((r) => panelHtml.indexOf(r.title.en) >= 0),
+      'every record readAdvice() returns is one the panel actually draws (no second list)');
+
+    // describe() — the per-record text a host drawing its own compact row needs.
+    const en = panel.describe(RAIN_ITEM);
+    tester.assert(en.title === 'Rain Strategy' && en.summary === 'Pack a cover.',
+      'describe() resolves the record to the reader\u2019s language (EN)');
+    tester.assert(Array.isArray(en.steps) && en.steps[0] === 'Cover the pack.',
+      'describe() resolves the steps too, as plain strings');
+    tester.assert(en.emoji === '\uD83D\uDCC4',
+      'describe() substitutes a glyph for a record that has none (got ' + JSON.stringify(en.emoji) + ')');
+    tester.assert(panel.describe(Object.assign({}, RAIN_ITEM, { emoji: '\uD83D\uDEA8' })).emoji === '\uD83D\uDEA8',
+      'describe() keeps a real catalogue glyph');
+    tester.assert(panel.describe(Object.assign({}, RAIN_ITEM, { emoji: '\uFFFD' })).emoji === '\uD83D\uDCC4',
+      'describe() replaces a broken glyph rather than printing the replacement char');
+
+    const { win: esWin } = buildPanel({
+      catalog: CAT,
+      storage: { td_locale: 'es' },
+      sharedT: dictTranslator(dict, 'es')
+    });
+    const es = esWin.TravelHelperPanel.describe(RAIN_ITEM);
+    tester.assert(es.title === 'Estrategia de lluvia' && es.summary === 'Lleva una funda.',
+      'describe() answers in Spanish for an ES reader \u2014 one locale rule, in the panel');
+
+    // renderAdviceList() — the list WITHOUT the sheet's chrome, for the host
+    // that brings its own frame (TravelHelperFullWidget).
+    const list = panel.renderAdviceList();
+    tester.assert(list.indexOf('tvh-wrap tvh-embed') >= 0,
+      'renderAdviceList() is marked as the embedded list (its own root class)');
+    tester.assert(list.indexOf('data-tvh-search') >= 0 && list.indexOf('tvh-filter-bar') >= 0,
+      'the list carries the panel\u2019s own filter bar (search + pills), not a second one');
+    tester.assert(list.indexOf('tvh-hero') < 0,
+      'the list does NOT carry the hero \u2014 the sheet owns that chrome');
+    tester.assert(list.indexOf('tvh-card') >= 0 && list.indexOf('Rain Strategy') >= 0,
+      'the list carries the panel\u2019s own advice cards');
+    tester.assert(list.indexOf('onclick=') < 0,
+      'the list has no inline handlers (the panel\u2019s document-level listener drives it)');
+
+    // Availability: WITHOUT a catalogue an empty list means "not loaded", and
+    // that distinction is the whole reason readAdvice() reports it.
+    const { win: bare } = buildPanel({ storage: { td_locale: 'en' } });
+    let bareThrew = null;
+    let bareData = null;
+    try { bareData = bare.TravelHelperPanel.readAdvice(); } catch (e) { bareThrew = e; }
+    tester.assert(bareThrew === null, 'readAdvice() does not throw without a catalogue');
+    tester.assert(bareData && bareData.available === false,
+      'without a catalogue readAdvice() says NOT available \u2014 an empty list is not "this trip needs nothing"');
+    tester.assert(bareData && bareData.tips.length === 0 && bareData.emergency.length === 0,
+      'and reports no records (the host decides which sentence fits)');
+  }
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 })().catch((err) => {
