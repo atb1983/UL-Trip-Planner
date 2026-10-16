@@ -71,11 +71,16 @@
  * re-render that mount() and refresh() each perform, and it covers either host
  * AND either view.
  *
- * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface. The kit
- * is COMPOSED per trip (duration x conditions x companions) by FirstAidKit.mjs,
- * so it cannot come from the catalogue; it reaches the panel through
- * src/services/travel-helper-first-aid-bridge.mjs as ONE card, rendered under * its own 🩹 section header in BOTH densities and carrying an "Add to Closet"
- * action that opens the canonical Add Gear dialog pre-filled. That action is
+ * THE FIRST AID KIT IS A SECTION OF THIS LIST, not a separate surface — and the
+ * section's job is to say WHAT TO BRING. The kit is COMPOSED per trip (duration
+ * x conditions x companions) by FirstAidKit.mjs, so it cannot come from the
+ * catalogue; it reaches the panel through
+ * src/services/travel-helper-first-aid-bridge.mjs as ONE card whose `lines` are
+ * the plan's own rows (item, count, packed grams), listed by `_kitItemsHtml`
+ * under a "What to bring" head that repeats the totals. The card renders under
+ * its own 🩹 section header in BOTH densities, lists those lines in the full
+ * sheet, and carries an "Add to Closet" action that opens the canonical Add Gear
+ * dialog pre-filled. That action is
  * rendered in three places: the card in each density AND the full sheet's hero
  * banner, where it sits as the amber action beside the pinned SOS button (user
  * request: "first aid kit should be part of banner hero"). Two guards keep
@@ -335,6 +340,10 @@
     }
 
     var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
+    // The kit's CONTENTS, above the action it files them with. A record that
+    // carries lines but no action (a host that built its own card) still gets
+    // the list; the list is the detail, the button is the shortcut.
+    var itemsHtml = (!compact && rec.lines && rec.lines.length) ? _kitItemsHtml(rec) : '';
     // The kit card's action row, in BOTH densities. It was full-sheet-only at
     // first, on the theory that a digest row is 2 lines and the "Open Full" CTA
     // sits right below it — measured in the real sheet, that meant the pane the
@@ -357,6 +366,7 @@
       '<div class="tvh-body">' +
         '<div class="tvh-title">' + _esc(title) + '</div>' +
         summaryHtml +
+        itemsHtml +
         stepsHtml +
         actionHtml +
       '</div>' +
@@ -404,6 +414,43 @@
       ' data-gp-add-closet-name="' + _esc(t.name) + '"' +
       ' data-gp-add-closet-cat="' + _esc(t.category) + '"' +
       ' data-gp-add-closet-sub="' + _esc(t.subcategory) + '"';
+  }
+
+  /** The kit's CONTENTS — what the user has to bring, one line each.
+   *
+   *  This is the point of the card (user request: "the first aid kit is providing
+   *  details of the kit itself. what shall the user bring as first aid kit"): a
+   *  summary that says "236 g, 12 lines" tells nobody what to pack. The lines
+   *  come from the bridge's own `lines` array — one row per plan line with its
+   *  quantity and the packed grams that line contributes — so the arithmetic and
+   *  the kit's vocabulary stay in one place.
+   *
+   *  Full sheet only, like every card's steps: the digest is a glance with
+   *  three capped rows and the Open Full CTA. The header carries the totals the
+   *  hero button quotes, and the name is plain text (gear item names are data /
+   *  English, the same rule the closet's own rows follow) — every LABEL around
+   *  them is translated. */
+  function _kitItemsHtml(rec) {
+    var lines = rec.lines || [];
+    if (!lines.length) return '';
+    var label = _t('travelHelper.panel.firstAidItemsLabel', 'What to bring');
+    var html = '<div class="tvh-kit-items-head">' +
+      '<span class="tvh-kit-items-label">' + _esc(label) + '</span>' +
+      '<span class="tvh-kit-items-meta">' + _esc(_kitFacts(rec.kit)) + '</span>' +
+    '</div>' +
+    '<ul class="tvh-kit-items">';
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i] || {};
+      // qty + grams: a count is `×2` (language-neutral) and grams are a unit
+      // symbol, so neither needs a translated string to read right in both
+      // locales.
+      html += '<li class="tvh-kit-item">' +
+        '<span class="tvh-kit-item-name">' + _esc(ln.name) + '</span>' +
+        '<span class="tvh-kit-item-g">' + _esc(String(ln.grams) + ' g') + '</span>' +
+        '<span class="tvh-kit-item-qty">' + _esc('\u00d7' + String(ln.quantity)) + '</span>' +
+      '</li>';
+    }
+    return html + '</ul>';
   }
 
   /** "Add to Closet" on the First Aid Kit card.

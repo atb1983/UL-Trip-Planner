@@ -228,6 +228,57 @@
   margin-top: 18px;
 }
 
+/* ── First Aid Kit contents (the packing list) ─────────────────────────── */
+/* The kit's LINES — name, packed grams, count — which is the detail the card
+   exists for (see _kitItemsHtml). Scoped to `.tvh-kit-*` so the list can never
+   restyle the advice `<ol class="tvh-steps">` the other cards print. */
+.tvh-kit-items-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.tvh-kit-items-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+.tvh-kit-items-meta {
+  font-size: 10px;
+  color: var(--text-tertiary, #64748b);
+  white-space: nowrap;
+}
+.tvh-kit-items { list-style: none; margin: 0; padding: 0; }
+.tvh-kit-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  /* The card's own text scale (the summary and the steps are 12px): the list is
+     what someone reads while packing, so it must not be the smallest thing on
+     the card. Measured at 11px first, which read as a footnote. */
+  font-size: 12px;
+  line-height: 1.45;
+  border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
+}
+.tvh-kit-item:first-child { border-top: none; }
+.tvh-kit-item-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary, #94a3b8);
+}
+.tvh-kit-item-g {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tvh-kit-item-qty {
+  font-weight: 700;
+  color: var(--warning, #f59e0b);
+  white-space: nowrap;
+}
+
 /* ── First Aid Kit card action ────────────────────────────────────────── */
 /* "Add to Closet" (see _kitActionHtml + _addKitToCloset). A pill-shaped text
    button at the card's type scale — the .ul-btn-* primitives are built for
