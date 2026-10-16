@@ -958,8 +958,20 @@
   align-items: center;
   gap: 8px;
   vertical-align: middle;
-  border-bottom: none;
 }
+/* The name cell draws NO bottom border (user report: an extra line under the
+   name). It is `display: inline-flex`, so the 1px row separator the generic
+   `.gc-table td` rule paints wraps THAT box instead of the cell the row lays
+   out — measured in Chromium: the name cell's box ends 7.5px above the row's
+   own bottom edge, so its border paints a second, misaligned line under the
+   name while every other cell draws the row line.
+
+   SPECIFICITY is the whole fix. `.gc-table td` is (0,1,1); a bare
+   `.gc-td-name` is (0,1,0) and LOSES to it, which is why the
+   `border-bottom: none` that used to sit on the block above never applied and
+   the line kept coming back. `td.gc-td-name` is (0,2,1) and wins — scoped to
+   `td` so the header's own separator (a `th`) is left alone. */
+.gc-table td.gc-td-name { border-bottom: none; }
 /* The Item/Mode column absorbs the row's free width (user request: the
    name cell should fit the whole available width). width:100% on the
    header + cell makes this the grower in the auto-layout table; the
