@@ -441,11 +441,11 @@
        hazard downgrade was dead. Must boot before ActiveTripView scores
        and the Insights/Timeline widgets grade hazards. -->
   <script type="module" src="/js/services/WeatherHazards.mjs"></script>
-  <!-- TripAdviceCatalog (TripAdviceCatalog.mjs) — local, offline-first advice
-       catalog and rule engine (pickAdviceForTrip / resolveAdviceContext).
-       Loaded as its own ESM instance so it sets window.TripAdviceCatalog
-       before the AdvicePanel classic include tries to read it at runtime. -->
-  <script type="module" src="/js/services/TripAdviceCatalog.mjs"></script>
+  <!-- TravelHelperCatalog (TravelHelperCatalog.mjs) — local, offline-first advice
+       catalog and rule engine (pickHelperAdviceForTrip / resolveHelperContext).
+       Loaded as its own ESM instance so it sets window.TravelHelperCatalog
+       before the TravelHelperPanel classic include tries to read it at runtime. -->
+  <script type="module" src="/js/services/TravelHelperCatalog.mjs"></script>
   <!-- EffortGrade (EffortGrade.mjs) — the ONE "how hard is this trip?"
        resolver (activity → walk low / hike mod / run+cycle high; `custom`
        reads customIntensity; a bare draft reads the `intensity` mirror). Its
@@ -1719,14 +1719,14 @@
   <!-- RightConfigPanel.css — shared compact form/action primitives. Keep this
        last in the panel CSS block so its layout contract wins predictably. -->
   <style id="right-config-css"><?!= include('src/panels/RightConfigPanel.css'); ?></style>
-  <!-- AdvicePanel.css — canonical CSS for the Travel Helper panel: the condensed
+  <!-- TravelHelperPanel.css — canonical CSS for the Travel Helper panel: the condensed
        digest plus the full sheet's hero banner and filter bar. Lives HERE, in
        the CSS block, and not beside the panel's include further down: that
        include sits INSIDE a classic script block, where a style element is a
        parse error (AGENTS.md §1.3). It replaces the panel's own injected style
        string (_getCss), the fragile concatenation audit:injected-styles warns
        about. -->
-  <style id="advice-css"><?!= include('src/panels/AdvicePanel.css'); ?></style>
+  <style id="travel-helper-css"><?!= include('src/panels/TravelHelperPanel.css'); ?></style>
 
 
   <script type="module" src="/js/route-ui-helpers.mjs"></script>
@@ -1873,7 +1873,7 @@
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
   <?!= include('src/panels/HydrationAndNutritionTrackerPanel.mjs'); ?>
-  <?!= include('src/panels/AdvicePanel.mjs'); ?>
+  <?!= include('src/panels/TravelHelperPanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
@@ -1893,7 +1893,7 @@
         // resolves here rather than through the WidgetRegistry FullWidget
         // bridge (which would mount the tracker, not the planner).
         if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition', window.HydrationAndNutritionTrackerPanel);
-        if (window.AdvicePanel) window.globalRightInspector.registerPanel('advice', window.AdvicePanel);
+        if (window.TravelHelperPanel) window.globalRightInspector.registerPanel('travelHelper', window.TravelHelperPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);

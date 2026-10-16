@@ -369,13 +369,13 @@ const DEPLOYED_TABS = [
   // and the Trip Score it owns all stay, and the panel remains reachable through
   // globalShowPanel('insights') (the WidgetRegistry FullWidget bridge).
   // Travel Helper → the `travelHelper` plugin's deployed surface
-  // (`{ mode: 'deployed', tab: 'advice', label: 'Travel Helper' }` in
+  // (`{ mode: 'deployed', tab: 'travelHelper', label: 'Travel Helper' }` in
   // fixtures/plugin-surfaces.json5). Gated by `_deployedTabPluginId` below:
   // with Travel Helper switched off the tab goes with it rather than advertise
   // a surface its owner has withdrawn. The tab id stays `advice` (the panel id,
   // its dict keys and its RPC/catalogue all keep that name) — only the display
   // name is Travel Helper.
-  { id: 'advice',          icon: '💡', label: 'Travel Helper'         },
+  { id: 'travelHelper',          icon: '💡', label: 'Travel Helper'         },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -412,7 +412,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'advice'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'travelHelper'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.
@@ -470,7 +470,7 @@ function _deployedTabPluginId(tabId) {
   // an onboarding widgets toggle. Its deployed sidebar surface is declared
   // under `travelHelper` in fixtures/plugin-surfaces.json5. Same rule as every
   // other plugin-gated tool tab: the plugin off means the tab is not rendered.
-  if (tabId === 'advice') return 'travelHelper';
+  if (tabId === 'travelHelper') return 'travelHelper';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {
@@ -534,7 +534,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'advice'];
+const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'travelHelper'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -550,7 +550,7 @@ const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celest
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'advice'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'calendar', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history', 'hydration-and-nutrition', 'travelHelper'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no

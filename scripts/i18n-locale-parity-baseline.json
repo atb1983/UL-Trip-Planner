@@ -1,8 +1,8 @@
 {
  "note": "ES values byte-identical to EN that are deliberately identical: units, proper nouns, brands, placeholders, emoji and format templates. Values here are ACCEPTED; growth beyond this list fails the gate. Recorded by audit-i18n-locale-parity.mjs.",
  "identical": [
-  "advice.category.animal",
-  "advice.category.general",
+  "travelHelper.category.animal",
+  "travelHelper.category.general",
   "auth.name.placeholder",
   "auth.password.placeholder",
   "brand.copyright",

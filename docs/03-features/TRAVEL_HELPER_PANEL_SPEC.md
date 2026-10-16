@@ -1,11 +1,11 @@
-# Trip Advice Panel — Dynamic Trail Tips + In-Trip Emergency Advice
+# Travel Helper Panel — Dynamic Trail Tips + In-Trip Emergency Advice
 
 **Status:** Implemented (v1)
-**Display name:** **Travel Helper** (ES: *Ayuda en viaje*). The internal name stays `advice` — the panel id, this spec's filename, the dict keys, the catalogue and the rail tab id are all still `advice`; only what the user reads changed. Owning plugin: `travelHelper` (see §6.3).
+**Name:** **Travel Helper** (ES: *Ayuda en viaje*) — the surface, its rail tab, its panel id, its dict keys, its DOM hooks, its CSS classes and its catalogue are all named `travelHelper` (renamed end to end, user request 2026-10). `advice` survives only as the domain word for the records themselves ("an advice card", `helperAdviceApplies`). Owning plugin: `travelHelper` (see §6.3).
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
-**Catalog:** 52 items across 11 categories (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general) in `src/services/TripAdviceCatalog.mjs`.
+**Catalog:** 52 items across 11 categories (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general) in `src/services/TravelHelperCatalog.mjs`.
 
 ---
 
@@ -93,8 +93,8 @@ This proposal adds two related things:
   - search/select quick links for common problems
 - Should make the most relevant advice easy to reach quickly on a small screen.
 - **The filter filters the WHOLE list (implemented 2026-10).** The category pills and the search field apply to every card, the emergency section included: a card is kept when the selected category is `All` or is the card's own category, and the text filter reads each card's own haystack. The emergency section used to be exempt (it stayed in view whatever the pills said), so nine of the panel's ~23 cards never moved and choosing a category barely changed the screen — the user reported the filters as broken.
-- **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-advice-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
-- **Both sections are named.** `💡 Tips` (`advice.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
+- **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-tvh-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
+- **Both sections are named.** `💡 Tips` (`travelHelper.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
 
 ---
 
@@ -108,7 +108,7 @@ This proposal adds two related things:
   category: 'injury',          // e.g. injury | hydration | heat | cold | storm | navigation | animal | gear | general
   title: 'Short title',         // { en: '...', es: '...' } bilingual
   emoji: '...',                 // optional icon
-  applies: {                   // optional trip-context predicates (via adviceApplies())
+  applies: {                   // optional trip-context predicates (via helperAdviceApplies())
     heat: { min: 28 },
     overnight: true,
     activity: ['hike', 'run'],
@@ -130,7 +130,7 @@ This proposal adds two related things:
 }
 ```
 
-> The canonical record fields are `id`, `category`, `title`, `priority`, `summary`, `steps`, `escalate`, `applies`, `emoji`. See [src/services/TripAdviceCatalog.mjs](src/services/TripAdviceCatalog.mjs) for the implemented structure.
+> The canonical record fields are `id`, `category`, `title`, `priority`, `summary`, `steps`, `escalate`, `applies`, `emoji`. See [src/services/TravelHelperCatalog.mjs](src/services/TravelHelperCatalog.mjs) for the implemented structure.
 
 ### 6.2 Why structured
 - Lets us filter by trip context.
@@ -139,10 +139,10 @@ This proposal adds two related things:
 - Keeps the panel maintainable and testable.
 
 ### 6.3 Content ownership
-- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier), and `travelHelper` declares no widget surface so no widget toggle can reach the panel. `RailMounts._deployedTabPluginId('advice')` names the owner, and `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
+- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier), and `travelHelper` declares no widget surface so no widget toggle can reach the panel. `RailMounts._deployedTabPluginId('travelHelper')` names the owner, and `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
 - v1 content is **local and owned by the app**, not fetched live from a provider.
 - If later enriched by server/provider content, that enrichment is optional and must degrade to the local catalog.
-- The catalog exports `adviceApplies(item, ctx)`, `resolveAdviceContext(draft, weather)`, and `pickAdviceForTrip(draft, weather)` from [`src/services/TripAdviceCatalog.mjs`](src/services/TripAdviceCatalog.mjs).
+- The catalog exports `helperAdviceApplies(item, ctx)`, `resolveHelperContext(draft, weather)`, and `pickHelperAdviceForTrip(draft, weather)` from [`src/services/TravelHelperCatalog.mjs`](src/services/TravelHelperCatalog.mjs).
 
 ---
 
@@ -197,19 +197,19 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 ## 10. Implementation sequence (v1 complete)
 
 ### 10.1 First: dynamic-tips slice ✅ DONE
-- Added local advice catalog + rule function (`pickAdviceForTrip`) in `src/services/TripAdviceCatalog.mjs`.
-- Wired compact "advice" reading into Trail Tips widgets via shared `resolveTripContext()`.
+- Added local advice catalog + rule function (`pickHelperAdviceForTrip`) in `src/services/TravelHelperCatalog.mjs`.
+- Wired compact advice reading into Trail Tips widgets via shared `resolveTripContext()`.
 - Proved context-to-advice pipeline end to end.
 
 ### 10.2 Second: Trip Advice Panel skeleton ✅ DONE
-- Added `src/panels/AdvicePanel.mjs` (classic-include panel with `getContent()` for modal + `mount()` for rail).
-- Added 'advice' to `DEPLOYED_TABS` / `PANEL_TABS` / `RAIL_PANEL_IDS` in `src/shell/chrome/RailMounts.mjs`.
+- Added `src/panels/TravelHelperPanel.mjs` (classic-include panel with `getContent()` for modal + `mount()` for rail).
+- Added 'travelHelper' to `DEPLOYED_TABS` / `PANEL_TABS` / `RAIL_PANEL_IDS` in `src/shell/chrome/RailMounts.mjs`.
 - Registered panel in `src/views/index-shell.html`.
 - Wired offline catalog browse + filter.
 
 ### 10.3 Third: emergency/issue advice ✅ DONE
 - Added structured emergency advice records (52 items across 11 categories).
-- Added problem selector + step rendering in AdvicePanel.
+- Added problem selector + step rendering in TravelHelperPanel.
 - Added escalation/SOS linkage via `window.runEmergencySosAction` where appropriate.
 
 ### 10.4 Later: enrichment + more scenarios ⏳ NOT DONE
@@ -223,13 +223,13 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 | # | Item | File | Effort |
 |---|------|------|--------|
-| 1 | `warnings: []` field on advice records | `TripAdviceCatalog.mjs` | ~5 lines |
-| 2 | `offline: true` explicit field on advice records | `TripAdviceCatalog.mjs` | ~5 lines |
-| 3 | Filter by urgency/priority in panel UI | `AdvicePanel.mjs` | ~15 lines |
-| 4 | Search/select quick links for common problems | `AdvicePanel.mjs` | ~30 lines |
-| 5 | Missing-signal degradation text ("no live conditions available — showing general advice for this trip shape") | `AdvicePanel.mjs` | ~10 lines |
+| 1 | `warnings: []` field on advice records | `TravelHelperCatalog.mjs` | ~5 lines |
+| 2 | `offline: true` explicit field on advice records | `TravelHelperCatalog.mjs` | ~5 lines |
+| 3 | Filter by urgency/priority in panel UI | `TravelHelperPanel.mjs` | ~15 lines |
+| 4 | Search/select quick links for common problems | `TravelHelperPanel.mjs` | ~30 lines |
+| 5 | Missing-signal degradation text ("no live conditions available — showing general advice for this trip shape") | `TravelHelperPanel.mjs` | ~10 lines |
 | 6 | i18n keys for any panel chrome strings missing EN/ES | `js/i18n-dict.mjs` | verify |
-| 7 | Test coverage for `adviceApplies` / `pickAdviceForTrip` | new test file | ~50 lines |
+| 7 | Test coverage for `helperAdviceApplies` / `pickHelperAdviceForTrip` | new test file | ~50 lines |
 
 ---
 
@@ -254,12 +254,12 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 
 ## 13. Implementation decisions (this branch)
 
-- **Panel id:** `advice` (rail sidebar tab + inspector panel id).
+- **Panel id:** `travelHelper` (rail sidebar tab + inspector panel id).
 - **Sidebar entry:** added to `DEPLOYED_TABS` in `src/shell/chrome/RailMounts.mjs` as a deployed tool tab.
-- **Entry point:** sidebar tab opens `globalShowPanel('advice')` which resolves to `AdvicePanel` registered in `src/views/index-shell.html`.
-- **Full panel:** consolidated into `AdvicePanel.mjs` — single IIFE with `getContent()` (modal path via shared modal) and `mount()` (rail path). No separate FullWidget file.
-- **Content location:** local catalog in `src/services/TripAdviceCatalog.mjs` (structured offline-first content), loaded as ESM module in the shell.
-- **Rule engine:** local functions `adviceApplies(item, ctx)`, `resolveAdviceContext(draft, weather)`, `pickAdviceForTrip(draft, weather)` in the same service.
+- **Entry point:** sidebar tab opens `globalShowPanel('travelHelper')` which resolves to `TravelHelperPanel` registered in `src/views/index-shell.html`.
+- **Full panel:** consolidated into `TravelHelperPanel.mjs` — single IIFE with `getContent()` (modal path via shared modal) and `mount()` (rail path). No separate FullWidget file.
+- **Content location:** local catalog in `src/services/TravelHelperCatalog.mjs` (structured offline-first content), loaded as ESM module in the shell.
+- **Rule engine:** local functions `helperAdviceApplies(item, ctx)`, `resolveHelperContext(draft, weather)`, `pickHelperAdviceForTrip(draft, weather)` in the same service.
 - **SOS linkage:** uses `window.runEmergencySosAction` exposed from `ActiveTripFullWidget.mjs` and `ActiveTripView.mjs`; does not reimplement SOS.
 - **Offline:** catalog and rule engine are local; no network dependency for core behavior.
 - **i18n:** stable flat keys in `js/i18n-dict.mjs` with EN + ES; advice category and panel chrome keys added.
@@ -273,18 +273,18 @@ The following gaps were identified and completed during v1 implementation:
 
 | # | Gap | File | Status |
 |---|-----|------|--------|
-| 1 | Missing `'advice'` icon in `PANEL_ICON_SVG` | `src/widgets/widget-catalogue.mjs` | ✅ Done |
+| 1 | Missing `'travelHelper'` icon in `PANEL_ICON_SVG` | `src/widgets/widget-catalogue.mjs` | ✅ Done |
 | 2 | Dashboard tips don't read active-trip weather | `src/views/widgets/tipsData.mjs` | ✅ Done |
 | 3 | `trailTipsData.mjs` missing proposed weather tips | `src/views/widgets/trailTipsData.mjs` | ✅ Done |
 | 4 | i18n keys for panel chrome | `js/i18n-dict.mjs` | ✅ Done |
 | 5 | `resolveTripContext()` shared seam | `src/views/widgets/TrailTipsWidget.mjs` | ✅ Done |
 | 6 | `resolveTipsContext()` trip/weather fields | `src/views/widgets/tipsData.mjs` | ✅ Done |
-| 7 | `advice` rail tab + plugin surface | `RailMounts.mjs`, `plugin-surfaces.json5` | ✅ Done (owner changed — see #11) |
+| 7 | `travelHelper` rail tab + plugin surface | `RailMounts.mjs`, `plugin-surfaces.json5` | ✅ Done (owner changed — see #11) |
 | 8 | Panel registration in `index-shell.html` | `src/views/index-shell.html` | ✅ Done |
-| 9 | `TripAdviceCatalog.mjs` ESM module | `src/services/TripAdviceCatalog.mjs` | ✅ Done |
-| 10 | `AdvicePanel.mjs` classic-include panel | `src/panels/AdvicePanel.mjs` | ✅ Done |
-| 11 | Condensed + full sheet (hero banner, filter bar, search) | `src/panels/AdvicePanel.mjs`, `src/panels/AdvicePanel.css` | ✅ Done |
-| 13 | Filters cover the whole list, `💡 Tips` section header, pinned hero SOS button, legible card type scale | `src/panels/AdvicePanel.mjs`, `src/panels/AdvicePanel.css` | ✅ Done |
+| 9 | `TravelHelperCatalog.mjs` ESM module | `src/services/TravelHelperCatalog.mjs` | ✅ Done |
+| 10 | `TravelHelperPanel.mjs` classic-include panel | `src/panels/TravelHelperPanel.mjs` | ✅ Done |
+| 11 | Condensed + full sheet (hero banner, filter bar, search) | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css` | ✅ Done |
+| 13 | Filters cover the whole list, `💡 Tips` section header, pinned hero SOS button, legible card type scale | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css` | ✅ Done |
 | 12 | Renamed to Travel Helper; plugin split out of `tips` | `fixtures/plugin-surfaces.json5`, `js/i18n-dict.mjs`, `RailMounts.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
@@ -333,11 +333,11 @@ The catalog has 52 items across 11 categories. High-value additions:
 
 | Phase | Work | Files |
 |-------|------|-------|
-| **A** | Add `tags` to ~50 high-priority items | `TripAdviceCatalog.mjs` |
-| **B** | Render pill row + tag filter logic | `AdvicePanel.mjs` |
-| **C** | Search input + autocomplete | `AdvicePanel.mjs` |
+| **A** | Add `tags` to ~50 high-priority items | `TravelHelperCatalog.mjs` |
+| **B** | Render pill row + tag filter logic | `TravelHelperPanel.mjs` |
+| **C** | Search input + autocomplete | `TravelHelperPanel.mjs` |
 | **D** | i18n for all tag labels (EN/ES) | `js/i18n-dict.mjs` |
-| **E** | Smart default pills from context | `AdvicePanel.mjs` |
+| **E** | Smart default pills from context | `TravelHelperPanel.mjs` |
 
 ### 15.2 Issue-Level Pill Filters (Cross-Category)
 Add a second row of **issue pills** that cut across categories:

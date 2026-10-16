@@ -15218,8 +15218,8 @@ function atRoutePanelToSideInspector(panelName, options) {
   // as the Gear Pack / Journal / Pitch Guide full surfaces).
   //
   // `advice` used to fall through to the generic branch below, which mounts
-  // the registered AdvicePanel INLINE into #at-canvas-inspector — so clicking
-  // 💡 Travel Helper painted `class="advice-full-wrap"` inside the side panel
+  // the registered TravelHelperPanel INLINE into #at-canvas-inspector — so clicking
+  // 💡 Travel Helper painted `class="tvh-wrap"` inside the side panel
   // instead of opening a panel. The shell's canonical panel-as-modal path
   // (InspectorSlot's `globalShowPanel` → `panel.getContent(props)` →
   // `globalShowSharedModal`) already renders exactly this surface, so this
@@ -15230,7 +15230,7 @@ function atRoutePanelToSideInspector(panelName, options) {
   // { noModal: true } still falls through to the inline side-panel mount — the
   // same escape hatch the gear-checklist / journal / pitch branches use for
   // mount-time defaults and early boot.
-  if (panelName === 'advice' && !(options && options.noModal)) return false;
+  if (panelName === 'travelHelper' && !(options && options.noModal)) return false;
 
   // Any non-gear, non-journal, non-activetrip, non-map panel: restore the briefing panel, hide the
   // gear + journal + activetrip panels, and bring the Trip Map Preview card back.

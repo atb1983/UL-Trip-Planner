@@ -805,7 +805,7 @@
     location: 'plugin',
     surfaces: {
       sidebar: [
-        { mode: 'deployed', tab: 'advice', label: 'Travel Helper' }
+        { mode: 'deployed', tab: 'travelHelper', label: 'Travel Helper' }
       ],
       widget: [],
       active: [],

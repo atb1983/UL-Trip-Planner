@@ -1,16 +1,16 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * AdvicePanel.css — Travel Helper inspector panel (the 💡 advice panel)
+ * TravelHelperPanel.css — Travel Helper inspector panel (the 💡 advice panel)
  * ===========================================================================
- * Extracted from AdvicePanel.mjs's `_getCss()` per the CSS-extraction
+ * Extracted from TravelHelperPanel.mjs's `_getCss()` per the CSS-extraction
  * migration (see FavouritesPanel.css). The rules used to be ONE long string
  * concatenation assigned to `'<style>' + _getCss() + '</style>'` — the exact
  * shape `scripts/audit-injected-styles.mjs` exists to warn about, where a
  * dropped `+` silently truncates the sheet with nothing throwing.
  *
- * Loaded by src/views/index-shell.html (its own style element, id="advice-css")
- * BEFORE the AdvicePanel classic include, so the CSS is present at mount time.
+ * Loaded by src/views/index-shell.html (its own style element, id="travel-helper-css")
+ * BEFORE the TravelHelperPanel classic include, so the CSS is present at mount time.
  *
- * Everything is scoped under `.advice-full-wrap` (the panel's own root class,
+ * Everything is scoped under `.tvh-wrap` (the panel's own root class,
  * which the delegated click handler also uses to find the rendered body).
  *
  * CONDENSED vs FULL — the panel renders BOTH views and the shell switches
@@ -27,14 +27,14 @@
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Root ─────────────────────────────────────────────────────────────── */
-.advice-full-wrap {
+.tvh-wrap {
   padding: 16px;
   font-family: Inter, sans-serif;
   color: var(--text-primary, #f8fafc);
 }
 
 /* ── Condensed head (the line the user sees over their trip) ───────────── */
-.advice-full-head {
+.tvh-head {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -42,19 +42,19 @@
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
 }
-.advice-full-head .af-ic { font-size: 20px; }
-.advice-full-head .af-title {
+.tvh-head .tvh-ic { font-size: 20px; }
+.tvh-head .tvh-title {
   font-family: Sora, sans-serif;
   font-size: 15px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
 }
-.advice-full-head .af-sub {
+.tvh-head .tvh-sub {
   font-size: 10px;
   color: var(--text-secondary, #94a3b8);
   margin-top: 1px;
 }
-.advice-full-head .af-ctx-summary {
+.tvh-head .tvh-ctx-summary {
   font-size: 9px;
   color: var(--text-tertiary, #64748b);
   margin-top: 1px;
@@ -62,7 +62,7 @@
 }
 
 /* ── Category pills ───────────────────────────────────────────────────── */
-.advice-full-chips {
+.tvh-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -73,7 +73,7 @@
    (`width: 100%`, `margin-top: 25px`) would stretch the row and push every pill
    below its peers (AGENTS.md §5.2). `font-family: inherit` because a button
    does not inherit the panel's Inter by default. */
-.advice-full-category {
+.tvh-category {
   width: auto;
   min-width: 0;
   margin: 0;
@@ -91,34 +91,34 @@
   cursor: pointer;
   user-select: none;
 }
-.advice-full-category:hover {
+.tvh-category:hover {
   border-color: var(--accent, #7c9cff);
   color: var(--text-primary, #f8fafc);
 }
-.advice-full-category:focus-visible {
+.tvh-category:focus-visible {
   outline: 2px solid var(--accent, #7c9cff);
   outline-offset: 2px;
 }
-.advice-full-category.active,
-.advice-full-category[aria-pressed="true"] {
+.tvh-category.active,
+.tvh-category[aria-pressed="true"] {
   background: rgba(124, 156, 255, 0.15);
   border-color: var(--accent, #7c9cff);
   color: var(--accent, #7c9cff);
 }
 /* 32px is the shared chip height; a coarse pointer gets the 44px target. */
 @media (pointer: coarse) {
-  .advice-full-category { min-height: 44px; }
+  .tvh-category { min-height: 44px; }
 }
 
 /* ── Cards ────────────────────────────────────────────────────────────── */
 /* Two independent hidden classes so the category filter and the text filter
    can compose without overwriting each other's verdict. Either one hides the
    card; clearing one leaves the other's decision intact. */
-.advice-full-card.advice-hidden,
-.advice-full-card.af-text-hidden { display: none; }
+.tvh-card.tvh-hidden,
+.tvh-card.tvh-text-hidden { display: none; }
 
-.advice-full-list { display: flex; flex-direction: column; gap: 6px; }
-.advice-full-card {
+.tvh-full-list { display: flex; flex-direction: column; gap: 6px; }
+.tvh-card {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -127,7 +127,7 @@
   border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
 }
-.advice-full-card .af-emoji {
+.tvh-card .tvh-emoji {
   font-size: 20px;
   line-height: 1;
   flex-shrink: 0;
@@ -135,31 +135,31 @@
 }
 /* The card body is the READING surface of this panel — the title, the summary
    and the numbered steps are what the user actually reads (user report: "the
-   class=\"af-body\" is a bit small"). It was 11/10/10px against the condensed
+   class=\"tvh-body\" is a bit small"). It was 11/10/10px against the condensed
    head's 15px title; 13/12/12 keeps the hierarchy while making the steps legible
    at a glance, and the line heights give the numbered list room to breathe. */
-.advice-full-card .af-body { flex: 1; min-width: 0; }
-.advice-full-card .af-title {
+.tvh-card .tvh-body { flex: 1; min-width: 0; }
+.tvh-card .tvh-title {
   font-size: 13px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
   font-family: Sora, sans-serif;
   margin-bottom: 3px;
 }
-.advice-full-card .af-summary {
+.tvh-card .tvh-summary {
   font-size: 12px;
   color: var(--text-secondary, #94a3b8);
   line-height: 1.45;
   margin-bottom: 7px;
 }
-.advice-full-card .af-steps {
+.tvh-card .tvh-steps {
   font-size: 12px;
   color: var(--text-muted, #64748b);
   line-height: 1.55;
   margin: 0;
   padding-left: 18px;
 }
-.advice-full-card .af-priority {
+.tvh-card .tvh-priority {
   border-radius: 3px;
   padding: 2px 6px;
   font-size: 10px;
@@ -167,11 +167,11 @@
   background: rgba(124, 156, 255, 0.15);
   color: var(--accent, #7c9cff);
 }
-.advice-full-card .af-priority.urgent {
+.tvh-card .tvh-priority.urgent {
   background: rgba(231, 76, 60, 0.15);
   color: var(--critical, #e74c3c);
 }
-.advice-full-card .af-escalate {
+.tvh-card .tvh-escalate {
   margin-top: 7px;
   font-size: 11px;
   line-height: 1.45;
@@ -182,7 +182,7 @@
 /* ONE header per section, drawn by `_renderSections`: 🚨 Emergency over the
    escalation cards and 💡 Tips over the tip list (the tips used to run straight
    on from the emergency block with nothing naming them). */
-.af-section-title {
+.tvh-section-title {
   font-size: 11px;
   font-weight: 700;
   color: var(--critical, #e74c3c);
@@ -190,28 +190,28 @@
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
-.af-section-title--tips {
+.tvh-section-title--tips {
   color: var(--text-secondary, #94a3b8);
   margin-top: 18px;
 }
-.af-empty {
+.tvh-empty {
   padding: 20px;
   text-align: center;
   color: var(--text-secondary, #94a3b8);
   font-size: 12px;
 }
-.af-empty[hidden] { display: none; }
+.tvh-empty[hidden] { display: none; }
 
 /* ── SOS ──────────────────────────────────────────────────────────────── */
-/* Two hosts, ONE action (and one `data-advice-sos` hook): the condensed view's
+/* Two hosts, ONE action (and one `data-tvh-sos` hook): the condensed view's
    full-width bar, and the full view's PINNED hero button — outside the filtered
    list, so the safety action survives every category/search state. */
-.advice-full-sos {
+.tvh-sos {
   border-top: 1px solid var(--critical, #e74c3c);
   padding-top: 10px;
   margin-top: 14px;
 }
-.af-sos-btn {
+.tvh-sos-btn {
   width: 100%;
   min-height: 44px;
   margin: 0;
@@ -225,8 +225,8 @@
   background: rgba(231, 76, 60, 0.1);
   cursor: pointer;
 }
-.af-sos-btn:hover { background: rgba(231, 76, 60, 0.18); }
-.af-sos-btn:focus-visible {
+.tvh-sos-btn:hover { background: rgba(231, 76, 60, 0.18); }
+.tvh-sos-btn:focus-visible {
   outline: 2px solid var(--critical, #e74c3c);
   outline-offset: 2px;
 }
@@ -236,17 +236,17 @@
  * ═══════════════════════════════════════════════════════════════════════════
 
 /* Explicit re-assertion of the full view's display (see the header note). */
-.rail-sheet-wrapper.fullscreen .sheet-full-only.advice-full { display: block; }
+.rail-sheet-wrapper.fullscreen .sheet-full-only.tvh-full { display: block; }
 
-.advice-full { box-sizing: border-box; }
+.tvh-full { box-sizing: border-box; }
 
 /* ── Hero banner ──────────────────────────────────────────────────────── */
 /* Carries the shared `.panel-hero-tinted` contract; the amber tint is the
    panel's own (💡 advice/tips) — Trip Advice is not a catalogue plugin, so
-   fixtures/plugin-surfaces.json5 declares no tint for it. The `af-hero-stats`
-   / `af-hero-actions` class names are deliberate: the shared primitive styles
+   fixtures/plugin-surfaces.json5 declares no tint for it. The `tvh-hero-stats`
+   / `tvh-hero-actions` class names are deliberate: the shared primitive styles
    `[class*="hero-stats"]` and `[class*="hero-actions"]`. */
-.af-hero {
+.tvh-hero {
   display: flex;
   align-items: center;
   /* Wraps rather than squeezing the pinned SOS button on a narrow rail sheet. */
@@ -256,8 +256,8 @@
   border-radius: 14px;
   margin-bottom: 14px;
 }
-.af-hero-ico { flex-shrink: 0; }
-.af-hero-ico-img {
+.tvh-hero-ico { flex-shrink: 0; }
+.tvh-hero-ico-img {
   display: block;
   width: 34px;
   height: 34px;
@@ -265,24 +265,24 @@
 /* window.__renderPanelIcon (the canonical shell seam) returns its own
    `.panel-icon-img` (26px). The hero draws it larger, so size the seam's own
    class inside the hero rather than rewriting the returned markup. */
-.af-hero-ico .panel-icon-img {
+.tvh-hero-ico .panel-icon-img {
   display: block;
   width: 34px;
   height: 34px;
 }
-.af-hero-body { flex: 1; min-width: 0; }
-.af-hero-title {
+.tvh-hero-body { flex: 1; min-width: 0; }
+.tvh-hero-title {
   font-family: Sora, sans-serif;
   font-size: 17px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
 }
-.af-hero-sub {
+.tvh-hero-sub {
   font-size: 10px;
   color: var(--text-secondary, #94a3b8);
   margin-top: 2px;
 }
-.af-hero-stats {
+.tvh-hero-stats {
   font-size: 11px;
   margin-top: 8px;
 }
@@ -290,7 +290,7 @@
    (.panel-hero-tinted styles the shared `[class*="hero-actions"]` row; the
    flex rules are repeated here so the button keeps its place even in a host
    that loads this sheet without the shared primitives). */
-.af-hero-actions {
+.tvh-hero-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -298,7 +298,7 @@
   flex-shrink: 0;
   margin-left: auto;
 }
-.af-hero-actions .af-sos-btn {
+.tvh-hero-actions .tvh-sos-btn {
   width: auto;
   min-height: 40px;
   padding: 8px 14px;
@@ -306,25 +306,25 @@
   white-space: nowrap;
 }
 @media (pointer: coarse) {
-  .af-hero-actions .af-sos-btn { min-height: 44px; }
+  .tvh-hero-actions .tvh-sos-btn { min-height: 44px; }
 }
-.af-hero-stat {
+.tvh-hero-stat {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
-.af-hero-sep {
+.tvh-hero-sep {
   opacity: 0.45;
   margin: 0 2px;
 }
 
 /* ── Filter bar ───────────────────────────────────────────────────────── */
-.af-filter-bar {
+.tvh-filter-bar {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
-.af-search-wrap {
+.tvh-search-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -334,17 +334,17 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
 }
-.af-search-wrap:focus-within {
+.tvh-search-wrap:focus-within {
   border-color: var(--accent, #7c9cff);
 }
-.af-search-ico {
+.tvh-search-ico {
   font-size: 12px;
   opacity: 0.7;
   flex-shrink: 0;
 }
 /* Form-control reset comes from _preamble.css (the ONE owner of the margin
    zero); only the panel's own look is declared here. */
-.af-search {
+.tvh-search {
   flex: 1;
   min-width: 0;
   width: auto;
@@ -355,9 +355,9 @@
   font-size: 11px;
   padding: 8px 0;
 }
-.af-search:focus { outline: none; }
-.af-search::placeholder { color: var(--text-tertiary, #64748b); }
-.af-search-clear {
+.tvh-search:focus { outline: none; }
+.tvh-search::placeholder { color: var(--text-tertiary, #64748b); }
+.tvh-search-clear {
   flex-shrink: 0;
   width: 24px;
   min-width: 0;
@@ -372,13 +372,13 @@
   line-height: 1;
   cursor: pointer;
 }
-.af-search-clear[hidden] { display: none; }
-.af-search-clear:hover { color: var(--text-primary, #f8fafc); }
-.af-search-clear:focus-visible {
+.tvh-search-clear[hidden] { display: none; }
+.tvh-search-clear:hover { color: var(--text-primary, #f8fafc); }
+.tvh-search-clear:focus-visible {
   outline: 2px solid var(--accent, #7c9cff);
   outline-offset: 1px;
 }
 @media (pointer: coarse) {
-  .af-search-wrap { min-height: 44px; }
-  .af-search-clear { width: 34px; height: 34px; }
+  .tvh-search-wrap { min-height: 44px; }
+  .tvh-search-clear { width: 34px; height: 34px; }
 }

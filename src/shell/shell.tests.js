@@ -589,7 +589,7 @@ async function runTests() {
   // Closet opens as the full rail sheet. The cause was structural, not visual:
   // globalShowPanel mounts a panel in the sheet when it carries `_isBridge`
   // (the WidgetRegistry FullWidget bridge, and BriefingPanel) and otherwise
-  // renders getContent() into the shared modal. AdvicePanel had no `_isBridge`,
+  // renders getContent() into the shared modal. TravelHelperPanel had no `_isBridge`,
   // so it took the modal path.
   //
   // This group pins BOTH halves of the routing decision, because the bug was
@@ -598,8 +598,8 @@ async function runTests() {
   // still take the modal and keep its derived title.
   //
   // The panel-side half of the contract (`_isBridge` actually set on the
-  // shipped AdvicePanel, and its sheet-head label) is asserted in
-  // src/panels/AdvicePanel.tests.js, which loads the real panel module — a stub
+  // shipped TravelHelperPanel, and its sheet-head label) is asserted in
+  // src/panels/TravelHelperPanel.tests.js, which loads the real panel module — a stub
   // registered here could never catch the flag going missing.
   await tester.group('globalShowPanel: `_isBridge` panel opens the rail sheet, plain panel keeps the modal', (t) => {
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
@@ -613,11 +613,11 @@ async function runTests() {
     const sheetMounts = [];
     sb.window.globalRightInspector.mountPanel = function (id) { sheetMounts.push(id); return true; };
     // registerPanel requires mount(); getContent() is the modal-path hook.
-    sb.window.globalRightInspector.registerPanel('advice', {
-      id: 'advice',
+    sb.window.globalRightInspector.registerPanel('travelHelper', {
+      id: 'travelHelper',
       _isBridge: true,
       mount: function () { return true; },
-      getContent: function () { return '<div class="advice-full-wrap">body</div>'; },
+      getContent: function () { return '<div class="tvh-wrap">body</div>'; },
     });
     sb.window.globalRightInspector.registerPanel('celestial', {
       id: 'celestial',
@@ -625,8 +625,8 @@ async function runTests() {
       getContent: function () { return '<div class="celestial-body">body</div>'; },
     });
 
-    sb.window.globalShowPanel('advice');
-    t.assert(sheetMounts.indexOf('advice') !== -1,
+    sb.window.globalShowPanel('travelHelper');
+    t.assert(sheetMounts.indexOf('travelHelper') !== -1,
       `a _isBridge panel mounts in the rail sheet (mountPanel calls: ${JSON.stringify(sheetMounts)})`);
     t.assert(captured.length === 0,
       `a _isBridge panel does NOT open the shared-modal card (got ${captured.length})`);
@@ -3569,7 +3569,7 @@ async function runTests() {
       'journal',
       'pitch',
       'map',
-      'advice',
+      'travelHelper',
       'preferences',                 // pinned footer
     ];
     const renderedDeployedIds = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
@@ -4534,7 +4534,7 @@ async function runTests() {
     // Order is DEPLOYED_TABS order (the middle list) + the pinned footer.
     const expectedDeployedTabIds = [
       'briefing', 'gear-checklist', 'hydration-and-nutrition', 'active', 'journal',
-      'pitch', 'map', 'advice', 'summary', 'preferences',
+      'pitch', 'map', 'travelHelper', 'summary', 'preferences',
     ];
     t.assert(Array.isArray(deployedTabs) && deployedTabs.length === expectedDeployedTabIds.length,
       `buildDeployedTabs returns the ${expectedDeployedTabIds.length} Active Trip sidebar tabs `
