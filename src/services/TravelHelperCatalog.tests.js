@@ -352,8 +352,43 @@ function tipsCtx(opts) {
     t.assert(cat.helperActivityMatches(['paraglide'], 'paragliding') === true,
       'a word the table does not know still matches by literal substring');
     const hikeRecords = items.filter((r) => (r.applies && r.applies.activity || []).indexOf('hike') >= 0);
-    t.assert(hikeRecords.length > 0 && hikeRecords.every((r) => cat.helperAdviceApplies(r, { activity: 'hiking 🏔️' })),
+    // A context that satisfies EVERY declared predicate, so this probe measures
+    // the activity matcher alone. Passing only `activity` used to be enough when
+    // every activity record was unconditional; the activity tranches now also
+    // gate on rain / cold / days, and a probe that ignored those was failing on
+    // the OTHER predicate rather than on the activity one.
+    const SATISFYING = {
+      activity: 'hiking 🏔️', rain: true, storm: true, overnight: true,
+      dogComing: true, phase: 'active', days: 5, durationDays: 5,
+      cold: 0, heat: 30, wind: { min: 0 }
+    };
+    t.assert(hikeRecords.length > 0 && hikeRecords.every((r) => cat.helperAdviceApplies(r, SATISFYING)),
       'every hike record fires for a hiking trip (' + hikeRecords.length + ')');
+    // And the negative half: the same records must stay out of a cycling trip.
+    const bikeAway = Object.assign({}, SATISFYING, { activity: 'Cycling 🚵' });
+    t.assert(hikeRecords.every((r) => cat.helperAdviceApplies(r, bikeAway) === false),
+      'and none of them fires for a cycling trip');
+    const runRecords = items.filter((r) => (r.applies && r.applies.activity || []).indexOf('run') >= 0);
+    t.assert(runRecords.length > 0 && runRecords.every((r) => cat.helperAdviceApplies(r, Object.assign({}, SATISFYING, { activity: 'Running \u{1F3C3}' }))),
+      'every run record fires for a running trip (' + runRecords.length + ')');
+    const runOnly = items.filter((r) => {
+      const a = (r.applies && r.applies.activity) || [];
+      return a.indexOf('run') >= 0 && a.indexOf('hike') < 0;
+    });
+    t.assert(runOnly.length > 0 && runOnly.every((r) => cat.helperAdviceApplies(r, SATISFYING) === false),
+      'and a run-ONLY record does not fire for a hiking trip — the stems are separate declarations');
+    t.assert(runOnly.every((r) => cat.helperAdviceApplies(r, Object.assign({}, SATISFYING, { activity: 'Running \u{1F3C3}' }))),
+      'while every one of them does fire for a running trip');
+    const bothStems = items.filter((r) => {
+      const a = (r.applies && r.applies.activity) || [];
+      return a.indexOf('run') >= 0 && a.indexOf('hike') >= 0;
+    });
+    t.assert(bothStems.length > 0 && bothStems.every((r) => cat.helperAdviceApplies(r, SATISFYING)
+      && cat.helperAdviceApplies(r, Object.assign({}, SATISFYING, { activity: 'Running \u{1F3C3}' }))),
+      'and a record declaring BOTH stems fires for both trips (' + bothStems.length + ')');
+    const walkRecords = items.filter((r) => (r.applies && r.applies.activity || []).indexOf('walk') >= 0);
+    t.assert(walkRecords.length > 0 && walkRecords.every((r) => cat.helperAdviceApplies(r, Object.assign({}, SATISFYING, { activity: 'Walking \u{1F6B6}' }))),
+      'every walk record fires for a walking trip (' + walkRecords.length + ')');
 
     // The catalogue is offline by construction, declared ONCE.
     t.assert(cat.offline === true, 'the catalogue declares itself offline (spec §6.1)');
