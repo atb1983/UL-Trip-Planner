@@ -1859,12 +1859,212 @@ function helperAdvicePasses(advice, filters) {
   return true;
 }
 
+// ── Triage assistant: symptom → record (spec §15.4) ─────────────────────────
+//
+// The filter row answers "show me everything about cold" — which needs the
+// reader to already know the word. The triage tree answers the case that comes
+// BEFORE that: something is wrong, and the reader is panicking, hurt, or simply
+// does not know whether a swollen ankle is `injury`, `gear` or `general`.
+//
+// It is a POINTER TABLE, not advice. A leaf is an ordered list of record ids —
+// most urgent first — and every label is an i18n key the panel resolves
+// (`travelHelper.triage.*`). So the tree can never duplicate a step, cannot go
+// half-translated, cannot contradict the catalogue's own urgency data, and adds
+// no prose: the record the tree points at IS the answer, with its steps in its
+// own { en, es }.
+//
+// Narrow on purpose: eight locations, two to five symptoms each. Every extra
+// branch is one more place a frightened reader drops out, and a symptom that
+// cannot be named in three words is a symptom nobody clicks.
+var HELPER_TRIAGE = [
+  {
+    id: 'head',
+    emoji: '\uD83E\uDDE0',
+    symptoms: [
+      {
+        id: 'bleeding',
+        // Severity changes WHICH record leads — the SOS chain first when the
+        // bleeding is heavy, the field wound when it is a trickle — but never
+        // WHETHER the advice exists. Both answers are the cut record.
+        severity: ['trickle', 'heavy'],
+        records: ['advice-injury-cut'],
+        bySeverity: {
+          trickle: ['advice-injury-cut'],
+          heavy: ['advice-emergency-sos', 'advice-injury-cut']
+        }
+      },
+      {
+        id: 'headache',
+        records: ['advice-heat-exhaustion', 'advice-cold-hypothermia', 'advice-hydration-shortage']
+      },
+      {
+        id: 'confused',
+        records: ['advice-heat-exhaustion', 'advice-heat-shade-rest', 'advice-hydration-shortage']
+      }
+    ]
+  },
+  {
+    id: 'torso',
+    emoji: '\u2764\uFE0F',
+    symptoms: [
+      { id: 'chestPain', records: ['advice-emergency-sos'] },
+      { id: 'nausea', records: ['advice-heat-exhaustion', 'advice-hydration-shortage'] },
+      { id: 'stomach', records: ['advice-hydration-contaminated', 'advice-hydration-shortage'] }
+    ]
+  },
+  {
+    id: 'limbs',
+    emoji: '\uD83E\uDDB5',
+    symptoms: [
+      { id: 'sprain', records: ['advice-injury-sprain-ankle'] },
+      {
+        id: 'cantWalk',
+        records: ['advice-emergency-sos', 'advice-injury-sprain-ankle', 'advice-emergency-unplanned-overnight']
+      },
+      { id: 'cut', records: ['advice-injury-cut'] },
+      { id: 'bite', records: ['advice-animal-snake-bite'] }
+    ]
+  },
+  {
+    id: 'feet',
+    emoji: '\uD83D\uDC23',
+    symptoms: [
+      { id: 'blister', records: ['advice-injury-blister', 'closet-clothing-socks-1'] },
+      { id: 'rub', records: ['advice-injury-blister', 'closet-clothing-bottoms-2'] },
+      { id: 'wetFeet', records: ['closet-clothing-socks-1', 'advice-cold-hypothermia'] }
+    ]
+  },
+  {
+    id: 'dog',
+    emoji: '\uD83D\uDC15',
+    symptoms: [
+      { id: 'vomit', records: ['advice-animal-dog-vomit'] },
+      { id: 'wound', records: ['advice-animal-dog-snake'] },
+      { id: 'lame', records: ['advice-animal-dog-paw'] },
+      // Dog leaves point at DOG records only. A human-navigability fallback
+      // here would answer "my dog is separated" on a trip with no dog, and the
+      // panel would then offer a "Dog" question it cannot really answer.
+      { id: 'separated', records: ['advice-animal-dog-separated'] },
+      { id: 'hot', records: ['advice-animal-dog-heat'] }
+    ]
+  },
+  {
+    id: 'camp',
+    emoji: '\u26FA',
+    symptoms: [
+      { id: 'leak', records: ['advice-rain-tent-leakage', 'advice-gear-tent-sleep-leak', 'advice-rain'] },
+      { id: 'pole', records: ['advice-gear-tent-pole', 'advice-wind-guyline'] },
+      { id: 'wind', records: ['advice-wind-shelter', 'advice-wind-guyline', 'advice-storm-lightning'] },
+      { id: 'noShelter', records: ['advice-storm-shelter', 'advice-wind-shelter', 'advice-emergency-unplanned-overnight'] }
+    ]
+  },
+  {
+    id: 'nav',
+    emoji: '\uD83E\uDDED',
+    symptoms: [
+      { id: 'lost', records: ['advice-navigation-lost', 'advice-navigation-wrong-turn'] },
+      { id: 'gps', records: ['advice-navigation-gps-dead', 'advice-navigation-lost'] },
+      { id: 'whiteout', records: ['advice-navigation-lost', 'advice-wind-ridges', 'advice-navigation-overgrown'] },
+      { id: 'atNight', records: ['advice-emergency-lost-at-night', 'advice-night-headlamp'] }
+    ]
+  },
+  {
+    id: 'water',
+    emoji: '\uD83D\uDCA7',
+    symptoms: [
+      { id: 'runningOut', records: ['advice-hydration-shortage', 'advice-heat-extra-water', 'advice-hydration-finding-water'] },
+      { id: 'suspect', records: ['advice-hydration-contaminated', 'advice-gear-filter-clog'] },
+      { id: 'filter', records: ['advice-gear-filter-clog', 'advice-hydration-contaminated', 'advice-hydration-finding-water'] }
+    ]
+  }
+];
+
+/** The triage location node, or null for an id the tree does not carry. */
+function triageLocation(locationId) {
+  if (!locationId) return null;
+  for (var i = 0; i < HELPER_TRIAGE.length; i++) {
+    if (HELPER_TRIAGE[i].id === locationId) return HELPER_TRIAGE[i];
+  }
+  return null;
+}
+
+/** The symptom node inside a location, or null. Fail closed: a symptom id that
+ *  belongs to another location resolves to nothing rather than to that
+ *  location's first symptom. */
+function triageSymptom(locationId, symptomId) {
+  var loc = triageLocation(locationId);
+  if (!loc || !symptomId) return null;
+  var symptoms = loc.symptoms || [];
+  for (var i = 0; i < symptoms.length; i++) {
+    if (symptoms[i].id === symptomId) return symptoms[i];
+  }
+  return null;
+}
+
+/** The ORDERED record ids one leaf points at, or `[]` for a path the tree does
+ *  not resolve. Severity picks the ORDER (which record leads), never the
+ *  existence of the advice — a leaf with a `bySeverity` map keeps its plain
+ *  `records` as the answer for a path that named no severity. */
+function triageLeafIds(locationId, symptomId, severityId) {
+  var sym = triageSymptom(locationId, symptomId);
+  if (!sym) return [];
+  var ids = sym.records || [];
+  if (severityId && sym.bySeverity && sym.bySeverity[severityId]) ids = sym.bySeverity[severityId];
+  return ids.slice();
+}
+
+/** The records of a leaf THIS TRIP can actually offer, in leaf order.
+ *
+ *  A pointer that names a record the trip's own conditions excluded is not an
+ *  error: the answer to "my dog is limping" on a trip with no dog is honestly
+ *  "no advice for this trip", which the caller renders as such. The returned
+ *  list is therefore a SUBSET of the leaf, never a substitute — the caller
+ *  decides what an empty result means. */
+function triageMatch(records, path) {
+  path = path || {};
+  var ids = triageLeafIds(path.location, path.symptom, path.severity);
+  var byId = {};
+  var list = records || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].id) byId[list[i].id] = list[i];
+  }
+  var out = [];
+  for (var j = 0; j < ids.length; j++) {
+    if (byId[ids[j]]) out.push(byId[ids[j]]);
+  }
+  return out;
+}
+
+/** Can this location be answered at all by the records on offer? The panel hides
+ *  a location nothing can answer (no dog on this trip → no "Dog" question), so
+ *  the first question never offers a dead end. */
+function triageLocationAnswers(records, locationId) {
+  var loc = triageLocation(locationId);
+  if (!loc) return false;
+  var symptoms = loc.symptoms || [];
+  for (var i = 0; i < symptoms.length; i++) {
+    var sym = symptoms[i];
+    if (triageMatch(records, { location: locationId, symptom: sym.id }).length) return true;
+    var sevs = sym.severity || [];
+    for (var s = 0; s < sevs.length; s++) {
+      if (triageMatch(records, { location: locationId, symptom: sym.id, severity: sevs[s] }).length) return true;
+    }
+  }
+  return false;
+}
+
 if (typeof window !== 'undefined') {
   window.TravelHelperCatalog = {
     offline: CATALOGUE_OFFLINE,
     HELPER_APPLIES_KEYS: HELPER_APPLIES_KEYS,
     helperActivityMatches: helperActivityMatches,
     HELPER_ISSUES: HELPER_ISSUES,
+    HELPER_TRIAGE: HELPER_TRIAGE,
+    triageLocation: triageLocation,
+    triageSymptom: triageSymptom,
+    triageLeafIds: triageLeafIds,
+    triageMatch: triageMatch,
+    triageLocationAnswers: triageLocationAnswers,
     HELPER_TAGS: HELPER_TAGS,
     helperAdviceMatchesIssue: helperAdviceMatchesIssue,
     helperAdviceIsUrgent: helperAdviceIsUrgent,
@@ -1881,6 +2081,7 @@ export {
   helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip,
   CATALOGUE_OFFLINE, HELPER_CATEGORIES, HELPER_ITEMS, HELPER_APPLIES_KEYS,
   HELPER_ISSUES, HELPER_TAGS, helperAdviceMatchesIssue, helperAdviceIsUrgent, helperAdvicePasses,
+  HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageLocationAnswers,
   helperActivityMatches, ACTIVITY_ALIASES
 };
 

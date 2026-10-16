@@ -97,7 +97,13 @@ function buildPanel(opts) {
   const document = {
     // The Open Full CTA resolves the sheet wrapper to expand; a host without
     // one (the shared modal) simply gets null and the CTA is inert.
-    querySelector: (sel) => (sel === '.rail-sheet-wrapper' ? (opts.wrapper || null) : null),
+    // `.tvh-wrap` is the rendered panel body: the triage flow reads it to
+    // enter and to leave (group 19).
+    querySelector: (sel) => {
+      if (sel === '.rail-sheet-wrapper') return opts.wrapper || null;
+      if (sel === '.tvh-wrap') return opts.body || null;
+      return null;
+    },
     querySelectorAll: () => [],
     addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }
   };
@@ -121,6 +127,10 @@ function fakeNode(className, attrs, kids) {
     className,
     parentNode: null,
     hidden: false,
+    // Every element has one, and the panel checks for it (`'innerHTML' in el`)
+    // before it writes: a mock without the property is not a stricter mock, it
+    // is a different element.
+    innerHTML: '',
     style: {},
     attrs: a,
     classList: {
@@ -142,6 +152,9 @@ function fakeNode(className, attrs, kids) {
       // The condensed digest's list container — the node the filter re-renders
       // instead of toggling classes (group 14).
       if (sel === '.tvh-digest-list') return children.digest || null;
+      // The triage view's own container — the node each answer repaints in place
+      // (group 19).
+      if (sel === '.tvh-triage') return children.triage || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -155,6 +168,9 @@ function fakeNode(className, attrs, kids) {
       return [];
     }
   };
+  // A real <button> has one; the panel calls focus() after each triage repaint so
+  // the next question is announced and the keyboard is not dropped.
+  node.focus = () => { node.focused = true; };
   return node;
 }
 
@@ -1756,6 +1772,246 @@ function dictTranslator(dict, locale) {
       'no chip row and no urgency toggle without the vocabulary (an empty row over an empty list explains nothing)');
     tester.assert(html.indexOf('tvh-category') >= 0,
       'the category pills are still there \u2014 the panel keeps its own chrome');
+  }
+
+  // ── 19. The triage assistant: something is wrong, and you cannot name it ──
+  // The filters answer "show me everything about cold", which presumes the
+  // reader already has the word. This flow answers the case that comes first
+  // when something is wrong: WHERE → WHAT → HOW BAD → the record, with its
+  // FIRST step marked. The tree is the CATALOGUE's (a pointer table — the panel
+  // ships no advice text), so these assertions drive the real tree through the
+  // real resolvers and fake only the trip's weather.
+  console.log('\ntriage: the hero asks, the tree answers, SOS stays on every step');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const catSandbox = { window: {}, console: { log() {}, warn() {}, error() {} } };
+    vm.createContext(catSandbox);
+    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
+    const realCat = catSandbox.window.TravelHelperCatalog;
+    tester.assert(!!realCat && Array.isArray(realCat.HELPER_TRIAGE),
+      'precondition: the real catalogue publishes the triage tree');
+
+    // Real ids the tree already points at, so a leaf that stops resolving fails
+    // HERE rather than reading as "this trip has no advice".
+    const CUT = {
+      id: 'advice-injury-cut', category: 'injury', priority: 40,
+      title: { en: 'CUT_TITLE', es: 'CUT_TITLE' }, summary: { en: 'CUT_SUMMARY', es: 'CUT_SUMMARY' },
+      steps: [{ en: 'CUT_STEP_ONE', es: 'CUT_STEP_ONE' }, { en: 'CUT_STEP_TWO', es: 'CUT_STEP_TWO' }],
+      tags: ['cut', 'bleeding'], covers: ['Essentials>First Aid'],
+      escalate: { sos: true, note: { en: '', es: '' } }
+    };
+    const SOS_REC = {
+      id: 'advice-emergency-sos', category: 'emergency', priority: 1,
+      title: { en: 'SOS_TITLE', es: 'SOS_TITLE' }, summary: { en: 'SOS_SUMMARY', es: 'SOS_SUMMARY' },
+      steps: [{ en: 'SOS_STEP_ONE', es: 'SOS_STEP_ONE' }],
+      tags: ['gps'], covers: ['Essentials>Mobile'],
+      escalate: { sos: true, note: { en: '', es: '' } }
+    };
+    const DOG_VOMIT = {
+      id: 'advice-animal-dog-vomit', category: 'animal', priority: 20,
+      title: { en: 'DOG_TITLE', es: 'DOG_TITLE' }, summary: { en: 'DOG_SUMMARY', es: 'DOG_SUMMARY' },
+      steps: [{ en: 'DOG_STEP_ONE', es: 'DOG_STEP_ONE' }],
+      tags: ['dog'], covers: ['Companion>Dog Gear'],
+      escalate: { sos: true, note: { en: '', es: '' } }
+    };
+    // Two more of the trip's records, so the WATER and FEET branches have
+    // something to answer with — the panel hides a location this trip cannot
+    // answer, and a fixture that answered only wounds would hide most of them.
+    const SHORTAGE = {
+      id: 'advice-hydration-shortage', category: 'hydration', priority: 35,
+      title: { en: 'WATER_TITLE', es: 'WATER_TITLE' }, summary: { en: 'WATER_SUMMARY', es: 'WATER_SUMMARY' },
+      steps: [{ en: 'WATER_STEP_ONE', es: 'WATER_STEP_ONE' }],
+      tags: ['water', 'hydration', 'bottle'], covers: ['Cook & Hydration>Hydration'],
+      escalate: { sos: true, note: { en: '', es: '' } }
+    };
+    const CHAFING = {
+      id: 'closet-clothing-bottoms-2', category: 'injury', priority: 60,
+      title: { en: 'FEET_TITLE', es: 'FEET_TITLE' }, summary: { en: 'FEET_SUMMARY', es: 'FEET_SUMMARY' },
+      steps: [{ en: 'FEET_STEP_ONE', es: 'FEET_STEP_ONE' }],
+      tags: ['cut', 'blister'], covers: ['Clothing>Bottoms'],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const catalogOver = (tips, emergency, dogComing) => Object.assign({}, realCat, {
+      resolveHelperContext: () => ({ hasTrip: true, phase: 'active', dogComing: dogComing }),
+      pickHelperAdviceForTrip: () => ({ tips: tips, emergency: emergency })
+    });
+    const noDog = catalogOver([CUT, SHORTAGE, CHAFING], [SOS_REC], false);
+    const withDog = catalogOver([CUT, SHORTAGE, CHAFING, DOG_VOMIT], [SOS_REC], true);
+
+    const panelHtml = (catalog) =>
+      buildPanel({ catalog: catalog, storage: { td_locale: 'en' }, sharedT: tr }).win.TravelHelperPanel.getContent({});
+
+    /** A rendered panel body plus the triage view inside it, and a `press` that
+     *  dispatches the panel's OWN delegated listener at a control with the given
+     *  hook — the same path a click takes in the app. */
+    function triageHost(catalog) {
+      const body = fakeNode('tvh-wrap', {}, {});
+      const view = fakeNode('tvh-view tvh-triage', {}, {});
+      // The delegated handler walks UP from the click target to `.tvh-wrap`, so
+      // the view has to hang off the body for a press to find its root.
+      view.parentNode = body;
+      body.querySelector = (sel) => (sel === '.tvh-triage' ? view : null);
+      body.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [view] : []);
+      const built = buildPanel({ catalog: catalog, storage: { td_locale: 'en' }, sharedT: tr, body: body });
+      const fire = (built.listeners.click || [])[0];
+      const press = (attrs) => {
+        const btn = fakeNode('tvh-triage-opt', attrs, {});
+        btn.parentNode = view;
+        fire({ target: btn });
+        return view.innerHTML;
+      };
+      const start = () => {
+        press({ 'data-tvh-triage-start': '1' });
+        // Entering REPLACES the body, so a browser re-creates the subtree: model
+        // that by handing the markup to the view node the next press resolves.
+        view.innerHTML = body.innerHTML;
+        return view.innerHTML;
+      };
+      return { body: body, view: view, fire: fire, press: press, start: start, win: built.win };
+    }
+
+    // ── the entry point ──
+    const listHtml = panelHtml(noDog);
+    tester.assert(listHtml.indexOf('data-tvh-triage-start') >= 0,
+      'the hero carries the triage entry point, beside the pinned SOS button');
+    tester.assert(listHtml.indexOf('>' + dict.en['travelHelper.panel.triageStart'] + '<') >= 0,
+      'and its visible label is the dictionary\u2019s ("' + dict.en['travelHelper.panel.triageStart'] + '")');
+    tester.assert(listHtml.indexOf('tvh-sos-btn--hero') >= 0 && listHtml.indexOf('data-tvh-sos') >= 0,
+      'the SOS action is still pinned in that same row');
+    tester.assert(listHtml.indexOf('tvh-triage-opt') < 0 && listHtml.indexOf('tvh-triage-q') < 0,
+      'nothing triage-shaped leaks into the list view \u2014 no question before it is asked');
+
+    // ── walking the flow ──
+    const host = triageHost(noDog);
+    host.start();
+    const step1 = host.view.innerHTML;
+    tester.assert(step1.indexOf('tvh-triage-q') >= 0 && step1.indexOf(dict.en['travelHelper.triage.askLocation']) >= 0,
+      'step 1 asks where the problem is');
+    tester.assert(step1.indexOf('data-tvh-triage-loc="head"') >= 0 && step1.indexOf('data-tvh-triage-loc="water"') >= 0,
+      'the locations this trip can answer are offered');
+    tester.assert(step1.indexOf('data-tvh-triage-loc="dog"') < 0,
+      'and a location nothing on this trip can answer (no dog here) is NOT offered');
+    tester.assert(step1.indexOf('data-tvh-sos') >= 0,
+      'the SOS action is on step 1 too \u2014 the hero that carries it is replaced');
+    tester.assert(host.view.focused === true,
+      'focus moves to the view, so the next question is announced and the keyboard is not dropped');
+
+    const step2 = host.press({ 'data-tvh-triage-loc': 'head' });
+    tester.assert(step2.indexOf(dict.en['travelHelper.triage.askSymptom']) >= 0 &&
+      step2.indexOf('data-tvh-triage-sym="bleeding"') >= 0,
+      'step 2 asks what is happening, with that location\u2019s symptoms');
+    tester.assert(step2.indexOf('data-tvh-triage-sym="blister"') < 0,
+      'and only THAT location\u2019s symptoms \u2014 no bleed-through from another branch');
+    tester.assert(step2.indexOf('data-tvh-triage-back') >= 0 && step2.indexOf('data-tvh-sos') >= 0,
+      'step 2 carries Back and SOS');
+
+    // Severity is asked only where it changes the answer: bleeding declares one,
+    // headache does not, so one path asks three questions and the other two.
+    const askSeverity = host.press({ 'data-tvh-triage-sym': 'bleeding' });
+    tester.assert(askSeverity.indexOf(dict.en['travelHelper.triage.askSeverity']) >= 0 &&
+      askSeverity.indexOf('data-tvh-triage-sev="heavy"') >= 0,
+      'a symptom that declares a severity asks how bad it is');
+    const straightToAnswer = host.press({ 'data-tvh-triage-sym': 'headache' });
+    tester.assert(straightToAnswer.indexOf('data-tvh-triage-sev') < 0,
+      'and one that does not skips straight to the answer');
+    tester.assert(straightToAnswer.indexOf(dict.en['travelHelper.triage.answer']) >= 0,
+      'which is the answer step itself');
+
+    // ── the answer ──
+    host.press({ 'data-tvh-triage-sym': 'bleeding' });
+    const trickled = host.press({ 'data-tvh-triage-sev': 'trickle' });
+    tester.assert(trickled.indexOf('data-tvh-id="advice-injury-cut"') >= 0,
+      'a trickle answers with the cut record');
+    tester.assert(trickled.indexOf('tvh-step--first') >= 0 &&
+      trickled.indexOf('CUT_STEP_ONE') > trickled.indexOf('tvh-step-badge') &&
+      trickled.indexOf(dict.en['travelHelper.triage.firstStep']) >= 0,
+      'and its FIRST step is the marked one \u2014 the reader asked what to do, so the first line is the answer');
+    tester.assert(trickled.indexOf('tvh-hidden') < 0 && trickled.indexOf('tvh-text-hidden') < 0 &&
+      trickled.indexOf('tvh-issue-hidden') < 0 && trickled.indexOf('tvh-urgent-hidden') < 0,
+      'the answer carries no hidden verdict: it is outside the four filters');
+    tester.assert(trickled.indexOf('tvh-card--triage') >= 0,
+      'and it is marked as a response, not as a row of the list');
+    tester.assert(trickled.indexOf('data-tvh-sos') >= 0, 'SOS is still on the answer step');
+
+    // ── Back is a pop, and the severity re-orders the answer ──
+    host.press({ 'data-tvh-triage-back': '1' });
+    tester.assert(host.view.innerHTML.indexOf('data-tvh-triage-sev') >= 0,
+      'Back from the answer returns to the severity question');
+    const heavy = host.press({ 'data-tvh-triage-sev': 'heavy' });
+    tester.assert(heavy.indexOf('data-tvh-id="advice-emergency-sos"') >= 0 &&
+      heavy.indexOf('data-tvh-id="advice-injury-cut"') > heavy.indexOf('data-tvh-id="advice-emergency-sos"'),
+      'heavy bleeding puts the SOS record first and the wound record after it');
+    host.press({ 'data-tvh-triage-back': '1' });
+    tester.assert(host.view.innerHTML.indexOf('data-tvh-triage-sev') >= 0,
+      'Back from the answer returns to the severity question');
+    host.press({ 'data-tvh-triage-back': '1' });
+    tester.assert(host.view.innerHTML.indexOf('data-tvh-triage-sym="bleeding"') >= 0,
+      'Back again returns to the symptoms');
+    host.press({ 'data-tvh-triage-back': '1' });
+    tester.assert(host.view.innerHTML.indexOf('data-tvh-triage-loc="head"') >= 0,
+      'and Back from the symptoms returns to the locations — the stack pops one answer at a time');
+    host.press({ 'data-tvh-triage-back': '1' });
+    tester.assert(host.view.innerHTML.indexOf('data-tvh-triage-back') < 0,
+      'and there is no Back left to press on the first question');
+
+    // ── Exit ──
+    host.press({ 'data-tvh-triage-exit': '1' });
+    const afterExit = host.body.innerHTML;
+    tester.assert(afterExit.indexOf('sheet-condensed') >= 0 && afterExit.indexOf('sheet-full-only') >= 0,
+      'leaving the flow brings BOTH list views back');
+    tester.assert(afterExit.indexOf('tvh-triage-opt') < 0, 'and the questions are gone');
+    tester.assert(afterExit.indexOf('data-tvh-sos') >= 0, 'with the pinned SOS action back in the hero');
+
+    // ── the honest empty: a leaf this trip cannot answer says so ──
+    const dogHost = triageHost(withDog);
+    dogHost.start();
+    dogHost.press({ 'data-tvh-triage-loc': 'dog' });
+    dogHost.press({ 'data-tvh-triage-sym': 'vomit' });
+    const answered = dogHost.view.innerHTML;
+    tester.assert(answered.indexOf('data-tvh-id="advice-animal-dog-vomit"') >= 0,
+      'the dog question answers with the dog record on a trip that carries it');
+    // `hot` maps to advice-animal-dog-heat, which needs a hot day: the leaf's
+    // records are all excluded here, so the flow must say so rather than invent.
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-loc': 'dog' });
+    dogHost.press({ 'data-tvh-triage-sym': 'hot' });
+    const noMatch = dogHost.view.innerHTML;
+    tester.assert(noMatch.indexOf('tvh-empty') >= 0 && noMatch.indexOf(dict.en['travelHelper.triage.noMatch']) >= 0,
+      'a symptom whose advice this trip does not carry says so, in the honest empty state');
+    tester.assert(noMatch.indexOf(dict.en['travelHelper.triage.noMatchHint']) >= 0,
+      'and names the next step instead of leaving a blank screen');
+    tester.assert(noMatch.indexOf('data-tvh-sos') >= 0, 'the SOS action is on that path too');
+
+    // ── no tree: no entry point, and nothing throws ──
+    let bareHtml = '';
+    let bareThrew = null;
+    try { bareHtml = panelHtml(null); } catch (e) { bareThrew = e; }
+    tester.assert(bareThrew === null, 'getContent() does not throw without the triage tree');
+    tester.assert(bareHtml.indexOf('data-tvh-triage-start') < 0 && bareHtml.indexOf('tvh-triage') < 0,
+      'and offers no entry point \u2014 a question flow with no questions explains nothing');
+
+    // ── i18n: the whole tree and the chrome, in both locales ──
+    const missing = [];
+    realCat.HELPER_TRIAGE.forEach((loc) => {
+      ['travelHelper.triage.loc.' + loc.id].forEach((key) => {
+        if (!dict.en[key] || !dict.es[key]) missing.push(key);
+      });
+      (loc.symptoms || []).forEach((sym) => {
+        ['travelHelper.triage.symptom.' + sym.id]
+          .concat((sym.severity || []).map((sev) => 'travelHelper.triage.severity.' + sev))
+          .forEach((key) => { if (!dict.en[key] || !dict.es[key]) missing.push(key); });
+      });
+    });
+    ['panel.triageStart', 'panel.triageStartHelp', 'panel.triageStartA11y', 'triage.lead', 'triage.askLocation', 'triage.askSymptom',
+      'triage.askSeverity', 'triage.back', 'triage.exit', 'triage.answer', 'triage.firstStep',
+      'triage.noMatch', 'triage.noMatchHint'].forEach((k) => {
+      const key = 'travelHelper.' + k;
+      if (!dict.en[key] || !dict.es[key]) missing.push(key);
+    });
+    tester.assert(missing.length === 0,
+      'every triage label has EN + ES entries (missing: ' + (missing.join(', ') || 'none') + ')');
   }
 
   const ok = tester.report();

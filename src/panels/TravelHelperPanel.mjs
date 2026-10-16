@@ -48,6 +48,21 @@
  * cards (a row that does not paint its selection reads as dead — the defect the
  * category pills already fixed once).
  *
+ * THE TRIAGE ASSISTANT (spec §15.4) is the fifth way in, and it is the only one
+ * that asks a question instead of filtering. The filters answer "show me
+ * everything about cold", which presumes the reader already has the word; the
+ * assistant answers the case that comes first when something is wrong and the
+ * reader cannot name the category: WHERE is the problem → WHAT is happening →
+ * HOW BAD (only where the answer changes) → the record, with its FIRST step
+ * marked. It is a POINTER TABLE in the catalogue (`HELPER_TRIAGE` +
+ * `triageMatch`): the tree holds record ids and nothing else, every label is an
+ * i18n key, and this file ships no advice text — so the flow cannot duplicate a
+ * step, cannot go half-translated and cannot contradict the record it lands on.
+ * Three rules keep it honest: a location nothing on THIS trip can answer is not
+ * offered; a leaf whose records the trip's own conditions excluded says so
+ * instead of inventing a sentence; and the pinned SOS button is on every step,
+ * because the hero that carries it is replaced while the flow is open.
+ *
  * The ISSUE CHIPS and the urgency toggle come from the CATALOGUE, not from a
  * list here: `HELPER_ISSUES` (id + emoji + tags) sits next to the records whose
  * tags it matches, and the panel resolves the label `travelHelper.issue.<id>`
@@ -454,8 +469,14 @@
    *  delegated filter reads them: a digest row that skipped them would be a row
    *  the pills could not talk about.
    *
+   *  `triage` is the third density, and it is the ONE context where the four
+   *  filters do not apply: a card answering "my ankle is swelling" is not a row
+   *  of the list, so a category pill left selected from earlier must not be able
+   *  to hide the answer. It also marks the FIRST step, because the reader asked
+   *  what to do and the first line is the answer.
+   *
    *  No escalation block at all — see the docblock (user decision 2026-10). */
-  function _renderAdviceCard(rec, group, activeCat, compact) {
+  function _renderAdviceCard(rec, group, activeCat, compact, triage) {
     var emoji = _emojiGlyph(rec.emoji);
     var title = _str(rec.title);
     var summary = _str(rec.summary);
@@ -475,7 +496,12 @@
     if (!compact && rec.steps && rec.steps.length) {
       stepsHtml = '<ol class="tvh-steps">';
       for (var i = 0; i < rec.steps.length; i++) {
-        stepsHtml += '<li>' + _esc(_str(rec.steps[i])) + '</li>';
+        stepsHtml += '<li' + (triage && i === 0 ? ' class="tvh-step--first"' : '') + '>' +
+          (triage && i === 0
+            ? '<span class="tvh-step-badge">' +
+              _esc(_t('travelHelper.triage.firstStep', 'Start here')) + '</span>'
+            : '') +
+          _esc(_str(rec.steps[i])) + '</li>';
       }
       stepsHtml += '</ol>';
     }
@@ -495,14 +521,18 @@
     // rendered with no kit module on the page, and there is nothing to add then.
     var actionHtml = rec.kit ? _kitActionHtml(rec) : '';
     var cardCat = rec.category || group || 'tips';
-    var textHidden = !_matchesQuery(rec);
+    // The triage answer is outside the filtered list (see the docblock): all four
+    // verdicts are forced to "visible" there, whatever the panel's state says.
+    var textHidden = !triage && !_matchesQuery(rec);
     // The issue chip and the urgency toggle are decided HERE, at render, from
     // the record itself — so the digest's repaint (which re-runs this builder)
     // is filtered by the same rule as the DOM toggle path below.
-    var issueHidden = !_recordMatchesIssue(rec);
-    var urgentHidden = _urgentOnly && !_recordIsUrgent(rec);
+    var issueHidden = !triage && !_recordMatchesIssue(rec);
+    var urgentHidden = !triage && _urgentOnly && !_recordIsUrgent(rec);
+    var catHidden = triage ? false : _cardHidden(activeCat, cardCat);
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
-      (_cardHidden(activeCat, cardCat) ? ' tvh-hidden' : '') +
+      (triage ? ' tvh-card--triage' : '') +
+      (catHidden ? ' tvh-hidden' : '') +
       (textHidden ? ' tvh-text-hidden' : '') +
       (issueHidden ? ' ' + _ISSUE_HIDDEN_CLASS : '') +
       (urgentHidden ? ' ' + _URGENT_HIDDEN_CLASS : '') + '"' +
@@ -690,6 +720,12 @@
   // never opens on a filter the user did not choose.
   var _activeIssue = '';
   var _urgentOnly = false;
+  // The TRIAGE assistant (spec §15.4). `null` = the panel is showing its list;
+  // an object = it is asking questions. The ids are the CATALOGUE's (`HELPER_TRIAGE`
+  // + `triageMatch`), never a copy of the tree: the panel renders questions and
+  // asks the catalogue which records answer them, so the tree cannot drift from
+  // the advice it points at.
+  var _triage = null;
   // The raw text the user typed (the value attribute is repainted from this on
   // every render) plus its normalised form, which is what the cards compare
   // against. Kept as state, not read back from the DOM: mount()/refresh()
@@ -945,14 +981,16 @@
   }
 
   /** The hero's action row, on the banner's right: the trip's First Aid Kit
-   *  (when the bridge composed one) and then the PINNED SOS action.
+   *  (when the bridge composed one), the triage assistant's entry point, and
+   *  then the PINNED SOS action.
    *
    *  The category pills can filter the emergency CARDS away, so the emergency
    *  ACTION cannot be one of them: the SOS button is in the hero, outside the
    *  filtered list, and stays on screen whatever the filter says. Same
    *  `data-tvh-sos` hook as the condensed bar's button — one delegated listener
    *  runs both. SOS stays LAST (rightmost) in the row, which is the position it
-   *  already owned: the kit is the quieter, amber action beside it.
+   *  already owned: the kit is the quieter, amber action beside it, and the
+   *  triage button ("I have a problem") sits between the two.
    *
    *  The kit is not "on screen in the digest" only — this row exists in the full
    *  sheet, and the condensed digest carries the kit card with its own button
@@ -961,6 +999,10 @@
     var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
     var html = '<div class="tvh-hero-actions">';
     if (kitCards.length) html += _kitHeroActionHtml(kitCards[0]);
+    // Drawn only when the catalogue publishes the TREE: same rule the issue chips
+    // follow. A button whose every question is missing is a dead control, and the
+    // hero is the one row that must not carry one.
+    if (_triageApi()) html += _triageHeroActionHtml();
     html += '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
         _esc(_sosLabel()) +
       '</button>';
@@ -1000,6 +1042,186 @@
     // never be duplicated or lost).
     html += '</div>';
     return html;
+  }
+
+  // ── The triage assistant (spec §15.4) ───────────────────────────────────
+  //
+  // The filter row answers "show me everything about cold", which needs the
+  // reader to already have the word. This answers the question BEFORE that one:
+  // something is wrong and the reader cannot name the category. The questions
+  // live here; the ANSWERS live in the catalogue as record ids
+  // (`HELPER_TRIAGE` / `triageMatch`), so this file ships no advice text and
+  // cannot contradict the record it points at.
+  //
+  // It renders ONE view that replaces both list views while it is open, rather
+  // than a third view beside them: a reader who has answered "my dog's limping"
+  // does not want the filtered list underneath, and the sheet's condensed/full
+  // switch has nothing to switch between. Both densities' chrome stays available
+  // through the SOS button and the exit control, which is what keeps the safety
+  // action reachable from every step of the flow.
+  function _triageApi() {
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    return (cat && Array.isArray(cat.HELPER_TRIAGE) && cat.triageMatch) ? cat : null;
+  }
+
+  /** Every record the triage answer may draw from: the trip's own list plus the
+   *  First Aid Kit card the bridge composed. Same pool `_getContextAndItems`
+   *  already built, so a leaf cannot answer with something the panel does not
+   *  otherwise show. */
+  function _triageRecords(data) {
+    var out = [];
+    var lists = [(data && data.tips) || [], (data && data.emergency) || [], (data && data.firstAidKit && data.firstAidKit.cards) || []];
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        if (lists[l][i] && lists[l][i].id) out.push(lists[l][i]);
+      }
+    }
+    return out;
+  }
+
+  /** Which question is on screen, derived from what has been answered so far.
+   *  ONE function so Back and the render can never disagree about where the
+   *  reader is. A leaf that declares no severity goes straight to the answer —
+   *  a question whose answers would be identical is a question nobody needs. */
+  function _triageStep(state) {
+    var api = _triageApi();
+    if (!api || !state || !state.location) return 'location';
+    var sym = api.triageSymptom(state.location, state.symptom);
+    if (!sym) return state.symptom ? 'location' : 'symptom';
+    if (sym.severity && sym.severity.length && !state.severity) return 'severity';
+    return 'result';
+  }
+
+  function _triageOptionHtml(attr, id, emoji, label) {
+    return '<button type="button" class="tvh-triage-opt"' +
+      ' ' + attr + '="' + _esc(id) + '">' +
+      (emoji ? '<span class="tvh-triage-opt-emoji" aria-hidden="true">' + emoji + '</span>' : '') +
+      _esc(label) + '</button>';
+  }
+
+  /** The record cards the leaf answers with, at FULL density with the FIRST step
+   *  marked: the reader asked "what do I do", and the answer to that is the
+   *  first line, not a four-line list to scan. `_renderAdviceCard`'s `triage`
+   *  flag is what keeps the four filters off these cards — an answer that the
+   *  category pill could hide would be an answer the reader cannot rely on. */
+  function _triageAnswerHtml(records) {
+    var html = '';
+    for (var i = 0; i < records.length; i++) {
+      var rec = records[i];
+      var group = (rec.escalate && rec.escalate.sos) ? 'emergency' : 'tips';
+      html += _renderAdviceCard(rec, group, 'all', false, true);
+    }
+    return html;
+  }
+
+  /** The triage view's body. Split out from the view wrapper so a press can
+   *  repaint ONE container: the surrounding sheet, its scroll position and the
+   *  reader's place in it all survive, which an `innerHTML` rewrite of the whole
+   *  body would not. */
+  function _triageInnerHtml(data) {
+    var api = _triageApi();
+    var state = _triage || {};
+    var records = _triageRecords(data);
+    var step = _triageStep(state);
+
+    var question = '';
+    var options = '';
+    var trail = '';
+
+    if (step === 'location') {
+      question = _t('travelHelper.triage.askLocation', 'Where is the problem?');
+      var locations = api.HELPER_TRIAGE;
+      for (var i = 0; i < locations.length; i++) {
+        var loc = locations[i];
+        // A location nothing on this trip can answer is not offered: the first
+        // question must not be able to lead to a dead end (no dog on this trip →
+        // no "Dog" button, rather than a button that says "nothing covers this").
+        if (!api.triageLocationAnswers || api.triageLocationAnswers(records, loc.id)) {
+          options += _triageOptionHtml('data-tvh-triage-loc', loc.id, _emojiGlyph(loc.emoji),
+            _t('travelHelper.triage.loc.' + loc.id, loc.id));
+        }
+      }
+    } else if (step === 'symptom') {
+      var chosen = api.triageLocation(state.location);
+      question = _t('travelHelper.triage.askSymptom', 'What is happening?');
+      trail = _t('travelHelper.triage.loc.' + state.location, state.location);
+      var symptoms = (chosen && chosen.symptoms) || [];
+      for (var s = 0; s < symptoms.length; s++) {
+        options += _triageOptionHtml('data-tvh-triage-sym', symptoms[s].id, '',
+          _t('travelHelper.triage.symptom.' + symptoms[s].id, symptoms[s].id));
+      }
+    } else if (step === 'severity') {
+      var sym = api.triageSymptom(state.location, state.symptom);
+      question = _t('travelHelper.triage.askSeverity', 'How bad is it?');
+      var sevs = (sym && sym.severity) || [];
+      for (var v = 0; v < sevs.length; v++) {
+        options += _triageOptionHtml('data-tvh-triage-sev', sevs[v], '',
+          _t('travelHelper.triage.severity.' + sevs[v], sevs[v]));
+      }
+    } else {
+      var matched = api.triageMatch(records, state);
+      question = _t('travelHelper.triage.answer', 'Do this first');
+      if (matched.length) {
+        options = '<div class="tvh-triage-answer">' + _triageAnswerHtml(matched) + '</div>';
+      } else {
+        // The honest empty: this trip's own conditions excluded every record the
+        // leaf names. A sentence inventing advice here would be worse than none.
+        options = '<div class="tvh-empty">' +
+          _esc(_t('travelHelper.triage.noMatch', 'No advice in the catalogue covers this for this trip.')) +
+          '</div>' +
+          '<div class="tvh-triage-hint">' +
+          _esc(_t('travelHelper.triage.noMatchHint', 'Browse every category instead — or use the SOS button if it cannot wait.')) +
+          '</div>';
+      }
+    }
+
+    var html = '<div class="tvh-triage-head">' +
+      '<div class="tvh-triage-title">' +
+        _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</div>' +
+      (trail ? '<div class="tvh-triage-trail">' + _esc(trail) + '</div>' : '') +
+      '<div class="tvh-triage-q">' + _esc(question) + '</div>' +
+      (step === 'location' ? '<div class="tvh-triage-lead">' +
+        _esc(_t('travelHelper.triage.lead', 'Answer two or three questions and we will show you the advice that fits this trip.')) +
+        '</div>' : '') +
+    '</div>';
+    html += '<div class="tvh-triage-options">' + options + '</div>';
+    html += '<div class="tvh-triage-nav">';
+    if (step !== 'location') {
+      html += '<button type="button" class="tvh-triage-back" data-tvh-triage-back>' +
+        _esc(_t('travelHelper.triage.back', 'Back')) + '</button>';
+    }
+    html += '<button type="button" class="tvh-triage-exit" data-tvh-triage-exit>' +
+      _esc(_t('travelHelper.triage.exit', 'Back to all advice')) + '</button>';
+    html += '</div>';
+    // The SOS action is on EVERY step, including the answer: the pinned hero
+    // button is not rendered while the triage view is open, and "my chest hurts"
+    // is exactly the moment the reader must not have to go looking for it.
+    html += _renderSosBar();
+    return html;
+  }
+
+  function _renderTriage(data) {
+    if (!_triageApi()) return '';
+    return '<div class="tvh-view tvh-triage" tabindex="-1">' + _triageInnerHtml(data) + '</div>';
+  }
+
+  /** The hero's "I have a problem" action, beside the pinned SOS button. It is
+   *  the one route into the triage flow and it lives on the PANEL, never on the
+   *  dashboard widget: a diagnostic questionnaire on a card the user can toggle
+   *  off, in a surface that deliberately carries no SOS button, would put a
+   *  second path to the same safety flow somewhere it does not belong. */
+  function _triageHeroActionHtml() {
+    var label = _t('travelHelper.panel.triageStart', 'I have a problem');
+    var help = _t('travelHelper.panel.triageStartHelp', 'Answer two or three questions and we will show you what to do');
+    // Both attributes carry ONE escaped value each (AGENTS.md §3.6: a text
+    // attribute is text, never markup). The accessible name is a dictionary
+    // string rather than `label + ' — ' + help` because it has to start with the
+    // visible label (WCAG 2.5.3) and the two halves are copied separately.
+    return '<button type="button" class="tvh-hero-triage" data-tvh-triage-start' +
+      ' aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '"' +
+      ' title="' + _esc(help) + '">' +
+      '<span class="tvh-hero-triage-ico" aria-hidden="true">🩺</span>' +
+      _esc(label) + '</button>';
   }
 
   /** The category this render may paint: a selection whose pill is NOT in the
@@ -1048,21 +1270,31 @@
   // `.tvh-view` inside it, so the two views can never drift apart — pick a
   // category in the rail sheet and the expanded sheet opens on that same
   // category.
+  function _renderPanelBody(data) {
+    // ONE category verdict for both views (see _normalizedCat): rendering them
+    // with two reads of the filter would let the digest paint one selection and
+    // the full sheet another.
+    var cat = _normalizedCat(data);
+    return _renderCondensed(data, cat) + _renderFull(data, cat);
+  }
+
   function _renderPanel(data) {
     // Re-read the locale once per render so a locale flip between mounts is
     // honoured, without paying a localStorage read per resolved string.
     _localeCache = null;
-    _normalizedIssue(data);
-    _normalizedUrgency(data);
-    var cat = _normalizedCat(data);
     // Remember the records these views were built from, so the digest can
     // repaint its capped list on a filter change without a second read of the
-    // catalogue (_refreshView).
+    // catalogue (_refreshView), and so the triage view can answer from the same
+    // list rather than re-reading it.
     _lastData = data;
-    return '<div class="tvh-wrap">' +
-      _renderCondensed(data, cat) +
-      _renderFull(data, cat) +
-    '</div>';
+    // While the triage flow is open it IS the panel: one view, replacing both
+    // densities. The filters' state survives underneath, untouched, and the exit
+    // control brings the list back exactly as it was.
+    if (_triage && _triageApi()) return '<div class="tvh-wrap">' + _renderTriage(data) + '</div>';
+    _normalizedIssue(data);
+    _normalizedUrgency(data);
+    _normalizedCat(data);
+    return '<div class="tvh-wrap">' + _renderPanelBody(data) + '</div>';
   }
 
   /** The filtered advice list — the filter bar plus the emergency/tips sections
@@ -1124,6 +1356,9 @@
       _searchRaw = '';
       _allItems = [];
       _lastData = null;
+      // The flow does not survive a close: re-opening the panel opens the list,
+      // not a half-answered question the reader chose a while ago.
+      _triage = null;
     },
 
     refresh: function (slotEl, props) {
@@ -1254,6 +1489,11 @@
   function _refreshView(view) {
     if (!view || typeof view.querySelectorAll !== 'function') return false;
 
+    // The triage view is NOT part of the filtered list: its cards are answers,
+    // not rows, and the filter state underneath it must not repaint them (a
+    // category left selected from before the flow would hide the answer).
+    if (String(view.className == null ? '' : view.className).indexOf('tvh-triage') >= 0) return false;
+
     var chips = view.querySelectorAll('.tvh-category');
     for (var c = 0; c < chips.length; c++) {
       var isActive = _attr(chips[c], 'data-category') === _activeCategory;
@@ -1366,6 +1606,117 @@
     } catch (_) { /* no sheet in this host — the CTA is simply inert */ }
   }
 
+  /** Repaint the triage view in place after an answer changed the question.
+   *
+   *  ONE container, not the whole body: the reader's scroll position, the shell's
+   *  condensed/full state and the record list underneath all survive, and focus
+   *  moves to the view itself so the next question is announced (aria-live) and
+   *  the keyboard is not dropped at the top of the document. */
+  function _repaintTriage(root) {
+    var data = _lastData || _getContextAndItems();
+    var view = (root && typeof root.querySelector === 'function') ? root.querySelector('.tvh-triage') : null;
+    if (view && 'innerHTML' in view) {
+      view.innerHTML = _triageInnerHtml(data);
+      try { if (typeof view.focus === 'function') view.focus(); } catch (_) { /* mock node */ }
+      return true;
+    }
+    // Leaving the flow needs both views back, which is a whole-body render; it
+    // writes the root's CHILDREN (not a nested .tvh-wrap) so the delegated
+    // handler still resolves this node as the panel body.
+    if (_triage === null && root && 'innerHTML' in root) {
+      root.innerHTML = _renderPanelBody(data);
+      return true;
+    }
+    return false;
+  }
+
+  /** One triage press: record the answer and repaint. An id the tree does not
+   *  carry is IGNORED (fail closed) — it renders no question and matches no
+   *  record, so it must not be able to advance the flow either. */
+  function _triagePress(el) {
+    var api = _triageApi();
+    if (!api) return false;
+    var root = _findRoot(el);
+    var loc = _attr(el, 'data-tvh-triage-loc');
+    var sym = _attr(el, 'data-tvh-triage-sym');
+    var sev = _attr(el, 'data-tvh-triage-sev');
+    var state = _triage || { location: '', symptom: '', severity: '' };
+
+    if (loc !== null) {
+      if (!api.triageLocation(loc)) return false;
+      _triage = { location: loc, symptom: '', severity: '' };
+    } else if (sym !== null) {
+      var symptom = api.triageSymptom(state.location, sym);
+      if (!symptom) return false;
+      _triage = { location: state.location, symptom: sym, severity: '' };
+    } else if (sev !== null) {
+      var chosen = api.triageSymptom(state.location, state.symptom);
+      if (!chosen || !chosen.severity || chosen.severity.indexOf(sev) < 0) return false;
+      _triage = { location: state.location, symptom: state.symptom, severity: sev };
+    } else {
+      return false;
+    }
+
+    // No rendered root: remember the answer so the next render shows the right
+    // step, rather than pretending to repaint something (same rule the category
+    // pill applies).
+    if (root) _repaintTriage(root);
+    return true;
+  }
+
+  /** Start / leave the flow. The exit brings the list back with its filters
+   *  exactly as they were: triage is a question asked ON TOP of the panel, never
+   *  a replacement for the panel's own state. */
+  function _triageToggle(open) {
+    if (open) {
+      if (!_triageApi()) return false;
+      _triage = { location: '', symptom: '', severity: '' };
+    } else {
+      _triage = null;
+    }
+    var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+      ? document.querySelector('.tvh-wrap')
+      : null;
+    if (!root) return false;
+    // Entering replaces the body too (the triage view is not one of the two
+    // densities), so both directions write the root's children.
+    var data = _lastData || _getContextAndItems();
+    _lastData = data;
+    if ('innerHTML' in root) {
+      root.innerHTML = _triage ? _renderTriage(data) : _renderPanelBody(data);
+      var view = typeof root.querySelector === 'function' ? root.querySelector('.tvh-triage') : null;
+      try { if (view && typeof view.focus === 'function') view.focus(); } catch (_) { /* mock node */ }
+      return true;
+    }
+    return false;
+  }
+
+  /** Back is a POP of the answer stack, computed from the same `_triageStep`
+   *  the render uses — so "Back" can never land on a screen the flow cannot
+   *  show. */
+  function _triageBack() {
+    var state = _triage;
+    if (!state) return false;
+    var step = _triageStep(state);
+    if (step === 'result') {
+      var api = _triageApi();
+      var sym = api && api.triageSymptom(state.location, state.symptom);
+      if (sym && sym.severity && sym.severity.length && state.severity) state.severity = '';
+      else state.symptom = '';
+    } else if (step === 'severity') {
+      state.symptom = '';
+      state.severity = '';
+    } else if (step === 'symptom') {
+      state.location = '';
+      state.symptom = '';
+      state.severity = '';
+    } else {
+      return false;
+    }
+    _triage = state;
+    return true;
+  }
+
   function _onDocumentClick(ev) {
     var el = (ev && ev.target) || null;
     var guard = 0;
@@ -1373,6 +1724,22 @@
       if (_attr(el, 'data-tvh-sos') !== null) { _runSos(); return; }
 
       if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
+
+      // The triage flow (spec §15.4). Its buttons carry their own `data-tvh-*`
+      // hooks like every other control here, so they are answered by the ONE
+      // delegated listener and survive the re-render that each answer triggers.
+      if (_attr(el, 'data-tvh-triage-start') !== null) { _triageToggle(true); return; }
+      if (_attr(el, 'data-tvh-triage-exit') !== null) { _triageToggle(false); return; }
+      if (_attr(el, 'data-tvh-triage-back') !== null) {
+        if (_triageBack()) _repaintTriage(_findRoot(el));
+        return;
+      }
+      if (_attr(el, 'data-tvh-triage-loc') !== null ||
+        _attr(el, 'data-tvh-triage-sym') !== null ||
+        _attr(el, 'data-tvh-triage-sev') !== null) {
+        _triagePress(el);
+        return;
+      }
 
       // The kit card's "Add to Closet" (see _kitActionHtml). It reads the
       // action's OWN attributes rather than an ancestor row — GP-6's
