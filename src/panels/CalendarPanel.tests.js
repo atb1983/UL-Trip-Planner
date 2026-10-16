@@ -1009,6 +1009,13 @@ async function runHeroInsetTests(t) {
   const hero = rule('.cp-hero');
   t.assert(hero.indexOf('padding') === -1,
     'the hero wrapper declares NO padding of its own (the blocks below own the inset)');
+  // …and it is OUTSET from the sheet's content box instead, by the same 18px
+  // `.cp-body` insets the list beneath it with, so the card's edges line up
+  // with that list (user request: "card outset all around").
+  t.assert(hero.indexOf('margin: 0 18px;') !== -1,
+    'the hero card is outset 18px each side, matching `.cp-body`');
+  t.assert(rule('.cp-body').indexOf('padding: 0 18px 18px') !== -1,
+    'PRECONDITION: `.cp-body` is the 18px the card lines up with');
   t.assert(rule('.cp-hero-main').indexOf('padding: 18px 18px 12px') !== -1,
     'the hero main block carries the inset');
   t.assert(rule('.cp-hero-bar').indexOf('padding: 0 18px 16px') !== -1,
@@ -1017,11 +1024,17 @@ async function runHeroInsetTests(t) {
   // It must tighten the two blocks instead, or the phone hero is inset 10px
   // more than the body it sits above.
   const narrow = css.slice(css.indexOf('@media (max-width: 480px)'), css.indexOf('@media (prefers-reduced-motion'));
-  t.assert(narrow.indexOf('.cp-hero {') === -1,
+  // The narrow query may still touch the wrapper (it narrows the card's
+  // OUTSET), but it must never give it a padding — that is the doubling this
+  // group exists to prevent.
+  const narrowHero = narrow.slice(narrow.indexOf('.cp-hero {'), narrow.indexOf('}', narrow.indexOf('.cp-hero {')));
+  t.assert(narrowHero.indexOf('padding') === -1,
     'the narrow query does not re-add padding to the hero wrapper');
+  t.assert(narrowHero.indexOf('margin: 0 12px;') !== -1,
+    '…it narrows the card outset to the 12px `.cp-body` uses on a phone');
   t.assert(narrow.indexOf('.cp-hero-main { padding: 14px 12px 10px; }') !== -1
     && narrow.indexOf('.cp-hero-bar { padding: 0 12px 12px; }') !== -1,
-    '…it tightens the two blocks to the 12px `.cp-body` uses on a phone');
+    '…and tightens the two blocks to the same 12px');
 }
 
 async function runNoEsmTests(t) {

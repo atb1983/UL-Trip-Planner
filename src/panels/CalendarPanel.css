@@ -27,7 +27,15 @@
      `.cp-hero-bar` 0 18px — so a padding here is a SECOND owner of the same
      inset and they add up: measured in Chromium, the hero's chips sat 45px
      from its own edge while `.cp-body`'s content sat 18px, i.e. 26px of
-     padding nobody asked for on top of the sheet's 18px rhythm. One owner. */
+     padding nobody asked for on top of the sheet's 18px rhythm. One owner.
+
+     The card is OUTSET from the sheet's content box instead (user request:
+     "card outset all around"): 18px each side, the same inset `.cp-body`
+     gives the list under it, so the card's edges line up with that list rather
+     than running the full width of the content box. The VERTICAL space was
+     already owned — `.cp-panel`'s stack gap below the card, the sheet's own
+     padding above it — so nothing is added here that would double it. */
+  margin: 0 18px;
 }
 .cp-hero-main { display: flex; align-items: flex-start; gap: 14px; padding: 18px 18px 12px; }
 .cp-hero-ico { font-size: 26px; line-height: 1; }
@@ -428,6 +436,7 @@
      this rule used to put on the hero was the third owner of that inset, and
      with the outer padding gone it would re-introduce the exact doubling the
      rule above removes. */
+  .cp-hero { margin: 0 12px; }
   .cp-hero-main { padding: 14px 12px 10px; }
   .cp-hero-bar { padding: 0 12px 12px; }
   .cp-offline { margin: 0 12px 12px; }
