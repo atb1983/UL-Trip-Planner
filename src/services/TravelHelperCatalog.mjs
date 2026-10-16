@@ -210,6 +210,8 @@ var HELPER_CATEGORIES = [
 
 var HELPER_ITEMS = [
   // ── Weather: Rain ──────────────────────────────────────────────
+  // The card renders via the bridge's readFirstAidKit; the "Add to Closet"
+  // action persists the kit items to the gear closet.
   {
     id: 'advice-rain',
     category: 'rain',
@@ -1052,7 +1054,20 @@ var HELPER_ITEMS = [
       { en: 'Extinguish completely with water or dirt; stir ashes.', es: 'Apaga con agua o tierra.' }
     ],
     escalate: { sos: false, note: { en: '', es: '' } }
-  }
+  },
+  // ── First Aid Kit ──────────────────────────────────────────────
+  // Dynamic kit built from trip duration / conditions / companions.
+  {
+    id: 'first-aid-kit-plan',
+    category: 'first-aid',
+    priority: 2,
+    title: { en: 'First Aid Kit', es: 'Botiquín de primeros auxilios' },
+    emoji: '🩹',
+    applies: { days: 1, cold: 5, heat: 28, remote: false, insects: false, ticks: false },
+    summary: { en: 'Ultralight Essentials > First Aid kit for this trip', es: 'Kit ultraligero de Primeros Auxilios para este viaje' },
+    steps: [],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
 ];
 
 function pickHelperAdviceForTrip(draft, context) {

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b5ee1988695fa31f",
+      "dest": "093058bf636dc312",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -153,7 +153,7 @@
         "src/panels/StatsPanel.css": "1f8d4b1617a0b811",
         "src/panels/StatsPanel.mjs": "ef1d44e3d2f6c424",
         "src/panels/TravelHelperPanel.css": "1e9cdc8d9d6d1349",
-        "src/panels/TravelHelperPanel.mjs": "6d33cdba2b332266",
+        "src/panels/TravelHelperPanel.mjs": "9ea038eacbf89958",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "43a49f7fa13f67a1",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "16fe87de4714a47f",
+        "src/utils/ver.html": "e65b9351bb1fea4b",
         "src/views/ActiveTripView.html": "18f0b3938bb6c6ef",
         "src/views/ActiveTripView.mjs": "f664b0e5a9696fe8",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -246,7 +246,7 @@
         "src/views/TripDesignerView.html": "a5e9b9e66e30e821",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "d22cc5c0c68437aa",
-        "src/views/index-shell.html": "76f030a4e48d862c",
+        "src/views/index-shell.html": "309c0d5ebf8c406d",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "87fb85bb6afce98c",
         "src/widgets/widget-catalogue.mjs": "fe2f70a08752236a",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a45eb4c4b0951a8d",
+      "dest": "e96a7a0a3dffca27",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "13868ea4ade61e1a",
+      "dest": "b2ab1e03e1ac8716",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
