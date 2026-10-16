@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-13T03:39:24.345Z",
+  "updated": "2026-10-16T09:18:37.935Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -71,14 +71,14 @@
     "js/offline-outbox.mjs": [
       "OfflineOutbox"
     ],
-    "js/planned-trips.mjs": [
-      "PlannedTrips"
-    ],
     "js/pace-engine.mjs": [
       "PaceEngine"
     ],
     "js/packing-math.mjs": [
       "PackingMath"
+    ],
+    "js/planned-trips.mjs": [
+      "PlannedTrips"
     ],
     "js/plugin-event-bus.mjs": [
       "PluginEventBus"
@@ -966,6 +966,9 @@
     "src/panels/BriefingPanel.tests.js": [
       "__tdTripShapeFacts"
     ],
+    "src/panels/CalendarPanel.mjs": [
+      "CalendarPanel"
+    ],
     "src/panels/CelestialOutlookConfigPanel.mjs": [
       "CelestialOutlookConfigPanel"
     ],
@@ -1031,6 +1034,9 @@
     ],
     "src/panels/HistoryPanel.mjs": [
       "HistoryPanel"
+    ],
+    "src/panels/HydrationAndNutritionTrackerPanel.mjs": [
+      "HydrationAndNutritionTrackerPanel"
     ],
     "src/panels/InspirationConfigPanel.mjs": [
       "InspirationConfigPanel"
@@ -1109,8 +1115,8 @@
       "SummaryPanel"
     ],
     "src/panels/TravelHelperPanel.mjs": [
-      "_travelHelperOnCategorySelect",
-      "TravelHelperPanel"
+      "TravelHelperPanel",
+      "_travelHelperOnCategorySelect"
     ],
     "src/panels/UnitsPanel.mjs": [
       "UnitsPanel"
@@ -1241,6 +1247,8 @@
       "ConnectionMonitor",
       "GearRepository",
       "Notification",
+      "PlannedTrips",
+      "PluginEventBus",
       "TripTimeAdvisor",
       "__userIdentity",
       "document",
@@ -1253,6 +1261,7 @@
       "globalOpenActiveTripMap",
       "globalRightInspector",
       "globalShowPanel",
+      "globalShowSharedModal",
       "globalT"
     ],
     "src/shell/TripDialedBridge.mjs": [
@@ -1762,6 +1771,8 @@
       "globalToggleTrendsFullScreen"
     ],
     "src/views/index-shell.html": [
+      "MealLibrary",
+      "MealPlanner",
       "__bootLog",
       "__buildReport",
       "__logBuildReport",
@@ -1960,6 +1971,15 @@
     ],
     "src/views/widgets/borrowed-facts-shapes.tests.js": [
       "localStorage"
+    ],
+    "src/views/widgets/CalendarFullWidget.mjs": [
+      "CalendarFullTemplate",
+      "mountCalendarFull",
+      "unmountCalendarFull"
+    ],
+    "src/views/widgets/CalendarWidget.mjs": [
+      "mountCalendarWidget",
+      "unmountCalendarWidget"
     ],
     "src/views/widgets/CelestialFullWidget.mjs": [
       "CelestialFullTemplate",
