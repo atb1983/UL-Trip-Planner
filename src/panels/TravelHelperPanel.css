@@ -74,6 +74,9 @@
   margin: 0;
   display: inline-flex;
   align-items: center;
+  /* The glyph and the label are two flex items; without a gap the pill read
+     "\ud83e\udd79\ufe0fNavigation" (user report 2026-10-17). */
+  gap: 6px;
   min-height: 32px;
   padding: 0 12px;
   background: rgba(255, 255, 255, 0.03);
@@ -156,8 +159,7 @@
    margins: the row owns the spacing. */
 .tvh-row-body > .tvh-chips,
 .tvh-row-body > .tvh-issues,
-.tvh-row-body > .tvh-activities,
-.tvh-row-body > .tvh-urgency {
+.tvh-row-body > .tvh-activities {
   margin: 0;
 }
 /* The `Filters` disclosure: a narrow-sheet control that opens the second-tier
@@ -256,56 +258,9 @@
   border-color: var(--accent, #7c9cff);
   color: var(--accent, #7c9cff);
 }
-/* The urgency toggle is its own row: it is not a third issue, it narrows the
-   list to the advice that asks for the SOS flow. Amber, not the critical red —
-   the red belongs to the card's own urgent marker, and this button is a filter,
-   not a warning. */
-.tvh-urgency {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 0 12px;
-}
-.tvh-urgent {
-  width: auto;
-  min-width: 0;
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 12px;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--warning, #f59e0b);
-  cursor: pointer;
-  user-select: none;
-}
-.tvh-urgent-emoji {
-  font-size: 12px;
-  line-height: 1;
-}
-.tvh-urgent:hover {
-  border-color: var(--warning, #f59e0b);
-  color: var(--text-primary, #f8fafc);
-}
-.tvh-urgent:focus-visible {
-  outline: 2px solid var(--warning, #f59e0b);
-  outline-offset: 2px;
-}
-.tvh-urgent.active,
-.tvh-urgent[aria-pressed="true"] {
-  background: rgba(245, 158, 11, 0.2);
-  border-color: var(--warning, #f59e0b);
-  color: var(--warning, #f59e0b);
-}
 /* Same 44px coarse-pointer target the pills take. */
 @media (pointer: coarse) {
   .tvh-issue { min-height: 44px; }
-  .tvh-urgent { min-height: 44px; }
 }
 
 /* ── Cards ────────────────────────────────────────────────────────────── */
@@ -1087,9 +1042,12 @@
 .tvh-filter-top .tvh-search-wrap {
   flex: 1 1 220px;
 }
+/* The group may hold three pills now (All advice / For this trip / Urgent
+   only), so it WRAPS: on a 375px sheet the urgency pill drops to its own line
+   rather than pushing the search field out of the bar. */
 .tvh-filter-top .tvhcontext-pill {
   margin: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .tvh-search-wrap {
   display: flex;
@@ -1209,6 +1167,41 @@
   font-size: 12px;
   line-height: 1;
   flex-shrink: 0;
+}
+
+/* The urgency toggle is a pill INSIDE `.tvhcontext-pill`, beside the advice
+   scope (user request 2026-10-17): both answer "which list am I reading". It
+   shares the `.tvh-context` geometry and only overrides the colour — amber, not
+   the critical red. The red belongs to the card's own urgent marker; this button
+   is a filter, not a warning.
+   DECLARED AFTER the accent painting above on purpose: specificity is equal
+   (two classes + a state), so source order is what makes amber win. */
+.tvhcontext-pill .tvh-urgent {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--warning, #f59e0b);
+}
+.tvh-urgent-emoji {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.tvhcontext-pill .tvh-urgent:hover {
+  border-color: var(--warning, #f59e0b);
+  color: var(--text-primary, #f8fafc);
+}
+.tvhcontext-pill .tvh-urgent:focus-visible {
+  outline-color: var(--warning, #f59e0b);
+}
+.tvhcontext-pill .tvh-urgent.active,
+.tvhcontext-pill .tvh-urgent[aria-pressed="true"] {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: var(--warning, #f59e0b);
+  color: var(--warning, #f59e0b);
+}
+/* Same 44px coarse-pointer target the pills take. */
+@media (pointer: coarse) {
+  .tvhcontext-pill .tvh-urgent { min-height: 44px; }
 }
 
 /* ── Activity pills ──────────────────────────────────────────────────────*/

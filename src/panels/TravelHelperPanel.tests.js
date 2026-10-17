@@ -2219,8 +2219,15 @@ function dictTranslator(dict, locale) {
     tester.assert((plainViews.full.match(/tvh-chip-row/g) || []).length === 2,
       'one wrapper per view (condensed + full), and nothing else changed');
     tester.assert(plainViews.full.indexOf('tvh-search-wrap') >= 0
-      && plainViews.full.indexOf('tvh-urgency') >= 0,
+      && plainViews.full.indexOf('data-tvh-urgent-only') >= 0,
       'the search field and the urgency toggle are untouched');
+    // The urgency toggle is a PILL IN THE SCOPE GROUP (user request
+    // 2026-10-17), not a row of its own and not a member of the activity row.
+    const scopeOpen = plainViews.full.indexOf('class="tvhcontext-pill"');
+    const scopeClose = plainViews.full.indexOf('</div>', plainViews.full.indexOf('data-tvh-urgent-only'));
+    const urgentAtPlain = plainViews.full.indexOf('data-tvh-urgent-only');
+    tester.assert(scopeOpen >= 0 && urgentAtPlain > scopeOpen && urgentAtPlain < scopeClose,
+      'and it is drawn INSIDE .tvhcontext-pill, beside the advice scope');
     // At All, the cold chip reaches BOTH records — one in each category.
     tester.assert(plainViews.full.indexOf('data-tvh-issue="cold"') >= 0,
       'at All, the cold chip is offered (it reaches a record in the whole list)');
@@ -2298,8 +2305,8 @@ function dictTranslator(dict, locale) {
       'the condensed digest carries no chip rows at all');
     tester.assert(digest.indexOf('tvh-active-filters') < 0,
       'and no active-filter strip when nothing is pressed — the strip is not chrome');
-    tester.assert(digest.indexOf('tvh-search-wrap') < 0 && digest.indexOf('tvh-urgency') < 0,
-      'and not the search field or the urgency row — a glance does not need them');
+    tester.assert(digest.indexOf('tvh-search-wrap') < 0 && digest.indexOf('data-tvh-urgent-only') < 0,
+      'and not the search field or the urgency toggle — a glance does not need them');
   }
 
   // ── 22. The activity pills ──────────────────────────────────────────────
@@ -2866,11 +2873,21 @@ function dictTranslator(dict, locale) {
     vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
     const realCat = catSandbox.window.TravelHelperCatalog;
     const allItems = realCat.HELPER_ITEMS || [];
+    // One record must answer an ACTIVITY stem or `_renderActivityPills` returns
+    // '' and the third vocabulary row is missing: the first six non-SOS items
+    // are weather advice, which is activity-agnostic, so the row used to appear
+    // only because the urgency chip rode along in it. Make the fixture carry the
+    // fact the row exists to filter on.
+    const hikingTip = allItems.filter((r) => !(r.escalate && r.escalate.sos))[0];
+    const HIKING = Object.assign({}, hikingTip, {
+      id: 'hiking-gear-check',
+      applies: Object.assign({}, hikingTip.applies, { activity: ['hike'] })
+    });
     const catalog = Object.assign({}, realCat, {
       resolveHelperContext: () => ({ hasTrip: true }),
       helperAdviceApplies: () => true,
       pickHelperAdviceForTrip: () => ({
-        tips: allItems.filter((r) => !(r.escalate && r.escalate.sos)).slice(0, 6),
+        tips: [HIKING].concat(allItems.filter((r) => !(r.escalate && r.escalate.sos)).slice(0, 5)),
         emergency: allItems.filter((r) => r.escalate && r.escalate.sos).slice(0, 2)
       })
     });
@@ -2891,11 +2908,30 @@ function dictTranslator(dict, locale) {
     tester.assert(/tvh-filter-row"><span class="tvh-row-label">Category/.test(views.full),
       'and the CATEGORY row stays visible \u2014 it is the primary partition');
 
-    // One urgency chip, inside the activity row.
-    const urgencyAt = views.full.indexOf('tvh-urgency');
-    const activityRowAt = views.full.indexOf('tvh-filter-row--secondary', views.full.indexOf('What went wrong'));
-    tester.assert(urgencyAt > activityRowAt && (views.full.match(/tvh-urgency"/g) || []).length === 1,
-      'urgency rides with the activity pills instead of owning a row');
+    // The category row reads ALPHABETICALLY by its translated label (user
+    // request 2026-10-17); `All` stays pinned first as the reset pill.
+    // Read the CATEGORY ROW only: cards carry `data-category` too.
+    const chipRowHtml = views.full.slice(views.full.indexOf('class="tvh-chip-row"'),
+      views.full.indexOf('tvh-filter-row--secondary'));
+    const labels = (chipRowHtml.match(/data-category="([a-z]+)"/g) || [])
+      .map((m) => m.replace(/.*"([a-z]+)"/, '$1'));
+    const names = labels.slice(1).map((id) => dict.en['travelHelper.category.' + id] || id);
+    const sorted = names.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    tester.assert(labels[0] === 'all' && names.length > 1
+      && names.join('|') === sorted.join('|'),
+      'the category pills are sorted by NAME, with All pinned first (got ' + labels.join(',') + ')');
+
+    // ONE urgency pill, INSIDE the scope group — it answers "which list am I
+    // reading", the same question the advice scope answers, so it never hides
+    // behind the `Filters` disclosure and owns no row.
+    const scopeAt = views.full.indexOf('class="tvhcontext-pill"');
+    const scopeEnd = views.full.indexOf('</div>', views.full.indexOf('data-tvh-urgent-only'));
+    const urgencyAt = views.full.indexOf('data-tvh-urgent-only');
+    tester.assert(scopeAt >= 0 && urgencyAt > scopeAt && urgencyAt < scopeEnd
+      && (views.full.match(/data-tvh-urgent-only/g) || []).length === 1,
+      'urgency is one pill in the scope group, not a row of its own');
+    tester.assert(views.full.indexOf('tvh-activity-row') > urgencyAt,
+      'and it is NOT inside the activity row (which is second-tier and collapsible)');
 
     // The disclosure itself.
     tester.assert(views.full.indexOf('data-tvh-filters-toggle') >= 0
