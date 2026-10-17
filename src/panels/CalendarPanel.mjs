@@ -537,32 +537,45 @@
         + ' aria-label="' + _escAttr(mLabel) + '"'
         + (on ? ' aria-current="true"' : '') + '>' + _esc(_monthName(m, 'short')) + '</button>';
     }
+    // The year steps live HERE now (the nav row kept only the month arrows), so
+    // these two carry the same `title` the nav's arrows do: a pointer user must
+    // be able to read which unit each control steps without opening anything.
+    var prevY = _t('panel.calendar.prevYear', 'Previous year');
+    var nextY = _t('panel.calendar.nextYear', 'Next year');
+    var todayLbl = _t('panel.calendar.todayBtn', 'Today');
     return '<div class="cp-picker" data-cp-picker-box role="dialog" aria-label="' + _escAttr(_t('panel.calendar.monthPicker', 'Choose a month')) + '">'
       + '<div class="cp-picker-year">'
-      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="-1" aria-label="' + _escAttr(_t('panel.calendar.prevYear', 'Previous year')) + '">&laquo;</button>'
+      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="-1" aria-label="' + _escAttr(prevY) + '" title="' + _escAttr(prevY) + '">&laquo;</button>'
       + '<span class="cp-picker-year-lbl" aria-live="polite">' + _pickerYear + '</span>'
-      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="1" aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
+      + '<button type="button" class="cp-icon-btn" data-cp-pick-year="1" aria-label="' + _escAttr(nextY) + '" title="' + _escAttr(nextY) + '">&raquo;</button>'
       + '</div>'
       + '<div class="cp-picker-grid">' + months + '</div>'
-      + '<button type="button" class="cp-picker-today" data-cp-pick-today>' + _ico('sun') + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + '<button type="button" class="cp-picker-today" data-cp-pick-today title="' + _escAttr(todayLbl) + '">' + _ico('sun') + _esc(todayLbl) + '</button>'
       + '</div>';
   }
-  /** The stepper + the label button + Today. `&laquo;`/`&raquo;` are a whole
-   *  YEAR, `&lsaquo;`/`&rsaquo;` a month — five targets that cover both "the
-   *  next week" and "two summers from now" without a dialog. */
+  /** The stepper + the label button + Today: THREE step targets, not five.
+   *  The year jumps live inside the picker the label opens (`data-cp-pick-year`
+   *  steps a whole year there), so a distant month stays two presses away while
+   *  the nav row keeps room for 44px thumb targets on a 320px phone — with the
+   *  old `&laquo;`/`&lsaquo;` pair the row could not fit them, and the two
+   *  guillemets were also the pair users mis-hit (both read as "previous").
+   *  The arrows carry a `title` as well as an `aria-label`: on a pointer device
+   *  the glyph alone does not say which unit it steps. */
   function _monthNavHtml() {
+    var todayLbl = _t('panel.calendar.todayBtn', 'Today');
+    var prevLbl = _t('panel.calendar.prevMonth', 'Previous month');
+    var nextLbl = _t('panel.calendar.nextMonth', 'Next month');
     return '<div class="cp-nav">'
-      + '<div class="cp-nav-step">'
-      + '<button type="button" class="cp-icon-btn" data-cp-prev-year aria-label="' + _escAttr(_t('panel.calendar.prevYear', 'Previous year')) + '">&laquo;</button>'
-      + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(_t('panel.calendar.prevMonth', 'Previous month')) + '">&lsaquo;</button>'
+      + '<div class="cp-nav-step" role="group" aria-label="' + _escAttr(_t('panel.calendar.navGroup', 'Month navigation')) + '">'
+      + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(prevLbl) + '" title="' + _escAttr(prevLbl) + '">&lsaquo;</button>'
       + '<button type="button" class="cp-nav-lbl" data-cp-picker aria-haspopup="dialog" aria-expanded="' + (_pickerOpen ? 'true' : 'false') + '"'
-      + ' aria-label="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + ': ' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '">'
+      + ' aria-label="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + ': ' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '"'
+      + ' title="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + '">'
       + _esc(_monthLabel(_cursor.y, _cursor.m))
       + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
-      + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(_t('panel.calendar.nextMonth', 'Next month')) + '">&rsaquo;</button>'
-      + '<button type="button" class="cp-icon-btn" data-cp-next-year aria-label="' + _escAttr(_t('panel.calendar.nextYear', 'Next year')) + '">&raquo;</button>'
+      + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(nextLbl) + '" title="' + _escAttr(nextLbl) + '">&rsaquo;</button>'
       + '</div>'
-      + '<button type="button" class="cp-nav-today" data-cp-today>' + _ico('sun') + _esc(_t('panel.calendar.todayBtn', 'Today')) + '</button>'
+      + '<button type="button" class="cp-nav-today" data-cp-today title="' + _escAttr(todayLbl) + '">' + _ico('sun') + _esc(todayLbl) + '</button>'
       + _pickerHtml()
       + '</div>';
   }
@@ -1220,6 +1233,18 @@
       else if (box && typeof box.focus === 'function') box.focus();
     } catch (_) { /* focus is best-effort */ }
   }
+  /** Hand focus back to the control that asked for a repaint. Every action below
+   *  rebuilds `[data-cp-body]`, which REPLACES the buttons that live in it — so a
+   *  keyboard user who pressed `›` was dropped on `<body>` with the month
+   *  changed and their place lost (and the new label was never announced). Each
+   *  action names the control it wants back and the freshly painted copy takes
+   *  focus; a caller with no control to return to passes nothing, and the
+   *  repaint is the only thing that changes. */
+  function _refocusNav(slot, selector) {
+    if (!selector) return;
+    var el = _find(slot, selector);
+    try { if (el && typeof el.focus === 'function') el.focus(); } catch (_) { /* focus is best-effort */ }
+  }
   /** Jump the grid to a month of the browsed year and close the picker. The
    *  picked day is cleared: it belonged to the month the user just left. */
   function _pickMonth(slot, m) {
@@ -1229,8 +1254,11 @@
     _selDay = '';
     _writeState();
     _paint(slot);
+    // The picker's cell is gone with the dialog: focus returns to the button
+    // that opened it, the same control Escape hands back.
+    _refocusNav(slot, '[data-cp-picker]');
   }
-  function _goMonth(slot, delta) {
+  function _goMonth(slot, delta, refocus) {
     var y = _cursor.y, m = _cursor.m + delta;
     while (m < 0) { m += 12; y--; }
     while (m > 11) { m -= 12; y++; }
@@ -1239,8 +1267,9 @@
     _selDay = '';
     _writeState();
     _paint(slot);
+    _refocusNav(slot, refocus);
   }
-  function _goToday(slot) {
+  function _goToday(slot, refocus) {
     var now = new Date();
     _closePopovers();
     _cursor = { y: now.getFullYear(), m: now.getMonth() };
@@ -1248,6 +1277,7 @@
     _selDay = _dayKey(_todayMs());
     _writeState();
     _paint(slot);
+    _refocusNav(slot, refocus);
   }
   function _toggleView(slot) {
     _closePopovers();
@@ -1359,15 +1389,13 @@
       _focusPicker(slot);
       return;
     }
-    if (hit('[data-cp-pick-today]')) { _goToday(slot); return; }
-    if (hit('[data-cp-prev-year]')) { _goMonth(slot, -12); return; }
-    if (hit('[data-cp-next-year]')) { _goMonth(slot, 12); return; }
+    if (hit('[data-cp-pick-today]')) { _goToday(slot, '[data-cp-picker]'); return; }
     if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; if (_menuOpen) _pickerOpen = false; _paint(slot); return; }
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
-    if (hit('[data-cp-today]')) { _goToday(slot); return; }
+    if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
-    if (hit('[data-cp-prev]')) { _goMonth(slot, -1); return; }
-    if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1); return; }
+    if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
+    if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
     if ((el = hit('[data-cp-day-pick]'))) { _selectDay(slot, el.getAttribute('data-cp-day-pick')); return; }
     if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }

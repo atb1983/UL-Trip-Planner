@@ -138,17 +138,17 @@
 /* ── Month grid ────────────────────────────────────────────────────────── */
 .cp-view { display: flex; flex-direction: column; gap: 12px; }
 
-/* The nav: a bracketed stepper (year, month, [label], month, year) plus an
+/* The nav: a bracketed stepper ([month], month, [month]) plus an
    always-visible Today. The label is a BUTTON that opens the month/year
-   picker — stepping one month at a time was the only way to reach a distant
-   month, and it could not cross a year without twelve taps. */
+   picker — that dialog owns the YEAR steps, so this row carries three targets
+   and leaves its width to the thumb (see the coarse-pointer block below). */
 .cp-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cp-nav-step {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px;
   background: var(--surface-1, rgba(255, 255, 255, 0.04));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px);
 }
-.cp-nav-step .cp-icon-btn { background: transparent; border-color: transparent; min-width: 32px; padding: 0 5px; }
+.cp-nav-step .cp-icon-btn { background: transparent; border-color: transparent; min-width: 34px; padding: 0 6px; font-size: 17px; }
 .cp-nav-step .cp-icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
 .cp-nav-lbl {
   display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; cursor: pointer;
@@ -168,6 +168,24 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 .cp-nav-today:hover { background: rgba(6, 182, 212, 0.24); }
+
+/* A thumb gets 44×44 (AGENTS.md §5.2). The boxes GROW rather than being padded
+   with an invisible ::after target, because these three controls sit 4px apart
+   and overlapping hit areas would put one arrow's tap on its neighbour. The row
+   has the room for it now that the year arrows live in the picker: 44 + 137 +
+   44 + 6 still fits the 296px a 320px sheet leaves.
+   LAST in this block on purpose: `min-height` is one owner per control, and a
+   base rule written after this query would win the tie on specificity alone. */
+@media (pointer: coarse) {
+  .cp-nav-step .cp-icon-btn { min-width: 44px; min-height: 44px; }
+  .cp-nav-lbl, .cp-nav-today { min-height: 44px; }
+  /* The picker is the year path now, and the same thumb opens it: its year
+     arrows and its own Today join the floor (the month cells are 44px already).
+     Both selectors name `.cp-picker`, because the base `.cp-picker-today` rule
+     is written BELOW this query — equal specificity would let it win the tie. */
+  .cp-picker .cp-icon-btn { min-width: 44px; min-height: 44px; }
+  .cp-picker .cp-picker-today { min-height: 44px; }
+}
 
 /* The month/year picker, anchored under the nav. Same card grammar as the ⋯
    menu so the two popovers read as one family. */
