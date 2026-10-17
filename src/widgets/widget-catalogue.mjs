@@ -19,19 +19,12 @@
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f97316', category: 'planning', type: 'grid', pluginId: 'discovery', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
       { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Rotating preparation and planning tips for the dashboard and the trail.' },
-      // Travel Helper — the advice panel's own plugin, and its dashboard card
-      // (user request 2026-10). It reads the SAME catalogue the panel renders,
-      // so the card and the sheet answer with one list.
-      // accent = the plugin's canonical tint (fixtures/plugin-surfaces.json5 →
-      // amber-light #fbbf24), not a one-off gallery hex: audit:widget-plugins
-      // check 6 requires each plugin's color to be distinct and the widget tint
-      // to be that color or a `<color>-light` variant.
-      // ONE gallery card for both real surfaces, the Trip Dialer / Forecast
-      // pattern: the dashboard slot is the card id and `tripSlot` maps the
-      // Active Trip canvas surface (`slot-travel-helper-at`), so the two
-      // per-surface switches persist the id of the grid each one arranges
-      // (user request 2026-10-17: "it is missing in the active trip canvas").
-      { id: 'slot-travel-helper', label: 'Travel Helper', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', tripSlot: 'slot-travel-helper-at', desc: 'Emergency SOS and problem triage for your trip, with the full advice list one tap away.' },
+      // Travel Helper has NO gallery entry (user request 2026-10-17: "remove the
+      // travelhelperwidget it is not in used"). Its card surfaces — the
+      // dashboard slot and the Active Trip alias — are retired with the module,
+      // and the plugin declares `widget: []` in fixtures/plugin-surfaces.json5.
+      // The product's surfaces are the rail tab and the sheet, which need no
+      // widget toggle. Do not re-add an entry here without a slot AND a module.
       // User request: Trip Preparation is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-trip-dialer-at via its own profiles, not the dashboard catalogue).

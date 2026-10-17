@@ -2117,13 +2117,9 @@
       'slot-stats': 'LifetimeStats',
       'slot-inspiration': 'Inspiration',
       'slot-tips': 'Tips',
-      // Travel Helper — the dashboard digest mounts the real widget into the
-      // real slot, and the mapping is also what lets the gallery's Full/Compact
-      // toggle resolve its TravelHelperFull variant (`_resolveWidgetName(id) +
-      // 'Full'`). No dummy props: the card reads window.TravelHelperPanel
-      // (readAdvice), so the preview shows the same live advice the dashboard
-      // card does and degrades to its empty state when there is none.
-      'slot-travel-helper': 'TravelHelper',
+      // No Travel Helper mapping (user request 2026-10-17): the plugin has no
+      // widget slot and no card module any more, so there is no preview to
+      // mount and no Full variant to resolve.
       // User request: Trip Preparation is an Active-Trip widget ONLY — no
       // dashboard slot, so no preview mount entry here (the AT mounts it
       // in slot-trip-dialer-at via its own profiles, not the customize panel).

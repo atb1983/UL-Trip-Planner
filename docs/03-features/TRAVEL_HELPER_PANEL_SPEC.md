@@ -470,13 +470,12 @@ flow that asks instead of filtering.
 | Triage assistant | triage | the user has a problem and **cannot** name it — panicking, hurt, or unsure |
 
 **Where it lives: the full sheet's hero, beside the pinned SOS button** ("I have
-a problem", `travelHelper.panel.triageStart`) — and it is also one of the
-Travel Helper card's TWO actions, plus a footer button on the **Active Trip
-panel** (`#atf-problem-btn`, 2026-10-17, because the Active Trip card now starts
-hidden there). No surface re-implements the flow: each asks
+a problem", `travelHelper.panel.triageStart`) — and on the **Active Trip
+panel's footer** (`#atf-problem-btn`), which is where the retired widget card's
+two actions moved. No caller re-implements the flow: each asks
 `TravelHelperPanel.runAction('triage')` for the flow's state and then opens the
 panel, which is where the questions live (there is nowhere to put a
-questionnaire on a widget-sized card or a footer row). Same for SOS:
+questionnaire in a footer row). Same for SOS:
 `runAction('sos')` owns the escalation chain, with a direct app-global fallback
 only for a host where the panel module did not load, so a safety action is never
 dead.
@@ -598,20 +597,23 @@ EN + ES coverage of the whole tree).
 
 ## 15b. Surfaces, and the seams they share (implemented)
 
-The plugin owns four surfaces (three modules), and each one reads the panel
-rather than the catalogue. That is the contract; a surface that re-derives the
-advice is the regression this section exists to name.
+**The widget card is RETIRED (user request 2026-10-17: "remove the
+travelhelperwidget it is not in used").** Two surfaces, and only two, remain:
+the rail sheet (the panel itself) and the Active Trip panel's footer. The
+plugin declares an EMPTY `widget` surface in `fixtures/plugin-surfaces.json5`,
+so no canvas mounts it, the gallery offers no card for it, and `ids.mjs` /
+`DW_ALL_SLOTS` carry no id for a slot that cannot mount. The modules
+`TravelHelperWidget.mjs` and `TravelHelperFullWidget.mjs` and their tests are
+deleted — do not re-add a slot without a module AND a surface to mount it in.
 
 | Surface | Module | Mount contract | What it shows |
 |---|---|---|---|
-| Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections |
-| Dashboard card | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | header (title, counts meta — the ⛶ is the SHARED chrome's; the card draws none) + BODY OF TWO ACTIONS: 🩺 I have a problem → 🚨 Emergency SOS. No advice rows (user request 2026-10-17: "we need to make it more condensed, let's have just the emergency SOS button and the I have a problem feature there") |
-| Active Trip canvas card | same module, slot alias | `window.mountTravelHelperWidget` in `slot-travel-helper-at` (`data-widget="TravelHelper"`), declared as the catalogue's `tripSlot` and listed in the `at-pre-deploy` / `at-active` mount profiles | identical card, in the Focus grid of every live step (`AT_STEP_FOCUS_SLOTS`) and hidden on the finished Summary step — and **hidden by default on every step** (`AT_DEFAULT_HIDDEN_SLOTS`, user request 2026-10-17). A Customize → show pin restores it to its Focus seat |
-| Active Trip panel footer | `src/views/widgets/ActiveTripFullWidget.mjs` | the `activetrip` inspector panel's `.atf-footer` | the card's two actions moved here when the card started hidden: `#atf-problem-btn` ("I have a problem", `travelHelper.panel.triageStart`) → `TravelHelperPanel.runAction('triage')` then `globalRightInspector.mountPanel('travelHelper')`, beside the existing `#atf-sos-btn` → `runEmergencySosAction`. Same owner, no second questionnaire |
-| Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the SHARED header ⛶ (`WidgetActionMenu`'s `.wam-expand`, which calls `globalOpenWidgetFullPanel('TravelHelper')`) | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
+| Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections, and the triage flow |
+| Active Trip panel footer | `src/views/widgets/ActiveTripFullWidget.mjs` | the `activetrip` inspector panel's `.atf-footer` | the two actions the card used to carry: `#atf-problem-btn` ("I have a problem", `travelHelper.panel.triageStart`) → `TravelHelperPanel.runAction('triage')` then `globalRightInspector.mountPanel('travelHelper')`, beside the existing `#atf-sos-btn` → `runEmergencySosAction`. Same owner, no second questionnaire |
 
-**The seams (`TravelHelperPanel` public API).** One reader, one renderer —
-neither widget re-reads the draft, the weather or the catalogue:
+**The seams (`TravelHelperPanel` public API).** One reader, one renderer — a
+host draws its own frame through these instead of re-deriving anything, and the
+footer's triage button is the caller that remains:
 
 - `readAdvice()` → `{ ctx, tips, emergency, available }` — the records the
   panel itself would render. Empty arrays (not a fabricated list) when the
@@ -628,45 +630,41 @@ neither widget re-reads the draft, the weather or the catalogue:
   therefore the SHEET's filter (the panel's listener is document-level and
   `_findRoot` matches the widget's root), not a parallel one.
 
-**Slot wiring.** `slot-travel-helper` is declared once per surface: fixture
-`surfaces.widget` (the tint owner, `amber-light`) alongside its Active Trip
-alias `slot-travel-helper-at`, `src/widgets/ids.mjs`, `DW_ALL_SLOTS` and the
-`data-widget-tint` attribute in `DashboardView.mjs`; `widget-catalogue.mjs`'s
-`tripSlot` makes the gallery's ONE card toggle both; the catalogue also carries
-the gallery card's label/desc keys
-(`widget.gallery.w.slot-travel-helper.*`, EN+ES) and the brand SVG;
-`WidgetsPanel.html`'s `_SLOT_TO_WIDGET_NAME` maps the slot to `TravelHelper`
-(also what enables the gallery's Full/Compact toggle); `InspectorSlot`'s
-`TITLES`/`ICONS` map `TravelHelperFull` to "Travel Helper" so the sheet head
-never reads the raw registry name.
+**No slot wiring remains.** The fixture's `surfaces.widget` is empty, so there
+is no `slot-travel-helper` / `slot-travel-helper-at` anywhere: no
+`WidgetsPanel._SLOT_TO_WIDGET_NAME` entry, no `DW_ALL_SLOTS` id, no gallery
+card (`widget-catalogue.mjs`), no canonical id in `src/widgets/ids.mjs`, no
+`TravelHelper` entry in the `at-pre-deploy` / `at-active` mount profiles, and no
+`travelHelper` gate in `atSlotPluginHidden`. `InspectorSlot`'s `TITLES`/`ICONS`
+map only the panel now. `ActiveTripView.tests.js` asserts that absence against
+every one of those lists — a slot removed from one list but left in another is
+an empty tile, which is the failure this section exists to prevent.
 
-**Mount profiles are part of the contract.** `WidgetRegistry.mountProfile`
-CLEARS every slot whose widget is not in the active profile, so a slot placed
-by the step layout still renders EMPTY when the profile omits the widget — which
-is how the Active Trip card first shipped "missing" (user report: *it is
-missing in the active trip canvas*). `TravelHelper` is therefore named in
-`at-pre-deploy` and `at-active`, and `ActiveTripView.tests.js` asserts both
-profiles by name rather than trusting the step tables alone.
+**Mount profiles are part of that contract.** `WidgetRegistry.mountProfile`
+CLEARS every slot whose widget is not in the active profile, so a slot named by
+the step layout but missing from the profile renders EMPTY — which is how the
+Active Trip card first shipped "missing" (user report: *it is missing in the
+active trip canvas*). Retiring the card therefore means removing it from the
+profiles too, or the profile would keep asking the registry for a widget no
+module registers.
 
-**Tests.** `src/views/widgets/TravelHelperWidget.tests.js` (two actions and
-their order, no rows, counts meta, NO card-drawn ⛶ (the shared chrome owns the only one), one delegated listener, EN+ES,
-the panel seam) and `src/views/widgets/TravelHelperFullWidget.tests.js`
-(chrome, single renderer, empty body without a panel, text-not-markup badge,
-EN+ES). The composed result — the card mounted in the served build, both actions
-measured at 44px, triage landing on the questionnaire, the Active Trip slot
-hidden by default and restored by the Customize pin, and the Active Trip panel
-footer running the same triage flow — is pinned in
-`e2e/travel-helper-widget.spec.mjs`.
+**Tests.** The card's own suites are gone with it. What pins the remaining
+surfaces: `src/panels/TravelHelperPanel.tests.js` (the panel, the triage flow,
+the `readAdvice` / `describe` / `renderAdviceList` / `runAction` seams),
+`src/shell/deployed-rail-declared-tabs.tests.js` (the plugin owns a TAB and no
+widget slot), `src/views/ActiveTripView.tests.js` (the retirement, list by
+list, plus the footer's two actions), and `e2e/travel-helper-widget.spec.mjs`
+(the served build: no card on either canvas, both footer actions measured at
+44px, triage landing on the questionnaire).
 
-**Window bridges are allowlisted.** The panel is a classic include, so the
-module-side widgets reach it through `window.TravelHelperPanel` /
-`window.TravelHelperCatalog`, and each surface publishes its own
-`mount*`/`unmount*` bridge for the legacy callers `WidgetRegistry` cannot
-cover (`WidgetsPanel._hasFullWidget` resolves `window['mount' + id + 'Full']`).
-Those four files are recorded with their symbols in
+**Window bridges are allowlisted.** The panel is a classic include, so any host
+reaches it through `window.TravelHelperPanel` / `window.TravelHelperCatalog`.
+It is recorded with its symbols in
 `scripts/window-namespace-repo-baseline.json` — the deliberate-globals ratchet
 (`npm run audit:window-namespace:gate-repo`) — the same way every sibling panel
-and widget is. A new name on one of them fails the gate until it is added.
+is. A new name on it fails the gate until it is added; the retired card's two
+`mount*` bridges are no longer in the file, because there is no module to
+publish them.
 
 ---
 
@@ -711,11 +709,10 @@ npm run validate-config -- --validate-only
 | `npm test` | ✅ 1046 / 0 |
 | `node src/services/TravelHelperCatalog.tests.js` | ✅ 171 / 0 (includes the zero-orphan reachability contract) |
 | `node src/panels/TravelHelperPanel.tests.js` | ✅ 668 / 0 |
-| `node src/views/widgets/TravelHelperWidget.tests.js` | ✅ 80 / 0 (no card-drawn ⛶) |
 | `node js/print-export.tests.js` | ✅ 194 / 0 |
 | `node src/shell/shell.tests.js` | ✅ 1269 / 0 |
 | `npm run test:e2e -- e2e/travel-helper-filters.spec.mjs` | ✅ 17 / 17 (both chip rows, chip wrap + geometry, `All`/`Emergency` then alphabetical, category scoping, the digest honouring a full-sheet filter, the activity pills, the condensed action stack, the dog branch driven from the MISSION RESULT, the advice-scope pill's placement, the scope changing the list 161 → 250 cards and back, the emergency cap + show-all, and a card's tickable steps + action menu with a real PDF popup) |
-| `npm run test:e2e -- e2e/travel-helper-widget.spec.mjs` | ✅ 3 / 3 (two actions and no digestive rows, SOS chain + triage from the card, ONE expand control in the header, the card on the Active Trip canvas) |
+| `npm run test:e2e -- e2e/travel-helper-widget.spec.mjs` | ✅ 3 / 3 (no card on the dashboard, no card on the Active Trip canvas, and both footer actions present + triage opening the questionnaire) |
 
 **Two environment notes, both about this machine rather than the code.** The browser suite needs
 `PW_CHROMIUM_PATH` here (this checkout's Playwright cache holds chromium-1234 while the installed

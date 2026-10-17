@@ -1543,14 +1543,12 @@ var AT_FOCUS_GRID_TEMPLATE = `
            planning steps (weather / gear), which is why those keep it in
            AT_STEP_SECONDARY_SLOTS. -->
       <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips" data-widget-tint="emerald-light"></div>
-      <!-- Travel Helper (user request 2026-10-17: "it is missing in the active
-           trip canvas"). The safety card belongs in Focus on every step of a
-           trip that is being planned or walked: 🚨 Emergency SOS and 🩺 I have
-           a problem are the two controls a reader needs ON TRAIL, and the
-           advice list behind them is the same catalogue the panel renders.
-           Hidden on the finished Summary step, where the recap owns the canvas
-           (see AT_STEP_HIDDEN_SLOTS). -->
-      <div id="slot-travel-helper-at" data-widget="TravelHelper" data-widget-cat="planning" data-widget-tint="amber-light"></div>
+      <!-- No Travel Helper card (user request 2026-10-17: "remove the
+           travelhelperwidget it is not in used"). The slot, its step-table
+           entries and the default-hidden rule that kept it off the canvas are
+           gone with the module. On the Active Trip the two actions live in the
+           panel footer — #atf-sos-btn and #atf-problem-btn — and the advice
+           list is the rail sheet's. -->
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning" data-widget-tint="teal-light"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity" data-widget-tint="slate"></div>
@@ -5693,33 +5691,7 @@ function atSlotPluginHidden(slotId, vis) {
   if (slotId === 'slot-water-radar-at') return !atMapPluginEnabled();
   if (slotId === 'slot-celestial-at') return !atIsPluginEnabled('sky');
   if (slotId === 'slot-lunar-at') return !atIsPluginEnabled('lunar');
-  // The Travel Helper card is the one the plugin DECLARES as a widget surface
-  // in both modes (fixtures/plugin-surfaces.json5), so the plugin toggle is the
-  // single gate: with `travelHelper` off the AT card clears with the rail tab
-  // and the dashboard card.
-  if (slotId === 'slot-travel-helper-at') return !atIsPluginEnabled('travelHelper');
   return false;
-}
-
-// ── Slots that start HIDDEN on the Active Trip (user request 2026-10-17) ────
-// The Travel Helper card is off by default on the canvas. Its two actions —
-// Emergency SOS and "I have a problem" — now sit in the Active Trip panel's
-// footer (`#atf-sos-btn` / `#atf-problem-btn`), and that panel is the surface
-// already open on the live steps (AT_STEP_PANEL_DEFAULTS), so the canvas keeps
-// the space for the trip itself instead of repeating the same pair of buttons.
-//
-// This is a DEFAULT, not a retirement. The slot stays in the Focus template
-// AND in every live step's Focus list, so a Customize → show pin
-// (`td_widget_visibility[slotId] === true`) restores the card to its place;
-// all three passes that can hide a slot consult `atSlotDefaultHidden` and let
-// the explicit pin win. That is what separates this list from
-// AT_STEP_HIDDEN_SLOTS: a step's hidden list says what that step is FOR (the
-// finished Summary step owns the canvas) and outranks the pin, while this one
-// only describes where the card starts.
-var AT_DEFAULT_HIDDEN_SLOTS = ['slot-travel-helper-at'];
-
-function atSlotDefaultHidden(slotId) {
-  return AT_DEFAULT_HIDDEN_SLOTS.indexOf(slotId) !== -1;
 }
 
 function globalArrangeActiveTripWidgets(layoutStep) {
@@ -5823,8 +5795,7 @@ function globalArrangeActiveTripWidgets(layoutStep) {
       }
       if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
           id === 'slot-water-radar-at' || id === 'slot-hydration-at' ||
-          id === 'slot-celestial-at' || id === 'slot-lunar-at' ||
-          id === 'slot-travel-helper-at') {
+          id === 'slot-celestial-at' || id === 'slot-lunar-at') {
         if (atSlotPluginHidden(id, vis)) {
           slot.style.display = 'none';
         } else if (atStepHiddenList.indexOf(id) !== -1) {
@@ -5838,9 +5809,8 @@ function globalArrangeActiveTripWidgets(layoutStep) {
           // Plugin on: restore the slot to its visibility state — a
           // previous plugin-off pass may have left display:none, and the
           // generic vis branch below would never touch it (no override
-          // key). User hide still wins, and a default-hidden card
-          // (AT_DEFAULT_HIDDEN_SLOTS) stays down unless it was pinned on.
-          slot.style.display = (vis[id] === false || (vis[id] !== true && atSlotDefaultHidden(id))) ? 'none' : '';
+          // key). User hide still wins.
+          slot.style.display = vis[id] === false ? 'none' : '';
         }
         continue;
       }
@@ -5895,9 +5865,7 @@ function globalArrangeActiveTripWidgets(layoutStep) {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
-  // Travel Helper sits right behind the route: it is a SAFETY card, and it is
-  // in the Focus list of every step a trip is live on.
-  'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-travel-helper-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+  'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
@@ -5917,10 +5885,10 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // order rather than by either table — the Gear Pack card was Focus here and
 // Everything Else there on four steps, silently. Group 33-E pins the rule.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-travel-helper-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-trip-dialer-at', 'slot-travel-helper-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
+  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
   // User request (2026-09): the On-Trail Water Radar is useful BEFORE the
   // trip starts — the route's typed water sources + carry plan exist from
   // the designer, so the pre-launch steps (gear / start) surface the card
@@ -5929,15 +5897,15 @@ var AT_STEP_FOCUS_SLOTS = {
   // User request (2026-09): the Waypoint Check-In card was merged into Trip
   // Route — one card owns the waypoint list AND the check-in action — so Trip
   // Route takes the Focus slot the check-in card held on the live steps.
-  'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-travel-helper-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
+  'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-travel-helper-at', 'slot-water-radar-at'],
-  'trail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-travel-helper-at'],
+  'ontrail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-water-radar-at'],
+  'trail': ['slot-trip-dialer-at', 'slot-trip-route-at'],
   // User request (2026-09): on the finished Summary step the Focus section
   // shows the trip's RECAP. User request (2026-10): that recap is the Trip
   // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
@@ -6040,7 +6008,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   'summary': ['slot-debrief-at', 'slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
     'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-lunar-at',
-    'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-travel-helper-at',
+    'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at',
     'slot-briefing-notes-at']
 };
 
@@ -6273,10 +6241,7 @@ function atApplyStepWidgetLayout(canvas, step) {
     // toggle from the live steps, and hiding it left the finished Focus
     // section empty (see AT_STEP_REQUIRED_SLOTS).
     var fForcedHidden = atSlotPluginHidden(fId, vis);
-    // Default-hidden cards (see AT_DEFAULT_HIDDEN_SLOTS) open as `display:none`
-    // unless the user pinned them on — the pin is the ONE way back.
-    var fDefaultHidden = atSlotDefaultHidden(fId) && vis[fId] !== true;
-    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || fDefaultHidden || vis[fId] === false)) {
+    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || vis[fId] === false)) {
       if (fSlot.style) fSlot.style.display = 'none';
     } else {
       if (fSlot.style) fSlot.style.display = '';
@@ -6323,7 +6288,7 @@ function atApplyStepWidgetLayout(canvas, step) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else if (vis[slotId] === true) {
       if (secSlot.style) secSlot.style.display = '';
-    } else if (hiddenList.indexOf(slotId) !== -1 || atSlotDefaultHidden(slotId)) {
+    } else if (hiddenList.indexOf(slotId) !== -1) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else {
       if (secSlot.style) secSlot.style.display = '';
@@ -10179,12 +10144,6 @@ function globalActiveTripOnModeChange(mode) {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
         'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'TrailTips', 'Notes', 'TripRoute',
-        // Travel Helper is a SAFETY card and it is in the Focus list of every
-        // pre-deploy step (AT_STEP_FOCUS_SLOTS), so it has to be in the mount
-        // profile too: mountProfile CLEARS every slot whose widget is not in
-        // the profile, which left the card's slot present, visible and empty
-        // (user report 2026-10-17: "it is missing in the active trip canvas").
-        'TravelHelper',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -10201,10 +10160,7 @@ function globalActiveTripOnModeChange(mode) {
         // started. The score reads live weather + packed gear, so it stays
         // meaningful on trail; only the completed/Summary recap drops it.
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
-        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute',
-        // Same reason as at-pre-deploy: the live steps keep the safety card in
-        // Focus, and a profile that omits it clears the slot on trail.
-        'TravelHelper'
+        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
