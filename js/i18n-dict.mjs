@@ -6792,6 +6792,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // are on, each a button that clears itself.
     'travelHelper.panel.activeFilters': 'Filters applied',
     'travelHelper.panel.clearFilter': 'Clear {name} filter',
+    // The filter bar's three VISIBLE captions. Without them the rows read as one
+    // wall of pills that repeats words like "Cold".
+    'travelHelper.panel.categoryRow': 'Category',
+    'travelHelper.panel.issueRow': 'What went wrong',
+    // The full sheet's emergency block shows the first five cards; this is the
+    // control that opens the rest.
+    'travelHelper.panel.showAllEmergency': 'Show all {n} emergency',
 
     // The ACTIVITY pills: the filter bar's third vocabulary, "which activity am
     // I doing?", in the app's own canonical four (GearKit.ACT_ID_LABELS) rather
@@ -6989,6 +6996,12 @@ const TD_ATTR_BRIDGE_DICT = {
     // están puestos, y cada uno se quita con su propio botón.
     'travelHelper.panel.activeFilters': 'Filtros aplicados',
     'travelHelper.panel.clearFilter': 'Quitar el filtro {name}',
+    // Los tres rótulos visibles de la barra de filtros.
+    'travelHelper.panel.categoryRow': 'Categoría',
+    'travelHelper.panel.issueRow': 'Qué ha fallado',
+    // El bloque de emergencia de la hoja completa muestra las cinco primeras
+    // tarjetas; este botón abre el resto.
+    'travelHelper.panel.showAllEmergency': 'Ver las {n} de emergencia',
     // Las píldoras de ACTIVIDAD: el tercer vocabulario de la barra de filtros,
     // «¿qué actividad hago?», en las cuatro canónicas de la app
     // (GearKit.ACT_ID_LABELS) y no en un vocabulario inventado aquí.

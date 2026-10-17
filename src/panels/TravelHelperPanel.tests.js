@@ -164,6 +164,14 @@ function fakeNode(className, attrs, kids) {
       // The activity pill row travels with the advice list (group 22), so the
       // fake node serves it the way the filter asks for it.
       if (sel === '.tvh-activities') return children.activityRow || null;
+      // The scope pills, pressed one at a time (group 25): the scope switch
+      // repaints the body and then focuses the pill that was pressed.
+      if (sel === '.tvh-context--all') return children.contextAll || null;
+      if (sel === '.tvh-context--trip') return children.contextTrip || null;
+      // The full sheet's capped emergency block and the control that opens it
+      // (group 26).
+      if (sel === '[data-tvh-emergency-block]') return children.emergencyBlock || null;
+      if (sel === '[data-tvh-show-all-emergency]') return children.showAll || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -2534,6 +2542,139 @@ function dictTranslator(dict, locale) {
     const bareHtml = bare.win.TravelHelperPanel.getContent({});
     tester.assert(bareHtml.indexOf('tvhcontext-pill') < 0,
       'a host with no trip renders no scope pill at all');
+  }
+
+  // ── 25. The scope pill changes the LIST, not just its own paint ─────────
+  // Audit 2026-10-17: "the most prominent control in the panel does nothing" —
+  // both choices read the trip picker, so "All advice" and "For this trip"
+  // showed the same 161 records. The scope now selects the SOURCE list: the
+  // trip picker or the catalogue's whole set.
+  console.log('\nadvice scope: the two choices show two different lists');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const SNOW_ITEM = {
+      id: 'advice-snow', category: 'cold', priority: 60,
+      title: { en: 'SNOW_TITLE', es: 'SNOW_TITLE' },
+      summary: { en: 's', es: 's' },
+      steps: [{ en: 's', es: 's' }],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const catalog = {
+      resolveHelperContext: () => ({ hasTrip: true }),
+      pickHelperAdviceForTrip: () => ({ tips: [RAIN_ITEM], emergency: [] }),
+      pickAllHelperAdvice: () => ({ tips: [RAIN_ITEM, SNOW_ITEM], emergency: [] }),
+      helperAdviceApplies: () => true
+    };
+    const hosted = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const views = viewsOf(hosted.win.TravelHelperPanel.getContent({}));
+    tester.assert(views.full.indexOf('Rain Strategy') >= 0 && views.full.indexOf('SNOW_TITLE') < 0,
+      'the sheet OPENS on the trip scope — what it has always shown');
+    tester.assert(/data-tvh-context="trip"[^>]*aria-pressed="true"/.test(views.full)
+      && /data-tvh-context="all"[^>]*aria-pressed="false"/.test(views.full),
+      'and the pill says so (trip pressed, all released) rather than labelling the trip set "All advice"');
+    tester.assert((views.full.match(/tvh-context-ico/g) || []).length === 2,
+      'BOTH choices carry a glyph — the pair read as a pair with only one icon');
+
+    // A real press of "All advice", through the panel's own listener.
+    const allBtn = fakeNode('tvh-context tvh-context--all', { 'data-tvh-context': 'all', 'aria-pressed': 'false' }, {});
+    const tripBtn = fakeNode('tvh-context tvh-context--trip', { 'data-tvh-context': 'trip', 'aria-pressed': 'true' }, {});
+    const wrap = fakeNode('tvh-wrap', {}, { contextAll: allBtn, contextTrip: tripBtn });
+    allBtn.parentNode = wrap;
+    tripBtn.parentNode = wrap;
+    const click = (hosted.listeners.click || [])[0];
+    click({ target: allBtn });
+    tester.assert(wrap.innerHTML.indexOf('SNOW_TITLE') >= 0,
+      'pressing "All advice" shows the records the trip excluded — the choice is not decorative');
+    tester.assert(/data-tvh-context="all"[^>]*aria-pressed="true"/.test(wrap.innerHTML),
+      'and the new selection is painted by the rewrite');
+    click({ target: tripBtn });
+    tester.assert(wrap.innerHTML.indexOf('Rain Strategy') >= 0 && wrap.innerHTML.indexOf('SNOW_TITLE') < 0,
+      'pressing "For this trip" narrows it back to the trip\'s own list');
+
+    // A host without the all-records picker keeps the old single list rather
+    // than blanking: the scope falls back to the trip set.
+    const legacy = buildPanel({
+      catalog: {
+        resolveHelperContext: () => ({ hasTrip: true }),
+        pickHelperAdviceForTrip: () => ({ tips: [RAIN_ITEM], emergency: [] }),
+        helperAdviceApplies: () => true
+      },
+      storage: { td_locale: 'en' }, sharedT: tr
+    });
+    const legacyAll = fakeNode('tvh-context tvh-context--all', { 'data-tvh-context': 'all' }, {});
+    const legacyWrap = fakeNode('tvh-wrap', {}, { contextAll: legacyAll });
+    legacyAll.parentNode = legacyWrap;
+    (legacy.listeners.click || [])[0]({ target: legacyAll });
+    tester.assert(legacyWrap.innerHTML.indexOf('Rain Strategy') >= 0,
+      'a catalogue without pickAllHelperAdvice still renders advice under "All advice"');
+  }
+
+  // ── 26. The full sheet caps its emergency block ────────────────────────
+  // Audit 2026-10-17: eighteen emergency cards (~1,800 px) sat above the first
+  // tip, so the "Tips" half of the panel was below the fold. The block keeps
+  // five and offers the rest; any filter reveals every matching card.
+  console.log('\nemergency block: capped at five in the full sheet, with show-all');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const emergency = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+      id: 'advice-em-' + n, category: 'emergency', priority: n,
+      title: { en: 'EM_' + n, es: 'EM_' + n },
+      summary: { en: 'e', es: 'e' },
+      steps: [{ en: 'e', es: 'e' }],
+      escalate: { sos: true, note: { en: '', es: '' } }
+    }));
+    const catalog = {
+      resolveHelperContext: () => ({ hasTrip: true }),
+      pickHelperAdviceForTrip: () => ({ tips: [RAIN_ITEM], emergency }),
+      helperAdviceApplies: () => true
+    };
+    const { win, listeners } = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const views = viewsOf(win.TravelHelperPanel.getContent({}));
+    tester.assert(views.full.indexOf('tvh-emergency-block--capped') >= 0,
+      'the full sheet renders the emergency block capped');
+    tester.assert((views.full.match(/data-tvh-group="emergency"/g) || []).length === 8,
+      'every emergency card is still in the DOM — the cap is a class, so a filter can reveal them');
+    tester.assert(views.full.indexOf('data-tvh-show-all-emergency') >= 0
+      && views.full.indexOf('Show all 8 emergency') >= 0,
+      'with a control naming how many it is holding');
+    tester.assert(views.condensed.indexOf('tvh-emergency-block--capped') < 0
+      && views.condensed.indexOf('data-tvh-show-all-emergency') < 0,
+      'the condensed digest neither caps nor offers the control — it lists 2 rows and says so');
+
+    const esViews = viewsOf(buildPanel({ catalog, storage: { td_locale: 'es' }, sharedT: dictTranslator(dict, 'es') })
+      .win.TravelHelperPanel.getContent({}));
+    tester.assert(esViews.full.indexOf(dict.es['travelHelper.panel.showAllEmergency'].replace('{n}', '8')) >= 0,
+      'the control is translated ("' + dict.es['travelHelper.panel.showAllEmergency'].replace('{n}', '8') + '")');
+
+    // A real press of "Show all": the cap comes off and focus moves to the
+    // first card the cap was withholding.
+    const block = fakeNode('tvh-emergency-block tvh-emergency-block--capped', { 'data-tvh-emergency-block': '' }, {});
+    const cards = emergency.map((r) => fakeNode('tvh-card', { 'data-tvh-id': r.id }, {}));
+    block.querySelectorAll = (sel) => (sel.indexOf('tvh-card') >= 0 ? cards : []);
+    const showAll = fakeNode('tvh-show-all', { 'data-tvh-show-all-emergency': '' }, {});
+    const wrap = fakeNode('tvh-wrap', {}, { emergencyBlock: block, showAll });
+    block.parentNode = wrap;
+    showAll.parentNode = wrap;
+    (listeners.click || [])[0]({ target: showAll });
+    tester.assert(!block.classList.contains('tvh-emergency-block--capped'),
+      'pressing it removes the cap');
+    tester.assert(showAll.hidden === true, 'and the control takes itself away');
+    tester.assert(cards[5].getAttribute('tabindex') === '-1',
+      'focus lands on the first card it revealed, not on <body>');
+
+    // A filter drops the cap: a narrowed list is short already.
+    const view = fakeNode('tvh-view', {}, { emergencyBlock: block, showAll });
+    view.parentNode = wrap;
+    wrap.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [view] : []);
+    const coldChip = fakeNode('tvh-category', { 'data-category': 'cold' }, {});
+    coldChip.parentNode = view;
+    block.classList.add('tvh-emergency-block--capped');
+    showAll.hidden = false;
+    (listeners.click || [])[0]({ target: coldChip });
+    tester.assert(!block.classList.contains('tvh-emergency-block--capped') && showAll.hidden === true,
+      'pressing any filter reveals every matching safety card and retires the control');
   }
 
   const ok = tester.report();

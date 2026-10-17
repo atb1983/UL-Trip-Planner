@@ -414,11 +414,69 @@ test('the advice-scope pill lives in the full sheet only', async ({ page }) => {
   expect(order.beforeBar, 'and directly above the filter bar').toBe(true);
 
   // Both choices are present and the pressed state is painted on the one the
-  // panel is in. (What the scope does to the list is a separate contract; this
-  // test only pins where the control lives.)
+  // panel is in: it opens on the TRIP scope, which is the list it has always
+  // shown. The pill used to label that list "All advice" (audit 2026-10-17).
   await expect(full.locator('[data-tvh-context="all"]')).toHaveCount(1);
   await expect(full.locator('[data-tvh-context="trip"]')).toHaveCount(1);
-  await expect(full.locator('[data-tvh-context="all"][aria-pressed="true"]')).toHaveCount(1);
+  await expect(full.locator('[data-tvh-context="trip"][aria-pressed="true"]')).toHaveCount(1);
+  await expect(full.locator('[data-tvh-context="all"][aria-pressed="false"]')).toHaveCount(1);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('the scope pill changes the list, not just its own paint', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+  const before = await visibleCards(full).count();
+  const tripTitles = await full.locator('.tvh-card:not(.tvh-hidden) .tvh-title').evaluateAll((els) => els.map((e) => e.textContent.trim()));
+
+  // "All advice" is the whole catalogue — the records the trip's conditions
+  // excluded. Before the fix both sides read the trip picker, so the count did
+  // not move and the control was decorative.
+  expect(await press(page, '.tvh-full [data-tvh-context="all"]'), 'pressing All advice').toBe(true);
+  await expect(full.locator('[data-tvh-context="all"][aria-pressed="true"]'),
+    'the pill paints the new scope').toHaveCount(1);
+  const after = await visibleCards(full).count();
+  console.log('[travel-helper-filters] scope cards', before, '->', after);
+  expect(after, 'All advice shows MORE than the trip scope').toBeGreaterThan(before);
+
+  // And back: the trip scope restores the original list exactly.
+  expect(await press(page, '.tvh-full [data-tvh-context="trip"]'), 'pressing For this trip').toBe(true);
+  await expect(full.locator('[data-tvh-context="trip"][aria-pressed="true"]'),
+    'the pill paints the trip scope again').toHaveCount(1);
+  await expect.poll(async () => visibleCards(full).count()).toBe(before);
+  const backTitles = await full.locator('.tvh-card:not(.tvh-hidden) .tvh-title').evaluateAll((els) => els.map((e) => e.textContent.trim()));
+  expect(backTitles, 'the same advice, in the same order').toEqual(tripTitles);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('the emergency block is capped with a show-all, and a filter opens it', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  const emergency = full.locator('.tvh-card[data-tvh-group="emergency"]');
+  const total = await emergency.count();
+  expect(total, 'this trip has more safety cards than the cap').toBeGreaterThan(5);
+
+  /** Cards actually painted (a capped card is `display: none`). */
+  const visible = () => full.locator('.tvh-card[data-tvh-group="emergency"]')
+    .evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length);
+
+  expect(await visible(), 'the block shows the first five cards').toBe(5);
+  const showAll = full.locator('[data-tvh-show-all-emergency]');
+  await expect(showAll, 'with a control naming the rest').toHaveCount(1);
+  await expect(showAll).toContainText(String(total));
+
+  expect(await press(page, '.tvh-full [data-tvh-show-all-emergency]'), 'pressing Show all').toBe(true);
+  await expect.poll(visible, { message: 'every safety card is revealed' }).toBe(total);
+  await expect(showAll, 'and the control retires').toBeHidden();
 
   expect(pageErrors, 'no page errors').toEqual([]);
 });

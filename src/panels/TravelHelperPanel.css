@@ -116,6 +116,33 @@
    weather". The chips WRAP rather than clip when they run past the sheet's
    width, so eleven of them take a second line instead of disappearing. */
 
+/* Each row carries a VISIBLE caption. Three vocabularies answer three
+   different questions (which kind of advice / what went wrong / which
+   activity), and several of their words collide ("Cold" is both a category and
+   an issue), so without captions the bar reads as one wall of pills. */
+.tvh-chip-row {
+  display: flex;
+  flex-direction: column;
+}
+.tvh-filter-row {
+  display: flex;
+  flex-direction: column;
+}
+.tvh-row-label {
+  margin: 6px 0 0 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+/* The rows keep their own bottom margin; the caption supplies the top one. */
+.tvh-filter-row > .tvh-chips,
+.tvh-filter-row > .tvh-issues,
+.tvh-filter-row > .tvh-activities {
+  margin: 4px 0 8px;
+}
+
 /* ── Issue chips + urgency toggle ─────────────────────────────────────── */
 /* The crossing issues (spec §15.2): a second chip row under the categories
    that cuts ACROSS them (Backpack, Shelter, Dog, Cold …). Same chip geometry
@@ -329,6 +356,38 @@
 .tvh-section-title--tips {
   color: var(--text-secondary, #94a3b8);
   margin-top: 18px;
+}
+/* The full sheet's emergency block is CAPPED (see FULL_EMERGENCY_CAP): the
+   first five safety cards stay, the rest wait behind "Show all". Eighteen
+   cards above the first tip pushed the tips half of the panel below the fold.
+   The cap is a class, not a shorter list, so a filter reveals every matching
+   card by toggling its own hidden class (and `_refreshView` drops the cap
+   whenever a filter is on — a narrowed list is short already). */
+.tvh-emergency-block--capped > .tvh-card:nth-child(n + 6) {
+  display: none;
+}
+.tvh-show-all {
+  width: 100%;
+  margin: 8px 0 4px;
+  min-height: 36px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border-mockup, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+}
+.tvh-show-all:hover { color: var(--text-primary, #f8fafc); }
+.tvh-show-all:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.tvh-show-all[hidden] { display: none; }
+@media (pointer: coarse) {
+  .tvh-show-all { min-height: 44px; }
 }
 /* ── First Aid Kit contents (the packing list) ─────────────────────────── */
 /* The kit's LINES — name, packed grams, count, and why each one is there —
@@ -939,7 +998,7 @@
   color: var(--accent, #7c9cff);
 }
 
-.tvhcontext-pill .tvh-context--trip .tvh-context-ico {
+.tvhcontext-pill .tvh-context-ico {
   font-size: 12px;
   line-height: 1;
   flex-shrink: 0;
