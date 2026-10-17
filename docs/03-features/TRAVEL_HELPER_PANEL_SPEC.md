@@ -5,7 +5,7 @@
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
-**Catalog:** **224 records across 13 categories** (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general, hydration, first-aid) in `src/services/TravelHelperCatalog.mjs` — 53 v1 records + 24 closet-coverage records (§14 row 16) + 147 activity records (§14 row 21). Served as its own module: 313 KB raw / 94 KB gzipped..
+**Catalog:** **251 records across 13 categories** (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general, hydration, first-aid) in `src/services/TravelHelperCatalog.mjs` — 53 v1 records + 24 closet-coverage records (§14 row 16) + 147 activity records + 27 §15.1 records (§14 rows 21, 23). Served as its own module: 353 KB raw / 107 KB gzipped..
 
 ---
 
@@ -261,6 +261,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 | 7 | Test coverage for `helperAdviceApplies` / `pickHelperAdviceForTrip` | `TravelHelperCatalog.tests.js` | ✅ extended (not a new file): record shape, tag vocabulary, taxonomy coverage, one probe per predicate key |
 | 8 | Dead dictionary keys | `js/i18n-dict.mjs` | ✅ `read_more`, `sos_note` and `escalate_sos` retired WITH their surfaces, and guarded by the panel test |
 | 9 | Record volume beyond the closet floor | `TravelHelperCatalog.mjs` | ✅ 147 activity records landed in five tables (cycling · hiking/running/walking · pitch · overnight · weather & wildlife) — see §14 rows 21–22. Catalogue: **224 records**, 313 KB raw / 94 KB gzipped |
+| 10 | §15.1 expansion | `TravelHelperCatalog.mjs` | ✅ every row measured, 27 written, 24 already covered and not duplicated — catalogue **251 records** |
 
 ---
 
@@ -327,6 +328,7 @@ The following gaps were identified and completed during v1 implementation:
 | 20 | First Aid Kit **modal**: the list carries one entry (never filtered), the detail opens in the shared modal with the lines + each line’s own note + the plan notes + Add to Closet (which closes the kit modal first); kit category dropped from the pill row; `firstAidSection` retired | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 21 | **Activity records** — the five "Activity-specific records" tables, 147 records: CYCLING 66 (what broke · the field procedure for each · head/body/heat · the bag), HIKING/RUNNING/WALKING 45 (terrain · repetitive-motion injury · foot care · altitude · ticks · stream crossings · dog-on-trail), and PITCH + OVERNIGHT + WEATHER & WILDLIFE 36 in one tranche (they are one shape: "the thing you do in camp"). Gated by `applies.activity` stems (`bike` / `hike` / `run` / `walk`) plus `overnight`, so a cycling trip sees none of the walking set. Two tags joined the vocabulary (`storm`, `wind`) | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
 | 22 | Triage **BIKE** location (no brakes / tyre / chain / crashed, with a shaken-up vs not-right severity) — the tree could not reach any of the 147 activity records, which is the defect the assistant exists to avoid | `src/services/TravelHelperCatalog.mjs`, `src/panels/TravelHelperPanel.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
+| 23 | The rest of **§15.1**: 27 records for the hazards the audit measured as genuinely missing — broken zipper · tent zip stuck · stove regulator leak · splinter · bee sting · bladder leak · frozen bottle · tannin water · giardia · whiteout navigation · cairn confusion · false trail · declination · porcupine quills · skunk spray · bear storage failure · tick on the dog · phone signalling · signal fire · emergency bivouac · party separation · cathole & packing out · bear bag · two knots · repair-kit contents · leg cramp · sunburn treatment. One escalation record (whiteout), 26 self-care | `src/services/TravelHelperCatalog.mjs`, `js/i18n-dict.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |
@@ -360,7 +362,7 @@ The following gaps were identified and completed during v1 implementation:
 ## 15. Enhancement ideas (post-v1)
 
 ### 15.1 Expand Advice Catalog Further
-The catalog had 52 items across 11 categories when this section was written. **Most of this table has since shipped** — the closet, gear and injury rows are covered by the closet-coverage tranche (§14 row 16) and the terrain / heat / foot-care rows by the activity tranches (§14 row 21, 147 records). The rows below are kept as the record of what was proposed; the catalogue is the record of what exists. High-value additions:
+The catalog had 52 items across 11 categories when this section was written. **This whole table has now shipped** (51 items measured against the tree: 27 written, 24 already covered by the closet, activity or triage tranches and deliberately NOT duplicated — tick removal, altitude headache, fire making, trekking-pole tip and emergency overnight were the ones already answered) — the closet, gear and injury rows are covered by the closet-coverage tranche (§14 row 16) and the terrain / heat / foot-care rows by the activity tranches (§14 row 21, 147 records). The rows below are kept as the record of what was proposed; the catalogue is the record of what exists. High-value additions:
 
 | Category | Suggested New Items |
 |----------|---------------------|

@@ -4605,6 +4605,511 @@ var HELPER_ITEMS = [
     ],
     escalate: { sos: false, note: { en: '', es: '' } }
   },
+  // ── The rest of spec §15.1 ("Expand Advice Catalog Further") ───────────
+  // Measured before it was written: 27 of the ~30 hazards §15.1 proposed had no
+  // record at all. The four that DID — tick removal, altitude headache, fire
+  // making, trekking-pole tip, emergency overnight — are NOT duplicated here,
+  // because a second record for a hazard the catalogue already answers is two
+  // answers and one of them is out of date.
+  //
+  // These are the ones a trip actually runs out of: a zip that opened, water
+  // that froze, a map that lies about the needle, an animal that helped itself.
+  // Almost all of them are self-care, which is exactly what §15.1's remaining
+  // list was: field problems with a field answer. The one escalation record is
+  // whiteout navigation — being lost in it IS the outcome, and the record has to
+  // say stop rather than walk.
+  {
+    id: 'advice-gear-broken-zipper',
+    category: 'gear',
+    priority: 44,
+    title: { en: 'The Zipper Went', es: 'Se rompió la cremallera' },
+    emoji: '🔗',
+    applies: { },
+    covers: ['Backpack>Pack', 'Shelter>Tent'],
+    tags: ['repair', 'gear', 'backpack'],
+    summary: { en: 'A split seam or a dead slider closes more trip plans than a storm.', es: 'Una costura abierta o un cursor muerto cierra más planes que una tormenta.' },
+    steps: [
+      { en: 'A slider that has come off the coil is usually reusable: feed it back on from the bottom with the teeth aligned.', es: 'Un cursor que se ha salido de la espiral suele reutilizarse: vuelva a pasarlo desde abajo con los dientes alineados.' },
+      { en: 'A zipper that separates mid-teeth cannot be closed with a slider; the teeth are no longer interlocked.', es: 'Una cremallera que se separa por el centro no se cierra con el cursor: los dientes ya no encajan.' },
+      { en: 'Improvised closure: a paperclip or a splint through the slider, or a carabiner as a pull.', es: 'Cierre improvisado: unclip o una férula por el cursor, o un mosquetón como tirador.' },
+      { en: 'A pack zipper that will not close is a rain problem: get a liner inside tonight, not tomorrow morning.', es: 'Una mochila que no cierra es un problema de lluvia: mete un bolster esta noche, no mañana por la mañana.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-gear-tent-zipper',
+    category: 'gear',
+    priority: 43,
+    title: { en: 'Tent Zipper Stuck', es: 'Cremallera de la tienda atascada' },
+    emoji: '⛺',
+    applies: { overnight: true },
+    covers: ['Shelter>Tent'],
+    tags: ['tent', 'repair', 'sleep'],
+    summary: { en: 'A zip that will not open is not a broken zip — it is fabric under tension.', es: 'Una cremallera que no abre no está rota: es tela bajo tensión.' },
+    steps: [
+      { en: 'Never force it: a slider forced off a coil opens the zip itself.', es: 'Nunca la fuerces: un cursor forzado fuera de la espiral abre la propia cremallera.' },
+      { en: 'Slide the fabric from the bottom so the teeth are relaxed, then pull the slider slowly.', es: 'Desplaza la tela desde abajo para relajar los dientes, y luego tira del cursor despacio.' },
+      { en: 'Fabric caught in the teeth is the usual cause — free it before touching the slider again.', es: 'La tela atrapada en los dientes es la causa habitual: libérala antes de tocar el cursor otra vez.' },
+      { en: 'In the morning, walk the zip open and closed twice. A zip that was forced never works the same again.', es: 'Por la mañana, abre y cierra la cremallera dos veces. Una cremallera forzada nunca vuelve a funcionar igual.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-gear-stove-regulator',
+    category: 'gear',
+    priority: 44,
+    title: { en: 'Stove Regulator Leak', es: 'Fuga en el regulador de la estufa' },
+    emoji: '🔥',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Stove', 'Cook & Hydration>Winter Fuel'],
+    tags: ['stove', 'fire', 'fuel', 'repair'],
+    summary: { en: 'A weeping regulator is a fire risk in a tent and a cold night without dinner.', es: 'Un regulador que gotea es riesgo de fuego en la tienda y una noche fría sin cena.' },
+    steps: [
+      { en: 'A hiss that continues when the burner is off is a leaking connection or a failed valve seat.', es: 'Un silbido que sigue con el quemador apagado es una conexión floja o un asiento de válvula estropeado.' },
+      { en: 'Never light, or even test with a flame, near a leaking fuel connection.', es: 'Nunca enciendas, ni pruebes con llama, cerca de una conexión de combustible con fuga.' },
+      { en: 'Shut the canister valve fully and unscrew it slowly to release what is left in the hose.', es: 'Cierra la válvula del bote y desenróscala despacio para soltar lo que quede en la manguera.' },
+      { en: 'Cook outside, and give the bottle twenty minutes outside before you put it away.', es: 'Cocina fuera, y deja el bote veinte minutos en el exterior antes de guardarlo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-injury-splinter',
+    category: 'injury',
+    priority: 45,
+    title: { en: 'Splinter, Thorn Or Prick', es: 'Astilla, espina o pincho' },
+    emoji: '🤕',
+    applies: { },
+    covers: ['Essentials>First Aid'],
+    tags: ['cut', 'bleeding'],
+    summary: { en: 'The pain is not the splinter — it is the one you left in.', es: 'El dolor no es la astilla: es la que te dejaste dentro.' },
+    steps: [
+      { en: 'Clean the skin first, then use fine tweezers, working along the direction the thing went in.', es: 'Limpia la piel primero y usa pinzas finas, en la dirección en que entró el objeto.' },
+      { en: 'Soak the area in warm water for ten minutes: skin swells and most splinters surface on their own.', es: 'Remoja la zona en agua tibia diez minutos: la piel se hincha y la mayoría de las astillas salen solas.' },
+      { en: 'A deep splinter or one under a nail goes to a clinic rather than out with tweezers.', es: 'Una astilla profunda o bajo la uña va a clínica, no fuera con pinzas.' },
+      { en: 'Redness spreading from the point days later means it is still in there.', es: 'Rojo que se extiende desde el punto días después significa que sigue dentro.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-injury-bee-sting',
+    category: 'injury',
+    priority: 48,
+    title: { en: 'Bee Or Wasp Sting', es: 'Picadura de abeja o avispa' },
+    emoji: '🐝',
+    applies: { },
+    covers: ['Essentials>First Aid'],
+    tags: ['bite', 'blister'],
+    summary: { en: 'Most stings are a day of itching. A few are a quarter of an hour of airway.', es: 'La mayoría de las picaduras es un día de picor. Algunas son un cuarto de hora de vía aérea.' },
+    steps: [
+      { en: 'Scrape the sting out if you can see it; a wasp leaves no stinger, so do not dig for one.', es: 'Rasp a la picadura si la ves; un avispero no deja aguijón, así que no caves buscándolo.' },
+      { en: 'Cold, not heat: cold compresses, heat spreads the venom.', es: 'Frío, no calor: el frío comprime, el calor extiende el veneno.' },
+      { en: 'Anyone with a known allergy carries their own injector, and that is their decision, made before the trip.', es: 'Quien tenga alergia conocida lleva su propio inyector, y esa es su decisión, tomada antes del viaje.' },
+      { en: 'Difficulty breathing, swelling of the tongue or throat, or a drop: that is the emergency, and it is minutes not hours.', es: 'Dificultad para respirar, hinchazón de la lengua o la garganta, o una bajada: esa es la emergencia, y son minutos no horas.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-hydration-bladder-leak',
+    category: 'hydration',
+    priority: 41,
+    title: { en: 'The Bladder Is Leaking', es: 'La bolsa de agua pierde' },
+    emoji: '🥤',
+    applies: { },
+    covers: ['Cook & Hydration>Hydration'],
+    tags: ['water', 'hydration', 'repair'],
+    summary: { en: 'A leak is a nuisance; a bite in the tube on a hot day is the real problem.', es: 'Una fuga es una molestia; un mordisco en la manguera en día caluroso es el problema de verdad.' },
+    steps: [
+      { en: 'A puncture in the tube is repairable with a link-style connector, or cut out and re-joined with a hose piece.', es: 'Un agujero en la manguera se arregla con un conector de eslabón, o se corta y se empalma con un trozo de manguera.' },
+      { en: 'A leaking bite valve is usually the valve itself: a replacement mouthpiece is a two-minute fix.', es: 'Una válvula que escupe suele ser la válvula: cambiar la boquilla son dos minutos.' },
+      { en: 'Carry the hose and a connector, not just the bladder: the bladder rarely fails where you can see it.', es: 'Lleva manguera y conector, no solo la bolsa: la bolsa rara vez falla donde se ve.' },
+      { en: 'Until it is fixed, keep a second water source: a bladder is a convenience, not a reserve.', es: 'Hasta arreglarla, mantén una segunda fuente de agua: la bolsa es una comodidad, no una reserva.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-hydration-frozen-bottle',
+    category: 'cold',
+    priority: 42,
+    title: { en: 'The Water Is Frozen', es: 'El agua está congelada' },
+    emoji: '🧊',
+    applies: { cold: { max: 0 } },
+    covers: ['Cook & Hydration>Bottle'],
+    tags: ['water', 'bottle', 'cold', 'ice'],
+    summary: { en: 'Below zero the problem is not thirst, it is that there is no water to drink.', es: 'Bajo cero el problema no es la sed: es que no hay agua para beber.' },
+    steps: [
+      { en: 'Put the bottle inside your jacket or sleep bag; body heat thaws it far faster than the stove.', es: 'Mete la botella dentro de la chaqueta o el saco: el calor corporal la derrite mucho más rápido que la estufa.' },
+      { en: 'Store it upside down with a little air left, so ice forms at the base rather than as a solid block.', es: 'Guárdala boca abajo con un poco de aire, para que el hielo se forme en la base y no como un bloque macizo.' },
+      { en: 'Never use an open flame to melt a frozen bottle; the plastic and the fuel do not belong near each other.', es: 'Nunca descongele una botella congelada con llama abierta: el plástico y el combustible no van juntos.' },
+      { en: 'A solid block means melt it, not chip it: banging it splits plastic and loses the rest.', es: 'Un bloque macizo se derrite, no se golpea: martillearlo parte el plástico y pierdes el resto.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-hydration-tannins',
+    category: 'hydration',
+    priority: 38,
+    title: { en: 'The Water Tastes Like Tea', es: 'El agua sabe a té' },
+    emoji: '🥤',
+    applies: { },
+    covers: ['Cook & Hydration>Filter'],
+    tags: ['water', 'filter', 'hydration'],
+    summary: { en: 'Tea-coloured, tannin water is not a problem you need to solve.', es: 'El agua color té, con taninos, no es un problema que necesites resolver.' },
+    steps: [
+      { en: 'Tannins stain water and make it taste of tea; they do not make it unsafe.', es: 'Los taninos tiñen el agua y le dan sabor a té; no la hacen insegura.' },
+      { en: 'If the colour comes from boggy ground with visible peat, still filter it — colour is not a test.', es: 'Si el color viene de turba con musgo visible, filtra igualmente: el color no es una prueba.' },
+      { en: 'Activated carbon takes the taste and most of the colour; a cloth filter does neither.', es: 'El carbón activo quita el sabor y casi todo el color; un filtro de tela no quita ninguno.' },
+      { en: 'For tea-stained water, a filter plus carbon is a better use of the effort than boiling twice.', es: 'Para agua color té, filtro más carbono es mejor uso del esfuerzo que hervirla dos veces.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-hydration-giardia',
+    category: 'hydration',
+    priority: 35,
+    title: { en: 'Giardia Signs', es: 'Signos de giardiasis' },
+    emoji: '💧',
+    applies: { },
+    covers: ['Cook & Hydration>Filter', 'Essentials>First Aid'],
+    tags: ['water', 'hydration', 'filter'],
+    summary: { en: 'A week of gut trouble after camping is usually the water, and usually treatable.', es: 'Una semana de problemas digestivos después de acampar suele ser el agua, y suele tener tratamiento.' },
+    steps: [
+      { en: 'Crampy diarrhoea, gas, nausea, and fatigue starting days after drinking unfiltered water is the pattern.', es: 'Diarrea con cólicos, gases, náuseas y cansancio que empiezan días después de beber agua sin filtrar es el patrón.' },
+      { en: 'Start rehydrating immediately: the danger is dehydration, not the infection.', es: 'Empieza a rehidratar de inmediato: el peligro es la deshidratación, no la infección.' },
+      { en: 'Drink and filter everything from here on, including the water you brushed your teeth with.', es: 'Bebe y filtra todo a partir de ahora, incluido el agua con la que te lavaste los dientes.' },
+      { en: 'Blood in the stool, or signs of dehydration that do not improve, means a doctor rather than self-care.', es: 'Sangre en las heces, o deshidratación que no mejora, significa médico en vez de autocuidado.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-navigation-whiteout',
+    category: 'navigation',
+    priority: 18,
+    title: { en: 'Whiteout Navigation', es: 'Navegación en niebla cerrada' },
+    emoji: '🧭',
+    applies: { storm: true },
+    covers: ['Essentials>Navigation'],
+    tags: ['lost', 'map', 'compass', 'trail'],
+    summary: { en: 'When you cannot see the next marker, navigation stops and survival starts.', es: 'Cuando no ves la siguiente señal, la navegación se detiene y empieza la supervivencia.' },
+    steps: [
+      { en: 'Stop. Sit down and stay put unless you are certain of the route — the most common white-out rescue is a party that walked.', es: 'Para. Siéntate y no te muevas salvo que estés seguro de la ruta: el rescate más común en niebla cerrada es de un grupo que caminó.' },
+      { en: 'Compass and map first; GPS in a valley with no sky is a battery you cannot afford.', es: 'Primero brújula y mapa; el GPS en un valle sin cielo es una batería que no puedes permitirte.' },
+      { en: 'Navigation features — rivers, power lines, ridges — are visible from further away than a trail marker.', es: 'Las referencias de navegación (ríos, líneas eléctricas, crestas) se ven desde más lejos que una señal de sendero.' },
+      { en: 'If you are lost and staying put is not safe, SOS: say where you are, when you will move, and where you are going.', es: 'Si estás perdido y quedarse no es seguro, SOS: di dónde estás, cuándo te moverás y hacia dónde vas.' }
+    ],
+    escalate: {
+      sos: true,
+      note: {
+        en: 'Being lost in a whiteout with a cold night coming is the situation SOS exists for.',
+        es: 'Estar perdido en niebla cerrada con una noche fría al Approach es la situación para la que existe el SOS.'
+      }
+    }
+  },
+  {
+    id: 'advice-navigation-cairn-confusion',
+    category: 'navigation',
+    priority: 50,
+    title: { en: 'Cairns You Cannot Trust', es: 'Hitos en los que no puedes confiar' },
+    emoji: '⛰️',
+    applies: { },
+    covers: ['Essentials>Navigation'],
+    tags: ['trail', 'map', 'lost'],
+    summary: { en: 'A cairn says somebody was here, not that the path goes there.', es: 'Un hito dice que alguien estuvo aquí, no que el camino vaya por allí.' },
+    steps: [
+      { en: 'Cairns are directional marks, and the direction changes as the path turns — two cairns can point both ways.', es: 'Los hitos son marcas direccionales y la dirección cambia cuando el camino gira: dos hitos pueden señalar a ambos lados.' },
+      { en: 'Look for the worn line through the vegetation, which is the only reliable mark.', es: 'Busca la línea pisada a través de la vegetación, que es la única marca fiable.' },
+      { en: 'If the cairns disagree, trust the map, the compass and the time of day over the stones.', es: 'Si los hitos no coinciden, fía más del mapa, la brújula y la hora del día que de las piedras.' },
+      { en: 'A cairn field means a summit or a junction, not a fork you have to solve on your own.', es: 'Un campo de hitos significa una cumbre o un cruce, no una bifurcación que tengas que resolver solo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-navigation-false-trail',
+    category: 'navigation',
+    priority: 42,
+    title: { en: 'The False Trail', es: 'El sendero falso' },
+    emoji: '🧭',
+    applies: { },
+    covers: ['Essentials>Navigation'],
+    tags: ['lost', 'trail', 'map'],
+    summary: { en: 'A used path that goes nowhere is the most common navigation trap there is.', es: 'Un camino usado que no lleva a ningún sitio es la trampa de navegación más común que existe.' },
+    steps: [
+      { en: 'A trail that is clearly used but does not appear on the map is a dead end or someone else\'s route.', es: 'Un sendero claramente usado que no aparece en el mapa es un callejón sin salida o la ruta de otro.' },
+      { en: 'Check the map before you commit: the path you are on may be access to a farm, not the route.', es: 'Revisa el mapa antes de decidir: puede que el camino sea un acceso a una granja, no la ruta.' },
+      { en: 'Turn around at the point you are certain of, not at the point you start doubting.', es: 'Da la vuelta en el punto del que estás seguro, no en el punto donde empiezas a dudar.' },
+      { en: 'Losing twenty minutes costs a hike; losing two hours in the dark costs a night.', es: 'Perder veinte minutos cuesta una caminata; perder dos horas a oscuras cuesta una noche.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-navigation-declination',
+    category: 'navigation',
+    priority: 55,
+    title: { en: 'Compass Declination', es: 'Declinación de la brújula' },
+    emoji: '🧲',
+    applies: { },
+    covers: ['Essentials>Navigation'],
+    tags: ['compass', 'map', 'gps'],
+    summary: { en: 'The difference between true and magnetic north is small, and it is never where you expect.', es: 'La diferencia entre el norte verdadero y el magnético es pequeña, y nunca está donde esperas.' },
+    steps: [
+      { en: 'Declination is the angle between true and magnetic north, and it varies by place AND by year.', es: 'La declinación es el ángulo entre el norte verdadero y el magnético, y varía por lugar Y por año.' },
+      { en: 'In Spain it is a few degrees east; in the US it can be 20 degrees west, which is a kilometre of error per hour.', es: 'En España son pocos grados al este; en EE.UU. puede ser 20 al oeste, que es un kilómetro de error por hora.' },
+      { en: 'Set your map, or your compass bearing, by the declination printed on it — the needle reads magnetic north only.', es: 'Ajusta el mapa, o el azimut de la brújula, con la declinación impresa: la aguja solo lee el norte magnético.' },
+      { en: 'Set the declination again when you change maps, not once for the whole trip: it is per map area.', es: 'Ajusta la declinación otra vez al cambiar de mapa, no una vez para todo el viaje: es por área de mapa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-animal-porcupine',
+    category: 'animal',
+    priority: 50,
+    title: { en: 'Porcupine Quills', es: 'Púas de puercoespín' },
+    emoji: '🐾',
+    applies: { },
+    covers: ['Cook & Hydration>Food', 'Companion>Dog Gear'],
+    tags: ['wildlife', 'dog', 'food'],
+    summary: { en: 'Quills do not shoot, they wait — and pulling one brings three more with it.', es: 'Las púas no disparan, esperan: y tirar de una trae tres más.' },
+    steps: [
+      { en: 'Not barbed, and not poisonous: the danger is working backwards along the way in.', es: 'No son de gancho ni venenosas: el peligro es tirar en sentido contrario a como entraron.' },
+      { en: 'Cut around the quill at skin level rather than pulling at the tip, which snaps it off inside.', es: 'Corta alrededor de la púa a nivel de piel en vez de tirar de la punta, que se rompe dentro.' },
+      { en: 'Do not cut deeply: a quill base pushed further in is worse than the quill itself. Never leave food out where a porcupine can reach it; the quills are the least of what follows.', es: 'No cortes hondo: una base de púa metida más adentro es peor que la púa. Nunca dejes comida fuera donde un puercoespín pueda alcanzarla: las púas son lo menos de lo que viene después.' },
+      { en: 'A dog full of quills is a vet visit: some are around the mouth and throat, and mouth is the one that matters.', es: 'Un perro lleno de púas es visita al veterinario: algunas están en boca y garganta, y la boca es la que importa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-animal-skunk',
+    category: 'animal',
+    priority: 55,
+    title: { en: 'Skunk Spray', es: 'Spray de mofeta' },
+    emoji: '💨',
+    applies: { },
+    covers: ['Cook & Hydration>Food', 'Sleep>Bag'],
+    tags: ['wildlife', 'sleep', 'food'],
+    summary: { en: 'The smell is the problem; the eye irritation is the reason to get out of the tent.', es: 'El olor es el problema; la irritación ocular es la razón para salir de la tienda.' },
+    steps: [
+      { en: 'Do not startle a skunk, and never corner one: it sprays as a last resort and it is rarely a choice.', es: 'No asustes a una mofeta y nunca la acorrales: dispara como último recurso y rara vez es elección.' },
+      { en: 'Skunks dig for food; a skunk at camp means the food storage is the problem, not the animal.', es: 'Las mofetas buscan comida; una mofeta en el campamento significa que el problema es la guarda de comida.' },
+      { en: 'Tomato juice is folklore; what actually helps is time, ventilation, and washing the kit separately.', es: 'El zumo de tomate es folclore; lo que ayuda es el tiempo, la ventilación y lavar el equipo por separado.' },
+      { en: 'Rubber gloves to clear gear, and never put sprayed clothing in the car with you.', es: 'Guantes de goma para limpiar el equipo, y nunca pongas ropa con spray dentro del coche contigo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-animal-bear-storage',
+    category: 'animal',
+    priority: 45,
+    title: { en: 'When The Canister Fails', es: 'Cuando falla el bote' },
+    emoji: '🐻',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Food'],
+    tags: ['wildlife', 'food', 'sleep'],
+    summary: { en: 'A bear that gets into food once will check your camp every night after that.', es: 'Un oso que entra en la comida una vez revisará tu campamento cada noche después.' },
+    steps: [
+      { en: 'A hung bag is not a locked one: bears work hard at a hung bag when the food is worth it.', es: 'Una bolsa colgada no es una bolsa cerrada: un oso trabaja duro en una colgada cuando la comida lo vale.' },
+      { en: 'A hard-sided canister in the right place beats a soft bag every time.', es: 'Un bote rígido bien colocado gana siempre a una bolsa blanda.' },
+      { en: 'If a bear has food, you get the tent back first: the tent is what protects the sleep you need to walk out.', es: 'Si un oso tiene comida, recuperas antes la tienda: la tienda es lo que protege el sueño que necesitas para salir.' },
+      { en: 'Do not cook, eat or keep anything scented in the tent once an animal has helped itself. Anything still reachable gets moved upwind and re-hung; a repeat visit is the one that gets people hurt.', es: 'No cocines, comas ni guardes nada con aroma en la tienda en cuanto un animal se ha servido. Todo lo que siga accesible se mueve a barlovento y se recolga; una segunda visita es la que hiere a la gente.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-animal-dog-tick',
+    category: 'animal',
+    priority: 37,
+    title: { en: 'Ticks On The Dog', es: 'Garrapatas en el perro' },
+    emoji: '🐕',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'wildlife'],
+    summary: { en: 'Ticks come off indoors, on the tent floor, and they are looking for the next warm body.', es: 'Las garrapatas se van dentro, en el suelo de la tienda, y buscan el próximo cuerpo caliente.' },
+    steps: [
+      { en: 'Check the dog twice a day in tick country: inside the ears, the collar line, between the toes, under the tail.', es: 'Revisa al perro dos veces al día en zona de garrapatas: orejas, cuello, entre los dedos, bajo la cola.' },
+      { en: 'Twist, do not pull, and use fine tweezers close to the skin; a crushed tick can irritate the bite for weeks.', es: 'Gira, no tires, y usa pinzas finas junto a la piel; una garrapata aplastada puede irritar la picadura semanas.' },
+      { en: 'Never use a lighter or oil on it: that makes it regurgitate into the dog.', es: 'Nunca uses mechero ni aceite: eso hace que regurgite dentro del perro.' },
+      { en: 'A tick on a dog is a tick on the tent, the bag and the kit — check everything before you unpack.', es: 'Una garrapata en el perro es una garrapata en la tienda, la mochila y el equipo: revísalo todo antes de deshacer.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-emergency-phone-signal',
+    category: 'emergency',
+    priority: 38,
+    title: { en: 'Signalling With A Phone', es: 'Señalar con el móvil' },
+    emoji: '📱',
+    applies: { },
+    covers: ['Essentials>Mobile'],
+    tags: ['gps', 'night', 'gear'],
+    summary: { en: 'A phone screen flashing is visible much further than a headlamp, and much longer.', es: 'La pantalla de un móvil parpadeando se ve mucho más lejos que un frontal, y mucho más tiempo.' },
+    steps: [
+      { en: 'Flight mode, full brightness, and point the screen at the search party or the road.', es: 'Modo avión, brillo al máximo y apunta la pantalla hacia quien busca o hacia la carretera.' },
+      { en: 'A strobing screen reads as a distress signal; a lit screen reads as a phone.', es: 'Una pantalla parpadeando se lee como señal de socorro; una pantalla encendida se lee como un móvil.' },
+      { en: 'Conservation matters more than the signal: if the battery has to last until they find you, lower the brightness.', es: 'La conservación importa más que la señal: si la batería tiene que durar hasta que te encuentren, baja el brillo.' },
+      { en: 'Three short, three long, three short is the convention worth practising before you need it.', es: 'Tres cortos, tres largos, tres cortos es la convención que conviene practicar antes de necesitarla.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-emergency-signal-fire',
+    category: 'emergency',
+    priority: 40,
+    title: { en: 'Building A Signal Fire', es: 'Hacer una señal de fuego' },
+    emoji: '🔥',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Stove', 'Shelter>Tarp'],
+    tags: ['fire', 'stove', 'lighter'],
+    summary: { en: 'A fire is only a signal if it burns hot and smokes: three green branches, not a campfire.', es: 'Un fuego solo es señal si arde fuerte y echa humo: tres ramas verdes, no una hoguera.' },
+    steps: [
+      { en: 'Collect first, light second: a signal fire built after dark with no wood is just smoke.', es: 'Recoge primero, enciende después: una señal construida de noche sin leña es solo humo.' },
+      { en: 'Pine resinous wood, split small, burns hot and smokes; wet wood burns cold and steady, which is worse.', es: 'Leña resinosa, partida en trozos pequeños, arde fuerte y humea; la leña mojada arde flojo y constante, que es peor.' },
+      { en: 'Green branches add the white smoke that carries at distance — the smoke is seen before the fire.', es: 'Las ramas verdes añaden el humo blanco que llega lejos: el humo se ve antes que el fuego.' },
+      { en: 'Build it where it can be seen but is not a wildfire: on a known-safe surface, and never unattended.', es: 'Constrúyelo donde se vea sin provocar un incendio: en superficie segura conocida, y nunca sin vigilar.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-emergency-bivouac',
+    category: 'emergency',
+    priority: 46,
+    title: { en: 'Emergency Bivouac', es: 'Vivac de emergencia' },
+    emoji: '⛺',
+    applies: { overnight: true },
+    covers: ['Shelter>Bivy', 'Sleep>Bag', 'Sleep>Pad'],
+    tags: ['shelter', 'cold', 'sleep'],
+    summary: { en: 'One bag, one mat, one person: the whole night depends on keeping them off the ground.', es: 'Una funda, una colchoneta, una persona: toda la noche depende de no tocar el suelo.' },
+    steps: [
+      { en: 'Get everything off the ground: the pad first, then the bag, then whatever else you have.', es: 'Pon todo fuera del suelo: primero la colchoneta, luego la funda, luego lo que tengas.' },
+      { en: 'A bivy sack is for getting out of the wind; it is not a substitute for a shelter in rain.', es: 'Un saco de vivac sirve para salir del viento; no sustituye a un refugio bajo la lluvia.' },
+      { en: 'If you are wet, get into the bag anyway and deal with the rest in the morning — that is survival maths.', es: 'Si estás mojado, métete en la funda igualmente y ya resolverás por la mañana: eso es aritmética de supervivencia.' },
+      { en: 'Keep the stove, the light and the insulation accessible inside the bag; you may need all three at 03:00. If you cannot keep warm in a bivouac, that is an SOS situation — do not plan to tough it out.', es: 'Deja la estufa, la luz y el aislamiento a mano dentro de la funda; puede que los necesites a las 03:00. Si no puedes mantener el calor en un vivac, eso es una situación SOS: no planees aguantar.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-emergency-party-separation',
+    category: 'emergency',
+    priority: 36,
+    title: { en: 'The Party Is Split', es: 'El grupo se ha separado' },
+    emoji: '👥',
+    applies: { },
+    covers: ['Essentials>Navigation', 'Essentials>Mobile'],
+    tags: ['lost', 'gps', 'map'],
+    summary: { en: 'The rule is decided before it happens, or it is decided badly in the dark.', es: 'La regla se decide antes de que pase, o se decide mal a oscuras.' },
+    steps: [
+      { en: 'Agree the plan before the hike: nobody out of sight, everyone back at a set time, and what happens next.', es: 'Acordad el plan antes de salir: nadie fuera de vista, todos de vuelta a una hora fija, y qué pasa después.' },
+      { en: 'The person who is SURE where the group should be goes there and waits; the others stop, do not search.', es: 'Quien esté SEGURO de dónde debe estar el grupo va allí y espera; los demás se paran, no buscan.' },
+      { en: 'A fixed meeting time beats a mobile phone: a phone is dead, cold or out of coverage exactly when it is needed.', es: 'Una hora fija de encuentro gana a un móvil: el móvil está muerto, frío o sin cobertura justo cuando hace falta.' },
+      { en: 'Last known location and intended route are what turn a search into a plan.', es: 'La última ubicación conocida y la ruta prevista son lo que convierte una búsqueda en un plan.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-general-cathole',
+    category: 'general',
+    priority: 62,
+    title: { en: 'Cathing And Packing It Out', es: 'Catar y llevártelo' },
+    emoji: '🥾',
+    applies: { overnight: true },
+    covers: ['Cook & Hydration>Food'],
+    tags: ['food', 'gear'],
+    summary: { en: 'Burrowing it 15–20 cm deep and packing it out is the whole standard, and it is simple.', es: 'Cavar 15–20 cm y llevarse las sobras es todo el estándar, y es sencillo.' },
+    steps: [
+      { en: '15–20 cm deep and 60–70 m from water, trail and camp: those three numbers are the rule.', es: '15–20 cm de profundidad y a 60–70 m del agua, del sendero y del campamento: esos tres números son la regla.' },
+      { en: 'Pack out the paper, every time, even when it feels like the wrong side of a mountain.', es: 'Llévate el papel siempre, incluso cuando parezca el lado equivocado de la montaña.' },
+      { en: 'Soap 60–200 m from water, and pack that out too in the same bag.', es: 'Jabón a 60–200 m del agua, y llévate también eso en la misma bolsa.' },
+      { en: 'On rock, above the tree line, or on a big group day: use the toilet you were given.', es: 'En roca, por encima del límite arbóreo, o en un día de grupo grande: usa el aseo que te dieron.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-general-bear-bag',
+    category: 'general',
+    priority: 58,
+    title: { en: 'Packing A Bear Bag', es: 'Preparar una bolsa para osos' },
+    emoji: '🎒',
+    applies: { },
+    covers: ['Backpack>Pack', 'Cook & Hydration>Food'],
+    tags: ['wildlife', 'food', 'backpack'],
+    summary: { en: 'A bag full of food smells like food through any layer, unless you do three specific things.', es: 'Una bolsa llena de comida huele a comida a través de cualquier capa, salvo que hagas tres cosas concretas.' },
+    steps: [
+      { en: 'Line the bag with the liner: one roll of bin bags in a bear bag does most of the work.', es: 'Forra la bolsa con el plástico: un rollo de bolsas de basura dentro hace casi todo el trabajo.' },
+      { en: 'Food goes in the liner, not the bag; odour soaks into fabric and linen carries it for years.', es: 'La comida va dentro del plástico, no de la bolsa; el olor penetra la tela y la ropa interior lo guarda años.' },
+      { en: 'Hang it high and downwind, 4 m up and 2 m from the trunk, and re-check it at bedtime.', es: 'Cuélgala alto y a barlovento, 4 m y 2 m del tronco, y revísala otra vez al acostarte.' },
+      { en: 'Wash kit and clothing in bear country: the smell of last night is on your hoodie, not in the bag.', es: 'Lava equipo y ropa en zona de osos: el olor de anoche está en tu sudadera, no en la bolsa.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-general-knots',
+    category: 'general',
+    priority: 54,
+    title: { en: 'Two Knots, Properly', es: 'Dos nudos, bien hechos' },
+    emoji: '🪢',
+    applies: { },
+    covers: ['Essentials>Repair', 'Shelter>Stakes', 'Shelter>Tarp'],
+    tags: ['repair', 'guy', 'tent'],
+    summary: { en: 'A bowline that slips and a taut-line that slips are the two knots worth learning properly.', es: 'Un as de ancla que resbala y un multifilamento que resbala son los dos nudos que conviene aprender bien.' },
+    steps: [
+      { en: 'Taut-line: mid-length hitch on the tension side only, which is what makes it adjustable and easy to undo.', es: 'Multifilamento: nudo corredizo en el lado de tensión solamente, que es lo que lo hace regulable y fácil de deshacer.' },
+      { en: 'Bowline: a fixed loop you can untie after loading, which is why it beats a figure-eight for a rescue line.', es: 'As de ancla: un lazo fijo que puedes deshacer aun cargado, por eso gana a un ocho para una línea de rescate.' },
+      { en: 'Wet rope is stronger and slippery: dress every knot you rely on after rain.', es: 'La cuerda mojada es más fuerte y más resbaladiza: refuerza cada nudo del que dependas después de la lluvia.' },
+      { en: 'Back up the knot you cannot re-tie in the dark — that is what a short loop of tail cord is for.', es: 'Haz un nudo de seguridad del que no puedas reatar a oscuras: para eso sirve un lazo corto de cordino.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-gear-repair-kit',
+    category: 'gear',
+    priority: 45,
+    title: { en: 'What A Repair Kit Holds', es: 'Qué lleva un kit de reparación' },
+    emoji: '🔧',
+    applies: { },
+    covers: ['Essentials>Repair'],
+    tags: ['repair', 'gear'],
+    summary: { en: 'Ten items, a fist-sized pouch, and the one that has never needed a shop: tape.', es: 'Diez objetos, un bolsillo, y el que nunca ha necesitado una tienda: la cinta.' },
+    steps: [
+      { en: 'Ten-metre roll of duct tape and two metres of zinc oxide tape: one fixes gear, the other fixes skin.', es: 'Rollo de diez metros de cinta americana y dos metros de óxido de zinc: una arregla equipo, la otra piel.' },
+      { en: 'Ten metres of 2–3 mm cord, a needle, and two or three pins: cord ties things, the needle and pins sew things.', es: 'Diez metros de cordino de 2–3 mm, una aguja y dos o tres alfileres: el cordino ata, la aguja y los alfileres cosen.' },
+      { en: 'Two spare zip ties and a small piece of closed-cell mat: the two most improvised repairs in the outdoors.', es: 'Dos bridas y un trozo de colchoneta: las dos reparaciones más improvisadas del exterior.' },
+      { en: 'A needle and strong thread repairs a torn pack strap; a staple repairs nothing on a backpack. Pack the pouch where you can reach it with cold hands — inside the top pocket, not the bottom of the bag.', es: 'Aguja e hilo fuerte reparan una correa rota; una grapa no arregla nada en una mochila. Guarda el bolsillo donde puedas cogerlo con las manos frías: en el bolsillo de arriba, no en el fondo.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-injury-cramps',
+    category: 'injury',
+    priority: 46,
+    title: { en: 'Leg Cramp', es: 'Calambre en la pierna' },
+    emoji: '🦵',
+    applies: { },
+    covers: ['Cook & Hydration>Hydration', 'Essentials>First Aid'],
+    tags: ['hydration', 'sprain'],
+    summary: { en: 'A cramp is a muscle that has been asked for more than it has been given.', es: 'Un calambre es un músculo al que se le ha pedido más de lo que se le ha dado.' },
+    steps: [
+      { en: 'Stop and stretch the muscle gently: pulling hard on a cramping calf makes it worse.', es: 'Para y estira el músculo con suavidad: tirar fuerte de un gemelo con calambre lo empeora.' },
+      { en: 'A cramp that comes with sweat, thirst and heat is usually electrolytes, not just water.', es: 'Un calambre que llega con sudor, sed y calor suele ser electrolitos, no solo agua.' },
+      { en: 'Keep walking gently afterwards rather than stopping; a cramp that settles is not a strain.', es: 'Sigue caminando suave después en vez de parar; un calambre que cede no es una distensión.' },
+      { en: 'The same cramp in the same muscle every time, or one that lasts over ten minutes, is a doctor.', es: 'El mismo calambre en el mismo músculo cada vez, o uno que dura más de diez minutos, es médico.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
+  {
+    id: 'advice-heat-sunburn-treatment',
+    category: 'heat',
+    priority: 44,
+    title: { en: 'Sunburn Treatment', es: 'Tratamiento de quemadura solar' },
+    emoji: '🧴',
+    applies: { heat: { min: 18 } },
+    covers: ['Essentials>Sun Protection', 'Clothing>Accessories'],
+    tags: ['sun', 'water', 'hydration'],
+    summary: { en: 'Cool it, cover it, and keep drinking — sunburn is a burn, and the water part is easy to forget.', es: 'Enfríala, tápala y sigue bebiendo: una quemadura solar es una quemadura, y lo de beber se olvida fácil.' },
+    steps: [
+      { en: 'Cool water for ten minutes, then a damp cloth: ice and butter are both worse than nothing.', es: 'Agua fresca diez minutos y luego un paño húmedo: hielo y mantequilla son peores que nada.' },
+      { en: 'Afterburn lotion or aloe if you have it; the cooling and the drinking are what actually matter.', es: 'Loción paraquemaduras o aloe si la tienes; el enfriar y el beber son lo que de verdad importa.' },
+      { en: 'Keep drinking: sunburn pulls fluid to the skin, and dehydration is the part that reaches the hospital.', es: 'Sigue bebiendo: la quemadura lleva líquido a la piel, y la deshidratación es la parte que llega al hospital.' },
+      { en: 'Cover the area with clothing, because the next hour of sun does most of the damage. Blistering, fever, or vomiting means it is not a sunburn any more — that is the emergency record, not this one.', es: 'Cubre la zona con ropa, porque la siguiente hora de sol hace la mayor parte del daño. Ampollas, fiebre o vómitos significa que ya no es una quemadura solar: ese es el registro de emergencia, no este.' }
+    ],
+    escalate: { sos: false, note: { en: '', es: '' } }
+  },
 ];
 
 function pickHelperAdviceForTrip(draft, context) {
