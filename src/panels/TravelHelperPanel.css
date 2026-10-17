@@ -815,3 +815,66 @@
   .tvh-search-wrap { min-height: 44px; }
   .tvh-search-clear { width: 34px; height: 34px; }
 }
+
+/* ── The advice-scope pill (All advice / For this trip) ───────────────── */
+/* The panel renders this as one labelled row with two buttons, only when the
+   host has a trip whose advice can be trip-scoped. It lives in the condensed
+   digest (above the header) and the full sheet (above the filter bar), so it
+   is one surface, not two.
+   Geometry matches the other pill rows, but the group is laid out as a
+   labelled pair rather than a wrap, because it is exactly two choices and
+   should not wrap like a filter vocabulary that can grow.
+   The trip button carries a calendar glyph (.tvh-context-ico); the label is
+   translated (`travelHelper.panel.contextAll` / `contextForTrip`). */
+
+.tvhcontext-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.tvhcontext-pill .tvh-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tvhcontext-pill .tvh-context:hover {
+  border-color: var(--accent, #7c9cff);
+  color: var(--text-primary, #f8fafc);
+}
+
+.tvhcontext-pill .tvh-context:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+
+.tvhcontext-pill .tvh-context.active,
+.tvhcontext-pill .tvh-context[aria-pressed="true"] {
+  background: rgba(124, 156, 255, 0.15);
+  border-color: var(--accent, #7c9cff);
+  color: var(--accent, #7c9cff);
+}
+
+.tvhcontext-pill .tvh-context--trip .tvh-context-ico {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+  .tvhcontext-pill .tvh-context { min-height: 44px; }
+}
