@@ -903,18 +903,6 @@
   color: var(--text-primary, #f8fafc);
 }
 .tvh-steps .tvh-step--first .tvh-step-label { font-weight: 700; }
-.tvh-step-badge {
-  display: inline-block;
-  margin: 4px 0 0 36px;
-  padding: 1px 6px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent, #7c9cff);
-  border: 1px solid var(--accent, #7c9cff);
-  border-radius: 999px;
-}
 /* The hero's entry point, beside the kit action and the pinned SOS button. */
 .tvh-hero-actions .tvh-hero-triage {
   display: inline-flex;
