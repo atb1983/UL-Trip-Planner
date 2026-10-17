@@ -95,6 +95,13 @@ function importedSeams(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'JournalFullWidget.mjs'), 'utf8');
+// The trip → Trip Designer handoff (seed builder + exit sequence) is
+// window._sharedPanel's, so the REAL module is loaded into every sandbox below.
+// A stub would let this widget's delegation pass while the seam it delegates to
+// does nothing — the exact defect that made "Replan Trip" open a blank designer.
+const sharedPanelSrc = fs.readFileSync(
+  path.join(WIDGET_DIR, '..', '..', 'panels', '_shared-panel.mjs'), 'utf8')
+  .replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?script>/g, '');
 // The REAL service, so the completeness/anchor assertions below run against the
 // one canonical model rather than a stub of it.
 const serviceSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'JournalService.mjs'), 'utf8');
@@ -182,6 +189,8 @@ function buildSandbox(opts) {
   vm.runInContext(stripEsm(require('fs').readFileSync(
     require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
     ctx, { filename: 'trip-distance.mjs' });
+  // …and the shared panel module the "Plan similar trip" handoff delegates to.
+  vm.runInContext(sharedPanelSrc, ctx, { filename: '_shared-panel.mjs' });
   return ctx;
 }
 
@@ -204,6 +213,14 @@ async function runTests() {
     // …and they are the pack's OWN seams, not a re-read of its storage keys.
     t.assert(!/localStorage\.getItem\('td_gear_/.test(mjsSrc),
       'the widget does not read the pack\'s storage keys directly — GearPackCore owns them');
+    // One handoff, one implementation: the seed builder + exit sequence live in
+    // _sharedPanel (the trip-detail view's "Replan Trip" uses the same call).
+    // A private copy here is how the two drifted apart, and the panel's copy
+    // seeded `last_mission_params` — a key no mount reads.
+    t.assert(mjsSrc.indexOf('_jfSimilarTripSeed') === -1 &&
+      mjsSrc.indexOf('window._sharedPanel') !== -1 &&
+      /\.planTripFromRecord\(/.test(mjsSrc),
+      'the trip→designer handoff is delegated to _sharedPanel.planTripFromRecord (no private second copy)');
     t.assert(/window\.mountJournalFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountJournalFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');

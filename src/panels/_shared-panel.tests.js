@@ -31,7 +31,15 @@ function loadSharedPanel() {
     querySelector: () => null,
     head: { appendChild: () => {} },
   };
-  const localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  // A REAL in-memory store, not a no-op: the trip→designer handoff is defined by
+  // WHAT IT WRITES (the designer draft the next mount hydrates), and a
+  // swallowing setItem would let a handoff that writes nothing pass.
+  const backing = {};
+  const localStorage = {
+    getItem: (k) => (k in backing ? backing[k] : null),
+    setItem: (k, v) => { backing[k] = String(v); },
+    removeItem: (k) => { delete backing[k]; },
+  };
   const window = { document, localStorage, navigator: {} };
   const sandbox = {
     window, document, navigator: {}, localStorage,
@@ -40,7 +48,14 @@ function loadSharedPanel() {
   vm.createContext(sandbox);
   sandbox.globalThis = sandbox;
   loadTripDistance(sandbox);
+  // The coordinate-pair parser's ONE owner (js/route-ui-helpers.mjs), reached
+  // through its classic-consumer bridge. Without it a "lat,lon" label cannot be
+  // read out as a position, and the seed silently loses every located end.
+  const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8')
+    .replace(/^\s*export\s+/gm, '');
+  vm.runInContext(routeHelpersSrc, sandbox, { filename: 'route-ui-helpers.mjs' });
   vm.runInContext(src, sandbox);
+  window.__ls = backing;
   return window;
 }
 
@@ -255,39 +270,98 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.ok(toasts.every((m) => !/error/i.test(m) || /could not/i.test(m)), 'no crash surfaced as a silent success');
 }
 
-// ─── Replan: seeds mission params + unlocks + opens the designer ──────
+// ─── tripDesignerSeed: a trip record → the designer draft it restores ──
+// The DRAFT is the contract (tdHydrateInspirationDraft reads it), so the shape
+// is asserted here rather than through whatever call site happens to run first.
+{
+  assert.strictEqual(typeof S.tripDesignerSeed, 'function', 'tripDesignerSeed is exported (one builder, no per-surface copy)');
+  assert.strictEqual(typeof S.planTripFromRecord, 'function', 'planTripFromRecord is exported (one handoff)');
+  // (Object.keys, not deepStrictEqual: the seed comes from the VM realm, whose
+  // Object prototype is not this one.)
+  assert.strictEqual(Object.keys(S.tripDesignerSeed(null)).length, 0, 'no record → no seed');
+
+  // A LIVE designer draft: WHERE label + position per end, WHAT, WHEN, distance.
+  const live = S.tripDesignerSeed({
+    origin: 'Malagon', originName: 'Malagon', originLat: 39.05, originLon: -3.85,
+    destination: 'Madrid', destinationName: 'Madrid', destinationLat: 40.42, destinationLon: -3.7,
+    activity: 'Hiking', durationDays: 3, estimatedDistance: 42.5, tripName: 'Old Ridge', routeId: 'r-1',
+    startDate: '2026-04-01',
+  });
+  assert.strictEqual(live.origin, 'Malagon', 'origin label');
+  assert.strictEqual(live.originLat, 39.05, 'origin position rides with the label');
+  assert.strictEqual(live.destination, 'Madrid', 'destination label');
+  assert.strictEqual(live.destinationLon, -3.7, 'destination position');
+  assert.strictEqual(live.activity, 'Hiking', 'activity (the hydrator maps display names and ids)');
+  assert.strictEqual(live.durationDays, 3, 'length');
+  assert.strictEqual(live.estimatedDistance, 42.5, 'distance (the resolver reads estimatedDistance)');
+  assert.strictEqual(live.tripName, undefined, 'the name is NOT carried — a re-planned trip is a new trip');
+  assert.strictEqual(live.routeId, undefined, 'the route is NOT carried — Saved Routes owns that association');
+  assert.strictEqual(live.startDate, undefined, 'the dates are NOT carried — the plan is for the user\'s next window');
+
+  // An ARCHIVED entry: the same facts at the top level / inside missionParams.
+  const archived = S.tripDesignerSeed({
+    title: 'Chamonix Traverse', locationName: 'Chamonix', locationLat: 45.92, locationLon: 6.87,
+    activity: 'Hike', durationHrs: 30, km: 21, missionParams: { originLat: 45.92, originLon: 6.87 },
+  });
+  assert.strictEqual(archived.origin, 'Chamonix', 'an archived entry seeds its locationName');
+  assert.strictEqual(archived.originLat, 45.92, '…and the position the planner inputs carry');
+  assert.strictEqual(archived.activity, 'Hike', 'archived activity');
+  assert.strictEqual(archived.durationDays, 1, 'hours round onto the designer\'s whole-day grid (30 hrs → 1 day)');
+  assert.strictEqual(archived.estimatedDistance, 21, 'the canonical distance resolver owns the alias family');
+
+  // A record whose place is stored as a raw pair: the pair IS the position.
+  const paired = S.tripDesignerSeed({ origin: '39.05,-3.85', destination: '38.98, -3.93' });
+  assert.strictEqual(paired.originLat, 39.05, 'a "lat,lon" label is read out as the position');
+  assert.strictEqual(paired.destinationLon, -3.93, '…for both ends');
+
+  // A short day hike must not become "0 days".
+  const shortHike = S.tripDesignerSeed({ activity: 'Run', durationHrs: 5.5 });
+  assert.strictEqual(shortHike.durationDays, 1, 'a 5.5-hour trip plans as one day, never zero');
+  assert.strictEqual(shortHike.estimatedDistance, undefined, 'no distance is invented');
+}
+
+// ─── Replan: seeds the DESIGNER DRAFT + unlocks + opens the designer ──
 // The handler is invoked through the fake Replan button wired in the
 // openTripDetail block above. Synchronous effects are asserted here; the
 // designer mount happens in a 50ms deferral inside _tripDetailReplan
 // (mirroring the HistoryPanel CTA), so it is asserted in a timer at the
 // end of the file to keep this test script synchronous.
 let replanMounted = null;
+let replanMounts = 0;
 const replanCanvas = { tagName: 'DIV' };
 {
-  const stored = {};
+  const ls = win.__ls;
+  const prefWrites = [];
   const cleared = [];
   const fakePm = {
     KEYS: { MISSION_PARAMS: 'last_mission_params' },
-    set(k, v) { stored[k] = v; },
+    set(k, v) { prefWrites.push([k, v]); },
     clearMissionContext() { cleared.push('cleared'); },
   };
   const closed = { n: 0 };
   let mode = null;
+  // The real ShellMode.set returns TRUE only when the mode actually changed —
+  // and a change is what mounts the designer (its own onChange subscriber), so
+  // the fake has to model the return value to reproduce either path.
+  let modeChanges = false;
   const toastMsg = [];
   win.globalPreferenceManager = fakePm;
   win.globalRightInspector = { close() { closed.n++; } };
-  win.globalShellMode = { set(m) { mode = m; } };
-  win.globalMountTripDesignerView = (c) => { replanMounted = c; };
+  win.globalShellMode = { set(m) { mode = m; return modeChanges; } };
+  win.globalMountTripDesignerView = (c) => { replanMounted = c; replanMounts++; };
   win.globalShowToast = (m) => { toastMsg.push(m); };
   // Mutate the shared sandbox document (replacing win.document would not
   // change the VM's `document` binding).
   win.document.getElementById = () => replanCanvas;
+  const draftSeed = () => (ls['td_shell_designer_draft'] ? JSON.parse(ls['td_shell_designer_draft']) : {});
+
   // Open a detail view for an archived trip that carries the original
-  // planner inputs (the primary Replan seed), then invoke its Replan handler.
+  // planner inputs, then invoke its Replan handler.
   const archivedTrip = {
     title: 'Chamonix Traverse',
+    locationName: 'Chamonix',
     missionParams: {
-      cityInput: 'Chamonix', activity: 'Hike', durationDays: 3,
+      cityInput: 'Chamonix', originLat: 45.92, originLon: 6.87, activity: 'Hike', durationDays: 3,
       sleepMode: 'ultralight', dogComing: false, ulTarget: 5.0,
     },
   };
@@ -299,13 +373,32 @@ const replanCanvas = { tagName: 'DIV' };
   win.globalRightInspector.openSubPanel = (panelId, opts) => { captured2.panelId = panelId; return overlay2; };
   S.openTripDetail(archivedTrip);
   replanBtn2._fn();
-  assert.ok(stored['last_mission_params'], 'replan persists seeded mission params');
-  assert.strictEqual(stored['last_mission_params'].cityInput, 'Chamonix', 'seed keeps the archived cityInput');
-  assert.strictEqual(stored['last_mission_params'].activity, 'Hike', 'seed keeps the archived activity');
-  assert.strictEqual(stored['last_mission_params'].durationDays, 3, 'seed keeps the archived durationDays');
-  // Fallback path: archived entries WITHOUT missionParams derive params
-  // from the flat archived fields (origin/locationName, activity, startTs).
-  const legacyTrip = { title: 'Old Loop', locationName: 'Peaks', activity: 'Run', startTs: 1700000000000 };
+
+  // THE regression: Replan writes the DESIGNER DRAFT (the seam the next mount
+  // hydrates) and raises the prefill flag. It used to write last_mission_params,
+  // which no live surface reads — so the designer opened blank for this trip.
+  const seed = draftSeed();
+  assert.strictEqual(prefWrites.length, 0,
+    'replan no longer writes last_mission_params (the retired planner input store)');
+  assert.strictEqual(seed.origin, 'Chamonix', 'the designer draft carries the trip\'s place');
+  assert.strictEqual(seed.originLat, 45.92, '…with its position');
+  assert.strictEqual(seed.activity, 'Hike', 'the designer draft carries the activity');
+  assert.strictEqual(seed.durationDays, 3, 'the designer draft carries the length');
+  assert.strictEqual(win.__tdInspirationDraft, true,
+    'the prefill flag is raised, so the next mount HYDRATES this draft instead of mounting blank');
+  assert.strictEqual(seed.startDate, undefined, 'a replan is scheduled for the user\'s next window, not last spring');
+
+  // Second scenario: a mode FLIP (dashboard → designing). The designer's own
+  // change subscriber mounts it with the flag pending, and a second mount from
+  // this handoff would be a fresh one — the flag is already consumed, so it
+  // would paint a blank form over the prefill. It must schedule NONE.
+  modeChanges = true;
+
+  // Fallback path: archived entries WITHOUT missionParams derive the seed from
+  // the flat archived fields (locationName, activity, durationHrs).
+  delete ls['td_shell_designer_draft'];
+  win.__tdInspirationDraft = false;
+  const legacyTrip = { title: 'Old Loop', locationName: 'Peaks', activity: 'Run', startTs: 1700000000000, durationHrs: 5.5 };
   const replanBtn3 = { addEventListener(type, fn) { this._fn = fn; } };
   const overlay3 = {
     querySelector(sel) { return sel === '.trip-detail-share' ? { addEventListener() {} } : (sel === '.trip-detail-replan' ? replanBtn3 : null); },
@@ -313,9 +406,12 @@ const replanCanvas = { tagName: 'DIV' };
   win.globalRightInspector.openSubPanel = (panelId, opts) => overlay3;
   S.openTripDetail(legacyTrip);
   replanBtn3._fn();
-  assert.strictEqual(stored['last_mission_params'].cityInput, 'Peaks', 'fallback seed derives cityInput from locationName');
-  assert.strictEqual(stored['last_mission_params'].activity, 'Run', 'fallback seed keeps the archived activity');
-  assert.ok(typeof stored['last_mission_params'].startDate === 'string', 'fallback seed converts startTs to an ISO startDate');
+  const legacySeed = draftSeed();
+  assert.strictEqual(legacySeed.origin, 'Peaks', 'fallback seed derives the place from locationName');
+  assert.strictEqual(legacySeed.activity, 'Run', 'fallback seed keeps the archived activity');
+  assert.strictEqual(legacySeed.durationDays, 1, 'the archived hours still become a plan length');
+  assert.strictEqual(win.__tdInspirationDraft, true, 'the fallback path raises the prefill flag too');
+
   assert.ok(cleared.length >= 1, 'replan unlocks the current mission via clearMissionContext');
   assert.ok(closed.n >= 1, 'replan closes the inspector');
   assert.strictEqual(mode, 'designing', 'replan opens the Trip Designer (designing mode)');
@@ -332,6 +428,9 @@ const replanCanvas = { tagName: 'DIV' };
 }
 
 setTimeout(function () {
-  assert.strictEqual(replanMounted, replanCanvas, 'replan mounts the Trip Designer on the shell canvas');
+  assert.strictEqual(replanMounted, replanCanvas,
+    'replan mounts the Trip Designer itself when the mode did not change (nothing else would)');
+  assert.strictEqual(replanMounts, 1,
+    'on a mode flip the shell already mounts the designer — replan must not mount a second (blank) one');
   console.log('Shared trip-detail builder tests passed');
 }, 90);

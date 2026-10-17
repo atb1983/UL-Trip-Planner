@@ -117,9 +117,9 @@ Purpose: map the requested trail/navigation feature set against the current code
 
 ### Trip Templates / Reuse Past Trips
 - **Status:** Replaced by Replan action (decision 2026-08)
-- **Evidence:** No template or duplicate-trip flow found in `src/views/TripDesignerView.mjs` (the only `template` matches are CSS `grid-template` rules). The dynamic quick presets banner in TripDesignerView is the intended suggestion mechanism and should not be duplicated by a template system. The trip-detail subpanel (`src/panels/_shared-panel.mjs` `openTripDetail`) currently offers **only a Share button** — a natural seam for a Replan action.
+- **Evidence:** No template or duplicate-trip flow found in `src/views/TripDesignerView.mjs` (the only `template` matches are CSS `grid-template` rules). The dynamic quick presets banner in TripDesignerView is the intended suggestion mechanism and should not be duplicated by a template system. The trip-detail subpanel (`src/panels/_shared-panel.mjs` `openTripDetail`) offers the Replan action instead.
 - **Code references:** `src/panels/_shared-panel.mjs`, `src/views/TripDesignerView.mjs`
-- **Gaps:** "Replan this trip" in the trip-detail subpanel (History + Stats panels) that seeds TripDesignerView from the archived trip's saved fields (name, dates, route, activity, crew).
+- **Gaps:** none for the replan path — "Replan Trip" pre-fills TripDesignerView from the archived trip (place + position, activity, length, distance; the route, dates and name are deliberately not carried).
 - **Related PR:** PR-TF.20 (replaces the former PR-TF.12)
 
 ### Day-by-Day Itinerary Builder
@@ -413,11 +413,13 @@ The following scoped PRs close the gaps identified above. Each PR maps to the mi
 - **Validation:** `shell.tests.js` 878 pass (7 new PR-TF.19 source-contract assertions: nudge + registerTrip wiring, permissionState, SW-preferred display, SW push/notificationclick handlers, panel permission row + explicit request); `panel-content.tests.js` at the pre-existing 10-failure baseline (no new failures); eslint + i18n parity clean
 
 ### PR-TF.20: Replan Trip from History
-- **Status:** ✅ Implemented (2026-08)
-- **Scope:** "Replan Trip" button in the shared trip-detail subpanel (`openTripDetail`, used by History + Stats panels) next to Share. Seeds `last_mission_params` from the archived trip's `missionParams` (fallback: derive from flat archived fields), unlocks the current mission, closes the inspector, and opens the Trip Designer — mirroring the empty-state CTA. EN + ES toast + button labels.
-- **Depends on:** Existing trip-state persistence; no new storage.
-- **Files:** `src/panels/_shared-panel.mjs` (`_tripDetailReplan`), `src/styles/styles/_panel-primitives.css`, `js/i18n-dict.mjs` (`panel.history.replan`/`replanToast`)
-- **Validation:** ✅ `_shared-panel.tests.js` passes (seed/unlock/designer-mount + fallback coverage); eslint + build clean; dict mirrored
+- **Status:** ✅ Implemented (2026-08); handoff corrected 2026-10
+- **Scope:** "Replan Trip" button in the shared trip-detail subpanel (`openTripDetail`, used by History + Stats panels) next to Share. It hands the archived trip to the Trip Designer PRE-FILLED, through the one handoff `window._sharedPanel.planTripFromRecord` (also used by the journal summary's "Plan similar trip"): build a designer draft (`tripDesignerSeed`) from the record, write it to the draft key, raise `window.__tdInspirationDraft`, unlock the mission context, close the inspector, flip the shell to `designing`. EN + ES toast + button labels.
+- **Seed contract:** WHERE (both ends + their positions, a `lat,lon` label read through `RouteUiHelpers.coordinatePair`), WHAT (activity), WHEN (length; logged hours round onto the whole-day grid, floor 1), distance (through `js/trip-distance.mjs`). NOT carried: the route (`Saved Routes` owns that association), the dates (the plan is for the user's next window), and the name (a re-planned trip is a new trip).
+- **Why the 2026-10 fix:** the action wrote `last_mission_params`, the retired planner wizard's input store, which no live surface reads — so the designer opened blank for the trip on screen. It also mounted the designer itself after the mode flip; on a real flip the designer's own `ShellMode` subscriber has already mounted and consumed the prefill flag, so that second (fresh) mount painted a blank form over the seed.
+- **Depends on:** Existing trip-state persistence; no new storage key.
+- **Files:** `src/panels/_shared-panel.mjs` (`tripDesignerSeed`, `planTripFromRecord`, `_tripDetailReplan`), `src/views/widgets/JournalFullWidget.mjs` (delegates to the same handoff), `js/i18n-dict.mjs` (`panel.history.replan`/`replanToast`), `e2e/trip-detail-replan.spec.mjs`
+- **Validation:** ✅ `_shared-panel.tests.js` (seed shape, draft write + prefill flag, mode-flip vs already-designing mount, legacy record); `JournalFullWidget.tests.js` (delegation); `e2e/trip-detail-replan.spec.mjs` (real browser: prefilled WHERE/WHAT/WHEN/distance, both entry points); eslint + build clean; dict mirrored
 
 ### PR-TF.21: Wire In-App Weather Notifications (bug fix)
 - **Status:** ✅ Implemented (2026-08)

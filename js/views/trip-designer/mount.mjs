@@ -89,10 +89,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       // Pre-seeded draft (the "described trip → designer draft" seam): a host
       // writes a designer draft + sets this flag before flipping to
       // 'designing', and THIS mount hydrates it instead of mounting blank.
-      // Both current writers use it — the Inspiration widget's "Create plan"
-      // and the Trip Details summary's "Plan similar trip" — so the flag means
-      // "hydrate the draft I just wrote", not "Inspiration". Consumed here so a
-      // later fresh mount never inherits it (same pattern as __tdResumePending).
+      // Writers: the Inspiration widget's "Create plan", and the journal
+      // summary's "Plan similar trip" + the trip-detail view's "Replan Trip"
+      // (both through window._sharedPanel.planTripFromRecord) — so the flag
+      // means "hydrate the draft I just wrote", not "Inspiration". Consumed
+      // here so a later fresh mount never inherits it (same pattern as
+      // __tdResumePending).
       inspirationPending = !!window.__tdInspirationDraft;
       window.__tdInspirationDraft = false;
       // Active Trip → "← Trip Designer" edit flow: the AT view sets this
