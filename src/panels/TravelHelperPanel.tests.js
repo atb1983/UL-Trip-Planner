@@ -158,6 +158,9 @@ function fakeNode(className, attrs, kids) {
       // The single chip row's wrapper (group 20): the node the vocabulary switch
       // rewrites, so the row can change without the view being re-rendered.
       if (sel === '[data-tvh-chip-row]') return children.chipRow || null;
+      // The advice-scope pill (All advice / For this trip) — the sheet and the
+      // full-widget list both paint it, so the fake node must serve it.
+      if (sel === '.tvhcontext-pill') return children.contextPill || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -167,6 +170,8 @@ function fakeNode(className, attrs, kids) {
       // repaints their selection exactly as it repaints the category pills.
       if (sel.indexOf('tvh-issue') >= 0) return children.issueChips || [];
       if (sel.indexOf('tvh-urgent') >= 0) return children.urgent ? [children.urgent] : [];
+      // The advice-scope pill's two buttons (All advice / For this trip).
+      if (sel.indexOf('tvhcontext') >= 0) return children.contextButtons || [];
       if (sel.indexOf('tvh-card') >= 0) return children.cards || [];
       return [];
     }
