@@ -427,10 +427,59 @@ const replanCanvas = { tagName: 'DIV' };
   // the handler's 50ms mount deferral runs after this block and needs it.
 }
 
+// ─── wireOpenFullBtn: the CTA survives the panel repainting its body ───
+// User report: the Hydration & Nutrition planner's "Open full planner" did
+// nothing. Its body is rebuilt on every refresh (`root.innerHTML = …`), which
+// discarded the button the one-shot listener was attached to. The seam now
+// delegates from the SLOT, so a brand-new button node works exactly as the
+// first one did.
+let afterToggleCalls = 0;
+{
+  const sheet = {
+    classes: new Set(),
+    classList: { add(c) { sheet.classes.add(c); }, contains(c) { return sheet.classes.has(c); } },
+  };
+  const listeners = [];
+  const slot = {
+    closest(sel) { return sel === '.rail-sheet-wrapper' ? sheet : null; },
+    addEventListener(type, fn) { listeners.push({ type, fn }); },
+    // The CTA is not in the DOM yet at wiring time — delegation must not need it.
+    querySelector() { return null; },
+  };
+  S.wireOpenFullBtn(slot, 'hnp-open-full', function () { afterToggleCalls++; });
+  assert.strictEqual(listeners.length, 1, 'the CTA is wired by delegation, not to a node that a repaint destroys');
+
+  const clickOn = (id) => listeners[0].fn({
+    target: { closest: (sel) => (sel === '.panel-open-full-btn' && id ? { id } : null) },
+  });
+  assert.ok(!sheet.classes.has('fullscreen'), 'nothing is expanded before the click');
+  clickOn('hnp-open-full');
+  assert.ok(sheet.classes.has('fullscreen'), 'the click expands the enclosing sheet');
+
+  // THE regression: the panel repaints and the button is a new node.
+  sheet.classes.clear();
+  clickOn('hnp-open-full');
+  assert.ok(sheet.classes.has('fullscreen'), 'a repainted (re-created) button is still wired');
+
+  // Re-wiring on every mount must not stack listeners.
+  S.wireOpenFullBtn(slot, 'hnp-open-full');
+  S.wireOpenFullBtn(slot, 'hnp-open-full');
+  assert.strictEqual(listeners.length, 1, 'one delegated listener per slot, however often it is wired');
+
+  // A CTA this slot never wired (a previous panel's leftover) is not answered.
+  sheet.classes.clear();
+  clickOn('some-other-panel-cta');
+  assert.ok(!sheet.classes.has('fullscreen'), 'a CTA from another panel is not answered by this slot');
+}
+
 setTimeout(function () {
   assert.strictEqual(replanMounted, replanCanvas,
     'replan mounts the Trip Designer itself when the mode did not change (nothing else would)');
   assert.strictEqual(replanMounts, 1,
     'on a mode flip the shell already mounts the designer — replan must not mount a second (blank) one');
-  console.log('Shared trip-detail builder tests passed');
 }, 90);
+
+setTimeout(function () {
+  assert.strictEqual(afterToggleCalls, 2, 'the afterToggle hook still fires per accepted click (350ms after the expansion)');
+  console.log('Shared trip-detail builder tests passed');
+}, 500);

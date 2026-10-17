@@ -115,17 +115,40 @@
     '</button>';
   }
 
+  /**
+   * Wire a panel's "open full" CTA to the shell's fullscreen sheet.
+   *
+   * DELEGATED from the slot, not bound to the button node. A panel that
+   * repaints its body — `root.innerHTML = buildHtml()` on refresh — destroys
+   * the button the one-shot listener was attached to, and the re-created
+   * button is inert: the CTA works once and then "does nothing" for the rest
+   * of the session. That is exactly what happened to the Hydration & Nutrition
+   * planner's "Open full planner" (any picked meal repaints). One listener on
+   * the slot survives every repaint, so the contract is a property of the
+   * surface rather than of a node's lifetime.
+   *
+   * One listener per SLOT ELEMENT (the same element hosts successive panels),
+   * and it answers only the ids actually wired for that slot, so a leftover
+   * CTA from a previous panel cannot ride along.
+   */
   function wireOpenFullBtn(slotEl, btnId, afterToggle) {
     if (!slotEl || !btnId) return;
-    var btn = slotEl.querySelector('#' + btnId);
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
-      if (typeof afterToggle === 'function') {
-        setTimeout(afterToggle, 350);
-      }
-    });
+    var wire = slotEl.__openFullWire;
+    if (!wire) {
+      wire = slotEl.__openFullWire = { ids: {}, afterToggle: {} };
+      wire.handler = function (event) {
+        var target = event && event.target;
+        var btn = (target && typeof target.closest === 'function') ? target.closest('.panel-open-full-btn') : null;
+        if (!btn || !btn.id || !Object.prototype.hasOwnProperty.call(wire.ids, btn.id)) return;
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+        var cb = wire.afterToggle[btn.id];
+        if (typeof cb === 'function') setTimeout(cb, 350);
+      };
+      slotEl.addEventListener('click', wire.handler);
+    }
+    wire.ids[btnId] = true;
+    wire.afterToggle[btnId] = (typeof afterToggle === 'function') ? afterToggle : null;
   }
 
   // ═════════════════════════════════════════════════════════════════════
