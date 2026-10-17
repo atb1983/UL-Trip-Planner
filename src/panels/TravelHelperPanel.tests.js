@@ -172,6 +172,10 @@ function fakeNode(className, attrs, kids) {
       // (group 26).
       if (sel === '[data-tvh-emergency-block]') return children.emergencyBlock || null;
       if (sel === '[data-tvh-show-all-emergency]') return children.showAll || null;
+      // The filter bar and its narrow-sheet disclosure (group 28).
+      if (sel === '.tvh-filter-bar') return children.filterBar || null;
+      if (sel === '[data-tvh-filters-toggle]') return children.filtersToggle || null;
+      if (sel === '.tvh-filters-count') return children.filterCount || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -2527,8 +2531,13 @@ function dictTranslator(dict, locale) {
       'the full sheet renders it exactly once');
     tester.assert(views.full.indexOf('tvhcontext-pill') > views.full.indexOf('tvh-hero'),
       'it sits below the hero banner');
-    tester.assert(views.full.indexOf('tvhcontext-pill') < views.full.indexOf('tvh-filter-bar'),
-      'and directly above the filter bar it belongs to');
+    // 2026-10-17 layout pass: the scope sits INSIDE the filter bar's top row,
+    // beside the search field — a two-state value, not a vocabulary of its own.
+    tester.assert(views.full.indexOf('tvhcontext-pill') > views.full.indexOf('tvh-filter-bar'),
+      'and inside the filter bar it belongs to');
+    tester.assert(views.full.indexOf('tvhcontext-pill') > views.full.indexOf('tvh-search-wrap')
+      && views.full.indexOf('tvhcontext-pill') < views.full.indexOf('tvh-filter-row'),
+      'beside the search field, above the category row');
     tester.assert(views.full.indexOf('data-tvh-context="all"') >= 0
       && views.full.indexOf('data-tvh-context="trip"') >= 0,
       'both choices are present (All advice / For this trip)');
@@ -2830,6 +2839,104 @@ function dictTranslator(dict, locale) {
       'the menu is translated into Spanish');
     tester.assert(esViews.full.indexOf('PASO_UNO') >= 0,
       'and the search query is built from the reader\'s own language');
+  }
+
+  // ── 28. The bar is ONE top line + a primary row + a second tier ─────────
+  // Measured before this pass: 265px of filter bar on desktop and 455px on a
+  // 375px phone — two-thirds of the viewport before one card. The scope joined
+  // the search row, urgency joined the activity row, captions went inline, and
+  // the second-tier rows live behind `Filters` on a narrow sheet.
+  console.log('\nfilter bar: search + scope, a primary row, and a Filters disclosure');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    // The REAL catalogue, so all three vocabularies and the urgency chip exist:
+    // a stub with one tip renders no issue row and no activity row, and the
+    // layout assertions would pass vacuously.
+    const catSandbox = { window: {}, console: { log() {}, warn() {}, error() {} } };
+    vm.createContext(catSandbox);
+    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
+    const realCat = catSandbox.window.TravelHelperCatalog;
+    const allItems = realCat.HELPER_ITEMS || [];
+    const catalog = Object.assign({}, realCat, {
+      resolveHelperContext: () => ({ hasTrip: true }),
+      helperAdviceApplies: () => true,
+      pickHelperAdviceForTrip: () => ({
+        tips: allItems.filter((r) => !(r.escalate && r.escalate.sos)).slice(0, 6),
+        emergency: allItems.filter((r) => r.escalate && r.escalate.sos).slice(0, 2)
+      })
+    });
+    const hosted = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const views = viewsOf(hosted.win.TravelHelperPanel.getContent({}));
+
+    // The top line carries the text field AND the advice scope.
+    tester.assert(/class="tvh-filter-top"/.test(views.full), 'the filter bar opens with one top line');
+    tester.assert(views.full.indexOf('tvh-search-wrap') > views.full.indexOf('tvh-filter-top')
+      && views.full.indexOf('tvhcontext-pill') > views.full.indexOf('tvh-search-wrap'),
+      'the search field and the scope share it, search first');
+
+    // Inline captions, and exactly the two SECOND-TIER rows.
+    tester.assert((views.full.match(/class="tvh-row-label"/g) || []).length === 3,
+      'each of the three vocabularies keeps its visible caption');
+    tester.assert((views.full.match(/tvh-filter-row--secondary/g) || []).length === 2,
+      'the issue row and the activity row are the second tier');
+    tester.assert(/tvh-filter-row"><span class="tvh-row-label">Category/.test(views.full),
+      'and the CATEGORY row stays visible \u2014 it is the primary partition');
+
+    // One urgency chip, inside the activity row.
+    const urgencyAt = views.full.indexOf('tvh-urgency');
+    const activityRowAt = views.full.indexOf('tvh-filter-row--secondary', views.full.indexOf('What went wrong'));
+    tester.assert(urgencyAt > activityRowAt && (views.full.match(/tvh-urgency"/g) || []).length === 1,
+      'urgency rides with the activity pills instead of owning a row');
+
+    // The disclosure itself.
+    tester.assert(views.full.indexOf('data-tvh-filters-toggle') >= 0
+      && /data-tvh-filters-toggle aria-expanded="false"/.test(views.full),
+      'a Filters control announces its closed state');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.filters']) >= 0,
+      'labelled from the dictionary ("' + dict.en['travelHelper.panel.filters'] + '")');
+    tester.assert(/class="tvh-filters-count" hidden>/.test(views.full),
+      'with no count when nothing second-tier is on \u2014 the count is information, not decoration');
+
+    // A real press toggles it, and the bar it belongs to follows.
+    const toggle = fakeNode('tvh-filters-toggle', { 'data-tvh-filters-toggle': '', 'aria-expanded': 'false' }, {});
+    const bar = fakeNode('tvh-filter-bar', {}, { filtersToggle: toggle });
+    toggle.parentNode = bar;
+    hosted.listeners.click[0]({ target: toggle });
+    tester.assert(bar.classList.contains('tvh-filter-bar--open') && toggle.getAttribute('aria-expanded') === 'true',
+      'pressing Filters opens the second tier');
+    hosted.listeners.click[0]({ target: toggle });
+    tester.assert(!bar.classList.contains('tvh-filter-bar--open') && toggle.getAttribute('aria-expanded') === 'false',
+      'and pressing it again closes it');
+
+    // A second-tier filter forces the tier OPEN and counts itself, from the
+    // repaint path the filter press already runs.
+    const badge = fakeNode('tvh-filters-count', {}, {});
+    badge.hidden = true;
+    const liveToggle = fakeNode('tvh-filters-toggle', { 'data-tvh-filters-toggle': '' }, { filterCount: badge });
+    const liveBar = fakeNode('tvh-filter-bar', {}, { filtersToggle: liveToggle });
+    liveToggle.parentNode = liveBar;
+    const liveView = fakeNode('tvh-view', {}, { filterBar: liveBar });
+    const liveWrap = fakeNode('tvh-wrap', {}, {});
+    liveView.parentNode = liveWrap;
+    liveWrap.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [liveView] : []);
+    // A chip the rendered list actually reaches, so the normaliser does not
+    // release it before the count is read.
+    const issueIds = views.full.match(/data-tvh-issue="([^"]+)"/) || [];
+    tester.assert(!!issueIds[1], 'precondition: the rendered list draws issue chips');
+    const issueChip = fakeNode('tvh-issue', { 'data-tvh-issue': issueIds[1] }, {});
+    issueChip.parentNode = liveView;
+    hosted.listeners.click[0]({ target: issueChip });
+    tester.assert(liveBar.classList.contains('tvh-filter-bar--open'),
+      'a pressed issue chip opens the tier it lives in');
+    tester.assert(badge.textContent === ' \u00b7 1' && badge.hidden === false,
+      'and the control counts it (\"Filters \u00b7 1\")');
+
+    // EN + ES.
+    const esViews = viewsOf(buildPanel({ catalog, storage: { td_locale: 'es' },
+      sharedT: dictTranslator(dict, 'es') }).win.TravelHelperPanel.getContent({}));
+    tester.assert(esViews.full.indexOf(dict.es['travelHelper.panel.filters']) >= 0,
+      'the disclosure is translated ("' + dict.es['travelHelper.panel.filters'] + '")');
   }
 
   const ok = tester.report();

@@ -405,13 +405,18 @@ test('the advice-scope pill lives in the full sheet only', async ({ page }) => {
     const pill = root.querySelector('.tvhcontext-pill');
     const hero = root.querySelector('.tvh-hero');
     const bar = root.querySelector('.tvh-filter-bar');
+    const search = root.querySelector('.tvh-search-wrap');
     return {
       afterHero: !!(hero.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING),
-      beforeBar: !!(pill.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)
+      insideBar: !!(bar.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_CONTAINED_BY),
+      afterSearch: !!(search.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING)
     };
   });
   expect(order.afterHero, 'below the hero banner').toBe(true);
-  expect(order.beforeBar, 'and directly above the filter bar').toBe(true);
+  // 2026-10-17 layout pass: the scope is a VALUE, so it shares the search row
+  // instead of owning one.
+  expect(order.insideBar, 'and inside the filter bar').toBe(true);
+  expect(order.afterSearch, 'beside the search field').toBe(true);
 
   // Both choices are present and the pressed state is painted on the one the
   // panel is in: it opens on the TRIP scope, which is the list it has always
@@ -575,6 +580,93 @@ test('a card: tickable steps that move "Start here", and its own actions', async
   expect(low.bottom).toBeLessThanOrEqual(low.vh);
   expect(low.left).toBeGreaterThanOrEqual(0);
   expect(low.right).toBeLessThanOrEqual(low.vw);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('the filter bar is compact: one top line, a primary row, a Filters tier', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  // Desktop: everything is on screen, the disclosure is not needed.
+  const desktop = await page.evaluate(() => {
+    const bar = document.querySelector('.tvh-full .tvh-filter-bar');
+    const toggle = bar.querySelector('[data-tvh-filters-toggle]');
+    const secondary = [...bar.querySelectorAll('.tvh-filter-row--secondary')];
+    return {
+      barHeight: Math.round(bar.getBoundingClientRect().height),
+      toggleVisible: !!toggle && toggle.getBoundingClientRect().height > 0,
+      secondaryVisible: secondary.map((r) => r.getBoundingClientRect().height > 0),
+      secondaryCount: secondary.length,
+      catalogueHeight: Math.round(bar.querySelector('.tvh-chips').getBoundingClientRect().height)
+    };
+  });
+  console.log('[travel-helper-filters] desktop bar', JSON.stringify(desktop));
+  expect(desktop.secondaryCount, 'issue + activity are the second tier').toBe(2);
+  expect(desktop.secondaryVisible, 'shown on a wide sheet').toEqual([true, true]);
+  expect(desktop.toggleVisible, 'no Filters control where the rows are visible').toBe(false);
+  expect(desktop.barHeight, 'the bar no longer costs 265px').toBeLessThan(240);
+
+  // Narrow: category stays, the second tier collapses behind one control.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const narrow = await page.evaluate(() => {
+    const bar = document.querySelector('.tvh-full .tvh-filter-bar');
+    const toggle = bar.querySelector('[data-tvh-filters-toggle]');
+    const secondary = [...bar.querySelectorAll('.tvh-filter-row--secondary')];
+    const chips = bar.querySelector('.tvh-chips');
+    return {
+      barHeight: Math.round(bar.getBoundingClientRect().height),
+      toggleVisible: !!toggle && toggle.getBoundingClientRect().height > 0,
+      expandedAttr: toggle.getAttribute('aria-expanded'),
+      secondaryVisible: secondary.map((r) => r.getBoundingClientRect().height > 0),
+      categoryVisible: !!chips && chips.getBoundingClientRect().height > 0
+    };
+  });
+  console.log('[travel-helper-filters] narrow bar', JSON.stringify(narrow));
+  expect(narrow.toggleVisible, 'the disclosure appears on a phone').toBe(true);
+  expect(narrow.expandedAttr).toBe('false');
+  expect(narrow.secondaryVisible, 'its rows are closed').toEqual([false, false]);
+  expect(narrow.categoryVisible, 'the category row stays — it is the primary partition').toBe(true);
+  // Measured 280px here against 455px before the pass; the ceiling leaves room
+  // for a category or two to be added without the disclosure silently costing
+  // the saving it exists for.
+  expect(narrow.barHeight, 'and the bar is a fraction of the 455px it was').toBeLessThan(300);
+
+  // One press opens them, and every filter still works from there.
+  expect(await press(page, '.tvh-full [data-tvh-filters-toggle]'), 'opening Filters').toBe(true);
+  const opened = await page.evaluate(() => {
+    const bar = document.querySelector('.tvh-full .tvh-filter-bar');
+    const toggle = bar.querySelector('[data-tvh-filters-toggle]');
+    return {
+      expanded: toggle.getAttribute('aria-expanded'),
+      visible: [...bar.querySelectorAll('.tvh-filter-row--secondary')].map((r) => r.getBoundingClientRect().height > 0),
+      barHeight: Math.round(bar.getBoundingClientRect().height)
+    };
+  });
+  expect(opened.expanded).toBe('true');
+  expect(opened.visible, 'both second-tier rows are shown').toEqual([true, true]);
+  expect(opened.barHeight, 'and the full vocabulary is reachable').toBeGreaterThan(narrow.barHeight);
+
+  // Pressing a chip inside the tier keeps it open and counts itself.
+  const issueId = await full.locator('.tvh-issue').first().getAttribute('data-tvh-issue');
+  expect(await press(page, `.tvh-full .tvh-issue[data-tvh-issue="${issueId}"]`), 'pressing an issue chip').toBe(true);
+  const counted = await page.evaluate(() => {
+    const toggle = document.querySelector('.tvh-full [data-tvh-filters-toggle]');
+    const bar = toggle.closest('.tvh-filter-bar');
+    const badge = toggle.querySelector('.tvh-filters-count');
+    return {
+      expanded: toggle.getAttribute('aria-expanded'),
+      open: bar.classList.contains('tvh-filter-bar--open'),
+      badge: badge && !badge.hidden ? badge.textContent.trim() : '',
+      visible: [...bar.querySelectorAll('.tvh-filter-row--secondary')].map((r) => r.getBoundingClientRect().height > 0)
+    };
+  });
+  expect(counted.open && counted.expanded === 'true', 'a filter inside the tier keeps it open').toBe(true);
+  expect(counted.badge, 'and the control counts it').toBe('· 1');
+  expect(counted.visible).toEqual([true, true]);
 
   expect(pageErrors, 'no page errors').toEqual([]);
 });
