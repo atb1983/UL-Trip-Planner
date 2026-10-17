@@ -125,8 +125,15 @@
 /* ── The sheet's body ──────────────────────────────────────────────────── */
 /* The fullscreen sheet removes its own body padding (Shell.html), so the panel
    supplies the inset its hero already uses — the grid and the day panel line up
-   with the title above them instead of touching the sheet's edges. */
-.cp-body { padding: 0 18px 18px; }
+   with the title above them instead of touching the sheet's edges.
+
+   The TOP inset belongs here too (user request: "add some top gap"). Nothing
+   else provided one: the hero and the body are sibling blocks inside
+   `.sheet-full-only.cp-full`, which is not a flex stack, and `.cp-hero` carries
+   only its horizontal outset — so the month grid started flush against the card.
+   16px is the SAME rhythm `.cp-panel` uses between its blocks, so the two
+   owners can never drift apart. */
+.cp-body { padding: 16px 18px 18px; }
 
 /* ── Month grid ────────────────────────────────────────────────────────── */
 .cp-view { display: flex; flex-direction: column; gap: 12px; }
@@ -430,7 +437,7 @@
 
 /* ── Narrow sheets (a phone, the rail's collapsed width) ───────────────── */
 @media (max-width: 480px) {
-  .cp-body { padding: 0 12px 14px; }
+  .cp-body { padding: 14px 12px 14px; }
   /* The hero's inset belongs to its two blocks (see `.cp-hero`), so the
      narrow sheet tightens THEM to the same 12px `.cp-body` uses — the 10px
      this rule used to put on the hero was the third owner of that inset, and
