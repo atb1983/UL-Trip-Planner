@@ -110,52 +110,16 @@
   .tvh-category { min-height: 44px; }
 }
 
-/* ── The ONE chip row + its vocabulary switch (spec §5.4) ───────────────── */
-/* There were two chip rows — categories and issues — and they said the same four
-   words (Cold, Rain, Water, Lost/Nav) while answering differently. The switch
-   below picks which vocabulary the single row speaks, so the reader is never
-   looking at two grids of pills competing for the same glance, and never has to
-   guess why "Cold" appeared twice with two different answers. */
-.tvh-chip-switch {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 0 0 8px;
-  padding: 2px;
-  align-self: flex-start;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-  border-radius: 999px;
-}
-.tvh-chip-mode {
-  width: auto;
-  min-width: 0;
-  margin: 0;
-  min-height: 26px;
-  padding: 2px 12px;
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-tertiary, #64748b);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.tvh-chip-mode:hover { color: var(--text-primary, #f8fafc); }
-.tvh-chip-mode:focus-visible {
-  outline: 2px solid var(--accent, #7c9cff);
-  outline-offset: 2px;
-}
-.tvh-chip-mode.active,
-.tvh-chip-mode[aria-pressed="true"] {
-  color: var(--accent, #7c9cff);
-  background: rgba(124, 156, 255, 0.15);
-  border-color: rgba(124, 156, 255, 0.35);
-}
-@media (pointer: coarse) {
-  .tvh-chip-mode { min-height: 44px; padding: 6px 16px; }
-}
+/* ── The chip bar: category pills, then the chips they scope ─────────────── */
+/* Two rows, drawn together: "what kind of advice" above, "what went wrong"
+   INSIDE the selected category below. A Category / What-went-wrong SWITCH used
+   to pick one of the two per render; it is retired (see _renderActiveChips)
+   because a switch cannot scope one vocabulary to the other — the category pill
+   is only on screen in the other mode. Both rows keep one chip geometry so the
+   bar reads as a single filter surface; only the labels differ, and the lower
+   row's carry their own emoji because it answers "what broke", not "which
+   weather". The chips WRAP rather than clip when they run past the sheet's
+   width, so eleven of them take a second line instead of disappearing. */
 
 /* ── Issue chips + urgency toggle ─────────────────────────────────────── */
 /* The crossing issues (spec §15.2): a second chip row under the categories

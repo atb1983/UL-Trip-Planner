@@ -364,16 +364,63 @@
     return ((data && data.tips) || []).concat((data && data.emergency) || []);
   }
 
+  /** The records ONE category pill can reach. The issue chips are computed from
+   *  this, not from the whole list (user request 2026-10-17: "we need to group
+   *  by category — if that pill is selected").
+   *
+   *  Before this, the chips were computed from every record the trip had, so a
+   *  category narrowed the cards while the chip row kept advertising chips that
+   *  could not narrow anything further — pressing Bike inside Camping changed
+   *  nothing and looked broken. A chip that reaches nothing inside the category
+   *  you are looking at is a dead control, so it is not drawn.
+   *
+   *  The category fallback mirrors `_cardHidden`: a record with no category of
+   *  its own belongs to the group it was listed under, which is why the two
+   *  agree on what "inside this category" means. */
+  function _recordsInCategory(data, cat) {
+    var all = _allRecords(data);
+    if (!cat || cat === 'all') return all;
+    var kept = [];
+    for (var i = 0; i < all.length; i++) {
+      if (_recordCategory(data, all[i]) === cat) kept.push(all[i]);
+    }
+    return kept;
+  }
+
+  /** The category ONE record belongs to, by the same fallback its card's
+   *  `data-category` carries: its own category, else the list it was drawn
+   *  under. Scoping the chips and hiding the cards therefore cannot disagree
+   *  about what "inside this category" means. */
+  function _recordCategory(data, rec) {
+    if (!rec) return '';
+    if (rec.category) return rec.category;
+    return _isEmergency(data, rec) ? 'emergency' : 'tips';
+  }
+
+  function _isEmergency(data, rec) {
+    var em = (data && data.emergency) || [];
+    for (var i = 0; i < em.length; i++) if (em[i] === rec) return true;
+    return false;
+  }
+
+  /** Which list a record was drawn under — the same fallback `_cardHidden`
+   *  reads off the card's `data-category`, so scoping and hiding cannot drift. */
+  function _isEmergency(data, rec) {
+    var em = (data && data.emergency) || [];
+    for (var i = 0; i < em.length; i++) if (em[i] === rec) return true;
+    return false;
+  }
+
   /** The chips that can actually reach something, in the catalogue's order.
    *  A chip whose selection would empty the panel is not drawn: the issue row
    *  narrows, it does not lead to a dead end (the catalogue test guarantees each
    *  chip matches at least one record in the whole catalogue; this is the same
-   *  rule applied to the list on screen). */
-  function _renderIssueChips(data, activeIssue) {
-    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
-    var issues = (cat && cat.HELPER_ISSUES) || [];
+   *  rule applied to the list on screen, INSIDE the selected category). */
+  function _renderIssueChips(data, activeIssue, cat) {
+    var api = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    var issues = (api && api.HELPER_ISSUES) || [];
     if (!issues.length) return '';
-    var records = _allRecords(data);
+    var records = _recordsInCategory(data, cat);
     var html = '';
     for (var i = 0; i < issues.length; i++) {
       var issue = issues[i];
@@ -792,8 +839,7 @@
   // 'issue' (the crossing tags). Default 'category' because it is the
   // complete one — every record has a category, so nothing is unreachable from
   // it. Switching releases the other vocabulary's selection; see
-  // _renderChipSwitch for why that is the rule and not a convenience.
-  var _chipMode = 'category';
+  // _renderActiveChips for why that is the rule and not a convenience.
   // The TRIAGE assistant (spec §15.4). `null` = the panel is showing its list;
   // an object = it is asking questions. The ids are the CATALOGUE's (`HELPER_TRIAGE`
   // + `triageMatch`), never a copy of the tree: the panel renders questions and
@@ -907,6 +953,22 @@
    *      the nodes are all there, so nothing has to be rebuilt.
    *    - The DIGEST renders only the rows it lists (capped, filter already
    *      applied), because a card it left out has no node to un-hide. */
+  /** ONE rule for "does this record survive the filters", shared by the full
+   *  sheet's sections and the digest's, so the two densities can never disagree.
+   *
+   *  It used to read the category and the search box only. The full sheet hid
+   *  the rest by CLASS on cards it already had (`_refreshView`), which is why
+   *  the defect was invisible there — but the digest CAPS its rows and rebuilds
+   *  them from this function, so a pressed issue chip or urgency toggle simply
+   *  did nothing in the condensed view: a filter that looked live and was not. */
+  function _recordKeeps(rec, group, cat) {
+    if (_cardHidden(cat, rec.category || group)) return false;
+    if (!_matchesQuery(rec)) return false;
+    if (_activeIssue && !_recordMatchesIssueId(rec, _activeIssue)) return false;
+    if (_urgentOnly && !_recordIsUrgent(rec)) return false;
+    return true;
+  }
+
   function _sectionCards(recs, group, cat, compact) {
     var html = '';
     var kept = 0;
@@ -914,7 +976,7 @@
     var cap = compact ? DIGEST_CAP : 0;
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
-      var keep = !_cardHidden(cat, rec.category || group) && _matchesQuery(rec);
+      var keep = _recordKeeps(rec, group, cat);
       if (keep) kept++;
       if (!compact) {
         html += _renderAdviceCard(rec, group, cat, false);
@@ -998,7 +1060,6 @@
     // full sheet does: a reader who switched the vocabulary must be able to see
     // and change it in the pane the panel opens on. What it does not carry is
     // the search field and the urgency toggle — a glance does not need them.
-    html += _renderChipSwitch();
     html += _renderActiveChips(data, cat);
     // The digest's own list container. It exists so the filter has ONE node to
     // repaint in this view (_refreshView re-renders it: a capped subset cannot
@@ -1088,51 +1149,76 @@
     return html + '</div>';
   }
 
-  /** The one chip row, and the switch that decides its VOCABULARY.
+  /* ── The vocabulary switch is RETIRED (user request 2026-10-17) ──────────────
    *
-   *  There were two chip rows before: category pills and issue chips. With the
-   *  catalogue at 251 records they stopped being two answers to two questions
-   *  and became one question asked twice — `Cold`, `Rain`, `Water` and
-   *  `Lost/Nav` appear in BOTH rows, and pressing each gives a different set
-   *  (the issue chip deliberately crosses categories), with nothing on screen
-   *  saying so. Measured on a hiking trip: the `Water` chip reaches 9 records the
-   *  `hydration` category does not, and `Lost/Nav` reaches 10 the `navigation`
-   *  category does not — so neither vocabulary is redundant and dropping one
-   *  would lose reach. The fix is one row, not one vocabulary.
+   *  One row with a Category / What-went-wrong switch was right while the issue
+   *  chips were unreachable-by-construction and the category pills were the only
+   *  way in. Two requests killed it:
    *
-   *  Switching RELEASES the other vocabulary's selection. That is the same rule
-   *  `_normalizedIssue` applies, and it exists for the same reason: a filter
-   *  whose control is off screen is a filter the reader cannot see or undo. The
-   *  invariant this buys is the one the panel has always kept — whatever is
-   *  pressed on screen is exactly what is filtering the cards.
+   *    1. "group by category — if that pill is selected". A switch cannot honour
+   *       that: the category pill is only on screen in the OTHER vocabulary, so
+   *       there is never a category pill and an issue chip at the same time, and
+   *       one could never scope the other.
+   *    2. The two filters are not rivals. Card visibility was ALREADY an AND of
+   *       category, issue, search and urgency — four separate hidden-classes on
+   *       the same card — so the switch was suppressing a combination the list
+   *       could always do, and the digest could not do at all (see
+   *       _sectionCards).
+   *
+   *  So the bar draws BOTH vocabularies now, and the issue row is scoped to the
+   *  selected category. Nothing else about the filtering changed.
    */
-  function _renderChipSwitch() {
-    // BOTH buttons always carry aria-pressed. Rendering it only on the selected
-    // one (as this first did) leaves the unselected button with no state at all,
-    // which a screen reader announces as a plain button — a toggle whose pressed
-    // state is invisible until you press it. Found by the browser spec; the unit
-    // suite asserted the class and missed the missing attribute.
-    return '<div class="tvh-chip-switch" role="group" aria-label="' +
-      _esc(_t('travelHelper.panel.chipMode', 'What the advice chips answer')) + '">' +
-      '<button type="button" class="tvh-chip-mode" data-tvh-chip-mode="category"' +
-        (_chipMode === 'category' ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
-        _esc(_t('travelHelper.panel.chipModeCategory', 'Category')) + '</button>' +
-      '<button type="button" class="tvh-chip-mode" data-tvh-chip-mode="issue"' +
-        (_chipMode === 'issue' ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
-        _esc(_t('travelHelper.panel.chipModeIssue', 'What went wrong')) + '</button>' +
-      '</div>';
+  /** BOTH vocabularies, one under the other, in one wrapper: the category pills
+   *  answer "what kind of advice", the chips answer "what went wrong" INSIDE
+   *  whichever category is selected. Each keeps its own class names and hooks,
+   *  so the delegated filter and `_refreshView` paint both selections exactly as
+   *  they did when there were two separate rows — the wrapper exists so picking
+   *  a category can rewrite ONE node instead of the whole view. */
+  function _renderActiveChips(data, cat) {
+    return '<div class="tvh-chip-row" data-tvh-chip-row>' +
+      _renderChips(_categoriesIn(data), cat) +
+      _renderIssueChips(data, _activeIssue, cat) +
+    '</div>';
   }
 
-  /** The chip row in whichever vocabulary is active. Both rows keep their own
-   *  class names and hooks, so the delegated filter and `_refreshView` paint the
-   *  selection exactly as they did when there were two rows — only the WRAPPER
-   *  is new, and it exists so switching the vocabulary rewrites one node instead
-   *  of the whole view. */
-  function _renderActiveChips(data, cat) {
-    var inner = _chipMode === 'issue'
-      ? _renderIssueChips(data, _activeIssue)
-      : _renderChips(_categoriesIn(data), cat);
-    return '<div class="tvh-chip-row" data-tvh-chip-row>' + inner + '</div>';
+  /** Rewrite the chip row(s) in place, then repaint the selection. Needed
+   *  whenever the SET of chips changes rather than only which one is pressed:
+   *  a category pill changes what the issue row can reach, so the issue row's
+   *  elements are different and a class toggle cannot express it.
+   *
+   *  Focus is moved to the same category pill afterwards. Without that, pressing
+   *  a category pill with the keyboard would drop focus to <body> — the row was
+   *  rebuilt under the reader's finger. The issue row cannot keep focus the same
+   *  way (its buttons may not exist after the change), which is why this only
+   *  restores the category pill. */
+  function _rewriteChipRows(root, data, focusCategory) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    var views = _viewsIn(root);
+    var wrote = false;
+    for (var i = 0; i < views.length; i++) {
+      var host = (typeof views[i].querySelector === 'function')
+        ? views[i].querySelector('[data-tvh-chip-row]')
+        : null;
+      if (host && 'innerHTML' in host) {
+        host.innerHTML = _renderChips(_categoriesIn(data), _activeCategory) +
+          _renderIssueChips(data, _activeIssue, _activeCategory);
+        wrote = true;
+      }
+      _refreshView(views[i]);
+    }
+    if (wrote && focusCategory && typeof document !== 'undefined') {
+      var again = (typeof root.querySelectorAll === 'function')
+        ? root.querySelectorAll('.tvh-category')
+        : [];
+      for (var k = 0; k < again.length; k++) {
+        if (_attr(again[k], 'data-category') === focusCategory &&
+            again[k] && typeof again[k].focus === 'function') {
+          try { again[k].focus(); } catch (_) { /* a host without focus: harmless */ }
+          break;
+        }
+      }
+    }
+    return wrote;
   }
 
   function _renderFilterBar(data, cat) {
@@ -1148,7 +1234,6 @@
         (_searchRaw ? '' : ' hidden') +
         ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
-    html += _renderChipSwitch();
     html += _renderActiveChips(data, cat);
     html += _renderUrgencyToggle(data, _urgentOnly);
     return html + '</div>';
@@ -1392,7 +1477,7 @@
    *  why — the panel would look empty and broken instead of unfiltered. */
   function _normalizedIssue(data) {
     if (!_activeIssue) return _activeIssue;
-    var records = _allRecords(data);
+    var records = _recordsInCategory(data, _activeCategory);
     for (var i = 0; i < records.length; i++) {
       if (_recordMatchesIssueId(records[i], _activeIssue)) return _activeIssue;
     }
@@ -1668,18 +1753,6 @@
       }
     }
 
-    // The vocabulary switch paints its own selection the same way: a switch that
-    // does not show which vocabulary is on screen is the same dead-control defect
-    // the pills fixed once.
-    var modes = view.querySelectorAll('.tvh-chip-mode');
-    for (var m = 0; m < modes.length; m++) {
-      var modeOn = _attr(modes[m], 'data-tvh-chip-mode') === _chipMode;
-      _toggleClass(modes[m], 'active', modeOn);
-      if (typeof modes[m].setAttribute === 'function') {
-        modes[m].setAttribute('aria-pressed', modeOn ? 'true' : 'false');
-      }
-    }
-
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
     // section, so when the filter selects a card the digest is not holding,
@@ -1728,7 +1801,17 @@
 
   function _applyCategoryFilter(root, cat) {
     if (!root) return false;
-    _activeCategory = cat || 'all';
+    var next = cat || 'all';
+    _activeCategory = next;
+    // The issue row is scoped to the category, so a chip that reached the old
+    // category may reach nothing in the new one. Release it FIRST: a filter
+    // whose control is off screen is a filter the reader cannot see or undo
+    // (`_normalizedIssue`, now category-aware).
+    var data = _lastData || _getContextAndItems();
+    _normalizedIssue(data);
+    // Then the row itself: which chips exist depends on the category, so the
+    // elements change and only a rewrite can express it.
+    _rewriteChipRows(root, data, next);
     return _refreshAll(root);
   }
 
@@ -1755,42 +1838,6 @@
   /** Expand the rail sheet — the same `.fullscreen` class the shell's own ⛶
    *  toggle sets, so one click reaches the full view and the toggle button's
    *  own label state stays in step (the shell renders it from CSS). */
-  /** Switch the chip row's vocabulary. Releases the OTHER row's selection, so
-   *  whatever is pressed on screen is exactly what is filtering — the invariant
-   *  the panel has kept since the category pills started painting themselves.
-   */
-  function _setChipMode(mode) {
-    var next = mode === 'issue' ? 'issue' : 'category';
-    if (next === _chipMode) return false;
-    _chipMode = next;
-    if (next === 'issue') _activeCategory = 'all';
-    else _activeIssue = '';
-    var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
-      ? document.querySelector('.tvh-wrap')
-      : null;
-    if (root && typeof root.querySelectorAll === 'function') {
-      // The chips are DIFFERENT elements now, so a class toggle cannot express
-      // this change: rewrite the one wrapper the row lives in, then repaint the
-      // selection. Everything else in the view — search field, cards, digest —
-      // is untouched, so the scroll position and the search box survive.
-      var data = _lastData || _getContextAndItems();
-      var views = _viewsIn(root);
-      for (var i = 0; i < views.length; i++) {
-        var host = (typeof views[i].querySelector === 'function')
-          ? views[i].querySelector('[data-tvh-chip-row]')
-          : null;
-        if (host && 'innerHTML' in host) {
-          host.innerHTML = _chipMode === 'issue'
-            ? _renderIssueChips(data, _activeIssue)
-            : _renderChips(_categoriesIn(data), _activeCategory);
-        }
-        _refreshView(views[i]);
-      }
-      return true;
-    }
-    return false;
-  }
-
   function _openFullSheet() {
     try {
       var wrap = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
@@ -1918,13 +1965,6 @@
       if (_attr(el, 'data-tvh-sos') !== null) { _runSos(); return; }
 
       if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
-
-      // The vocabulary switch for the ONE chip row (see _renderChipSwitch).
-      var chipMode = _attr(el, 'data-tvh-chip-mode');
-      if (chipMode !== null && String(el.className == null ? '' : el.className).indexOf('tvh-chip-mode') >= 0) {
-        _setChipMode(chipMode);
-        return;
-      }
 
       // The triage flow (spec §15.4). Its buttons carry their own `data-tvh-*`
       // hooks like every other control here, so they are answered by the ONE

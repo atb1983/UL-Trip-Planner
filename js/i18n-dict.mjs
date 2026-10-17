@@ -6765,9 +6765,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Lost/Nav) and gave different answers for each with nothing on screen saying
     // so. The switch releases the other vocabulary's selection, so whatever the
     // reader sees pressed is always what is filtering.
-    'travelHelper.panel.chipMode': 'What the advice chips answer',
-    'travelHelper.panel.chipModeCategory': 'Category',
-    'travelHelper.panel.chipModeIssue': 'What went wrong',
     'travelHelper.issue.backpack': 'Backpack',
     'travelHelper.issue.shelter': 'Shelter',
     'travelHelper.issue.fire': 'Fire/Stove',
@@ -6946,9 +6943,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.category.first-aid': 'Primeros Auxilios',
 
     'travelHelper.panel.issues': 'Problemas',
-    'travelHelper.panel.chipMode': 'Qué responden los filtros de consejos',
-    'travelHelper.panel.chipModeCategory': 'Categoría',
-    'travelHelper.panel.chipModeIssue': 'Qué salió mal',
     'travelHelper.issue.backpack': 'Mochila',
     'travelHelper.issue.shelter': 'Refugio',
     'travelHelper.issue.fire': 'Fuego/Estufa',
