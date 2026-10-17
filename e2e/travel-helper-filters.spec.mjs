@@ -480,3 +480,77 @@ test('the emergency block is capped with a show-all, and a filter opens it', asy
 
   expect(pageErrors, 'no page errors').toEqual([]);
 });
+
+test('a card: tickable steps that move "Start here", and its own actions', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  // The ordinary list marks where to begin — the badge used to exist only in
+  // the triage answer (user request 2026-10-17).
+  const card = full.locator('.tvh-card').filter({ has: page.locator('[data-tvh-step]') }).first();
+  await expect(card, 'a card with steps').toHaveCount(1);
+  const steps = card.locator('.tvh-step');
+  expect(await steps.count(), 'the card renders its steps').toBeGreaterThan(1);
+  await expect(steps.first(), 'the FIRST step is marked').toHaveClass(/tvh-step--first/);
+  await expect(steps.first().locator('.tvh-step-badge'), 'with the Start here badge').toHaveCount(1);
+  await expect(steps.nth(1).locator('.tvh-step-badge'), 'and only on the first').toHaveCount(0);
+
+  // Ticking it strikes it through and moves the marker to the next unfinished
+  // line — the checklist repaints itself, so the nodes below are re-queried.
+  // Dispatched IN PAGE: the shared modal the harness leaves open keeps an
+  // overlay over the page, so Playwright's actionability wait would never
+  // release (the same reason every other press in this file uses `press`).
+  expect(await press(page, '.tvh-full .tvh-card [data-tvh-step]'), 'ticking the first step').toBe(true);
+  await expect.poll(async () => steps.first().getAttribute('class')).toContain('tvh-step--done');
+  await expect(steps.first().locator('.tvh-step-text'), 'the ticked line is struck through')
+    .toHaveCSS('text-decoration-line', 'line-through');
+  await expect(steps.nth(1), 'the marker moved to the next line').toHaveClass(/tvh-step--first/);
+  await expect(steps.nth(1).locator('.tvh-step-badge'), 'badge and all').toHaveCount(1);
+  await expect(steps.first().locator('input[type="checkbox"]'), 'and the tick is remembered').toBeChecked();
+
+  // The card's "…" actions, on screen and correctly wired.
+  const triggerSel = '.tvh-full .tvh-card .tvh-actions-btn';
+  const trigger = full.locator('.tvh-card .tvh-actions-btn').first();
+  await expect(trigger, 'every card has an actions trigger').toHaveCount(1);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  const menu = full.locator('.tvh-card .tvh-actions-menu').first();
+  await expect(menu, 'the menu starts closed').toBeHidden();
+  expect(await press(page, triggerSel), 'pressing the trigger').toBe(true);
+  await expect(menu, 'pressing the trigger opens it').toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+  const google = menu.locator('a[href*="google.com/search"]');
+  const youtube = menu.locator('a[href*="youtube.com/results"]');
+  await expect(google, 'a Google search link').toHaveCount(1);
+  await expect(youtube, 'a YouTube search link').toHaveCount(1);
+  for (const link of [google, youtube]) {
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const href = await link.getAttribute('href');
+    expect(href.startsWith('https://')).toBe(true);
+    expect(href, 'the query is encoded, never raw markup').toContain('%20');
+  }
+
+  // Export to PDF prints THIS card through the app's print owner.
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup', { timeout: 15000 }),
+    press(page, '.tvh-full .tvh-card [data-tvh-pdf]')
+  ]);
+  await popup.waitForLoadState('domcontentloaded');
+  const heading = await popup.locator('h1').first().textContent();
+  const dialogText = await popup.evaluate(() => document.body.innerText);
+  expect(heading.trim().length, 'the printed page names the card').toBeGreaterThan(1);
+  expect(dialogText).toContain('Travel Helper');
+  await popup.close();
+
+  // Clicking anywhere else closes the menu.
+  expect(await press(page, triggerSel), 'reopening the menu').toBe(true);
+  await expect(menu).toBeVisible();
+  expect(await press(page, '.tvh-full .tvh-search'), 'clicking elsewhere').toBe(true);
+  await expect(menu, 'a click outside closes it').toBeHidden();
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});

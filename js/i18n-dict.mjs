@@ -6799,6 +6799,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // The full sheet's emergency block shows the first five cards; this is the
     // control that opens the rest.
     'travelHelper.panel.showAllEmergency': 'Show all {n} emergency',
+    // The controls every advice card carries: the step checklist and the "…"
+    // actions (search the issue off-device, copy the steps, print the card).
+    'travelHelper.card.stepDone': 'Mark step {n} done',
+    'travelHelper.card.moreActions': 'More actions for {title}',
+    'travelHelper.card.searchGoogle': 'Search on Google',
+    'travelHelper.card.searchYouTube': 'Watch on YouTube',
+    'travelHelper.card.copy': 'Copy the steps',
+    'travelHelper.card.pdf': 'Export to PDF',
+    'travelHelper.card.copied': 'Copied to the clipboard',
+    'travelHelper.card.copyFailed': 'Could not copy',
+    'travelHelper.card.pdfUnavailable': 'Print export is not available here',
 
     // The ACTIVITY pills: the filter bar's third vocabulary, "which activity am
     // I doing?", in the app's own canonical four (GearKit.ACT_ID_LABELS) rather
@@ -7002,6 +7013,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // El bloque de emergencia de la hoja completa muestra las cinco primeras
     // tarjetas; este botón abre el resto.
     'travelHelper.panel.showAllEmergency': 'Ver las {n} de emergencia',
+    // Los controles de cada tarjeta de consejo: la lista de pasos y el menú
+    // «…» (buscar el problema fuera de la app, copiar los pasos, imprimir).
+    'travelHelper.card.stepDone': 'Marcar el paso {n} como hecho',
+    'travelHelper.card.moreActions': 'Más acciones para {title}',
+    'travelHelper.card.searchGoogle': 'Buscar en Google',
+    'travelHelper.card.searchYouTube': 'Ver en YouTube',
+    'travelHelper.card.copy': 'Copiar los pasos',
+    'travelHelper.card.pdf': 'Exportar a PDF',
+    'travelHelper.card.copied': 'Copiado al portapapeles',
+    'travelHelper.card.copyFailed': 'No se pudo copiar',
+    'travelHelper.card.pdfUnavailable': 'La exportación a PDF no está disponible aquí',
     // Las píldoras de ACTIVIDAD: el tercer vocabulario de la barra de filtros,
     // «¿qué actividad hago?», en las cuatro canónicas de la app
     // (GearKit.ACT_ID_LABELS) y no en un vocabulario inventado aquí.

@@ -603,19 +603,12 @@
       ? '<span class="tvh-priority urgent">' + priority + '</span>'
       : '';
 
-    var stepsHtml = '';
-    if (!compact && rec.steps && rec.steps.length) {
-      stepsHtml = '<ol class="tvh-steps">';
-      for (var i = 0; i < rec.steps.length; i++) {
-        stepsHtml += '<li' + (triage && i === 0 ? ' class="tvh-step--first"' : '') + '>' +
-          (triage && i === 0
-            ? '<span class="tvh-step-badge">' +
-              _esc(_t('travelHelper.triage.firstStep', 'Start here')) + '</span>'
-            : '') +
-          _esc(_str(rec.steps[i])) + '</li>';
-      }
-      stepsHtml += '</ol>';
-    }
+    // The steps are a CHECKLIST in both hosts (see _stepsInnerHtml). The
+    // "Start here" badge used to be triage-only, which meant the list the panel
+    // actually opens on never said where to begin (user report 2026-10-17).
+    var stepsHtml = (!compact && rec.steps && rec.steps.length)
+      ? '<ol class="tvh-steps">' + _stepsInnerHtml(rec) + '</ol>'
+      : '';
 
     var summaryHtml = summary ? '<div class="tvh-summary">' + _esc(summary) + '</div>' : '';
     // The kit's CONTENTS, above the action it files them with. A record that
@@ -665,6 +658,119 @@
         actionHtml +
       '</div>' +
       priorityBadge +
+      _cardToolsHtml(rec) +
+    '</div>';
+  }
+
+  /** The reader's ticks for one record: a sparse array of booleans, never the
+   *  record itself (a record is catalogue data and must not grow UI state). */
+  function _doneStepsFor(id) {
+    if (!id) return [];
+    if (!_stepDone[id]) _stepDone[id] = [];
+    return _stepDone[id];
+  }
+
+  /** The numbered steps of ONE record, as an interactive checklist.
+   *
+   *  Every line is a native checkbox inside a label, so the whole line is the
+   *  hit area and the control is keyboard-operable without a role shim; a ticked
+   *  line is struck through, and the FIRST unfinished line carries the "Start
+   *  here" badge — in the full sheet and in the triage answer alike (it used to
+   *  be triage-only). One builder for the render and the in-place repaint, so a
+   *  tick cannot leave a second copy of the list saying something different. */
+  function _stepsInnerHtml(rec) {
+    var steps = (rec && rec.steps) || [];
+    var yes = _doneStepsFor(rec && rec.id);
+    var firstOpen = -1;
+    for (var f = 0; f < steps.length; f++) {
+      if (!yes[f]) { firstOpen = f; break; }
+    }
+    var html = '';
+    for (var i = 0; i < steps.length; i++) {
+      var isFirst = i === firstOpen;
+      html += '<li class="tvh-step' + (isFirst ? ' tvh-step--first' : '') +
+        (yes[i] ? ' tvh-step--done' : '') + '">' +
+        '<label class="tvh-step-label">' +
+          '<input type="checkbox" class="tvh-step-check" data-tvh-step="' + _esc(rec.id || '') + '"' +
+            ' data-tvh-step-i="' + i + '"' + (yes[i] ? ' checked' : '') +
+            ' aria-label="' + _esc(_t('travelHelper.card.stepDone', 'Mark step {n} done').replace('{n}', String(i + 1))) + '">' +
+          '<span class="tvh-step-num" aria-hidden="true">' + (i + 1) + '</span>' +
+          '<span class="tvh-step-text">' + _esc(_str(steps[i])) + '</span>' +
+        '</label>' +
+        (isFirst
+          ? '<span class="tvh-step-badge">' +
+            _esc(_t('travelHelper.triage.firstStep', 'Start here')) + '</span>'
+          : '') +
+      '</li>';
+    }
+    return html;
+  }
+
+  /** The record a card control refers to: the id the control carries, resolved
+   *  against the list the last render drew (so a card can act on itself without
+   *  a second catalogue read). */
+  function _cardById(id) {
+    if (!id) return null;
+    for (var i = 0; i < _allItems.length; i++) {
+      if (_allItems[i] && _allItems[i].id === id) return _allItems[i];
+    }
+    var last = _lastData || {};
+    var lists = [last.tips || [], last.emergency || []];
+    for (var l = 0; l < lists.length; l++) {
+      for (var k = 0; k < lists[l].length; k++) {
+        if (lists[l][k] && lists[l][k].id === id) return lists[l][k];
+      }
+    }
+    return null;
+  }
+
+  /** What the reader would copy, and what the off-device searches search for.
+   *  Built from the LOCALE-RESOLVED text (`_str`), so a Spanish reader copies
+   *  Spanish and does not get taken to an English search for their own card. */
+  function _cardPlainText(rec) {
+    var out = [_str(rec && rec.title), _str(rec && rec.summary)];
+    var steps = (rec && rec.steps) || [];
+    for (var i = 0; i < steps.length; i++) out.push(String(i + 1) + '. ' + _str(steps[i]));
+    return out.filter(function (s) { return !!s; }).join('\n');
+  }
+
+  /** The card's "…" actions: search the issue elsewhere, copy the steps, print
+   *  it. Every card carries them — a tip is as printable as an emergency card
+   *  (user request 2026-10-17) — and the two searches are PLAIN LINKS, so they
+   *  keep the browser's own middle-click/new-tab behaviour and need no JS.
+   *
+   *  The query is `encodeURIComponent`d from the card's own localized text and
+   *  the href is escaped at the boundary (AGENTS.md §3.6), with
+   *  `rel="noopener noreferrer"`: these are the only outbound links the panel
+   *  draws, and they go to a known https origin with a query — never to a value
+   *  the record controls. */
+  function _cardToolsHtml(rec) {
+    var title = _str(rec && rec.title);
+    var q = encodeURIComponent(_cardPlainText(rec) || title);
+    var google = 'https://www.google.com/search?q=' + q;
+    var youtube = 'https://www.youtube.com/results?search_query=' + q;
+    var id = _esc((rec && rec.id) || '');
+    return '<div class="tvh-actions">' +
+      '<button type="button" class="tvh-actions-btn" data-tvh-actions-menu aria-haspopup="true" aria-expanded="false"' +
+        ' aria-label="' + _esc(_t('travelHelper.card.moreActions', 'More actions for {title}').replace('{title}', title)) + '">' +
+        '<span aria-hidden="true">⋯</span>' +
+      '</button>' +
+      '<div class="tvh-actions-menu" role="menu" hidden>' +
+        '<a class="tvh-actions-item" role="menuitem" href="' + _esc(google) + '"' +
+          ' target="_blank" rel="noopener noreferrer">' +
+          '<span aria-hidden="true">🔎</span> ' + _esc(_t('travelHelper.card.searchGoogle', 'Search on Google')) +
+        '</a>' +
+        '<a class="tvh-actions-item" role="menuitem" href="' + _esc(youtube) + '"' +
+          ' target="_blank" rel="noopener noreferrer">' +
+          '<span aria-hidden="true">▶️</span> ' + _esc(_t('travelHelper.card.searchYouTube', 'Watch on YouTube')) +
+        '</a>' +
+        '<button type="button" class="tvh-actions-item" role="menuitem" data-tvh-copy="' + id + '">' +
+          '<span aria-hidden="true">📋</span> ' + _esc(_t('travelHelper.card.copy', 'Copy the steps')) +
+        '</button>' +
+        '<button type="button" class="tvh-actions-item" role="menuitem" data-tvh-pdf="' + id + '">' +
+          '<span aria-hidden="true">🖨️</span> ' + _esc(_t('travelHelper.card.pdf', 'Export to PDF')) +
+        '</button>' +
+      '</div>' +
     '</div>';
   }
 
@@ -918,6 +1024,12 @@
   // replace the body wholesale, and the field has to come back filled.
   var _searchRaw = '';
   var _allItems = [];
+  // Which STEPS the reader has ticked off, keyed by record id → boolean[].
+  // Module state on purpose: it survives a filter repaint, a scope switch and a
+  // re-mount of the same card, and it is deliberately NOT persisted — ticking a
+  // step is about the read in front of you, and a `td_*` key would need an
+  // owner, a shape and a migration plan to claim anything stronger.
+  var _stepDone = {};
   // The records the LAST render drew ({ ctx, tips, emergency, available }).
   // Module state rather than a DOM read: the digest's repaint needs the
   // records, not the markup, and re-reading the catalogue at filter time could
@@ -2232,6 +2344,145 @@
     }
   }
 
+  /** The nearest ancestor (or the node itself) whose class list contains
+   *  `name`, or null. The panel's own tiny `closest` — the mock DOMs in the
+   *  tests have no `Element.closest`, and a walk is the shape the rest of this
+   *  file already uses. */
+  function _closestByClass(el, name) {
+    var node = el;
+    var guard = 0;
+    while (node && guard++ < 50) {
+      // A TOKEN match, not a substring one: `tvh-actions` is a prefix of
+      // `tvh-actions-menu`, and a substring walk would treat the open menu as
+      // the card's tools container.
+      var tokens = String(node.className == null ? '' : node.className).split(/\s+/);
+      if (tokens.indexOf(name) >= 0) return node;
+      if (typeof document !== 'undefined' && node === document) break;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  /** Close every open card menu except `keep`, restoring the trigger's
+   *  `aria-expanded`. Called on every delegated click, so a menu cannot outlive
+   *  a click anywhere else in the page. */
+  function _closeCardMenus(keep) {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    var open = null;
+    try { open = document.querySelectorAll('.tvh-actions-menu'); } catch (_) { return false; }
+    if (!open) return false;
+    for (var i = 0; i < open.length; i++) {
+      var menu = open[i];
+      if (!menu || menu === keep || menu.hidden) continue;
+      menu.hidden = true;
+      var tools = menu.parentNode;
+      var btn = (tools && typeof tools.querySelector === 'function') ? tools.querySelector('[data-tvh-actions-menu]') : null;
+      if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    }
+    return true;
+  }
+
+  /** Open/close one card's menu. Returns whether it is now open. */
+  function _toggleCardMenu(el) {
+    var tools = el && el.parentNode;
+    var menu = (tools && typeof tools.querySelector === 'function') ? tools.querySelector('.tvh-actions-menu') : null;
+    if (!menu) return false;
+    _closeCardMenus(menu);
+    var open = !!menu.hidden;
+    menu.hidden = !open;
+    if (typeof el.setAttribute === 'function') el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    return open;
+  }
+
+  /** Tick or untick one step, then repaint THAT checklist: the "Start here"
+   *  badge belongs to the first unfinished line, so a tick moves it. Focus goes
+   *  back to the same checkbox, because the list was rebuilt under the reader. */
+  function _toggleStep(el) {
+    var id = _attr(el, 'data-tvh-step');
+    var idx = parseInt(_attr(el, 'data-tvh-step-i'), 10);
+    if (id === null || !isFinite(idx) || idx < 0) return false;
+    var rec = _cardById(id);
+    if (!rec || !rec.steps || idx >= rec.steps.length) return false;
+    var yes = _doneStepsFor(id);
+    // A real checkbox has ALREADY flipped its `checked` property when this
+    // handler runs; the fallback covers a host whose node has no such property.
+    yes[idx] = (typeof el.checked === 'boolean') ? !!el.checked : !yes[idx];
+    var list = _closestByClass(el, 'tvh-steps');
+    if (list && 'innerHTML' in list) {
+      list.innerHTML = _stepsInnerHtml(rec);
+      var again = (typeof list.querySelector === 'function')
+        ? list.querySelector('[data-tvh-step-i="' + idx + '"]') : null;
+      try { if (again && typeof again.focus === 'function') again.focus(); } catch (_) { /* mock node */ }
+    }
+    return true;
+  }
+
+  /** Copy a card's steps to the clipboard, with the app's toast for both
+   *  outcomes. The async API is preferred; the textarea path covers an insecure
+   *  origin, where `navigator.clipboard` is absent. */
+  function _copyCardText(id) {
+    var rec = _cardById(id);
+    if (!rec) return false;
+    var text = _cardPlainText(rec);
+    var notify = function (key, fallback) {
+      if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+        try { window.showToast(_t(key, fallback)); } catch (_) { /* toast is best-effort */ }
+      }
+    };
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(function () {
+          notify('travelHelper.card.copied', 'Copied to the clipboard');
+        }, function () {
+          notify('travelHelper.card.copyFailed', 'Could not copy');
+        });
+        return true;
+      }
+      if (typeof document !== 'undefined' && document.body && typeof document.createElement === 'function') {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        try { ta.select(); } catch (_) { /* no selection API */ }
+        var ok = false;
+        try { ok = !!(document.execCommand && document.execCommand('copy')); } catch (_) { ok = false; }
+        try { document.body.removeChild(ta); } catch (_) { /* already gone */ }
+        notify(ok ? 'travelHelper.card.copied' : 'travelHelper.card.copyFailed',
+          ok ? 'Copied to the clipboard' : 'Could not copy');
+        return ok;
+      }
+    } catch (_) { /* fall through to the honest failure */ }
+    notify('travelHelper.card.copyFailed', 'Could not copy');
+    return false;
+  }
+
+  /** Export ONE card as a printable document. The document belongs to
+   *  `PrintExport` (the app's single print owner), so this only hands it the
+   *  payload and tells the reader when no print path is available. */
+  function _exportCardPdf(id) {
+    var rec = _cardById(id);
+    if (!rec) return false;
+    var steps = [];
+    for (var i = 0; i < (rec.steps || []).length; i++) steps.push(_str(rec.steps[i]));
+    var payload = {
+      title: _str(rec.title),
+      summary: _str(rec.summary),
+      category: rec.category || '',
+      steps: steps,
+      urgent: _recordIsUrgent(rec)
+    };
+    var PE = (typeof window !== 'undefined') ? window.PrintExport : null;
+    if (PE && typeof PE.openAdvicePdf === 'function') {
+      try { if (PE.openAdvicePdf(payload) === true) return true; } catch (_) { /* fall through */ }
+    }
+    if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+      try { window.showToast(_t('travelHelper.card.pdfUnavailable', 'Print export is not available here')); } catch (_) {}
+    }
+    return false;
+  }
+
   /** The `.tvh-view` a node belongs to (the condensed or the full density), or
    *  null. Used where a control and its target must come from ONE view: both
    *  views carry a copy of the section markup, so a panel-root lookup can
@@ -2594,9 +2845,38 @@
 
   function _onDocumentClick(ev) {
     var el = (ev && ev.target) || null;
+
+    // An open "…" menu closes on any click outside its own card tools. Keyed on
+    // the TOOLS container rather than the menu, because pressing the trigger
+    // again has to reach the toggle branch below (open → closed).
+    var tools = el ? _closestByClass(el, 'tvh-actions') : null;
+    var keepMenu = (tools && typeof tools.querySelector === 'function')
+      ? tools.querySelector('.tvh-actions-menu') : null;
+    _closeCardMenus(keepMenu);
+
     var guard = 0;
     while (el && guard++ < 50) {
       if (_attr(el, 'data-tvh-sos') !== null) { _runSos(); return; }
+
+      // The card's own controls (see _cardToolsHtml / _stepsInnerHtml). Handled
+      // before the filter branches: a card control is always inside a view, and
+      // a filter branch would never claim it, but the order makes that explicit.
+      if (_attr(el, 'data-tvh-actions-menu') !== null
+          && String(el.className == null ? '' : el.className).indexOf('tvh-actions-btn') >= 0) {
+        _toggleCardMenu(el);
+        return;
+      }
+      if (_attr(el, 'data-tvh-copy') !== null) {
+        _copyCardText(_attr(el, 'data-tvh-copy'));
+        _closeCardMenus(null);
+        return;
+      }
+      if (_attr(el, 'data-tvh-pdf') !== null) {
+        _exportCardPdf(_attr(el, 'data-tvh-pdf'));
+        _closeCardMenus(null);
+        return;
+      }
+      if (_attr(el, 'data-tvh-step') !== null) { _toggleStep(el); return; }
 
       if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
 

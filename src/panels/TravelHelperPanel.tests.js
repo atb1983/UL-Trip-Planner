@@ -916,8 +916,15 @@ function dictTranslator(dict, locale) {
       'each card carries its lower-cased search haystack');
     tester.assert(!!(fullCards.find((t) => /data-tvh-text="[^"]*cover the pack[^"]*"/.test(t))),
       'the haystack includes the step text, so a search reaches inside a card');
-    tester.assert(html.indexOf('href="#') < 0 && views.full.indexOf('<a ') < 0,
+    // Every CONTROL is a button or an input. The only anchors are the card
+    // menu's two outbound searches, which are real links to a known https
+    // origin and carry `target="_blank" rel="noopener noreferrer"`.
+    tester.assert(html.indexOf('href="#') < 0
+      && !/<a\s(?![^>]*target="_blank")/.test(views.full),
       'the whole panel is button/input driven \u2014 no anchor pretending to be a control');
+    tester.assert((views.full.match(/<a\s[^>]*target="_blank"[^>]*rel="noopener noreferrer"/g) || []).length
+      === (views.full.match(/<a\s/g) || []).length,
+      'and the only anchors are the outbound menu links, opened in a new tab with noopener');
 
     // ── Open Full expands THIS sheet ──
     const wrapper = fakeNode('rail-sheet-wrapper', {}, {});
@@ -2029,7 +2036,8 @@ function dictTranslator(dict, locale) {
     tester.assert(trickled.indexOf('data-tvh-id="advice-injury-cut"') >= 0,
       'a trickle answers with the cut record');
     tester.assert(trickled.indexOf('tvh-step--first') >= 0 &&
-      trickled.indexOf('CUT_STEP_ONE') > trickled.indexOf('tvh-step-badge') &&
+      trickled.indexOf('tvh-step-badge') > trickled.indexOf('CUT_STEP_ONE') &&
+      (trickled.match(/tvh-step-badge/g) || []).length === 1 &&
       trickled.indexOf(dict.en['travelHelper.triage.firstStep']) >= 0,
       'and its FIRST step is the marked one \u2014 the reader asked what to do, so the first line is the answer');
     tester.assert(trickled.indexOf('tvh-hidden') < 0 && trickled.indexOf('tvh-text-hidden') < 0 &&
@@ -2675,6 +2683,135 @@ function dictTranslator(dict, locale) {
     (listeners.click || [])[0]({ target: coldChip });
     tester.assert(!block.classList.contains('tvh-emergency-block--capped') && showAll.hidden === true,
       'pressing any filter reveals every matching safety card and retires the control');
+  }
+
+  // ── 27. Every card: a step checklist and a "…" action menu ──────────────
+  // User request 2026-10-17: "Start here" was triage-only, so the list the
+  // panel opens on never said where to begin; make the steps tickable so the
+  // marker moves; and give EVERY tip/emergency card search / copy / print
+  // actions, not just the triage answer.
+  console.log('\ncards: tickable steps, a moving start marker, and per-card actions');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const TWO_STEP = {
+      id: 'advice-nav', category: 'navigation', priority: 12,
+      title: { en: 'Navigation Failure', es: 'Fallo de navegación' },
+      summary: { en: 'Stop and fix it.', es: 'Para y resuélvelo.' },
+      steps: [{ en: 'STEP_ONE', es: 'PASO_UNO' }, { en: 'STEP_TWO', es: 'PASO_DOS' }],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const hosted = buildPanel({
+      catalog: catalogWith([TWO_STEP]), storage: { td_locale: 'en' }, sharedT: tr
+    });
+    const html = hosted.win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+
+    // The checklist is real markup in BOTH densities that show steps (the
+    // digest's compact rows carry no steps by design).
+    tester.assert((views.full.match(/data-tvh-step="advice-nav"/g) || []).length === 2,
+      'every step is its own checkbox, keyed to the record');
+    tester.assert(/class="tvh-steps"/.test(views.full) && views.full.indexOf('type="checkbox"') >= 0,
+      'the steps are native checkboxes inside the list');
+    tester.assert(views.full.indexOf('tvh-step--done') < 0 && views.full.indexOf('checked') < 0,
+      'no step starts ticked \u2014 a fresh list is a fresh checklist');
+    tester.assert((views.full.match(/tvh-step-badge/g) || []).length === 1
+      && /tvh-step tvh-step--first"[\s\S]*STEP_ONE/.test(views.full),
+      '"Start here" marks the FIRST step in the ordinary list \u2014 not only in the triage answer');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.card.stepDone'].replace('{n}', '2')) >= 0,
+      'each checkbox has a translated accessible name naming its position');
+
+    // The "…" actions, on the card, closed by default.
+    tester.assert((views.full.match(/class="tvh-actions-btn"/g) || []).length === 1,
+      'the card carries one actions trigger');
+    tester.assert(/data-tvh-actions-menu[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(views.full),
+      'announced as a menu and closed until pressed');
+    tester.assert(/class="tvh-actions-menu" role="menu" hidden/.test(views.full),
+      'the menu starts hidden');
+    tester.assert((views.full.match(/href="https:\/\/www\.google\.com\/search\?q=/g) || []).length === 1
+      && (views.full.match(/href="https:\/\/www\.youtube\.com\/results\?search_query=/g) || []).length === 1,
+      'Google and YouTube searches are links to known https origins');
+    tester.assert(views.full.indexOf('STEP_ONE') >= 0
+      && /search\?q=[^"]*%20/.test(views.full),
+      'the query is built from the card and percent-encoded (steps included)');
+    tester.assert(/<a class="tvh-actions-item"[^>]*target="_blank" rel="noopener noreferrer"/.test(views.full),
+      'and both open in a new tab with noopener noreferrer');
+    tester.assert(views.full.indexOf('data-tvh-copy="advice-nav"') >= 0
+      && views.full.indexOf('data-tvh-pdf="advice-nav"') >= 0,
+      'copy and PDF are actions on the same card, not links');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.card.searchGoogle']) >= 0
+      && views.full.indexOf(dict.en['travelHelper.card.copy']) >= 0
+      && views.full.indexOf(dict.en['travelHelper.card.pdf']) >= 0,
+      'with translated labels');
+
+    // ── ticking a step moves the marker ──
+    const list = fakeNode('tvh-steps', {}, {});
+    const firstInput = fakeNode('tvh-step-check', { 'data-tvh-step': 'advice-nav', 'data-tvh-step-i': '0' }, {});
+    firstInput.checked = true;
+    firstInput.parentNode = list;
+    hosted.listeners.click[0]({ target: firstInput });
+    tester.assert(list.innerHTML.indexOf('tvh-step--done') >= 0
+      && list.innerHTML.indexOf('checked') >= 0,
+      'a ticked step renders struck-through and checked');
+    tester.assert(/tvh-step tvh-step--first"[\s\S]*STEP_TWO/.test(list.innerHTML)
+      && !/tvh-step tvh-step--first"[\s\S]*STEP_ONE/.test(list.innerHTML),
+      'and "Start here" moves to the NEXT unfinished step');
+
+    // ── copy: the steps reach the clipboard ──
+    const copied = [];
+    const toasts = [];
+    hosted.sandbox.navigator = { clipboard: { writeText: (t) => { copied.push(t); return Promise.resolve(); } } };
+    hosted.win.showToast = (m) => toasts.push(m);
+    hosted.listeners.click[0]({ target: fakeNode('tvh-actions-item', { 'data-tvh-copy': 'advice-nav' }, {}) });
+    await Promise.resolve();
+    await Promise.resolve();
+    tester.assert(copied.length === 1 && copied[0].indexOf('STEP_ONE') >= 0 && copied[0].indexOf('STEP_TWO') >= 0,
+      'copy hands the card\'s own text, steps included, to the clipboard');
+    tester.assert(toasts.indexOf(dict.en['travelHelper.card.copied']) >= 0,
+      'and confirms it with the app toast');
+
+    // ── PDF: the document belongs to PrintExport ──
+    const payloads = [];
+    hosted.win.PrintExport = { openAdvicePdf: (p) => { payloads.push(p); return true; } };
+    hosted.listeners.click[0]({ target: fakeNode('tvh-actions-item', { 'data-tvh-pdf': 'advice-nav' }, {}) });
+    tester.assert(payloads.length === 1 && payloads[0].title === 'Navigation Failure'
+      && payloads[0].steps.length === 2 && payloads[0].steps[0] === 'STEP_ONE',
+      'export hands PrintExport the card as display data (title, summary, steps)');
+    tester.assert(payloads[0].category === 'navigation' && payloads[0].urgent === false,
+      'with its category and urgency, so the printed page can name them');
+
+    // No PrintExport → an honest toast, never a silent no-op.
+    delete hosted.win.PrintExport;
+    toasts.length = 0;
+    hosted.listeners.click[0]({ target: fakeNode('tvh-actions-item', { 'data-tvh-pdf': 'advice-nav' }, {}) });
+    tester.assert(toasts.indexOf(dict.en['travelHelper.card.pdfUnavailable']) >= 0,
+      'without a print owner the reader is told, not left guessing');
+
+    // ── the menu opens and closes on its own trigger ──
+    const menu = fakeNode('tvh-actions-menu', {}, {});
+    menu.hidden = true;
+    const tools = fakeNode('tvh-actions', {}, {});
+    tools.querySelector = (sel) => (sel === '.tvh-actions-menu' ? menu : null);
+    menu.parentNode = tools;
+    const trigger = fakeNode('tvh-actions-btn', { 'data-tvh-actions-menu': '' }, {});
+    trigger.parentNode = tools;
+    hosted.listeners.click[0]({ target: trigger });
+    tester.assert(menu.hidden === false && trigger.getAttribute('aria-expanded') === 'true',
+      'pressing "…" opens the menu and paints aria-expanded');
+    hosted.listeners.click[0]({ target: trigger });
+    tester.assert(menu.hidden === true && trigger.getAttribute('aria-expanded') === 'false',
+      'pressing it again closes it \u2014 the trigger is a toggle, not a one-way switch');
+
+    // ── EN + ES labels come from the dictionary ──
+    const esViews = viewsOf(buildPanel({
+      catalog: catalogWith([TWO_STEP]), storage: { td_locale: 'es' },
+      sharedT: dictTranslator(dict, 'es')
+    }).win.TravelHelperPanel.getContent({}));
+    tester.assert(esViews.full.indexOf(dict.es['travelHelper.card.searchGoogle']) >= 0
+      && esViews.full.indexOf(dict.es['travelHelper.card.pdf']) >= 0,
+      'the menu is translated into Spanish');
+    tester.assert(esViews.full.indexOf('PASO_UNO') >= 0,
+      'and the search query is built from the reader\'s own language');
   }
 
   const ok = tester.report();

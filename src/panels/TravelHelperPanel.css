@@ -257,6 +257,7 @@
 
 .tvh-full-list { display: flex; flex-direction: column; gap: 6px; }
 .tvh-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -290,12 +291,133 @@
   line-height: 1.45;
   margin-bottom: 7px;
 }
+/* The steps are a CHECKLIST: the list marker is gone because each line carries
+   its own number beside a native checkbox (so the number survives the strike
+   through and the tick is a real control, not a glyph). */
 .tvh-card .tvh-steps {
+  list-style: none;
   font-size: 12px;
   color: var(--text-muted, #64748b);
   line-height: 1.55;
   margin: 0;
-  padding-left: 18px;
+  padding-left: 0;
+}
+.tvh-steps .tvh-step { display: block; margin: 0 0 7px; }
+.tvh-steps .tvh-step:last-child { margin-bottom: 0; }
+.tvh-step-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+/* 16px box, 44px touch target supplied by the label's own padding on a coarse
+   pointer (the row is short otherwise). */
+.tvh-step-check {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent, #7c9cff);
+  cursor: pointer;
+}
+.tvh-step-check:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.tvh-step-num {
+  flex: 0 0 auto;
+  min-width: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.tvh-step-text { flex: 1; min-width: 0; }
+.tvh-step--done .tvh-step-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.tvh-step--done .tvh-step-num { opacity: 0.6; }
+/* The card's "…" actions (search elsewhere, copy the steps, print the card).
+   A flex child, not an overlay: the urgent badge already owns the top-right
+   corner, and two absolutely positioned controls would collide on a narrow
+   rail sheet. The menu itself floats, so opening it does not move the row. */
+.tvh-actions { position: relative; flex: 0 0 auto; }
+.tvh-actions-btn {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-tertiary, #64748b);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tvh-actions-btn:hover {
+  color: var(--text-primary, #f8fafc);
+  border-color: var(--border-mockup, rgba(255, 255, 255, 0.12));
+}
+.tvh-actions-btn:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.tvh-actions-btn[aria-expanded="true"] {
+  color: var(--accent, #7c9cff);
+  border-color: var(--accent, #7c9cff);
+}
+.tvh-actions-menu {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  z-index: 5;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  background: var(--surface-raised, #1a2233);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.tvh-actions-menu[hidden] { display: none; }
+.tvh-actions-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tvh-actions-item:hover,
+.tvh-actions-item:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary, #f8fafc);
+  outline: none;
+}
+.tvh-actions-item:focus-visible { outline: 2px solid var(--accent, #7c9cff); }
+@media (pointer: coarse) {
+  .tvh-step-label { padding: 6px 0; }
+  .tvh-actions-btn { width: 44px; height: 44px; }
+  .tvh-actions-item { min-height: 44px; }
 }
 /* The only priority chip the panel emits is the URGENT one (user request:
    "hide <span class="tvh-priority">10</span>"). The base rule keeps the chip's
@@ -702,15 +824,18 @@
    filtered, and its first step is the thing the reader came for. */
 .tvh-card--triage { border-color: var(--accent, #7c9cff); }
 .tvh-triage-answer { display: flex; flex-direction: column; gap: 8px; }
+/* The badge marks the first UNFINISHED line, so the list says where to start
+   and moves the marker as the reader ticks. */
 .tvh-steps .tvh-step--first {
   border-left: 2px solid var(--accent, #7c9cff);
   padding-left: 8px;
   margin-left: -2px;
   color: var(--text-primary, #f8fafc);
 }
+.tvh-steps .tvh-step--first .tvh-step-label { font-weight: 700; }
 .tvh-step-badge {
   display: inline-block;
-  margin-right: 6px;
+  margin: 4px 0 0 36px;
   padding: 1px 6px;
   font-size: 9px;
   font-weight: 800;
