@@ -107,7 +107,7 @@ This proposal adds two related things:
 - **The scope pill selects the SOURCE LIST, not a filter over one (2026-10-17).** `All advice` and `For this trip` are two pickers — the catalogue's whole set (`pickAllHelperAdvice()`, ungated) and the trip picker (`pickHelperAdviceForTrip(ctx)`) — so the second reaches records the first trip's conditions excluded (winter advice on a summer hike, dog advice on a solo trip) that no re-filtering of the trip set can produce. It was decorative until this pass: both sides read the trip picker, so the two choices showed the same 161 records. **The panel now OPENS on `For this trip`** — the list it has always shown — and changing scope rewrites the body (the card SET changes, which a hidden-class toggle cannot express), returning focus to the pill that was pressed. A catalogue without `pickAllHelperAdvice` falls back to the trip set rather than blanking. Both choices carry a glyph (`📚` / `📅`) so the pair reads as a pair.
 - **The bar is ONE top line, a primary row, and a `Filters` tier (2026-10-17 layout pass).** Measured before it: **265 px of filter bar on desktop and 455 px on a 375 px phone** — two thirds of the viewport before a single card. Now: the search field and the advice-scope pill share one line (the scope is a VALUE — trip vs catalogue — not a vocabulary), the category row stays visible because it is the primary partition, the issue row and the activity+urgency row are the SECOND tier (`tvh-filter-row--secondary`), and on a narrow sheet they live behind one `Filters · N` control (`aria-expanded`, auto-open while a filter inside it is on, count kept live by `_refreshView`). Captions are inline (a leading cell), not a line above each row. **Urgency is a pill in the scope group** (user request 2026-10-17): it answers "which list am I reading", the same question the scope pair answers, so it is never inside the collapsible tier and is not counted in `Filters · N`. Measured after: **166 px desktop, 280 px mobile closed**.
 - **The footer states the boundary (2026-10-17, user request).** Every surface that lists the advice ends with a disclaimer — the condensed digest, the full sheet, and the expanded widget list — built by ONE builder (`_renderFooter`, key `travelHelper.panel.disclaimer`, EN + ES): *"Advice here is general guidance, not professional or medical instruction. We take no responsibility for decisions made from it — use your own judgement and, in an emergency, contact local emergency services."* It is a VISIBLE line under a `role="note"` aside, not a collapsed `<details>`: a disclaimer the reader has to open is not a disclaimer, and it costs two muted lines (15 px at 1280, 60 px wrapped at 375). The warning glyph is `aria-hidden` — the meaning is in the text, never in colour or glyph alone — and the copy is asserted per locale in the tests, because "responsibility" and "responsabilidad" do not share a stem and one shared regex would only ever have proved the English half.
-- **The filter rows are CAPTIONED** (`Category` / `What went wrong` / `Activity`, `travelHelper.panel.categoryRow` / `issueRow` / `activities`). Without captions the three vocabularies read as one wall of pills, and they overlap on purpose ("Cold" is a category AND an issue). The category pills take their GLYPH from `HELPER_CATEGORY_META` (declared next to `HELPER_CATEGORIES`) and are sorted **alphabetically by the reader's own translated label** (user request 2026-10-17; `All` stays pinned first as the reset pill) — a filter row is scanned by name, and the old safety-first ranking was an order the reader could not see. Sorting still happens by the translated label, so a Spanish reader finds `Frío` under F. Each pill carries its glyph and its label with a 6 px gap (the two read as one word without it).
+- **The filter rows are CAPTIONED** (`Category` / `What went wrong` / `Activity`, `travelHelper.panel.categoryRow` / `issueRow` / `activities`). Without captions the three vocabularies read as one wall of pills. They still overlap in SCOPE on purpose — the Cold issue reaches 9 records outside the Cold category (hypothermia, a missing glove, the bivouac) — but no longer in WORDING: the issue chip is labelled **"Getting cold" / "Pasando frío"**, because it answers "what went wrong", where "Cold" was the category pill's own label one row above it (user report 2026-10-17). The category pills take their GLYPH from `HELPER_CATEGORY_META` (declared next to `HELPER_CATEGORIES`) and are sorted **alphabetically by the reader's own translated label** (user request 2026-10-17), with **two pinned pills**: `All` first (the reset) and `Emergency` second (user request 2026-10-17 — one pill a panicking reader must not have to hunt for, and one the alphabet parks between `Cold` and `Gear`). Everything after those two is by name — a filter row is scanned by name, and the old safety-first ranking was an order the reader could not see. Sorting still happens by the translated label, so a Spanish reader finds `Frío` under F. Each pill carries its glyph and its label with a 6 px gap (the two read as one word without it).
 - **The full sheet CAPS its emergency block at five cards** (`FULL_EMERGENCY_CAP`) with a `Show all {n} emergency` control. Measured on a 3-day ride, the block held 18–29 cards (~1,800 px) above the first tip, which pushed the whole `💡 Tips` half below the fold. The cap is a CLASS on the block (`tvh-emergency-block--capped > .tvh-card:nth-child(n + 6)`) rather than a shorter list, so every card is in the DOM and a filter can reveal it; `_refreshView` drops the cap whenever any filter is on (a narrowed list is short already) and retires the control. The lookup is scoped to the pressed control's OWN view — both densities render the block, so a panel-root query uncapped the hidden digest and left the sheet capped.
 - **The steps are a CHECKLIST, with a moving start marker (2026-10-17).** Each numbered line is a native checkbox inside a `<label>` (the whole line is the hit area), a ticked line is struck through, and the FIRST UNFINISHED line is marked — an accent rule and a bolder label — so ticking step 1 moves the marker to step 2. The marker used to exist only in the triage answer, so the list the panel actually opens on never said where to begin; it is a HIGHLIGHT, not a badge (user request: drop the `Start here` pill, keep the behaviour — it sat under the line and read as a competing label). Done state lives in module state (`_stepDone`, keyed by record id + step index): it survives a filter repaint, a scope switch and a re-render, and it is deliberately NOT persisted — a tick is about the read in front of you, and a `td_*` key would need an owner, a shape and a migration plan to claim more.
 - **Every card carries a "…" actions menu (2026-10-17).** Four actions, on tips and emergency cards alike (they were triage-only before, i.e. absent): **Search on Google**, **Watch on YouTube**, **Copy the steps**, **Export to PDF`. The two searches are plain `<a href>` links to a known https origin with an `encodeURIComponent`d query built from the card's own LOCALIZED TITLE — a short phrase, not the card: sending the title plus every step produced a ~300-character query that matched nothing (user report 2026-10-17). YouTube appends a how-to intent (`travelHelper.card.youtubeQuery`), Google takes the title as typed; the query is capped at 80 characters. `target="_blank"` and `rel="noopener noreferrer"`; copy uses `navigator.clipboard` with a textarea fallback and confirms through the app toast; the PDF is `window.PrintExport.openAdvicePdf(payload)` — `js/print-export.mjs` owns the document (title, summary, category, urgency, steps, all escaped), so the panel ships no print HTML. The menu is a `role="menu"` with a trigger that toggles `aria-expanded`, closes on any click outside its own card, and the trigger is a 44px target on a coarse pointer.
@@ -520,10 +520,30 @@ food** (camp), **altitude** on the headache question and **heat stroke** leading
 confusion (head), **cramp** and the whole bite/sting family — snake, bee, dog
 bite, guard dogs (limbs), and the orphaned `whiteout` / `false trail` / `tannins`
 / `blister`-class records joined the questions that already owned their topic.
-What deliberately stays out: the ~59 gear-maintenance and prevention records
-(bike drivetrain steps, clothing layers, tent stakes, shoe fit). Triaging
-"which allen key" is the filter bar's job, and the tree's contract is that every
-leaf is answerable — not that every record is a question.
+
+**NOTHING IS BROWSE-ONLY (2026-10-17, user request).** This section used to say
+the ~59 gear-maintenance and prevention records *deliberately* stayed out of the
+tree — "triaging 'which allen key' is the filter bar's job, and the tree's
+contract is that every leaf is answerable, not that every record is a question".
+That contract was measurable and it was failing: **168 of 251 records were named
+by no leaf at all** — the maintenance/prevention half (gears, chains, stakes,
+shoe fit, layering, cooking, pitching), a person's tick-borne illness, and the
+`-remote` / `-stranded` emergency variants. A reader with only questions in front
+of them could not reach two thirds of the advice.
+
+Reachability is the contract now. Two locations were added — **`gear`** (pack /
+light / zip / tools) and **`storm`** (lightning / wind / the sky turning) — and
+the remaining records joined the question that already owns their topic: knee and
+shin overuse, shoe fit, layers, pitching the tent, the night inside it, the
+stove and pot, river crossings, loose ground, drivetrain, wheel, cockpit,
+the body on a bike, battery, handling, and "stuck far out". A fever after a tick
+now answers `activity-hike-tick-illness` on the HEAD branch (it is a person's
+illness, not the dog's), while the tick *on the dog* keeps its own dog leaf.
+
+ONE exception, deliberate and asserted: `first-aid-kit-plan` is the placeholder
+for the kit **modal** (the panel drops it the moment the bridge composes the real
+plan), so it is not advice a leaf should point at. `TravelHelperCatalog.tests.js`
+fails on ANY other orphan, so the next tranche cannot ship invisible.
 
 **It is a pointer table, not advice.** `HELPER_TRIAGE` in
 `src/services/TravelHelperCatalog.mjs` holds record ids and nothing else:
@@ -583,9 +603,9 @@ advice is the regression this section exists to name.
 | Surface | Module | Mount contract | What it shows |
 |---|---|---|---|
 | Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections |
-| Dashboard card | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | header (title, counts meta, ⛶) + BODY OF TWO ACTIONS: 🩺 I have a problem → 🚨 Emergency SOS. No advice rows (user request 2026-10-17: "we need to make it more condensed, let's have just the emergency SOS button and the I have a problem feature there") |
+| Dashboard card | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | header (title, counts meta — the ⛶ is the SHARED chrome's; the card draws none) + BODY OF TWO ACTIONS: 🩺 I have a problem → 🚨 Emergency SOS. No advice rows (user request 2026-10-17: "we need to make it more condensed, let's have just the emergency SOS button and the I have a problem feature there") |
 | Active Trip canvas card | same module, slot alias | `window.mountTravelHelperWidget` in `slot-travel-helper-at` (`data-widget="TravelHelper"`), declared as the catalogue's `tripSlot` and listed in the `at-pre-deploy` / `at-active` mount profiles | identical card, in the Focus grid of every live step (`AT_STEP_FOCUS_SLOTS`) and hidden on the finished Summary step |
-| Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the card's ⛶ via `globalOpenWidgetFullPanel('TravelHelper')` | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
+| Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the SHARED header ⛶ (`WidgetActionMenu`'s `.wam-expand`, which calls `globalOpenWidgetFullPanel('TravelHelper')`) | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
 
 **The seams (`TravelHelperPanel` public API).** One reader, one renderer —
 neither widget re-reads the draft, the weather or the catalogue:
@@ -626,7 +646,7 @@ missing in the active trip canvas*). `TravelHelper` is therefore named in
 profiles by name rather than trusting the step tables alone.
 
 **Tests.** `src/views/widgets/TravelHelperWidget.tests.js` (two actions and
-their order, no rows, counts meta, the ⛶ gate, one delegated listener, EN+ES,
+their order, no rows, counts meta, NO card-drawn ⛶ (the shared chrome owns the only one), one delegated listener, EN+ES,
 the panel seam) and `src/views/widgets/TravelHelperFullWidget.tests.js`
 (chrome, single renderer, empty body without a panel, text-not-markup badge,
 EN+ES). The composed result — the card mounted in the served build, both actions
@@ -684,11 +704,13 @@ npm run validate-config -- --validate-only
 | `npm run audit:window-namespace:gate` | ✅ OK |
 | `npm run audit:widget-plugins` · `audit:plugin-debt` · `audit:global-ownership` · `audit:doc-inventory` · `audit:emoji-presentation` · `audit:console` | ✅ OK |
 | `npm test` | ✅ 1046 / 0 |
-| `node src/services/TravelHelperCatalog.tests.js` | ✅ 134 / 0 |
-| `node src/panels/TravelHelperPanel.tests.js` | ✅ 649 / 0 |
+| `node src/services/TravelHelperCatalog.tests.js` | ✅ 171 / 0 (includes the zero-orphan reachability contract) |
+| `node src/panels/TravelHelperPanel.tests.js` | ✅ 668 / 0 |
+| `node src/views/widgets/TravelHelperWidget.tests.js` | ✅ 80 / 0 (no card-drawn ⛶) |
 | `node js/print-export.tests.js` | ✅ 194 / 0 |
 | `node src/shell/shell.tests.js` | ✅ 1269 / 0 |
-| `npm run test:e2e -- e2e/travel-helper-filters.spec.mjs` | ✅ 11 / 11 (rows 28–37: both chip rows, chip wrap + geometry, category scoping, the digest honouring a full-sheet filter, the activity pills, the condensed action stack, the advice-scope pill's placement, the scope changing the list 161 → 250 cards and back, the emergency cap + show-all, and a card's tickable steps + action menu with a real PDF popup) |
+| `npm run test:e2e -- e2e/travel-helper-filters.spec.mjs` | ✅ 17 / 17 (both chip rows, chip wrap + geometry, `All`/`Emergency` then alphabetical, category scoping, the digest honouring a full-sheet filter, the activity pills, the condensed action stack, the dog branch driven from the MISSION RESULT, the advice-scope pill's placement, the scope changing the list 161 → 250 cards and back, the emergency cap + show-all, and a card's tickable steps + action menu with a real PDF popup) |
+| `npm run test:e2e -- e2e/travel-helper-widget.spec.mjs` | ✅ 3 / 3 (two actions and no digestive rows, SOS chain + triage from the card, ONE expand control in the header, the card on the Active Trip canvas) |
 
 **Two environment notes, both about this machine rather than the code.** The browser suite needs
 `PW_CHROMIUM_PATH` here (this checkout's Playwright cache holds chromium-1234 while the installed

@@ -9,7 +9,10 @@
  * answer the two questions a reader actually has on a card they glance at,
  * while costing ~5 rows of vertical space: 🆘 someone is hurt, and 🩺 something
  * is wrong and I cannot name it. Both now sit ON the card, and the advice LIST
- * stays where it is readable — the panel (rail tab) and the full widget (⛶).
+ * stays where it is readable — the panel (rail tab) and the full widget, which
+ * the shared widget chrome's ⛶ opens (WidgetActionMenu). The card draws no ⛶
+ * of its own: the chrome already does, for every widget with a Full variant
+ * (user report 2026-10-17: the header showed two identical expand buttons).
  *
  * WHERE THE DATA COMES FROM — the panel, on purpose. This widget does not
  * re-read the draft/weather and re-pick the advice; it asks
@@ -129,25 +132,6 @@ function _miniText(tips, emergency, available) {
   return _countsBadge(tips, emergency, available);
 }
 
-/** The card's expand button, through the canonical pair the shell exposes:
- *  `globalHasWidgetFullPanel` (a pure question) decides whether the button is
- *  rendered at all, and `globalOpenWidgetFullPanel` opens it. A card whose ⛶
- *  cannot open anything never shows one — the shell's rule, asked here rather
- *  than duplicated (src/views/DashboardView.mjs). */
-function _fullButtonHtml() {
-  try {
-    if (typeof window.globalHasWidgetFullPanel !== 'function') return '';
-    if (!window.globalHasWidgetFullPanel('TravelHelper')) return '';
-  } catch (_) { return ''; }
-  var label = _t('travelHelper.widget.open', 'Open Travel Helper');
-  return '<span class="widget-actions">' +
-    '<button type="button" class="widget-action-btn tvhw-expand" data-tvhw-action="full"' +
-    ' data-i18n-title="travelHelper.widget.open"' +
-    ' aria-label="' + _esc(label) + '" title="' + _esc(label) + '">' +
-    '<span aria-hidden="true">\u26f6</span>' +
-    '</button></span>';
-}
-
 /** One action. `kind` is `sos` or `triage` — the value the delegated listener
  *  dispatches on, and the only difference between the two buttons' chrome. */
 function _actionHtml(kind, glyph, label, a11y) {
@@ -172,8 +156,11 @@ function buildWidgetHtml(props) {
     + '<span class="w-title" id="tvhw-title" data-i18n="travelHelper.panel.title">'
     + _esc(_t('travelHelper.panel.title', 'Travel Helper')) + '</span>'
     + (meta ? '<span class="w-meta">' + _esc(meta) + '</span>' : '')
-    + _fullButtonHtml()
     + '</div>';
+  // No ⛶ here: WidgetActionMenu draws the shared `.wam-expand` into this same
+  // header row for every widget with a Full variant, and it asks the SAME
+  // question (`globalHasWidgetFullPanel`). Drawing a second one is what put two
+  // identical buttons in the header (user report 2026-10-17).
 
   var mini = '<div class="widget-mini-preview tvhw-mini">'
     + '<span class="mp-ico" aria-hidden="true">' + _iconHtml('mp-ico-img') + '</span>'
@@ -233,18 +220,6 @@ function _openPanel() {
   } catch (_) { /* the inspector reports its own failures */ }
 }
 
-/** The ⛶: the widget's FULL surface in the inspector, through the shell's
- *  canonical opener, with the panel as the fallback for a host that has no Full
- *  variant mounted. */
-function _openFull() {
-  try {
-    if (typeof window.globalOpenWidgetFullPanel === 'function') {
-      if (window.globalOpenWidgetFullPanel('TravelHelper')) return;
-    }
-  } catch (_) { /* fall through to the panel */ }
-  _openPanel();
-}
-
 function _runAction(action) {
   var p = _panel();
   if (action === 'sos') {
@@ -263,15 +238,14 @@ function _runAction(action) {
     _openPanel();
     return;
   }
-  if (action === 'full') _openFull();
 }
 
 function mountTravelHelperWidget(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = buildWidgetHtml(props);
-  // ONE delegated listener on the slot: both actions and the ⛶ route through
-  // it, so a re-render cannot leave a stale handler behind (the slot outlives
-  // the markup).
+  // ONE delegated listener on the slot: both actions route through it, so a
+  // re-render cannot leave a stale handler behind (the slot outlives the
+  // markup).
   if (!slotEl._tvhwWired && typeof slotEl.addEventListener === 'function') {
     slotEl._tvhwWired = true;
     slotEl._tvhwOnClick = function (e) {

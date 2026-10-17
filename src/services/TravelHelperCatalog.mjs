@@ -5425,7 +5425,7 @@ var HELPER_TRIAGE = [
         // Altitude joins the dehydration/heat answers: at height the headache IS
         // the first symptom, and both altitude records were unreachable.
         records: ['advice-heat-exhaustion', 'advice-cold-hypothermia', 'advice-hydration-shortage',
-          'activity-hike-altitude-headache']
+          'activity-hike-altitude-headache', 'activity-hike-acclimatization']
       },
       {
         id: 'confused',
@@ -5433,13 +5433,30 @@ var HELPER_TRIAGE = [
         // this leaf — they are the two "this is now an emergency" versions of the
         // ordinary heat/dehydration answers.
         records: ['activity-hike-heat-stroke', 'advice-heat-exhaustion', 'advice-heat-shade-rest',
-          'advice-hydration-shortage', 'activity-hike-altitude-sickness']
+          'advice-hydration-shortage', 'activity-hike-altitude-sickness', 'activity-run-heat-stroke',
+          'activity-hike-hypothermia-wet']
       },
       // Sunburnt face and neck: the catalogue has a sunburn record, and it was
       // reachable from no question at all.
       {
         id: 'sunburn',
-        records: ['advice-heat-sunburn-treatment', 'advice-heat-shade-rest']
+        records: ['advice-heat-sunburn-treatment', 'advice-heat-shade-rest',
+          'closet-essentials-sun-protection-1', 'closet-clothing-accessories-1',
+          'closet-clothing-accessories-2']
+      },
+      // A fever after a tick bite is the one symptom that has to leave the panic
+      // path for a "get medical help" answer: `activity-hike-tick-illness` was in
+      // the catalogue with no question pointing at it.
+      {
+        id: 'fever',
+        records: ['activity-hike-tick-illness', 'advice-hydration-contaminated',
+          'advice-heat-sunburn-treatment']
+      },
+      // A fall onto the head on foot. The bike branch already asks "I crashed"
+      // (helmet impact, head injury); this is the same question without a bike.
+      {
+        id: 'knocked',
+        records: ['activity-run-fall-head', 'advice-injury-cut']
       }
     ]
   },
@@ -5448,10 +5465,21 @@ var HELPER_TRIAGE = [
     emoji: '\u2764\uFE0F',
     symptoms: [
       { id: 'chestPain', records: ['advice-emergency-sos'] },
-      { id: 'nausea', records: ['advice-heat-exhaustion', 'advice-hydration-shortage'] },
+      // Heat cycle and heat pace join the nausea answer: both are the "I feel
+      // wrong in the heat, how do I keep going" records a walker/runner asks for.
+      { id: 'nausea', records: ['advice-heat-exhaustion', 'advice-hydration-shortage',
+        'activity-hike-heat-cycle', 'activity-run-heat-pace'] },
       {
         id: 'stomach',
         records: ['advice-hydration-contaminated', 'advice-hydration-shortage', 'advice-injury-side-stitch']
+      },
+      // What am I WEARING, and is it enough. The damp shell, the static camp
+      // layer and the clothes slept in had no question at all — the layering
+      // half of the catalogue was browse-only.
+      {
+        id: 'layers',
+        records: ['activity-hike-layering', 'closet-clothing-active-layer-1', 'closet-clothing-static-1',
+          'closet-clothing-shell-1', 'closet-sleep-top-1', 'closet-sleep-top-2']
       }
     ]
   },
@@ -5462,11 +5490,13 @@ var HELPER_TRIAGE = [
       { id: 'sprain', records: ['advice-injury-sprain-ankle'] },
       {
         id: 'cantWalk',
-        records: ['advice-emergency-sos', 'advice-injury-sprain-ankle', 'advice-emergency-unplanned-overnight']
+        records: ['advice-emergency-sos', 'advice-injury-sprain-ankle', 'advice-emergency-unplanned-overnight',
+          'activity-hike-ankle-sprain-remote', 'activity-walk-unable-continue', 'activity-walk-stranded',
+          'advice-emergency-bivouac']
       },
       // A splinter is a puncture, not a graze, but it is the same "something
       // broke my skin" question and its record had no question at all.
-      { id: 'cut', records: ['advice-injury-cut', 'advice-injury-splinter'] },
+      { id: 'cut', records: ['advice-injury-cut', 'advice-injury-splinter', 'activity-run-fall'] },
       // `bite` covers the whole "teeth or stinger" family, not just snakes: a
       // bee sting and a dog bite both present as "something bit me", and both
       // records existed with no question pointing at them.
@@ -5475,7 +5505,32 @@ var HELPER_TRIAGE = [
         records: ['advice-animal-snake-bite', 'activity-wildlife-dog-attack', 'advice-injury-bee-sting',
           'activity-wildlife-guard-dogs']
       },
-      { id: 'cramp', records: ['advice-injury-cramps', 'advice-hydration-shortage'] }
+      { id: 'cramp', records: ['advice-injury-cramps', 'advice-hydration-shortage', 'closet-sleep-bottoms-2'] },
+      // Gloves: two records about a cold or missing pair, and the cold-hands
+      // activity record — none had a question.
+      {
+        id: 'hands',
+        records: ['closet-clothing-gloves-1', 'closet-clothing-gloves-2', 'activity-hike-cold-hands']
+      },
+      // Overuse, not injury: the whole prevention half of the catalogue (knee
+      // tracking, IT band, downhill load, running form) was browse-only.
+      {
+        id: 'knee',
+        records: ['advice-injury-runners-knee', 'activity-run-runners-knee', 'activity-hike-knee-overuse',
+          'activity-hike-downhill-knee', 'activity-bike-knee-overuse', 'activity-run-it-band',
+          'activity-walk-joint-impact', 'activity-run-form-cadence']
+      },
+      {
+        id: 'shin',
+        records: ['activity-run-shin-splints', 'activity-hike-achilles']
+      },
+      // A tick ON the reader, not on the dog. The daily check, the repellent and
+      // the illness record are three answers to three moments, and the dog
+      // branch must not own them.
+      {
+        id: 'tickOnMe',
+        records: ['activity-hike-tick-check', 'activity-hike-insect-repellent', 'activity-hike-tick-illness']
+      }
     ]
   },
   {
@@ -5484,7 +5539,17 @@ var HELPER_TRIAGE = [
     symptoms: [
       { id: 'blister', records: ['advice-injury-blister', 'closet-clothing-socks-1'] },
       { id: 'rub', records: ['advice-injury-blister', 'closet-clothing-bottoms-2'] },
-      { id: 'wetFeet', records: ['closet-clothing-socks-1', 'advice-cold-hypothermia'] }
+      { id: 'wetFeet', records: ['closet-clothing-socks-1', 'advice-cold-hypothermia',
+        'closet-clothing-bottoms-1'] },
+      // Fit is the question behind nine records: break-in, sock and liner, toe
+      // box, arch support, the shoe that is done, the boot that failed.
+      {
+        id: 'fit',
+        records: ['advice-gear-boot-failure', 'activity-hike-boot-breakin', 'activity-hike-sock-liner',
+          'activity-hike-trail-runner-fit', 'activity-walk-blister-prevention', 'activity-walk-arch-support',
+          'activity-run-shoe-mileage', 'activity-run-shoe-width', 'activity-hike-foot-care-kit',
+          'activity-hike-ankle-balance']
+      }
     ]
   },
   {
@@ -5513,7 +5578,14 @@ var HELPER_TRIAGE = [
       // here would answer "my dog is separated" on a trip with no dog, and the
       // panel would then offer a "Dog" question it cannot really answer.
       { id: 'separated', records: ['advice-animal-dog-separated'] },
-      { id: 'hot', records: ['advice-animal-dog-heat'] }
+      { id: 'hot', records: ['advice-animal-dog-heat'] },
+      // Everything about the dog that is not an emergency: trail manners, the
+      // paws on rough ground, where it sleeps and the cold night beside it.
+      {
+        id: 'paws',
+        records: ['activity-hike-dog-paw-trail', 'activity-hike-dog-leash-trail',
+          'activity-night-dog-sleeping', 'closet-companion-dog-sleep-1']
+      }
     ]
   },
   {
@@ -5522,22 +5594,83 @@ var HELPER_TRIAGE = [
     symptoms: [
       { id: 'leak', records: ['advice-rain-tent-leakage', 'advice-gear-tent-sleep-leak', 'advice-rain'] },
       { id: 'pole', records: ['advice-gear-tent-pole', 'advice-wind-guyline'] },
-      { id: 'wind', records: ['advice-wind-shelter', 'advice-wind-guyline', 'advice-storm-lightning'] },
-      { id: 'noShelter', records: ['advice-storm-shelter', 'advice-wind-shelter', 'advice-emergency-unplanned-overnight'] },
+      { id: 'wind', records: ['advice-wind-shelter', 'advice-wind-guyline', 'advice-storm-lightning',
+        'advice-wind-ridges'] },
+      { id: 'noShelter', records: ['advice-storm-shelter', 'advice-wind-shelter',
+        'advice-emergency-unplanned-overnight', 'advice-emergency-bivouac'] },
       // Something with teeth got into the food. The wildlife-in-camp records
       // existed with no question pointing at them (porcupine quills, a bear at
       // the food, a skunk) — and this is the location a camper already picks.
       {
         id: 'animal',
         records: ['advice-animal-bear-storage', 'activity-wildlife-bear-food', 'advice-general-bear-bag',
-          'advice-animal-porcupine', 'advice-animal-skunk']
+          'advice-animal-porcupine', 'advice-animal-skunk', 'advice-animal-wildlife']
       },
       // The coldest night of a trip had no question either: the record set is
       // about the SLEEPING system (bag boost, tent insulation, a frozen bottle),
       // which is what a camper can still fix at 2am.
       {
         id: 'cold',
-        records: ['advice-cold-tent-insulation', 'advice-cold-sleeping-bag-boost', 'advice-hydration-frozen-bottle']
+        records: ['advice-cold-tent-insulation', 'advice-cold-sleeping-bag-boost',
+          'advice-hydration-frozen-bottle', 'activity-night-temperature-drop',
+          'activity-night-bag-too-cold', 'closet-sleep-top-1', 'closet-sleep-bottoms-1',
+          'closet-sleep-top-2', 'closet-clothing-static-1', 'activity-pitch-bivy-site']
+      },
+      // Pitching the thing: site, footprint, stakes, tarp shapes, the wind
+      // orientation and the night the stakes were torn out. A dozen records
+      // about the same ten minutes of a trip, reachable from no question.
+      {
+        id: 'tent',
+        records: ['activity-pitch-site-choice', 'activity-pitch-tent-footprint',
+          'activity-pitch-tarp-shapes', 'activity-pitch-tarp-ridgeline', 'activity-pitch-stake-angle',
+          'activity-pitch-orientation', 'activity-pitch-snow-stakes', 'activity-pitch-torn-out-stakes',
+          'activity-pitch-tarp-collapse', 'activity-pitch-groundsheet-condensation',
+          'closet-shelter-groundsheet-1', 'advice-gear-tent-zipper']
+      },
+      // The night, once the tent is up: too warm, too damp, too noisy, or the
+      // mat went flat. None of these are emergencies, which is why no other
+      // branch answered them.
+      {
+        id: 'sleep',
+        records: ['activity-night-cant-sleep', 'activity-night-noises', 'activity-night-bag-too-warm',
+          'activity-night-bag-damp', 'activity-night-pad-leak', 'closet-sleep-accessories-1',
+          'closet-sleep-accessories-2']
+      },
+      // The stove and the pot: lighting it, the regulator, fuel that will not
+      // pressurize in the cold, one pot for everything, food spoiling in the
+      // heat, and where it is safe to light.
+      {
+        id: 'cook',
+        records: ['advice-gear-stove-light', 'advice-gear-stove-regulator',
+          'closet-cook-hydration-winter-fuel-1', 'closet-cook-hydration-cookware-1',
+          'closet-cook-hydration-cookware-2', 'closet-cook-hydration-food-1',
+          'activity-pitch-stove-site', 'activity-pitch-stove-windscreen', 'advice-general-fire-making']
+      },
+      { id: 'toilet', records: ['advice-general-cathole'] }
+    ]
+  },
+  // Weather that arrives rather than weather you planned for. Separate from
+  // `camp` because the question is not "my tent is being flattened" — it is
+  // "the sky changed and we are on a ridge": lightning, a tarp going, a walk
+  // that has to turn around. `triageLocationAnswers` hides it on a calm trip,
+  // since every leaf is gated on storm/wind conditions.
+  {
+    id: 'storm',
+    emoji: '\u26A1',
+    symptoms: [
+      {
+        id: 'lightning',
+        records: ['activity-weather-lightning-ridge', 'activity-weather-lightning-bike',
+          'activity-weather-lightning-struck', 'advice-storm-lightning']
+      },
+      {
+        id: 'wind',
+        records: ['advice-wind-shelter', 'activity-pitch-torn-out-stakes', 'activity-pitch-tarp-collapse']
+      },
+      {
+        id: 'turned',
+        records: ['activity-walk-weather-turn', 'advice-storm-shelter', 'advice-storm-lightning',
+          'activity-hike-hypothermia-wet']
       }
     ]
   },
@@ -5550,7 +5683,8 @@ var HELPER_TRIAGE = [
         records: ['advice-navigation-lost', 'advice-navigation-wrong-turn', 'advice-navigation-false-trail',
           'advice-navigation-blocked', 'advice-navigation-cairn-confusion']
       },
-      { id: 'gps', records: ['advice-navigation-gps-dead', 'advice-navigation-lost'] },
+      { id: 'gps', records: ['advice-navigation-gps-dead', 'advice-navigation-lost',
+        'advice-navigation-declination'] },
       {
         id: 'whiteout',
         records: ['advice-navigation-lost', 'advice-wind-ridges', 'advice-navigation-overgrown',
@@ -5560,14 +5694,36 @@ var HELPER_TRIAGE = [
       // Two holes a panicking reader falls into and no question covered: no way
       // to call for help, and a group that has come apart.
       { id: 'signal', records: ['advice-emergency-phone-signal', 'advice-emergency-signal-fire'] },
-      { id: 'separated', records: ['advice-emergency-party-separation', 'advice-emergency-signal-fire'] }
+      { id: 'separated', records: ['advice-emergency-party-separation', 'advice-emergency-signal-fire'] },
+      // A river is a navigation decision, not only a water one: where to cross,
+      // with a pack, and what to do when it takes someone.
+      {
+        id: 'crossing',
+        records: ['activity-hike-stream-crossing', 'advice-rain-stream-crossings',
+          'activity-weather-river-crossing', 'activity-hike-cold-water', 'activity-hike-swept-away',
+          'activity-weather-falling-water']
+      },
+      // Ground that decides the day: scree, loose rock on a descent, mud, and the
+      // two bike handling questions that are really about the same surface.
+      {
+        id: 'terrain',
+        records: ['activity-hike-scree', 'activity-hike-loose-rock', 'activity-weather-muddy-trail',
+          'activity-bike-descent-speed', 'activity-bike-cornering']
+      },
+      {
+        id: 'weatherTurn',
+        records: ['activity-walk-weather-turn', 'activity-hike-hypothermia-wet',
+          'advice-emergency-bivouac']
+      }
     ]
   },
   {
     id: 'water',
     emoji: '\uD83D\uDCA7',
     symptoms: [
-      { id: 'runningOut', records: ['advice-hydration-shortage', 'advice-heat-extra-water', 'advice-hydration-finding-water'] },
+      { id: 'runningOut', records: ['advice-hydration-shortage', 'advice-heat-extra-water',
+        'advice-hydration-finding-water', 'activity-bike-hydration', 'activity-hike-hydration-cadence',
+        'activity-night-thirst'] },
       // "Water looks bad" answers the taste/appearance question too (tannins,
       // giardia), which had no route into the tree.
       {
@@ -5578,7 +5734,7 @@ var HELPER_TRIAGE = [
       {
         id: 'filter',
         records: ['advice-gear-filter-clog', 'advice-hydration-bladder-leak', 'advice-hydration-contaminated',
-          'advice-hydration-finding-water']
+          'advice-hydration-finding-water', 'advice-hydration-frozen-bottle']
       }
     ]
   },
@@ -5595,7 +5751,8 @@ var HELPER_TRIAGE = [
     symptoms: [
       {
         id: 'noBrakes',
-        records: ['activity-bike-brake-failure', 'activity-bike-brake-pad-wear', 'activity-bike-brake-wet']
+        records: ['activity-bike-brake-failure', 'activity-bike-brake-pad-wear', 'activity-bike-brake-wet',
+          'activity-bike-brake-squeal']
       },
       {
         id: 'tyre',
@@ -5603,16 +5760,92 @@ var HELPER_TRIAGE = [
       },
       {
         id: 'chain',
-        records: ['activity-bike-broken-chain-repair', 'activity-bike-chain-jammed', 'advice-gear-bike-chain']
+        records: ['activity-bike-broken-chain-repair', 'activity-bike-chain-jammed', 'advice-gear-bike-chain',
+          'activity-bike-chain-snapped-remote', 'activity-bike-chain-spokes']
       },
       {
         id: 'crashed',
         severity: ['shakenUp', 'notRight'],
-        records: ['activity-bike-head-injury', 'activity-bike-road-rash', 'activity-bike-helmet-impact'],
+        records: ['activity-bike-head-injury', 'activity-bike-road-rash', 'activity-bike-helmet-impact',
+          'activity-bike-descent-crash'],
         bySeverity: {
           shakenUp: ['activity-bike-helmet-impact', 'activity-bike-head-injury', 'activity-bike-road-rash'],
           notRight: ['activity-bike-head-injury', 'activity-bike-helmet-impact', 'activity-bike-road-rash']
         }
+      },
+      // The maintenance half of the bike catalogue: the gearing, the wheel, the
+      // cockpit, the battery, the body on the bike, the ride, and what to do
+      // when it cannot be fixed where it broke. Forty records had no question.
+      {
+        id: 'drivetrain',
+        records: ['activity-bike-shifting-issues', 'activity-bike-hanger-bent',
+          'activity-bike-hanger-shifting', 'activity-bike-shift-cable', 'activity-bike-stuck-gear',
+          'activity-bike-cassette-wear', 'activity-bike-chain-lube', 'activity-bike-chain-suck',
+          'activity-bike-chain-drop', 'activity-bike-drivetrain-seizure', 'activity-bike-gearing-too-hard']
+      },
+      {
+        id: 'wheel',
+        records: ['activity-bike-broken-spoke', 'activity-bike-rim-dent', 'activity-bike-wheel-collapse',
+          'activity-bike-tacoed-wheel', 'activity-bike-valve-damage', 'activity-bike-valve-torn',
+          'activity-bike-tire-failure-remote']
+      },
+      {
+        id: 'controls',
+        records: ['activity-bike-crank-loose', 'activity-bike-pedal-failure',
+          'activity-bike-pedal-bearing', 'activity-bike-bar-stem-loose', 'activity-bike-cockpit-failure',
+          'activity-bike-headset', 'activity-bike-saddle-slip', 'activity-bike-seatpost-drop',
+          'activity-bike-cleat-stuck', 'activity-bike-cleat-position', 'activity-bike-cleat-hot-foot',
+          'activity-bike-clipless-practice']
+      },
+      {
+        id: 'body',
+        records: ['activity-bike-saddle-sore', 'activity-bike-infected-saddle-sore',
+          'activity-bike-knee-overuse', 'activity-bike-chamois-care', 'activity-bike-heat-exhaustion',
+          'activity-bike-heat-illness']
+      },
+      {
+        id: 'power',
+        records: ['activity-bike-ebike-dead', 'activity-bike-ebike-remote', 'activity-bike-pump-dead',
+          'activity-bike-night-lights']
+      },
+      {
+        id: 'riding',
+        records: ['activity-bike-speed-wobble', 'activity-bike-pace-line',
+          'activity-bike-group-communication']
+      },
+      {
+        id: 'stranded',
+        records: ['activity-bike-stranded', 'activity-bike-breakdown-far', 'activity-bike-tacoed-ride',
+          'activity-bike-tyre-blowout-remote', 'advice-emergency-bivouac']
+      }
+    ]
+  },
+  // The KIT location: the gear that fails, complained about by the object. It is
+  // the last location on purpose — a panicking reader rarely starts here — but
+  // it is what keeps the maintenance records answerable instead of asking the
+  // reader to know that "drivetrain" lives under a category pill.
+  {
+    id: 'gear',
+    emoji: '\uD83D\uDEE0\uFE0F',
+    symptoms: [
+      {
+        id: 'pack',
+        records: ['advice-gear-torn-pack', 'advice-gear-backpack-belt', 'advice-gear-buckle-snap',
+          'advice-gear-trekking-pole']
+      },
+      {
+        id: 'light',
+        records: ['advice-gear-headlamp', 'activity-night-headlamp', 'activity-night-repair',
+          'activity-night-phone', 'activity-bike-night-lights']
+      },
+      {
+        id: 'zipper',
+        records: ['advice-gear-broken-zipper', 'advice-gear-tent-zipper']
+      },
+      {
+        id: 'tools',
+        records: ['advice-gear-repair-kit', 'activity-bike-tool-kit', 'activity-bike-multitool-repairs',
+          'activity-hike-foot-care-kit', 'advice-general-knots']
       }
     ]
   }

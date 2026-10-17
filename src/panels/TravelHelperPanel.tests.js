@@ -2931,11 +2931,18 @@ function dictTranslator(dict, locale) {
       views.full.indexOf('tvh-filter-row--secondary'));
     const labels = (chipRowHtml.match(/data-category="([a-z]+)"/g) || [])
       .map((m) => m.replace(/.*"([a-z]+)"/, '$1'));
-    const names = labels.slice(1).map((id) => dict.en['travelHelper.category.' + id] || id);
+    // Two pinned pills: All (the reset) and Emergency (user request
+    // 2026-10-17 — the one pill a panicking reader must not have to hunt for,
+    // and one the alphabet parks between Cold and Gear). The REST is sorted.
+    // The fixture may not carry an emergency category at all, so pin it only
+    // when it exists.
+    const emergencyAt = labels.indexOf('emergency');
+    const rest = labels.slice(1).filter((id) => id !== 'emergency');
+    const names = rest.map((id) => dict.en['travelHelper.category.' + id] || id);
     const sorted = names.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-    tester.assert(labels[0] === 'all' && names.length > 1
+    tester.assert(labels[0] === 'all' && (emergencyAt < 0 || emergencyAt === 1) && names.length > 1
       && names.join('|') === sorted.join('|'),
-      'the category pills are sorted by NAME, with All pinned first (got ' + labels.join(',') + ')');
+      'the category pills are All, Emergency, then sorted by NAME (got ' + labels.join(',') + ')');
 
     // ONE urgency pill, INSIDE the scope group — it answers "which list am I
     // reading", the same question the advice scope answers, so it never hides

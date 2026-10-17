@@ -281,7 +281,8 @@ async function runTests() {
       'and then opens the panel, which is where the flow renders');
 
     slot.click('full');
-    t.assert(mounts.length === 1, 'the ⛶ routes through the shell opener, not the panel mount');
+    t.assert(mounts.length === 1,
+      'the card has no expand action of its own — the shared widget chrome owns it');
 
     slot.click(false);
     t.assert(panel.actions.length === 2 && mounts.length === 1,
@@ -304,25 +305,26 @@ async function runTests() {
       'and no triage button is rendered — its questions live in the panel');
   });
 
-  await tester.group('the ⛶ appears only when the shell can open a full view', (t) => {
+  await tester.group('ONE expand affordance — the card draws no ⛶ of its own', (t) => {
+    // User report 2026-10-17: the header showed TWO identical ⛶ buttons. The
+    // card drew one and WidgetActionMenu drew the other, from the SAME question
+    // (`globalHasWidgetFullPanel`) — so wherever the chrome is attached the
+    // duplicate was guaranteed. The chrome owns it now.
     const withFull = buildSandbox({ panel: buildPanel() });
     const slotA = buildMockSlot();
     withFull.sb.window.mountTravelHelperWidget(slotA);
-    t.assert(/data-tvhw-action="full"/.test(slotA.innerHTML),
-      'the card offers the expand action when globalHasWidgetFullPanel says it exists');
-    t.assert(/class="widget-actions"/.test(slotA.innerHTML),
-      'inside the canonical header actions slot');
-    t.assert(/class="widget-action-btn tvhw-expand"/.test(slotA.innerHTML),
-      'as a .widget-action-btn (the shared header-action chrome)');
-    t.assert(slotA.innerHTML.includes('aria-label="Open Travel Helper"')
-      && slotA.innerHTML.includes('title="Open Travel Helper"'),
-      'named from the dictionary, both as an accessible name and a tooltip');
+    t.assert(!/data-tvhw-action="full"/.test(slotA.innerHTML),
+      'the card renders no expand action of its own');
+    t.assert(!/tvhw-expand/.test(slotA.innerHTML),
+      'and no .tvhw-expand button class — the shared chrome is the one affordance');
+    t.assert(!/widget-actions/.test(slotA.innerHTML),
+      'the header actions slot stays empty for the chrome to fill');
 
     const noFull = buildSandbox({ panel: buildPanel(), hasFull: false });
     const slotB = buildMockSlot();
     noFull.sb.window.mountTravelHelperWidget(slotB);
     t.assert(!/data-tvhw-action="full"/.test(slotB.innerHTML),
-      'and renders none when no full view resolves — never a dead control');
+      'and a host with no full view gets no button that would do nothing');
   });
 
   await tester.group('unavailable catalogue — SOS stays, triage and counts do not', (t) => {
@@ -415,8 +417,11 @@ async function runTests() {
   });
 
   await tester.group('i18n — card copy keyed EN+ES, and the gallery slot keys exist', (t) => {
+    // No `travelHelper.widget.open`: that key named the card's own ⛶, which is
+    // gone — the shared chrome's expand button owns its own copy
+    // (`widget.options.openFullPanel`).
     const keys = ['travelHelper.widget.unavailable', 'travelHelper.widget.unavailableHint',
-      'travelHelper.widget.open', 'travelHelper.panel.sos_button',
+      'travelHelper.panel.sos_button',
       'travelHelper.panel.triageStart', 'travelHelper.panel.triageStartA11y',
       'travelHelper.panel.sosUnavailable'];
     for (const k of keys) {
