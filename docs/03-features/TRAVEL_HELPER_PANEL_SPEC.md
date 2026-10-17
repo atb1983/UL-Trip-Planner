@@ -479,11 +479,51 @@ the flow's state and then opens the panel, which is where the questions live
 only for a host where the panel module did not load, so a safety action is never
 dead.
 
-**The flow.** `WHERE is the problem` (8 locations) → `WHAT is happening` (2–5
+**The flow.** `WHERE is the problem` (9 locations) → `WHAT is happening` (2–9
 symptoms, that location's only) → `HOW BAD` (only where the answer changes) →
 the record, at full density, with its **first step marked**. Back pops one
 answer at a time; "Back to all advice" leaves the flow with the panel's filter
 state exactly as it was.
+
+**The dog branch, and the flag it hangs on (2026-10-17, user report).** *"I have
+a problem is missing the issues related with the dog."* Two defects sat behind
+that sentence:
+
+1. **The branch disappeared on a live trip.** `resolveHelperContext` read
+   `draft.dogComing` and nothing else. The dog for a deployed trip is set on the
+   **mission result** — `lastApiResult.dogComing`, what the Adventure Team roster
+   writes and what GearPackCore, the journal and the trip card all read — so the
+   context answered "no dog", every `applies.dogComing` record was filtered out,
+   and `triageLocationAnswers` then hid the location, correctly, one step too
+   late. Measured on the built app before the fix: `ctx.dogComing false`, 0 dog
+   records out of 130, **7 locations offered and no "Dog"**. `helperDogComing()`
+   is now the one answer, from every place the app keeps the flag (draft
+   `dogComing` / `hasDog` / `companionPet` / `hasPet` / `petCount`, the mission
+   result, the briefing group). Absent is still absent: a missing flag is not a
+   dog, so nothing defaults on.
+2. **The branch was thin even when it appeared.** It asked 5 questions while the
+   catalogue held dog records for diarrhoea, ticks, a hurt trail dog and a
+   distressed night **with no question reaching them** — 11 of 16 dog records
+   were orphans. The branch is now vomit → diarrhoea → wound (snake / hurt on
+   trail) → lame → tick → night → separated → hot, and every dog leaf points at
+   **dog-gated** advice only. That last rule is not stylistic: one human record
+   (a cut, a water shortage) inside this branch makes the location answerable on
+   a trip with no dog, and the reader then gets a "Dog" button whose every answer
+   says the catalogue has nothing for them. `TravelHelperCatalog.tests.js` asserts
+   both halves — the flag reaching the context from every source, and no dog leaf
+   pointing at human-only advice.
+
+**The same review, for the rest of the tree.** Records that a first-responder
+question was missing entirely now have one: a **party that came apart** and
+**having no signal** (nav), **freezing in the tent** and **an animal in the
+food** (camp), **altitude** on the headache question and **heat stroke** leading
+confusion (head), **cramp** and the whole bite/sting family — snake, bee, dog
+bite, guard dogs (limbs), and the orphaned `whiteout` / `false trail` / `tannins`
+/ `blister`-class records joined the questions that already owned their topic.
+What deliberately stays out: the ~59 gear-maintenance and prevention records
+(bike drivetrain steps, clothing layers, tent stakes, shoe fit). Triaging
+"which allen key" is the filter bar's job, and the tree's contract is that every
+leaf is answerable — not that every record is a question.
 
 **It is a pointer table, not advice.** `HELPER_TRIAGE` in
 `src/services/TravelHelperCatalog.mjs` holds record ids and nothing else:

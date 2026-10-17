@@ -93,6 +93,10 @@ function loadContext(src, opts) {
   };
   if (!opts.noSeam) win.tdDraftKey = () => 'td_shell_designer_draft';
   if (opts.noStorage) delete win.localStorage;
+  // The deployed mission result — the app's shared record for a live trip (its
+  // `dogComing` is what the Adventure Team roster sets). A context resolver
+  // that only reads the DRAFT misses every trip whose dog was set there.
+  if (opts.lastApiResult !== undefined) win.lastApiResult = opts.lastApiResult;
   if (opts.phase !== undefined) {
     win.atDeriveTripState = () => {
       if (opts.phaseThrows) throw new Error('state machine unavailable');
@@ -135,6 +139,55 @@ function tipsCtx(opts) {
     t.assert(ctx.dogComing === true, 'the draft\'s dog flag reaches the context');
     t.assert(ctx.season === 'summer',
       'a July start date resolves to summer (got ' + JSON.stringify(ctx.season) + ')');
+  }
+
+  // ── 1b. WHERE THE DOG FLAG LIVES (the reported defect) ───────────────────
+  // "I have a problem" lost its whole DOG branch: `resolveHelperContext` read
+  // `draft.dogComing` and nothing else, so a trip whose dog was set from the
+  // deployed mission result (`lastApiResult.dogComing` — what the Adventure
+  // Team roster writes) filtered every `applies.dogComing` record out, and
+  // `triageLocationAnswers` then hid the location. Measured on the built app
+  // before the fix: ctx.dogComing false, 0 dog records, 7 locations offered —
+  // no "Dog" — for a trip whose mission result said a dog was coming.
+  console.log('\nthe dog flag: one answer from every place the app keeps it');
+  {
+    const noDog = Object.assign({}, DRAFT);
+    delete noDog.dogComing;
+
+    const fromMission = adviceCtx({ draft: noDog, phase: 'active', lastApiResult: { dogComing: true } });
+    t.assert(fromMission.ctx.dogComing === true,
+      'a dog set on the deployed mission result reaches the context (the DOG branch used to vanish)');
+    const missionPool = fromMission.api.pickHelperAdviceForTrip({}, fromMission.ctx);
+    const missionRecords = missionPool.tips.concat(missionPool.emergency);
+    t.assert(missionRecords.some((r) => (r.applies || {}).dogComing),
+      'and the dog records survive the trip filter');
+    t.assert(fromMission.api.triageLocationAnswers(missionRecords, 'dog') === true,
+      'so "Dog" is offered in I have a problem \u2014 the reported defect');
+
+    const fromBriefing = adviceCtx({
+      draft: noDog, phase: 'active',
+      lastApiResult: { briefing: { group: { dogComing: true } } }
+    });
+    t.assert(fromBriefing.ctx.dogComing === true,
+      'the briefing group\'s flag counts too (that is the field the trip card renders)');
+
+    const fromAlias = adviceCtx({ draft: Object.assign({}, noDog, { hasDog: true }), phase: 'active' });
+    t.assert(fromAlias.ctx.dogComing === true,
+      'an older draft spelling (`hasDog`) is still a dog');
+
+    const fromPetCount = adviceCtx({ draft: Object.assign({}, noDog, { petCount: 1 }), phase: 'active' });
+    t.assert(fromPetCount.ctx.dogComing === true, '`petCount: 1` is a dog as well');
+
+    const fromString = adviceCtx({ draft: Object.assign({}, noDog, { dogComing: 'true' }), phase: 'active' });
+    t.assert(fromString.ctx.dogComing === true, 'the string form the RPC echoes back still counts');
+
+    const none = adviceCtx({ draft: noDog, phase: 'active' });
+    t.assert(none.ctx.dogComing === false,
+      'no flag anywhere is still NO dog \u2014 the hiding stays data-driven, not defaulted on');
+    t.assert(none.api.triageLocationAnswers(
+      none.api.pickHelperAdviceForTrip({}, none.ctx).tips
+        .concat(none.api.pickHelperAdviceForTrip({}, none.ctx).emergency), 'dog') === false,
+      'and "Dog" is not offered to that reader');
   }
 
   // ── 2. The phase-derived fallback still stands ───────────────────────────
@@ -528,6 +581,73 @@ function tipsCtx(opts) {
     t.assert(cat.triageLocationAnswers(withDog.tips.concat(withDog.emergency), 'dog') === true,
       'it IS offered once the dog records are in the list — the hiding is data-driven, not hardcoded');
     t.assert(cat.triageLocationAnswers(pool, 'nope') === false, 'an unknown location answers nothing');
+
+    // THE DOG BRANCH'S OWN COVERAGE (user report 2026-10-17: "I have a problem
+    // is missing the issues related with the dog"). Two failures sat behind
+    // that sentence, and both are asserted here:
+    //  a) the location could disappear entirely (see group 1b — the flag);
+    //  b) even when it appeared, it offered 5 answers while the catalogue held
+    //     records for a dog's diarrhoea, ticks, quills and a distressed night,
+    //     reachable from NO question at all (11 of 16 dog records were orphans).
+    const dogTree = tree.filter((l) => l.id === 'dog')[0];
+    const dogSyms = (dogTree && dogTree.symptoms || []).map((s) => s.id);
+    ['vomit', 'diarrhea', 'wound', 'lame', 'tick', 'night', 'separated', 'hot']
+      .forEach((id) => t.assert(dogSyms.indexOf(id) >= 0,
+        'the dog branch asks about ' + id));
+    t.assert((tree.filter((l) => l.id === 'camp')[0].symptoms || []).some((s) => s.id === 'animal'),
+      'and camp asks what got into the food \u2014 the home the wildlife-in-camp records were missing');
+
+    // The same review, for the rest of the tree: the records a first-responder
+    // question was missing entirely.
+    t.assert(cat.triageLeafIds('nav', 'signal').indexOf('advice-emergency-phone-signal') >= 0,
+      'nav asks about having no signal \u2014 there was no question for the SOS-adjacent records');
+    t.assert(cat.triageLeafIds('nav', 'separated').indexOf('advice-emergency-party-separation') >= 0,
+      'and about a party that came apart');
+    t.assert(cat.triageLeafIds('camp', 'cold').indexOf('advice-cold-tent-insulation') >= 0,
+      'camp asks about freezing in the tent (the sleeping-system records were unreachable)');
+    t.assert(cat.triageLeafIds('head', 'headache').indexOf('activity-hike-altitude-headache') >= 0,
+      'the headache question knows about altitude');
+    t.assert(cat.triageLeafIds('head', 'confused').indexOf('activity-hike-heat-stroke') >= 0,
+      'and confusion leads with heat stroke');
+
+    // Every dog-specific advice record the catalogue ships is now reachable:
+    // the reader arrives at it by answering a question, not by typing its title.
+    const dogReachable = {};
+    (dogTree && dogTree.symptoms || []).forEach((sym) => {
+      cat.triageLeafIds('dog', sym.id).forEach((id) => { dogReachable[id] = 1; });
+    });
+    const orphanDog = items.filter((r) => /^advice-animal-dog-/.test(r.id)).filter((r) => !dogReachable[r.id]);
+    t.assert(orphanDog.length === 0,
+      'every dog advice record has a question that reaches it (orphans: ' + (orphanDog.map((r) => r.id).join(', ') || 'none') + ')');
+
+    // EVERY dog leaf points at dog-gated advice. This is what keeps the hiding
+    // data-driven: `triageLocationAnswers` offers "Dog" only when the trip's own
+    // records answer it, so one human record (a cut, a shortage) inside this
+    // branch would put a "Dog" button in front of a reader with no dog — whose
+    // every symptom then says the catalogue has nothing for it.
+    const dogHumanLeak = [];
+    (dogTree && dogTree.symptoms || []).forEach((sym) => {
+      cat.triageLeafIds('dog', sym.id).forEach((id) => {
+        const rec = byId[id];
+        if (!rec) return;
+        if (!(rec.applies || {}).dogComing) dogHumanLeak.push(sym.id + ' -> ' + id);
+      });
+    });
+    t.assert(dogHumanLeak.length === 0,
+      'no dog leaf points at human-only advice (bad: ' + (dogHumanLeak.join(', ') || 'none') + ')');
+
+    // "Bitten by a dog" is about the HIKER, so it must not be gated on owning a
+    // dog: the gate meant a bitten reader without a dog was never shown it.
+    const dogBite = items.filter((r) => r.id === 'activity-wildlife-dog-attack')[0];
+    t.assert(!!dogBite, 'the dog-bite record exists');
+    t.assert(!(dogBite.applies || {}).dogComing,
+      'and it is not gated on bringing a dog (the bite is the hiker\'s)');
+    t.assert(pool.some((r) => r.id === 'activity-wildlife-dog-attack'),
+      'so a trip with no dog carries it — and the bite/sting leaf can answer with it');
+    t.assert(cat.triageLeafIds('limbs', 'bite').indexOf('activity-wildlife-dog-attack') >= 0,
+      'the limb bite/sting question reaches it');
+    t.assert(cat.triageLeafIds('limbs', 'cramp').indexOf('advice-injury-cramps') >= 0,
+      'and cramp has its own question (the record was unreachable too)');
 
     // THE REACH GATE. A chip that matches nothing is a dead control, and a RECORD
     // that no chip can match is invisible: reachable by typing its title or
