@@ -3640,6 +3640,117 @@ async function runTests() {
       'overview is the default active tab in dashboard mode');
   });
 
+  // ─── 23c. The DASHBOARD rail paints Travel Helper in its pinned footer
+  // ───────────────────────────────────────────
+  // Same button, same place, on the other rail (user request 2026-10-17: "the
+  // dashboard sidebar … just above the preferences button"). The Active Trip rail
+  // already did this; the dashboard rail is plugin-driven, so the tab arrives
+  // through fixtures/plugin-surfaces.json5 (`mode: 'dashboard'`) and
+  // DASHBOARD_FOOTER_TOOL_TAB_IDS decides only WHERE it paints.
+  //
+  // The failure this pins is the silent one: a `deployed`-only declaration is
+  // invisible on the dashboard (the `insights` case), and a tab declared for the
+  // dashboard but left in the scrollable category groups paints in the wrong
+  // place — or twice, if it is also in the footer list.
+  await tester.group('globalMountRail: dashboard rail paints Travel Helper above Preferences', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const surfacesSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+
+    // (a) The declaration: the plugin owns a DASHBOARD surface as well as the
+    // deployed one. A deployed-only declaration is what left `insights` dead.
+    t.assert(/\{\s*mode:\s*'dashboard'\s*,\s*tab:\s*'travelHelper'/.test(surfacesSrc),
+      'fixtures/plugin-surfaces.json5 declares a DASHBOARD sidebar surface for travelHelper');
+    t.assert(/const DASHBOARD_FOOTER_TOOL_TAB_IDS = \[\s*'travelHelper'\s*\];/.test(railMountsSrc),
+      'RailMounts pins that tab in the dashboard footer (DASHBOARD_FOOTER_TOOL_TAB_IDS)');
+
+    // (b) The rendered rail, with the plugin catalogue present (the fallback
+    // catalogue has no plugin-driven tabs, which is why 23b counts 17).
+    const plugins = [
+      { id: 'travelHelper', category: 'Planning Utilities', tier: 'basic', icon: '\u{1F198}',
+        label: 'Travel Helper', desc: 'Condition-aware advice for your trip, with in-trip emergency guidance.',
+        surfaces: { sidebar: [{ mode: 'dashboard', tab: 'travelHelper', label: 'Travel Helper' }] } },
+      { id: 'someOther', category: 'Planning Utilities', tier: 'basic', icon: '\u{1F9F0}',
+        label: 'Other', desc: 'Another plugin.', surfaces: { sidebar: [{ mode: 'dashboard', tab: 'some-other', label: 'Other', priority: 20 }] } },
+    ];
+    const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
+    sb.window.globalGetAllPlugins = () => plugins;
+    sb.window.globalGetUserTier = () => 'basic';
+    sb.window.globalIsPluginEnabled = () => true;
+    vm.runInContext(combined, sb);
+    sb.window.globalGetAllPlugins = () => plugins;
+    sb.window.globalGetUserTier = () => 'basic';
+    sb.window.globalIsPluginEnabled = () => true;
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\nglobalThis.buildDashboardTabs = buildDashboardTabs;\n',
+      sb
+    );
+    sb.globalShellMode.set('dashboard');
+    const container = buildMockContainer('shell-rail');
+    sb.globalMountRail(container);
+    const html = container._innerHTML;
+
+    const helperCount = (html.match(/data-tab="travelHelper"/g) || []).length;
+    t.assert(helperCount === 1,
+      `the dashboard rail renders Travel Helper exactly once (got ${helperCount}) — not in the category groups AND the footer`);
+    const bottomIdx = html.indexOf('rail-tablist-bottom');
+    const helperIdx = html.indexOf('data-tab="travelHelper"');
+    const prefsIdx = html.indexOf('data-tab="preferences"');
+    const scrollIdx = html.indexOf('rail-tablist-scroll');
+    t.assert(bottomIdx !== -1 && helperIdx > bottomIdx,
+      'it is painted in the pinned footer block, not in the scrollable category list');
+    t.assert(scrollIdx !== -1 && helperIdx > scrollIdx,
+      'and the footer block comes after the scrolling list (DOM order is what puts it above Preferences)');
+    t.assert(prefsIdx !== -1 && helperIdx < prefsIdx,
+      'and it sits directly above the Preferences button');
+
+    // The same button the deployed rail paints: the HELP mark, the badge hook,
+    // the localized label — and no subtext, which the footer's fixed height clips.
+    const helperMarkup = html.slice(helperIdx, html.indexOf('</button>', helperIdx));
+    t.assert(helperMarkup.indexOf('\u{1F198}') !== -1,
+      'it wears the \u{1F198} HELP/emergency mark, not the retired lightbulb');
+    t.assert(helperMarkup.indexOf('data-i18n="sidebar.tab.travelHelper"') !== -1,
+      'the label keeps its data-i18n hook (otherwise the rail loses its Spanish name)');
+    t.assert(helperMarkup.indexOf('data-i18n-aria-label="sidebar.tab.travelHelper"') !== -1,
+      'and its accessible name is localized too');
+    t.assert(helperMarkup.indexOf('data-badge-for="travelHelper"') !== -1,
+      'it keeps the badge hook the dashboard rail updates');
+    t.assert(helperMarkup.indexOf('rail-tab-subtext') === -1,
+      'and drops the subtext, which the footer\u2019s fixed 48/52px height cannot hold');
+
+    // (c) PINNED, because a footer slot cannot honour a drag handle or a hide
+    // toggle: the customize menu offers those for every non-pinned tab.
+    const tabs = sb.buildDashboardTabs(true);
+    const helperTab = tabs.find(function (tab) { return tab.id === 'travelHelper'; });
+    t.assert(!!helperTab, 'the dashboard tab list carries travelHelper (the plugin declared it)');
+    t.assert(!!helperTab && helperTab.pinned === true,
+      'and it is PINNED — no reorder handle and no hide toggle for a fixed-position safety button');
+    t.assert(!!helperTab && helperTab.hidden === false,
+      'a pinned tab is never hidden by the visibility override');
+
+    // (d) The plugin still owns it: switching the plugin off removes the button
+    // rather than leaving a rail entry advertising a withdrawn surface.
+    const offSb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
+    offSb.window.globalGetAllPlugins = () => plugins;
+    offSb.window.globalGetUserTier = () => 'basic';
+    offSb.window.globalIsPluginEnabled = (id) => id !== 'travelHelper';
+    vm.runInContext(combined, offSb);
+    offSb.window.globalGetAllPlugins = () => plugins;
+    offSb.window.globalGetUserTier = () => 'basic';
+    offSb.window.globalIsPluginEnabled = (id) => id !== 'travelHelper';
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) + '\n;globalThis.globalMountRail = globalMountRail;\n',
+      offSb
+    );
+    offSb.globalShellMode.set('dashboard');
+    const offContainer = buildMockContainer('shell-rail');
+    offSb.globalMountRail(offContainer);
+    t.assert(offContainer._innerHTML.indexOf('data-tab="travelHelper"') === -1,
+      'disabling the travelHelper plugin removes the dashboard button with it');
+    t.assert(offContainer._innerHTML.indexOf('data-tab="some-other"') !== -1,
+      'and leaves every other dashboard tab alone');
+  });
+
   // ─── 24. globalMountRail: deployed click handler routes to globalShowPanel ──
   await tester.group('globalMountRail: deployed click on journal tab calls window.globalShowPanel(\'journal\')', (t) => {
     const sb = buildSandbox();

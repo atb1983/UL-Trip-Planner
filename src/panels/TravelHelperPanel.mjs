@@ -202,16 +202,18 @@
 
   // ── Render helpers ──────────────────────────────────────────────────────
 
+  /** The digest's head: ONE line (title + trip context). The subtitle moved
+   *  out with the condensed pass (user request 2026-10-17) — it restated what
+   *  the panel is, in the pane where every row costs height. The full sheet's
+   *  hero still carries it. */
   function _renderHeader(ctx) {
     var title = _t('travelHelper.panel.title', 'Travel Helper');
-    var subtitle = _t('travelHelper.panel.subtitle', 'Advice shaped by your trip conditions');
     var ctxSummary = _renderContextSummary(ctx);
 
     return '<div class="tvh-head">' +
       '<span class="tvh-ic" aria-hidden="true">💡</span>' +
       '<div style="flex:1;min-width:0;">' +
         '<div class="tvh-title">' + _esc(title) + '</div>' +
-        '<div class="tvh-sub">' + _esc(subtitle) + '</div>' +
       '</div>' +
       '<div class="tvh-ctx-summary">' + ctxSummary + '</div>' +
     '</div>';
@@ -590,17 +592,20 @@
     // is filtered by the same rule as the DOM toggle path below.
     var issueHidden = !triage && !_recordMatchesIssue(rec);
     var urgentHidden = !triage && _urgentOnly && !_recordIsUrgent(rec);
+    var activityHidden = !triage && !!_activeActivity && !_recordMatchesActivityId(rec, _activeActivity);
     var catHidden = triage ? false : _cardHidden(activeCat, cardCat);
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
       (triage ? ' tvh-card--triage' : '') +
       (catHidden ? ' tvh-hidden' : '') +
       (textHidden ? ' tvh-text-hidden' : '') +
       (issueHidden ? ' ' + _ISSUE_HIDDEN_CLASS : '') +
-      (urgentHidden ? ' ' + _URGENT_HIDDEN_CLASS : '') + '"' +
+      (urgentHidden ? ' ' + _URGENT_HIDDEN_CLASS : '') +
+      (activityHidden ? ' ' + _ACTIVITY_HIDDEN_CLASS : '') + '"' +
       ' data-tvh-id="' + _esc(rec.id || '') + '"' +
       ' data-tvh-group="' + _esc(group || 'tips') + '"' +
       ' data-category="' + _esc(cardCat) + '"' +
       ' data-tvh-tags="' + _esc((rec.tags || []).join(' ')) + '"' +
+      ' data-tvh-activity="' + _esc((((rec.applies || {}).activity) || []).join(' ')) + '"' +
       (_recordIsUrgent(rec) ? ' data-tvh-urgent="1"' : '') +
       ' data-tvh-text="' + _esc(_searchHaystack(rec)) + '">' +
       '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>' +
@@ -835,6 +840,11 @@
   // never opens on a filter the user did not choose.
   var _activeIssue = '';
   var _urgentOnly = false;
+  // The activity pill (the app's own four: hiking / walk / running / cycling).
+  // '' means "no narrowing", like `_activeIssue` — the panel never opens on a
+  // filter the reader did not choose, and pressing the pressed pill releases it
+  // rather than needing an "all" chip in every row.
+  var _activeActivity = '';
   // The fifth filter: All advice vs For this trip. The trip-scoped state stays
   // across re-renders / refresh so the user does not lose their scope choice when
   // the view repaints.
@@ -946,7 +956,8 @@
    *  full view". Three and three: the digest is the glance, the full sheet is
    *  the read. The dashboard card (TravelHelperWidget) caps the same way, at 2
    *  + 3, and for the same reason. */
-  var DIGEST_CAP = 3;
+  var DIGEST_EMERGENCY_CAP = 2;
+  var DIGEST_TIPS_CAP = 3;
 
   /** One section's cards at the requested density, plus what the filter did to
    *  them: `kept` is every card the filter keeps (whether or not the digest has
@@ -971,22 +982,15 @@
     if (!_matchesQuery(rec)) return false;
     if (_activeIssue && !_recordMatchesIssueId(rec, _activeIssue)) return false;
     if (_urgentOnly && !_recordIsUrgent(rec)) return false;
-    if (_activeActivity !== 'all') {
-      var recAct = ((rec && rec.applies && rec.applies.activity) || []);
-      var matched = false;
-      for (var a = 0; a < recAct.length; a++) {
-        if (recAct[a] === _activeActivity) { matched = true; break; }
-      }
-      if (!matched) return false;
-    }
+    if (_activeActivity && !_recordMatchesActivityId(rec, _activeActivity)) return false;
     return true;
   }
 
-  function _sectionCards(recs, group, cat, compact) {
+  function _sectionCards(recs, group, cat, compact, digestCap) {
     var html = '';
     var kept = 0;
     var shown = 0;
-    var cap = compact ? DIGEST_CAP : 0;
+    var cap = compact ? (digestCap || 0) : 0;
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
       var keep = _recordKeeps(rec, group, cat, _tripScope);
@@ -1012,8 +1016,8 @@
     var tips = data.tips;
     var emergency = data.emergency;
 
-    var em = _sectionCards(emergency, 'emergency', cat, compact);
-    var tp = _sectionCards(tips, 'tips', cat, compact);
+    var em = _sectionCards(emergency, 'emergency', cat, compact, DIGEST_EMERGENCY_CAP);
+    var tp = _sectionCards(tips, 'tips', cat, compact, DIGEST_TIPS_CAP);
     // The First Aid Kit is not in this list at all (spec §5.5, user request
     // 2026-10-16): it is a packing plan, not a piece of advice, and the row that
     // used to sit here was the one control in the list a reader could not act on.
@@ -1068,27 +1072,97 @@
 
   function _renderCondensed(data, cat) {
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
-    html += _renderContextModePill(data.ctx);
+    // One line of chrome, then the digest, then the actions. The three filter
+    // rows moved to the full sheet with the 2026-10-17 condensed pass: in this
+    // pane they were ~23 buttons above six rows, and the glance exists to answer
+    // "what now?", not to browse vocabularies. A filter that IS pressed still
+    // shows here (see _renderActiveFilters), so the reader can always see and
+    // clear what narrowed the list — they just do not choose a new filter here.
     html += _renderHeader(data.ctx);
-    // The digest carries the switch AND the active row, for the same reason the
-    // full sheet does: a reader who switched the vocabulary must be able to see
-    // and change it in the pane the panel opens on. What it does not carry is
-    // the search field and the urgency toggle — a glance does not need them.
-    html += _renderActiveChips(data, cat);
-    // The digest's own list container. It exists so the filter has ONE node to
-    // repaint in this view (_refreshView re-renders it: a capped subset cannot
-    // be repainted by toggling classes), and so the pill row stays outside the
-    // thing that gets rewritten — which is what keeps the pressed pill focused.
-    html += '<div class="tvh-digest-list">' + _renderSections(data, cat, true) + '</div>';
+    // The digest's own list container. The filter repaints this ONE node (a
+    // capped subset cannot be repainted by toggling classes), and the active
+    // filter strip lives INSIDE it so a press rebuilds both together.
+    html += '<div class="tvh-digest-list">' + _renderDigestBody(data, cat) + '</div>';
+    html += _renderCondensedActions();
+    html += '</div>';
+    return html;
+  }
+
+  /** What the digest list contains: the active-filter strip (empty unless a
+   *  filter is set) and the capped rows. ONE renderer shared by the initial
+   *  render and the filter repaint, so the strip can never go stale. */
+  function _renderDigestBody(data, cat) {
+    return _renderActiveFilters() + _renderSections(data, cat, true);
+  }
+
+  /** The filters that are ON, each a button that clears itself through the
+   *  panel's existing delegated hooks: category → All, issue/activity/urgency →
+   *  their own toggle, search → the clear hook. Nothing pressed, nothing drawn. */
+  function _renderActiveFilters() {
+    var items = '';
+    var clearTpl = _t('travelHelper.panel.clearFilter', 'Clear {name} filter');
+    var clear = function (name) {
+      return clearTpl.replace('{name}', String(name == null ? '' : name));
+    };
+    if (_searchRaw) {
+      // Built before the attribute so the value reaches `_esc` as ONE call: the
+      // attribute audit splits an expression on `+`, and an inline template would
+      // read as an unescaped interpolation even though it is escaped.
+      var queryLabel = '“' + _searchRaw + '”';
+      var queryAria = clear(queryLabel);
+      items += '<button type="button" class="tvh-active-filter" data-tvh-search-clear' +
+        ' aria-label="' + _esc(queryAria) + '">' +
+        _esc(queryLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+      '</button>';
+    }
+    if (_activeCategory && _activeCategory !== 'all') {
+      var catLabel = _t('travelHelper.category.' + _activeCategory, _activeCategory);
+      items += '<button type="button" class="tvh-category active" data-category="all" aria-pressed="true"' +
+        ' aria-label="' + _esc(clear(catLabel)) + '">' +
+        _esc(catLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+      '</button>';
+    }
+    if (_activeIssue) {
+      var issueLabel = _t('travelHelper.issue.' + _activeIssue, _activeIssue);
+      items += '<button type="button" class="tvh-issue active" data-tvh-issue="' + _esc(_activeIssue) + '"' +
+        ' aria-pressed="true" aria-label="' + _esc(clear(issueLabel)) + '">' +
+        _esc(issueLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+      '</button>';
+    }
+    if (_activeActivity) {
+      var actLabel = _t('travelHelper.activity.' + _activeActivity, _activeActivity);
+      items += '<button type="button" class="tvh-activity active" data-tvh-activity="' + _esc(_activeActivity) + '"' +
+        ' aria-pressed="true" aria-label="' + _esc(clear(actLabel)) + '">' +
+        _esc(actLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+      '</button>';
+    }
+    if (_urgentOnly) {
+      var urgentLabel = _t('travelHelper.panel.urgentOnly', 'Urgent only');
+      items += '<button type="button" class="tvh-urgent active" data-tvh-urgent-only="1" aria-pressed="true"' +
+        ' aria-label="' + _esc(clear(urgentLabel)) + '">' +
+        '🚨 ' + _esc(urgentLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+      '</button>';
+    }
+    if (!items) return '';
+    return '<div class="tvh-active-filters" role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.activeFilters', 'Filters applied')) + '">' + items + '</div>';
+  }
+
+  /** The digest's action stack, in priority order: the triage assistant, the
+   *  SOS action, then the quiet way into the full sheet. Triage leads because a
+   *  reader who opens this pane with a problem cannot name the category, which
+   *  is exactly the case the assistant exists for; SOS keeps the prominence it
+   *  has always had; Open Full is demoted to a quiet control, because it was a
+   *  full-width button competing with the safety actions (user request
+   *  2026-10-17). */
+  function _renderCondensedActions() {
+    var html = '<div class="tvh-condensed-actions">';
+    if (_triageApi()) html += _triageActionHtml('condensed');
     html += _renderSosBar();
-    // The canonical bottom "Open Full" CTA (GearClosetPanel / CalendarPanel /
-    // HistoryPanel …) — expands the SAME sheet rather than mounting a second
-    // panel, so the user keeps one panel with two densities.
     html += '<button type="button" class="panel-open-full-btn" data-tvh-open-full>' +
       '<span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' +
       _esc(_t('travelHelper.panel.openFull', 'Open Full Travel Helper')) + '</button>';
-    html += '</div>';
-    return html;
+    return html + '</div>';
   }
 
   // ── View 2: the expanded sheet ──────────────────────────────────────────
@@ -1192,8 +1266,8 @@
     return '<div class="tvh-chip-row" data-tvh-chip-row>' +
       _renderChips(_categoriesIn(data), cat) +
       _renderIssueChips(data, _activeIssue, cat) +
-    '</div>' +
-    _renderActivityRow(data, _activeActivity);
+      _renderActivityPills(data, cat, _activeActivity) +
+    '</div>';
   }
 
   /** Rewrite the chip row(s) in place, then repaint the selection. Needed
@@ -1216,22 +1290,27 @@
         : null;
       if (host && 'innerHTML' in host) {
         host.innerHTML = _renderChips(_categoriesIn(data), _activeCategory) +
-          _renderIssueChips(data, _activeIssue, _activeCategory);
+          _renderIssueChips(data, _activeIssue, _activeCategory) +
+          _renderActivityPills(data, _activeCategory, _activeActivity);
         wrote = true;
-      }
-      _refreshView(views[i]);
-    }
-    if (wrote && focusCategory && typeof document !== 'undefined') {
-      var again = (typeof root.querySelectorAll === 'function')
-        ? root.querySelectorAll('.tvh-category')
-        : [];
-      for (var k = 0; k < again.length; k++) {
-        if (_attr(again[k], 'data-category') === focusCategory &&
-            again[k] && typeof again[k].focus === 'function') {
-          try { again[k].focus(); } catch (_) { /* a host without focus: harmless */ }
-          break;
+        // Focus the pill in THIS view, not the first one in document order:
+        // both densities carry a chip row and the shell displays exactly one,
+        // so the panel's own "first match" was usually the HIDDEN copy — and
+        // focusing a `display: none` element is a no-op. That is how the focus
+        // restoration this function exists for dropped focus to <body> on a
+        // real click in the expanded sheet anyway.
+        if (focusCategory && typeof host.querySelectorAll === 'function') {
+          var pills = host.querySelectorAll('.tvh-category');
+          for (var k = 0; k < pills.length; k++) {
+            if (_attr(pills[k], 'data-category') !== focusCategory) continue;
+            if (pills[k] && typeof pills[k].focus === 'function') {
+              try { pills[k].focus(); } catch (_) { /* a host without focus: harmless */ }
+            }
+            break;
+          }
         }
       }
+      _refreshView(views[i]);
     }
     return wrote;
   }
@@ -1257,6 +1336,10 @@
   function _renderFull(data, cat) {
     var html = '<div class="sheet-full-only tvh-full tvh-view">';
     html += _renderHero(data);
+    // The advice-scope pill sits with the full list's other controls, directly
+    // above the filter bar (user request 2026-10-17). It renders nothing when
+    // this host has no trip or no trip-scopable advice.
+    html += _renderContextModePill(data.ctx);
     html += _renderFilterBar(data, cat);
     html += _renderSections(data, cat, false);
     // No bottom SOS bar here: the hero owns the action in this view (asserted in
@@ -1266,6 +1349,10 @@
     return html;
   }
 
+  /** The advice-scope pill (All advice / For this trip). Rendered by the FULL
+   *  sheet above its filter bar, and by the full-widget list — never by the
+   *  condensed digest (user request 2026-10-17: the pill belongs with the full
+   *  list, not in the pane that opens on a glance). */
   function _renderContextModePill(ctx) {
     var forTrip = _tripScope;
     var hasTrip = !!(ctx && ctx.hasTrip);
@@ -1508,18 +1595,27 @@
    *  dashboard widget: a diagnostic questionnaire on a card the user can toggle
    *  off, in a surface that deliberately carries no SOS button, would put a
    *  second path to the same safety flow somewhere it does not belong. */
-  function _triageHeroActionHtml() {
+  /** The triage entry point. ONE markup builder for both hosts: the full
+   *  sheet's hero (`tvh-hero-triage`) and the condensed action stack
+   *  (`tvh-condensed-triage`), so the label, the accessible name and the
+   *  `data-tvh-triage-start` hook cannot drift between the two. */
+  function _triageActionHtml(variant) {
+    var condensed = variant === 'condensed';
     var label = _t('travelHelper.panel.triageStart', 'I have a problem');
     var help = _t('travelHelper.panel.triageStartHelp', 'Answer two or three questions and we will show you what to do');
     // Both attributes carry ONE escaped value each (AGENTS.md §3.6: a text
     // attribute is text, never markup). The accessible name is a dictionary
     // string rather than `label + ' — ' + help` because it has to start with the
     // visible label (WCAG 2.5.3) and the two halves are copied separately.
-    return '<button type="button" class="tvh-hero-triage" data-tvh-triage-start' +
+    return '<button type="button" class="' + (condensed ? 'tvh-condensed-triage' : 'tvh-hero-triage') + '" data-tvh-triage-start' +
       ' aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '"' +
       ' title="' + _esc(help) + '">' +
-      '<span class="tvh-hero-triage-ico" aria-hidden="true">🩺</span>' +
+      '<span class="' + (condensed ? 'tvh-condensed-triage-ico' : 'tvh-hero-triage-ico') + '" aria-hidden="true">🩺</span>' +
       _esc(label) + '</button>';
+  }
+
+  function _triageHeroActionHtml() {
+    return _triageActionHtml('hero');
   }
 
   /** The category this render may paint: a selection whose pill is NOT in the
@@ -1562,143 +1658,162 @@
     return false;
   }
 
-  /** Release the activity selection when it cannot narrow the current list. A
-   *  chosen activity that matches nothing on screen is a dead control, so the
-   *  row drops back to "All activities" rather than leaving the pill pressed with
-   *  an empty list beneath it — same rule as the issue chip and the category
-   *  pill. */
-  function _normalizedActivity(data) {
-    if (_activeActivity === 'all') return _activeActivity;
-    var tokens = _activityTokensIn(data);
-    if (tokens.indexOf(_activeActivity) < 0) {
-      _activeActivity = 'all';
-      return 'all';
-    }
-    return _activeActivity;
-  }
-
-  // ── The body: both views under ONE root ────────────────────────────────
-  // `.tvh-wrap` stays the panel's single root: the delegated handler
-  // resolves a clicked node to it (`_findRoot`) and the filter repaints every
-  // `.tvh-view` inside it, so the two views can never drift apart — pick a
-  // category in the rail sheet and the expanded sheet opens on that same
-  // category.
   // ── Activity pill row ──────────────────────────────────────────────────────
-  // A labelled pill row under the category / issue rows. It is a filter, not a
-  // label: selecting an activity narrows the list to records whose
-  // `applies.activity` includes that token. The row is only rendered when the
-  // list actually contains activity-gated records, and otherwise it is not drawn
-  // at all — same rule as the issue row: a filter with no reachable selection in
-  // the current list is a dead control.
+  // The filter bar's THIRD vocabulary, and the only one that speaks the app's own
+  // activity words: "which activity am I doing?", answered from the canonical four
+  // (GearKit.ACT_ID_LABELS — hiking / walk / running / cycling).
   //
-  // The row follows the category-pill pattern exactly: one delegated click
-  // handler (this file's document-level listener) + one paint helper
-  // (`_paintActivityPill`) + one row renderer (`_renderActivityRow`). The row
-  // travels with the advice list, so the same markup serves the rail sheet and
-  // the full-widget list — there is no second list and no second listener.
+  // Every part of it is READ FROM THE CATALOGUE, because the vocabulary has two
+  // sides and only the catalogue knows the record one: the pills are keyed on the
+  // app's ids, while the records declare STEMS (`applies.activity: ['hike']`,
+  // `['bike']`). The first draft of this row compared the two directly and read
+  // pills off `applies.activity` itself, which meant "Hiking" and "Cycling" could
+  // never match a record while "Walk" hid every other activity. The translation
+  // now lives in `HELPER_ACTIVITIES` next to the records, with a test that refuses
+  // an unclaimed or doubly-claimed stem.
   //
-  // Vocabulary: the app's canonical four (hiking / walk / running / cycling),
-  // from GearKit's ACT_ID_LABELS / ACT_BASE_ICONS / ACT_BASE_COLORS. The
-  // TravelHelper catalogue's `applies.activity` tokens are a subset of that, so
-  // the row is "which activity am I doing?" answered from the canonical set that
-  // the catalogue was written against. No new vocabulary is invented here.
-  var _activeActivity = 'all';
+  // It follows the issue-chip pattern exactly: one delegated click handler (the
+  // document-level listener below), one paint helper (`_paintActivityPills`), one
+  // row renderer (`_renderActivityPills`), and the row is drawn inside the chip
+  // wrapper so a category press rewrites it in place. The same markup serves the
+  // rail sheet, the digest and the full widget's list — there is no second list
+  // and no second listener.
+  //
+  // It composes rather than competes: the issue chips answer "what went wrong",
+  // the activity pills "what am I doing", and pressing both narrows to their
+  // intersection. So there is no "All activities" pill — pressing the pressed pill
+  // releases the selection, exactly as the issue chips and the category pills do.
 
-  /** The activity pills that the CURRENT advice list can actually reach. When
-   *  the list has no activity-gated records the row is not rendered at all, so
-   *  this helper is only asked when the row is already on screen.
-   *
-   *  Each pill carries ONE canonical activity token (`data-tvh-activity`). The
-   *  label is the app's own localised activity name:
-   *  `travelHelper.pill.activity.<token>`, with
-   *  `travelHelper.pill.activity.all` for the "All activities" pill.
-   *
-   *  The row's "which activities exist on this trip" question is answered from
-   *  the advice list, not from the trip draft: the pill is a FILTER, and a pill
-   *  that cannot possibly narrow this list is just decoration, so the row only
-   *  offers the activity tokens that actually occur in records whose
-   *  `applies.activity` is non-empty. */
-  function _activityTokensIn(data) {
-    var tokens = [];
-    var recs = data.tips || [];
-    for (var i = 0; i < recs.length; i++) {
-      var rec = recs[i];
-      var app = (rec && rec.applies && typeof rec.applies === 'object') ? rec.applies : null;
-      if (app && Array.isArray(app.activity) && app.activity.length) {
-        for (var a = 0; a < app.activity.length; a++) {
-          var tok = String(app.activity[a] || '').toLowerCase();
-          // Canonical four only: the app's activity vocabulary is hiking/walk/
-          // running/cycling, and the TravelHelper catalogue was written against
-          // that set. Anything else is an alias the catalogue does not publish
-          // as a first-class activity pill, so it is not offered as a pill.
-          if (tok === 'hiking' || tok === 'walk' || tok === 'running' || tok === 'cycling') {
-            if (tokens.indexOf(tok) < 0) tokens.push(tok);
-          }
-        }
-      }
-    }
-    return tokens;
+  /** The vocabulary, from the catalogue. No catalogue, no row: the same rule the
+   *  issue chips follow, for the same reason (a filter row whose every control is
+   *  missing is a dead bar). */
+  function _activityVocabulary() {
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    return (cat && cat.HELPER_ACTIVITIES) || [];
   }
 
-  /** The activity pills for the current list, in the canonical order
-   *  (hiking, walk, running, cycling), with "All activities" first. */
-  function _activityPills(data, active) {
-    var tokens = _activityTokensIn(data);
-    var pills = [
-      { tok: 'all', key: 'travelHelper.pill.activity.all', label: _t('travelHelper.pill.activity.all', 'All activities') }
-    ];
-    // Canonical order so the row reads the same way on every trip.
-    var order = ['hiking', 'walk', 'running', 'cycling'];
-    for (var t = 0; t < order.length; t++) {
-      var tok = order[t];
-      if (tokens.indexOf(tok) < 0) continue;
-      pills.push({ tok: tok, key: 'travelHelper.pill.activity.' + tok, label: _t('travelHelper.pill.activity.' + tok, null) });
+  /** The record stems one pill answers for, read through the catalogue's own
+   *  table (fail closed on an id it does not publish). */
+  function _activityKeys(id) {
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    if (cat && typeof cat.helperActivityKeys === 'function') return cat.helperActivityKeys(id);
+    for (var i = 0; i < _activityVocabulary().length; i++) {
+      if (_activityVocabulary()[i].id === id) return _activityVocabulary()[i].keys || [];
     }
+    return null;
+  }
+
+  /** Does a record survive the selected activity pill? Read through the
+   *  catalogue's predicate when it is published (ONE rule), with the published
+   *  stem list as the fallback for a host that ships the cards without it. */
+  function _recordMatchesActivityId(rec, id) {
+    if (!id) return true;
+    var cat = (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+    if (cat && typeof cat.helperAdviceMatchesActivity === 'function') {
+      return !!cat.helperAdviceMatchesActivity(rec, id);
+    }
+    var keys = _activityKeys(id);
+    if (!keys) return false;
+    var have = ((rec && rec.applies && rec.applies.activity) || []);
+    for (var i = 0; i < have.length; i++) {
+      if (keys.indexOf(String(have[i] == null ? '' : have[i]).toLowerCase()) >= 0) return true;
+    }
+    return false;
+  }
+
+  /** The same decision for a card already in the DOM, from the
+   *  `data-tvh-activity` attribute the render wrote (the record's own stems). */
+  function _activityMatchAttr(attr, id) {
+    if (!id) return true;
+    var keys = _activityKeys(id);
+    if (!keys) return false;
+    if (!keys.length) return false;
+    var have = String(attr == null ? '' : attr).split(' ');
+    for (var i = 0; i < have.length; i++) {
+      if (have[i] && keys.indexOf(have[i]) >= 0) return true;
+    }
+    return false;
+  }
+
+  /** The pills the CURRENT list can actually reach, INSIDE the selected category
+   *  — the same scoping the issue chips use, for the same reason: a pill that
+   *  narrows nothing under the category you are looking at is a dead control. */
+  function _activityPillsIn(data, cat) {
+    var acts = _activityVocabulary();
+    if (!acts.length) return [];
+    var records = _recordsInCategory(data, cat);
+    var out = [];
+    for (var i = 0; i < acts.length; i++) {
+      var act = acts[i];
+      if (!act || !act.id) continue;
+      var reaches = false;
+      for (var r = 0; r < records.length; r++) {
+        if (_recordMatchesActivityId(records[r], act.id)) { reaches = true; break; }
+      }
+      if (reaches) out.push(act);
+    }
+    return out;
+  }
+
+  /** The row itself, or '' when the list reaches no activity at all. A labelled
+   *  `role="group"` with a translated name, like the category and issue rows — the
+   *  pill glyphs are `aria-hidden` decoration. */
+  function _renderActivityPills(data, cat, active) {
+    var pills = _activityPillsIn(data, cat);
+    if (!pills.length) return '';
     var html = '';
     for (var i = 0; i < pills.length; i++) {
-      var p = pills[i];
-      var isActive = (active === p.tok);
-      // If the catalogue had no localisation for a canonical activity pill, fall
-      // back to the app's own label seam rather than printing the raw key — the
-      // panel already does this for other panel-chrome keys.
-      var label = p.label;
-      if (p.tok !== 'all' && !label && typeof window !== 'undefined' && window.TravelHelperCatalog && typeof window.TravelHelperCatalog.actMeta === 'function') {
-        try { label = window.TravelHelperCatalog.actMeta(p.tok).label || p.tok; } catch (_) { label = p.tok; }
-      }
-      if (!label) label = p.tok;
-      html += '<button type="button" class="tvh-activity" data-tvh-activity="' + _esc(p.tok) + '"' +
-        ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
-        _esc(label) + '</button>';
+      var act = pills[i];
+      var on = active === act.id;
+      html += '<button type="button" class="tvh-activity' + (on ? ' active' : '') + '"' +
+        ' data-tvh-activity="' + _esc(act.id) + '"' +
+        ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="tvh-activity-emoji" aria-hidden="true">' + _emojiGlyph(act.emoji) + '</span>' +
+        _esc(_t('travelHelper.activity.' + act.id, act.id)) +
+      '</button>';
     }
-    return html;
+    return '<div class="tvh-activities" data-tvh-activity-row role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.activities', 'Activity')) + '">' + html + '</div>';
   }
 
-  /** The activity pill row. It is hidden when the list has no activity-gated
-   *  records, which the caller decides by asking `_activityTokensIn(data).length`.
-   *  The row is a FILTER, so it is wired through `_onDocumentClick` by
-   *  `data-tvh-activity`, and its selection is painted by `_paintActivityPill`. */
-  function _renderActivityRow(data, active) {
-    if (!_activityTokensIn(data).length) return '';
-    return '<div class="tvhactivity-pill-row" data-tvh-activity-row>' +
-      '<span class="tvhactivity-label">' + _esc(_t('travelHelper.pill.activity.row', 'Activity')) + '</span>' +
-      _activityPills(data, active) +
-    '</div>';
-  }
-
-  /** Paint the activity pill row's active state from `_activeActivity`, for both
-   *  the sheet and the full-widget list. It is a button row, not a card, so the
-   *  class-toggle path is the one that keeps scroll/focus in place. */
-  function _paintActivityPill(view) {
+  /** Paint the row's own selection, for every density. The state lives on the
+   *  button, not only in the list, or the row reads as dead — the defect the
+   *  issue chips already fixed once. */
+  function _paintActivityPills(view) {
     if (!view || typeof view.querySelectorAll !== 'function') return false;
     var buttons = view.querySelectorAll('.tvh-activity');
     for (var i = 0; i < buttons.length; i++) {
       var b = buttons[i];
-      var activetok = _attr(b, 'data-tvh-activity');
-      var isActive = (_activeActivity === activetok);
-      _toggleClass(b, 'active', isActive);
-      if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      var on = _activeActivity !== '' && _attr(b, 'data-tvh-activity') === _activeActivity;
+      _toggleClass(b, 'active', on);
+      if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     return true;
+  }
+
+  /** Release the activity selection when the list in front of the reader cannot
+   *  reach it any more — a trip change, or a category whose records answer no
+   *  activity. A pill pressed over an empty list is a control the reader cannot
+   *  undo, and this is the same rule `_normalizedIssue` follows for the chips
+   *  above it: same scoping (inside the selected category), same release. */
+  function _normalizedActivity(data) {
+    if (!_activeActivity) return _activeActivity;
+    var pills = _activityPillsIn(data, _activeCategory);
+    for (var i = 0; i < pills.length; i++) {
+      if (pills[i].id === _activeActivity) return _activeActivity;
+    }
+    _activeActivity = '';
+    return _activeActivity;
+  }
+
+  /** Press the given activity pill, or release it when it is already the
+   *  selection (the toggle shape the issue chips use). '' clears the row. */
+  function _applyActivityFilter(root, id) {
+    _activeActivity = (id && id !== _activeActivity) ? String(id) : '';
+    // Only the CATEGORY changes which pills exist, so the release rule runs where
+    // the category moves (`_applyCategoryFilter`) — a press can empty the list
+    // through the trip's records, and that is the honest "no advice matches".
+    return _refreshAll(root);
   }
 
   function _renderPanelBody(data) {
@@ -1966,17 +2081,27 @@
   // node nobody was looking at — plus no chip was ever marked selected, which is
   // why the row read as dead even when the filter ran.
 
-  // Four independent hidden classes: a card can be excluded by the category,
-  // the text, the issue chip or the urgency toggle, and each filter leaves the
-  // other three verdicts untouched (see _refreshView).
+  // Five independent hidden classes: a card can be excluded by the category,
+  // the text, the issue chip, the urgency toggle or the activity pill, and each
+  // filter leaves the other four verdicts untouched (see _refreshView).
   var _HIDDEN_CLASS = 'tvh-hidden';
   var _TEXT_HIDDEN_CLASS = 'tvh-text-hidden';
   var _ISSUE_HIDDEN_CLASS = 'tvh-issue-hidden';
   var _URGENT_HIDDEN_CLASS = 'tvh-urgent-hidden';
+  // The fifth filter's own verdict. FOUR classes were enough while the activity
+  // pill did not exist in the full sheet at all — the row painted a selection and
+  // `_refreshView` had no rule that could hide anything with it, so the pill was
+  // live in the digest and dead in the sheet. A composed filter needs its own
+  // class for the same reason the other three have one: they must not overwrite
+  // each other's verdict.
+  var _ACTIVITY_HIDDEN_CLASS = 'tvh-activity-hidden';
+  // The advice-scope pill's own verdict (All advice / For this trip). Computed
+  // at render, like the other five: the sheet toggles it in place, the digest
+  // rebuilds between the same two states.
   // Declared HERE, with the class names it lists: it is read by _toggleClass,
   // and a copy declared next to the chip renderers (earlier in this IIFE) would
-  // be built before these vars were assigned — an array of four `undefined`s.
-  var _HIDDEN_CLASSES = [_HIDDEN_CLASS, _TEXT_HIDDEN_CLASS, _ISSUE_HIDDEN_CLASS, _URGENT_HIDDEN_CLASS];
+  // be built before these vars were assigned — an array of `undefined`s.
+  var _HIDDEN_CLASSES = [_HIDDEN_CLASS, _TEXT_HIDDEN_CLASS, _ISSUE_HIDDEN_CLASS, _URGENT_HIDDEN_CLASS, _ACTIVITY_HIDDEN_CLASS];
   var _docWired = false;
 
   /** getAttribute that tolerates a host element without one (mock DOMs). */
@@ -2066,7 +2191,7 @@
       }
     }
     _paintContextPill(view);
-    _paintActivityPill(view);
+    _paintActivityPills(view);
 
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
@@ -2076,7 +2201,9 @@
     // press that caused this keeps its focus.
     var digestList = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-digest-list') : null;
     if (digestList && _lastData && 'innerHTML' in digestList) {
-      digestList.innerHTML = _renderSections(_lastData, _activeCategory, true);
+      // Rebuild the strip AND the rows: the strip names the filters that are
+      // on, so a press that changes one has to repaint it in the same write.
+      digestList.innerHTML = _renderDigestBody(_lastData, _activeCategory);
       return true;
     }
 
@@ -2091,11 +2218,14 @@
       var textHidden = !!q && hay.indexOf(q) < 0;
       var issueHidden = !_tagsMatchAttr(_attr(cards[i], 'data-tvh-tags'), _activeIssue);
       var urgentHidden = !!_urgentOnly && _attr(cards[i], 'data-tvh-urgent') === null;
+      var activityHidden = !!_activeActivity
+        && !_activityMatchAttr(_attr(cards[i], 'data-tvh-activity'), _activeActivity);
       _toggleClass(cards[i], _HIDDEN_CLASS, catHidden);
       _toggleClass(cards[i], _TEXT_HIDDEN_CLASS, textHidden);
       _toggleClass(cards[i], _ISSUE_HIDDEN_CLASS, issueHidden);
       _toggleClass(cards[i], _URGENT_HIDDEN_CLASS, urgentHidden);
-      if (!catHidden && !textHidden && !issueHidden && !urgentHidden) visibleCards++;
+      _toggleClass(cards[i], _ACTIVITY_HIDDEN_CLASS, activityHidden);
+      if (!catHidden && !textHidden && !issueHidden && !urgentHidden && !activityHidden) visibleCards++;
     }
 
     var empty = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-empty') : null;
@@ -2142,9 +2272,12 @@
     // The issue row is scoped to the category, so a chip that reached the old
     // category may reach nothing in the new one. Release it FIRST: a filter
     // whose control is off screen is a filter the reader cannot see or undo
-    // (`_normalizedIssue`, now category-aware).
+    // (`_normalizedIssue`, now category-aware). The activity row is scoped the
+    // same way, so it follows the same rule — and it must be released BEFORE the
+    // rewrite below, or the new row is rendered around a pill nothing reaches.
     var data = _lastData || _getContextAndItems();
     _normalizedIssue(data);
+    _normalizedActivity(data);
     // Then the row itself: which chips exist depends on the category, so the
     // elements change and only a rewrite can express it.
     _rewriteChipRows(root, data, next);
@@ -2374,12 +2507,16 @@
         return;
       }
 
+      // The activity pill. Checked BEFORE the category branch because a pill is
+      // a `<button>` and so is a category pill — the class test is what tells them
+      // apart, and `tvh-activity` cannot be a prefix of `tvh-category` either way.
       var act = _attr(el, 'data-tvh-activity');
       if (act !== null && String(el.className == null ? '' : el.className).indexOf('tvh-activity') >= 0) {
-        _activeActivity = (act === 'all') ? 'all' : String(act || '').toLowerCase();
         var actRoot = _findRoot(el);
-        if (actRoot) { _paintActivityPill(actRoot); _refreshAll(actRoot); }
-        else _activeActivity = (_activeActivity === 'all') ? 'all' : _activeActivity;
+        // No rendered root: remember the choice rather than pretending to
+        // repaint something (same rule as the issue chip above).
+        if (actRoot) _applyActivityFilter(actRoot, act);
+        else _activeActivity = (act === _activeActivity) ? '' : String(act || '');
         return;
       }
 

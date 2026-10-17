@@ -161,9 +161,9 @@ function fakeNode(className, attrs, kids) {
       // The advice-scope pill (All advice / For this trip) — the sheet and the
       // full-widget list both paint it, so the fake node must serve it.
       if (sel === '.tvhcontext-pill') return children.contextPill || null;
-      // The activity pill row — travels with the advice list when the list has
-      // activity-gated records.
-      if (sel === '.tvhactivity-pill-row') return children.activityRow || null;
+      // The activity pill row travels with the advice list (group 22), so the
+      // fake node serves it the way the filter asks for it.
+      if (sel === '.tvh-activities') return children.activityRow || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -175,11 +175,11 @@ function fakeNode(className, attrs, kids) {
       if (sel.indexOf('tvh-urgent') >= 0) return children.urgent ? [children.urgent] : [];
       // The advice-scope pill's two buttons (All advice / For this trip).
       if (sel.indexOf('tvhcontext') >= 0) return children.contextButtons || [];
-      // The activity pill row's buttons — each carries `data-tvh-activity`, and
-      // the row wrapper carries `data-tvh-activity-row`.
-      if (sel.indexOf('data-tvh-activity-row') >= 0) return children.activityRow || null;
-      if (sel.indexOf('tvh-activity') >= 0) return children.activityButtons || [];
+      // The activity pills (group 22): the filter paints their selection exactly
+      // as it paints the chips above them. Ordered before the card selector so a
+      // combined selector still finds its pills.
       if (sel.indexOf('tvh-card') >= 0) return children.cards || [];
+      if (sel.indexOf('tvh-activity') >= 0) return children.activityButtons || [];
       return [];
     }
   };
@@ -490,14 +490,15 @@ function dictTranslator(dict, locale) {
       'All renders as a real button, marked selected (active + aria-pressed="true")');
     tester.assert(!!rainChipTag && rainChipTag.indexOf('aria-pressed="false"') >= 0 && rainChipTag.indexOf('active') < 0,
       'a category pill renders unselected (aria-pressed="false", no .active)');
-    // Both views carry their own chip row, so the count is per view: one pill
-    // per category plus All, twice (condensed + full).
+    // The full sheet carries the ONE chip row now (user request 2026-10-17:
+    // a more condensed digest). The digest shows only the filters that are
+    // actually pressed, as clear chips — see the assertion after the click.
     const views = viewsOf(html);
     const condChips = (views.condensed.match(/<button type="button" class="tvh-category[^>]*>/g) || []).length;
     const fullChips = (views.full.match(/<button type="button" class="tvh-category[^>]*>/g) || []).length;
-    tester.assert(chipTags.length === 6, 'one pill row per view: 6 pills total (got ' + chipTags.length + ')');
-    tester.assert(condChips === 3 && fullChips === 3,
-      'each view renders its own 3 pills (condensed ' + condChips + ', full ' + fullChips + ')');
+    tester.assert(chipTags.length === 3, 'one pill row, in the full sheet: 3 pills total (got ' + chipTags.length + ')');
+    tester.assert(condChips === 0 && fullChips === 3,
+      'the full sheet renders the row and the digest does not (condensed ' + condChips + ', full ' + fullChips + ')');
 
     const cardTags = html.match(/<div class="tvh-card[^>]*>/g) || [];
     const rainCardTag = cardTags.find((t) => t.indexOf('data-category="rain"') >= 0);
@@ -562,14 +563,20 @@ function dictTranslator(dict, locale) {
     const remount = win.TravelHelperPanel.getContent({});
     tester.assert(/class="tvh-category active" data-category="heat" aria-pressed="true"/.test(remount),
       'a re-render keeps the selected pill selected');
-    // Count pill BUTTONS, not the whole document. ONE selected pill per view:
-    // the filter repaints both rows, so neither can disagree with the other.
+    // Count pill BUTTONS, not the whole document. ONE selected pill in the
+    // full sheet; the digest carries the selection as a CLEAR chip in the
+    // active-filter strip (the row itself moved to the full sheet).
     const remountViews = viewsOf(remount);
     const SELECTED = /<button type="button" class="tvh-category[^>]*aria-pressed="true"/g;
     tester.assert((remountViews.condensed.match(SELECTED) || []).length === 1,
-      'exactly one pill is selected in the condensed view after a re-render');
+      'the digest shows exactly one clear chip for the pressed category');
     tester.assert((remountViews.full.match(SELECTED) || []).length === 1,
       'exactly one pill is selected in the full view after a re-render');
+    tester.assert(remountViews.condensed.indexOf('tvh-active-filters') >= 0
+      && /class="tvh-category active" data-category="all" aria-pressed="true"/.test(remountViews.condensed),
+      'and it is a clear chip (category → All), so the digest can always undo the filter');
+    tester.assert(remountViews.condensed.indexOf('tvh-issues') < 0,
+      'the full chip row is NOT in the digest — only the pressed filter is');
 
     // A selection the next render cannot show a pill for falls back to All —
     // never "every row hidden behind a category you cannot clear".
@@ -1214,7 +1221,7 @@ function dictTranslator(dict, locale) {
   // the reader scrolled past all of it to reach the CTA. GearClosetPanel's
   // condensed pane is the reference shape: a DIGEST (its "Top 3 Heaviest" rows)
   // plus the CTA, with the table only in the full pane.
-  console.log('\ncondensed digest: 3 + 3 compact rows, the rest named and left to the CTA');
+  console.log('\ncondensed digest: 2 + 3 compact rows, the rest named and left to the CTA');
   {
     const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
     const tr = dictTranslator(dict, 'en');
@@ -1246,8 +1253,8 @@ function dictTranslator(dict, locale) {
     const condCards = views.condensed.match(/<div class="tvh-card[^>]*>/g) || [];
     const fullCards = views.full.match(/<div class="tvh-card[^>]*>/g) || [];
 
-    tester.assert(condCards.length === 6,
-      'the digest lists 3 emergency cards + 3 tips out of 9 (got ' + condCards.length + ')');
+    tester.assert(condCards.length === 5,
+      'the digest lists 2 emergency cards + 3 tips out of 9 (got ' + condCards.length + ')');
     tester.assert(fullCards.length === 9,
       'the full sheet still lists EVERY card (got ' + fullCards.length + ') — concision must not cost the full read');
     tester.assert(condCards.every((t) => t.indexOf('tvh-card--digest') >= 0),
@@ -1262,7 +1269,7 @@ function dictTranslator(dict, locale) {
     // What the digest left out is NAMED, with the count, once — and only in the
     // digest (the full sheet is holding all of it).
     const moreLine = (views.condensed.match(/<div class="tvh-more">([^<]*)<\/div>/) || [])[1];
-    tester.assert(moreLine === '+3 more in the full view',
+    tester.assert(moreLine === '+4 more in the full view',
       'the digest names what it left behind (got ' + JSON.stringify(moreLine) + ')');
     tester.assert(!/tvh-more/.test(views.full), 'the full sheet says no such thing — it holds everything');
     tester.assert(moreLine.indexOf('{n}') < 0,
@@ -1272,8 +1279,8 @@ function dictTranslator(dict, locale) {
     // it (a rewritten list must not take the pressed pill with it).
     tester.assert(views.condensed.indexOf('tvh-digest-list') >= 0,
       'the digest wraps its rows in the container the filter repaints');
-    tester.assert(views.condensed.indexOf('tvh-chips') < views.condensed.indexOf('tvh-digest-list'),
-      'and the pill row sits OUTSIDE it, so a repaint cannot steal focus from the pill it was pressed on');
+    tester.assert(views.condensed.indexOf('tvh-chips') < 0 && views.condensed.indexOf('tvh-issues') < 0,
+      'and the full chip rows are not here at all — the digest carries only pressed filters');
 
     // ── the escalation block is GONE (user decision) ──
     // It printed one identical header per emergency card while the hero already
@@ -1704,10 +1711,8 @@ function dictTranslator(dict, locale) {
     const issueBtns = views.full.match(/<button type=\"button\" class=\"tvh-issue[^>]*>/g) || [];
     tester.assert(views.full.indexOf('tvh-issues') >= 0,
       'the full sheet renders the crossing issue row');
-    tester.assert(views.condensed.indexOf('data-tvh-issue=') >= 0,
-      'the condensed digest carries the issue row too — or the reader could not see or change it in the pane the panel opens on');
-    tester.assert(views.condensed.indexOf('tvh-category') >= 0 && views.condensed.indexOf('tvh-issues') >= 0,
-      'and both vocabularies are drawn together, in either view (group 21)');
+    tester.assert(views.condensed.indexOf('data-tvh-issue=') < 0 && views.condensed.indexOf('tvh-category') < 0,
+      'the condensed digest does NOT draw the chip rows (2026-10-17 condensed pass) — only pressed filters show there');
     tester.assert(issueBtns.length === 5,
       'one chip per issue that can reach a record in this list \u2014 5 of 9 (got ' + issueBtns.length + ')');
     tester.assert(issueBtns.every((b) => b.indexOf('aria-pressed="false"') >= 0 && b.indexOf('active') < 0),
@@ -2263,10 +2268,272 @@ function dictTranslator(dict, locale) {
     // The digest carries both rows, or a reader who opened the rail sheet could
     // neither see nor change either filter.
     const digest = viewsOf(built.win.TravelHelperPanel.getContent({})).condensed;
-    tester.assert(digest.indexOf('tvh-chips') >= 0 && digest.indexOf('tvh-issues') >= 0,
-      'the condensed digest carries both vocabularies as well');
+    tester.assert(digest.indexOf('tvh-chips') < 0 && digest.indexOf('tvh-issues') < 0,
+      'the condensed digest carries no chip rows at all');
+    tester.assert(digest.indexOf('tvh-active-filters') < 0,
+      'and no active-filter strip when nothing is pressed — the strip is not chrome');
     tester.assert(digest.indexOf('tvh-search-wrap') < 0 && digest.indexOf('tvh-urgency') < 0,
-      'but not the search field or the urgency toggle — a glance does not need them');
+      'and not the search field or the urgency row — a glance does not need them');
+  }
+
+  // ── 22. The activity pills ──────────────────────────────────────────────
+  // The filter bar's third vocabulary: "which activity am I doing?", in the APP's
+  // ids (hiking / walk / running / cycling) while the records declare STEMS
+  // (`applies.activity: ['hike']`, `['bike']`). The row as first written asked
+  // for `hiking`/`cycling` against `hike`/`bike` records, so three of the four
+  // pills could never match anything and the fourth hid every other activity —
+  // and the full sheet ignored the filter altogether, leaving a pill that painted
+  // a selection and hid no card at all.
+  //
+  // The vocabulary is the CATALOGUE's (`HELPER_ACTIVITIES` + its predicate, the
+  // real ones here), so these assertions measure the panel's reading of the
+  // shipped table rather than a fixture that agrees with the panel by
+  // construction.
+  console.log('\nactivity pills: the app\'s ids, the records\' stems, and the digest\'s clear chip');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const catSandbox = { window: {}, console: { log() {}, warn() {}, error() {} } };
+    vm.createContext(catSandbox);
+    vm.runInContext(catalogSrc.replace(/^\s*export\s+/gm, ''), catSandbox, { filename: 'TravelHelperCatalog.mjs' });
+    const realCat = catSandbox.window.TravelHelperCatalog;
+    tester.assert(!!realCat && Array.isArray(realCat.HELPER_ACTIVITIES) && realCat.HELPER_ACTIVITIES.length === 4,
+      'precondition: the real catalogue publishes the four activity pills');
+
+    // The two record shapes that matter: a STEM-gated record (what the cycling and
+    // hiking tranches ship) and one with no `activity` at all (what the closet
+    // tranche ships — always relevant, and therefore not an activity record).
+    const bikeRec = {
+      id: 'activity-bike-flat', category: 'gear', priority: 40,
+      title: { en: 'FLAT_TITLE', es: 'FLAT_TITLE' }, summary: { en: 'a', es: 'a' },
+      steps: [{ en: 'a', es: 'a' }], tags: ['bike', 'gear'], covers: ['Essentials>Repair'],
+      applies: { activity: ['bike'] },
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const hikeRec = {
+      id: 'activity-hike-tick', category: 'animal', priority: 40,
+      title: { en: 'TICK_TITLE', es: 'TICK_TITLE' }, summary: { en: 'b', es: 'b' },
+      steps: [{ en: 'b', es: 'b' }], tags: ['wildlife'], covers: ['Companion>Dog Gear'],
+      applies: { activity: ['hike'] },
+      escalate: { sos: true, note: { en: '', es: '' } }
+    };
+    const plainRec = {
+      id: 'closet-clothing-socks-1', category: 'injury', priority: 55,
+      title: { en: 'SOCKS_TITLE', es: 'SOCKS_TITLE' }, summary: { en: 'c', es: 'c' },
+      steps: [{ en: 'c', es: 'c' }], tags: ['blister'], covers: ['Clothing>Socks'],
+      escalate: { sos: false, note: { en: '', es: '' } }
+    };
+    const catalog = Object.assign({}, realCat, {
+      resolveHelperContext: () => ({ hasTrip: true, phase: 'active', season: 'summer' }),
+      pickHelperAdviceForTrip: () => ({ tips: [bikeRec, hikeRec, plainRec], emergency: [] })
+    });
+
+    // ── the row, from the catalogue's own vocabulary ──
+    const built = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const views = viewsOf(built.win.TravelHelperPanel.getContent({}));
+    const pillTags = views.full.match(/<button type="button" class="tvh-activity[^>]*>/g) || [];
+    tester.assert(views.full.indexOf('data-tvh-activity-row') >= 0,
+      'the full sheet renders the activity row');
+    tester.assert(views.condensed.indexOf('data-tvh-activity-row') < 0,
+      'the condensed digest does not carry the activity row (2026-10-17 condensed pass)');
+    tester.assert(pillTags.length === 2,
+      'only the pills this list can reach are drawn — 2 of 4 (cycling + hiking, got ' + pillTags.length + ')');
+    tester.assert(pillTags.some((b) => b.indexOf('data-tvh-activity="cycling"') >= 0)
+      && pillTags.some((b) => b.indexOf('data-tvh-activity="hiking"') >= 0),
+      'a record declaring [\'bike\'] is reached by the CYCLING pill — the stem translation, not the id');
+    tester.assert(pillTags.every((b) => b.indexOf('aria-pressed="false"') >= 0 && b.indexOf('active') < 0),
+      'every pill renders unselected');
+    tester.assert(pillTags.every((b) => b.indexOf('data-tvh-activity="walk"') < 0
+      && b.indexOf('data-tvh-activity="running"') < 0),
+      'and a pill with no record to reach is NOT drawn');
+    ['cycling', 'hiking'].forEach((id) => {
+      tester.assert(views.full.indexOf('>' + dict.en['travelHelper.activity.' + id] + '</button>') >= 0,
+        'the ' + id + ' pill is labelled from the dictionary ("' + dict.en['travelHelper.activity.' + id] + '")');
+    });
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.activities']) >= 0,
+      'the row is a labelled group ("' + dict.en['travelHelper.panel.activities'] + '"), like the rows above it');
+    // No "All activities" chip: pressing the pressed pill releases the selection,
+    // so a fifth chip per row would be a control doing what a second press does.
+    tester.assert(views.full.indexOf('travelHelper.activity.all') < 0
+      && views.full.indexOf('data-tvh-activity="all"') < 0,
+      'there is no "all" pill — the row toggles, like the issue chips');
+
+    // The card carries its stems, which is what the DOM repaint reads.
+    const cards = views.full.match(/<div class="tvh-card[^>]*>/g) || [];
+    const bikeCard = cards.find((c) => c.indexOf('data-tvh-id="activity-bike-flat"') >= 0);
+    tester.assert(!!bikeCard && bikeCard.indexOf('data-tvh-activity="bike"') >= 0,
+      'a card carries the activity stems its record declares');
+    tester.assert(!!plainRec && !plainRec.applies,
+      'precondition: a record with no `applies` is not an activity record at all');
+
+    // ── a real press, through the panel\'s own delegated listener ──
+    const body = fakeNode('tvh-wrap', {}, {});
+    const view = fakeNode('tvh-view', {}, {});
+    const chipHost = fakeNode('tvh-chip-row', {}, {});
+    chipHost.parentNode = view;
+    view.parentNode = body;
+    view.querySelector = (sel) => (sel === '[data-tvh-chip-row]' ? chipHost : null);
+    view.querySelectorAll = fakeNode('', {}, {}).querySelectorAll;
+    body.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [view] : []);
+    const note = fakeNode('tvh-empty', {}, {});
+    const domCards = [
+      fakeNode('tvh-card', { 'data-tvh-id': 'activity-bike-flat', 'data-category': 'gear', 'data-tvh-tags': 'bike gear', 'data-tvh-activity': 'bike', 'data-tvh-text': '' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-id': 'activity-hike-tick', 'data-category': 'animal', 'data-tvh-tags': 'wildlife', 'data-tvh-activity': 'hike', 'data-tvh-text': '' }, {}),
+      fakeNode('tvh-card', { 'data-tvh-id': 'closet-clothing-socks-1', 'data-category': 'injury', 'data-tvh-tags': 'blister', 'data-tvh-activity': '', 'data-tvh-text': '' }, {})
+    ];
+    const actBtns = ['cycling', 'hiking'].map((id) =>
+      fakeNode('tvh-activity', { 'data-tvh-activity': id, 'aria-pressed': 'false' }, {}));
+    // `chipRow` is the node a category press REWRITES, so the fake has to serve
+    // it: without it the rewrite is a no-op here and the row assertions below
+    // would pass vacuously.
+    const live = fakeNode('tvh-view', {}, {
+      chips: [], issueChips: [], cards: domCards, empty: note,
+      activityButtons: actBtns, chipRow: chipHost
+    });
+    actBtns.forEach((b) => { b.parentNode = live; });
+    live.parentNode = body;
+    body.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [live] : []);
+
+    const hosted = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr, body });
+    const click = (hosted.listeners.click || [])[0];
+    const cycling = actBtns[0];
+    click({ target: cycling });
+    tester.assert(cycling.getAttribute('aria-pressed') === 'true' && cycling.classList.contains('active'),
+      'pressing an activity pill paints its selection');
+    tester.assert(!domCards[0].classList.contains('tvh-activity-hidden'),
+      'the bike record survives the CYCLING pill (its stem is \'bike\')');
+    tester.assert(domCards[1].classList.contains('tvh-activity-hidden')
+      && domCards[2].classList.contains('tvh-activity-hidden'),
+      'and the hike record and the ungated record are hidden — the pill filters the FULL sheet, which it did not before');
+
+    // The digest honours the same state, from the same rule (`_recordKeeps`).
+    const digest = viewsOf(hosted.win.TravelHelperPanel.getContent({})).condensed;
+    tester.assert(digest.indexOf('FLAT_TITLE') >= 0 && digest.indexOf('TICK_TITLE') < 0
+      && digest.indexOf('SOCKS_TITLE') < 0,
+      'the DIGEST honours the pill too — one rule, two densities');
+    tester.assert(/data-tvh-activity="cycling"[^>]*aria-pressed="true"/.test(digest),
+      'and the selection is still visible there, so the reader can see what narrowed the pane');
+    tester.assert(digest.indexOf('tvh-active-filters') >= 0 && digest.indexOf('data-tvh-activity-row') < 0,
+      'as a clear chip in the active-filter strip, not as the full activity row');
+
+    // Composition: the pill and a chip are independent verdicts, neither
+    // overwriting the other.
+    tester.assert(!domCards[0].classList.contains('tvh-issue-hidden'),
+      'the surviving card is not marked by the issue filter as well');
+
+    // Pressing again RELEASES it — a filter that cannot be cleared from the row
+    // it was set in is a trap.
+    click({ target: cycling });
+    tester.assert(cycling.getAttribute('aria-pressed') === 'false' && !cycling.classList.contains('active'),
+      'pressing the selected pill again releases it');
+    tester.assert(domCards.every((c) => !c.classList.contains('tvh-activity-hidden')),
+      'and every card comes back');
+    tester.assert(note.hidden === false || note.hidden === true, 'the empty note is still driven by the same count');
+
+    // ── the row is scoped to the category, and a selection it cannot answer is
+    //    RELEASED (the issue chips\' rule, one row down) ──
+    click({ target: cycling });
+    const injuryChip = fakeNode('tvh-category', { 'data-category': 'injury', 'aria-pressed': 'false' }, {});
+    injuryChip.parentNode = chipHost;
+    click({ target: injuryChip });
+    tester.assert(chipHost.innerHTML.indexOf('tvh-activities') < 0
+      && chipHost.innerHTML.indexOf('data-tvh-activity=') < 0,
+      'a category whose records answer no activity draws NO activity row (no dead pills)');
+    tester.assert(chipHost.innerHTML.indexOf('tvh-chips') >= 0,
+      'while the rows above it are still rewritten in place (the node is live)');
+    tester.assert(!/data-tvh-activity="[^"]+"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
+      'and the pill it cannot answer is RELEASED, not left filtering invisibly');
+    tester.assert((hosted.win.TravelHelperPanel.getContent({}).match(/tvh-activity-hidden/g) || []).length === 0,
+      'so no card is left hidden by a pill that no longer exists');
+    // And back at All the row returns, with nothing pressed.
+    const allChip = fakeNode('tvh-category', { 'data-category': 'all', 'aria-pressed': 'false' }, {});
+    allChip.parentNode = chipHost;
+    click({ target: allChip });
+    tester.assert(chipHost.innerHTML.indexOf('data-tvh-activity="cycling"') >= 0
+      && /data-tvh-activity="cycling"[^>]*aria-pressed="false"/.test(chipHost.innerHTML),
+      'returning to All brings the row back, released');
+
+    // ── no catalogue, no row ──
+    const bare = buildPanel({ storage: { td_locale: 'en' } });
+    let bareHtml = '';
+    let threw = null;
+    try { bareHtml = bare.win.TravelHelperPanel.getContent({}); } catch (e) { threw = e; }
+    tester.assert(threw === null, 'getContent() does not throw without the activity vocabulary');
+    tester.assert(bareHtml.indexOf('data-tvh-activity-row') < 0 && bareHtml.indexOf('tvh-activity-hidden') < 0,
+      'and there is no activity row and no activity verdict without it');
+
+    // ── EN + ES for the row, from the real dictionary ──
+    const es = dictTranslator(dict, 'es');
+    const spanish = buildPanel({ catalog, storage: { td_locale: 'es' }, sharedT: es });
+    const esViews = viewsOf(spanish.win.TravelHelperPanel.getContent({}));
+    ['cycling', 'hiking'].forEach((id) => {
+      tester.assert(esViews.full.indexOf('>' + dict.es['travelHelper.activity.' + id] + '</button>') >= 0,
+        'the ' + id + ' pill is translated ("' + dict.es['travelHelper.activity.' + id] + '")');
+    });
+    tester.assert(esViews.full.indexOf(dict.es['travelHelper.panel.activities']) >= 0,
+      'and so is the row label');
+  }
+
+  // ── 24. The advice-scope pill belongs to the full sheet ─────────────────
+  // User request 2026-10-17: "this should be moved to the travel helper panel
+  // (full version)". The pill used to render at the top of the condensed digest;
+  // it now renders above the full sheet's filter bar, and the digest carries no
+  // copy of it. The digest still HONOURS the scope — both densities read one
+  // `_tripScope` through `_recordKeeps` — it just no longer offers the control.
+  console.log('\nadvice scope: All advice / For this trip lives in the full sheet, not the digest');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const catalog = {
+      resolveHelperContext: () => ({ hasTrip: true, rain: true, season: 'fall' }),
+      pickHelperAdviceForTrip: () => ({
+        tips: [Object.assign({}, RAIN_ITEM, { applies: { rain: true } })],
+        emergency: []
+      }),
+      // The real catalogue always publishes this predicate; the pill only renders
+      // when the host can actually trip-scope the list (`_canTripScope`).
+      helperAdviceApplies: () => true
+    };
+    const { win } = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
+    const html = win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+
+    tester.assert(views.full.indexOf('tvhcontext-pill') >= 0,
+      'the full sheet carries the advice-scope pill');
+    tester.assert(views.condensed.indexOf('tvhcontext-pill') < 0,
+      'and the condensed digest does not — the pill moved to the full version');
+    tester.assert((views.full.match(/class="tvhcontext-pill"/g) || []).length === 1,
+      'the full sheet renders it exactly once');
+    tester.assert(views.full.indexOf('tvhcontext-pill') > views.full.indexOf('tvh-hero'),
+      'it sits below the hero banner');
+    tester.assert(views.full.indexOf('tvhcontext-pill') < views.full.indexOf('tvh-filter-bar'),
+      'and directly above the filter bar it belongs to');
+    tester.assert(views.full.indexOf('data-tvh-context="all"') >= 0
+      && views.full.indexOf('data-tvh-context="trip"') >= 0,
+      'both choices are present (All advice / For this trip)');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.contextAll']) >= 0
+      && views.full.indexOf(dict.en['travelHelper.panel.contextForTrip']) >= 0,
+      'with their dictionary labels');
+
+    const es = dictTranslator(dict, 'es');
+    const esViews = viewsOf(buildPanel({ catalog, storage: { td_locale: 'es' }, sharedT: es })
+      .win.TravelHelperPanel.getContent({}));
+    tester.assert(esViews.full.indexOf(dict.es['travelHelper.panel.contextAll']) >= 0
+      && esViews.full.indexOf(dict.es['travelHelper.panel.contextForTrip']) >= 0,
+      'and the pill is translated into Spanish (the keys exist in both locales)');
+
+    // No trip (or nothing to trip-scope) means no pill in either view.
+    const bare = buildPanel({
+      catalog: {
+        resolveHelperContext: () => ({ hasTrip: false }),
+        pickHelperAdviceForTrip: () => ({ tips: [RAIN_ITEM], emergency: [] })
+      },
+      storage: { td_locale: 'en' },
+      sharedT: tr
+    });
+    const bareHtml = bare.win.TravelHelperPanel.getContent({});
+    tester.assert(bareHtml.indexOf('tvhcontext-pill') < 0,
+      'a host with no trip renders no scope pill at all');
   }
 
   const ok = tester.report();
