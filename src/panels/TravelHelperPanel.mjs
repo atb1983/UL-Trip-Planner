@@ -971,6 +971,14 @@
     if (!_matchesQuery(rec)) return false;
     if (_activeIssue && !_recordMatchesIssueId(rec, _activeIssue)) return false;
     if (_urgentOnly && !_recordIsUrgent(rec)) return false;
+    if (_activeActivity !== 'all') {
+      var recAct = ((rec && rec.applies && rec.applies.activity) || []);
+      var matched = false;
+      for (var a = 0; a < recAct.length; a++) {
+        if (recAct[a] === _activeActivity) { matched = true; break; }
+      }
+      if (!matched) return false;
+    }
     return true;
   }
 
@@ -1184,7 +1192,8 @@
     return '<div class="tvh-chip-row" data-tvh-chip-row>' +
       _renderChips(_categoriesIn(data), cat) +
       _renderIssueChips(data, _activeIssue, cat) +
-    '</div>';
+    '</div>' +
+    _renderActivityRow(data, _activeActivity);
   }
 
   /** Rewrite the chip row(s) in place, then repaint the selection. Needed
@@ -1553,12 +1562,145 @@
     return false;
   }
 
+  /** Release the activity selection when it cannot narrow the current list. A
+   *  chosen activity that matches nothing on screen is a dead control, so the
+   *  row drops back to "All activities" rather than leaving the pill pressed with
+   *  an empty list beneath it — same rule as the issue chip and the category
+   *  pill. */
+  function _normalizedActivity(data) {
+    if (_activeActivity === 'all') return _activeActivity;
+    var tokens = _activityTokensIn(data);
+    if (tokens.indexOf(_activeActivity) < 0) {
+      _activeActivity = 'all';
+      return 'all';
+    }
+    return _activeActivity;
+  }
+
   // ── The body: both views under ONE root ────────────────────────────────
   // `.tvh-wrap` stays the panel's single root: the delegated handler
   // resolves a clicked node to it (`_findRoot`) and the filter repaints every
   // `.tvh-view` inside it, so the two views can never drift apart — pick a
   // category in the rail sheet and the expanded sheet opens on that same
   // category.
+  // ── Activity pill row ──────────────────────────────────────────────────────
+  // A labelled pill row under the category / issue rows. It is a filter, not a
+  // label: selecting an activity narrows the list to records whose
+  // `applies.activity` includes that token. The row is only rendered when the
+  // list actually contains activity-gated records, and otherwise it is not drawn
+  // at all — same rule as the issue row: a filter with no reachable selection in
+  // the current list is a dead control.
+  //
+  // The row follows the category-pill pattern exactly: one delegated click
+  // handler (this file's document-level listener) + one paint helper
+  // (`_paintActivityPill`) + one row renderer (`_renderActivityRow`). The row
+  // travels with the advice list, so the same markup serves the rail sheet and
+  // the full-widget list — there is no second list and no second listener.
+  //
+  // Vocabulary: the app's canonical four (hiking / walk / running / cycling),
+  // from GearKit's ACT_ID_LABELS / ACT_BASE_ICONS / ACT_BASE_COLORS. The
+  // TravelHelper catalogue's `applies.activity` tokens are a subset of that, so
+  // the row is "which activity am I doing?" answered from the canonical set that
+  // the catalogue was written against. No new vocabulary is invented here.
+  var _activeActivity = 'all';
+
+  /** The activity pills that the CURRENT advice list can actually reach. When
+   *  the list has no activity-gated records the row is not rendered at all, so
+   *  this helper is only asked when the row is already on screen.
+   *
+   *  Each pill carries ONE canonical activity token (`data-tvh-activity`). The
+   *  label is the app's own localised activity name:
+   *  `travelHelper.pill.activity.<token>`, with
+   *  `travelHelper.pill.activity.all` for the "All activities" pill.
+   *
+   *  The row's "which activities exist on this trip" question is answered from
+   *  the advice list, not from the trip draft: the pill is a FILTER, and a pill
+   *  that cannot possibly narrow this list is just decoration, so the row only
+   *  offers the activity tokens that actually occur in records whose
+   *  `applies.activity` is non-empty. */
+  function _activityTokensIn(data) {
+    var tokens = [];
+    var recs = data.tips || [];
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i];
+      var app = (rec && rec.applies && typeof rec.applies === 'object') ? rec.applies : null;
+      if (app && Array.isArray(app.activity) && app.activity.length) {
+        for (var a = 0; a < app.activity.length; a++) {
+          var tok = String(app.activity[a] || '').toLowerCase();
+          // Canonical four only: the app's activity vocabulary is hiking/walk/
+          // running/cycling, and the TravelHelper catalogue was written against
+          // that set. Anything else is an alias the catalogue does not publish
+          // as a first-class activity pill, so it is not offered as a pill.
+          if (tok === 'hiking' || tok === 'walk' || tok === 'running' || tok === 'cycling') {
+            if (tokens.indexOf(tok) < 0) tokens.push(tok);
+          }
+        }
+      }
+    }
+    return tokens;
+  }
+
+  /** The activity pills for the current list, in the canonical order
+   *  (hiking, walk, running, cycling), with "All activities" first. */
+  function _activityPills(data, active) {
+    var tokens = _activityTokensIn(data);
+    var pills = [
+      { tok: 'all', key: 'travelHelper.pill.activity.all', label: _t('travelHelper.pill.activity.all', 'All activities') }
+    ];
+    // Canonical order so the row reads the same way on every trip.
+    var order = ['hiking', 'walk', 'running', 'cycling'];
+    for (var t = 0; t < order.length; t++) {
+      var tok = order[t];
+      if (tokens.indexOf(tok) < 0) continue;
+      pills.push({ tok: tok, key: 'travelHelper.pill.activity.' + tok, label: _t('travelHelper.pill.activity.' + tok, null) });
+    }
+    var html = '';
+    for (var i = 0; i < pills.length; i++) {
+      var p = pills[i];
+      var isActive = (active === p.tok);
+      // If the catalogue had no localisation for a canonical activity pill, fall
+      // back to the app's own label seam rather than printing the raw key — the
+      // panel already does this for other panel-chrome keys.
+      var label = p.label;
+      if (p.tok !== 'all' && !label && typeof window !== 'undefined' && window.TravelHelperCatalog && typeof window.TravelHelperCatalog.actMeta === 'function') {
+        try { label = window.TravelHelperCatalog.actMeta(p.tok).label || p.tok; } catch (_) { label = p.tok; }
+      }
+      if (!label) label = p.tok;
+      html += '<button type="button" class="tvh-activity" data-tvh-activity="' + _esc(p.tok) + '"' +
+        ' aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
+        _esc(label) + '</button>';
+    }
+    return html;
+  }
+
+  /** The activity pill row. It is hidden when the list has no activity-gated
+   *  records, which the caller decides by asking `_activityTokensIn(data).length`.
+   *  The row is a FILTER, so it is wired through `_onDocumentClick` by
+   *  `data-tvh-activity`, and its selection is painted by `_paintActivityPill`. */
+  function _renderActivityRow(data, active) {
+    if (!_activityTokensIn(data).length) return '';
+    return '<div class="tvhactivity-pill-row" data-tvh-activity-row>' +
+      '<span class="tvhactivity-label">' + _esc(_t('travelHelper.pill.activity.row', 'Activity')) + '</span>' +
+      _activityPills(data, active) +
+    '</div>';
+  }
+
+  /** Paint the activity pill row's active state from `_activeActivity`, for both
+   *  the sheet and the full-widget list. It is a button row, not a card, so the
+   *  class-toggle path is the one that keeps scroll/focus in place. */
+  function _paintActivityPill(view) {
+    if (!view || typeof view.querySelectorAll !== 'function') return false;
+    var buttons = view.querySelectorAll('.tvh-activity');
+    for (var i = 0; i < buttons.length; i++) {
+      var b = buttons[i];
+      var activetok = _attr(b, 'data-tvh-activity');
+      var isActive = (_activeActivity === activetok);
+      _toggleClass(b, 'active', isActive);
+      if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+    return true;
+  }
+
   function _renderPanelBody(data) {
     // ONE category verdict for both views (see _normalizedCat): rendering them
     // with two reads of the filter would let the digest paint one selection and
@@ -1672,6 +1814,7 @@
     if (_triage && _triageApi()) return '<div class="tvh-wrap">' + _renderTriage(data) + '</div>';
     _normalizedIssue(data);
     _normalizedUrgency(data);
+    _normalizedActivity(data);
     _normalizedCat(data);
     _tripContextCache = data && data.ctx ? data.ctx : _tripContextCache;
     return '<div class="tvh-wrap">' + _renderPanelBody(data) + '</div>';
@@ -1709,6 +1852,7 @@
     _localeCache = null;
     _normalizedIssue(data);
     _normalizedUrgency(data);
+    _normalizedActivity(data);
     var cat = _normalizedCat(data);
     _lastData = data;
     var html = '<div class="tvh-wrap tvh-embed">';
@@ -1922,6 +2066,7 @@
       }
     }
     _paintContextPill(view);
+    _paintActivityPill(view);
 
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
@@ -2226,6 +2371,15 @@
         var ctxRoot = _findRoot(el);
         if (ctxRoot) _paintContextPill(ctxRoot);
         _refreshAll(ctxRoot);
+        return;
+      }
+
+      var act = _attr(el, 'data-tvh-activity');
+      if (act !== null && String(el.className == null ? '' : el.className).indexOf('tvh-activity') >= 0) {
+        _activeActivity = (act === 'all') ? 'all' : String(act || '').toLowerCase();
+        var actRoot = _findRoot(el);
+        if (actRoot) { _paintActivityPill(actRoot); _refreshAll(actRoot); }
+        else _activeActivity = (_activeActivity === 'all') ? 'all' : _activeActivity;
         return;
       }
 

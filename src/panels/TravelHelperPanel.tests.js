@@ -161,6 +161,9 @@ function fakeNode(className, attrs, kids) {
       // The advice-scope pill (All advice / For this trip) — the sheet and the
       // full-widget list both paint it, so the fake node must serve it.
       if (sel === '.tvhcontext-pill') return children.contextPill || null;
+      // The activity pill row — travels with the advice list when the list has
+      // activity-gated records.
+      if (sel === '.tvhactivity-pill-row') return children.activityRow || null;
       return null;
     },
     querySelectorAll: (sel) => {
@@ -172,6 +175,10 @@ function fakeNode(className, attrs, kids) {
       if (sel.indexOf('tvh-urgent') >= 0) return children.urgent ? [children.urgent] : [];
       // The advice-scope pill's two buttons (All advice / For this trip).
       if (sel.indexOf('tvhcontext') >= 0) return children.contextButtons || [];
+      // The activity pill row's buttons — each carries `data-tvh-activity`, and
+      // the row wrapper carries `data-tvh-activity-row`.
+      if (sel.indexOf('data-tvh-activity-row') >= 0) return children.activityRow || null;
+      if (sel.indexOf('tvh-activity') >= 0) return children.activityButtons || [];
       if (sel.indexOf('tvh-card') >= 0) return children.cards || [];
       return [];
     }
