@@ -139,6 +139,24 @@ test('both vocabularies are on screen, and the switch is gone', async ({ page })
 
   expect(await full.locator('.tvh-category').count()).toBeGreaterThan(1);
   expect(await full.locator('.tvh-issue').count()).toBeGreaterThanOrEqual(9);
+
+  // The two rows must not print the SAME word (user report 2026-10-17: "why we
+  // repeat things such as COLD (category) and what went wrong?"). The chip's
+  // reach is genuinely different from the category's, so the chip stays; what
+  // changed is its label, which now answers "what went wrong" instead of
+  // repeating the category pill one row above it.
+  const coldWords = await page.evaluate(() => {
+    const label = (el, iconSel) => el
+      ? String(el.textContent || '').replace((el.querySelector(iconSel) || {}).textContent || '', '').trim()
+      : null;
+    return {
+      issue: label(document.querySelector('.tvh-full .tvh-issue[data-tvh-issue="cold"]'), '.tvh-issue-emoji'),
+      category: label(document.querySelector('.tvh-full .tvh-category[data-category="cold"]'), '.tvh-chip-emoji')
+    };
+  });
+  expect(coldWords.category, 'the category pill is still "Cold"').toBe('Cold');
+  expect(coldWords.issue, 'the issue chip says what happened instead').toBe('Getting cold');
+  expect(coldWords.issue, 'so the two rows no longer print the same word').not.toBe(coldWords.category);
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
