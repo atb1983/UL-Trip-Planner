@@ -3661,7 +3661,7 @@ tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-pa
   tester.assert(ctx.chip._hidden === true, 'plugin off → gear-packed chip hidden');
 });
 
-// ─── Group 13-C3: hero Emergency SOS chip (profile → trip card) ───────
+// ─── Group 13-C3: the hero SOS stat (profile → dashboard hero) ─────────
 // atHydrateHeroSos reads the emergency contact configured in the User
 // Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
 // drives the .ha-stat[data-stat="sos"] chip: hidden when no contact is
@@ -3670,7 +3670,13 @@ tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-pa
 // contact is configured (user request — the full contact lives in the
 // emergency dialog, not the chip; and the SOS CTA must not surface before
 // the user is actually on trail).
-tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip', function () {
+//
+// The Active Trip hero chip this seam was written for is GONE (user request
+// 2026-10-17); the dashboard hero's own `.sos-chip` stat is its only caller
+// now. The contract below is unchanged and still worth pinning — the
+// dashboard mirrors the AT's badges, so the state gate and the compact label
+// are what keep that mirror honest.
+tester.group('Group 13-C3 — atHydrateHeroSos hydrates the hero SOS stat', function () {
   function makeCtx(profile, tripState) {
     const sandboxWindow = makeDefaultSandboxWindow();
     if (profile) sandboxWindow.localStorage.setItem('td_user_profile', JSON.stringify(profile));
@@ -3766,12 +3772,15 @@ tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip',
     'name-only contact reads just SOS (got "' + ctx.pill._vl + '")');
 });
 
-// ─── Group 13-C4: hero SOS chip opens the emergency dialog itself ───────
+// ─── Group 13-C4: the hero SOS stat opens the emergency dialog itself ───
 // Regression (user report): clicking the hero SOS chip showed the dead
 // error toast "🚨 SOS — check your emergency contact in User Profile."
 // whenever the Active Trip widget (which owns window.runEmergencySosAction)
 // was NOT mounted. The hero must show the same emergency dialog as the
 // widget on its own — the shared action is preferred only when present.
+// The consumer is the dashboard hero now (see 13-C3), and the timing case is
+// exactly the one that matters there: the dashboard can paint before the AT
+// widget mounts, so the fallback is the path a reader actually gets.
 tester.group('Group 13-C4 — atWireHeroSosChip opens the emergency dialog without the widget mounted', function () {
   function makeChip() {
     const chip = {
@@ -16220,15 +16229,26 @@ tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', 
       'coarse pointer: ' + sel + ' reaches the 44px floor (' + why + ')');
   }
 
-  // ── The SOS chip is not behind the hover ──────────────────────────
-  // The chip row is hover-revealed on pointer devices (the compact glance
-  // state), so an emergency contact living there was one hover away.
-  const chipRow = (viewSrc.match(/<div class="ha-row2" id="at-hero-chips">[\s\S]*?<\/div>\s*<\/div><!-- \/\.ha-chips-slot -->/) || [''])[0];
-  tester.assert(chipRow !== '' && chipRow.indexOf('data-stat="sos"') === -1,
-    'the SOS chip is no longer inside the hover-revealed chip row');
-  const rowEnd = (viewSrc.match(/<div class="ha-row1-end">([\s\S]*?)at-trip-more-btn/) || ['', ''])[1];
-  tester.assert(rowEnd.indexOf('data-stat="sos"') !== -1,
-    'it sits in .ha-row1-end instead — always on screen, beside the score and the ⋯ menu');
+  // ── The hero carries no SOS chip at all (user request 2026-10-17) ──
+  // The red pill was the SECOND SOS on screen once the Active Trip panel's
+  // footer gained #atf-sos-btn (the panel is open on every live step), so it is
+  // removed rather than moved. The template is the place to check: an element
+  // that is merely display:none would still be a duplicate control in the DOM.
+  tester.assert(viewSrc.indexOf('<span class="trip-chip ha-stat sos-chip"') === -1,
+    'the Active Trip hero template carries no SOS stat span');
+  tester.assert(viewSrc.indexOf('data-bind="at-hero-sos"') === -1,
+    'and no SOS bind target is left behind to hydrate into nothing');
+  // The one reference that remains is the SHARED seam's selector, which the
+  // dashboard hero still calls — not a second chip in this template.
+  const sosSites = viewSrc.split('\n').filter(function (l) { return l.indexOf('data-stat="sos"') !== -1; });
+  tester.assert(sosSites.length === 1
+    && sosSites[0].indexOf("querySelector('.ha-stat[data-stat=\"sos\"]')") !== -1,
+    'the only data-stat="sos" left in this view is the dashboard seam query (got '
+      + sosSites.length + ')');
+  // SOS is still one tap away, from the surface that replaced it.
+  const fullWidgetSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'ActiveTripFullWidget.mjs'), 'utf8');
+  tester.assert(/id="atf-sos-btn"/.test(fullWidgetSrc),
+    'the panel footer still ships the SOS button the hero pill stood in for');
 
   // ── One gear fact, one place ──────────────────────────────────────
   // The row chip and the #sc-gear tool chip are painted from the SAME string

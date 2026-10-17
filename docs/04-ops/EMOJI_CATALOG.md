@@ -112,7 +112,7 @@
 | 🚜 | Tractor / Rural | `components/PluginCatalog.generated.html` |
 | 🚣 | Rowboat / Water sport | `widgets/TripHistoryWidget.mjs`, `widgets/TripHistoryFullWidget.mjs` |
 | 🚧 | Construction / Work in progress | `components/PluginCatalog.generated.html` |
-| 🚨 | Siren / Emergency / SOS | `views/ActiveTripView.mjs` (SOS chip), `components/MapView.html` |
+| 🚨 | Siren / Emergency / SOS | `widgets/ActiveTripFullWidget.mjs` (panel footer SOS), `components/MapView.html` |
 | 🚩 | Flag / Wind alert / Marker | `views/ActiveTripView.mjs` (hazard chips), `panels/BriefingPanel.mjs`, `widgets/InsightsWidget.mjs`, `components/MapView.html`, `panels/GearOptimizerPanel.mjs`, `components/EnvironmentView.html` |
 | 🚪 | Door / Entrance | `widgets/PitchFullWidget.mjs` |
 | 🚰 | Water fountain / Potable water | `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs` |
