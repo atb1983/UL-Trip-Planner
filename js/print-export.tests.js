@@ -692,6 +692,58 @@ group('openJournalPdf handles popup block', (t) => {
   assert(t, sawAlert === true, 'alerts on popup block');
 });
 
+// ── The Travel Helper advice card (user request 2026-10-17) ─────────────
+// ONE tip or emergency card, printed by "Export to PDF" on the card itself.
+// The panel hands over display data; this module owns the document.
+group('openAdvicePdf: one card, its steps, and nothing injected', (t) => {
+  const card = {
+    title: 'Navigation Failure',
+    summary: 'Stop and fix it before you walk on.',
+    category: 'navigation',
+    urgent: true,
+    steps: ['Switch to paper map + compass.', 'Fix the position before moving.']
+  };
+  const html = PE.buildAdvicePageHtml(card);
+  assert(t, html.indexOf('Navigation Failure') > -1, 'the title is the document title and the hero');
+  assert(t, html.indexOf('Stop and fix it before you walk on.') > -1, 'the summary is printed');
+  assert(t, html.indexOf('<ol class="advice-steps">') > -1
+    && html.indexOf('Switch to paper map + compass.') > -1
+    && html.indexOf('Fix the position before moving.') > -1,
+    'every step is a numbered line');
+  assert(t, html.indexOf('NAVIGATION') > -1 && html.indexOf('EMERGENCY') > -1,
+    'the printed page names the category and the urgency');
+
+  // Escaping: a step is display data, not markup.
+  const nasty = PE.buildAdvicePageHtml({
+    title: '<script>alert(1)</script>',
+    summary: '<img src=x onerror=alert(1)>',
+    steps: ['<b>bold</b> & "quoted"']
+  });
+  assert(t, nasty.indexOf('<script>') === -1 && nasty.indexOf('&lt;script&gt;') > -1,
+    'a script tag in the title is escaped');
+  assert(t, nasty.indexOf('<img') === -1 && nasty.indexOf('&lt;img') > -1, 'markup in the summary is escaped');
+  assert(t, nasty.indexOf('<b>bold</b>') === -1 && nasty.indexOf('&lt;b&gt;bold&lt;/b&gt;') > -1
+    && nasty.indexOf('&amp;') > -1,
+    'and so is markup and punctuation inside a step');
+
+  // Hostile shapes never throw and never print a card with no title.
+  assert(t, PE.buildAdvicePageHtml().indexOf('<h1>') > -1, 'a missing payload still builds a page');
+  assert(t, PE.buildAdvicePageHtml({ steps: 'not an array' }).indexOf('<ol class="advice-steps">') === -1,
+    'a non-array steps field prints no list rather than throwing');
+
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  const ok = PEW.openAdvicePdf(card);
+  assert(t, ok === true, 'returns true when the print window opens');
+  if (fakeWin.cb) { fakeWin.cb(); fakeWin.cb(); }
+  assert(t, fakeWin.printed === true && written.indexOf('Navigation Failure') > -1,
+    'and prints the card in the opened window');
+  assert(t, loadPrintExport({ open: () => null }).openAdvicePdf(card) === false,
+    'a blocked popup reports false instead of pretending it printed');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');

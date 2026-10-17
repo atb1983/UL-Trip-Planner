@@ -1359,8 +1359,80 @@
     }
   }
 
+  /**
+   * ONE Travel Helper card as a printable page (user request 2026-10-17: "export
+   * to PDF" on any tip or emergency card). The panel builds the payload — title,
+   * summary, category, the steps in the reader's locale — and this renders it
+   * with the same report chrome every other export uses, so a printed card looks
+   * like the rest of the app's paperwork.
+   *
+   * Every field is escaped here: the payload is display data, and a step is not
+   * allowed to inject markup into a document that is later printed. `steps` is
+   * bounded to the strings the caller sends (the panel sends the record's own
+   * step list); no HTML is accepted from the caller.
+   */
+  var ADVICE_PAGE_CSS = [
+    '.advice-summary{font-size:13px;line-height:1.55;color:#334155;margin:0 0 14px}',
+    '.advice-steps{margin:0 0 8px;padding-left:20px}',
+    '.advice-steps li{font-size:13px;line-height:1.55;color:#0f172a;margin:0 0 8px}',
+    '.advice-note{font-size:11px;color:#64748b;margin:0}'
+  ].join('');
+
+  function buildAdvicePageHtml(card) {
+    card = card || {};
+    var title = _esc(String(card.title || ''));
+    var summary = card.summary
+      ? '<p class="advice-summary">' + _esc(String(card.summary)) + '</p>'
+      : '';
+    var meta = [];
+    if (card.category) meta.push(String(card.category).toUpperCase());
+    if (card.urgent) meta.push('EMERGENCY');
+    var steps = Array.isArray(card.steps) ? card.steps : [];
+    var list = '';
+    if (steps.length) {
+      list = '<ol class="advice-steps">';
+      for (var i = 0; i < steps.length; i++) list += '<li>' + _esc(String(steps[i])) + '</li>';
+      list += '</ol>';
+    }
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + title + '</title>',
+      '<style>' + _buildStyles() + ADVICE_PAGE_CSS + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">🩺 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">🩺 Travel Helper</div>',
+      '<div class="meta">' + _esc(meta.join(' \u00b7 ')) + '</div>',
+      '<h1>' + title + '</h1></div>',
+      summary,
+      list,
+      '<p class="advice-note">Printed from Travel Helper.</p>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Travel Helper</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openAdvicePdf(card) {
+    try {
+      var html = buildAdvicePageHtml(card);
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, html);
+        return true;
+      }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openAdvicePdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   var PrintExport = {
     openTripReport: openTripReport,
+    buildAdvicePageHtml: buildAdvicePageHtml,
+    openAdvicePdf: openAdvicePdf,
     buildReportHtml: buildReportHtml,
     openJournalPdf: openJournalPdf,
     buildJournalHtml: buildJournalHtml,
