@@ -142,6 +142,44 @@ test('both vocabularies are on screen, and the switch is gone', async ({ page })
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
+test('filing the first aid kit carries “what to bring” into the item\u2019s notes', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  // The kit's one control is the hero button; it opens the kit modal.
+  const kitOpen = full.locator('[data-tvh-kit-open]');
+  await expect(kitOpen, 'the kit control is in the hero').toHaveCount(1);
+  await page.evaluate(() => document.querySelector('.tvh-full [data-tvh-kit-open]').click());
+
+  const addBtn = page.locator('.tvh-kit-add');
+  await expect(addBtn, 'the kit modal offers Add to Closet').toBeVisible({ timeout: 10000 });
+  // Read the plan AS RENDERED — the notes have to match these rows, not a list
+  // this test made up.
+  // The name span NESTS the kit's why-sentence, so read its own text nodes
+  // only: `textContent` would hand back "Sterile Gauze PadsPressure on a…".
+  const planRows = await page.locator('.tvh-kit-items .tvh-kit-item-name').evaluateAll((els) =>
+    els.map((e) => [...e.childNodes].filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent).join('').trim()).filter(Boolean));
+  console.log('[travel-helper-filters] kit rows:', JSON.stringify(planRows));
+  expect(planRows.length, 'the kit lists what to bring').toBeGreaterThan(1);
+
+  await page.evaluate(() => document.querySelector('.tvh-kit-add').click());
+
+  // The canonical Add Gear dialog, with its Notes field already filled.
+  const notes = await page.evaluate(() => {
+    const el = document.getElementById('edit-gear-desc');
+    const name = document.getElementById('edit-gear-name');
+    return { value: el ? el.value : null, name: name ? name.value : null };
+  });
+  console.log('[travel-helper-filters] filed kit:', JSON.stringify({ name: notes.name, notes: notes.value && notes.value.slice(0, 120) }));
+  expect(notes.name, 'the dialog opens on the kit').toBe('First Aid Kit');
+  expect(notes.value, 'the Notes field is populated, not empty').toBeTruthy();
+  expect(notes.value.split('\n')[0], 'headed “what to bring”').toBe('What to bring');
+  planRows.forEach((row) => {
+    expect(notes.value, `the notes name ${row}`).toContain(row);
+  });
+});
+
 test('category pills read alphabetically, with room after the glyph', async ({ page }) => {
   test.setTimeout(90_000);
   const full = await openFullPanel(page);

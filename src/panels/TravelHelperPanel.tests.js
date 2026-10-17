@@ -1550,6 +1550,20 @@ function dictTranslator(dict, locale) {
     tester.assert(!!prefilled && prefilled.name === 'First Aid Kit'
       && prefilled.category === 'Essentials' && prefilled.subcategory === 'First Aid',
       'the modal\u2019s action opens the Add Gear dialog PRE-FILLED (got ' + JSON.stringify(prefilled) + ')');
+    // The NOTES carry the plan: filing the kit used to leave the item's Notes
+    // field empty, so "what to bring" was lost the moment the modal closed
+    // (user report 2026-10-17).
+    const notes = (prefilled && prefilled.desc) || '';
+    const noteLines = notes.split('\n');
+    tester.assert(notes.indexOf(dict.en['travelHelper.panel.firstAidItemsLabel']) === 0,
+      'and its NOTES open with the \u201cwhat to bring\u201d head (got ' + JSON.stringify(notes) + ')');
+    tester.assert(noteLines.length === KIT_LINES.length + 1,
+      'one note line per plan row plus the head (got ' + noteLines.length + ')');
+    tester.assert(noteLines.indexOf('\u2022 KIT_LINE_ONE_GAUZE \u00d72') >= 0
+      && noteLines.indexOf('\u2022 KIT_LINE_TWO_TAPE') >= 0,
+      'naming every item to bring, with the count only when it is more than one (got ' + JSON.stringify(noteLines) + ')');
+    tester.assert(notes.indexOf('KIT_WHY_ONE') < 0,
+      'and no markup or per-item rationale leaks into a plain-text notes field');
     tester.assert(closed.length === 1 && closed[0] === 'travel-helper-first-aid-kit',
       'and closes the kit modal behind it, so the reader is not left with two stacked dialogs');
 
@@ -1592,6 +1606,8 @@ function dictTranslator(dict, locale) {
     }, {}) });
     tester.assert(!!prefilled && prefilled.name === 'First Aid Kit',
       'the hero button opens the same pre-filled Add Gear dialog');
+    tester.assert(!!prefilled && String(prefilled.desc || '').indexOf('KIT_LINE_ONE_GAUZE') >= 0,
+      'carrying the same notes — the two entry points cannot file different items');
     tester.assert(closed.length === 0 || closed[0] === 'travel-helper-first-aid-kit',
       'closing the kit modal is idempotent when none is open (never throws)');
 

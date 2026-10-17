@@ -1980,7 +1980,11 @@
       subcategory: subcategory,
       weight: parseFloat(prefill && prefill.weight) || 0,
       price: '',
-      desc: '',
+      // Optional NOTES prefill. The Travel Helper files the first aid kit here
+      // with the kit's "what to bring" plan, which used to be dropped: the item
+      // then opened with an empty Notes field and the plan was gone (user
+      // report 2026-10-17). Plain text — the textarea escapes it at render.
+      desc: String((prefill && (prefill.desc || prefill.notes)) || ''),
       imgUrl: '',
       url: '',
       bestForTemp: (prefill && prefill.bestForTemp) || 'any',

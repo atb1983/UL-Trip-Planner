@@ -833,6 +833,33 @@
     return { name: name, category: cat, subcategory: sub };
   }
 
+  /** The kit's "what to bring" as PLAIN TEXT, for the gear item's notes.
+   *
+   *  Filing the kit used to carry only name + category + layer, so the closet
+   *  item opened with an empty Notes field and the plan — the whole point of the
+   *  kit — was lost the moment the reader stopped looking at the modal (user
+   *  report 2026-10-17). The rows are the SAME `lines` the modal lists, so the
+   *  note and the card cannot disagree, and the formatting is plain text because
+   *  it lands in the dialog's `<textarea>` (no markup, escaped there).
+   *
+   *  Item names stay the kit's English data, like the item's name; only the
+   *  heading is a translated label — it is the reader's own note. */
+  function _kitNotesText(rec) {
+    var lines = (rec && rec.lines) || [];
+    if (!lines.length) return '';
+    var out = [_t('travelHelper.panel.firstAidItemsLabel', 'What to bring')];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i] || {};
+      var name = String(ln.name == null ? '' : ln.name).trim();
+      if (!name) continue;
+      var qty = Number(ln.quantity);
+      // `×2` is language-neutral and reads right in both locales; a quantity of
+      // 1 adds nothing, so it is not printed.
+      out.push('\u2022 ' + name + (qty > 1 ? ' \u00d7' + qty : ''));
+    }
+    return out.length > 1 ? out.join('\n') : '';
+  }
+
   /** The kit's `data-gp-*` action attributes — ONE builder, because the action
    *  is rendered in three places (the card in each density, the hero banner) and
    *  a second hand-written copy could drift from the attributes the delegated
@@ -3145,6 +3172,16 @@
       category: _attr(el, 'data-gp-add-closet-cat') || 'Essentials',
       subcategory: _attr(el, 'data-gp-add-closet-sub') || ''
     };
+    // The notes ARE the plan's contents: an empty Notes field on the filed item
+    // is the plan thrown away (see _kitNotesText). Read from the render that
+    // produced the button; the catalogue read is the fallback for a click that
+    // somehow lands without one.
+    var kitRec = _kitRecordFor(_lastData || {});
+    if (!kitRec) {
+      try { kitRec = _kitRecordFor(_getContextAndItems() || {}); } catch (_) { kitRec = null; }
+    }
+    var notes = _kitNotesText(kitRec);
+    if (notes) prefill.desc = notes;
     // The action can be pressed from INSIDE the kit modal (its own button) or
     // from the hero row. Either way the kit has been filed, so the kit's modal
     // closes first — two stacked dialogs, one of them already answered, is the
