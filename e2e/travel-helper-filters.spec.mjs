@@ -350,6 +350,29 @@ test('the condensed digest is a glance: triage above SOS above Open Full', async
   expect(ys.triage, 'triage leads the stack').toBeLessThan(ys.sos);
   expect(ys.sos, 'SOS stays above Open Full').toBeLessThan(ys.open);
 
+  // The Open Full button keeps the shared primitive's own background and fits
+  // the pane: the shared `.sheet-condensed` rule insets it by 20px per side,
+  // which overflowed this panel (it already pads `.tvh-wrap`).
+  const geometry = await page.evaluate(() => {
+    const root = document.querySelector('.tvh-condensed');
+    const open = root.querySelector('[data-tvh-open-full]');
+    const sos = root.querySelector('[data-tvh-sos]');
+    const r = open.getBoundingClientRect();
+    const s = sos.getBoundingClientRect();
+    const c = root.getBoundingClientRect();
+    const cs = getComputedStyle(open);
+    return {
+      left: r.left, right: r.right, containerLeft: c.left, containerRight: c.right,
+      sosLeft: s.left, sosRight: s.right,
+      backgroundImage: cs.backgroundImage
+    };
+  });
+  expect(geometry.left, 'the button does not start outside the pane').toBeGreaterThanOrEqual(geometry.containerLeft - 1);
+  expect(geometry.right, 'the button does not run off the pane').toBeLessThanOrEqual(geometry.containerRight + 1);
+  expect(Math.abs(geometry.left - geometry.sosLeft), 'it aligns with SOS').toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.right - geometry.sosRight), 'and ends with SOS').toBeLessThanOrEqual(1);
+  expect(geometry.backgroundImage, 'the shared Open Full background is back').toContain('gradient');
+
   // Triage opens IN PLACE, and the safety action survives every step.
   expect(await press(page, '.tvh-condensed .tvh-condensed-triage'), 'pressing I have a problem').toBe(true);
   await expect(page.locator('.tvh-triage'), 'the flow replaces the list view').toBeVisible();

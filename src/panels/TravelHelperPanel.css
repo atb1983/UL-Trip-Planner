@@ -497,15 +497,17 @@
   outline-offset: 2px;
 }
 .tvh-condensed-triage-ico { font-size: 15px; line-height: 1; }
-/* The canonical Open Full button, demoted inside the stack: a ghost control,
-   not a second primary competing with triage and SOS. */
+/* The canonical Open Full button keeps its own background and height. The
+   shared condensed rule insets it by 20px on each side for sheets that pad
+   their content that way; this panel already pads `.tvh-wrap`, so those margins
+   pushed the button past the container. Align it with the triage and SOS
+   buttons instead — full width, no side margins, same box model. */
 .tvh-condensed-actions .panel-open-full-btn {
   width: 100%;
   margin-top: 10px;
-  background: transparent;
-  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-  color: var(--text-secondary, #94a3b8);
-  font-weight: 600;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
 }
 
 /* ── SOS ──────────────────────────────────────────────────────────────── */
