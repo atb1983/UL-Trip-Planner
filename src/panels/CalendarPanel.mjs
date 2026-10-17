@@ -1889,8 +1889,8 @@
   // The reveal is the shared seam too: it expands the enclosing
   // `.rail-sheet-wrapper`, which is exactly what every other condensed panel
   // does. Wired once per mount — the footer survives `_paint` (only the hero
-  // and body re-render), so `refresh` must NOT wire again or each paint stacks
-  // another listener on the same button.
+  // and body re-render), and the seam delegates from the slot, so a repainted
+  // button keeps working and repeated wiring cannot stack listeners.
   function _wireOpenFull(slot) {
     if (!slot || typeof _S === 'undefined' || typeof _S.wireOpenFullBtn !== 'function') return;
     _S.wireOpenFullBtn(slot, 'cp-open-full');
