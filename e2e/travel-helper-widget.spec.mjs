@@ -12,11 +12,15 @@
  *      inside the shell's widget chrome — the digest rows are gone, both
  *      actions are real 44px buttons on screen, and the ⛶ is there because the
  *      shell can resolve a full view.
- *   2. The card is ON THE ACTIVE TRIP CANVAS (same request: "also it is missing
- *      in the active trip canvas"). That is a statement about the layout pass,
+ *   2. The card is ON THE ACTIVE TRIP CANVAS but STARTS HIDDEN there (user
+ *      request 2026-10-17: "Active trip widget hide it by default … can we copy
+ *      the functionality and add it here?" — the two actions moved to the
+ *      Active Trip panel's footer). That is a statement about the layout pass,
  *      the registry mount and the plugin gate composing on the real page: the
- *      slot exists in the canvas template, the step layout keeps it in Focus,
- *      and the registry puts the card in it.
+ *      slot exists in the canvas template, the step layout keeps its Focus seat
+ *      while the default-hidden rule blanks it, the registry still mounts the
+ *      card, and a Customize pin puts it back. The third test then proves the
+ *      footer really runs the same two actions.
  *
  * The unit suites pin the markup and the tables
  * (src/views/widgets/TravelHelperWidget.tests.js, ActiveTripView.tests.js);
@@ -227,7 +231,7 @@ test.describe('Travel Helper card', () => {
     expect(triage.sos, 'and the SOS action is still reachable from inside it').toBe(true);
   });
 
-  test('the card is on the Active Trip canvas', async ({ page }) => {
+  test('the card starts hidden on the Active Trip canvas, and a pin brings it back', async ({ page }) => {
     test.setTimeout(120_000);
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -237,7 +241,6 @@ test.describe('Travel Helper card', () => {
       const slot = document.getElementById('slot-travel-helper-at');
       const focus = document.getElementById('ov-focus-grid');
       const secondary = document.getElementById('ov-secondary-grid');
-      const order = focus ? Array.from(focus.children).map((c) => c.id) : [];
       return {
         exists: !!slot,
         widgetName: slot ? slot.getAttribute('data-widget') : null,
@@ -245,24 +248,100 @@ test.describe('Travel Helper card', () => {
         inSecondary: !!(slot && secondary && secondary.contains(slot)),
         visible: !!(slot && (slot.offsetWidth || slot.offsetHeight)),
         display: slot ? slot.style.display : null,
-        mounted: !!(slot && slot.querySelector('.widget-travel-helper')),
-        order
+        mounted: !!(slot && slot.querySelector('.widget-travel-helper'))
       };
     });
     console.log('[travel-helper-widget] AT canvas:', JSON.stringify(placed));
     expect(placed.exists, 'the Active Trip canvas ships the slot').toBe(true);
     expect(placed.widgetName, 'and names the card the registry mounts').toBe('TravelHelper');
-    expect(placed.inFocus, 'the live step keeps it in the Focus grid').toBe(true);
+    expect(placed.inFocus, 'the live step keeps its Focus SEAT').toBe(true);
     expect(placed.inSecondary, 'and never demotes it to Everything Else').toBe(false);
-    expect(placed.display, 'the slot is not display:none').not.toBe('none');
-    expect(placed.visible, 'so the reader sees a card there').toBe(true);
-    expect(placed.mounted, 'with the card mounted inside it').toBe(true);
+    expect(placed.display, 'but the card STARTS HIDDEN (user request 2026-10-17)').toBe('none');
+    expect(placed.visible, 'so it takes no space on the canvas').toBe(false);
+    expect(placed.mounted, 'while the registry still mounts it (one click from back)').toBe(true);
 
-    // The same two actions, on this surface too.
+    // The Customize → show pin is the way back: hiding it is a default, not a
+    // deletion. Write the canonical key and re-run the arrange pass the app
+    // runs when that toggle is flipped.
+    await page.evaluate(() => {
+      const raw = window.localStorage.getItem('td_widget_visibility');
+      let vis = {};
+      try { vis = raw ? JSON.parse(raw) : {}; } catch (_) { vis = {}; }
+      vis['slot-travel-helper-at'] = true;
+      window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+      window.globalArrangeActiveTripWidgets('ontrail');
+    });
+    await page.waitForFunction(() => {
+      const slot = document.getElementById('slot-travel-helper-at');
+      return !!(slot && (slot.offsetWidth || slot.offsetHeight));
+    }, null, { timeout: 10_000 });
+
+    // And when it is back, it is still the same two actions.
     const card = await page.evaluate(probeCard, '#slot-travel-helper-at');
     expect(card.actions.map((a) => a.kind), 'the AT card offers the same two actions')
       .toEqual(['triage', 'sos']);
     expect(card.rows, 'and no advice digest').toBe(0);
+    expect(pageErrors, 'no page errors').toEqual([]);
+  });
+
+  test('the Active Trip panel footer carries both actions, and triage opens the questionnaire', async ({ page }) => {
+    test.setTimeout(120_000);
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(String(e)));
+    await openLiveTrip(page);
+
+    // The panel is the surface that replaced the hidden canvas card, so it has
+    // to carry the pair — in ONE row, above the trip CTA.
+    await page.evaluate(() => {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip');
+    });
+    await page.waitForSelector('#atf-problem-btn', { timeout: 20_000 });
+    await dismissOverlays(page);
+
+    const footer = await page.evaluate(() => {
+      const problem = document.getElementById('atf-problem-btn');
+      const sos = document.getElementById('atf-sos-btn');
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      };
+      return {
+        label: problem ? String(problem.textContent || '').trim() : null,
+        aria: problem ? problem.getAttribute('aria-label') : null,
+        sosLabel: sos ? String(sos.textContent || '').trim() : null,
+        problemBox: box(problem),
+        sosBox: box(sos),
+        // Both controls in the same flex row, side by side.
+        sameRow: !!(problem && sos && problem.parentElement === sos.parentElement)
+      };
+    });
+    console.log('[travel-helper-widget] AT footer:', JSON.stringify(footer));
+    expect(footer.label, 'the footer carries "I have a problem"').toContain('I have a problem');
+    expect(footer.sosLabel, 'beside the Emergency SOS it already had').toContain('Emergency SOS');
+    expect(footer.sameRow, 'the two safety actions share one row').toBe(true);
+    expect(footer.aria, 'the accessible name explains what the action does').toContain('question');
+    for (const [name, b] of [['problem', footer.problemBox], ['sos', footer.sosBox]]) {
+      expect(b && b.h, `${name} keeps the 44px touch target`).toBeGreaterThanOrEqual(44);
+      expect(b && b.w, `${name} is a real target`).toBeGreaterThan(80);
+    }
+
+    // The action runs the PANEL's flow — the questionnaire is the panel's own
+    // view, and the button has to land the reader on it.
+    await page.evaluate(() => {
+      const btn = document.getElementById('atf-problem-btn');
+      if (btn) btn.click();
+    });
+    await page.waitForFunction(() => !!document.querySelector('.tvh-wrap .tvh-triage'), null, { timeout: 20_000 });
+    const triage = await page.evaluate(() => {
+      const view = document.querySelector('.tvh-wrap .tvh-triage');
+      return {
+        visible: !!(view && (view.offsetWidth || view.offsetHeight)),
+        hasQuestions: !!document.querySelector('.tvh-triage .tvh-triage-opt')
+      };
+    });
+    expect(triage.visible, 'the footer button opened the panel ON the questionnaire').toBe(true);
+    expect(triage.hasQuestions, 'with real answers to choose').toBe(true);
     expect(pageErrors, 'no page errors').toEqual([]);
   });
 });

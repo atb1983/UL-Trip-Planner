@@ -19737,8 +19737,16 @@ tester.group('Travel Helper card joins the Active Trip canvas', function () {
   tester.assert(sbOff.window.atSlotPluginHidden('slot-travel-helper-at', {}) === true,
     'with the plugin OFF the slot is force-hidden (one gate, every pass)');
 
-  // 4. The real layout pass: the slot is placed in the Focus grid and SHOWN on
-  //    a live step, and hidden on the finished one even if the user pinned it.
+  // 3b. User request 2026-10-17: the card starts HIDDEN on the canvas — its two
+  //     actions (Emergency SOS + "I have a problem") moved to the Active Trip
+  //     panel footer. ONE list owns that default, so the three passes that can
+  //     hide a slot cannot disagree about it.
+  tester.assert(/var AT_DEFAULT_HIDDEN_SLOTS = \['slot-travel-helper-at'\];/.test(src),
+    'AT_DEFAULT_HIDDEN_SLOTS names the card, as the one owner of "starts hidden"');
+
+  // 4. The real layout pass: the slot keeps its Focus seat on a live step but
+  //    is display:none by default; a Customize show pin is the way back; the
+  //    finished step hides it even when pinned.
   function mkSlot(id) {
     return {
       id: id, parentNode: null, style: {},
@@ -19803,10 +19811,24 @@ tester.group('Travel Helper card joins the Active Trip canvas', function () {
   const sbLayout = runOrchestratorInSandbox(winLayout);
   sbLayout.window.atApplyStepWidgetLayout(canvas, 'ontrail');
   tester.assert(focusGrid._children.some(function (s) { return s.id === 'slot-travel-helper-at'; }),
-    'the live step\u2019s layout places the card in the Focus grid (got '
+    'the live step\u2019s layout keeps the card\u2019s Focus SEAT (got '
       + JSON.stringify(focusGrid._children.map(function (s) { return s.id; })) + ')');
-  tester.assert(slots['slot-travel-helper-at'].style.display !== 'none',
-    'and shows it there');
+  tester.assert(slots['slot-travel-helper-at'].style.display === 'none',
+    'but the card starts HIDDEN there (default-hidden slot, user request)');
+
+  // …and the explicit pin is the way back: hiding it is a DEFAULT, not a
+  // retirement, so Customize → show returns it to the Focus grid it kept a seat
+  // in.
+  const winPinned = makeDefaultSandboxWindow();
+  winPinned.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-travel-helper-at': true }));
+  winPinned.__document__ = winLayout.__document__;
+  const sbPinned = runOrchestratorInSandbox(winPinned);
+  slots['slot-travel-helper-at'].style.display = 'none'; // the state the default pass leaves behind
+  sbPinned.window.atApplyStepWidgetLayout(canvas, 'ontrail');
+  tester.assert(slots['slot-travel-helper-at'].style.display === '',
+    'a Customize show pin puts the card back on the canvas');
+  tester.assert(focusGrid._children.some(function (s) { return s.id === 'slot-travel-helper-at'; }),
+    'in the Focus grid, not demoted to Everything Else');
 
   const winSummary = makeDefaultSandboxWindow();
   // A Customize → show pin must not resurrect it either: the finished step\u2019s
