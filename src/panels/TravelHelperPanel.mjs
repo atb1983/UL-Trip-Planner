@@ -1942,11 +1942,6 @@
     return '<div class="tvh-view tvh-triage" tabindex="-1">' + _triageInnerHtml(data) + '</div>';
   }
 
-  /** The hero's "I have a problem" action, beside the pinned SOS button. It is
-   *  the one route into the triage flow and it lives on the PANEL, never on the
-   *  dashboard widget: a diagnostic questionnaire on a card the user can toggle
-   *  off, in a surface that deliberately carries no SOS button, would put a
-   *  second path to the same safety flow somewhere it does not belong. */
   /** The triage entry point. ONE markup builder for both hosts: the full
    *  sheet's hero (`tvh-hero-triage`) and the condensed action stack
    *  (`tvh-condensed-triage`), so the label, the accessible name and the
@@ -2404,6 +2399,37 @@
 
     /** Locale-resolved text + the normalised glyph for one record, so a host
      *  drawing its own compact row cannot invent a second locale rule. */
+    /** Run one of the two safety flows from OUTSIDE the panel — the Travel
+     *  Helper CARD's SOS and "I have a problem" buttons (user request
+     *  2026-10-17). The card renders the buttons; this panel runs them, so the
+     *  sheet and the card cannot end up with two different SOS chains or two
+     *  questionnaires.
+     *
+     *  This is a deliberate reversal of the earlier rule that the triage entry
+     *  lived on the panel only ("a diagnostic questionnaire on a card the user
+     *  can toggle off"): the explicit user request is that the card carry both
+     *  actions, and the card is the surface a reader actually sees mid-trip.
+     *
+     *  SOS needs no panel state at all. Triage only SETS the state — the flow
+     *  renders on the next mount/refresh, which is what makes this callable
+     *  before the panel is on screen (the card opens the panel right after).
+     *  Returns false when the action cannot be taken, so the caller can fall
+     *  back instead of pretending something happened.
+     *
+     *  @param {string} action 'sos' | 'triage'
+     *  @returns {boolean}
+     */
+    runAction: function (action) {
+      if (action === 'sos') { _runSos(); return true; }
+      if (action === 'triage') {
+        // No catalogue, no questions: an empty questionnaire is a dead end.
+        if (!_triageApi()) return false;
+        _triage = { location: '', symptom: '', severity: '' };
+        return true;
+      }
+      return false;
+    },
+
     describe: function (rec) {
       var steps = (rec && rec.steps) || [];
       var out = [];

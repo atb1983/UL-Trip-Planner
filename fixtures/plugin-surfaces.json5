@@ -832,12 +832,21 @@
       ],
       widget: [
         // One grid column, like every sibling card (user request 2026-10): the
-        // card is a digest — the emergency rows, the leading tips, the counts
-        // and one tap into the panel. `focus: []` keeps it in "Everything else"
-        // on every profile, the way Today's Tips sits; the button that writes
+        // card is the counts plus TWO actions — 🚨 Emergency SOS and
+        // 🩺 I have a problem (user request 2026-10-17: the advice digest left
+        // it). `focus: []` keeps it in "Everything else" on every profile, the
+        // way Today's Tips sits; the button that writes
         // `td_widget_visibility['slot-travel-helper']` comes from here, and
         // src/widgets/ids.mjs + DW_ALL_SLOTS carry the same slot id.
         { slot: 'slot-travel-helper', span: 1, tint: 'amber-light', label: 'Travel Helper', focus: [] },
+        // Its ACTIVE TRIP surface (user request 2026-10-17: "it is missing in
+        // the active trip canvas"). Declared here so the Preferences surface
+        // card shows both chips and the registry gate knows the slot; the
+        // gallery shows ONE card whose `tripSlot` (widget-catalogue.mjs)
+        // toggles this alias. `focus: ['active']` is the matrix's own answer:
+        // the card is in the Focus grid of every live step (see
+        // AT_STEP_FOCUS_SLOTS in src/views/ActiveTripView.mjs).
+        { slot: 'slot-travel-helper-at', span: 1, tint: 'amber-light', label: 'Travel Helper', focus: ['active'] },
       ],
       active: [],
       designer: [],

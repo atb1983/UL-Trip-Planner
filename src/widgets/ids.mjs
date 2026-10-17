@@ -54,6 +54,8 @@
       'slot-water-radar-at', 'slot-debrief-at', 'slot-lunar-at', 'slot-celestial-at',
       'slot-mission-tips-at', 'slot-trip-dialer-at', 'slot-journal-at', 'slot-notes-at',
       'slot-briefing-notes-at',
+      // The Travel Helper card's Active Trip surface (user request 2026-10-17).
+      'slot-travel-helper-at',
     ];
 
     /** Check if an ID is a known canonical widget slot. */

@@ -1,25 +1,32 @@
 /**
- * TravelHelperWidget.tests.js — dashboard Travel Helper card tests.
+ * TravelHelperWidget.tests.js — dashboard + Active-Trip Travel Helper card.
  *
- * The card is a DIGEST, and every assertion here exists because the digest has
- * one way to lie that a panel-shaped test would not catch:
+ * The card is TWO ACTIONS (user request 2026-10-17: "we need to make it more
+ * condensed, let's have just the emergency SOS button and the I have a problem
+ * feature there"), and every assertion here exists because a condensed card has
+ * its own ways to lie that a list-shaped card did not:
  *
- *   1. Source check — real ESM, window bridge, registry registration, and no
- *      `eval` / inline handler in a card that renders panel-owned strings.
- *   2. ONE READER. The card asks `window.TravelHelperPanel.readAdvice()` /
- *      `describe()`; it never re-reads the catalogue or re-derives the locale.
- *      A second reading is how a card and its panel start disagreeing.
- *   3. Emergency first, then tips, each capped, with an honest "+N more".
- *   4. Empty state when the panel is not loaded — the card must not invent
- *      advice for a trip it cannot see.
- *   5. The counts badge uses the panel's own two stat words.
- *   6. ONE delegated listener on the slot; unmount removes it and clears the
+ *   1. Source check — real ESM, window bridge, registry registration, no
+ *      `eval` / inline handler.
+ *   2. ONE READER. The card asks `window.TravelHelperPanel.readAdvice()` for
+ *      the counts and availability; it never re-reads the catalogue.
+ *   3. The digest is GONE — no advice rows, no "+N more", no list CTA. The
+ *      assertion is on the rendered markup, so a later "helpful" row cannot
+ *      creep back in unnoticed.
+ *   4. The two actions RUN THE PANEL'S FLOWS through
+ *      `TravelHelperPanel.runAction` — one owner for the SOS chain and the
+ *      questionnaire. SOS falls back to the app globals only when the panel
+ *      module is absent; triage is not offered at all without the catalogue.
+ *   5. Availability still decides what the card may claim: no counts and no
+ *      triage button when the catalogue has not loaded, SOS always.
+ *   6. The ⛶ is rendered only when the shell says a full view exists
+ *      (`globalHasWidgetFullPanel`), so the card never shows a dead control.
+ *   7. ONE delegated listener on the slot; unmount removes it and clears the
  *      markup (the slot outlives the card, so a per-render listener leaks).
- *   7. The click routes to the panel — and a click on the card chrome does NOT.
- *   8. No SOS button: the safety ACTION is pinned in the panel's hero, and a
- *      dashboard card is not a safety surface.
- *   9. i18n — the card's own copy is keyed EN+ES, and the gallery keys for the
- *      slot exist (the renderer localizes every catalogue card through them).
+ *   8. i18n — the card's own copy is keyed EN+ES, and the gallery keys for the
+ *      slot exist.
+ *   9. The published surfaces stay in step: the plugin fixture, the widget
+ *      catalogue and the Active-Trip slot id.
  *
  * Run:    node src/views/widgets/TravelHelperWidget.tests.js
  */
@@ -62,6 +69,9 @@ const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TravelHelperWidget.mjs'), 'utf8');
 const dictSrc = fs.readFileSync(path.join(ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
 const catalogueSrc = fs.readFileSync(path.join(ROOT, 'src', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+const fixtureSrc = fs.readFileSync(path.join(ROOT, 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+const atViewSrc = fs.readFileSync(path.join(ROOT, 'src', 'views', 'ActiveTripView.mjs'), 'utf8');
+const idsSrc = fs.readFileSync(path.join(ROOT, 'src', 'widgets', 'ids.mjs'), 'utf8');
 
 // ── the dict the card reads through, in the shape i18n-dict carries ────────
 function dict(locale) {
@@ -69,26 +79,24 @@ function dict(locale) {
     'travelHelper.panel.title': 'Travel Helper',
     'travelHelper.panel.statTips': 'tips',
     'travelHelper.panel.statEmergency': 'emergency',
-    'travelHelper.panel.emergency': 'Emergency',
-    'travelHelper.panel.tipsSection': 'Tips',
-    'travelHelper.widget.empty': 'No advice for this trip yet.',
-    'travelHelper.widget.emptyHint': 'Plan a trip and its conditions pick the advice.',
+    'travelHelper.panel.sos_button': 'Emergency SOS',
+    'travelHelper.panel.triageStart': 'I have a problem',
+    'travelHelper.panel.triageStartA11y': 'I have a problem — answer two or three questions and we will show you what to do',
+    'travelHelper.panel.sosUnavailable': 'SOS unavailable in this view',
     'travelHelper.widget.unavailable': 'Advice is unavailable right now.',
     'travelHelper.widget.unavailableHint': 'The advice catalogue has not loaded yet.',
-    'travelHelper.widget.more': '+{n} more in Travel Helper',
     'travelHelper.widget.open': 'Open Travel Helper',
   };
   const es = {
     'travelHelper.panel.title': 'Ayuda en viaje',
     'travelHelper.panel.statTips': 'consejos',
     'travelHelper.panel.statEmergency': 'emergencias',
-    'travelHelper.panel.emergency': 'Emergencia',
-    'travelHelper.panel.tipsSection': 'Consejos',
-    'travelHelper.widget.empty': 'Aún no hay consejos para este viaje.',
-    'travelHelper.widget.emptyHint': 'Planifica un viaje y sus condiciones eligen los consejos.',
+    'travelHelper.panel.sos_button': 'SOS de emergencia',
+    'travelHelper.panel.triageStart': 'Tengo un problema',
+    'travelHelper.panel.triageStartA11y': 'Tengo un problema: responde dos o tres preguntas y te mostraremos qué hacer',
+    'travelHelper.panel.sosUnavailable': 'SOS no disponible en esta vista',
     'travelHelper.widget.unavailable': 'Los consejos no están disponibles ahora mismo.',
     'travelHelper.widget.unavailableHint': 'El catálogo de consejos aún no se ha cargado.',
-    'travelHelper.widget.more': '+{n} más en Ayuda en viaje',
     'travelHelper.widget.open': 'Abrir Ayuda en viaje',
   };
   return locale === 'es' ? es : en;
@@ -97,7 +105,7 @@ function dict(locale) {
 /**
  * A slot stub with just what the card touches: innerHTML, one delegated
  * click listener, and a `click()` that fires it the way a real event would
- * (an event whose target knows how to `closest()`).
+ * (an event whose target knows how to `closest()` and carries the action).
  */
 function buildMockSlot() {
   const slot = {
@@ -119,34 +127,37 @@ function buildMockSlot() {
     listenerCount(type) { return (this._handlers[type] || []).length; },
     /** Fire a click. `action` false = a click with no [data-tvhw-action] ancestor. */
     click(action) {
-      const evt = {
-        target: {
-          closest: (sel) => (sel === '[data-tvhw-action]' && action !== false ? { nodeType: 1 } : null),
-        },
+      const el = action === false ? null : {
+        nodeType: 1,
+        getAttribute: (n) => (n === 'data-tvhw-action' ? action : null),
       };
+      const evt = { target: { closest: (sel) => (sel === '[data-tvhw-action]' ? el : null) } };
       (this._handlers.click || []).slice().forEach(fn => fn(evt));
     },
   };
   return slot;
 }
 
-/** A panel stub — the seam the card reads. `describe` mirrors the panel's
- *  locale-resolved shape: `{ title, summary, emoji, steps }`. */
+/** A panel stub — the seam the card reads AND the owner of both flows.
+ *  `runAction` records what the card asked for, which is the contract this
+ *  suite is about: the card must not run either flow itself. */
 function buildPanel(overrides) {
   overrides = overrides || {};
   const tips = overrides.tips || [];
   const emergency = overrides.emergency || [];
-  // `available` is part of the seam now: an empty list means either "nothing
+  // `available` is part of the seam: an empty list means either "nothing
   // applies" or "the catalogue never loaded", and the panel is what says which.
   // A stub that omits it is the unknown case — the widget must treat that as
   // unavailable rather than claim something about the trip.
   const available = 'available' in overrides ? overrides.available : true;
+  const actions = [];
   return {
+    actions,
     readAdvice() { return { ctx: overrides.ctx || {}, tips, emergency, available }; },
-    describe(rec) {
-      return {
-        title: rec.title, summary: rec.summary || '', emoji: rec.emoji || '📄', steps: [],
-      };
+    runAction(action) {
+      actions.push(action);
+      if (action === 'triage' && !available) return false;
+      return true;
     },
   };
 }
@@ -161,18 +172,25 @@ function buildSandbox(opts) {
   const D = opts.dict || dict(locale);
   const registry = {};
   const mounts = [];
+  const fullOpens = [];
+  const sos = [];
   const win = {
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
     navigator: { language: locale + '-XX' },
     globalT(key) { return D[key] || key; },
     WidgetRegistry: { register(id, lifecycle) { registry[id] = lifecycle; } },
     globalRightInspector: { mountPanel(id) { mounts.push(id); } },
+    // The shell's canonical full-panel pair. `hasFull: false` models a host
+    // where nothing can be opened — the card must then omit the ⛶ entirely.
+    globalHasWidgetFullPanel: (name) => (opts.hasFull === false ? false : name === 'TravelHelper'),
+    globalOpenWidgetFullPanel: (name) => { fullOpens.push(name); return true; },
+    runEmergencySosAction: () => { sos.push('runEmergencySosAction'); },
   };
   if (opts.panel !== null) win.TravelHelperPanel = opts.panel || buildPanel();
   const sb = { console, document: {}, window: win, Date, JSON };
   vm.createContext(sb);
   vm.runInContext(stripEsm(mjsSrc), sb);
-  return { sb, win, registry, mounts };
+  return { sb, win, registry, mounts, fullOpens, sos };
 }
 
 async function runTests() {
@@ -186,7 +204,7 @@ async function runTests() {
     t.assert(/WidgetRegistry\.register\('TravelHelper'/.test(mjsSrc),
       "registers the 'TravelHelper' lifecycle the dashboard slot resolves");
     t.assert(!/\beval\s*\(/.test(mjsSrc) && !/new Function\s*\(/.test(mjsSrc),
-      'no eval / new Function — the card renders panel-owned strings');
+      'no eval / new Function');
     t.assert(!/onclick=/i.test(mjsSrc), 'no inline event handler attribute');
     t.assert(/data-panel-name="travelHelper"/.test(mjsSrc),
       'root carries data-panel-name="travelHelper" (the inspector-mount contract)');
@@ -201,13 +219,15 @@ async function runTests() {
       'reads window.TravelHelperPanel');
     t.assert(/typeof p\.readAdvice !== 'function'/.test(mjsSrc),
       'guards on readAdvice existing rather than assuming a mounted panel');
-    t.assert(/typeof p\.describe === 'function'/.test(mjsSrc),
-      'routes per-record text through the panel describe() seam');
+    t.assert(/data\.available === true/.test(mjsSrc),
+      'availability comes from the panel seam (strict: unknown is not available)');
     t.assert(!/TravelHelperCatalog|_getContextAndItems|advice-content/.test(mjsSrc),
       'no second reading of the advice catalogue in the card');
+    t.assert(!/window\.TravelHelperCatalog/.test(mjsSrc),
+      'the module never touches window.TravelHelperCatalog');
   });
 
-  await tester.group('mount — emergency first, tips next, each capped, honest "+N more"', (t) => {
+  await tester.group('the digest is GONE — two actions, not a list', (t) => {
     const { sb } = buildSandbox({
       panel: buildPanel({
         emergency: [rec(1, 'emg'), rec(2, 'emg'), rec(3, 'emg')],
@@ -218,41 +238,114 @@ async function runTests() {
     sb.window.mountTravelHelperWidget(slot);
     const html = slot.innerHTML;
 
-    t.assert(html.includes('tvhw-row--emergency'), 'emergency rows rendered');
-    t.assert((html.match(/tvhw-row--emergency/g) || []).length === 2,
-      'at most 2 emergency rows (the cap the card promises with "+N more")');
-    t.assert((html.match(/tvhw-row--tip/g) || []).length === 3, 'at most 3 tip rows');
-    t.assert(html.indexOf('tvhw-group-title') < html.indexOf('tvhw-row--tip'),
-      'the emergency block precedes the tips block');
-    t.assert(html.includes('+3 more in Travel Helper'),
-      'the "+3 more" line counts the 8 rows minus the 2+3 shown');
-    t.assert(html.includes('data-i18n="travelHelper.widget.open"'),
-      'the CTA into the panel is present when there is advice');
-    t.assert(html.includes('emg 1') && html.includes('tip 1'),
-      'row titles come from the panel describe() seam');
+    t.assert(!/tvhw-row/.test(html),
+      'no advice rows at all — the emergency/tip digest was removed (user request)');
+    t.assert(!/tvhw-group-title|tvhw-more/.test(html),
+      'and no section headers or "+N more" line');
+    t.assert(!/tvhw-cta/.test(html),
+      'and no full-width list CTA: the header ⛶ is the way into the list now');
+    t.assert((html.match(/class="tvhw-action /g) || []).length === 2
+      || (html.match(/tvhw-action tvhw-action--/g) || []).length === 2,
+      'exactly two actions in the body (got ' + (html.match(/tvhw-action--/g) || []).length + ')');
+    t.assert(/tvhw-action--triage/.test(html) && html.includes('I have a problem'),
+      'the triage action is labelled from the panel dictionary');
+    t.assert(/tvhw-action--sos/.test(html) && html.includes('Emergency SOS'),
+      'and so is the SOS action');
+    t.assert(html.indexOf('tvhw-action--triage') < html.indexOf('tvhw-action--sos'),
+      'triage leads, SOS keeps the last slot (the hero row order)');
     t.assert(!/onclick=/i.test(html), 'rendered markup carries no inline handler');
+    // 44px targets: the two controls a panicking reader has to hit.
+    const css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'styles', '_widgets.css'), 'utf8');
+    t.assert(/\.tvhw-action \{[\s\S]*?min-height: 44px;/.test(css),
+      'both actions are 44px tall (AGENTS.md §5.2)');
+    t.assert(/\.tvhw-action:focus-visible/.test(css), 'with a visible focus ring');
+    t.assert(!/\.tvhw-row\b|\.tvhw-cta\b/.test(css),
+      'and the dead row/CTA rules left the stylesheet with the digest');
   });
 
-  await tester.group('empty list says WHY it is empty — unavailable is not "nothing applies"', (t) => {
+  await tester.group('the two actions run the PANEL flows (one owner)', (t) => {
+    const panel = buildPanel({ tips: [rec(1, 'tip')] });
+    const { sb, mounts } = buildSandbox({ panel });
+    const slot = buildMockSlot();
+    sb.window.mountTravelHelperWidget(slot);
+
+    slot.click('sos');
+    t.assert(panel.actions.join(',') === 'sos',
+      'the SOS button asks the panel to run its own chain (got ' + panel.actions.join(',') + ')');
+    t.assert(mounts.length === 0, 'and does NOT open the panel — the SOS flow is immediate');
+
+    slot.click('triage');
+    t.assert(panel.actions.join(',') === 'sos,triage',
+      'the triage button asks the panel for its questionnaire');
+    t.assert(mounts.length === 1 && mounts[0] === 'travelHelper',
+      'and then opens the panel, which is where the flow renders');
+
+    slot.click('full');
+    t.assert(mounts.length === 1, 'the ⛶ routes through the shell opener, not the panel mount');
+
+    slot.click(false);
+    t.assert(panel.actions.length === 2 && mounts.length === 1,
+      'a click with no [data-tvhw-action] ancestor does nothing');
+    t.assert(!/runEmergencySosAction|atOpenEmergencySetup/.test(
+      mjsSrc.split('function _sosFallback')[0].replace(/\/\*[\s\S]*?\*\//g, '')),
+      'the card does not carry a second SOS chain on the normal path');
+  });
+
+  await tester.group('SOS is never dead — the fallback is the panel-less path only', (t) => {
+    // No panel module at all: the triage action cannot ask anything, but SOS
+    // must still reach the app's own chain.
+    const { sb, sos } = buildSandbox({ panel: null });
+    const slot = buildMockSlot();
+    sb.window.mountTravelHelperWidget(slot);
+    slot.click('sos');
+    t.assert(sos.join(',') === 'runEmergencySosAction',
+      'with no panel the SOS button reaches the app-level chain (got ' + sos.join(',') + ')');
+    t.assert(!/tvhw-action--triage/.test(slot.innerHTML),
+      'and no triage button is rendered — its questions live in the panel');
+  });
+
+  await tester.group('the ⛶ appears only when the shell can open a full view', (t) => {
+    const withFull = buildSandbox({ panel: buildPanel() });
+    const slotA = buildMockSlot();
+    withFull.sb.window.mountTravelHelperWidget(slotA);
+    t.assert(/data-tvhw-action="full"/.test(slotA.innerHTML),
+      'the card offers the expand action when globalHasWidgetFullPanel says it exists');
+    t.assert(/class="widget-actions"/.test(slotA.innerHTML),
+      'inside the canonical header actions slot');
+    t.assert(/class="widget-action-btn tvhw-expand"/.test(slotA.innerHTML),
+      'as a .widget-action-btn (the shared header-action chrome)');
+    t.assert(slotA.innerHTML.includes('aria-label="Open Travel Helper"')
+      && slotA.innerHTML.includes('title="Open Travel Helper"'),
+      'named from the dictionary, both as an accessible name and a tooltip');
+
+    const noFull = buildSandbox({ panel: buildPanel(), hasFull: false });
+    const slotB = buildMockSlot();
+    noFull.sb.window.mountTravelHelperWidget(slotB);
+    t.assert(!/data-tvhw-action="full"/.test(slotB.innerHTML),
+      'and renders none when no full view resolves — never a dead control');
+  });
+
+  await tester.group('unavailable catalogue — SOS stays, triage and counts do not', (t) => {
     const UNAVAILABLE = 'Advice is unavailable right now.';
-    const NOTHING = 'No advice for this trip yet.';
 
     // (a) the panel module never mounted: we cannot know, which is not the same
     // as knowing there is nothing to say.
     const noPanel = buildSandbox({ panel: null });
     const slotA = buildMockSlot();
     noPanel.sb.window.mountTravelHelperWidget(slotA);
-    t.assert(slotA.innerHTML.includes('tvhw-empty'), 'renders the empty block with no panel');
     t.assert(slotA.innerHTML.includes(UNAVAILABLE),
-      'no panel API reads as UNAVAILABLE, not as "no advice for this trip"');
+      'no panel API reads as UNAVAILABLE, not as an empty trip');
     t.assert(slotA.innerHTML.includes('The advice catalogue has not loaded yet.') &&
       slotA.innerHTML.includes('data-i18n="travelHelper.widget.unavailableHint"'),
       'the unavailable state explains itself');
-    t.assert(!slotA.innerHTML.includes(NOTHING),
-      'and never borrows the "nothing applies" sentence');
-    t.assert(!slotA.innerHTML.includes('tvhw-cta'),
-      'no CTA is offered for a list the card cannot read');
-    t.assert(!slotA.innerHTML.includes('tvhw-row--'), 'no fabricated rows');
+    t.assert(slotA.innerHTML.includes('data-i18n="travelHelper.widget.unavailable"'),
+      'and its first line carries the i18n hook');
+    t.assert(/tvhw-action--sos/.test(slotA.innerHTML),
+      'SOS is still offered — it does not depend on the catalogue');
+    t.assert(!/tvhw-action--triage/.test(slotA.innerHTML),
+      'triage is NOT: a questionnaire with no questions is a dead end');
+    t.assert(!/w-meta/.test(slotA.innerHTML),
+      'and no counts are printed for a list the card cannot read');
     t.assert(slotA.innerHTML.includes('tvhw-mini-txt') && slotA.innerHTML.includes(UNAVAILABLE),
       'the collapsed preview carries the unavailable copy too');
 
@@ -260,40 +353,22 @@ async function runTests() {
     const offline = buildSandbox({ panel: buildPanel({ available: false }) });
     const slotB = buildMockSlot();
     offline.sb.window.mountTravelHelperWidget(slotB);
-    t.assert(slotB.innerHTML.includes(UNAVAILABLE) && !slotB.innerHTML.includes(NOTHING),
-      'an unavailable catalogue keeps the unavailable sentence');
+    t.assert(slotB.innerHTML.includes(UNAVAILABLE) && !/w-meta/.test(slotB.innerHTML),
+      'an unavailable catalogue keeps the sentence and drops the counts');
+    t.assert(!/tvhw-action--triage/.test(slotB.innerHTML), 'and offers no questionnaire');
 
-    // (c) the panel says it IS available and this trip simply has nothing.
-    const empty = buildSandbox({ panel: buildPanel({ available: true }) });
+    // (c) available, with nothing for this trip: the card is still useful —
+    // both actions, and an honest zero count rather than a hidden badge.
+    const emptyTrip = buildSandbox({ panel: buildPanel({ available: true, tips: [], emergency: [] }) });
     const slotC = buildMockSlot();
-    empty.sb.window.mountTravelHelperWidget(slotC);
-    t.assert(slotC.innerHTML.includes(NOTHING),
-      'the honest empty copy for a trip with nothing to say');
-    t.assert(slotC.innerHTML.includes('Plan a trip and its conditions pick the advice.') &&
-      slotC.innerHTML.includes('data-i18n="travelHelper.widget.emptyHint"'),
-      'it explains how advice gets picked');
+    emptyTrip.sb.window.mountTravelHelperWidget(slotC);
     t.assert(!slotC.innerHTML.includes(UNAVAILABLE),
-      'and does not claim the catalogue is missing');
-    t.assert(slotC.innerHTML.includes('tvhw-mini-txt') && slotC.innerHTML.includes(NOTHING),
-      'the collapsed preview carries the same empty copy');
-
-    // (d) the panel does not report availability at all (an older/other host):
-    // unknown is treated as unavailable, never as "this trip needs nothing".
-    const silent = buildSandbox({ panel: { describe: (r) => ({ title: r.title, summary: '', emoji: '📄', steps: [] }) } });
-    silent.sb.window.TravelHelperPanel.readAdvice = () => ({ ctx: {}, tips: [], emergency: [] });
-    const slotD = buildMockSlot();
-    silent.sb.window.mountTravelHelperWidget(slotD);
-    t.assert(slotD.innerHTML.includes(UNAVAILABLE),
-      'a seam that omits `available` is read as unavailable, not as an empty trip');
-  });
-
-  await tester.group('the card still never reads the catalogue itself', (t) => {
-    // The availability flag is the panel's answer, not a second reading: if the
-    // widget ever looks the catalogue up to decide, the two can disagree.
-    t.assert(!/window\.TravelHelperCatalog/.test(mjsSrc),
-      'the module never touches window.TravelHelperCatalog');
-    t.assert(/data\.available === true/.test(mjsSrc),
-      'availability comes from the panel seam (strict: unknown is not available)');
+      'a loaded catalogue never claims to be unavailable');
+    t.assert(/tvhw-action--triage/.test(slotC.innerHTML) && /tvhw-action--sos/.test(slotC.innerHTML),
+      'both actions still render for a trip with no advice — the flows do not need the list');
+    t.assert(/>0 tips</.test(slotC.innerHTML),
+      'and the badge states the count it actually has (got ' +
+      (slotC.innerHTML.match(/w-meta">[^<]*</) || [''])[0] + ')');
   });
 
   await tester.group('counts badge — the panel\'s own two stat words', (t) => {
@@ -304,18 +379,20 @@ async function runTests() {
     withEmergency.sb.window.mountTravelHelperWidget(slotA);
     t.assert(/>1 emergency · 2 tips</.test(slotA.innerHTML),
       'emergency leads the badge when there is any');
+    t.assert(/>1 emergency · 2 tips</.test(slotA.innerHTML)
+      && (slotA.innerHTML.match(/1 emergency · 2 tips/g) || []).length === 2,
+      'the same words also fill the collapsed preview (one string, two hosts)');
 
     const tipsOnly = buildSandbox({ panel: buildPanel({ tips: [rec(1, 'tip')] }) });
     const slotB = buildMockSlot();
     tipsOnly.sb.window.mountTravelHelperWidget(slotB);
     t.assert(/>1 tips</.test(slotB.innerHTML) && !/emergency/.test(slotB.innerHTML),
-      'the badge drops the emergency half when there is none, and so does the body');
+      'the badge drops the emergency half when there is none');
   });
 
   await tester.group('ONE delegated listener — re-mount does not stack, unmount removes it', (t) => {
-    const { sb, mounts } = buildSandbox({
-      panel: buildPanel({ tips: [rec(1, 'tip')] }),
-    });
+    const panel = buildPanel({ tips: [rec(1, 'tip')] });
+    const { sb, mounts } = buildSandbox({ panel });
     const slot = buildMockSlot();
     sb.window.mountTravelHelperWidget(slot);
     sb.window.mountTravelHelperWidget(slot);
@@ -323,13 +400,9 @@ async function runTests() {
     t.assert(slot.listenerCount('click') === 1,
       'three mounts leave exactly ONE click listener on the slot');
 
-    slot.click(true);
+    slot.click('triage');
     t.assert(mounts.length === 1 && mounts[0] === 'travelHelper',
-      'a row/CTA click opens the panel through globalRightInspector.mountPanel');
-
-    slot.click(false);
-    t.assert(mounts.length === 1,
-      'a click with no [data-tvhw-action] ancestor does not open the panel');
+      'a click is answered once per mount (the panel opened once)');
 
     sb.window.unmountTravelHelperWidget(slot);
     t.assert(slot.innerHTML === '', 'unmount clears the slot markup');
@@ -337,29 +410,23 @@ async function runTests() {
 
     // A re-mount after unmount must re-wire, or the card is inert.
     sb.window.mountTravelHelperWidget(slot);
-    slot.click(true);
+    slot.click('triage');
     t.assert(mounts.length === 2, 'a re-mounted card is wired again');
   });
 
-  await tester.group('not a safety surface — no SOS button in the card', (t) => {
-    const { sb } = buildSandbox({
-      panel: buildPanel({ emergency: [rec(1, 'emg')], tips: [rec(1, 'tip')] }),
-    });
-    const slot = buildMockSlot();
-    sb.window.mountTravelHelperWidget(slot);
-    t.assert(!/sos/i.test(slot.innerHTML),
-      'the card carries no SOS affordance — the action stays pinned in the panel hero');
-    t.assert(!/data-tvh-/.test(slot.innerHTML),
-      "the card does not emit the panel's own data-tvh-* hooks (no second filter owner)");
-  });
-
   await tester.group('i18n — card copy keyed EN+ES, and the gallery slot keys exist', (t) => {
-    const keys = ['travelHelper.widget.empty', 'travelHelper.widget.emptyHint',
-      'travelHelper.widget.unavailable', 'travelHelper.widget.unavailableHint',
-      'travelHelper.widget.more', 'travelHelper.widget.open'];
+    const keys = ['travelHelper.widget.unavailable', 'travelHelper.widget.unavailableHint',
+      'travelHelper.widget.open', 'travelHelper.panel.sos_button',
+      'travelHelper.panel.triageStart', 'travelHelper.panel.triageStartA11y',
+      'travelHelper.panel.sosUnavailable'];
     for (const k of keys) {
       t.assert(dictSrc.includes("'" + k + "'"),
         'js/i18n-dict.mjs carries ' + k + ' (both locales gated by audit:i18n-parity)');
+    }
+    // The strings of the retired digest must not linger in the catalog.
+    for (const dead of ['travelHelper.widget.empty', 'travelHelper.widget.emptyHint', 'travelHelper.widget.more']) {
+      t.assert(!dictSrc.includes("'" + dead + "'"),
+        dead + ' is gone from the catalog with the rows that used it');
     }
     t.assert(dictSrc.includes("'widget.gallery.w.slot-travel-helper.label'") &&
       dictSrc.includes("'widget.gallery.w.slot-travel-helper.desc'"),
@@ -370,32 +437,39 @@ async function runTests() {
     es.sb.window.mountTravelHelperWidget(slot);
     t.assert(slot.innerHTML.includes('Ayuda en viaje'),
       'the title resolves to Spanish through globalT');
-    t.assert(slot.innerHTML.includes('Aún no hay consejos para este viaje.'),
-      'the empty copy resolves to Spanish');
+    t.assert(slot.innerHTML.includes('SOS de emergencia') && slot.innerHTML.includes('Tengo un problema'),
+      'so do both action labels');
+    t.assert(!slot.innerHTML.includes("'travelHelper."),
+      'no unresolved key leaks into the markup (the missing-key guard holds)');
 
-    // The OTHER empty state has its own ES entry — a Spanish reader must not get
-    // the English sentence when the catalogue has not loaded.
     const esBare = buildSandbox({ locale: 'es', panel: null });
     const slotBare = buildMockSlot();
     esBare.sb.window.mountTravelHelperWidget(slotBare);
     t.assert(slotBare.innerHTML.includes('Los consejos no están disponibles ahora mismo.'),
       'the unavailable copy resolves to Spanish');
-    t.assert(!slot.innerHTML.includes("'travelHelper."),
-      'no unresolved key leaks into the markup (the missing-key guard holds)');
   });
 
-  await tester.group('published surfaces stay in step — catalogue + dashboard slot', (t) => {
-    t.assert(/slot: 'slot-travel-helper', span: 1, tint: 'amber-light'/.test(
-      fs.readFileSync(path.join(ROOT, 'fixtures', 'plugin-surfaces.json5'), 'utf8')),
-      "fixtures/plugin-surfaces.json5 declares the card's tint (audit:widget-tints owner)");
+  await tester.group('published surfaces stay in step — catalogue + both surfaces', (t) => {
+    t.assert(/slot: 'slot-travel-helper', span: 1, tint: 'amber-light'/.test(fixtureSrc),
+      "fixtures/plugin-surfaces.json5 declares the dashboard card's tint");
+    t.assert(/slot: 'slot-travel-helper-at'[\s\S]{0,80}focus: \['active'\]/.test(fixtureSrc),
+      'and its Active-Trip surface (focus: [\'active\']) — the canvas the card was missing from');
     t.assert(catalogueSrc.includes("id: 'slot-travel-helper'"),
       'the widget catalogue carries the slot (gallery card exists)');
+    t.assert(/id: 'slot-travel-helper'[\s\S]{0,400}tripSlot: 'slot-travel-helper-at'/.test(catalogueSrc),
+      'and maps it to the AT slot through tripSlot (one gallery card, two surfaces)');
+    t.assert(/\n      'slot-travel-helper-at'/.test(idsSrc),
+      'src/widgets/ids.mjs lists the AT slot as canonical (WidgetPersistence round-trip)');
+    t.assert(/<div id="slot-travel-helper-at" data-widget="TravelHelper"/.test(atViewSrc),
+      'the Active Trip canvas renders the slot with the card\'s widget name');
+    t.assert(/'slot-travel-helper-at'/.test(atViewSrc),
+      'and the AT tables know the slot (layout/arrange ownership)');
     // NO SVG override: the card wears the plugin's own 🆘 mark (user report
-    // 2026-10-17 \u2014 it drew the Travel TIPS lightbulb while the rail tab,
+    // 2026-10-17 — it drew the Travel TIPS lightbulb while the rail tab,
     // Extensions card and sheet head all wore 🆘). With no entry the gallery
     // falls through to `__WIDGET_PLUGIN_ICONS.travelHelper`.
     t.assert(!catalogueSrc.includes("'slot-travel-helper': '"),
-      'the Travel Helper card registers no brand SVG \u2014 it uses the plugin icon');
+      'the Travel Helper card registers no brand SVG — it uses the plugin icon');
     t.assert(/'travelHelper': '\uD83C\uDD98'/.test(catalogueSrc),
       "and that icon is the plugin's own \uD83C\uDD98, not the Travel Tips lightbulb");
   });

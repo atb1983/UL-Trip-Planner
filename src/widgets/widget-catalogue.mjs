@@ -26,7 +26,12 @@
       // amber-light #fbbf24), not a one-off gallery hex: audit:widget-plugins
       // check 6 requires each plugin's color to be distinct and the widget tint
       // to be that color or a `<color>-light` variant.
-      { id: 'slot-travel-helper', label: 'Travel Helper', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', desc: 'Condition-aware advice for your trip, emergency guidance first, with the full list one tap away.' },
+      // ONE gallery card for both real surfaces, the Trip Dialer / Forecast
+      // pattern: the dashboard slot is the card id and `tripSlot` maps the
+      // Active Trip canvas surface (`slot-travel-helper-at`), so the two
+      // per-surface switches persist the id of the grid each one arranges
+      // (user request 2026-10-17: "it is missing in the active trip canvas").
+      { id: 'slot-travel-helper', label: 'Travel Helper', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', tripSlot: 'slot-travel-helper-at', desc: 'Emergency SOS and problem triage for your trip, with the full advice list one tap away.' },
       // User request: Trip Preparation is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-trip-dialer-at via its own profiles, not the dashboard catalogue).

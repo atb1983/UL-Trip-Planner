@@ -4280,7 +4280,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-tips.label': 'Travel Tips',
     'widget.gallery.w.slot-tips.desc': 'Safety checklists, tactical warnings, and travel preparation advice.',
     'widget.gallery.w.slot-travel-helper.label': 'Travel Helper',
-    'widget.gallery.w.slot-travel-helper.desc': 'Condition-aware advice for your trip, emergency guidance first, with the full list one tap away.',
+    'widget.gallery.w.slot-travel-helper.desc': 'Emergency SOS and problem triage for your trip, with the full advice list one tap away.',
     'widget.gallery.w.slot-history.label': 'Trip History',
     'widget.gallery.w.slot-history.desc': 'Timeline of completed trips with activity, distance, and stats.',
     'widget.gallery.w.slot-lunar-phase.label': 'Lunar Phase',
@@ -6938,10 +6938,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.noMatchingAdvice': 'No advice matches this filter for your trip.',
     'travelHelper.panel.sos_button': 'Emergency SOS',
     // What the condensed DIGEST had no room for. The panel replaces {n} with the
-    // count, the same placeholder convention the dashboard card's
-    // 'travelHelper.widget.more' uses. The per-card 'Escalation: SOS available'
-    // key was retired with the block it printed (the hero's pinned SOS button
-    // is the escalation path) — see TravelHelperPanel.mjs's docblock.
+    // count. The per-card 'Escalation: SOS available' key was retired with the
+    // block it printed (the hero's pinned SOS button is the escalation path) —
+    // see TravelHelperPanel.mjs's docblock. The widget's own '+{n} more in
+    // Travel Helper' went the same way in the 2026-10-17 condensation: the
+    // dashboard card no longer lists advice rows at all.
     'travelHelper.panel.moreInFull': '+{n} more in the full view',
     'travelHelper.panel.categories': 'Advice categories',
     'travelHelper.panel.sosUnavailable': 'SOS unavailable in this view',
@@ -6965,15 +6966,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.ctx.season.winter': 'Winter',
     // The dashboard digest's own copy. The rows reuse the panel's vocabulary
     // (title / statTips / statEmergency / tipsSection) — only what the card
-    // says ABOUT itself lives here.
-    'travelHelper.widget.empty': 'No advice for this trip yet.',
-    'travelHelper.widget.emptyHint': 'Plan a trip and its conditions pick the advice.',
     // The OTHER empty state: the list is empty because the catalogue has not
     // loaded, not because the trip needs nothing. Different sentence, because
     // the first would be a claim about a trip we cannot see.
     'travelHelper.widget.unavailable': 'Advice is unavailable right now.',
     'travelHelper.widget.unavailableHint': 'The advice catalogue has not loaded yet.',
-    'travelHelper.widget.more': '+{n} more in Travel Helper',
     'travelHelper.widget.open': 'Open Travel Helper',
 
   },
@@ -7145,11 +7142,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.ctx.season.summer': 'Verano',
     'travelHelper.ctx.season.fall': 'Otoño',
     'travelHelper.ctx.season.winter': 'Invierno',
-    'travelHelper.widget.empty': 'Aún no hay consejos para este viaje.',
-    'travelHelper.widget.emptyHint': 'Planifica un viaje y sus condiciones eligen los consejos.',
     'travelHelper.widget.unavailable': 'Los consejos no están disponibles ahora mismo.',
     'travelHelper.widget.unavailableHint': 'El catálogo de consejos aún no se ha cargado.',
-    'travelHelper.widget.more': '+{n} más en Ayuda en viaje',
     'travelHelper.widget.open': 'Abrir Ayuda en viaje',
     'sidebar.tab.travelHelper': 'Ayuda en viaje',
     'panel.calendar.title': 'Calendario',
@@ -11421,7 +11415,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-tips.label': 'Consejos de viaje',
     'widget.gallery.w.slot-tips.desc': 'Listas de seguridad, advertencias tácticas y consejos de preparación del viaje.',
     'widget.gallery.w.slot-travel-helper.label': 'Ayuda en viaje',
-    'widget.gallery.w.slot-travel-helper.desc': 'Consejos según las condiciones de tu viaje, primero la guía de emergencia y la lista completa a un toque.',
+    'widget.gallery.w.slot-travel-helper.desc': 'SOS de emergencia y triaje de problemas para tu viaje, con la lista completa de consejos a un toque.',
     'widget.gallery.w.slot-history.label': 'Historial de viajes',
     'widget.gallery.w.slot-history.desc': 'Cronología de viajes completados con actividad, distancia y estadísticas.',
     'widget.gallery.w.slot-lunar-phase.label': 'Fase lunar',
